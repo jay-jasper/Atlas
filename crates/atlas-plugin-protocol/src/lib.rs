@@ -131,6 +131,150 @@ pub struct RuntimeFailure {
     pub recoverable: bool,
 }
 
+pub const MAX_WEBVIEW_AUTOMATION_STEPS: usize = 32;
+pub const MAX_WEBVIEW_SELECTORS: usize = 16;
+pub const MAX_WEBVIEW_SELECTOR_BYTES: usize = 2_048;
+pub const MAX_WEBVIEW_VALUE_BYTES: usize = 256 * 1_024;
+pub const MAX_WEBVIEW_TIMEOUT_MS: u64 = 30_000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebViewAutomationRequest {
+    pub node_id: String,
+    pub expected_host: String,
+    pub timeout_ms: u64,
+    pub steps: Vec<WebViewAutomationStep>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebViewAutomationStep {
+    pub kind: WebViewAutomationStepKind,
+    pub selectors: Vec<String>,
+    pub value: Option<String>,
+    #[serde(default)]
+    pub match_policy: SelectorMatch,
+    pub format: Option<ExtractionFormat>,
+    pub stable_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WebViewAutomationStepKind {
+    Wait,
+    ReplaceText,
+    Click,
+    WaitForStableContent,
+    Extract,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SelectorMatch {
+    #[default]
+    FirstVisible,
+    LastVisible,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExtractionFormat {
+    Text,
+    SanitizedHtml,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebViewAutomationResponse {
+    pub node_id: String,
+    pub completed_steps: usize,
+    pub output: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebViewAutomationError {
+    EmptyNodeId,
+    InvalidHost,
+    InvalidTimeout,
+    EmptySteps,
+    TooManySteps,
+    EmptySelectors,
+    TooManySelectors,
+    SelectorTooLong,
+    ValueTooLong,
+    InvalidStep,
+}
+
+impl WebViewAutomationRequest {
+    pub fn validate(&self) -> Result<(), WebViewAutomationError> {
+        if self.node_id.trim().is_empty() {
+            return Err(WebViewAutomationError::EmptyNodeId);
+        }
+
+        let expected_host = self.expected_host.trim().trim_end_matches('.');
+        if self.expected_host.contains("://")
+            || expected_host.is_empty()
+            || url::Host::parse(expected_host).is_err()
+        {
+            return Err(WebViewAutomationError::InvalidHost);
+        }
+
+        if self.timeout_ms == 0 || self.timeout_ms > MAX_WEBVIEW_TIMEOUT_MS {
+            return Err(WebViewAutomationError::InvalidTimeout);
+        }
+        if self.steps.is_empty() {
+            return Err(WebViewAutomationError::EmptySteps);
+        }
+        if self.steps.len() > MAX_WEBVIEW_AUTOMATION_STEPS {
+            return Err(WebViewAutomationError::TooManySteps);
+        }
+
+        for step in &self.steps {
+            if step.selectors.is_empty() {
+                return Err(WebViewAutomationError::EmptySelectors);
+            }
+            if step.selectors.len() > MAX_WEBVIEW_SELECTORS {
+                return Err(WebViewAutomationError::TooManySelectors);
+            }
+            if step
+                .selectors
+                .iter()
+                .any(|selector| selector.trim().is_empty())
+            {
+                return Err(WebViewAutomationError::EmptySelectors);
+            }
+            if step
+                .selectors
+                .iter()
+                .any(|selector| selector.len() > MAX_WEBVIEW_SELECTOR_BYTES)
+            {
+                return Err(WebViewAutomationError::SelectorTooLong);
+            }
+            if step
+                .value
+                .as_ref()
+                .is_some_and(|value| value.len() > MAX_WEBVIEW_VALUE_BYTES)
+            {
+                return Err(WebViewAutomationError::ValueTooLong);
+            }
+
+            let valid = match step.kind {
+                WebViewAutomationStepKind::ReplaceText => step.value.is_some(),
+                WebViewAutomationStepKind::Extract => step.format.is_some(),
+                WebViewAutomationStepKind::WaitForStableContent => step
+                    .stable_ms
+                    .is_some_and(|value| value > 0 && value <= 10_000),
+                WebViewAutomationStepKind::Wait | WebViewAutomationStepKind::Click => true,
+            };
+            if !valid {
+                return Err(WebViewAutomationError::InvalidStep);
+            }
+        }
+
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum FrameError {
     #[error("frame is missing its 4-byte length prefix")]
@@ -228,5 +372,82 @@ fn validate_protocol_version(version: u16) -> Result<(), FrameError> {
         Err(FrameError::UnsupportedProtocolVersion(version))
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_webview_automation_step() -> WebViewAutomationStep {
+        WebViewAutomationStep {
+            kind: WebViewAutomationStepKind::Wait,
+            selectors: vec!["textarea".into()],
+            value: None,
+            match_policy: SelectorMatch::FirstVisible,
+            format: None,
+            stable_ms: None,
+        }
+    }
+
+    fn valid_webview_automation_request() -> WebViewAutomationRequest {
+        WebViewAutomationRequest {
+            node_id: "chatgpt-pane".into(),
+            expected_host: "chatgpt.com".into(),
+            timeout_ms: 15_000,
+            steps: vec![
+                valid_webview_automation_step(),
+                WebViewAutomationStep {
+                    kind: WebViewAutomationStepKind::Extract,
+                    selectors: vec!["[data-message-author-role=assistant]".into()],
+                    value: None,
+                    match_policy: SelectorMatch::LastVisible,
+                    format: Some(ExtractionFormat::SanitizedHtml),
+                    stable_ms: None,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn validates_webview_automation_plan() {
+        assert_eq!(valid_webview_automation_request().validate(), Ok(()));
+    }
+
+    #[test]
+    fn rejects_unbounded_webview_automation() {
+        let mut request = valid_webview_automation_request();
+        request.expected_host = "http://evil.example".into();
+        assert_eq!(request.validate(), Err(WebViewAutomationError::InvalidHost));
+
+        request.expected_host = "example.com".into();
+        request.steps.clear();
+        assert_eq!(request.validate(), Err(WebViewAutomationError::EmptySteps));
+
+        request.steps = vec![valid_webview_automation_step(); MAX_WEBVIEW_AUTOMATION_STEPS + 1];
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::TooManySteps)
+        );
+
+        request.steps = vec![WebViewAutomationStep {
+            kind: WebViewAutomationStepKind::ReplaceText,
+            selectors: vec![],
+            value: Some("hello".into()),
+            match_policy: SelectorMatch::FirstVisible,
+            format: None,
+            stable_ms: None,
+        }];
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::EmptySelectors)
+        );
+
+        request.steps[0].selectors = vec!["textarea".into()];
+        request.steps[0].value = Some("x".repeat(MAX_WEBVIEW_VALUE_BYTES + 1));
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::ValueTooLong)
+        );
     }
 }
