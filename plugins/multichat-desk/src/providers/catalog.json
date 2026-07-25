@@ -1,0 +1,431 @@
+[
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "startUrl": "https://chatgpt.com/",
+    "expectedHost": "chatgpt.com",
+    "allowedHosts": ["chatgpt.com", "openai.com"],
+    "profile": "multichat-chatgpt",
+    "inputSelectors": [
+      "#prompt-textarea.ProseMirror",
+      "div.ProseMirror[contenteditable=\"true\"]",
+      "#prompt-textarea",
+      "textarea[placeholder*=\"Message\"]",
+      "textarea[placeholder*=\"询问任何问题\"]",
+      "textarea[data-id=\"root\"]",
+      "[contenteditable=\"true\"][data-placeholder]"
+    ],
+    "sendSelectors": [
+      "[data-testid=\"send-button\"]",
+      "button[aria-label*=\"Send\"]",
+      "button[data-testid=\"send-button\"]",
+      "form button[type=\"submit\"]"
+    ],
+    "responseSelectors": [
+      "[data-message-author-role=\"assistant\"]",
+      ".markdown.prose",
+      ".agent-turn .markdown"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "claude",
+    "name": "Claude",
+    "startUrl": "https://claude.ai/new",
+    "expectedHost": "claude.ai",
+    "allowedHosts": ["claude.ai", "anthropic.com"],
+    "profile": "multichat-claude",
+    "inputSelectors": [
+      "[contenteditable=\"true\"]",
+      "div[data-placeholder]",
+      ".ProseMirror",
+      "div[class*=\"ProseMirror\"]"
+    ],
+    "sendSelectors": [
+      "button[aria-label*=\"Send\"]",
+      "button[type=\"submit\"]",
+      "fieldset button:last-child"
+    ],
+    "responseSelectors": [
+      "[data-is-streaming]",
+      ".prose",
+      "[class*=\"contents\"] .prose"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini",
+    "startUrl": "https://gemini.google.com/app",
+    "expectedHost": "gemini.google.com",
+    "allowedHosts": ["google.com"],
+    "profile": "multichat-gemini",
+    "inputSelectors": [
+      "rich-textarea .ql-editor[contenteditable=\"true\"]",
+      "rich-textarea [contenteditable=\"true\"]",
+      ".ql-editor.textarea[contenteditable=\"true\"]",
+      "[contenteditable=\"true\"][role=\"textbox\"]",
+      "rich-textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button.send-button.submit",
+      "button.send-button[aria-label=\"发送\"]",
+      ".send-button-container button",
+      "button[aria-label*=\"发送\"]",
+      "button[aria-label*=\"Send\"]",
+      ".send-button"
+    ],
+    "responseSelectors": [
+      "message-content",
+      ".response-container",
+      ".model-response"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "grok",
+    "name": "Grok",
+    "startUrl": "https://grok.com/",
+    "expectedHost": "grok.com",
+    "allowedHosts": ["grok.com", "x.ai", "x.com", "twitter.com"],
+    "profile": "multichat-grok",
+    "inputSelectors": [
+      "textarea[placeholder*=\"Ask\"]",
+      "textarea[data-testid=\"textbox\"]",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[aria-label*=\"Send\"]",
+      "button[type=\"submit\"]",
+      "button[data-testid=\"send-button\"]",
+      "form button:last-child"
+    ],
+    "responseSelectors": [
+      ".message-content",
+      "[data-testid=\"message\"]",
+      ".prose"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "perplexity",
+    "name": "Perplexity",
+    "startUrl": "https://www.perplexity.ai/",
+    "expectedHost": "perplexity.ai",
+    "allowedHosts": ["perplexity.ai"],
+    "profile": "multichat-perplexity",
+    "inputSelectors": [
+      "#ask-input",
+      "textarea[placeholder*=\"Ask\"]",
+      "textarea[placeholder*=\"Search\"]",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[type=\"submit\"]",
+      "button[aria-label*=\"Send\"]",
+      "button[aria-label*=\"Submit\"]",
+      "form button[type=\"submit\"]"
+    ],
+    "responseSelectors": [
+      ".prose",
+      "[data-testid*=\"answer\"]",
+      "[class*=\"answer\"]",
+      "div[class*=\"markdown\"]"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "deepseek",
+    "name": "DeepSeek",
+    "startUrl": "https://chat.deepseek.com/",
+    "expectedHost": "deepseek.com",
+    "allowedHosts": ["deepseek.com"],
+    "profile": "multichat-deepseek",
+    "inputSelectors": [
+      "#chat-input",
+      "textarea[placeholder*=\"DeepSeek\"]",
+      "textarea[placeholder*=\"发送\"]",
+      "textarea[placeholder*=\"Message\"]",
+      "textarea"
+    ],
+    "sendSelectors": [
+      ".ds-textarea-send-button",
+      "div[class*=\"send-button\"]",
+      "button[class*=\"send-button\"]",
+      "#chat-input + button",
+      "#chat-input ~ button"
+    ],
+    "responseSelectors": [
+      "div.ds-message",
+      ".ds-markdown.ds-assistant-message-main-content",
+      "div.ds-markdown",
+      ".ds-markdown"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 350,
+    "selectorVersion": 17
+  },
+  {
+    "id": "qwen",
+    "name": "Qwen",
+    "startUrl": "https://chat.qwen.ai/",
+    "expectedHost": "qwen.ai",
+    "allowedHosts": ["qwen.ai"],
+    "profile": "multichat-qwen",
+    "inputSelectors": [
+      "textarea.ant-input",
+      "textarea[placeholder*=\"向千问提问\"]",
+      "textarea[placeholder*=\"输入\"]",
+      ".chat-input textarea",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[aria-label*=\"发送\"]",
+      ".send-btn",
+      "button[type=\"submit\"]",
+      "button.primary"
+    ],
+    "responseSelectors": [
+      "[class*=\"message-select-wrapper-answer\"] [data-chat-answers-wrap]",
+      "[class*=\"message-select-wrapper-answer\"] .answer-common-card",
+      "[data-chat-answers-wrap]",
+      ".answer-common-card",
+      "#qk-markdown-react",
+      ".qk-markdown-react",
+      "[class*=\"qk-markdown\"]",
+      ".tongyi-markdown",
+      "[class*=\"tongyi-markdown\"]",
+      ".response-content",
+      ".markdown-body",
+      ".message-content"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 350,
+    "selectorVersion": 17
+  },
+  {
+    "id": "kimi",
+    "name": "Kimi",
+    "startUrl": "https://www.kimi.com/",
+    "expectedHost": "kimi.com",
+    "allowedHosts": ["kimi.com"],
+    "profile": "multichat-kimi",
+    "inputSelectors": [
+      "textarea[placeholder*=\"输入\"]",
+      ".input-area textarea",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[aria-label*=\"发送\"]",
+      ".send-button",
+      "button[type=\"submit\"]",
+      "[data-testid=\"send\"]"
+    ],
+    "responseSelectors": [
+      ".segment-container .segment-content-box .markdown",
+      ".segment-container .markdown-container .markdown",
+      ".segment-container .markdown",
+      ".markdown-container .markdown",
+      ".markdown-body",
+      ".chat-message",
+      ".message-content"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "doubao",
+    "name": "Doubao",
+    "startUrl": "https://www.doubao.com/chat/",
+    "expectedHost": "doubao.com",
+    "allowedHosts": ["doubao.com"],
+    "profile": "multichat-doubao",
+    "inputSelectors": [
+      "div[data-testid=\"chat_input_input\"][contenteditable=\"true\"]",
+      "[data-testid=\"chat_input_input\"][contenteditable=\"true\"]",
+      "div[role=\"textbox\"][data-testid=\"chat_input_input\"]",
+      "textarea[data-testid=\"chat_input_input\"]",
+      "textarea.semi-input-textarea",
+      "textarea.semi-input-textarea-autosize",
+      "textarea[placeholder*=\"发消息或输入\"]",
+      "textarea[placeholder*=\"输入\"]",
+      ".chat-textarea",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[data-testid=\"chat_input_send_button\"]",
+      "#flow-end-msg-send",
+      "button[aria-label=\"发送\"]",
+      "button[aria-label*=\"发送\"]",
+      ".send-btn",
+      "button[type=\"submit\"]"
+    ],
+    "responseSelectors": [
+      "[data-streaming]",
+      "[data-streaming] .md-box-root",
+      ".md-box-root",
+      "[data-testid=\"message_content\"] [data-testid=\"message_text_content\"]",
+      "[data-testid=\"message_text_content\"]",
+      ".flow-markdown-body",
+      ".mdbox-theme-next",
+      ".markdown-body",
+      ".chat-message",
+      ".message-content"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 350,
+    "selectorVersion": 17
+  },
+  {
+    "id": "yuanbao",
+    "name": "Yuanbao",
+    "startUrl": "https://yuanbao.tencent.com/chat",
+    "expectedHost": "tencent.com",
+    "allowedHosts": ["tencent.com"],
+    "profile": "multichat-yuanbao",
+    "inputSelectors": [
+      "textarea[placeholder*=\"输入\"]",
+      ".input-textarea",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[aria-label*=\"发送\"]",
+      ".send-button",
+      "button[type=\"submit\"]"
+    ],
+    "responseSelectors": [
+      ".agent-chat__bubble--ai .hyc-common-markdown-style",
+      ".agent-chat__bubble--ai .hyc-common-markdown",
+      ".agent-chat__bubble--ai .hyc-content-md",
+      ".hyc-common-markdown-style",
+      ".response-text",
+      ".markdown-body",
+      ".message-content"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "chatglm",
+    "name": "Zhipu Qingyan",
+    "startUrl": "https://chatglm.cn/main/alltoolsdetail?lang=zh",
+    "expectedHost": "chatglm.cn",
+    "allowedHosts": ["chatglm.cn"],
+    "profile": "multichat-chatglm",
+    "inputSelectors": [
+      "textarea[placeholder*=\"输入\"]",
+      "textarea[placeholder*=\"请输入\"]",
+      "textarea[placeholder*=\"提问\"]",
+      "textarea",
+      "[contenteditable=\"true\"][role=\"textbox\"]",
+      "[contenteditable=\"true\"][data-placeholder]",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[type=\"submit\"]",
+      "button[aria-label*=\"发送\"]",
+      "button[aria-label*=\"Send\"]",
+      "form button[type=\"submit\"]",
+      "[role=\"button\"][aria-label*=\"发送\"]"
+    ],
+    "responseSelectors": [
+      "[data-message-author-role=\"assistant\"]",
+      "[data-role=\"assistant\"]",
+      "[data-testid*=\"assistant\"]",
+      ".assistant .prose, .assistant .markdown, .assistant-message",
+      ".markdown-body",
+      ".prose",
+      "[class*=\"markdown\"]"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "yiyan",
+    "name": "Wenxin Yiyan",
+    "startUrl": "https://chat.baidu.com/",
+    "expectedHost": "baidu.com",
+    "allowedHosts": ["baidu.com"],
+    "profile": "multichat-yiyan",
+    "inputSelectors": [
+      "textarea[placeholder*=\"输入\"]",
+      "textarea[placeholder*=\"问\"]",
+      "textarea",
+      "[contenteditable=\"true\"][role=\"textbox\"]",
+      "[contenteditable=\"true\"][data-placeholder]",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[type=\"submit\"]",
+      "button[aria-label*=\"发送\"]",
+      "button[aria-label*=\"Send\"]",
+      "form button[type=\"submit\"]",
+      "[role=\"button\"][aria-label*=\"发送\"]"
+    ],
+    "responseSelectors": [
+      "#answer_text_id .custom-html.md-stream-desktop",
+      "#answer_text_id .custom-html",
+      "#answer_text_id .md-stream-desktop",
+      "#answer_text_id",
+      "[data-role=\"assistant\"]",
+      "[data-testid*=\"assistant\"]",
+      ".assistant .prose, .assistant .markdown, .assistant-message",
+      ".markdown-body",
+      ".prose",
+      "[class*=\"markdown\"]"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  },
+  {
+    "id": "arena",
+    "name": "Arena",
+    "startUrl": "https://arena.ai/",
+    "expectedHost": "arena.ai",
+    "allowedHosts": ["arena.ai", "lmarena.ai"],
+    "profile": "multichat-arena",
+    "inputSelectors": [
+      "textarea[placeholder*=\"Message\"]",
+      "textarea[placeholder*=\"message\"]",
+      "textarea",
+      "[contenteditable=\"true\"]"
+    ],
+    "sendSelectors": [
+      "button[type=\"submit\"]",
+      "button[aria-label*=\"Send\"]",
+      "button[aria-label*=\"send\"]",
+      "form button:last-child"
+    ],
+    "responseSelectors": [
+      ".prose",
+      "[class*=\"markdown\"]",
+      ".message-content",
+      "[data-testid*=\"message\"]",
+      ".chat-message"
+    ],
+    "settleMs": 1500,
+    "postFillDelayMs": 80,
+    "selectorVersion": 17
+  }
+]
