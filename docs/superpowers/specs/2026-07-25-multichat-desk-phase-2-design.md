@@ -51,6 +51,7 @@ The plugin is divided by responsibility:
 plugins/multichat-desk/src/
 ├── workspace.tsx
 ├── providers/
+│   ├── catalog.json
 │   ├── catalog.ts
 │   ├── schema.ts
 │   └── selectors/
@@ -68,6 +69,8 @@ plugins/multichat-desk/src/
     └── StatusBar.tsx
 ```
 
+`catalog.json` is the single source of truth shared by plugin code and macOS
+contract tests; `catalog.ts` validates it and exposes typed definitions.
 Provider modules contain data only. They cannot access Swift, `WKWebView`, the
 filesystem, network APIs, raw JavaScript, or Atlas host transport.
 
