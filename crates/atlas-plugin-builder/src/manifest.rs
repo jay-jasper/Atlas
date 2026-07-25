@@ -305,6 +305,7 @@ fn normalize_capabilities(values: &[String]) -> Result<BTreeSet<String>, Builder
                     | "applications.frontmost"
                     | "urls.open"
                     | "ui.webview"
+                    | "ui.webview.automation"
                     | "mcp.tools"
             );
             if !known {

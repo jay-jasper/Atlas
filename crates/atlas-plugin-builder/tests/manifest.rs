@@ -39,3 +39,28 @@ fn normalizes_all_command_modes_and_clamps_background_interval() {
         Some("打开视图")
     );
 }
+
+#[test]
+fn normalizes_webview_automation_and_host_capabilities() {
+    let source: RaycastPackageJson = serde_json::from_value(serde_json::json!({
+        "name": "demo",
+        "title": "Demo",
+        "description": "Automation test",
+        "version": "1.0.0",
+        "author": "Atlas",
+        "capabilities": [
+            "ui.webview.automation",
+            "ui.webview:ChatGPT.com"
+        ],
+        "commands": [{
+            "name": "main",
+            "title": "Main",
+            "mode": "view"
+        }]
+    }))
+    .unwrap();
+
+    let normalized = normalize_manifest(&source).unwrap();
+    assert!(normalized.capabilities.contains("ui.webview.automation"));
+    assert!(normalized.capabilities.contains("ui.webview:chatgpt.com"));
+}

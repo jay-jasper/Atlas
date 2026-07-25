@@ -86,6 +86,30 @@ fn rejects_grant_that_exceeds_manifest_upper_bound() {
 }
 
 #[test]
+fn webview_automation_requires_umbrella_grant() {
+    let manifest = manifest(&["ui.webview.automation", "ui.webview:chatgpt.com"]);
+    let identity = PluginIdentity::from_manifest(&manifest);
+    let broker = CapabilityBroker::for_manifest(
+        &manifest,
+        vec![
+            CapabilityGrant::new(CapabilityId::UiWebviewAutomation, CapabilityTarget::Any),
+            CapabilityGrant::new(
+                CapabilityId::UiWebview,
+                CapabilityTarget::Host("chatgpt.com".into()),
+            ),
+        ],
+    )
+    .unwrap();
+
+    assert!(broker
+        .authorize(
+            &identity,
+            &request("ui.webview.automation", Some("chatgpt.com"))
+        )
+        .is_allowed());
+}
+
+#[test]
 fn identity_tool_and_scoped_webview_are_enforced() {
     let manifest = manifest(&["mcp.tools:create_issue", "ui.webview:chatgpt.com"]);
     let identity = PluginIdentity::from_manifest(&manifest);

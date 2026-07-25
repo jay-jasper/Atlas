@@ -18,6 +18,7 @@ pub enum CapabilityId {
     ApplicationsFrontmost,
     UrlsOpen,
     UiWebview,
+    UiWebviewAutomation,
     McpTools,
 }
 
@@ -34,6 +35,7 @@ impl CapabilityId {
             Self::ApplicationsFrontmost => "applications.frontmost",
             Self::UrlsOpen => "urls.open",
             Self::UiWebview => "ui.webview",
+            Self::UiWebviewAutomation => "ui.webview.automation",
             Self::McpTools => "mcp.tools",
         }
     }
@@ -54,6 +56,7 @@ impl FromStr for CapabilityId {
             "applications.frontmost" => Ok(Self::ApplicationsFrontmost),
             "urls.open" => Ok(Self::UrlsOpen),
             "ui.webview" => Ok(Self::UiWebview),
+            "ui.webview.automation" => Ok(Self::UiWebviewAutomation),
             "mcp.tools" => Ok(Self::McpTools),
             _ => Err(BrokerError::new(
                 "unknown-capability",
@@ -313,6 +316,12 @@ fn parse_declared_target(
             .ok_or_else(|| BrokerError::new("missing-target", "capability needs a host"))
             .and_then(normalize_host)
             .map(CapabilityTarget::Host),
+        CapabilityId::UiWebviewAutomation => target.map_or(Ok(CapabilityTarget::Any), |_| {
+            Err(BrokerError::new(
+                "invalid-target",
+                "ui.webview.automation does not accept a manifest target",
+            ))
+        }),
         CapabilityId::McpTools => required_target(target, "tool").map(CapabilityTarget::Tool),
         CapabilityId::FilesUserSelected => target.map_or(Ok(CapabilityTarget::Any), |value| {
             required_target(Some(value), "bookmark").map(CapabilityTarget::Bookmark)
@@ -344,6 +353,10 @@ fn request_target(
             let resource = resource
                 .ok_or_else(|| BrokerError::new("missing-target", "request is missing its host"))?;
             normalize_https_resource(resource).map(CapabilityTarget::Host)
+        }
+        CapabilityId::UiWebviewAutomation => {
+            let host = required_target(resource, "host")?;
+            normalize_host(&host).map(CapabilityTarget::Host)
         }
         CapabilityId::McpTools => required_target(resource, "tool").map(CapabilityTarget::Tool),
         CapabilityId::FilesUserSelected => {

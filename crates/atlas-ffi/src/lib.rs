@@ -1537,6 +1537,48 @@ fn collect_webview_urls<'a>(node: &'a atlas_ui_schema::UiNode, output: &mut Vec<
 }
 
 #[cfg(feature = "executable-plugins")]
+fn authorize_plugin_capability(
+    platform: &PluginPlatform,
+    identity: &atlas_plugin_host::PluginIdentity,
+    request: &atlas_plugin_protocol::CapabilityRequest,
+) -> Result<(), String> {
+    authorize_plugin_capability_with_broker(&platform.broker, identity, request)
+}
+
+#[cfg(feature = "executable-plugins")]
+fn authorize_plugin_capability_with_broker(
+    broker: &atlas_plugin_host::CapabilityBroker,
+    identity: &atlas_plugin_host::PluginIdentity,
+    request: &atlas_plugin_protocol::CapabilityRequest,
+) -> Result<(), String> {
+    let decision = broker.authorize(identity, request);
+    if !decision.is_allowed() {
+        return Err(decision.code().unwrap_or("capability-denied").to_owned());
+    }
+
+    if request.capability == "ui.webview.automation" {
+        let plan: atlas_plugin_protocol::WebViewAutomationRequest =
+            serde_json::from_slice(&request.payload)
+                .map_err(|_| "invalid-automation-payload".to_owned())?;
+        plan.validate()
+            .map_err(|_| "invalid-automation-payload".to_owned())?;
+        let webview = atlas_plugin_protocol::CapabilityRequest {
+            request_id: request.request_id.clone(),
+            capability: "ui.webview".into(),
+            operation: "automate".into(),
+            resource: Some(plan.expected_host),
+            payload: Vec::new(),
+        };
+        let decision = broker.authorize(identity, &webview);
+        if !decision.is_allowed() {
+            return Err(decision.code().unwrap_or("target-out-of-scope").to_owned());
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(feature = "executable-plugins")]
 fn protocol_messages_to_events(
     platform: &mut PluginPlatform,
     plugin_id: &str,
@@ -1601,9 +1643,7 @@ fn protocol_messages_to_events(
                         })?;
                     let identity =
                         atlas_plugin_host::PluginIdentity::new(plugin_id, status.publisher);
-                    let decision = platform.broker.authorize(&identity, &request);
-                    (!decision.is_allowed())
-                        .then(|| decision.code().unwrap_or("capability-denied").to_owned())
+                    authorize_plugin_capability(platform, &identity, &request).err()
                 };
                 if denial_code.is_none() {
                     let request_id = secure_identifier("host-request")?;
@@ -2046,6 +2086,74 @@ mod tests {
             payload: Vec::new(),
         };
         assert_eq!(runner_request_id(&request, "host-request-1"), "atlas-1");
+    }
+
+    #[cfg(feature = "executable-plugins")]
+    #[test]
+    fn webview_automation_requires_declared_matching_host() {
+        let manifest = atlas_plugin_package::PluginManifestV2 {
+            manifest_version: 2,
+            id: "dev.atlas.multichat".into(),
+            name: "MultiChat".into(),
+            version: "1.0.0".into(),
+            publisher: "Atlas".into(),
+            runtime: atlas_plugin_package::RuntimeKind::JavaScript,
+            entrypoint: "bundle/main.js".into(),
+            storage_schema: 1,
+            capabilities: vec![
+                "ui.webview.automation".into(),
+                "ui.webview:chatgpt.com".into(),
+            ],
+            trust: None,
+        };
+        let identity = atlas_plugin_host::PluginIdentity::from_manifest(&manifest);
+        let broker = atlas_plugin_host::CapabilityBroker::for_manifest(
+            &manifest,
+            vec![
+                atlas_plugin_host::CapabilityGrant::new(
+                    atlas_plugin_host::CapabilityId::UiWebviewAutomation,
+                    atlas_plugin_host::CapabilityTarget::Any,
+                ),
+                atlas_plugin_host::CapabilityGrant::new(
+                    atlas_plugin_host::CapabilityId::UiWebview,
+                    atlas_plugin_host::CapabilityTarget::Host("chatgpt.com".into()),
+                ),
+            ],
+        )
+        .unwrap();
+        let mut plan = atlas_plugin_protocol::WebViewAutomationRequest {
+            node_id: "chatgpt-pane".into(),
+            expected_host: "chatgpt.com".into(),
+            timeout_ms: 5_000,
+            steps: vec![atlas_plugin_protocol::WebViewAutomationStep {
+                kind: atlas_plugin_protocol::WebViewAutomationStepKind::Wait,
+                selectors: vec!["textarea".into()],
+                value: None,
+                match_policy: atlas_plugin_protocol::SelectorMatch::FirstVisible,
+                format: None,
+                stable_ms: None,
+            }],
+        };
+        let request = |plan: &atlas_plugin_protocol::WebViewAutomationRequest| {
+            atlas_plugin_protocol::CapabilityRequest {
+                request_id: Some("automation-1".into()),
+                capability: "ui.webview.automation".into(),
+                operation: "run".into(),
+                resource: Some("chatgpt.com".into()),
+                payload: serde_json::to_vec(plan).unwrap(),
+            }
+        };
+
+        assert_eq!(
+            authorize_plugin_capability_with_broker(&broker, &identity, &request(&plan)),
+            Ok(())
+        );
+
+        plan.expected_host = "claude.ai".into();
+        assert_eq!(
+            authorize_plugin_capability_with_broker(&broker, &identity, &request(&plan)),
+            Err("target-out-of-scope".into())
+        );
     }
 
     #[test]

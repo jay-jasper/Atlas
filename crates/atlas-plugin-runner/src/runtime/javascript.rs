@@ -61,7 +61,8 @@ impl JavascriptAdapter {
                         .to_owned();
                     let resource = request
                         .payload
-                        .get("input")
+                        .get("resource")
+                        .or_else(|| request.payload.get("input"))
                         .or_else(|| request.payload.get("key"))
                         .and_then(serde_json::Value::as_str)
                         .map(str::to_owned);
@@ -192,5 +193,35 @@ impl RuntimeAdapter for JavascriptAdapter {
         self.stopped = true;
         self.ui.close();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_host_request_resource_is_preserved() {
+        let mut adapter = JavascriptAdapter::new(
+            "export default { start() { return []; } };",
+            RunnerLimits::default(),
+        )
+        .unwrap();
+        let messages = adapter
+            .decode_status(JsCallStatus::HostRequests(vec![serde_json::json!({
+                "requestId": "request-1",
+                "capability": "ui.webview.automation",
+                "payload": {
+                    "resource": "chatgpt.com",
+                    "nodeId": "chatgpt-pane"
+                }
+            })
+            .to_string()]))
+            .unwrap();
+
+        let MessageKind::CapabilityRequest(request) = &messages[0] else {
+            panic!("expected a capability request");
+        };
+        assert_eq!(request.resource.as_deref(), Some("chatgpt.com"));
     }
 }
