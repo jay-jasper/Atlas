@@ -71,6 +71,34 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertTrue(runtime.lastEventJSON?.contains("action-invoked") == true)
     }
 
+    func testHostRequestCarriesPluginAndSessionContext() async {
+        let spy = SpyContextAdapter()
+        let router = PluginCapabilityRouter(adapters: [spy])
+        let runtime = FakePluginPlatformRuntime()
+        let service = PluginPlatformService(
+            runtime: runtime,
+            capabilityRouter: router,
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        service.receive(event(
+            kind: .hostRequest,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-1",
+            requestID: "request-1",
+            payload: #"""
+            {"capability":"test.context","operation":"read","resource":null,"payload":[]}
+            """#
+        ))
+
+        await Task.yield()
+
+        XCTAssertEqual(
+            spy.context,
+            PluginCapabilityContext(pluginID: "com.atlas.multichat", sessionID: "instance-1")
+        )
+    }
+
     func testSuccessfulCommandClearsPreviousError() {
         let service = PluginPlatformService(runtime: FakePluginPlatformRuntime())
         service.receive(event(
@@ -171,6 +199,20 @@ final class PluginPlatformServiceTests: XCTestCase {
             requestId: requestID,
             payloadJson: payload
         )
+    }
+}
+
+@MainActor
+private final class SpyContextAdapter: PlatformCapabilityAdapter {
+    let capabilities: Set<String> = ["test.context"]
+    private(set) var context: PluginCapabilityContext?
+
+    func perform(
+        context: PluginCapabilityContext,
+        request _: PluginHostRequestPayload
+    ) async throws -> Any {
+        self.context = context
+        return true
     }
 }
 

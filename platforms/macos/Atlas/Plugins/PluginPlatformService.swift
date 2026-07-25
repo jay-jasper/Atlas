@@ -708,11 +708,17 @@ final class PluginPlatformService: ObservableObject {
                 sessions.removeValue(forKey: sessionID)
                 closeSessionWindow(sessionID: sessionID)
             case .hostRequest:
-                guard let requestID = event.requestId else { return }
+                guard let requestID = event.requestId,
+                      let instanceID = event.instanceId
+                else { return }
                 let request = try decode(PluginHostRequestPayload.self, event.payloadJson)
+                let context = PluginCapabilityContext(
+                    pluginID: event.pluginId,
+                    sessionID: instanceID
+                )
                 Task {
                     let response = await capabilityRouter.perform(
-                        pluginID: event.pluginId,
+                        context: context,
                         request: request
                     )
                     do {

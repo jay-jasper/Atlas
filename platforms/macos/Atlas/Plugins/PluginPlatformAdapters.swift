@@ -10,10 +10,18 @@ struct PluginHostRequestPayload: Decodable, Sendable {
     let payload: [UInt8]
 }
 
+struct PluginCapabilityContext: Equatable, Sendable {
+    let pluginID: String
+    let sessionID: String
+}
+
 @MainActor
 protocol PlatformCapabilityAdapter {
     var capabilities: Set<String> { get }
-    func perform(pluginID: String, request: PluginHostRequestPayload) async throws -> Any
+    func perform(
+        context: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any
 }
 
 @MainActor
@@ -34,12 +42,12 @@ final class PluginCapabilityRouter {
         }
     }
 
-    func perform(pluginID: String, request: PluginHostRequestPayload) async -> String {
+    func perform(context: PluginCapabilityContext, request: PluginHostRequestPayload) async -> String {
         guard let adapter = adapters[request.capability] else {
             return Self.response(granted: false, payload: NSNull(), error: "unsupported-capability")
         }
         do {
-            let payload = try await adapter.perform(pluginID: pluginID, request: request)
+            let payload = try await adapter.perform(context: context, request: request)
             return Self.response(granted: true, payload: payload, error: nil)
         } catch {
             return Self.response(granted: false, payload: NSNull(), error: error.localizedDescription)
@@ -67,7 +75,10 @@ final class PluginFeedbackAdapter: PlatformCapabilityAdapter {
         self.toastPresenter = toastPresenter ?? PluginToastPresenter()
     }
 
-    func perform(pluginID _: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context _: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         guard let payload = try JSONSerialization.jsonObject(with: Data(request.payload)) as? [String: Any],
               let title = payload["title"] as? String
         else {
@@ -157,11 +168,16 @@ final class PluginToastPresenter {
 final class PluginPreferencesAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["preferences.read"]
 
-    func perform(pluginID: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         guard request.operation == "read" else {
             throw PluginPlatformAdapterError.unsupportedOperation
         }
-        return UserDefaults.standard.dictionary(forKey: "Atlas.PluginPreferences.\(pluginID)") ?? [:]
+        return UserDefaults.standard.dictionary(
+            forKey: "Atlas.PluginPreferences.\(context.pluginID)"
+        ) ?? [:]
     }
 }
 
@@ -253,11 +269,14 @@ final class PluginFileAdapter: PlatformCapabilityAdapter {
         return try Data(contentsOf: url, options: [.mappedIfSafe])
     }
 
-    func perform(pluginID: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         guard request.operation == "read", let handle = request.resource else {
             throw PluginPlatformAdapterError.unsupportedOperation
         }
-        return try read(pluginID: pluginID, handle: handle).base64EncodedString()
+        return try read(pluginID: context.pluginID, handle: handle).base64EncodedString()
     }
 }
 
@@ -265,7 +284,10 @@ final class PluginFileAdapter: PlatformCapabilityAdapter {
 final class PluginClipboardAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["clipboard.read", "clipboard.write"]
 
-    func perform(pluginID _: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context _: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         switch (request.capability, request.operation) {
         case ("clipboard.read", "read"):
             return NSPasteboard.general.string(forType: .string) ?? ""
@@ -285,7 +307,10 @@ final class PluginClipboardAdapter: PlatformCapabilityAdapter {
 final class PluginNotificationAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["notifications.post"]
 
-    func perform(pluginID: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         guard request.operation == "post",
               let object = try JSONSerialization.jsonObject(with: Data(request.payload)) as? [String: Any],
               let title = object["title"] as? String
@@ -300,7 +325,7 @@ final class PluginNotificationAdapter: PlatformCapabilityAdapter {
         content.title = title
         content.body = object["body"] as? String ?? ""
         try await center.add(UNNotificationRequest(
-            identifier: "\(pluginID)-\(UUID().uuidString)",
+            identifier: "\(context.pluginID)-\(UUID().uuidString)",
             content: content,
             trigger: nil
         ))
@@ -312,7 +337,10 @@ final class PluginNotificationAdapter: PlatformCapabilityAdapter {
 final class PluginApplicationAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["applications.frontmost", "urls.open"]
 
-    func perform(pluginID _: String, request: PluginHostRequestPayload) async throws -> Any {
+    func perform(
+        context _: PluginCapabilityContext,
+        request: PluginHostRequestPayload
+    ) async throws -> Any {
         switch (request.capability, request.operation) {
         case ("applications.frontmost", "read"):
             guard let application = NSWorkspace.shared.frontmostApplication else {
