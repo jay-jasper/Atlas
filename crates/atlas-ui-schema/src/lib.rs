@@ -37,6 +37,14 @@ impl fmt::Display for NodeId {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DropdownOption {
+    pub value: String,
+    pub title: String,
+    #[serde(default)]
+    pub disabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum UiNode {
@@ -150,6 +158,12 @@ pub enum UiNode {
         id: NodeId,
         placeholder: String,
     },
+    Dropdown {
+        #[serde(default)]
+        id: NodeId,
+        value: String,
+        options: Vec<DropdownOption>,
+    },
     Toggle {
         #[serde(default)]
         id: NodeId,
@@ -202,6 +216,7 @@ impl UiNode {
             | Self::Progress { id, .. }
             | Self::Button { id, .. }
             | Self::TextField { id, .. }
+            | Self::Dropdown { id, .. }
             | Self::Toggle { id, .. }
             | Self::Slider { id, .. } => id,
         }
@@ -301,6 +316,7 @@ impl UiNode {
             | Self::Progress { id, .. }
             | Self::Button { id, .. }
             | Self::TextField { id, .. }
+            | Self::Dropdown { id, .. }
             | Self::Toggle { id, .. }
             | Self::Slider { id, .. } => id,
         }
@@ -313,6 +329,7 @@ pub enum UiEvent {
     ButtonClick { action: String },
     ActionInvoked { id: NodeId, action: NodeId },
     TextChanged { id: NodeId, value: String },
+    DropdownChanged { id: NodeId, value: String },
     ToggleChanged { id: NodeId, value: bool },
     SliderChanged { id: NodeId, value: f64 },
 }
@@ -323,6 +340,7 @@ impl UiEvent {
             Self::ButtonClick { .. } => None,
             Self::ActionInvoked { id, .. }
             | Self::TextChanged { id, .. }
+            | Self::DropdownChanged { id, .. }
             | Self::ToggleChanged { id, .. }
             | Self::SliderChanged { id, .. } => Some(id),
         }
@@ -450,6 +468,13 @@ impl UiSession {
                     action: expected, ..
                 },
             ) if action == expected => Ok(()),
+            (UiEvent::DropdownChanged { value, .. }, UiNode::Dropdown { options, .. })
+                if options
+                    .iter()
+                    .any(|option| option.value == *value && !option.disabled) =>
+            {
+                Ok(())
+            }
             (UiEvent::TextChanged { .. }, UiNode::TextField { .. })
             | (UiEvent::ToggleChanged { .. }, UiNode::Toggle { .. })
             | (UiEvent::SliderChanged { .. }, UiNode::Slider { .. }) => Ok(()),
@@ -494,6 +519,18 @@ pub enum UiError {
     InvalidWebViewHost(String),
     #[error("WebView has more than the configured {0} allowed hosts")]
     WebViewHostsLimit(usize),
+    #[error("dropdown has more than the configured {0} options")]
+    DropdownOptionsLimit(usize),
+    #[error("dropdown option value cannot be empty")]
+    EmptyDropdownOptionValue,
+    #[error("dropdown option value exceeds the configured {0}-byte size limit")]
+    DropdownOptionValueLimit(usize),
+    #[error("dropdown option title exceeds the configured {0}-byte size limit")]
+    DropdownOptionTitleLimit(usize),
+    #[error("dropdown option value `{0}` occurs more than once")]
+    DuplicateDropdownOption(String),
+    #[error("dropdown value `{0}` does not select an enabled option")]
+    InvalidDropdownValue(String),
     #[error("progress value must be between 0 and 1, got {0}")]
     InvalidProgress(f64),
     #[error("slider range is invalid: min {min} >= max {max}")]
@@ -577,6 +614,147 @@ mod tests {
         .unwrap();
         assert_eq!(node.id(), &NodeId::from("browser"));
         assert_eq!(UiNode::parse(&node.to_json()).unwrap(), node);
+    }
+
+    #[test]
+    fn parses_bounded_dropdown() {
+        let node = UiNode::parse(
+            r#"{
+              "kind":"dropdown",
+              "id":"provider",
+              "value":"chatgpt",
+              "options":[
+                {"value":"chatgpt","title":"ChatGPT"},
+                {"value":"claude","title":"Claude","disabled":true}
+              ]
+            }"#,
+        )
+        .unwrap();
+
+        assert_eq!(node.id(), &NodeId::from("provider"));
+        assert_eq!(UiNode::parse(&node.to_json()).unwrap(), node);
+    }
+
+    #[test]
+    fn rejects_invalid_dropdown_options() {
+        let option = |value: &str, title: &str, disabled: bool| DropdownOption {
+            value: value.into(),
+            title: title.into(),
+            disabled,
+        };
+        let dropdown = |value: &str, options: Vec<DropdownOption>| UiNode::Dropdown {
+            id: NodeId::from("provider"),
+            value: value.into(),
+            options,
+        };
+
+        assert_eq!(
+            dropdown(
+                "value-0",
+                (0..101)
+                    .map(|index| option(&format!("value-{index}"), "Provider", false))
+                    .collect(),
+            )
+            .validate(),
+            Err(UiError::DropdownOptionsLimit(100))
+        );
+        assert_eq!(
+            dropdown("chatgpt", vec![option("", "Empty", false)]).validate(),
+            Err(UiError::EmptyDropdownOptionValue)
+        );
+        assert_eq!(
+            dropdown(
+                "chatgpt",
+                vec![option(&"é".repeat(129), "Oversized", false)]
+            )
+            .validate(),
+            Err(UiError::DropdownOptionValueLimit(256))
+        );
+        assert_eq!(
+            dropdown("chatgpt", vec![option("chatgpt", &"é".repeat(257), false)]).validate(),
+            Err(UiError::DropdownOptionTitleLimit(512))
+        );
+        assert_eq!(
+            dropdown(
+                "chatgpt",
+                vec![
+                    option("chatgpt", "ChatGPT", false),
+                    option("chatgpt", "Duplicate", false),
+                ],
+            )
+            .validate(),
+            Err(UiError::DuplicateDropdownOption("chatgpt".into()))
+        );
+        assert_eq!(
+            dropdown(
+                "claude",
+                vec![
+                    option("chatgpt", "ChatGPT", false),
+                    option("claude", "Claude", true),
+                ],
+            )
+            .validate(),
+            Err(UiError::InvalidDropdownValue("claude".into()))
+        );
+    }
+
+    #[test]
+    fn dropdown_patch_and_event_require_enabled_option() {
+        let mut session = UiSession::new(
+            "session",
+            UiNode::Dropdown {
+                id: NodeId::from("provider"),
+                value: "chatgpt".into(),
+                options: vec![
+                    DropdownOption {
+                        value: "chatgpt".into(),
+                        title: "ChatGPT".into(),
+                        disabled: false,
+                    },
+                    DropdownOption {
+                        value: "claude".into(),
+                        title: "Claude".into(),
+                        disabled: false,
+                    },
+                    DropdownOption {
+                        value: "gemini".into(),
+                        title: "Gemini".into(),
+                        disabled: true,
+                    },
+                ],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            session
+                .apply(UiPatch::SetValue {
+                    id: NodeId::from("provider"),
+                    value: serde_json::json!("claude"),
+                })
+                .unwrap(),
+            1
+        );
+        assert!(matches!(
+            session.apply(UiPatch::SetValue {
+                id: NodeId::from("provider"),
+                value: serde_json::json!("gemini"),
+            }),
+            Err(UiError::InvalidDropdownValue(value)) if value == "gemini"
+        ));
+        assert!(session
+            .validate_event(&UiEvent::DropdownChanged {
+                id: NodeId::from("provider"),
+                value: "chatgpt".into(),
+            })
+            .is_ok());
+        assert_eq!(
+            session.validate_event(&UiEvent::DropdownChanged {
+                id: NodeId::from("provider"),
+                value: "gemini".into(),
+            }),
+            Err(UiError::InvalidEventTarget(NodeId::from("provider")))
+        );
     }
 
     #[test]

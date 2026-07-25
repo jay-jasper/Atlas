@@ -3,6 +3,9 @@ use std::collections::HashSet;
 use url::{Host, Url};
 
 const MAX_WEBVIEW_HOSTS: usize = 64;
+const MAX_DROPDOWN_OPTIONS: usize = 100;
+const MAX_DROPDOWN_VALUE_BYTES: usize = 256;
+const MAX_DROPDOWN_TITLE_BYTES: usize = 512;
 
 pub fn validate_tree(root: &UiNode, limits: &UiLimits) -> Result<(), UiError> {
     let encoded =
@@ -111,6 +114,7 @@ fn validate_node(
             validate_id(action, limits)?;
         }
         UiNode::TextField { placeholder, .. } => validate_string(placeholder, limits)?,
+        UiNode::Dropdown { value, options, .. } => validate_dropdown(value, options)?,
         UiNode::Toggle { label, .. } => validate_string(label, limits)?,
         UiNode::Slider {
             value, min, max, ..
@@ -232,7 +236,41 @@ fn set_value(target: &mut UiNode, id: &NodeId, value: serde_json::Value) -> Resu
                 .as_bool()
                 .ok_or_else(|| UiError::InvalidPatchTarget(id.clone()))?;
         }
+        UiNode::Dropdown { value: current, .. } => {
+            *current = value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| UiError::InvalidPatchTarget(id.clone()))?;
+        }
         _ => return Err(UiError::InvalidPatchTarget(id.clone())),
+    }
+    Ok(())
+}
+
+fn validate_dropdown(value: &str, options: &[crate::DropdownOption]) -> Result<(), UiError> {
+    if options.len() > MAX_DROPDOWN_OPTIONS {
+        return Err(UiError::DropdownOptionsLimit(MAX_DROPDOWN_OPTIONS));
+    }
+    let mut values = HashSet::with_capacity(options.len());
+    for option in options {
+        if option.value.is_empty() {
+            return Err(UiError::EmptyDropdownOptionValue);
+        }
+        if option.value.len() > MAX_DROPDOWN_VALUE_BYTES {
+            return Err(UiError::DropdownOptionValueLimit(MAX_DROPDOWN_VALUE_BYTES));
+        }
+        if option.title.len() > MAX_DROPDOWN_TITLE_BYTES {
+            return Err(UiError::DropdownOptionTitleLimit(MAX_DROPDOWN_TITLE_BYTES));
+        }
+        if !values.insert(option.value.as_str()) {
+            return Err(UiError::DuplicateDropdownOption(option.value.clone()));
+        }
+    }
+    if !options
+        .iter()
+        .any(|option| option.value == value && !option.disabled)
+    {
+        return Err(UiError::InvalidDropdownValue(value.to_owned()));
     }
     Ok(())
 }
