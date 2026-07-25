@@ -86,3 +86,19 @@ fn follows_relative_imports_and_reexports() {
     let report = analyze_project(&source.join("main.ts"), directory.path()).unwrap();
     assert!(report.capabilities.contains("clipboard.read"));
 }
+
+#[test]
+fn follows_json_imports_without_parsing_them_as_source() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("src");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(
+        source.join("main.ts"),
+        r#"import catalog from "./catalog.json"; export default catalog;"#,
+    )
+    .unwrap();
+    std::fs::write(source.join("catalog.json"), r#"{"providers":["chatgpt"]}"#).unwrap();
+
+    let report = analyze_project(&source.join("main.ts"), directory.path()).unwrap();
+    assert!(report.compatibility.is_empty());
+}

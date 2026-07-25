@@ -90,6 +90,13 @@ pub fn analyze_project(
         if !visited.insert(module.clone()) {
             continue;
         }
+        if module.extension().and_then(|value| value.to_str()) == Some("json") {
+            let contents = std::fs::read_to_string(&module)?;
+            serde_json::from_str::<serde_json::Value>(&contents).map_err(|error| {
+                BuilderError::Analysis(format!("{}: {error}", module.display()))
+            })?;
+            continue;
+        }
         let mut analysis = analyze_source(&std::fs::read_to_string(&module)?, &module)?;
         for specifier in &analysis.module_specifiers {
             if let Some(resolved) = resolve_relative_module(&module, specifier) {
