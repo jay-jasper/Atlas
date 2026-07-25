@@ -24,6 +24,19 @@ final class BlockKitNodeTests: XCTestCase {
                        .toggle(id: "t", label: "On", value: true))
         XCTAssertEqual(BlockKitNode.parse(#"{"kind":"slider","id":"s","value":2,"min":0,"max":10}"#),
                        .slider(id: "s", value: 2, min: 0, max: 10))
+        XCTAssertEqual(
+            BlockKitNode.parse(
+                #"{"kind":"dropdown","id":"provider","value":"chatgpt","options":[{"value":"chatgpt","title":"ChatGPT"},{"value":"claude","title":"Claude","disabled":true}]}"#
+            ),
+            .dropdown(
+                id: "provider",
+                value: "chatgpt",
+                options: [
+                    .init(value: "chatgpt", title: "ChatGPT", disabled: false),
+                    .init(value: "claude", title: "Claude", disabled: true),
+                ]
+            )
+        )
     }
 
     func testUnknownKindFallsBack() {

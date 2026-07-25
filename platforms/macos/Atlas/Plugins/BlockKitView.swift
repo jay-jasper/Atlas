@@ -48,6 +48,13 @@ struct BlockKitView: View {
             Button(label) { onEvent(.buttonClick(action: action)) }
         case .textField(let id, let placeholder):
             BlockKitTextField(id: id, placeholder: placeholder, onEvent: onEvent)
+        case .dropdown(let id, let value, let options):
+            BlockKitDropdown(
+                id: id,
+                initial: value,
+                options: options,
+                onEvent: onEvent
+            )
         case .toggle(let id, let label, let value):
             BlockKitToggle(id: id, label: label, initial: value, onEvent: onEvent)
         case .slider(let id, let value, let min, let max):
@@ -61,6 +68,7 @@ struct BlockKitView: View {
 enum BlockKitEvent: Equatable {
     case buttonClick(action: String)
     case textChanged(id: String, value: String)
+    case dropdownChanged(id: String, value: String)
     case toggleChanged(id: String, value: Bool)
     case sliderChanged(id: String, value: Double)
 }
@@ -75,6 +83,39 @@ private struct BlockKitTextField: View {
         TextField(placeholder, text: $text)
             .textFieldStyle(.roundedBorder)
             .onChange(of: text) { newValue in onEvent(.textChanged(id: id, value: newValue)) }
+    }
+}
+
+private struct BlockKitDropdown: View {
+    let id: String
+    let options: [BlockKitDropdownOption]
+    let onEvent: (BlockKitEvent) -> Void
+    @State private var value: String
+
+    init(
+        id: String,
+        initial: String,
+        options: [BlockKitDropdownOption],
+        onEvent: @escaping (BlockKitEvent) -> Void
+    ) {
+        self.id = id
+        self.options = options
+        self.onEvent = onEvent
+        _value = State(initialValue: initial)
+    }
+
+    var body: some View {
+        Picker("", selection: $value) {
+            ForEach(options, id: \.value) { option in
+                Text(option.title)
+                    .tag(option.value)
+                    .disabled(option.disabled)
+            }
+        }
+        .pickerStyle(.menu)
+        .onChange(of: value) { newValue in
+            onEvent(.dropdownChanged(id: id, value: newValue))
+        }
     }
 }
 

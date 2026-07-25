@@ -374,6 +374,8 @@ final class PluginsService: ObservableObject {
             object = ["kind": "button-click", "action": action]
         case .textChanged(let id, let value):
             object = ["kind": "text-changed", "id": id, "value": value]
+        case .dropdownChanged(let id, let value):
+            object = ["kind": "dropdown-changed", "id": id, "value": value]
         case .toggleChanged(let id, let value):
             object = ["kind": "toggle-changed", "id": id, "value": value]
         case .sliderChanged(let id, let value):

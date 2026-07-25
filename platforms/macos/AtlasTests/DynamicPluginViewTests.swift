@@ -3,6 +3,21 @@ import WebKit
 @testable import Atlas
 
 final class DynamicPluginViewTests: XCTestCase {
+    func testDecodesDropdownAndSerializesChangeEvent() throws {
+        let node = try decode(
+            #"{"kind":"dropdown","id":"provider","value":"chatgpt","options":[{"value":"chatgpt","title":"ChatGPT"},{"value":"claude","title":"Claude","disabled":true}]}"#
+        )
+
+        XCTAssertEqual(node.kind, .dropdown)
+        XCTAssertEqual(node.value, .string("chatgpt"))
+        XCTAssertEqual(node.options.map(\.value), ["chatgpt", "claude"])
+        XCTAssertTrue(node.options[1].disabled)
+        XCTAssertEqual(
+            DynamicPluginUIEvent.dropdown(id: "provider", value: "claude").json,
+            #"{"id":"provider","kind":"dropdown-changed","value":"claude"}"#
+        )
+    }
+
     @MainActor
     func testWebViewRegistryRejectsStaleGenerationAndCancelsSession() {
         let registry = PluginWebViewRegistry()

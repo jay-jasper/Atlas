@@ -2,6 +2,23 @@ import AppKit
 import SwiftUI
 import WebKit
 
+struct DynamicPluginDropdownOption: Decodable, Equatable {
+    let value: String
+    let title: String
+    let disabled: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case value, title, disabled
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        value = try values.decode(String.self, forKey: .value)
+        title = try values.decode(String.self, forKey: .title)
+        disabled = try values.decodeIfPresent(Bool.self, forKey: .disabled) ?? false
+    }
+}
+
 struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     enum Kind: String, Decodable {
         case vstack, hstack, section, list
@@ -11,7 +28,7 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         case action, navigation, spacer, text, image, code, progress, button
         case webView = "web-view"
         case textField = "text-field"
-        case toggle, slider
+        case dropdown, toggle, slider
     }
 
     let kind: Kind
@@ -29,6 +46,7 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     var icon: String?
     var selected: Bool?
     var placeholder: String?
+    var options: [DynamicPluginDropdownOption]
     var minimum: Double?
     var maximum: Double?
     var markdown: String?
@@ -36,7 +54,7 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     var children: [DynamicPluginNode]
 
     private enum CodingKeys: String, CodingKey {
-        case kind, id, title, subtitle, value, url, language, label, action, icon, selected, placeholder
+        case kind, id, title, subtitle, value, url, language, label, action, icon, selected, placeholder, options
         case allowedHosts = "allowed_hosts"
         case profile, persistent
         case minimum = "min"
@@ -61,6 +79,7 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         icon = try values.decodeIfPresent(String.self, forKey: .icon)
         selected = try values.decodeIfPresent(Bool.self, forKey: .selected)
         placeholder = try values.decodeIfPresent(String.self, forKey: .placeholder)
+        options = try values.decodeIfPresent([DynamicPluginDropdownOption].self, forKey: .options) ?? []
         minimum = try values.decodeIfPresent(Double.self, forKey: .minimum)
         maximum = try values.decodeIfPresent(Double.self, forKey: .maximum)
         markdown = try values.decodeIfPresent(String.self, forKey: .markdown)
@@ -311,6 +330,18 @@ struct DynamicPluginView: View {
                 get: { node.value?.string ?? "" },
                 set: { send(.text(id: node.id, value: $0)) }
             ))
+        case .dropdown:
+            Picker("", selection: Binding(
+                get: { node.value?.string ?? "" },
+                set: { send(.dropdown(id: node.id, value: $0)) }
+            )) {
+                ForEach(node.options, id: \.value) { option in
+                    Text(option.title)
+                        .tag(option.value)
+                        .disabled(option.disabled)
+                }
+            }
+            .pickerStyle(.menu)
         case .toggle:
             Toggle(node.label ?? "", isOn: Binding(
                 get: { node.value?.boolean ?? false },
@@ -600,6 +631,7 @@ enum PluginWebViewDataStores {
 enum DynamicPluginUIEvent: Equatable {
     case action(id: String, action: String)
     case text(id: String, value: String)
+    case dropdown(id: String, value: String)
     case toggle(id: String, value: Bool)
     case slider(id: String, value: Double)
 
@@ -610,6 +642,8 @@ enum DynamicPluginUIEvent: Equatable {
             object = ["kind": "action-invoked", "id": id, "action": action]
         case .text(let id, let value):
             object = ["kind": "text-changed", "id": id, "value": value]
+        case .dropdown(let id, let value):
+            object = ["kind": "dropdown-changed", "id": id, "value": value]
         case .toggle(let id, let value):
             object = ["kind": "toggle-changed", "id": id, "value": value]
         case .slider(let id, let value):
