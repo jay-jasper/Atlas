@@ -15,6 +15,15 @@ import {
   type WebViewAutomationPlan,
   type WebViewAutomationResult,
 } from "./plans.js";
+import {
+  collectPane,
+  type CollectionOptions,
+} from "./collection.js";
+import {
+  createDiagnostic,
+  type DiagnosticOperation,
+  type DiagnosticRecord,
+} from "./diagnostics.js";
 
 export interface AutomationPort {
   run(plan: WebViewAutomationPlan): Promise<WebViewAutomationResult>;
@@ -23,6 +32,9 @@ export interface AutomationPort {
 
 export interface BroadcastTransactionOptions {
   readonly tokenFactory?: () => string;
+  readonly collectionOptions?: CollectionOptions;
+  readonly onDiagnostic?: (record: DiagnosticRecord) => void;
+  readonly pluginVersion?: string;
 }
 
 function defaultToken(): string {
@@ -49,6 +61,9 @@ export class BroadcastTransaction {
   private state = initialWorkspaceState();
   private readonly listeners = new Set<(state: WorkspaceState) => void>();
   private readonly tokenFactory: () => string;
+  private readonly collectionOptions: CollectionOptions;
+  private readonly onDiagnostic?: (record: DiagnosticRecord) => void;
+  private readonly pluginVersion: string;
   private controller?: AbortController;
   private readonly filledPaneIds = new Set<string>();
 
@@ -57,6 +72,9 @@ export class BroadcastTransaction {
     options: BroadcastTransactionOptions = {},
   ) {
     this.tokenFactory = options.tokenFactory ?? defaultToken;
+    this.collectionOptions = options.collectionOptions ?? {};
+    this.onDiagnostic = options.onDiagnostic;
+    this.pluginVersion = options.pluginVersion ?? "0.2.0";
   }
 
   snapshot(): WorkspaceState {
@@ -86,6 +104,7 @@ export class BroadcastTransaction {
     });
 
     const outcomes = await Promise.all(targets.map(async (target) => {
+      const startedAt = Date.now();
       try {
         let baseline = "";
         try {
@@ -124,6 +143,7 @@ export class BroadcastTransaction {
         });
         return undefined;
       } catch (error) {
+        this.emitDiagnostic(target, "prepare", startedAt, error);
         this.dispatchIfActive({
           type: "pane-updated",
           token,
@@ -148,7 +168,7 @@ export class BroadcastTransaction {
   async confirmSend(): Promise<void> {
     const token = this.requiredToken();
     this.dispatch({ type: "send-confirmed", token });
-    await this.sendTargets(token, this.state.targets);
+    await this.sendTargets(token, this.state.targets, "send");
   }
 
   async retryFailed(paneIds: readonly string[]): Promise<void> {
@@ -160,7 +180,15 @@ export class BroadcastTransaction {
       return target;
     });
     this.dispatch({ type: "retry-send", token, paneIds });
-    await this.sendTargets(token, targets);
+    await this.sendTargets(token, targets, "retry");
+  }
+
+  async continueWaiting(paneId: string): Promise<void> {
+    const token = this.requiredToken();
+    const target = this.state.targets.find((candidate) => candidate.paneId === paneId);
+    if (!target) throw new Error(`pane-missing:${paneId}`);
+    this.dispatch({ type: "continue-waiting", token, paneId });
+    await this.collectTargets(token, [target]);
   }
 
   async cancel(): Promise<void> {
@@ -179,10 +207,12 @@ export class BroadcastTransaction {
   private async sendTargets(
     token: string,
     targets: readonly PaneTarget[],
+    operation: "send" | "retry",
   ): Promise<void> {
     const controller = this.controller ?? new AbortController();
     this.controller = controller;
     await Promise.all(targets.map(async (target) => {
+      const startedAt = Date.now();
       try {
         await this.port.run(sendPlan(target, controller.signal));
         this.filledPaneIds.delete(target.paneId);
@@ -193,6 +223,7 @@ export class BroadcastTransaction {
           phase: "waiting",
         });
       } catch (error) {
+        this.emitDiagnostic(target, operation, startedAt, error);
         this.dispatchIfActive({
           type: "pane-updated",
           token,
@@ -204,6 +235,60 @@ export class BroadcastTransaction {
     }));
     if (this.state.token === token) {
       this.dispatch({ type: "send-settled", token });
+    }
+    const waitingTargets = targets.filter(
+      (target) => this.state.panes[target.paneId]?.phase === "waiting",
+    );
+    if (waitingTargets.length > 0) {
+      await this.collectTargets(token, waitingTargets);
+    }
+  }
+
+  private async collectTargets(
+    token: string,
+    targets: readonly PaneTarget[],
+  ): Promise<void> {
+    const controller = this.controller ?? new AbortController();
+    this.controller = controller;
+    await Promise.all(targets.map(async (target) => {
+      const startedAt = Date.now();
+      try {
+        const answer = await collectPane(
+          this.port,
+          target,
+          this.state.panes[target.paneId]?.baseline ?? "",
+          controller.signal,
+          (phase) => this.dispatchIfActive({
+            type: "pane-updated",
+            token,
+            paneId: target.paneId,
+            phase,
+          }),
+          this.collectionOptions,
+        );
+        this.dispatchIfActive({
+          type: "pane-updated",
+          token,
+          paneId: target.paneId,
+          phase: "collected",
+          answer,
+        });
+      } catch (error) {
+        this.emitDiagnostic(target, "collect", startedAt, error);
+        this.dispatchIfActive({
+          type: "pane-updated",
+          token,
+          paneId: target.paneId,
+          phase: "collection-failed",
+          errorCode: codeFrom(error),
+        });
+      }
+    }));
+    if (
+      this.state.token === token
+      && (this.state.phase === "collecting" || this.state.phase === "partial")
+    ) {
+      this.dispatch({ type: "collection-settled", token });
     }
   }
 
@@ -221,6 +306,33 @@ export class BroadcastTransaction {
   private requiredToken(): string {
     if (!this.state.token) throw new Error(`illegal-transition:${this.state.phase}`);
     return this.state.token;
+  }
+
+  private emitDiagnostic(
+    target: PaneTarget,
+    operation: DiagnosticOperation,
+    startedAt: number,
+    error: unknown,
+  ): void {
+    if (!this.onDiagnostic) return;
+    const completedSteps = (
+      error
+      && typeof error === "object"
+      && "completedSteps" in error
+      && typeof error.completedSteps === "number"
+    )
+      ? error.completedSteps
+      : 0;
+    this.onDiagnostic(createDiagnostic({
+      timestamp: Date.now(),
+      pluginVersion: this.pluginVersion,
+      providerId: target.providerId,
+      selectorVersion: target.selectorVersion,
+      operation,
+      completedSteps,
+      durationMs: Math.max(0, Date.now() - startedAt),
+      error,
+    }));
   }
 
   private dispatchIfActive(action: WorkspaceAction): void {

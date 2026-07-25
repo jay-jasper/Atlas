@@ -48,14 +48,17 @@ function replacement(plan: WebViewAutomationPlan): string | undefined {
 }
 
 function successfulPort(): FakePort {
+  const sent = new Set<string>();
   return new FakePort(async (plan) => {
+    if (isClick(plan)) sent.add(plan.nodeId);
     if (isExtract(plan)) {
       const selector = plan.steps[0].selectors[0];
+      const isResponse = selector.includes("assistant") || selector.includes("streaming");
       return {
         nodeId: plan.nodeId,
         completedSteps: 1,
-        output: selector.includes("assistant") || selector.includes("streaming")
-          ? "old answer"
+        output: isResponse
+          ? sent.has(plan.nodeId) ? "new answer" : "old answer"
           : "hello",
       };
     }
@@ -107,13 +110,18 @@ describe("BroadcastTransaction", () => {
   it("sends once per prepared pane and retries only failed panes", async () => {
     const port = successfulPort();
     let claudeClicks = 0;
+    const sent = new Set<string>();
     port.handler = async (plan) => {
+      if (isClick(plan)) sent.add(plan.nodeId);
       if (isExtract(plan)) {
         const selector = plan.steps[0].selectors[0];
+        const isResponse = selector.includes("assistant") || selector.includes("streaming");
         return {
           nodeId: plan.nodeId,
           completedSteps: 1,
-          output: selector.includes("assistant") || selector.includes("streaming") ? "old" : "hello",
+          output: isResponse
+            ? sent.has(plan.nodeId) ? "new answer" : "old"
+            : "hello",
         };
       }
       if (isClick(plan) && plan.nodeId.includes("claude")) {
@@ -131,7 +139,7 @@ describe("BroadcastTransaction", () => {
     await transaction.confirmSend();
 
     expect(transaction.snapshot().phase).toBe("partial");
-    expect(transaction.snapshot().panes[targets[0].paneId].phase).toBe("waiting");
+    expect(transaction.snapshot().panes[targets[0].paneId].phase).toBe("collected");
     expect(transaction.snapshot().panes[targets[1].paneId].phase).toBe("send-failed");
 
     await transaction.retryFailed([targets[1].paneId]);
@@ -139,8 +147,9 @@ describe("BroadcastTransaction", () => {
     const clicks = port.plans.filter(isClick);
     expect(clicks.filter((plan) => plan.nodeId === targets[0].paneId)).toHaveLength(1);
     expect(clicks.filter((plan) => plan.nodeId === targets[1].paneId)).toHaveLength(2);
-    expect(transaction.snapshot().panes[targets[0].paneId].phase).toBe("waiting");
-    expect(transaction.snapshot().panes[targets[1].paneId].phase).toBe("waiting");
+    expect(transaction.snapshot().phase).toBe("completed");
+    expect(transaction.snapshot().panes[targets[0].paneId].phase).toBe("collected");
+    expect(transaction.snapshot().panes[targets[1].paneId].phase).toBe("collected");
   });
 
   it("aborts pending work and ignores late results after cancellation", async () => {

@@ -68,6 +68,7 @@ export type WorkspaceAction =
   | { type: "prepare-failed"; token: string }
   | { type: "send-confirmed"; token: string }
   | { type: "send-settled"; token: string }
+  | { type: "collection-settled"; token: string }
   | { type: "retry-send"; token: string; paneIds: readonly string[] }
   | { type: "continue-waiting"; token: string; paneId: string }
   | { type: "cancel-started"; token: string }
@@ -203,6 +204,18 @@ export function reduceWorkspace(
     };
   case "send-settled": {
     assertPhase(state, ["sending"]);
+    const panes = Object.values(state.panes);
+    const failed = panes.some(
+      (pane) => pane.phase === "send-failed" || pane.phase === "collection-failed",
+    );
+    const allCollected = panes.every((pane) => pane.phase === "collected");
+    return {
+      ...state,
+      phase: allCollected ? "completed" : failed ? "partial" : "collecting",
+    };
+  }
+  case "collection-settled": {
+    assertPhase(state, ["collecting", "partial"]);
     const panes = Object.values(state.panes);
     const failed = panes.some(
       (pane) => pane.phase === "send-failed" || pane.phase === "collection-failed",
