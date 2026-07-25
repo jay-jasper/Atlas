@@ -1,0 +1,42 @@
+{
+  "name": "com.atlas.multichat-desk",
+  "title": "MultiChat Desk",
+  "description": "Atlas-native multi-provider AI workspace for macOS.",
+  "version": "0.1.0",
+  "author": "Atlas",
+  "capabilities": [
+    "ui.webview.automation",
+    "storage.kv",
+    "ui.webview:chatgpt.com",
+    "ui.webview:openai.com",
+    "ui.webview:claude.ai",
+    "ui.webview:anthropic.com",
+    "ui.webview:google.com",
+    "ui.webview:grok.com",
+    "ui.webview:x.ai",
+    "ui.webview:x.com",
+    "ui.webview:twitter.com",
+    "ui.webview:perplexity.ai",
+    "ui.webview:deepseek.com",
+    "ui.webview:qwen.ai",
+    "ui.webview:kimi.com",
+    "ui.webview:doubao.com",
+    "ui.webview:tencent.com",
+    "ui.webview:chatglm.cn",
+    "ui.webview:baidu.com",
+    "ui.webview:arena.ai",
+    "ui.webview:lmarena.ai"
+  ],
+  "commands": [
+    {
+      "name": "workspace",
+      "title": "Open MultiChat Desk",
+      "description": "Open the Phase 1 four-pane validation workspace",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@atlas/api": "workspace:*",
+    "react": "19.2.4"
+  }
+}
