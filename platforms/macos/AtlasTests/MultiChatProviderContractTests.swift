@@ -83,12 +83,17 @@ final class MultiChatProviderContractTests: XCTestCase {
         webView.loadFileURL(fixture, allowingReadAccessTo: fixtureDirectory)
         for _ in 0..<100 {
             let ready = try? await webView.callAsyncJavaScript(
-                "return document.readyState;",
+                """
+                return document.readyState === "complete"
+                  && document.body
+                  && document.body.innerHTML.length > 0;
+                """,
                 arguments: [:],
                 in: nil,
                 contentWorld: .page
-            ) as? String
-            if ready == "complete" {
+            ) as? Bool
+            if ready == true,
+               webView.url?.standardizedFileURL == fixture.standardizedFileURL {
                 return webView
             }
             try await Task.sleep(nanoseconds: 20_000_000)
