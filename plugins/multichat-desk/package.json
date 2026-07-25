@@ -2,7 +2,7 @@
   "name": "com.atlas.multichat-desk",
   "title": "MultiChat Desk",
   "description": "Atlas-native multi-provider AI workspace for macOS.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Atlas",
   "capabilities": [
     "ui.webview.automation",
@@ -31,7 +31,7 @@
     {
       "name": "workspace",
       "title": "Open MultiChat Desk",
-      "description": "Open the Phase 1 four-pane validation workspace",
+      "description": "Broadcast prompts safely across up to four AI providers",
       "mode": "view"
     }
   ],

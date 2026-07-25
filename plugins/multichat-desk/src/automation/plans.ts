@@ -1,35 +1,16 @@
 import { providerById } from "../providers/catalog.js";
 import type { PaneTarget } from "../state/model.js";
+import type {
+  WebViewAutomationPlan,
+  WebViewAutomationResult,
+  WebViewAutomationStep,
+} from "@atlas/api";
 
-export type AutomationStepKind =
-  | "wait"
-  | "replaceText"
-  | "click"
-  | "waitForStableContent"
-  | "extract";
-
-export interface WebViewAutomationStep {
-  readonly kind: AutomationStepKind;
-  readonly selectors: readonly string[];
-  readonly matchPolicy?: "firstVisible" | "lastVisible";
-  readonly value?: string;
-  readonly stableMs?: number;
-  readonly format?: "text" | "sanitizedHtml";
-}
-
-export interface WebViewAutomationPlan {
-  readonly nodeId: string;
-  readonly expectedHost: string;
-  readonly timeoutMs: number;
-  readonly signal?: AbortSignal;
-  readonly steps: readonly WebViewAutomationStep[];
-}
-
-export interface WebViewAutomationResult {
-  readonly nodeId: string;
-  readonly completedSteps: number;
-  readonly output?: string;
-}
+export type {
+  WebViewAutomationPlan,
+  WebViewAutomationResult,
+  WebViewAutomationStep,
+} from "@atlas/api";
 
 function plan(
   target: PaneTarget,

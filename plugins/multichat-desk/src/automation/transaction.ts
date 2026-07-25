@@ -87,6 +87,13 @@ export class BroadcastTransaction {
     return () => this.listeners.delete(listener);
   }
 
+  dispose(): void {
+    this.controller?.abort();
+    this.controller = undefined;
+    this.listeners.clear();
+    this.filledPaneIds.clear();
+  }
+
   setDraft(draft: string): void {
     this.dispatch({ type: "draft-changed", draft });
   }
