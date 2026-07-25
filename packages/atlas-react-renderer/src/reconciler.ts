@@ -50,7 +50,12 @@ function findHandler(root: ReactTestInstance, event: UiEvent): (() => void) | un
   });
   const props = candidates[0]?.props as Record<string, unknown> | undefined;
   if (!props) return undefined;
-  if (event.kind === "text-changed" || event.kind === "toggle-changed" || event.kind === "slider-changed") {
+  if (
+    event.kind === "text-changed"
+    || event.kind === "dropdown-changed"
+    || event.kind === "toggle-changed"
+    || event.kind === "slider-changed"
+  ) {
     const onChange = props.onChange;
     return typeof onChange === "function" ? () => (onChange as (value: unknown) => void)(event.value) : undefined;
   }

@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 export type UiNodeKind =
   | "vstack" | "hstack" | "section" | "list" | "list-item" | "detail"
   | "form" | "action-panel" | "action" | "navigation" | "spacer" | "text"
-  | "image" | "web-view" | "code" | "progress" | "button" | "text-field" | "toggle" | "slider";
+  | "image" | "web-view" | "code" | "progress" | "button" | "text-field"
+  | "dropdown" | "toggle" | "slider";
 
 export interface UiNode {
   kind: UiNodeKind;
@@ -24,6 +25,7 @@ export type UiEvent =
   | { kind: "button-click"; action: string }
   | { kind: "action-invoked"; id: string; action: string }
   | { kind: "text-changed"; id: string; value: string }
+  | { kind: "dropdown-changed"; id: string; value: string }
   | { kind: "toggle-changed"; id: string; value: boolean }
   | { kind: "slider-changed"; id: string; value: number };
 

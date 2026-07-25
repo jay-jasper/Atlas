@@ -63,6 +63,35 @@ describe("Atlas React renderer", () => {
       },
     }]);
   });
+
+  it("dispatches dropdown changes", () => {
+    const onChange = vi.fn();
+    const sink = new Sink();
+    const root = createAtlasRoot(sink);
+    root.render(
+      <atlas-dropdown
+        id="provider"
+        value="chatgpt"
+        options={[
+          { value: "chatgpt", title: "ChatGPT" },
+          { value: "claude", title: "Claude", disabled: true },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(sink.opened).toEqual({
+      kind: "dropdown",
+      id: "provider",
+      value: "chatgpt",
+      options: [
+        { value: "chatgpt", title: "ChatGPT" },
+        { value: "claude", title: "Claude", disabled: true },
+      ],
+    });
+    root.dispatch({ kind: "dropdown-changed", id: "provider", value: "claude" });
+    expect(onChange).toHaveBeenCalledWith("claude");
+  });
 });
 
 declare module "react" {
@@ -72,6 +101,7 @@ declare module "react" {
       button: Record<string, unknown>;
       vstack: Record<string, unknown>;
       "atlas-web-view": Record<string, unknown>;
+      "atlas-dropdown": Record<string, unknown>;
     }
   }
 }
