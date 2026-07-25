@@ -1,7 +1,61 @@
 import XCTest
+import WebKit
 @testable import Atlas
 
 final class DynamicPluginViewTests: XCTestCase {
+    @MainActor
+    func testWebViewRegistryRejectsStaleGenerationAndCancelsSession() {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "s1",
+            nodeID: "chatgpt"
+        )
+        let first = WKWebView()
+        let firstGeneration = registry.register(first, for: key)
+        let second = WKWebView()
+        let secondGeneration = registry.register(second, for: key)
+
+        XCTAssertNotEqual(firstGeneration, secondGeneration)
+        XCTAssertTrue(registry.resolve(key, generation: secondGeneration) === second)
+        XCTAssertNil(registry.resolve(key, generation: firstGeneration))
+
+        var cancelled = false
+        registry.trackCancellation(for: key) { cancelled = true }
+        registry.cancelSession(pluginID: key.pluginID, sessionID: key.sessionID)
+        XCTAssertTrue(cancelled)
+        XCTAssertNil(registry.resolve(key, generation: secondGeneration))
+    }
+
+    @MainActor
+    func testWebViewRegistryIsolatesKeysAndDoesNotRetainWebViews() {
+        let registry = PluginWebViewRegistry()
+        let firstKey = PluginWebViewKey(pluginID: "plugin-a", sessionID: "s1", nodeID: "pane")
+        let secondKey = PluginWebViewKey(pluginID: "plugin-a", sessionID: "s2", nodeID: "pane")
+        let thirdKey = PluginWebViewKey(pluginID: "plugin-b", sessionID: "s1", nodeID: "pane")
+        let fourthKey = PluginWebViewKey(pluginID: "plugin-a", sessionID: "s1", nodeID: "other")
+        let second = WKWebView()
+        let third = WKWebView()
+        let fourth = WKWebView()
+        registry.register(second, for: secondKey)
+        registry.register(third, for: thirdKey)
+        registry.register(fourth, for: fourthKey)
+
+        weak var released: WKWebView?
+        autoreleasepool {
+            let first = WKWebView()
+            released = first
+            registry.register(first, for: firstKey)
+            XCTAssertTrue(registry.resolve(firstKey) === first)
+        }
+
+        XCTAssertNil(released)
+        XCTAssertNil(registry.resolve(firstKey))
+        XCTAssertTrue(registry.resolve(secondKey) === second)
+        XCTAssertTrue(registry.resolve(thirdKey) === third)
+        XCTAssertTrue(registry.resolve(fourthKey) === fourth)
+    }
+
     func testDecodesEveryNativeContainerAndControl() throws {
         let node = try decode("""
         {

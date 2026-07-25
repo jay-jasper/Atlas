@@ -214,6 +214,8 @@ extension DynamicPluginNode {
 struct DynamicPluginView: View {
     let node: DynamicPluginNode
     let pluginID: String
+    let sessionID: String
+    let webViewRegistry: PluginWebViewRegistry
     let send: (DynamicPluginUIEvent) -> Void
 
     var body: some View {
@@ -283,11 +285,14 @@ struct DynamicPluginView: View {
         case .webView:
             if let url = node.url.flatMap(URL.init(string:)) {
                 PluginRemoteWebView(
+                    nodeID: node.id,
                     initialURL: url,
                     allowedHosts: node.allowedHosts,
                     scope: pluginID,
+                    sessionID: sessionID,
                     profile: node.profile ?? "default",
-                    persistent: node.persistent
+                    persistent: node.persistent,
+                    registry: webViewRegistry
                 )
             } else {
                 Label("Invalid WebView URL", systemImage: "exclamationmark.triangle")
@@ -322,7 +327,13 @@ struct DynamicPluginView: View {
     @ViewBuilder
     private var childViews: some View {
         ForEach(node.children) { child in
-            DynamicPluginView(node: child, pluginID: pluginID, send: send)
+            DynamicPluginView(
+                node: child,
+                pluginID: pluginID,
+                sessionID: sessionID,
+                webViewRegistry: webViewRegistry,
+                send: send
+            )
         }
     }
 }
@@ -343,11 +354,14 @@ private final class PluginWebViewModel: ObservableObject {
 }
 
 private struct PluginRemoteWebView: View {
+    let nodeID: String
     let initialURL: URL
     let allowedHosts: [String]
     let scope: String
+    let sessionID: String
     let profile: String
     let persistent: Bool
+    let registry: PluginWebViewRegistry
     @StateObject private var model = PluginWebViewModel()
 
     var body: some View {
@@ -377,7 +391,9 @@ private struct PluginRemoteWebView: View {
                 scope: scope,
                 profile: profile,
                 persistent: persistent,
-                model: model
+                model: model,
+                key: PluginWebViewKey(pluginID: scope, sessionID: sessionID, nodeID: nodeID),
+                registry: registry
             )
             .id("\(scope):\(profile):\(persistent)")
 
@@ -422,9 +438,16 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
     let profile: String
     let persistent: Bool
     @ObservedObject var model: PluginWebViewModel
+    let key: PluginWebViewKey
+    let registry: PluginWebViewRegistry
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(model: model, allowedHosts: allowedHosts)
+        Coordinator(
+            model: model,
+            allowedHosts: allowedHosts,
+            key: key,
+            registry: registry
+        )
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -439,6 +462,7 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         model.webView = webView
+        context.coordinator.generation = registry.register(webView, for: key)
         webView.load(URLRequest(url: initialURL))
         return webView
     }
@@ -452,6 +476,9 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+        if let generation = coordinator.generation {
+            coordinator.registry.unregister(coordinator.key, generation: generation)
+        }
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -468,10 +495,20 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let model: PluginWebViewModel
         var allowedHosts: Set<String>
+        let key: PluginWebViewKey
+        let registry: PluginWebViewRegistry
+        var generation: UInt64?
 
-        init(model: PluginWebViewModel, allowedHosts: [String]) {
+        init(
+            model: PluginWebViewModel,
+            allowedHosts: [String],
+            key: PluginWebViewKey,
+            registry: PluginWebViewRegistry
+        ) {
             self.model = model
             self.allowedHosts = Set(allowedHosts.map(RestrictedPluginWebView.normalizeHost))
+            self.key = key
+            self.registry = registry
         }
 
         func webView(
