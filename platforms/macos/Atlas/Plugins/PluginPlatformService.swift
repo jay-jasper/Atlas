@@ -473,6 +473,7 @@ final class PluginPlatformService: ObservableObject {
         let runningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         self.presentsSessionWindows = presentsSessionWindows ?? !runningTests
         self.capabilityRouter = capabilityRouter ?? PluginCapabilityRouter(adapters: [
+            PluginWebViewAutomationAdapter(registry: webViewRegistry),
             PluginFeedbackAdapter(),
             PluginPreferencesAdapter(),
             PluginFileAdapter(),

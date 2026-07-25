@@ -175,6 +175,167 @@ final class DynamicPluginViewTests: XCTestCase {
         ))
     }
 
+    func testAutomationHostPolicyAndSanitization() {
+        XCTAssertTrue(
+            PluginWebViewAutomationPolicy.host("auth.chatgpt.com", isWithin: "chatgpt.com")
+        )
+        XCTAssertFalse(
+            PluginWebViewAutomationPolicy.host("evilchatgpt.com", isWithin: "chatgpt.com")
+        )
+        let html = #"<p onclick="steal()">ok</p><script>steal()</script><iframe src="https://evil.example"></iframe>"#
+        let sanitized = PluginWebViewHTMLSanitizer.sanitize(html)
+        XCTAssertEqual(sanitized, "<p>ok</p>")
+    }
+
+    func testAutomationRequestRejectsRawScheme() throws {
+        let payload = Data(#"""
+        {
+          "nodeId":"pane",
+          "expectedHost":"https://chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[{"kind":"wait","selectors":["textarea"],"matchPolicy":"firstVisible"}]
+        }
+        """#.utf8)
+
+        XCTAssertThrowsError(try PluginWebViewAutomationRequest.decode(payload))
+    }
+
+    @MainActor
+    func testAutomationExecutesFixedPlanAndReturnsSanitizedExtraction() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-1",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(html: """
+        <!doctype html>
+        <html>
+          <body>
+            <div id="editor" contenteditable="true" style="width:300px;height:40px">seed</div>
+            <button id="send" style="width:100px;height:30px">Send</button>
+            <div id="answer" style="width:300px;min-height:40px"></div>
+            <script>
+              document.getElementById("send").addEventListener("click", () => {
+                const answer = document.getElementById("answer");
+                const text = document.getElementById("editor").textContent;
+                answer.innerHTML = '<p onclick="steal()">' + text + '</p>';
+                answer.appendChild(document.createElement("script"));
+                const iframe = document.createElement("iframe");
+                iframe.src = "https://evil.example";
+                answer.appendChild(iframe);
+              });
+            </script>
+          </body>
+        </html>
+        """)
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(registry: registry)
+        let payload = #"""
+        {
+          "resource":"chatgpt.com",
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[
+            {"kind":"wait","selectors":["#editor"],"matchPolicy":"firstVisible"},
+            {"kind":"replaceText","selectors":["#editor"],"value":"hello","matchPolicy":"firstVisible"},
+            {"kind":"click","selectors":["#send"],"matchPolicy":"firstVisible"},
+            {"kind":"waitForStableContent","selectors":["#answer"],"stableMs":100,"matchPolicy":"firstVisible"},
+            {"kind":"extract","selectors":["#answer"],"format":"sanitizedHtml","matchPolicy":"firstVisible"}
+          ]
+        }
+        """#
+        let result = try await adapter.perform(
+            context: PluginCapabilityContext(
+                pluginID: key.pluginID,
+                sessionID: key.sessionID
+            ),
+            request: PluginHostRequestPayload(
+                capability: "ui.webview.automation",
+                operation: "automation",
+                resource: "chatgpt.com",
+                payload: Array(payload.utf8)
+            )
+        )
+        let response = try XCTUnwrap(result as? [String: Any])
+
+        XCTAssertEqual(response["nodeId"] as? String, "chatgpt")
+        XCTAssertEqual(response["completedSteps"] as? Int, 5)
+        XCTAssertEqual(response["output"] as? String, "<p>hello</p>")
+    }
+
+    @MainActor
+    func testAutomationCancelsWhenRegistryGenerationChanges() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-2",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(
+            html: #"<div id="ready" style="width:10px;height:10px">ready</div>"#
+        )
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(registry: registry)
+        let payload = #"""
+        {
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[{"kind":"wait","selectors":["#never"],"matchPolicy":"firstVisible"}]
+        }
+        """#
+        let task = Task {
+            try await adapter.perform(
+                context: PluginCapabilityContext(
+                    pluginID: key.pluginID,
+                    sessionID: key.sessionID
+                ),
+                request: PluginHostRequestPayload(
+                    capability: "ui.webview.automation",
+                    operation: "automation",
+                    resource: "chatgpt.com",
+                    payload: Array(payload.utf8)
+                )
+            )
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        registry.register(WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600)), for: key)
+
+        do {
+            _ = try await task.value
+            XCTFail("expected navigation generation cancellation")
+        } catch {
+            XCTAssertEqual(
+                error as? PluginWebViewAutomationError,
+                .navigationChanged
+            )
+        }
+    }
+
+    @MainActor
+    private func loadedWebView(html: String) async throws -> WKWebView {
+        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        webView.loadHTMLString(
+            html,
+            baseURL: try XCTUnwrap(URL(string: "https://chatgpt.com/"))
+        )
+        for _ in 0..<100 {
+            let state = try? await webView.callAsyncJavaScript(
+                "return document.readyState;",
+                arguments: [:],
+                in: nil,
+                contentWorld: .page
+            ) as? String
+            if state == "complete" {
+                return webView
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        throw XCTSkip("WKWebView fixture did not finish loading")
+    }
+
     private func decode(_ json: String) throws -> DynamicPluginNode {
         try JSONDecoder().decode(DynamicPluginNode.self, from: Data(json.utf8))
     }

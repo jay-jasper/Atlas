@@ -158,6 +158,7 @@
 		4846CBEFDAC9C5801878AF0E /* LauncherStyleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B929DAD728EA0B09971567BA /* LauncherStyleStore.swift */; };
 		489EA13F0E1273EB58D0B705 /* DynamicPluginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D81566B40AB9AD5389758C23 /* DynamicPluginView.swift */; };
 		A4C9E3F17B2D4A6085CE9102 /* PluginWebViewRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C9E3F17B2D4A6085CE9101 /* PluginWebViewRegistry.swift */; };
+		A4C9E3F17B2D4A6085CE9104 /* PluginWebViewAutomation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C9E3F17B2D4A6085CE9103 /* PluginWebViewAutomation.swift */; };
 		49694DE371980C609D2FFC6A /* RaycastProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E7720005742D71C855F9037 /* RaycastProviders.swift */; };
 		498C3FC8D008F946F47A6EA8 /* ProxyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6C6223F77206E54276A45C /* ProxyService.swift */; };
 		49C2FD54FA919A0C1770A81E /* DeveloperModeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ADDCC22AE06361C0D43F25C /* DeveloperModeSettings.swift */; };
@@ -1042,6 +1043,7 @@
 		85BD92150758AC094F0E3F9E /* AtlasUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AtlasUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		87C78C6AE5B9FAA007CA88E0 /* PluginPlatformService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginPlatformService.swift; sourceTree = "<group>"; };
 		A4C9E3F17B2D4A6085CE9101 /* PluginWebViewRegistry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginWebViewRegistry.swift; sourceTree = "<group>"; };
+		A4C9E3F17B2D4A6085CE9103 /* PluginWebViewAutomation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginWebViewAutomation.swift; sourceTree = "<group>"; };
 		87D1024302FCC1A36D074A11 /* EncodingProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EncodingProvider.swift; sourceTree = "<group>"; };
 		87F5AAA90DA873ED4E34924F /* SearchProbeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchProbeTests.swift; sourceTree = "<group>"; };
 		886C13FF43F453D3AB5F633A /* LauncherModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LauncherModels.swift; sourceTree = "<group>"; };
@@ -2491,6 +2493,7 @@
 				F8F6A80D19157B6733FB2E14 /* PluginConsentView.swift */,
 				A32A1D44B796838281D9DFC5 /* PluginPlatformAdapters.swift */,
 				A4C9E3F17B2D4A6085CE9101 /* PluginWebViewRegistry.swift */,
+				A4C9E3F17B2D4A6085CE9103 /* PluginWebViewAutomation.swift */,
 				87C78C6AE5B9FAA007CA88E0 /* PluginPlatformService.swift */,
 				2ADDCC22AE06361C0D43F25C /* DeveloperModeSettings.swift */,
 				1B0782DF052A2AD99C1F58EB /* PluginDiagnosticsView.swift */,
@@ -3239,6 +3242,7 @@
 				36B82F5CF751D44039D8BA4F /* PluginConsentView.swift in Sources */,
 				1AA8E40201D8D0C080F90ADF /* PluginPlatformAdapters.swift in Sources */,
 				A4C9E3F17B2D4A6085CE9102 /* PluginWebViewRegistry.swift in Sources */,
+				A4C9E3F17B2D4A6085CE9104 /* PluginWebViewAutomation.swift in Sources */,
 				7513BD7B04B3983545AA463B /* PluginPlatformService.swift in Sources */,
 				49C2FD54FA919A0C1770A81E /* DeveloperModeSettings.swift in Sources */,
 				EC67B6FDC41F33ABE8B9D05C /* PluginDiagnosticsView.swift in Sources */,
