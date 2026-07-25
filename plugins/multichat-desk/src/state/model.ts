@@ -185,7 +185,12 @@ export function reduceWorkspace(
     return { ...state, phase: "prepared" };
   case "prepare-failed":
     assertPhase(state, ["preparing"]);
-    return initialWorkspaceState(state.draft);
+    return {
+      phase: "editing",
+      draft: state.draft,
+      targets: state.targets,
+      panes: state.panes,
+    };
   case "send-confirmed":
     assertPhase(state, ["prepared"]);
     return {

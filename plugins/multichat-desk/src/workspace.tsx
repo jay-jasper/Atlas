@@ -57,7 +57,7 @@ function ProviderPane({ provider }: { provider: Provider }) {
 
 export default function Workspace() {
   const [readiness, setReadiness] = useState<Readiness>(initialReadiness);
-  const activeRun = useRef<AbortController>();
+  const activeRun = useRef<AbortController | undefined>(undefined);
 
   useEffect(() => () => {
     activeRun.current?.abort();
