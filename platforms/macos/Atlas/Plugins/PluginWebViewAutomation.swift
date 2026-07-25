@@ -507,13 +507,36 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
             Self.elementLookupScript + """
             const element = pick();
             if (!element) return false;
-            if ("value" in element) {
-              element.value = value;
+            element.focus();
+            element.dispatchEvent(new InputEvent("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              data: value,
+              inputType: "insertText"
+            }));
+            if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+              const prototype = element instanceof HTMLTextAreaElement
+                ? HTMLTextAreaElement.prototype
+                : HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+              if (setter) {
+                setter.call(element, value);
+              } else {
+                element.value = value;
+              }
             } else {
               element.textContent = value;
             }
-            element.dispatchEvent(new Event("input", { bubbles: true }));
+            element.dispatchEvent(new InputEvent("input", {
+              bubbles: true,
+              data: value,
+              inputType: "insertText"
+            }));
             element.dispatchEvent(new Event("change", { bubbles: true }));
+            element.dispatchEvent(new CompositionEvent("compositionend", {
+              bubbles: true,
+              data: value
+            }));
             return true;
             """,
             arguments: [
@@ -560,6 +583,9 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
             const element = pick();
             if (!element) return null;
             if (format === "text") {
+              if ("value" in element && typeof element.value === "string") {
+                return element.value;
+              }
               return element.innerText || element.textContent || "";
             }
             const clone = element.cloneNode(true);
