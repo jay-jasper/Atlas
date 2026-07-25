@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Clipboard, atlasFetch, installHost, type AtlasHost } from "../src/index.js";
+import { Clipboard, atlasFetch, installHost, webview, type AtlasHost } from "../src/index.js";
 describe("capability mapping", () => {
   it("maps clipboard and https requests", async () => {
     const capabilities: string[] = [];
@@ -11,5 +11,47 @@ describe("capability mapping", () => {
     await Clipboard.readText();
     await atlasFetch("https://api.example.com/items");
     expect(capabilities).toEqual(["clipboard.read", "network.https"]);
+  });
+
+  it("maps bounded webview plans to the automation capability", async () => {
+    const calls: Array<{ capability: string; payload: unknown }> = [];
+    installHost({
+      async request<T>(capability: string, payload: unknown): Promise<T> {
+        calls.push({ capability, payload });
+        return { nodeId: "chatgpt", completedSteps: 1, output: "ready" } as T;
+      },
+    });
+
+    await webview.run({
+      nodeId: "chatgpt",
+      expectedHost: "chatgpt.com",
+      timeoutMs: 5_000,
+      steps: [{ kind: "extract", selectors: ["body"], format: "text" }],
+    });
+
+    expect(calls).toEqual([{
+      capability: "ui.webview.automation",
+      payload: {
+        resource: "chatgpt.com",
+        nodeId: "chatgpt",
+        expectedHost: "chatgpt.com",
+        timeoutMs: 5_000,
+        steps: [{
+          kind: "extract",
+          selectors: ["body"],
+          matchPolicy: "firstVisible",
+          format: "text",
+        }],
+      },
+    }]);
+  });
+
+  it("rejects raw schemes and empty selector lists before host dispatch", async () => {
+    await expect(webview.run({
+      nodeId: "pane",
+      expectedHost: "https://chatgpt.com",
+      timeoutMs: 5_000,
+      steps: [{ kind: "wait", selectors: [] }],
+    })).rejects.toMatchObject({ code: "invalid-argument" });
   });
 });
