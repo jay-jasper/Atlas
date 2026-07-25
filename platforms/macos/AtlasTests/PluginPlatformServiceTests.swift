@@ -1,4 +1,5 @@
 import XCTest
+import WebKit
 @testable import Atlas
 
 @MainActor
@@ -31,6 +32,111 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertEqual(service.sessions["session-a"]?.root.value, .string("new"))
         XCTAssertEqual(service.sessions["session-a"]?.revision, 1)
         XCTAssertNil(service.sessions["session-b"])
+    }
+
+    func testPatchRetainsFourWebViewGenerationsAndUICloseCancelsThem() throws {
+        let service = PluginPlatformService(
+            runtime: FakePluginPlatformRuntime(),
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        service.receive(event(
+            kind: .uiOpen,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-a",
+            sessionID: "session-a",
+            payload: #"""
+            {
+              "title":"MultiChat",
+              "root":{"kind":"vstack","id":"root","children":[
+                {"kind":"text","id":"status","value":"old"},
+                {"kind":"web-view","id":"chatgpt","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"]},
+                {"kind":"web-view","id":"claude","url":"https://claude.ai/","allowed_hosts":["claude.ai"]},
+                {"kind":"web-view","id":"gemini","url":"https://gemini.google.com/","allowed_hosts":["google.com"]},
+                {"kind":"web-view","id":"grok","url":"https://grok.com/","allowed_hosts":["grok.com"]}
+              ]}
+            }
+            """#
+        ))
+        let nodeIDs = ["chatgpt", "claude", "gemini", "grok"]
+        let webViews = nodeIDs.map { _ in WKWebView() }
+        let keys = nodeIDs.map {
+            PluginWebViewKey(
+                pluginID: "com.atlas.multichat",
+                sessionID: "session-a",
+                nodeID: $0
+            )
+        }
+        let generations = zip(keys, webViews).map {
+            service.webViewRegistry.register($1, for: $0)
+        }
+
+        service.receive(event(
+            kind: .uiPatch,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-a",
+            sessionID: "session-a",
+            payload: #"{"kind":"set-text","id":"status","value":"new"}"#
+        ))
+
+        for (index, key) in keys.enumerated() {
+            XCTAssertEqual(service.webViewRegistry.generation(for: key), generations[index])
+            XCTAssertTrue(
+                service.webViewRegistry.resolve(key, generation: generations[index])
+                    === webViews[index]
+            )
+        }
+
+        var cancelled = false
+        service.webViewRegistry.trackCancellation(for: keys[0]) {
+            cancelled = true
+        }
+        service.receive(event(
+            kind: .uiClose,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-a",
+            sessionID: "session-a",
+            payload: "{}"
+        ))
+
+        XCTAssertTrue(cancelled)
+        XCTAssertTrue(keys.allSatisfy { service.webViewRegistry.resolve($0) == nil })
+    }
+
+    func testExplicitSessionCancelCancelsRegisteredWebViewWork() {
+        let service = PluginPlatformService(
+            runtime: FakePluginPlatformRuntime(),
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        service.receive(event(
+            kind: .uiOpen,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-cancel",
+            sessionID: "session-cancel",
+            payload: #"""
+            {
+              "title":"MultiChat",
+              "root":{"kind":"web-view","id":"chatgpt","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"]}
+            }
+            """#
+        ))
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "session-cancel",
+            nodeID: "chatgpt"
+        )
+        let webView = WKWebView()
+        service.webViewRegistry.register(webView, for: key)
+        var cancelled = false
+        service.webViewRegistry.trackCancellation(for: key) {
+            cancelled = true
+        }
+
+        service.cancel(sessionID: "session-cancel")
+
+        XCTAssertTrue(cancelled)
+        XCTAssertNil(service.webViewRegistry.resolve(key))
     }
 
     func testConsentCanDenySubset() {

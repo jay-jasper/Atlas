@@ -578,7 +578,7 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
     }
 }
 
-private enum PluginWebViewDataStores {
+enum PluginWebViewDataStores {
     static func store(scope: String, profile: String, persistent: Bool) -> WKWebsiteDataStore {
         guard persistent else { return .nonPersistent() }
         if #available(macOS 14.0, *) {

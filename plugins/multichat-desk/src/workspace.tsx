@@ -6,24 +6,28 @@ const providers = [
     id: "chatgpt",
     name: "ChatGPT",
     url: "https://chatgpt.com/",
+    expectedHost: "chatgpt.com",
     allowedHosts: ["chatgpt.com", "openai.com"],
   },
   {
     id: "claude",
     name: "Claude",
     url: "https://claude.ai/new",
+    expectedHost: "claude.ai",
     allowedHosts: ["claude.ai", "anthropic.com"],
   },
   {
     id: "gemini",
     name: "Gemini",
     url: "https://gemini.google.com/app",
+    expectedHost: "gemini.google.com",
     allowedHosts: ["google.com"],
   },
   {
     id: "grok",
     name: "Grok",
     url: "https://grok.com/",
+    expectedHost: "grok.com",
     allowedHosts: ["grok.com", "x.ai", "x.com", "twitter.com"],
   },
 ] as const;
@@ -71,7 +75,7 @@ export default function Workspace() {
       try {
         const result = await webview.run({
           nodeId: `${provider.id}-pane`,
-          expectedHost: new URL(provider.url).host,
+          expectedHost: provider.expectedHost,
           timeoutMs: 15_000,
           signal: controller.signal,
           steps: [

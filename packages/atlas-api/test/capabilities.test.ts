@@ -54,4 +54,13 @@ describe("capability mapping", () => {
       steps: [{ kind: "wait", selectors: [] }],
     })).rejects.toMatchObject({ code: "invalid-argument" });
   });
+
+  it("enforces selector limits by UTF-8 bytes without browser globals", async () => {
+    await expect(webview.run({
+      nodeId: "pane",
+      expectedHost: "chatgpt.com",
+      timeoutMs: 5_000,
+      steps: [{ kind: "wait", selectors: ["😀".repeat(600)] }],
+    })).rejects.toMatchObject({ code: "invalid-argument" });
+  });
 });

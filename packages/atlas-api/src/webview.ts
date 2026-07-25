@@ -40,7 +40,29 @@ export interface WebViewAutomationResult {
   output?: string;
 }
 
-const textEncoder = new TextEncoder();
+function utf8Length(value: string): number {
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const codeUnit = value.charCodeAt(index);
+    if (codeUnit < 0x80) {
+      bytes += 1;
+    } else if (codeUnit < 0x800) {
+      bytes += 2;
+    } else if (
+      codeUnit >= 0xd800
+      && codeUnit <= 0xdbff
+      && index + 1 < value.length
+      && value.charCodeAt(index + 1) >= 0xdc00
+      && value.charCodeAt(index + 1) <= 0xdfff
+    ) {
+      bytes += 4;
+      index += 1;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
 
 function invalid(message: string): never {
   throw new AtlasApiError("invalid-argument", message);
@@ -64,12 +86,12 @@ function validate(plan: WebViewAutomationPlan): void {
     }
     if (
       step.selectors.some(
-        (selector) => !selector.trim() || textEncoder.encode(selector).length > 2_048,
+        (selector) => !selector.trim() || utf8Length(selector) > 2_048,
       )
     ) {
       invalid("selector is empty or too long");
     }
-    if (step.kind === "replaceText" && textEncoder.encode(step.value).length > 256 * 1_024) {
+    if (step.kind === "replaceText" && utf8Length(step.value) > 256 * 1_024) {
       invalid("replacement value is too long");
     }
     if (

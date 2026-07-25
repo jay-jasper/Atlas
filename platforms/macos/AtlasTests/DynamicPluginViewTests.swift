@@ -56,6 +56,30 @@ final class DynamicPluginViewTests: XCTestCase {
         XCTAssertTrue(registry.resolve(fourthKey) === fourth)
     }
 
+    @MainActor
+    func testPersistentWebViewProfilesUseStableIsolatedDataStores() throws {
+        guard #available(macOS 14.0, *) else { throw XCTSkip("persistent stores require macOS 14") }
+        let scope = "atlas-tests-\(UUID().uuidString)"
+        let firstKey = "Atlas.PluginWebViewStore.\(scope).chatgpt"
+        let secondKey = "Atlas.PluginWebViewStore.\(scope).claude"
+        defer {
+            UserDefaults.standard.removeObject(forKey: firstKey)
+            UserDefaults.standard.removeObject(forKey: secondKey)
+        }
+
+        _ = PluginWebViewDataStores.store(scope: scope, profile: "chatgpt", persistent: true)
+        let firstIdentifier = try XCTUnwrap(UserDefaults.standard.string(forKey: firstKey))
+        _ = PluginWebViewDataStores.store(scope: scope, profile: "claude", persistent: true)
+        let secondIdentifier = try XCTUnwrap(UserDefaults.standard.string(forKey: secondKey))
+        _ = PluginWebViewDataStores.store(scope: scope, profile: "chatgpt", persistent: true)
+
+        XCTAssertNotEqual(firstIdentifier, secondIdentifier)
+        XCTAssertEqual(
+            UserDefaults.standard.string(forKey: firstKey),
+            firstIdentifier
+        )
+    }
+
     func testDecodesEveryNativeContainerAndControl() throws {
         let node = try decode("""
         {
@@ -311,6 +335,47 @@ final class DynamicPluginViewTests: XCTestCase {
                 error as? PluginWebViewAutomationError,
                 .navigationChanged
             )
+        }
+    }
+
+    @MainActor
+    func testAutomationWaitHonorsHardTimeout() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-timeout",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(
+            html: #"<div id="ready" style="width:10px;height:10px">ready</div>"#
+        )
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(registry: registry)
+        let payload = #"""
+        {
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":100,
+          "steps":[{"kind":"wait","selectors":["#never"],"matchPolicy":"firstVisible"}]
+        }
+        """#
+
+        do {
+            _ = try await adapter.perform(
+                context: PluginCapabilityContext(
+                    pluginID: key.pluginID,
+                    sessionID: key.sessionID
+                ),
+                request: PluginHostRequestPayload(
+                    capability: "ui.webview.automation",
+                    operation: "automation",
+                    resource: "chatgpt.com",
+                    payload: Array(payload.utf8)
+                )
+            )
+            XCTFail("expected hard timeout")
+        } catch {
+            XCTAssertEqual(error as? PluginWebViewAutomationError, .timedOut)
         }
     }
 

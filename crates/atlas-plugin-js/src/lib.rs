@@ -414,6 +414,50 @@ if (!globalThis.__atlasTimers) {
     };
     globalThis.performance ??= { now: () => Date.now(), measure() {}, mark() {}, clearMarks() {}, clearMeasures() {} };
     globalThis.queueMicrotask ??= callback => Promise.resolve().then(callback);
+    if (!globalThis.AbortController) {
+        class AtlasAbortSignal {
+            constructor() {
+                this.aborted = false;
+                this.reason = undefined;
+                this.listeners = new Set();
+            }
+            addEventListener(type, listener, options = {}) {
+                if (type !== "abort" || !listener) return;
+                this.listeners.add({ listener, once: Boolean(options?.once) });
+            }
+            removeEventListener(type, listener) {
+                if (type !== "abort") return;
+                for (const entry of this.listeners) {
+                    if (entry.listener === listener) this.listeners.delete(entry);
+                }
+            }
+            throwIfAborted() {
+                if (this.aborted) throw this.reason ?? new Error("The operation was aborted");
+            }
+            dispatchAbort() {
+                for (const entry of [...this.listeners]) {
+                    if (typeof entry.listener === "function") {
+                        entry.listener.call(this, { type: "abort", target: this });
+                    } else {
+                        entry.listener.handleEvent?.({ type: "abort", target: this });
+                    }
+                    if (entry.once) this.listeners.delete(entry);
+                }
+            }
+        }
+        globalThis.AbortSignal = AtlasAbortSignal;
+        globalThis.AbortController = class AbortController {
+            constructor() {
+                this.signal = new AtlasAbortSignal();
+            }
+            abort(reason = new Error("The operation was aborted")) {
+                if (this.signal.aborted) return;
+                this.signal.aborted = true;
+                this.signal.reason = reason;
+                this.signal.dispatchAbort();
+            }
+        };
+    }
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     globalThis.__atlasTimers = new Map();
     globalThis.__atlasTimerId = 0;
@@ -525,6 +569,35 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plugin.call("start", "[]").unwrap(), r#"{"ready":true}"#);
+    }
+
+    #[test]
+    fn provides_abort_controller_for_plugin_requests() {
+        let plugin = JsPlugin::spawn(
+            r#"
+            export default {
+                start() {
+                    const controller = new AbortController();
+                    let notifications = 0;
+                    const listener = () => notifications += 1;
+                    controller.signal.addEventListener("abort", listener, { once: true });
+                    controller.abort("cancelled");
+                    controller.abort("ignored");
+                    controller.signal.removeEventListener("abort", listener);
+                    return {
+                        aborted: controller.signal.aborted,
+                        reason: controller.signal.reason,
+                        notifications
+                    };
+                }
+            };
+            "#,
+        )
+        .unwrap();
+        assert_eq!(
+            plugin.call("start", "[]").unwrap(),
+            r#"{"aborted":true,"notifications":1,"reason":"cancelled"}"#
+        );
     }
 
     #[test]

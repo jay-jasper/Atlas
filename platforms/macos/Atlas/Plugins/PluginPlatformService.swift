@@ -459,7 +459,7 @@ final class PluginPlatformService: ObservableObject {
     private let runtime: any PluginPlatformRuntime
     private let capabilityRouter: PluginCapabilityRouter
     private let presentsSessionWindows: Bool
-    fileprivate let webViewRegistry = PluginWebViewRegistry()
+    let webViewRegistry = PluginWebViewRegistry()
     private var callback: PluginPlatformCallbackBridge?
     private var sessionWindows: [String: PluginSessionWindowController] = [:]
 
