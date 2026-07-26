@@ -187,6 +187,11 @@ dictionary AiProviderConfig {
     u32? max_tokens;
 };
 
+dictionary AiGenerateMessage {
+    string role;
+    string content;
+};
+
 dictionary AiDetectedCli {
     string kind_id;
     string display;
@@ -229,6 +234,7 @@ dictionary AiPromptPreset {
 
 callback interface AiChatStreamDelegate {
     void on_delta(u64 request_id, string text);
+    void on_reasoning_delta(u64 request_id, string text);
     void on_done(u64 request_id);
     void on_error(u64 request_id, string message);
 };
@@ -521,6 +527,9 @@ namespace atlas {
     [Throws=AtlasError]
     u64 ai_send_message(string session_id, AiProviderConfig provider, string api_key, string? system_prompt, AiChatStreamDelegate delegate);
 
+    [Throws=AtlasError]
+    u64 ai_generate_message(AiProviderConfig provider, string api_key, string? system_prompt, sequence<AiGenerateMessage> messages, AiChatStreamDelegate delegate);
+
     void ai_cancel(u64 request_id);
 
     /// Detects installed agent CLIs in the given search directories.
@@ -529,6 +538,9 @@ namespace atlas {
     /// Streams a prompt through a local agent CLI subprocess.
     [Throws=AtlasError]
     u64 ai_send_via_cli(string session_id, string cli_id, string cli_path, string? model, AiChatStreamDelegate delegate);
+
+    [Throws=AtlasError]
+    u64 ai_generate_via_cli(string cli_id, string cli_path, string? model, string? system_prompt, sequence<AiGenerateMessage> messages, AiChatStreamDelegate delegate);
 
     /// Notes: storage root shared with ai_set_storage_dir's parent (host injects).
     void notes_set_storage_dir(string path);

@@ -278,6 +278,10 @@ private final class StreamDelegate: AiChatStreamDelegate, @unchecked Sendable {
         Task { @MainActor [weak bridge] in bridge?.apply(delta: text) }
     }
 
+    func onReasoningDelta(requestId: UInt64, text: String) {
+        // Global chat currently renders answer content only.
+    }
+
     func onDone(requestId: UInt64) {
         Task { @MainActor [weak bridge] in bridge?.finishStream(error: nil) }
     }

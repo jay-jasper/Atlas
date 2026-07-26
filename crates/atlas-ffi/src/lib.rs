@@ -2071,6 +2071,56 @@ mod tests {
 
     static TEST_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
+    #[test]
+    fn stateless_messages_do_not_require_a_saved_session() {
+        let messages = vec![
+            AiGenerateMessage {
+                role: "user".into(),
+                content: "question".into(),
+            },
+            AiGenerateMessage {
+                role: "assistant".into(),
+                content: "answer".into(),
+            },
+        ];
+        let converted = stateless_messages(messages).unwrap();
+        assert_eq!(converted.len(), 2);
+        assert_eq!(converted[0].role, atlas_ai::ChatRole::User);
+        assert_eq!(converted[1].role, atlas_ai::ChatRole::Assistant);
+        assert!(converted
+            .iter()
+            .all(|message| message.image_paths.is_empty()));
+    }
+
+    #[test]
+    fn stateless_messages_reject_unknown_roles() {
+        let error = stateless_messages(vec![AiGenerateMessage {
+            role: "system".into(),
+            content: "not allowed here".into(),
+        }])
+        .unwrap_err();
+        assert!(error.to_string().contains("role"));
+    }
+
+    #[test]
+    fn stateless_cli_prompt_is_deterministic() {
+        let prompt = stateless_cli_prompt(
+            Some("Be exact.".into()),
+            vec![
+                AiGenerateMessage {
+                    role: "user".into(),
+                    content: "Q".into(),
+                },
+                AiGenerateMessage {
+                    role: "assistant".into(),
+                    content: "A".into(),
+                },
+            ],
+        )
+        .unwrap();
+        assert_eq!(prompt, "[system]\nBe exact.\n\n[user]\nQ\n\n[assistant]\nA");
+    }
+
     #[cfg(feature = "executable-plugins")]
     #[test]
     fn intrinsic_host_capabilities_and_runtime_request_ids_are_preserved() {
@@ -2402,6 +2452,11 @@ pub struct AiProviderConfig {
     pub max_tokens: Option<u32>,
 }
 
+pub struct AiGenerateMessage {
+    pub role: String,
+    pub content: String,
+}
+
 pub struct AiDetectedCli {
     pub kind_id: String,
     pub display: String,
@@ -2444,6 +2499,7 @@ pub struct AiPromptPreset {
 
 pub trait AiChatStreamDelegate: Send + Sync {
     fn on_delta(&self, request_id: u64, text: String);
+    fn on_reasoning_delta(&self, request_id: u64, text: String);
     fn on_done(&self, request_id: u64);
     fn on_error(&self, request_id: u64, message: String);
 }
@@ -2646,8 +2702,11 @@ struct DelegateSink {
 }
 
 impl atlas_ai::StreamSink for DelegateSink {
-    fn on_delta(&self, text: String) {
+    fn on_content_delta(&self, text: String) {
         self.delegate.on_delta(self.request_id, text);
+    }
+    fn on_reasoning_delta(&self, text: String) {
+        self.delegate.on_reasoning_delta(self.request_id, text);
     }
     fn on_done(&self) {
         let _ = AI_REQUESTS
@@ -2661,6 +2720,83 @@ impl atlas_ai::StreamSink for DelegateSink {
             .map(|mut map| map.remove(&self.request_id));
         self.delegate.on_error(self.request_id, message);
     }
+}
+
+fn stateless_messages(
+    messages: Vec<AiGenerateMessage>,
+) -> Result<Vec<atlas_ai::ChatMessage>, AtlasError> {
+    messages
+        .into_iter()
+        .enumerate()
+        .map(|(index, message)| {
+            let role = match message.role.as_str() {
+                "user" => atlas_ai::ChatRole::User,
+                "assistant" => atlas_ai::ChatRole::Assistant,
+                _ => {
+                    return Err(AtlasError::AiError(format!(
+                        "invalid stateless message role at index {index}"
+                    )))
+                }
+            };
+            Ok(atlas_ai::ChatMessage {
+                id: format!("stateless-{index}"),
+                role,
+                text: message.content,
+                image_paths: Vec::new(),
+                timestamp_ms: 0,
+                error: None,
+            })
+        })
+        .collect()
+}
+
+fn stateless_cli_prompt(
+    system_prompt: Option<String>,
+    messages: Vec<AiGenerateMessage>,
+) -> Result<String, AtlasError> {
+    let mut parts = Vec::new();
+    if let Some(system) = system_prompt.filter(|value| !value.trim().is_empty()) {
+        parts.push(format!("[system]\n{system}"));
+    }
+    for message in messages {
+        match message.role.as_str() {
+            "user" | "assistant" => {
+                parts.push(format!("[{}]\n{}", message.role, message.content));
+            }
+            _ => return Err(AtlasError::AiError("invalid stateless message role".into())),
+        }
+    }
+    if parts.is_empty() {
+        return Err(AtlasError::AiError(
+            "stateless request has no messages".into(),
+        ));
+    }
+    Ok(parts.join("\n\n"))
+}
+
+fn start_ai_request<F, Fut>(
+    delegate: Box<dyn AiChatStreamDelegate>,
+    run: F,
+) -> Result<u64, AtlasError>
+where
+    F: FnOnce(std::sync::Arc<dyn atlas_ai::StreamSink>, tokio_util::sync::CancellationToken) -> Fut
+        + Send
+        + 'static,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let request_id = AI_REQUEST_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let cancel = tokio_util::sync::CancellationToken::new();
+    AI_REQUESTS
+        .lock()
+        .map_err(|_| AtlasError::LockPoisoned)?
+        .insert(request_id, cancel.clone());
+
+    let sink: std::sync::Arc<dyn atlas_ai::StreamSink> = std::sync::Arc::new(DelegateSink {
+        request_id,
+        delegate,
+    });
+    RUNTIME.spawn(run(sink, cancel));
+    Ok(request_id)
 }
 
 pub fn ai_send_message(
@@ -2683,22 +2819,31 @@ pub fn ai_send_message(
         max_tokens: provider.max_tokens,
     };
 
-    let request_id = AI_REQUEST_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let cancel = tokio_util::sync::CancellationToken::new();
-    AI_REQUESTS
-        .lock()
-        .map_err(|_| AtlasError::LockPoisoned)?
-        .insert(request_id, cancel.clone());
-
-    let sink = std::sync::Arc::new(DelegateSink {
-        request_id,
-        delegate,
-    });
-    RUNTIME.spawn(async move {
+    start_ai_request(delegate, move |sink, cancel| async move {
         atlas_ai::send_streaming(request, sink, cancel).await;
-    });
+    })
+}
 
-    Ok(request_id)
+pub fn ai_generate_message(
+    provider: AiProviderConfig,
+    api_key: String,
+    system_prompt: Option<String>,
+    messages: Vec<AiGenerateMessage>,
+    delegate: Box<dyn AiChatStreamDelegate>,
+) -> Result<u64, AtlasError> {
+    let provider: atlas_ai::ProviderConfig = provider.into();
+    let request = atlas_ai::SendRequest {
+        base_url: provider.base_url,
+        api_key,
+        model: provider.model,
+        extra_headers: provider.extra_headers,
+        system_prompt,
+        messages: stateless_messages(messages)?,
+        max_tokens: provider.max_tokens,
+    };
+    start_ai_request(delegate, move |sink, cancel| async move {
+        atlas_ai::send_streaming(request, sink, cancel).await;
+    })
 }
 
 pub fn ai_cancel(request_id: u64) {
@@ -2733,22 +2878,23 @@ pub fn ai_send_via_cli(
         .map(|message| message.text.clone())
         .ok_or_else(|| AtlasError::AiError("session has no user message".to_string()))?;
 
-    let request_id = AI_REQUEST_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let cancel = tokio_util::sync::CancellationToken::new();
-    AI_REQUESTS
-        .lock()
-        .map_err(|_| AtlasError::LockPoisoned)?
-        .insert(request_id, cancel.clone());
-
-    let sink = std::sync::Arc::new(DelegateSink {
-        request_id,
-        delegate,
-    });
-    RUNTIME.spawn(async move {
+    start_ai_request(delegate, move |sink, cancel| async move {
         atlas_ai::run_prompt_via_cli(&cli_id, &cli_path, model, prompt, sink, cancel).await;
-    });
+    })
+}
 
-    Ok(request_id)
+pub fn ai_generate_via_cli(
+    cli_id: String,
+    cli_path: String,
+    model: Option<String>,
+    system_prompt: Option<String>,
+    messages: Vec<AiGenerateMessage>,
+    delegate: Box<dyn AiChatStreamDelegate>,
+) -> Result<u64, AtlasError> {
+    let prompt = stateless_cli_prompt(system_prompt, messages)?;
+    start_ai_request(delegate, move |sink, cancel| async move {
+        atlas_ai::run_prompt_via_cli(&cli_id, &cli_path, model, prompt, sink, cancel).await;
+    })
 }
 
 // MARK: - Notes / Focus / Transfer / AI Commands
