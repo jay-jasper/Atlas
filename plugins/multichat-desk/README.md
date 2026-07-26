@@ -159,6 +159,11 @@ cargo run -p atlas-plugin -- test \
   plugins/multichat-desk/multichat-desk.atlasplugin
 ```
 
+To exercise the signed-package gate, use `atlas-plugin keygen`, then pass
+`--signing-key` and `--key-id` to `build`; verify it with
+`test --trusted-public-key ... --key-id ...`. The complete command sequence and
+measured evidence are in `PHASE4_ACCEPTANCE.md`.
+
 ## License
 
 The migrated work retains the upstream Apache License 2.0. See `LICENSE`,

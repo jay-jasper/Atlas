@@ -538,7 +538,9 @@ contents, file names in logs, paths, handles, URLs, cookies, and page storage.
 
 - all existing Rust, TypeScript, Swift, plugin, packaging, and verifier tests;
 - Debug macOS build;
-- old AI Web Hub signed package hash unchanged;
+- two consecutive AI Web Hub package builds are byte-identical, verify
+  successfully, and preserve the Phase 3 executable-bundle SHA-256
+  `f5497068966c18d3393b2bf9b3852326b9ab746a7703644ab643198c373d2f61`;
 - MultiChat signed package inspection/build/test;
 - manual smoke matrix updated for the seven Phase 4 features.
 

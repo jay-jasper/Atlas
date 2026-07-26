@@ -22,7 +22,7 @@ evidence. Those manual checks remain `NOT RUN` unless explicitly recorded.
 | 14 | provider switching carries unsent text or preserves it for retry; | `quick.test.tsx` | Live provider switch: `NOT RUN` | PASS (automated) |
 | 15 | `Command-Shift-Space` creates, focuses, hides, and reuses the quick session without duplicates; | `PluginPlatformServiceTests`, `GlobalHotkeyServiceTests` | Installed global shortcut: `NOT RUN` | PASS (automated) |
 | 16 | no new raw JavaScript, path, cookie, storage, Electron, CDP, or plugin API credential boundary is introduced; | Typed protocol/API tests and final source audit | Security review: `NOT RUN` | PASS (automated) |
-| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | 132 plugin tests, complete Rust workspace tests, complete macOS tests, Debug build, CLI inspect, two byte-identical package builds, and CLI package verification pass; the literal legacy archive-hash gate is not reproducible | Signed/notarized-package smoke: `NOT RUN` | PARTIAL — spec amendment required |
+| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | 132 plugin tests, complete Rust workspace tests, complete macOS tests, Debug build, CLI inspect, two byte-identical package builds, unchanged Phase 3 executable-bundle hash, Ed25519 signed-package build, and trusted-public-key verification pass | Signed/notarized app distribution smoke: `NOT RUN` | PASS (approved reproducible gate) |
 | 18 | all Phase 1–3 gates still pass; | Complete Rust, API, renderer, plugin, macOS, inspect, build, and package verification gates pass | Live provider/CLI/BYOK: `NOT RUN` | PASS (automated) |
 | 19 | attribution, migration notes, README, smoke matrix, and acceptance evidence describe the completed migration; | Documentation/provenance checks | Documentation review: `NOT RUN` | PASS (automated) |
 | 20 | the final working tree contains only intentional changes on `codex/multichat-desk`. | Final branch diff, status, whitespace, and prohibited-boundary audits pass | Not applicable | PASS (automated) |
@@ -32,8 +32,13 @@ evidence. Those manual checks remain `NOT RUN` unless explicitly recorded.
 - Pinned upstream commit:
   `6229f0e409dc7ef9b862ec2418fed4f56c11ee31`
 - Upstream license: Apache-2.0
-- Final MultiChat package SHA-256 (two byte-identical builds):
+- Reproducible unsigned MultiChat package SHA-256 (two byte-identical builds):
   `6f2543a778925b182b680d5f313a4dc63ac9e9cc481bb4ce89598af55f0c9f17`
+- Signed MultiChat acceptance package SHA-256 (two byte-identical builds with
+  the same ephemeral gate key):
+  `29e90633ef981095048b337aed0bbee534c61dec8e5a4d238105323dba2ba9bf`
+- Signed package key ID and verified trust:
+  `atlas.phase4.acceptance`, `verified`
 - Final MultiChat verified package root:
   `6ab42028d6bb0bccb8925ed6f8ae3158ced197b02d748b3487220f3fe78c81c3`
 - Final AI Web Hub package SHA-256 (two byte-identical builds):
@@ -61,9 +66,9 @@ Its executable bundles are byte-identical to the final rebuild
 (`f5497068966c18d3393b2bf9b3852326b9ab746a7703644ab643198c373d2f61`);
 only the source map changed as the shared Atlas API sources evolved. This proves
 the existing plugin's executable behavior did not regress, but it does not make
-the literal legacy archive SHA-256 reproducible. Acceptance item 17 therefore
-remains partial until the Phase 4 gate is explicitly amended to require stable
-post-fix archives plus unchanged executable-bundle hashes.
+the literal legacy archive SHA-256 reproducible. The approved Phase 4 gate
+therefore requires stable post-fix archives, unchanged executable-bundle hashes,
+and successful package verification; all three requirements pass.
 
 For completeness, the Phase 3 builder was rebuilt at `c5c9494`; two legacy
 archives produced `a576e491...` and `07093215...`. A temporary recovery tool

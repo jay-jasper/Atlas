@@ -43,6 +43,25 @@ relative import and re-export, so aliases and indirect capability use cannot
 bypass inspection. Build output is a deterministic integrity-protected archive
 consumed by the same P0 installer used by the app.
 
+For a signed package, generate an Ed25519 key pair once, keep the signing key
+private, and give verifiers only the public key:
+
+```bash
+cargo run -p atlas-plugin -- keygen \
+  --signing-key developer-signing-key.hex \
+  --public-key developer-public-key.hex
+cargo run -p atlas-plugin -- build ./extension \
+  --output extension.atlasplugin \
+  --signing-key developer-signing-key.hex \
+  --key-id developer.example
+cargo run -p atlas-plugin -- test extension.atlasplugin \
+  --trusted-public-key developer-public-key.hex \
+  --key-id developer.example
+```
+
+`keygen` refuses to overwrite existing files and creates the private key with
+owner-only permissions on Unix. Never commit or share the signing key.
+
 Legacy directory install and dispatch symbols remain ABI-compatible but cannot
 execute in-process; migrate the source or build an `.atlasplugin` package.
 

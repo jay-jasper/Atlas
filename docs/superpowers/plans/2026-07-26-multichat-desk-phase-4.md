@@ -1237,28 +1237,51 @@ Expected: build succeeds.
 - [ ] **Step 5: Build, inspect, and test the signed plugin**
 
 ```bash
-cargo run -p atlas-plugin-cli -- inspect plugins/multichat-desk
-cargo run -p atlas-plugin-cli -- build plugins/multichat-desk
-cargo run -p atlas-plugin-cli -- test plugins/multichat-desk
+cargo run -p atlas-plugin -- inspect plugins/multichat-desk
+signed_dir="$(mktemp -d "${TMPDIR:-/tmp}/atlas-signed.XXXXXX")"
+cargo run -p atlas-plugin -- keygen \
+  --signing-key "$signed_dir/signing-key.hex" \
+  --public-key "$signed_dir/public-key.hex"
+cargo run -p atlas-plugin -- build plugins/multichat-desk \
+  --output "$signed_dir/multichat-desk.atlasplugin" \
+  --signing-key "$signed_dir/signing-key.hex" \
+  --key-id atlas.phase4.acceptance
+cargo run -p atlas-plugin -- test \
+  "$signed_dir/multichat-desk.atlasplugin" \
+  --trusted-public-key "$signed_dir/public-key.hex" \
+  --key-id atlas.phase4.acceptance
 ```
 
 Expected: manifest lists `workspace` and `quick`, all grants are declared,
-signature verification succeeds, and test succeeds.
+signature verification reports `trust=verified`, and test succeeds.
 
-- [ ] **Step 6: Verify regression hashes and working tree**
+- [ ] **Step 6: Verify reproducible regression artifacts and working tree**
 
-Rebuild the existing AI Web Hub and compare it with the Phase 3 recorded hash
-`54e2b1563152b196195e72260b54b02783cfe7b203f903fd5e1ec86f7729ab67`.
-Record the final MultiChat package hash in `PHASE4_ACCEPTANCE.md`. Run:
+Build the existing AI Web Hub twice and require byte-identical archives. Verify
+the package and compare its executable bundle with the Phase 3 executable
+baseline
+`f5497068966c18d3393b2bf9b3852326b9ab746a7703644ab643198c373d2f61`.
+Record both final package hashes in `PHASE4_ACCEPTANCE.md`. Run:
 
 ```bash
+audit_dir="$(mktemp -d "${TMPDIR:-/tmp}/atlas-phase4.XXXXXX")"
+cargo run -p atlas-plugin -- build plugins/ai-web-hub \
+  --output "$audit_dir/ai-web-hub-1.atlasplugin"
+cargo run -p atlas-plugin -- build plugins/ai-web-hub \
+  --output "$audit_dir/ai-web-hub-2.atlasplugin"
+cmp "$audit_dir/ai-web-hub-1.atlasplugin" \
+  "$audit_dir/ai-web-hub-2.atlasplugin"
+cargo run -p atlas-plugin -- test "$audit_dir/ai-web-hub-1.atlasplugin"
+unzip -p "$audit_dir/ai-web-hub-1.atlasplugin" bundle/chatgpt.js |
+  shasum -a 256
 git diff --check
 git status --short
 git log --oneline --decorate -20
 ```
 
-Expected: old package hash unchanged; only an acceptance-evidence update may
-remain.
+Expected: both archives are identical, package verification succeeds, the
+executable-bundle hash matches the Phase 3 baseline, and only an
+acceptance-evidence update may remain.
 
 - [ ] **Step 7: Commit final verified evidence if changed**
 
