@@ -1,10 +1,10 @@
 # MultiChat Desk Phase 2: Core MultiChat Design
 
-**Date:** 2026-07-25  
-**Target:** Atlas Direct on macOS  
-**Plugin:** `plugins/multichat-desk/`  
+**Date:** 2026-07-25
+**Target:** Atlas Direct on macOS
+**Plugin:** `plugins/multichat-desk/`
 **Upstream:** `max-doo/MultiChat-desk` at
-`6229f0e409dc7ef9b862ec2418fed4f56c11ee31`  
+`6229f0e409dc7ef9b862ec2418fed4f56c11ee31`
 **Upstream selector baseline:** version 17
 
 ## 1. Scope

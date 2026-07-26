@@ -1272,4 +1272,3 @@ git commit -m "test(multichat): record complete migration gate"
 Compare the diff and acceptance table with every Phase 4 design section,
 confirm no placeholder, secret, path, raw JavaScript API, or Electron boundary
 was introduced, and confirm the branch is clean.
-

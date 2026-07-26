@@ -1,11 +1,11 @@
 # MultiChat Desk Third-Party Plugin Integration
 
-**Date:** 2026-07-25  
-**Status:** Approved for planning  
-**Target:** Atlas Direct on macOS  
-**Plugin path:** `plugins/multichat-desk/`  
+**Date:** 2026-07-25
+**Status:** Approved for planning
+**Target:** Atlas Direct on macOS
+**Plugin path:** `plugins/multichat-desk/`
 **Upstream:** `max-doo/MultiChat-desk` at
-`6229f0e409dc7ef9b862ec2418fed4f56c11ee31`  
+`6229f0e409dc7ef9b862ec2418fed4f56c11ee31`
 **License:** Apache-2.0
 
 ## 1. Summary

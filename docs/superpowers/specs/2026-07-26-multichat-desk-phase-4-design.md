@@ -1,9 +1,9 @@
 # MultiChat Desk Phase 4: Advanced Workflows
 
-**Date:** 2026-07-26  
-**Status:** Approved  
-**Target:** Atlas Direct on macOS  
-**Plugin:** `plugins/multichat-desk/`  
+**Date:** 2026-07-26
+**Status:** Approved
+**Target:** Atlas Direct on macOS
+**Plugin:** `plugins/multichat-desk/`
 **Upstream:** `max-doo/MultiChat-desk` at
 `6229f0e409dc7ef9b862ec2418fed4f56c11ee31`
 
@@ -576,4 +576,3 @@ Phase 4 and the complete migration are done when:
     describe the completed migration;
 20. the final working tree contains only intentional changes on
     `codex/multichat-desk`.
-
