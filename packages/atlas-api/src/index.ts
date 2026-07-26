@@ -9,6 +9,8 @@ export * from "./network.js";
 export * from "./environment.js";
 export * from "./lifecycle.js";
 export * from "./webview.js";
+export * from "./ai.js";
+export * from "./files.js";
 export * from "./components/List.js";
 export * from "./components/Grid.js";
 export * from "./components/Detail.js";
