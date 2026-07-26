@@ -76,6 +76,65 @@ describe("history repository", () => {
     expect((await repository.page("conversation", undefined, 25)).items).toHaveLength(2);
   });
 
+  it("stores bounded task assignments without inventing failed answers", async () => {
+    const repository = repositoryFixture();
+    await repository.recordWorkspaceState(workspaceResult({
+      token: "txn-task",
+      prompt: "Compare products",
+      panes: [
+        collectedPane("chatgpt", "answer-a"),
+        failedPane("claude", "collection-timeout"),
+      ],
+      product: {
+        schemaVersion: 1,
+        productMode: "task-assignment",
+        goal: "Compare products",
+        assignments: [
+          {
+            providerId: "chatgpt",
+            subtask: "Research product A",
+            status: "collected",
+            answer: "answer-a",
+          },
+          {
+            providerId: "claude",
+            subtask: "Research product B",
+            status: "failed",
+            errorCode: "collection-timeout",
+          },
+        ],
+      },
+    }));
+
+    const conversation = await repository.getConversation(repository.currentConversationId!);
+    const turn = await repository.getTurn(conversation.turns[0].id);
+    expect(turn.product).toEqual({
+      schemaVersion: 1,
+      productMode: "task-assignment",
+      goal: "Compare products",
+      assignments: [
+        {
+          providerId: "chatgpt",
+          subtask: "Research product A",
+          status: "collected",
+          answer: "answer-a",
+          errorCode: undefined,
+        },
+        {
+          providerId: "claude",
+          subtask: "Research product B",
+          status: "failed",
+          answer: undefined,
+          errorCode: "collection-timeout",
+        },
+      ],
+    });
+
+    await repository.recordWorkspaceState(workspaceResult({ token: "txn-legacy" }));
+    const legacy = await repository.getTurn("txn-legacy");
+    expect(legacy.product).toBeUndefined();
+  });
+
   it("quarantines malformed records and excludes them from repair", async () => {
     const storage = new MemoryHistoryStorage();
     storage.values.set("history:conversation:broken", {

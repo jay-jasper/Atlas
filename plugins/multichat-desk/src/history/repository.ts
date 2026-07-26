@@ -27,6 +27,7 @@ import {
   type HistoryIndexItem,
   type HistoryKind,
   type HistoryPage,
+  type ProductHistoryPayload,
 } from "./models.js";
 
 export interface HistoryStorage {
@@ -50,6 +51,7 @@ export interface WorkspaceHistoryState {
   readonly phase: "partial" | "completed";
   readonly prompt: string;
   readonly panes: readonly WorkspaceHistoryPane[];
+  readonly product?: ProductHistoryPayload;
 }
 
 export interface HistoryRepositoryOptions {
@@ -157,6 +159,7 @@ export class HistoryRepository implements RetentionTarget {
         content: pane.content,
         errorCode: pane.errorCode,
       })),
+      product: state.product,
     };
     parseConversationTurn(turn);
     if (estimateBytes(turn) > SOFT_BYTE_LIMIT) {

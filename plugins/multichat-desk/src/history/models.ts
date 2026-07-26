@@ -39,6 +39,23 @@ export interface ConversationResponse {
   errorCode?: string;
 }
 
+export interface TaskAssignmentHistoryItem {
+  providerId: ProviderId;
+  subtask: string;
+  status: "collected" | "failed" | "cancelled";
+  answer?: string;
+  errorCode?: string;
+}
+
+export interface TaskAssignmentHistoryPayload {
+  schemaVersion: 1;
+  productMode: "task-assignment";
+  goal: string;
+  assignments: TaskAssignmentHistoryItem[];
+}
+
+export type ProductHistoryPayload = TaskAssignmentHistoryPayload;
+
 export interface ConversationTurn {
   schemaVersion: 1;
   id: string;
@@ -47,6 +64,7 @@ export interface ConversationTurn {
   startedAt: number;
   completedAt?: number;
   responses: ConversationResponse[];
+  product?: ProductHistoryPayload;
 }
 
 const providerIds = new Set<string>(PROVIDER_IDS);
@@ -158,6 +176,9 @@ export function parseConversationTurn(value: unknown): ConversationTurn {
   if (new Set(responses.map(({ providerId }) => providerId)).size !== responses.length) {
     throw new Error("history-response");
   }
+  const product = turn.product === undefined
+    ? undefined
+    : parseProductHistory(turn.product);
   return {
     schemaVersion: 1,
     id: turn.id,
@@ -166,6 +187,77 @@ export function parseConversationTurn(value: unknown): ConversationTurn {
     startedAt: turn.startedAt as number,
     completedAt: turn.completedAt as number | undefined,
     responses,
+    product,
+  };
+}
+
+function parseProductHistory(value: unknown): ProductHistoryPayload {
+  const payload = object(value, "history-product");
+  if (
+    payload.schemaVersion !== 1
+    || payload.productMode !== "task-assignment"
+    || typeof payload.goal !== "string"
+    || !payload.goal.trim()
+    || utf8Length(payload.goal) > 128 * 1024
+    || !Array.isArray(payload.assignments)
+    || payload.assignments.length < 1
+    || payload.assignments.length > 4
+  ) {
+    throw new Error("history-product");
+  }
+  const assignments = payload.assignments.map((value) => {
+    const assignment = object(value, "history-task-assignment");
+    const status = String(assignment.status);
+    if (
+      !providerIds.has(String(assignment.providerId))
+      || typeof assignment.subtask !== "string"
+      || !assignment.subtask.trim()
+      || utf8Length(assignment.subtask) > 32 * 1024
+      || !["collected", "failed", "cancelled"].includes(status)
+      || (
+        status === "collected"
+        && typeof assignment.answer !== "string"
+      )
+      || (
+        status !== "collected"
+        && assignment.answer !== undefined
+      )
+      || (
+        status === "failed"
+        && (
+          typeof assignment.errorCode !== "string"
+          || !assignment.errorCode.trim()
+        )
+      )
+      || (
+        assignment.errorCode !== undefined
+        && (
+          typeof assignment.errorCode !== "string"
+          || utf8Length(assignment.errorCode) > 512
+        )
+      )
+    ) {
+      throw new Error("history-task-assignment");
+    }
+    return {
+      providerId: assignment.providerId as ProviderId,
+      subtask: assignment.subtask.trim(),
+      status: status as TaskAssignmentHistoryItem["status"],
+      answer: assignment.answer as string | undefined,
+      errorCode: assignment.errorCode as string | undefined,
+    };
+  });
+  if (
+    new Set(assignments.map(({ providerId }) => providerId)).size
+    !== assignments.length
+  ) {
+    throw new Error("history-task-assignment");
+  }
+  return {
+    schemaVersion: 1,
+    productMode: "task-assignment",
+    goal: payload.goal.trim(),
+    assignments,
   };
 }
 
@@ -179,6 +271,10 @@ function providerArray(value: unknown): value is ProviderId[] {
 
 function timestamp(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function utf8Length(value: string): number {
+  return new TextEncoder().encode(value).length;
 }
 
 function object(value: unknown, code: string): Record<string, unknown> {

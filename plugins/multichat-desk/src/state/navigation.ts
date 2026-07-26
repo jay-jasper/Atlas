@@ -2,6 +2,7 @@ import type { HistoryKind } from "../history/models.js";
 
 export type AppRoute =
   | { kind: "workspace" }
+  | { kind: "task-assignment" }
   | { kind: "summary"; summaryId?: string }
   | { kind: "history"; tab: HistoryKind; recordId?: string };
 

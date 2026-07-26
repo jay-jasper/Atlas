@@ -19,6 +19,11 @@ import {
 import type { BroadcastPrepareOptions } from "../src/automation/transaction.js";
 import type { PreferencesV1 } from "../src/state/preferences.js";
 import { UploadController } from "../src/workflows/uploads.js";
+import {
+  TaskAssignmentView,
+  type TaskAssignmentViewController,
+} from "../src/ui/TaskAssignmentView.js";
+import type { TaskAssignmentState } from "../src/workflows/task-assignment.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,6 +87,44 @@ const chatgptOnly: PreferencesV1 = {
   slotCount: 1,
   providerIds: ["chatgpt"],
 };
+
+const twoProviders: PreferencesV1 = {
+  schemaVersion: 1,
+  slotCount: 2,
+  providerIds: ["chatgpt", "gemini"],
+};
+
+class FakeTaskController implements TaskAssignmentViewController {
+  state: TaskAssignmentState = {
+    phase: "editing",
+    goal: "Compare products",
+    tasks: [],
+    targets: [],
+    cursor: 0,
+  };
+  readonly calls: string[] = [];
+  private readonly listeners = new Set<(state: TaskAssignmentState) => void>();
+
+  snapshot() { return this.state; }
+  subscribe(listener: (state: TaskAssignmentState) => void) {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => this.listeners.delete(listener);
+  }
+  setGoal(goal: string) { this.calls.push(`goal:${goal}`); }
+  setTask(index: number, value: string) { this.calls.push(`task:${index}:${value}`); }
+  async split() { this.calls.push("split"); }
+  async prepare() { this.calls.push("prepare"); }
+  async confirm() { this.calls.push("confirm"); }
+  async retry(paneIds: readonly string[]) { this.calls.push(`retry:${paneIds.join(",")}`); }
+  async continueWaiting(paneId: string) { this.calls.push(`continue:${paneId}`); }
+  async cancel() { this.calls.push("cancel"); }
+  async dispose() { this.calls.push("dispose"); }
+  replace(state: TaskAssignmentState) {
+    this.state = state;
+    for (const listener of this.listeners) listener(state);
+  }
+}
 
 describe("advanced workflow controls", () => {
   it("renders modes and workflow routes, and passes the selected mode to prepare", () => {
@@ -255,5 +298,50 @@ describe("advanced workflow controls", () => {
     root.render(view);
     expect(uploaded).toEqual(["slot-0-chatgpt", "slot-0-chatgpt"]);
     expect(node(root, "upload-status-slot-0-chatgpt").value).toBe("File: uploaded");
+  });
+
+  it("renders the task route with one editor per slot and phase-specific controls", () => {
+    const controller = new FakeTaskController();
+    const engine = new FakeEngine();
+    const root = createAtlasRoot(new Sink());
+    const view = (
+      <TaskAssignmentView
+        controller={controller}
+        engine={engine}
+        preferences={twoProviders}
+        onBack={() => controller.calls.push("back")}
+      />
+    );
+    root.render(view);
+
+    expect(node(root, "task-goal").value).toBe("Compare products");
+    expect(allNodes(root.snapshot()).filter(({ id }) =>
+      id?.startsWith("task-subtask-")
+    )).toHaveLength(2);
+    expect(hasNode(root, "split-tasks")).toBe(true);
+
+    act(() => controller.replace({
+      ...controller.state,
+      phase: "splitting",
+      errorCode: "ai-poll-failed",
+    }));
+    root.render(view);
+    expect(hasNode(root, "cancel-task-split")).toBe(true);
+    expect(node(root, "task-error").value).toBe("ai-poll-failed");
+
+    act(() => controller.replace({
+      ...controller.state,
+      phase: "reviewing",
+      tasks: ["Research A", "Research B"],
+    }));
+    root.render(view);
+    expect(node(root, "task-subtask-0").value).toBe("Research A");
+    expect(node(root, "task-subtask-1").value).toBe("Research B");
+    expect(hasNode(root, "prepare-task-assignment")).toBe(true);
+
+    act(() => controller.replace({ ...controller.state, phase: "prepared" }));
+    root.render(view);
+    expect(hasNode(root, "confirm-task-send")).toBe(true);
+    expect(hasNode(root, "back-task-workspace")).toBe(false);
   });
 });

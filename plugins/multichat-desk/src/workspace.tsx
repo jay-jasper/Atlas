@@ -4,6 +4,7 @@ import {
   Form,
   HStack,
   LocalStorage,
+  Text,
   VStack,
   ai,
   files,
@@ -30,6 +31,7 @@ import {
   BroadcastTransaction,
   type AutomationPort,
   type BroadcastPrepareOptions,
+  type PromptAssignment,
 } from "./automation/transaction.js";
 import { downloadImagePlan } from "./automation/plans.js";
 import { Composer } from "./ui/Composer.js";
@@ -58,6 +60,13 @@ import {
   UploadController,
   type UploadState,
 } from "./workflows/uploads.js";
+import {
+  TaskAssignmentController,
+  type TaskAssignmentState,
+  type TaskTransactionPort,
+} from "./workflows/task-assignment.js";
+import type { BroadcastPreparationOptions } from "./workflows/modes.js";
+import { TaskAssignmentView } from "./ui/TaskAssignmentView.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -67,6 +76,10 @@ export interface WorkspaceEngine {
     prompt: string,
     targets: readonly PaneTarget[],
     options?: BroadcastPrepareOptions,
+  ): Promise<void>;
+  prepareAssignments?(
+    assignments: readonly PromptAssignment[],
+    options: BroadcastPreparationOptions,
   ): Promise<void>;
   confirmSend(): Promise<void>;
   retryFailed(paneIds: readonly string[]): Promise<void>;
@@ -265,6 +278,9 @@ export interface WorkspaceDependencies {
   readonly navigation?: NavigationStore;
   readonly ai?: SummaryControllerDependencies["ai"];
   readonly createUploadController?: () => UploadController;
+  readonly createTaskController?: (
+    transaction: WorkspaceEngine,
+  ) => TaskAssignmentController;
 }
 
 export default function Workspace({
@@ -300,6 +316,7 @@ export default function Workspace({
     });
   }
   const summaryController = summaryControllerRef.current;
+  const taskControllerRef = useRef<TaskAssignmentController | undefined>(undefined);
   const uploadControllerRef = useRef<UploadController | undefined>(undefined);
   if (!uploadControllerRef.current) {
     uploadControllerRef.current = dependencies.createUploadController?.()
@@ -322,6 +339,7 @@ export default function Workspace({
       active = false;
       engine.dispose?.();
       uploadController.dispose();
+      void taskControllerRef.current?.dispose();
       void summaryController.dispose();
     };
   }, [engine, storage, summaryController, uploadController]);
@@ -329,7 +347,10 @@ export default function Workspace({
   useEffect(() => navigation.subscribe(setRoute), [navigation]);
 
   useEffect(() => engine.subscribe((state) => {
-    const historyState = workspaceHistoryState(state);
+    const historyState = workspaceHistoryState(
+      state,
+      taskControllerRef.current?.snapshot(),
+    );
     if (historyState) {
       void persistence.recordWorkspaceState(historyState).catch(() => {});
     }
@@ -338,6 +359,52 @@ export default function Workspace({
   function updatePreferences(next: PreferencesV1): void {
     setPreferences(next);
     void savePreferences(next, storage).catch(() => {});
+  }
+
+  function ensureTaskController(): TaskAssignmentController | undefined {
+    if (taskControllerRef.current) return taskControllerRef.current;
+    if (dependencies.createTaskController) {
+      taskControllerRef.current = dependencies.createTaskController(engine);
+      return taskControllerRef.current;
+    }
+    if (!engine.prepareAssignments) return undefined;
+    taskControllerRef.current = new TaskAssignmentController({
+      ai: dependencies.ai ?? ai,
+      transaction: engine as TaskTransactionPort,
+    });
+    return taskControllerRef.current;
+  }
+
+  if (route.kind === "task-assignment") {
+    const controller = ensureTaskController();
+    if (!controller) {
+      return (
+        <VStack id="task-assignment-unavailable">
+          <Text id="task-assignment-error" value="task-assignment-unavailable" />
+          <Action
+            id="back-task-workspace"
+            title="Workspace"
+            icon="arrow.left"
+            onAction={() => navigation.navigate({ kind: "workspace" })}
+          />
+        </VStack>
+      );
+    }
+    return (
+      <TaskAssignmentView
+        controller={controller}
+        engine={engine}
+        preferences={preferences}
+        onBack={() => {
+          void controller.dispose().finally(() => {
+            if (taskControllerRef.current === controller) {
+              taskControllerRef.current = undefined;
+            }
+            navigation.navigate({ kind: "workspace" });
+          });
+        }}
+      />
+    );
   }
 
   if (route.kind === "summary") {
@@ -376,6 +443,11 @@ export default function Workspace({
       preferences={preferences}
       onPreferencesChange={updatePreferences}
       uploadController={uploadController}
+      onTaskAssignment={() => {
+        if (ensureTaskController()) {
+          navigation.navigate({ kind: "task-assignment" });
+        }
+      }}
       onDownloadImage={async (target) => {
         await webview.run(downloadImagePlan(
           target,
@@ -424,6 +496,7 @@ function summaryViewSource(
 
 function workspaceHistoryState(
   state: WorkspaceState,
+  task?: TaskAssignmentState,
 ): WorkspaceHistoryState | undefined {
   if (
     (state.phase !== "partial" && state.phase !== "completed")
@@ -447,6 +520,43 @@ function workspaceHistoryState(
       }
       return {
         providerId: target.providerId,
+        status: "failed" as const,
+        errorCode: pane?.errorCode ?? "collection-incomplete",
+      };
+    }),
+    product: taskAssignmentHistory(state, task),
+  };
+}
+
+function taskAssignmentHistory(
+  state: WorkspaceState,
+  task: TaskAssignmentState | undefined,
+): WorkspaceHistoryState["product"] {
+  if (
+    !task
+    || !task.goal.trim()
+    || task.tasks.length !== state.targets.length
+    || task.tasks.some((subtask) => !subtask.trim())
+  ) {
+    return undefined;
+  }
+  return {
+    schemaVersion: 1,
+    productMode: "task-assignment",
+    goal: task.goal.trim(),
+    assignments: state.targets.map((target, index) => {
+      const pane = state.panes[target.paneId];
+      if (pane?.phase === "collected") {
+        return {
+          providerId: target.providerId,
+          subtask: task.tasks[index].trim(),
+          status: "collected" as const,
+          answer: pane.answer ?? "",
+        };
+      }
+      return {
+        providerId: target.providerId,
+        subtask: task.tasks[index].trim(),
         status: "failed" as const,
         errorCode: pane?.errorCode ?? "collection-incomplete",
       };
