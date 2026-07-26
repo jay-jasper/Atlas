@@ -20,6 +20,7 @@ export interface SummaryContextInput {
   readonly sources: readonly SummarySource[];
   readonly requirement: string;
   readonly rounds: readonly SummaryContextRound[];
+  readonly initialAssistantMessage?: string;
   readonly currentUserMessage?: string;
   readonly contextRounds?: number;
   readonly maxBytes: number;
@@ -129,6 +130,9 @@ function createRequest(
   ].join("\n\n");
   const messages: Array<{ role: "user" | "assistant"; content: string }> = [
     { role: "user", content: base },
+    ...(input.initialAssistantMessage === undefined
+      ? []
+      : [{ role: "assistant" as const, content: input.initialAssistantMessage }]),
     ...rounds.flatMap((round) => [
       { role: "user" as const, content: round.user },
       { role: "assistant" as const, content: round.assistant },
