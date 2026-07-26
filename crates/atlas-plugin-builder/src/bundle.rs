@@ -79,12 +79,23 @@ pub fn bundle(
         return Err(BuilderError::Build("esbuild failed".into()));
     }
     let mut bundled = std::fs::read_to_string(output)?;
+    normalize_generated_source_label(&mut bundled, &bootstrap, &workspace);
     bundled.push_str(
         "\nglobalThis.atlasPlugin = globalThis.__atlasCommand.default ?? globalThis.__atlasCommand;\n",
     );
     std::fs::write(output, bundled)?;
     std::fs::remove_file(bootstrap)?;
     Ok(())
+}
+
+fn normalize_generated_source_label(source: &mut String, bootstrap: &Path, workspace: &Path) {
+    let stable = "atlas-generated/dispatcher.entry.tsx";
+    let absolute = bootstrap.to_string_lossy().replace('\\', "/");
+    *source = source.replace(&absolute, stable);
+    if let Ok(relative) = bootstrap.strip_prefix(workspace) {
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        *source = source.replace(&relative, stable);
+    }
 }
 
 fn bootstrap_source(commands: &[(String, PathBuf, CommandMode)]) -> String {
@@ -185,4 +196,29 @@ fn workspace_root(path: &Path) -> Option<PathBuf> {
                 .find(|candidate| candidate.join("pnpm-workspace.yaml").is_file())
                 .map(Path::to_path_buf)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_generated_source_label;
+    use std::path::Path;
+
+    #[test]
+    fn normalizes_process_specific_bootstrap_paths() {
+        let workspace = Path::new("/repo");
+        let bootstrap = Path::new(
+            "/repo/target/atlas-plugin-build/atlas-plugin-build-42000-demo/dispatcher.entry.tsx",
+        );
+        let mut source = format!(
+            "// {}\n// target/atlas-plugin-build/atlas-plugin-build-42000-demo/dispatcher.entry.tsx\n",
+            bootstrap.display()
+        );
+
+        normalize_generated_source_label(&mut source, bootstrap, workspace);
+
+        assert_eq!(
+            source,
+            "// atlas-generated/dispatcher.entry.tsx\n// atlas-generated/dispatcher.entry.tsx\n"
+        );
+    }
 }

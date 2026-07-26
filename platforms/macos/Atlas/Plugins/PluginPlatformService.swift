@@ -660,7 +660,7 @@ final class PluginPlatformService: ObservableObject {
     }
 
     func startDefaultCommand(pluginID: String) {
-        let commandID = statuses
+        let commands = statuses
             .first(where: { $0.pluginId == pluginID })
             .flatMap {
                 try? JSONDecoder().decode(
@@ -669,8 +669,10 @@ final class PluginPlatformService: ObservableObject {
                 )
             }?
             .commands
-            .first?
-            .id ?? "main"
+            ?? []
+        let commandID = commands.first(where: { $0.id == "workspace" })?.id
+            ?? commands.first?.id
+            ?? "main"
         startCommand(pluginID: pluginID, commandID: commandID)
     }
 

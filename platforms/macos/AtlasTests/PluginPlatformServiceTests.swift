@@ -287,6 +287,43 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertNil(service.lastError)
     }
 
+    func testDefaultCommandPrefersWorkspaceOverSortedQuickCatalog() {
+        let runtime = FakePluginPlatformRuntime()
+        runtime.statusRecords = [
+            PluginStatusRecord(
+                pluginId: "com.atlas.multichat-desk",
+                version: "0.4.0",
+                updatedAtUnixSeconds: 1,
+                publisher: "Atlas",
+                packageRoot: "root",
+                trustTier: "sideloaded",
+                grantedCapabilities: [],
+                deniedCapabilities: [],
+                observingUpdate: false,
+                catalogJson: """
+                {
+                  "title":"MultiChat Desk",
+                  "commands":[
+                    {
+                      "id":"quick","title":"Quick","description":"",
+                      "aliases":[],"localizations":{}
+                    },
+                    {
+                      "id":"workspace","title":"Workspace","description":"",
+                      "aliases":[],"localizations":{}
+                    }
+                  ]
+                }
+                """
+            ),
+        ]
+        let service = PluginPlatformService(runtime: runtime)
+
+        service.startDefaultCommand(pluginID: "com.atlas.multichat-desk")
+
+        XCTAssertEqual(runtime.lastStartedCommandID, "workspace")
+    }
+
     func testQuickCommandToggleStartsOnceReusesWindowAndKeepsWorkspacePresentation() throws {
         let runtime = FakePluginPlatformRuntime()
         let service = PluginPlatformService(
