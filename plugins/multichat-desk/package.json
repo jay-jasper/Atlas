@@ -4,6 +4,10 @@
   "description": "Atlas-native multi-provider AI workspace for macOS.",
   "version": "0.2.0",
   "author": "Atlas",
+  "scripts": {
+    "test": "vitest run test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "capabilities": [
     "ui.webview.automation",
     "storage.kv",
