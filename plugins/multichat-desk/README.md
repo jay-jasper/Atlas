@@ -28,6 +28,46 @@ A failed send exposes **Retry Send** for that pane only; successful panes are
 not resent. A collection timeout exposes **Continue Waiting**, which restarts
 only the collection budget and never sends again.
 
+## Advanced workflows
+
+The mode selector keeps the same prepare/confirm safety boundary:
+
+- **Deep Research** activates only on the eight providers covered by the pinned
+  upstream contract.
+- **Image Generation** activates only on the nine covered providers. Collected
+  images from ChatGPT, Gemini, and Doubao can be saved only through Atlas's
+  native save panel.
+- **Attach File** opens Atlas's native picker and uploads an opaque, temporary
+  handle to each selected pane. The plugin never receives a local path or file
+  bytes. Partial failures are shown per pane and retried independently.
+
+Unsupported provider/mode combinations are rejected before any prompt is
+filled or sent.
+
+### Task assignment
+
+Choose **Task Assignment**, enter the overall goal, and ask Atlas AI to split it
+into exactly one editable task per pane. Review every task, choose Prepare to
+fill distinct prompts without sending, then use the normal second confirmation.
+Partial results and failures are recorded without invented answers.
+
+### Debate
+
+Choose **Debate**, select two different providers, a topic, and 1–10 rounds.
+The providers alternate affirmative and negative speeches. Pause, resume,
+retry a failed turn, stop, reset, and interrupted-session recovery preserve the
+last real state without timeout placeholders or duplicate sends. After at least
+one complete speech pair, **Generate Verdict** opens Atlas AI with the
+`debate-verdict` role and the two real transcripts as sources.
+
+## MultiChat Quick
+
+The `quick` command mounts one persistent provider WebView. `Command-Shift-Space`
+opens the 620 × 720 floating window, focuses or hides it, and reuses the same
+session. The selected provider is remembered. When switching providers,
+MultiChat carries the current unsent input; if insertion fails, the draft stays
+in isolated plugin storage and **Retry** remains available.
+
 Diagnostics contain provider/version identifiers, operation, step count,
 duration, and a stable error code. They never contain prompts, answers, page
 HTML, credentials, cookies, or website storage.
@@ -88,15 +128,26 @@ Relevant bounds are:
 - history: 1,000 combined records and a 28 MiB soft limit;
 - storage list response: at most 128 KiB;
 - Markdown export: ordered 64 KiB chunks and 16 MiB total.
+- file selection: one user-approved opaque handle with Atlas-enforced type and
+  size checks; no path disclosure;
+- quick unsent draft: 256 KiB;
+- debate: two distinct providers, 1–10 rounds, 512 KiB combined transcript;
+- task assignment: one non-empty task for every active pane.
+
+Closing a command cancels its in-flight WebView, upload, task, debate, summary,
+and quick-carry work. Debate checkpoints, quick pending drafts, preferences,
+history, and summaries remain plugin-local and are repaired or rejected on
+load if their schema or bounds are invalid.
 
 ## Verification status
 
 Automated tests validate the catalog, transaction model, renderer, package,
-summary controller, local history, search, retention, export transaction, and
-four sanitized DOM states for every provider. These fixtures and fake AI/save
-adapters are synthetic and do not prove that a live provider page, account, CLI
-engine, or BYOK engine works. Live results are tracked separately and remain
-`NOT RUN` until tested; see `SMOKE_MATRIX.md`.
+summary controller, local history, search, retention, export transaction,
+advanced modes, uploads, tasks, debates, Quick, global hotkey, and sanitized DOM
+states for every provider. These fixtures and fake AI/save adapters are
+synthetic and do not prove that a live provider page, account, CLI engine, or
+BYOK engine works. Live results are tracked separately and remain `NOT RUN`
+until tested; see `SMOKE_MATRIX.md` and `PHASE4_ACCEPTANCE.md`.
 
 ## Development
 
