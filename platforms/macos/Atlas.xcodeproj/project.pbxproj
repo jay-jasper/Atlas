@@ -459,6 +459,8 @@
 		B3A000000000000000000003 /* PluginStorageAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A000000000000000000004 /* PluginStorageAdapterTests.swift */; };
 		B3A000000000000000000005 /* PluginAIJobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A000000000000000000006 /* PluginAIJobStore.swift */; };
 		B3A000000000000000000007 /* PluginAIJobStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A000000000000000000008 /* PluginAIJobStoreTests.swift */; };
+		B3A000000000000000000009 /* PluginAIAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A00000000000000000000A /* PluginAIAdapter.swift */; };
+		B3A00000000000000000000B /* PluginAIAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A00000000000000000000C /* PluginAIAdapterTests.swift */; };
 		A7ACDA316F620FFC94F2E2EA /* LauncherNavigationModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A4068286E752A2AFF0B194 /* LauncherNavigationModelTests.swift */; };
 		A8B39A305CDB407280EF0F93 /* ScreenshotImageStitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5453A88303A4475EACE858BA /* ScreenshotImageStitcher.swift */; };
 		A8D5960F1ED35BB624FC9512 /* WorkspacePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3027FA588A5151B97E8311DB /* WorkspacePanel.swift */; };
@@ -1061,6 +1063,8 @@
 		B3A000000000000000000004 /* PluginStorageAdapterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginStorageAdapterTests.swift; sourceTree = "<group>"; };
 		B3A000000000000000000006 /* PluginAIJobStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginAIJobStore.swift; sourceTree = "<group>"; };
 		B3A000000000000000000008 /* PluginAIJobStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginAIJobStoreTests.swift; sourceTree = "<group>"; };
+		B3A00000000000000000000A /* PluginAIAdapter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginAIAdapter.swift; sourceTree = "<group>"; };
+		B3A00000000000000000000C /* PluginAIAdapterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PluginAIAdapterTests.swift; sourceTree = "<group>"; };
 		8AA8CF04F333085B6EAADCE7 /* CameraPreviewPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CameraPreviewPanel.swift; sourceTree = "<group>"; };
 		8ADDBDD73EC7B351404383EA /* ScreenshotCaptureFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenshotCaptureFlow.swift; sourceTree = "<group>"; };
 		8B69BAF8DF1B46902C14F4B7 /* PresentationModeServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PresentationModeServiceTests.swift; sourceTree = "<group>"; };
@@ -2217,6 +2221,7 @@
 				A7C000000000000000000002 /* MultiChatProviderContractTests.swift */,
 				B3A000000000000000000004 /* PluginStorageAdapterTests.swift */,
 				B3A000000000000000000008 /* PluginAIJobStoreTests.swift */,
+				B3A00000000000000000000C /* PluginAIAdapterTests.swift */,
 				B18F4854D43F2080FA7CFCA8 /* PluginSandboxTests.swift */,
 				4D8394CB0CCEE16903C9657F /* PluginDiagnosticsTests.swift */,
 				F63AFF96BE4D0A0F209645A6 /* RaycastPluginRuntimeTests.swift */,
@@ -2509,6 +2514,7 @@
 				A4C9E3F17B2D4A6085CE9103 /* PluginWebViewAutomation.swift */,
 				B3A000000000000000000002 /* PluginStorageAdapter.swift */,
 				B3A000000000000000000006 /* PluginAIJobStore.swift */,
+				B3A00000000000000000000A /* PluginAIAdapter.swift */,
 				87C78C6AE5B9FAA007CA88E0 /* PluginPlatformService.swift */,
 				2ADDCC22AE06361C0D43F25C /* DeveloperModeSettings.swift */,
 				1B0782DF052A2AD99C1F58EB /* PluginDiagnosticsView.swift */,
@@ -3260,6 +3266,7 @@
 				A4C9E3F17B2D4A6085CE9104 /* PluginWebViewAutomation.swift in Sources */,
 				B3A000000000000000000001 /* PluginStorageAdapter.swift in Sources */,
 				B3A000000000000000000005 /* PluginAIJobStore.swift in Sources */,
+				B3A000000000000000000009 /* PluginAIAdapter.swift in Sources */,
 				7513BD7B04B3983545AA463B /* PluginPlatformService.swift in Sources */,
 				49C2FD54FA919A0C1770A81E /* DeveloperModeSettings.swift in Sources */,
 				EC67B6FDC41F33ABE8B9D05C /* PluginDiagnosticsView.swift in Sources */,
@@ -3451,6 +3458,7 @@
 				A7C000000000000000000001 /* MultiChatProviderContractTests.swift in Sources */,
 				B3A000000000000000000003 /* PluginStorageAdapterTests.swift in Sources */,
 				B3A000000000000000000007 /* PluginAIJobStoreTests.swift in Sources */,
+				B3A00000000000000000000B /* PluginAIAdapterTests.swift in Sources */,
 				36788A944D9775FA3F03A3EB /* PluginSandboxTests.swift in Sources */,
 				D9D9A96D35B2ED6EBC349136 /* PluginDiagnosticsTests.swift in Sources */,
 				7B00DFA0EE4B9B4504160BFB /* RaycastPluginRuntimeTests.swift in Sources */,

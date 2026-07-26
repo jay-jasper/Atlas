@@ -205,6 +205,75 @@ final class PluginPlatformServiceTests: XCTestCase {
         )
     }
 
+    func testAdapterCleanupUsesOwningPluginAndInstanceOnUIClose() {
+        let spy = SpyContextAdapter()
+        let service = PluginPlatformService(
+            runtime: FakePluginPlatformRuntime(),
+            capabilityRouter: PluginCapabilityRouter(adapters: [spy]),
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        service.receive(event(
+            kind: .uiOpen,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-cleanup",
+            sessionID: "session-cleanup",
+            payload: #"{"title":"MultiChat","root":{"kind":"text","id":"status","value":"ready"}}"#
+        ))
+
+        service.receive(event(
+            kind: .uiClose,
+            pluginID: "com.atlas.multichat",
+            instanceID: "instance-cleanup",
+            sessionID: "session-cleanup",
+            payload: "{}"
+        ))
+
+        XCTAssertEqual(
+            spy.cancelledContexts,
+            [PluginCapabilityContext(
+                pluginID: "com.atlas.multichat",
+                sessionID: "instance-cleanup"
+            )]
+        )
+    }
+
+    func testExplicitCancelAndShutdownCleanAdapterSessions() {
+        let spy = SpyContextAdapter()
+        let service = PluginPlatformService(
+            runtime: FakePluginPlatformRuntime(),
+            capabilityRouter: PluginCapabilityRouter(adapters: [spy]),
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        for suffix in ["cancel", "shutdown"] {
+            service.receive(event(
+                kind: .uiOpen,
+                pluginID: "com.atlas.multichat",
+                instanceID: "instance-\(suffix)",
+                sessionID: "session-\(suffix)",
+                payload: #"{"title":"MultiChat","root":{"kind":"text","id":"status","value":"ready"}}"#
+            ))
+        }
+
+        service.cancel(sessionID: "session-cancel")
+        service.shutdown()
+
+        XCTAssertTrue(spy.cancelledContexts.contains(
+            PluginCapabilityContext(
+                pluginID: "com.atlas.multichat",
+                sessionID: "instance-cancel"
+            )
+        ))
+        XCTAssertTrue(spy.cancelledContexts.contains(
+            PluginCapabilityContext(
+                pluginID: "com.atlas.multichat",
+                sessionID: "instance-shutdown"
+            )
+        ))
+        XCTAssertTrue(service.sessions.isEmpty)
+    }
+
     func testSuccessfulCommandClearsPreviousError() {
         let service = PluginPlatformService(runtime: FakePluginPlatformRuntime())
         service.receive(event(
@@ -312,6 +381,7 @@ final class PluginPlatformServiceTests: XCTestCase {
 private final class SpyContextAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["test.context"]
     private(set) var context: PluginCapabilityContext?
+    private(set) var cancelledContexts: [PluginCapabilityContext] = []
 
     func perform(
         context: PluginCapabilityContext,
@@ -319,6 +389,12 @@ private final class SpyContextAdapter: PlatformCapabilityAdapter {
     ) async throws -> Any {
         self.context = context
         return true
+    }
+
+    func cancelSession(pluginID: String, sessionID: String) {
+        cancelledContexts.append(
+            PluginCapabilityContext(pluginID: pluginID, sessionID: sessionID)
+        )
     }
 }
 

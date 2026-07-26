@@ -16,29 +16,40 @@ struct PluginCapabilityContext: Equatable, Sendable {
 }
 
 @MainActor
-protocol PlatformCapabilityAdapter {
+protocol PlatformCapabilityAdapter: AnyObject {
     var capabilities: Set<String> { get }
     func perform(
         context: PluginCapabilityContext,
         request: PluginHostRequestPayload
     ) async throws -> Any
+    func cancelSession(pluginID: String, sessionID: String)
+}
+
+extension PlatformCapabilityAdapter {
+    func cancelSession(pluginID _: String, sessionID _: String) {}
 }
 
 @MainActor
 final class PluginCapabilityRouter {
+    private var adapterInstances: [any PlatformCapabilityAdapter] = []
     private var adapters: [String: any PlatformCapabilityAdapter] = [:]
 
     init(adapters: [any PlatformCapabilityAdapter] = []) {
         for adapter in adapters {
-            for capability in adapter.capabilities {
-                self.adapters[capability] = adapter
-            }
+            register(adapter)
         }
     }
 
     func register(_ adapter: any PlatformCapabilityAdapter) {
+        adapterInstances.append(adapter)
         for capability in adapter.capabilities {
             adapters[capability] = adapter
+        }
+    }
+
+    func cancelSession(pluginID: String, sessionID: String) {
+        for adapter in adapterInstances {
+            adapter.cancelSession(pluginID: pluginID, sessionID: sessionID)
         }
     }
 

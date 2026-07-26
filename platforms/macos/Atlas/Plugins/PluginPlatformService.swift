@@ -477,6 +477,7 @@ final class PluginPlatformService: ObservableObject {
             PluginFeedbackAdapter(),
             PluginPreferencesAdapter(),
             PluginStorageAdapter(),
+            PluginAIAdapter(),
             PluginFileAdapter(),
             PluginClipboardAdapter(),
             PluginNotificationAdapter(),
@@ -585,6 +586,10 @@ final class PluginPlatformService: ObservableObject {
     func cancel(sessionID: String) {
         guard let session = sessions[sessionID] else { return }
         webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
+        capabilityRouter.cancelSession(
+            pluginID: session.pluginID,
+            sessionID: session.instanceID
+        )
         do {
             try runtime.cancel(pluginID: session.pluginID, instanceID: session.instanceID)
         } catch {
@@ -597,6 +602,10 @@ final class PluginPlatformService: ObservableObject {
             try runtime.uninstall(pluginID: pluginID)
             for session in sessions.values where session.pluginID == pluginID {
                 webViewRegistry.cancelSession(pluginID: pluginID, sessionID: session.id)
+                capabilityRouter.cancelSession(
+                    pluginID: pluginID,
+                    sessionID: session.instanceID
+                )
                 closeSessionWindow(sessionID: session.id)
             }
             sessions = sessions.filter { $0.value.pluginID != pluginID }
@@ -704,9 +713,14 @@ final class PluginPlatformService: ObservableObject {
             case .uiClose:
                 guard let sessionID = event.sessionId,
                       let session = sessions[sessionID],
-                      session.pluginID == event.pluginId
+                      session.pluginID == event.pluginId,
+                      session.instanceID == event.instanceId
                 else { return }
                 webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
+                capabilityRouter.cancelSession(
+                    pluginID: session.pluginID,
+                    sessionID: session.instanceID
+                )
                 sessions.removeValue(forKey: sessionID)
                 closeSessionWindow(sessionID: sessionID)
             case .hostRequest:
@@ -769,11 +783,31 @@ final class PluginPlatformService: ObservableObject {
         sessionWindows.removeValue(forKey: sessionID)
         guard let session = sessions.removeValue(forKey: sessionID) else { return }
         webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
+        capabilityRouter.cancelSession(
+            pluginID: session.pluginID,
+            sessionID: session.instanceID
+        )
         do {
             try runtime.cancel(pluginID: session.pluginID, instanceID: session.instanceID)
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    func shutdown() {
+        for session in sessions.values {
+            webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: session.id)
+            capabilityRouter.cancelSession(
+                pluginID: session.pluginID,
+                sessionID: session.instanceID
+            )
+            try? runtime.cancel(pluginID: session.pluginID, instanceID: session.instanceID)
+        }
+        sessions.removeAll()
+        for sessionID in Array(sessionWindows.keys) {
+            closeSessionWindow(sessionID: sessionID)
+        }
+        callback = nil
     }
 
     private func presentSessionWindow(sessionID: String) {
