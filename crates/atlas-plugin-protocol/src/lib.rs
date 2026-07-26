@@ -136,6 +136,11 @@ pub const MAX_WEBVIEW_SELECTORS: usize = 16;
 pub const MAX_WEBVIEW_SELECTOR_BYTES: usize = 2_048;
 pub const MAX_WEBVIEW_VALUE_BYTES: usize = 256 * 1_024;
 pub const MAX_WEBVIEW_TIMEOUT_MS: u64 = 30_000;
+pub const MAX_WEBVIEW_TEXT_FILTERS: usize = 16;
+pub const MAX_WEBVIEW_TEXT_FILTER_BYTES: usize = 512;
+pub const MAX_WEBVIEW_DELAY_MS: u64 = 2_000;
+pub const MAX_WEBVIEW_FILE_HANDLE_BYTES: usize = 128;
+pub const MAX_WEBVIEW_FILE_NAME_BYTES: usize = 255;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +161,17 @@ pub struct WebViewAutomationStep {
     pub match_policy: SelectorMatch,
     pub format: Option<ExtractionFormat>,
     pub stable_ms: Option<u64>,
+    #[serde(default)]
+    pub texts: Vec<String>,
+    #[serde(default)]
+    pub exclude_texts: Vec<String>,
+    #[serde(default)]
+    pub exact_text: bool,
+    #[serde(default)]
+    pub optional: bool,
+    pub delay_ms: Option<u64>,
+    pub file_handle: Option<String>,
+    pub suggested_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,8 +180,11 @@ pub enum WebViewAutomationStepKind {
     Wait,
     ReplaceText,
     Click,
+    Hover,
     WaitForStableContent,
     Extract,
+    UploadFile,
+    DownloadImage,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,6 +221,11 @@ pub enum WebViewAutomationError {
     TooManySelectors,
     SelectorTooLong,
     ValueTooLong,
+    TooManyTextFilters,
+    TextFilterTooLong,
+    FileHandleTooLong,
+    FileNameTooLong,
+    InvalidFileName,
     InvalidStep,
 }
 
@@ -257,22 +281,142 @@ impl WebViewAutomationRequest {
             {
                 return Err(WebViewAutomationError::ValueTooLong);
             }
+            if step.texts.len() > MAX_WEBVIEW_TEXT_FILTERS
+                || step.exclude_texts.len() > MAX_WEBVIEW_TEXT_FILTERS
+            {
+                return Err(WebViewAutomationError::TooManyTextFilters);
+            }
+            if step
+                .texts
+                .iter()
+                .chain(&step.exclude_texts)
+                .any(|text| text.trim().is_empty() || text.len() > MAX_WEBVIEW_TEXT_FILTER_BYTES)
+            {
+                return Err(WebViewAutomationError::TextFilterTooLong);
+            }
+            if step
+                .file_handle
+                .as_ref()
+                .is_some_and(|handle| handle.len() > MAX_WEBVIEW_FILE_HANDLE_BYTES)
+            {
+                return Err(WebViewAutomationError::FileHandleTooLong);
+            }
+            if step
+                .suggested_name
+                .as_ref()
+                .is_some_and(|name| name.len() > MAX_WEBVIEW_FILE_NAME_BYTES)
+            {
+                return Err(WebViewAutomationError::FileNameTooLong);
+            }
+            if step
+                .delay_ms
+                .is_some_and(|delay| delay > MAX_WEBVIEW_DELAY_MS)
+            {
+                return Err(WebViewAutomationError::InvalidStep);
+            }
 
             let valid = match step.kind {
-                WebViewAutomationStepKind::ReplaceText => step.value.is_some(),
-                WebViewAutomationStepKind::Extract => step.format.is_some(),
-                WebViewAutomationStepKind::WaitForStableContent => step
-                    .stable_ms
-                    .is_some_and(|value| value > 0 && value <= 10_000),
-                WebViewAutomationStepKind::Wait | WebViewAutomationStepKind::Click => true,
+                WebViewAutomationStepKind::ReplaceText => {
+                    step.value.is_some() && step.has_no_advanced_fields()
+                }
+                WebViewAutomationStepKind::Extract => {
+                    step.format.is_some() && step.has_no_advanced_fields()
+                }
+                WebViewAutomationStepKind::WaitForStableContent => {
+                    step.stable_ms
+                        .is_some_and(|value| value > 0 && value <= 10_000)
+                        && step.has_no_advanced_fields()
+                }
+                WebViewAutomationStepKind::Wait => step.has_no_advanced_fields(),
+                WebViewAutomationStepKind::Click | WebViewAutomationStepKind::Hover => {
+                    step.value.is_none()
+                        && step.format.is_none()
+                        && step.stable_ms.is_none()
+                        && step.file_handle.is_none()
+                        && step.suggested_name.is_none()
+                }
+                WebViewAutomationStepKind::UploadFile => {
+                    step.file_handle.as_deref().is_some_and(valid_file_handle)
+                        && step.value.is_none()
+                        && step.format.is_none()
+                        && step.stable_ms.is_none()
+                        && step.texts.is_empty()
+                        && step.exclude_texts.is_empty()
+                        && !step.exact_text
+                        && !step.optional
+                        && step.delay_ms.is_none()
+                        && step.suggested_name.is_none()
+                }
+                WebViewAutomationStepKind::DownloadImage => {
+                    step.suggested_name
+                        .as_deref()
+                        .is_some_and(valid_image_file_name)
+                        && step.value.is_none()
+                        && step.format.is_none()
+                        && step.stable_ms.is_none()
+                        && step.file_handle.is_none()
+                        && step.texts.is_empty()
+                        && step.exclude_texts.is_empty()
+                        && !step.exact_text
+                        && !step.optional
+                }
             };
             if !valid {
+                if step.kind == WebViewAutomationStepKind::DownloadImage
+                    && step
+                        .suggested_name
+                        .as_deref()
+                        .is_some_and(|name| !valid_image_file_name(name))
+                {
+                    return Err(WebViewAutomationError::InvalidFileName);
+                }
                 return Err(WebViewAutomationError::InvalidStep);
             }
         }
 
         Ok(())
     }
+}
+
+impl WebViewAutomationStep {
+    fn has_no_advanced_fields(&self) -> bool {
+        self.texts.is_empty()
+            && self.exclude_texts.is_empty()
+            && !self.exact_text
+            && !self.optional
+            && self.delay_ms.is_none()
+            && self.file_handle.is_none()
+            && self.suggested_name.is_none()
+    }
+}
+
+fn valid_file_handle(handle: &str) -> bool {
+    let bytes = handle.as_bytes();
+    bytes.len() == 36
+        && bytes.iter().enumerate().all(|(index, byte)| match index {
+            8 | 13 | 18 | 23 => *byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+fn valid_image_file_name(name: &str) -> bool {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed != name
+        || name.contains('/')
+        || name.contains('\\')
+        || name == "."
+        || name == ".."
+    {
+        return false;
+    }
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    matches!(
+        extension.as_deref(),
+        Some("png" | "jpg" | "jpeg" | "gif" | "webp")
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -387,6 +531,13 @@ mod tests {
             match_policy: SelectorMatch::FirstVisible,
             format: None,
             stable_ms: None,
+            texts: Vec::new(),
+            exclude_texts: Vec::new(),
+            exact_text: false,
+            optional: false,
+            delay_ms: None,
+            file_handle: None,
+            suggested_name: None,
         }
     }
 
@@ -404,6 +555,13 @@ mod tests {
                     match_policy: SelectorMatch::LastVisible,
                     format: Some(ExtractionFormat::SanitizedHtml),
                     stable_ms: None,
+                    texts: Vec::new(),
+                    exclude_texts: Vec::new(),
+                    exact_text: false,
+                    optional: false,
+                    delay_ms: None,
+                    file_handle: None,
+                    suggested_name: None,
                 },
             ],
         }
@@ -437,6 +595,13 @@ mod tests {
             match_policy: SelectorMatch::FirstVisible,
             format: None,
             stable_ms: None,
+            texts: Vec::new(),
+            exclude_texts: Vec::new(),
+            exact_text: false,
+            optional: false,
+            delay_ms: None,
+            file_handle: None,
+            suggested_name: None,
         }];
         assert_eq!(
             request.validate(),
@@ -448,6 +613,129 @@ mod tests {
         assert_eq!(
             request.validate(),
             Err(WebViewAutomationError::ValueTooLong)
+        );
+    }
+
+    #[test]
+    fn validates_advanced_webview_automation_steps() {
+        let mut request = valid_webview_automation_request();
+        request.steps = vec![
+            WebViewAutomationStep {
+                kind: WebViewAutomationStepKind::Click,
+                selectors: vec!["button".into()],
+                value: None,
+                match_policy: SelectorMatch::FirstVisible,
+                format: None,
+                stable_ms: None,
+                texts: vec!["Deep Research".into(), "深度研究".into()],
+                exclude_texts: vec!["Search".into()],
+                exact_text: false,
+                optional: true,
+                delay_ms: Some(500),
+                file_handle: None,
+                suggested_name: None,
+            },
+            WebViewAutomationStep {
+                kind: WebViewAutomationStepKind::Hover,
+                selectors: vec!["generated-image".into()],
+                value: None,
+                match_policy: SelectorMatch::LastVisible,
+                format: None,
+                stable_ms: None,
+                texts: Vec::new(),
+                exclude_texts: Vec::new(),
+                exact_text: false,
+                optional: false,
+                delay_ms: Some(50),
+                file_handle: None,
+                suggested_name: None,
+            },
+            WebViewAutomationStep {
+                kind: WebViewAutomationStepKind::UploadFile,
+                selectors: vec!["input[type=file]".into()],
+                value: None,
+                match_policy: SelectorMatch::FirstVisible,
+                format: None,
+                stable_ms: None,
+                texts: Vec::new(),
+                exclude_texts: Vec::new(),
+                exact_text: false,
+                optional: false,
+                delay_ms: None,
+                file_handle: Some("550e8400-e29b-41d4-a716-446655440000".into()),
+                suggested_name: None,
+            },
+            WebViewAutomationStep {
+                kind: WebViewAutomationStepKind::DownloadImage,
+                selectors: vec!["img.generated".into()],
+                value: None,
+                match_policy: SelectorMatch::LastVisible,
+                format: None,
+                stable_ms: None,
+                texts: Vec::new(),
+                exclude_texts: Vec::new(),
+                exact_text: false,
+                optional: false,
+                delay_ms: None,
+                file_handle: None,
+                suggested_name: Some("generated-image.png".into()),
+            },
+        ];
+        assert_eq!(request.validate(), Ok(()));
+
+        let encoded = serde_cbor::to_vec(&request).unwrap();
+        let decoded: WebViewAutomationRequest = serde_cbor::from_slice(&encoded).unwrap();
+        assert_eq!(decoded, request);
+    }
+
+    #[test]
+    fn rejects_invalid_advanced_webview_automation_fields() {
+        let mut request = valid_webview_automation_request();
+        request.steps[0].delay_ms = Some(MAX_WEBVIEW_DELAY_MS + 1);
+        assert_eq!(request.validate(), Err(WebViewAutomationError::InvalidStep));
+
+        request.steps[0].delay_ms = None;
+        request.steps[0].texts = vec!["x".repeat(MAX_WEBVIEW_TEXT_FILTER_BYTES + 1)];
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::TextFilterTooLong)
+        );
+
+        request.steps[0].texts = vec!["x".into(); MAX_WEBVIEW_TEXT_FILTERS + 1];
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::TooManyTextFilters)
+        );
+
+        request.steps[0] = valid_webview_automation_step();
+        request.steps[0].kind = WebViewAutomationStepKind::UploadFile;
+        assert_eq!(request.validate(), Err(WebViewAutomationError::InvalidStep));
+
+        request.steps[0].file_handle = Some("x".repeat(MAX_WEBVIEW_FILE_HANDLE_BYTES + 1));
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::FileHandleTooLong)
+        );
+
+        request.steps[0] = valid_webview_automation_step();
+        request.steps[0].kind = WebViewAutomationStepKind::DownloadImage;
+        request.steps[0].suggested_name = Some("../secret.png".into());
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::InvalidFileName)
+        );
+
+        request.steps[0].suggested_name = Some("generated.svg".into());
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::InvalidFileName)
+        );
+
+        request.steps[0].suggested_name =
+            Some(format!("{}.png", "x".repeat(MAX_WEBVIEW_FILE_NAME_BYTES)));
+        assert_eq!(
+            request.validate(),
+            Err(WebViewAutomationError::FileNameTooLong)
         );
     }
 }
