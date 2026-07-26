@@ -45,6 +45,10 @@ import {
   createNavigation,
   type NavigationStore,
 } from "./state/navigation.js";
+import {
+  SummaryView,
+  type SummaryViewSource,
+} from "./ui/SummaryView.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -242,6 +246,7 @@ export default function Workspace({
   const summaryController = summaryControllerRef.current;
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
   const [route, setRoute] = useState(() => navigation.snapshot());
+  const [summarySource, setSummarySource] = useState<SummaryViewSource>();
 
   useEffect(() => {
     let active = true;
@@ -270,6 +275,15 @@ export default function Workspace({
   }
 
   if (route.kind === "summary") {
+    if (summarySource) {
+      return (
+        <SummaryView
+          controller={summaryController}
+          source={summarySource}
+          onBack={() => navigation.navigate({ kind: "workspace" })}
+        />
+      );
+    }
     return (
       <VStack id="summary-route">
         <Action
@@ -298,13 +312,44 @@ export default function Workspace({
       engine={engine}
       preferences={preferences}
       onPreferencesChange={updatePreferences}
-      onOpenSummary={() => navigation.navigate({ kind: "summary" })}
+      onOpenSummary={(snapshot) => {
+        const source = summaryViewSource(
+          snapshot,
+          repository.currentConversationId ?? "conversation-pending",
+        );
+        if (source) setSummarySource(source);
+        navigation.navigate({ kind: "summary" });
+      }}
       onOpenHistory={() => navigation.navigate({
         kind: "history",
         tab: "conversation",
       })}
     />
   );
+}
+
+function summaryViewSource(
+  state: WorkspaceState,
+  conversationId: string,
+): SummaryViewSource | undefined {
+  if (!state.token || !state.preparedPrompt) return undefined;
+  const sources = state.targets.flatMap((target) => {
+    const pane = state.panes[target.paneId];
+    if (pane?.phase !== "collected" || pane.answer === undefined) return [];
+    return [{
+      providerId: target.providerId,
+      providerName: providerById(target.providerId).name,
+      content: pane.answer,
+    }];
+  });
+  if (sources.length === 0) return undefined;
+  return {
+    sourceConversationId: conversationId,
+    sourceTurnId: state.token,
+    title: [...state.preparedPrompt.trim()].slice(0, 80).join(""),
+    question: state.preparedPrompt,
+    sources,
+  };
 }
 
 function workspaceHistoryState(
