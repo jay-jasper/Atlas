@@ -135,6 +135,67 @@ describe("history repository", () => {
     expect(legacy.product).toBeUndefined();
   });
 
+  it("stores debate sides, real speeches, and safe final URLs", async () => {
+    const repository = repositoryFixture();
+    await repository.recordWorkspaceState(workspaceResult({
+      token: "txn-debate",
+      prompt: "AI should be regulated",
+      panes: [
+        collectedPane("chatgpt", "affirmative"),
+        collectedPane("claude", "negative"),
+      ],
+      product: {
+        schemaVersion: 1,
+        productMode: "debate",
+        topic: "AI should be regulated",
+        totalRounds: 1,
+        status: "finished",
+        sides: [
+          {
+            side: "affirmative",
+            providerId: "chatgpt",
+            finalUrl: "https://chatgpt.com/c/one",
+          },
+          {
+            side: "negative",
+            providerId: "claude",
+            finalUrl: "https://claude.ai/chat/two",
+          },
+        ],
+        speeches: [
+          {
+            round: 0,
+            side: "affirmative",
+            providerId: "chatgpt",
+            speech: "affirmative",
+            collectedAt: 1,
+          },
+          {
+            round: 0,
+            side: "negative",
+            providerId: "claude",
+            speech: "negative",
+            collectedAt: 2,
+          },
+        ],
+      },
+    }));
+
+    const turn = await repository.getTurn("txn-debate");
+    expect(turn.product).toMatchObject({
+      productMode: "debate",
+      status: "finished",
+      sides: [
+        { side: "affirmative", finalUrl: "https://chatgpt.com/c/one" },
+        { side: "negative", finalUrl: "https://claude.ai/chat/two" },
+      ],
+      speeches: [
+        { speech: "affirmative" },
+        { speech: "negative" },
+      ],
+    });
+  });
+
   it("quarantines malformed records and excludes them from repair", async () => {
     const storage = new MemoryHistoryStorage();
     storage.values.set("history:conversation:broken", {

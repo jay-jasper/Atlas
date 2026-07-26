@@ -54,7 +54,34 @@ export interface TaskAssignmentHistoryPayload {
   assignments: TaskAssignmentHistoryItem[];
 }
 
-export type ProductHistoryPayload = TaskAssignmentHistoryPayload;
+export interface DebateHistorySide {
+  side: "affirmative" | "negative";
+  providerId: ProviderId;
+  finalUrl?: string;
+}
+
+export interface DebateHistorySpeech {
+  round: number;
+  side: "affirmative" | "negative";
+  providerId: ProviderId;
+  speech: string;
+  collectedAt: number;
+}
+
+export interface DebateHistoryPayload {
+  schemaVersion: 1;
+  productMode: "debate";
+  topic: string;
+  totalRounds: number;
+  status: "paused" | "finished";
+  sides: [DebateHistorySide, DebateHistorySide];
+  speeches: DebateHistorySpeech[];
+  errorCode?: string;
+}
+
+export type ProductHistoryPayload =
+  | TaskAssignmentHistoryPayload
+  | DebateHistoryPayload;
 
 export interface ConversationTurn {
   schemaVersion: 1;
@@ -193,6 +220,9 @@ export function parseConversationTurn(value: unknown): ConversationTurn {
 
 function parseProductHistory(value: unknown): ProductHistoryPayload {
   const payload = object(value, "history-product");
+  if (payload.productMode === "debate") {
+    return parseDebateHistory(payload);
+  }
   if (
     payload.schemaVersion !== 1
     || payload.productMode !== "task-assignment"
@@ -258,6 +288,104 @@ function parseProductHistory(value: unknown): ProductHistoryPayload {
     productMode: "task-assignment",
     goal: payload.goal.trim(),
     assignments,
+  };
+}
+
+function parseDebateHistory(
+  payload: Record<string, unknown>,
+): DebateHistoryPayload {
+  if (
+    payload.schemaVersion !== 1
+    || payload.productMode !== "debate"
+    || typeof payload.topic !== "string"
+    || !payload.topic.trim()
+    || utf8Length(payload.topic) > 32 * 1024
+    || !Number.isInteger(payload.totalRounds)
+    || (payload.totalRounds as number) < 1
+    || (payload.totalRounds as number) > 10
+    || (payload.status !== "paused" && payload.status !== "finished")
+    || !Array.isArray(payload.sides)
+    || payload.sides.length !== 2
+    || !Array.isArray(payload.speeches)
+    || payload.speeches.length > 20
+    || (
+      payload.errorCode !== undefined
+      && (
+        typeof payload.errorCode !== "string"
+        || utf8Length(payload.errorCode) > 512
+      )
+    )
+  ) {
+    throw new Error("history-debate");
+  }
+  const sides = payload.sides.map((value, index): DebateHistorySide => {
+    const side = object(value, "history-debate-side");
+    const expected = index === 0 ? "affirmative" : "negative";
+    if (
+      side.side !== expected
+      || !providerIds.has(String(side.providerId))
+      || (
+        side.finalUrl !== undefined
+        && (
+          typeof side.finalUrl !== "string"
+          || !side.finalUrl.startsWith("https://")
+          || utf8Length(side.finalUrl) > 2_048
+        )
+      )
+    ) {
+      throw new Error("history-debate-side");
+    }
+    return {
+      side: expected,
+      providerId: side.providerId as ProviderId,
+      finalUrl: side.finalUrl as string | undefined,
+    };
+  }) as [DebateHistorySide, DebateHistorySide];
+  if (sides[0].providerId === sides[1].providerId) {
+    throw new Error("history-debate-side");
+  }
+  const speeches = payload.speeches.map((value): DebateHistorySpeech => {
+    const speech = object(value, "history-debate-speech");
+    const sideIndex = speech.side === "affirmative" ? 0
+      : speech.side === "negative" ? 1
+      : -1;
+    if (sideIndex < 0) throw new Error("history-debate-speech");
+    const expectedSide = sides[sideIndex as 0 | 1];
+    if (
+      !Number.isInteger(speech.round)
+      || (speech.round as number) < 0
+      || (speech.round as number) >= (payload.totalRounds as number)
+      || speech.providerId !== expectedSide.providerId
+      || typeof speech.speech !== "string"
+      || !speech.speech.trim()
+      || utf8Length(speech.speech) > 128 * 1024
+      || !timestamp(speech.collectedAt)
+    ) {
+      throw new Error("history-debate-speech");
+    }
+    return {
+      round: speech.round as number,
+      side: speech.side as DebateHistorySpeech["side"],
+      providerId: speech.providerId as ProviderId,
+      speech: speech.speech.trim(),
+      collectedAt: speech.collectedAt as number,
+    };
+  });
+  if (
+    new Set(speeches.map(({ round, side }) => `${round}:${side}`)).size
+    !== speeches.length
+  ) {
+    throw new Error("history-debate-speech");
+  }
+  return {
+    schemaVersion: 1,
+    productMode: "debate",
+    topic: payload.topic.trim(),
+    totalRounds: payload.totalRounds as number,
+    status: payload.status,
+    sides,
+    speeches,
+    errorCode: payload.errorCode as string | undefined,
   };
 }
 

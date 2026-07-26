@@ -2,7 +2,26 @@ import {
   PROVIDER_IDS,
   type ProviderId,
 } from "../providers/schema.js";
-import type { DebateSide } from "./debate-prompts.js";
+import { providerById } from "../providers/catalog.js";
+import {
+  baselinePlan,
+  inputPlan,
+  sendPlan,
+} from "../automation/plans.js";
+import {
+  collectPane,
+  type CollectionOptions,
+} from "../automation/collection.js";
+import type { AutomationPort } from "../automation/transaction.js";
+import type {
+  PaneTarget,
+} from "../state/model.js";
+import type { WorkspaceHistoryState } from "../history/repository.js";
+import { isSafeHistoryId } from "../history/models.js";
+import {
+  buildDebatePrompt,
+  type DebateSide,
+} from "./debate-prompts.js";
 
 export type DebatePhase = "idle" | "running" | "paused" | "finished";
 export type DebateTurnPhase = "preparing" | "sending" | "waiting" | "collected";
@@ -51,6 +70,29 @@ export type DebateAction =
   | { readonly type: "stop"; readonly runToken: number }
   | { readonly type: "reset" };
 
+export interface DebateStorage {
+  getItem<T>(key: string): Promise<T | undefined>;
+  setItem(key: string, value: unknown): Promise<void>;
+  removeItem(key: string): Promise<void>;
+}
+
+export interface DebateHistoryPort {
+  recordWorkspaceState(state: WorkspaceHistoryState): Promise<void>;
+}
+
+export interface DebateExecutionPort extends AutomationPort {
+  currentUrl?(target: PaneTarget): Promise<string | undefined>;
+}
+
+export interface DebateControllerDependencies {
+  readonly port: DebateExecutionPort;
+  readonly storage: DebateStorage;
+  readonly history: DebateHistoryPort;
+  readonly now: () => number;
+  readonly createId: () => string;
+  readonly collectionOptions?: CollectionOptions;
+}
+
 const providerIds = new Set<string>(PROVIDER_IDS);
 const phases = new Set<DebatePhase>(["idle", "running", "paused", "finished"]);
 const turnPhases = new Set<DebateTurnPhase>([
@@ -59,6 +101,7 @@ const turnPhases = new Set<DebateTurnPhase>([
   "waiting",
   "collected",
 ]);
+const MAX_TOTAL_SPEECH_BYTES = 512 * 1024;
 
 function utf8Length(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -126,11 +169,15 @@ export function repairDebateState(value: unknown): DebateState {
       }];
     })
     : [];
+  let repairedSpeechBytes = 0;
   const uniqueTurns = turns.filter((speech, index) =>
     turns.findIndex((candidate) =>
       candidate.round === speech.round && candidate.side === speech.side
     ) === index
-  ).slice(0, totalRounds * 2);
+  ).filter(({ speech }) => {
+    repairedSpeechBytes += utf8Length(speech);
+    return repairedSpeechBytes <= MAX_TOTAL_SPEECH_BYTES;
+  }).slice(0, totalRounds * 2);
   const currentRound = typeof raw.currentRound === "number"
     && Number.isInteger(raw.currentRound)
     ? Math.min(totalRounds, Math.max(0, raw.currentRound))
@@ -216,9 +263,14 @@ export function reduceDebate(
   case "collected": {
     requireTurn(state, "running", "waiting", action.type);
     const speech = action.speech.trim();
+    const speechBytes = utf8Length(speech);
     if (
       !speech
-      || utf8Length(speech) > 128 * 1024
+      || speechBytes > 128 * 1024
+      || state.turns.reduce(
+        (total, turn) => total + utf8Length(turn.speech),
+        speechBytes,
+      ) > MAX_TOTAL_SPEECH_BYTES
       || !providerIds.has(action.providerId)
       || !Number.isFinite(action.collectedAt)
       || action.collectedAt < 0
@@ -316,4 +368,428 @@ function illegal(state: DebateState, action: string): never {
   throw new Error(
     `illegal-debate-transition:${state.phase}:${state.turnPhase}:${action}`,
   );
+}
+
+interface DebateCheckpoint {
+  readonly schemaVersion: 1;
+  readonly sessionId: string;
+  readonly state: DebateState;
+  readonly targets: readonly PaneTarget[];
+  readonly finalUrls: Readonly<Record<string, string>>;
+}
+
+const CHECKPOINT_KEY = "multichat:debate:checkpoint:v1";
+const MAX_CHECKPOINT_BYTES = 1024 * 1024;
+
+function codeFrom(error: unknown, fallback = "debate-automation-failed"): string {
+  if (
+    error
+    && typeof error === "object"
+    && "code" in error
+    && typeof error.code === "string"
+  ) {
+    return error.code;
+  }
+  return fallback;
+}
+
+function targetPair(value: readonly PaneTarget[]): [PaneTarget, PaneTarget] {
+  if (
+    value.length !== 2
+    || value[0].paneId === value[1].paneId
+    || value[0].providerId === value[1].providerId
+  ) {
+    throw new Error("debate-requires-two-distinct-targets");
+  }
+  for (const target of value) providerById(target.providerId);
+  return [
+    { ...value[0] },
+    { ...value[1] },
+  ];
+}
+
+export class DebateController {
+  private state = initialDebateState();
+  private readonly listeners = new Set<(state: DebateState) => void>();
+  private targets?: [PaneTarget, PaneTarget];
+  private sessionId?: string;
+  private finalUrls: Record<string, string> = {};
+  private controller?: AbortController;
+  private runTask?: Promise<void>;
+  private disposed = false;
+
+  constructor(private readonly dependencies: DebateControllerDependencies) {}
+
+  snapshot(): DebateState {
+    return this.state;
+  }
+
+  subscribe(listener: (state: DebateState) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => this.listeners.delete(listener);
+  }
+
+  async restore(): Promise<boolean> {
+    this.ensureUsable();
+    if (this.state.phase !== "idle") throw new Error("debate-restore-unavailable");
+    const value = await this.dependencies.storage.getItem<unknown>(CHECKPOINT_KEY);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const checkpoint = value as Record<string, unknown>;
+    if (
+      checkpoint.schemaVersion !== 1
+      || !isSafeHistoryId(checkpoint.sessionId)
+      || !Array.isArray(checkpoint.targets)
+    ) {
+      throw new Error("debate-checkpoint-invalid");
+    }
+    const restoredTargets = checkpoint.targets.map((value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("debate-checkpoint-invalid");
+      }
+      const target = value as Record<string, unknown>;
+      if (
+        typeof target.paneId !== "string"
+        || !target.paneId.trim()
+        || typeof target.providerId !== "string"
+        || !PROVIDER_IDS.includes(target.providerId as ProviderId)
+      ) {
+        throw new Error("debate-checkpoint-invalid");
+      }
+      const providerId = target.providerId as ProviderId;
+      return {
+        paneId: target.paneId,
+        providerId,
+        selectorVersion: providerById(providerId).selectorVersion,
+      };
+    });
+    this.targets = targetPair(restoredTargets);
+    this.sessionId = checkpoint.sessionId;
+    this.state = repairDebateState(checkpoint.state);
+    this.finalUrls = safeFinalUrls(checkpoint.finalUrls, this.targets);
+    this.emit();
+    return true;
+  }
+
+  async start(
+    topic: string,
+    totalRounds: number,
+    targets: readonly PaneTarget[],
+  ): Promise<void> {
+    this.ensureUsable();
+    this.targets = targetPair(targets);
+    const sessionId = this.dependencies.createId();
+    if (!isSafeHistoryId(sessionId)) throw new Error("debate-id-invalid");
+    this.sessionId = sessionId;
+    this.finalUrls = {};
+    await this.transition({
+      type: "start",
+      topic,
+      totalRounds,
+      runToken: this.state.runToken + 1,
+    });
+    this.launch();
+  }
+
+  async pause(): Promise<void> {
+    if (this.state.phase !== "running") {
+      throw new Error(`debate-pause-unavailable:${this.state.phase}`);
+    }
+    const token = this.state.runToken;
+    this.controller?.abort();
+    await this.transition({ type: "pause", runToken: token });
+    await this.settled();
+  }
+
+  async resume(): Promise<void> {
+    if (this.state.phase !== "paused") {
+      throw new Error(`debate-resume-unavailable:${this.state.phase}`);
+    }
+    await this.transition({ type: "resume" });
+    this.launch();
+  }
+
+  retry(): Promise<void> {
+    if (!this.state.errorCode) {
+      return Promise.reject(new Error("debate-retry-unavailable"));
+    }
+    return this.resume();
+  }
+
+  async stop(): Promise<void> {
+    if (this.state.phase !== "running" && this.state.phase !== "paused") {
+      throw new Error(`debate-stop-unavailable:${this.state.phase}`);
+    }
+    const token = this.state.runToken;
+    this.controller?.abort();
+    await this.transition({ type: "stop", runToken: token });
+    await this.settled();
+    await this.captureFinalUrls();
+    await this.checkpoint();
+  }
+
+  async reset(): Promise<void> {
+    this.controller?.abort();
+    await this.settled();
+    this.state = reduceDebate(this.state, { type: "reset" });
+    this.targets = undefined;
+    this.sessionId = undefined;
+    this.finalUrls = {};
+    this.emit();
+    await this.dependencies.storage.removeItem(CHECKPOINT_KEY);
+  }
+
+  async settled(): Promise<void> {
+    await this.runTask;
+  }
+
+  async dispose(): Promise<void> {
+    if (this.disposed) return;
+    if (this.state.phase === "running") await this.pause();
+    else await this.settled();
+    this.listeners.clear();
+    this.disposed = true;
+  }
+
+  private launch(): void {
+    const targets = this.targets;
+    if (!targets || !this.sessionId) throw new Error("debate-session-missing");
+    const controller = new AbortController();
+    this.controller = controller;
+    const token = this.state.runToken;
+    this.runTask = this.execute(token, targets, controller.signal);
+  }
+
+  private async execute(
+    token: number,
+    targets: [PaneTarget, PaneTarget],
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      while (
+        !signal.aborted
+        && this.state.phase === "running"
+        && this.state.runToken === token
+      ) {
+        const target = targets[this.state.currentSide];
+        if (this.state.turnPhase === "preparing") {
+          let baseline = "";
+          try {
+            baseline = (await this.dependencies.port.run(
+              baselinePlan(target, signal),
+            )).output ?? "";
+          } catch (error) {
+            if (codeFrom(error) !== "webview-selector-missing") throw error;
+          }
+          if (!this.active(token, signal)) return;
+          await this.transition({
+            type: "baseline-captured",
+            runToken: token,
+            baseline,
+          });
+        }
+        if (this.state.turnPhase === "sending") {
+          const prompt = buildDebatePrompt({
+            topic: this.state.topic,
+            round: this.state.currentRound,
+            side: this.state.currentSide,
+            totalRounds: this.state.totalRounds,
+            opposingSpeech: this.opposingSpeech(),
+          });
+          await this.dependencies.port.run(inputPlan(target, prompt, signal));
+          await this.dependencies.port.delay(
+            providerById(target.providerId).postFillDelayMs,
+            signal,
+          );
+          await this.dependencies.port.run(sendPlan(target, signal));
+          if (!this.active(token, signal)) return;
+          await this.transition({ type: "sent", runToken: token });
+        }
+        if (this.state.turnPhase === "waiting") {
+          const speech = await collectPane(
+            this.dependencies.port,
+            target,
+            this.state.baseline ?? "",
+            signal,
+            () => {},
+            this.dependencies.collectionOptions,
+          );
+          if (!this.active(token, signal)) return;
+          await this.transition({
+            type: "collected",
+            runToken: token,
+            providerId: target.providerId,
+            speech,
+            collectedAt: this.dependencies.now(),
+          });
+          if (this.finished()) {
+            await this.captureFinalUrls();
+            await this.checkpoint();
+            return;
+          }
+        }
+      }
+    } catch (error) {
+      if (!this.active(token, signal)) return;
+      await this.transition({
+        type: "failed",
+        runToken: token,
+        errorCode: codeFrom(error),
+      });
+    }
+  }
+
+  private active(token: number, signal: AbortSignal): boolean {
+    return !signal.aborted
+      && this.state.phase === "running"
+      && this.state.runToken === token;
+  }
+
+  private finished(): boolean {
+    return this.state.phase === "finished";
+  }
+
+  private opposingSpeech(): string {
+    const expectedRound = this.state.currentSide === 0
+      ? this.state.currentRound - 1
+      : this.state.currentRound;
+    const expectedSide: DebateSide = this.state.currentSide === 0 ? 1 : 0;
+    return [...this.state.turns].reverse().find(({ round, side }) =>
+      round === expectedRound && side === expectedSide
+    )?.speech ?? "";
+  }
+
+  private async transition(action: DebateAction): Promise<void> {
+    this.state = reduceDebate(this.state, action);
+    this.emit();
+    await this.checkpoint();
+  }
+
+  private async checkpoint(): Promise<void> {
+    const targets = this.targets;
+    const sessionId = this.sessionId;
+    if (!targets || !sessionId || this.state.phase === "idle") return;
+    const checkpoint: DebateCheckpoint = {
+      schemaVersion: 1,
+      sessionId,
+      state: this.state,
+      targets,
+      finalUrls: this.finalUrls,
+    };
+    if (utf8Length(JSON.stringify(checkpoint)) > MAX_CHECKPOINT_BYTES) {
+      throw Object.assign(new Error("debate-checkpoint-too-large"), {
+        code: "debate-checkpoint-too-large",
+      });
+    }
+    await this.dependencies.storage.setItem(CHECKPOINT_KEY, checkpoint);
+    if (this.state.turns.length > 0 || this.state.phase !== "running") {
+      await this.dependencies.history.recordWorkspaceState(
+        this.historyState(targets, sessionId),
+      );
+    }
+  }
+
+  private historyState(
+    targets: [PaneTarget, PaneTarget],
+    sessionId: string,
+  ): WorkspaceHistoryState {
+    const panes = targets.map((target, side) => {
+      const speeches = this.state.turns.filter((speech) => speech.side === side);
+      if (speeches.length === 0) {
+        return {
+          providerId: target.providerId,
+          status: "failed" as const,
+          errorCode: this.state.errorCode ?? "debate-incomplete",
+        };
+      }
+      return {
+        providerId: target.providerId,
+        status: "collected" as const,
+        content: speeches.map((speech) =>
+          `【第 ${speech.round + 1} 轮·${side === 0 ? "正方" : "反方"}】\n${speech.speech}`
+        ).join("\n\n"),
+      };
+    });
+    return {
+      token: sessionId,
+      phase: this.state.phase === "finished" ? "completed" : "partial",
+      prompt: this.state.topic,
+      panes,
+      product: {
+        schemaVersion: 1,
+        productMode: "debate",
+        topic: this.state.topic,
+        totalRounds: this.state.totalRounds,
+        status: this.state.phase === "finished" ? "finished" : "paused",
+        sides: [
+          {
+            side: "affirmative",
+            providerId: targets[0].providerId,
+            finalUrl: this.finalUrls[targets[0].paneId],
+          },
+          {
+            side: "negative",
+            providerId: targets[1].providerId,
+            finalUrl: this.finalUrls[targets[1].paneId],
+          },
+        ],
+        speeches: this.state.turns.map((speech) => ({
+          round: speech.round,
+          side: speech.side === 0 ? "affirmative" : "negative",
+          providerId: speech.providerId,
+          speech: speech.speech,
+          collectedAt: speech.collectedAt,
+        })),
+        errorCode: this.state.errorCode,
+      },
+    };
+  }
+
+  private async captureFinalUrls(): Promise<void> {
+    if (!this.dependencies.port.currentUrl || !this.targets) return;
+    for (const target of this.targets) {
+      try {
+        const url = await this.dependencies.port.currentUrl(target);
+        if (url && safeProviderUrl(url, target.providerId)) {
+          this.finalUrls[target.paneId] = url;
+        }
+      } catch {
+        // Final URLs are optional metadata.
+      }
+    }
+  }
+
+  private ensureUsable(): void {
+    if (this.disposed) throw new Error("debate-controller-disposed");
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener(this.state);
+  }
+}
+
+function safeProviderUrl(url: string, providerId: ProviderId): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || url.length > 2_048) return false;
+    return providerById(providerId).allowedHosts.some((host) =>
+      parsed.hostname === host || parsed.hostname.endsWith(`.${host}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function safeFinalUrls(
+  value: unknown,
+  targets: [PaneTarget, PaneTarget],
+): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  return Object.fromEntries(targets.flatMap((target) => {
+    const url = raw[target.paneId];
+    return typeof url === "string" && safeProviderUrl(url, target.providerId)
+      ? [[target.paneId, url]]
+      : [];
+  }));
 }
