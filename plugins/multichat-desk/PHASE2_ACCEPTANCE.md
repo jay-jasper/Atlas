@@ -16,7 +16,7 @@ Recorded 2026-07-25 on macOS. Live-provider checks remain separate in
 | 9 | Changed stable collection | Collection baseline, non-empty, stabilization, and timeout tests | PASS |
 | 10 | Continue waiting never resends | Collection plan assertions contain no click step | PASS |
 | 11 | Stale work is cancelled | Token/cancellation tests and direct navigation-generation Swift test | PASS |
-| 12 | Automated regressions | Rust, TypeScript, package, Debug build, provider contract, platform, and import tests pass. Xcode's normal runner remains blocked at `waiting for workers to materialize`; direct execution of the controlled-input Swift test aborts in the alternate host allocator. | ENVIRONMENT BLOCKED |
+| 12 | Automated regressions | Rust, TypeScript, package, Debug build, provider contract, platform, and import tests pass. The final Phase 4 complete regression reran the normal `AtlasTests` target successfully, resolving the earlier worker-materialization environment block. | PASS |
 | 13 | Honest live matrix | All 13 rows are present and every untested live cell is `NOT RUN` | PASS |
 | 14 | Package capabilities verify | Both `ai-web-hub` and `multichat-desk` build and verify | PASS |
 
@@ -30,7 +30,12 @@ Recorded 2026-07-25 on macOS. Live-provider checks remain separate in
 - macOS Debug build and test build: pass
 - direct WKWebView provider contract: 1 test, 13 providers, 0 failures
 - direct Plugin Platform and Import Boundary regressions: 9 tests, 0 failures
-- standard `xcodebuild test`: environment blocked before worker materialization
+- standard `xcodebuild test`: final complete regression pass
+
+The original Phase 2 run stopped before worker materialization. The final
+Phase 4 gate reran the full normal target successfully; this table records that
+stronger current-state evidence rather than preserving a stale environment
+failure.
 
 No live provider, login persistence, or website interaction is claimed by this
 document.
