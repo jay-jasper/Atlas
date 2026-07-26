@@ -19,6 +19,8 @@ pub enum CapabilityId {
     UrlsOpen,
     UiWebview,
     UiWebviewAutomation,
+    AiGenerate,
+    FilesSave,
     McpTools,
 }
 
@@ -36,6 +38,8 @@ impl CapabilityId {
             Self::UrlsOpen => "urls.open",
             Self::UiWebview => "ui.webview",
             Self::UiWebviewAutomation => "ui.webview.automation",
+            Self::AiGenerate => "ai.generate",
+            Self::FilesSave => "files.save",
             Self::McpTools => "mcp.tools",
         }
     }
@@ -47,7 +51,7 @@ impl FromStr for CapabilityId {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "network.https" => Ok(Self::NetworkHttps),
-            "storage.kv" => Ok(Self::StorageKv),
+            "storage.kv" | "storage.read" | "storage.write" | "storage.list" => Ok(Self::StorageKv),
             "storage.files" => Ok(Self::StorageFiles),
             "files.user-selected" => Ok(Self::FilesUserSelected),
             "clipboard.read" => Ok(Self::ClipboardRead),
@@ -57,6 +61,8 @@ impl FromStr for CapabilityId {
             "urls.open" => Ok(Self::UrlsOpen),
             "ui.webview" => Ok(Self::UiWebview),
             "ui.webview.automation" => Ok(Self::UiWebviewAutomation),
+            "ai.generate" => Ok(Self::AiGenerate),
+            "files.save" => Ok(Self::FilesSave),
             "mcp.tools" => Ok(Self::McpTools),
             _ => Err(BrokerError::new(
                 "unknown-capability",
@@ -322,6 +328,16 @@ fn parse_declared_target(
                 "ui.webview.automation does not accept a manifest target",
             ))
         }),
+        CapabilityId::AiGenerate | CapabilityId::FilesSave => {
+            if target.is_some() {
+                Err(BrokerError::new(
+                    "invalid-target",
+                    format!("{} does not accept a target", capability.as_str()),
+                ))
+            } else {
+                Ok(CapabilityTarget::Any)
+            }
+        }
         CapabilityId::McpTools => required_target(target, "tool").map(CapabilityTarget::Tool),
         CapabilityId::FilesUserSelected => target.map_or(Ok(CapabilityTarget::Any), |value| {
             required_target(Some(value), "bookmark").map(CapabilityTarget::Bookmark)
@@ -357,6 +373,16 @@ fn request_target(
         CapabilityId::UiWebviewAutomation => {
             let host = required_target(resource, "host")?;
             normalize_host(&host).map(CapabilityTarget::Host)
+        }
+        CapabilityId::AiGenerate | CapabilityId::FilesSave => {
+            if resource.is_some() {
+                Err(BrokerError::new(
+                    "invalid-target",
+                    format!("{} does not accept a target", capability.as_str()),
+                ))
+            } else {
+                Ok(CapabilityTarget::Any)
+            }
         }
         CapabilityId::McpTools => required_target(resource, "tool").map(CapabilityTarget::Tool),
         CapabilityId::FilesUserSelected => {

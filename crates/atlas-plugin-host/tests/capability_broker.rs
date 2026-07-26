@@ -31,6 +31,60 @@ fn request(capability: &str, resource: Option<&str>) -> CapabilityRequest {
 }
 
 #[test]
+fn authorizes_phase3_capabilities_without_targets() {
+    let manifest = manifest(&["ai.generate", "files.save", "storage.kv"]);
+    let identity = PluginIdentity::from_manifest(&manifest);
+    let broker = CapabilityBroker::for_manifest(
+        &manifest,
+        vec![
+            CapabilityGrant::new(CapabilityId::AiGenerate, CapabilityTarget::Any),
+            CapabilityGrant::new(CapabilityId::FilesSave, CapabilityTarget::Any),
+            CapabilityGrant::new(CapabilityId::StorageKv, CapabilityTarget::Any),
+        ],
+    )
+    .unwrap();
+
+    assert!(broker
+        .authorize(&identity, &request("ai.generate", None))
+        .is_allowed());
+    assert!(broker
+        .authorize(&identity, &request("files.save", None))
+        .is_allowed());
+    assert!(broker
+        .authorize(&identity, &request("storage.read", Some("history:x")))
+        .is_allowed());
+    assert!(broker
+        .authorize(&identity, &request("storage.write", Some("history:x")))
+        .is_allowed());
+    assert!(broker
+        .authorize(&identity, &request("storage.list", None))
+        .is_allowed());
+}
+
+#[test]
+fn phase3_targetless_capabilities_reject_resources() {
+    let manifest = manifest(&["ai.generate", "files.save"]);
+    let identity = PluginIdentity::from_manifest(&manifest);
+    let broker = CapabilityBroker::for_manifest(
+        &manifest,
+        vec![
+            CapabilityGrant::new(CapabilityId::AiGenerate, CapabilityTarget::Any),
+            CapabilityGrant::new(CapabilityId::FilesSave, CapabilityTarget::Any),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        broker
+            .authorize(
+                &identity,
+                &request("ai.generate", Some("https://example.com"))
+            )
+            .code(),
+        Some("invalid-target")
+    );
+}
+
+#[test]
 fn grant_must_be_subset_of_manifest_and_target() {
     let manifest = manifest(&["network.https:api.example.com"]);
     let identity = PluginIdentity::from_manifest(&manifest);
