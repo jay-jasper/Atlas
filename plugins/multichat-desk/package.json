@@ -2,13 +2,15 @@
   "name": "com.atlas.multichat-desk",
   "title": "MultiChat Desk",
   "description": "Atlas-native multi-provider AI workspace for macOS.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Atlas",
   "scripts": {
     "test": "vitest run test",
     "typecheck": "tsc -p tsconfig.json"
   },
   "capabilities": [
+    "ai.generate",
+    "files.save",
     "ui.webview.automation",
     "storage.kv",
     "ui.webview:chatgpt.com",

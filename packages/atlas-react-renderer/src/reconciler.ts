@@ -48,17 +48,24 @@ function findHandler(root: ReactTestInstance, event: UiEvent): (() => void) | un
     const props = instance.props as Record<string, unknown>;
     return props.id === action || props.action === action;
   });
-  const props = candidates[0]?.props as Record<string, unknown> | undefined;
-  if (!props) return undefined;
   if (
     event.kind === "text-changed"
     || event.kind === "dropdown-changed"
     || event.kind === "toggle-changed"
     || event.kind === "slider-changed"
   ) {
-    const onChange = props.onChange;
+    const props = candidates
+      .map((candidate) => candidate.props as Record<string, unknown>)
+      .find(({ onChange }) => typeof onChange === "function");
+    const onChange = props?.onChange;
     return typeof onChange === "function" ? () => (onChange as (value: unknown) => void)(event.value) : undefined;
   }
+  const props = candidates
+    .map((candidate) => candidate.props as Record<string, unknown>)
+    .find(({ onAction, onSubmit }) => (
+      typeof onAction === "function" || typeof onSubmit === "function"
+    ));
+  if (!props) return undefined;
   const onAction = props.onAction ?? props.onSubmit;
   return typeof onAction === "function" ? () => (onAction as () => void)() : undefined;
 }

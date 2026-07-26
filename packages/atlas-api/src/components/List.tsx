@@ -13,7 +13,9 @@ export interface ListItemProps {
 }
 const Item = ({ actions, ...props }: ListItemProps) => <atlas-list-item {...props} action={props.id}>{actions}</atlas-list-item>;
 const Section = (props: { id?: string; title?: string; children?: ReactNode }) => <atlas-section {...props} />;
-export const List = Object.assign((props: ListProps) => <atlas-list {...props} />, { Item, Section });
+export const List = Object.assign((props: ListProps) => (
+  <atlas-list {...props} onChange={props.onSearchTextChange} />
+), { Item, Section });
 
 declare module "react" {
   namespace JSX { interface IntrinsicElements {

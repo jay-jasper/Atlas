@@ -295,7 +295,9 @@ fn normalize_capabilities(values: &[String]) -> Result<BTreeSet<String>, Builder
                 });
             let known = matches!(
                 capability,
-                "network.https"
+                "ai.generate"
+                    | "files.save"
+                    | "network.https"
                     | "storage.kv"
                     | "storage.files"
                     | "files.user-selected"
@@ -321,6 +323,11 @@ fn normalize_capabilities(values: &[String]) -> Result<BTreeSet<String>, Builder
                 Host::parse(&normalized)
                     .map_err(|_| BuilderError::Manifest(format!("{capability} host is invalid")))?;
                 return Ok(format!("{capability}:{normalized}"));
+            }
+            if matches!(capability, "ai.generate" | "files.save") && target.is_some() {
+                return Err(BuilderError::Manifest(format!(
+                    "{capability} does not accept a target"
+                )));
             }
             if target.is_some_and(str::is_empty) {
                 return Err(BuilderError::Manifest(format!(

@@ -6,11 +6,14 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 describe("components", () => {
   it("renders a searchable list with an action", () => {
     let tree: UiNode | undefined;
-    const root = render(<List searchBarPlaceholder="Search"><List.Item id="one" title="One" actions={<ActionPanel><Action id="copy" title="Copy" /></ActionPanel>} /></List>, {
+    let query = "";
+    const root = render(<List id="search-list" searchBarPlaceholder="Search" onSearchTextChange={(value) => { query = value; }}><List.Item id="one" title="One" actions={<ActionPanel><Action id="copy" title="Copy" /></ActionPanel>} /></List>, {
       open(node) { tree = node; }, patch() {}, close() {},
     });
     expect(tree?.kind).toBe("list");
     expect(tree?.children?.[0]?.id).toBe("one");
+    root.dispatch({ kind: "text-changed", id: "search-list", value: "query" });
+    expect(query).toBe("query");
     root.unmount();
   });
 

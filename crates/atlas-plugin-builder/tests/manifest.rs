@@ -64,3 +64,47 @@ fn normalizes_webview_automation_and_host_capabilities() {
     assert!(normalized.capabilities.contains("ui.webview.automation"));
     assert!(normalized.capabilities.contains("ui.webview:chatgpt.com"));
 }
+
+#[test]
+fn normalizes_phase3_targetless_capabilities() {
+    let source: RaycastPackageJson = serde_json::from_value(serde_json::json!({
+        "name": "demo",
+        "title": "Demo",
+        "description": "Phase 3 capability test",
+        "version": "1.0.0",
+        "author": "Atlas",
+        "capabilities": ["ai.generate", "files.save", "storage.kv"],
+        "commands": [{
+            "name": "main",
+            "title": "Main",
+            "mode": "view"
+        }]
+    }))
+    .unwrap();
+
+    let normalized = normalize_manifest(&source).unwrap();
+    assert!(normalized.capabilities.contains("ai.generate"));
+    assert!(normalized.capabilities.contains("files.save"));
+}
+
+#[test]
+fn rejects_targets_for_phase3_targetless_capabilities() {
+    for capability in ["ai.generate:engine", "files.save:folder"] {
+        let source: RaycastPackageJson = serde_json::from_value(serde_json::json!({
+            "name": "demo",
+            "title": "Demo",
+            "description": "Phase 3 target rejection test",
+            "version": "1.0.0",
+            "author": "Atlas",
+            "capabilities": [capability],
+            "commands": [{
+                "name": "main",
+                "title": "Main",
+                "mode": "view"
+            }]
+        }))
+        .unwrap();
+
+        assert!(normalize_manifest(&source).is_err());
+    }
+}

@@ -49,6 +49,7 @@ import {
   SummaryView,
   type SummaryViewSource,
 } from "./ui/SummaryView.js";
+import { HistoryView } from "./ui/HistoryView.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -199,7 +200,7 @@ function createDefaultEngine(): WorkspaceEngine {
     run: (plan) => webview.run(plan),
     delay: abortableDelay,
   };
-  return new BroadcastTransaction(port, { pluginVersion: "0.2.0" });
+  return new BroadcastTransaction(port, { pluginVersion: "0.3.0" });
 }
 
 export interface WorkspaceDependencies {
@@ -297,14 +298,11 @@ export default function Workspace({
   }
   if (route.kind === "history") {
     return (
-      <VStack id="history-route">
-        <Action
-          id="back-workspace"
-          title="Workspace"
-          icon="arrow.left"
-          onAction={() => navigation.navigate({ kind: "workspace" })}
-        />
-      </VStack>
+      <HistoryView
+        repository={repository}
+        initialTab={route.tab}
+        onBack={() => navigation.navigate({ kind: "workspace" })}
+      />
     );
   }
   return (
