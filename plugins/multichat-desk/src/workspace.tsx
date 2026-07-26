@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Action,
   Form,
   HStack,
   LocalStorage,
   VStack,
+  ai,
   webview,
 } from "@atlas/api";
 import { providerById } from "./providers/catalog.js";
@@ -31,6 +33,18 @@ import { Composer } from "./ui/Composer.js";
 import { Pane } from "./ui/Pane.js";
 import { PaneGrid } from "./ui/PaneGrid.js";
 import { StatusBar } from "./ui/StatusBar.js";
+import {
+  HistoryRepository,
+  type WorkspaceHistoryState,
+} from "./history/repository.js";
+import {
+  SummaryController,
+  type SummaryControllerDependencies,
+} from "./summaries/controller.js";
+import {
+  createNavigation,
+  type NavigationStore,
+} from "./state/navigation.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -48,6 +62,8 @@ interface CoreWorkspaceProps {
   readonly engine: WorkspaceEngine;
   readonly preferences: PreferencesV1;
   readonly onPreferencesChange: (preferences: PreferencesV1) => void;
+  readonly onOpenSummary?: (snapshot: WorkspaceState) => void;
+  readonly onOpenHistory?: () => void;
 }
 
 const LAYOUT_OPTIONS = [1, 2, 3, 4].map((count) => ({
@@ -67,6 +83,8 @@ export function CoreWorkspace({
   engine,
   preferences,
   onPreferencesChange,
+  onOpenSummary,
+  onOpenHistory,
 }: CoreWorkspaceProps) {
   const [state, setState] = useState(() => engine.snapshot());
 
@@ -140,6 +158,11 @@ export function CoreWorkspace({
         onPrepare={() => run(() => engine.prepare(state.draft, targets))}
         onConfirm={() => run(() => engine.confirmSend())}
         onCancel={() => run(() => engine.cancel())}
+        canSummarize={Object.values(state.panes).some(
+          ({ phase }) => phase === "collected",
+        )}
+        onOpenSummary={onOpenSummary ? () => onOpenSummary(state) : undefined}
+        onOpenHistory={onOpenHistory}
       />
     </VStack>
   );
@@ -178,6 +201,10 @@ function createDefaultEngine(): WorkspaceEngine {
 export interface WorkspaceDependencies {
   readonly storage?: PreferencesStorage;
   readonly createEngine?: () => WorkspaceEngine;
+  readonly createHistory?: () => HistoryRepository;
+  readonly history?: Pick<HistoryRepository, "recordWorkspaceState">;
+  readonly navigation?: NavigationStore;
+  readonly ai?: SummaryControllerDependencies["ai"];
 }
 
 export default function Workspace({
@@ -191,7 +218,30 @@ export default function Workspace({
     engineRef.current = dependencies.createEngine?.() ?? createDefaultEngine();
   }
   const engine = engineRef.current;
+  const historyRef = useRef<HistoryRepository | undefined>(undefined);
+  if (!historyRef.current) {
+    historyRef.current = dependencies.createHistory?.()
+      ?? new HistoryRepository(LocalStorage);
+  }
+  const repository = historyRef.current;
+  const persistence = dependencies.history ?? repository;
+  const navigationRef = useRef<NavigationStore | undefined>(undefined);
+  if (!navigationRef.current) {
+    navigationRef.current = dependencies.navigation ?? createNavigation();
+  }
+  const navigation = navigationRef.current;
+  const summaryControllerRef = useRef<SummaryController | undefined>(undefined);
+  if (!summaryControllerRef.current) {
+    summaryControllerRef.current = new SummaryController({
+      ai: dependencies.ai ?? ai,
+      history: repository,
+      now: Date.now,
+      createId: () => crypto.randomUUID(),
+    });
+  }
+  const summaryController = summaryControllerRef.current;
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
+  const [route, setRoute] = useState(() => navigation.snapshot());
 
   useEffect(() => {
     let active = true;
@@ -201,19 +251,90 @@ export default function Workspace({
     return () => {
       active = false;
       engine.dispose?.();
+      void summaryController.dispose();
     };
-  }, [engine, storage]);
+  }, [engine, storage, summaryController]);
+
+  useEffect(() => navigation.subscribe(setRoute), [navigation]);
+
+  useEffect(() => engine.subscribe((state) => {
+    const historyState = workspaceHistoryState(state);
+    if (historyState) {
+      void persistence.recordWorkspaceState(historyState).catch(() => {});
+    }
+  }), [engine, persistence]);
 
   function updatePreferences(next: PreferencesV1): void {
     setPreferences(next);
     void savePreferences(next, storage).catch(() => {});
   }
 
+  if (route.kind === "summary") {
+    return (
+      <VStack id="summary-route">
+        <Action
+          id="back-workspace"
+          title="Workspace"
+          icon="arrow.left"
+          onAction={() => navigation.navigate({ kind: "workspace" })}
+        />
+      </VStack>
+    );
+  }
+  if (route.kind === "history") {
+    return (
+      <VStack id="history-route">
+        <Action
+          id="back-workspace"
+          title="Workspace"
+          icon="arrow.left"
+          onAction={() => navigation.navigate({ kind: "workspace" })}
+        />
+      </VStack>
+    );
+  }
   return (
     <CoreWorkspace
       engine={engine}
       preferences={preferences}
       onPreferencesChange={updatePreferences}
+      onOpenSummary={() => navigation.navigate({ kind: "summary" })}
+      onOpenHistory={() => navigation.navigate({
+        kind: "history",
+        tab: "conversation",
+      })}
     />
   );
+}
+
+function workspaceHistoryState(
+  state: WorkspaceState,
+): WorkspaceHistoryState | undefined {
+  if (
+    (state.phase !== "partial" && state.phase !== "completed")
+    || !state.token
+    || !state.preparedPrompt
+  ) {
+    return undefined;
+  }
+  return {
+    token: state.token,
+    phase: state.phase,
+    prompt: state.preparedPrompt,
+    panes: state.targets.map((target) => {
+      const pane = state.panes[target.paneId];
+      if (pane?.phase === "collected") {
+        return {
+          providerId: target.providerId,
+          status: "collected" as const,
+          content: pane.answer ?? "",
+        };
+      }
+      return {
+        providerId: target.providerId,
+        status: "failed" as const,
+        errorCode: pane?.errorCode ?? "collection-incomplete",
+      };
+    }),
+  };
 }

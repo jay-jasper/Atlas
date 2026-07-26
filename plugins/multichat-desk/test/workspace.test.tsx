@@ -21,6 +21,8 @@ import {
   DEFAULT_PREFERENCES,
   type PreferencesV1,
 } from "../src/state/preferences.js";
+import { createNavigation } from "../src/state/navigation.js";
+import type { WorkspaceHistoryState } from "../src/history/repository.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -90,9 +92,11 @@ function webViews(root: ReturnType<typeof createAtlasRoot>): UiNode[] {
 function Harness({
   engine,
   initial = DEFAULT_PREFERENCES,
+  onOpenSummary,
 }: {
   engine: WorkspaceEngine;
   initial?: PreferencesV1;
+  onOpenSummary?: (state: WorkspaceState) => void;
 }) {
   const [preferences, setPreferences] = useState(initial);
   return (
@@ -100,6 +104,7 @@ function Harness({
       engine={engine}
       preferences={preferences}
       onPreferencesChange={setPreferences}
+      onOpenSummary={onOpenSummary}
     />
   );
 }
@@ -297,4 +302,119 @@ describe("Core MultiChat workspace", () => {
     root.unmount();
     expect(engine.calls.at(-1)?.method).toBe("dispose");
   });
+
+  it("exposes summary only after at least one answer is collected", () => {
+    const engine = new FakeEngine();
+    const root = createAtlasRoot(new Sink());
+    const onOpenSummary = vi.fn();
+    root.render(<Harness engine={engine} onOpenSummary={onOpenSummary} />);
+
+    expect(allNodes(root.snapshot()).find(({ id }) => id === "open-summary"))
+      .toBeUndefined();
+    act(() => engine.replace(completedWorkspaceState("txn-summary")));
+    root.render(<Harness engine={engine} onOpenSummary={onOpenSummary} />);
+    expect(node(root, "open-summary")).toBeDefined();
+    root.dispatch({
+      kind: "action-invoked",
+      id: "open-summary",
+      action: "open-summary",
+    });
+    expect(onOpenSummary).toHaveBeenCalledWith(engine.state);
+  });
+
+  it("opens summary without starting Atlas AI", () => {
+    const engine = new FakeEngine();
+    engine.state = completedWorkspaceState("txn-route");
+    const navigation = createNavigation();
+    const aiStart = vi.fn();
+    const root = createAtlasRoot(new Sink());
+    root.render(<Workspace dependencies={{
+      createEngine: () => engine,
+      navigation,
+      ai: {
+        status: vi.fn().mockResolvedValue({
+          configured: true,
+          reasoningAvailable: false,
+        }),
+        start: aiStart,
+        next: vi.fn(),
+        cancel: vi.fn(),
+      },
+    }} />);
+
+    root.dispatch({
+      kind: "action-invoked",
+      id: "open-summary",
+      action: "open-summary",
+    });
+
+    expect(navigation.snapshot().kind).toBe("summary");
+    expect(aiStart).not.toHaveBeenCalled();
+  });
+
+  it("persists every partial and completed emission with one transaction identity", async () => {
+    const engine = new FakeEngine();
+    const calls: WorkspaceHistoryState[] = [];
+    const history = {
+      recordWorkspaceState: vi.fn(async (state: WorkspaceHistoryState) => {
+        calls.push(state);
+      }),
+    };
+    const root = createAtlasRoot(new Sink());
+    root.render(<Workspace dependencies={{
+      createEngine: () => engine,
+      history,
+    }} />);
+
+    act(() => engine.replace(partialWorkspaceState("txn-1")));
+    act(() => engine.replace(completedWorkspaceState("txn-1")));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(history.recordWorkspaceState).toHaveBeenCalledTimes(2);
+    expect(calls.map(({ token }) => token)).toEqual(["txn-1", "txn-1"]);
+  });
 });
+
+function partialWorkspaceState(token: string): WorkspaceState {
+  const collected: PaneTarget = {
+    paneId: "slot-0-chatgpt",
+    providerId: "chatgpt",
+    selectorVersion: 17,
+  };
+  const failed: PaneTarget = {
+    paneId: "slot-1-claude",
+    providerId: "claude",
+    selectorVersion: 17,
+  };
+  return {
+    phase: "partial",
+    draft: "question",
+    preparedPrompt: "question",
+    token,
+    targets: [collected, failed],
+    panes: {
+      [collected.paneId]: { ...collected, phase: "collected", answer: "answer" },
+      [failed.paneId]: {
+        ...failed,
+        phase: "collection-failed",
+        errorCode: "collection-timeout",
+      },
+    },
+  };
+}
+
+function completedWorkspaceState(token: string): WorkspaceState {
+  const state = partialWorkspaceState(token);
+  const failed = state.targets[1];
+  return {
+    ...state,
+    phase: "completed",
+    panes: {
+      ...state.panes,
+      [failed.paneId]: { ...failed, phase: "collected", answer: "answer-b" },
+    },
+  };
+}

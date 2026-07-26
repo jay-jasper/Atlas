@@ -9,6 +9,9 @@ interface ComposerProps {
   readonly onPrepare: () => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  readonly canSummarize?: boolean;
+  readonly onOpenSummary?: () => void;
+  readonly onOpenHistory?: () => void;
 }
 
 export function Composer({
@@ -18,6 +21,9 @@ export function Composer({
   onPrepare,
   onConfirm,
   onCancel,
+  canSummarize = false,
+  onOpenSummary,
+  onOpenHistory,
 }: ComposerProps) {
   const editing = phase === "editing";
   return (
@@ -52,6 +58,22 @@ export function Composer({
             title={phase === "completed" ? "New Broadcast" : "Cancel"}
             icon="xmark.circle"
             onAction={onCancel}
+          />
+        )}
+        {canSummarize && onOpenSummary && (
+          <Action
+            id="open-summary"
+            title="Generate Summary"
+            icon="sparkles"
+            onAction={onOpenSummary}
+          />
+        )}
+        {onOpenHistory && (
+          <Action
+            id="open-history"
+            title="History"
+            icon="clock"
+            onAction={onOpenHistory}
           />
         )}
       </HStack>
