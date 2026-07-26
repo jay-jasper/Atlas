@@ -487,10 +487,11 @@ final class CommandPaletteState: ObservableObject {
     init(
         windowManager: WindowManaging = AccessibilityWindowManager(),
         accessLogger: PrivacyPulseAccessLogging = NoopPrivacyPulseAccessLogger(),
-        pluginPlatformService: PluginPlatformService? = nil
+        pluginPlatformService: PluginPlatformService? = nil,
+        hotkeyService: GlobalHotkeyService? = nil
     ) {
         self.windowManager = windowManager
-        self.hotkeyService = GlobalHotkeyService(accessLogger: accessLogger)
+        self.hotkeyService = hotkeyService ?? GlobalHotkeyService(accessLogger: accessLogger)
         scratchpadProvider = ScratchpadProvider(store: scratchpadStore)
         clipboardHistoryProvider = ClipboardHistoryProvider(
             store: clipboardHistoryStore,
@@ -675,13 +676,21 @@ final class CommandPaletteState: ObservableObject {
         // Load initial hotkey configuration and start
         let config = HotkeyConfig.load()
         registerHotkey(config)
+        if let pluginPlatformService {
+            self.hotkeyService.register(keyCode: 49, modifiers: [.command, .shift]) {
+                pluginPlatformService.toggleCommand(
+                    pluginID: "com.atlas.multichat-desk",
+                    commandID: "quick"
+                )
+            }
+        }
         registerCommandHotkeys()
         commandHotkeyObservation = launcherCommandHotkeys.$hotkeys
             .dropFirst()
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in self?.registerCommandHotkeys() }
             }
-        hotkeyService.start()
+        self.hotkeyService.start()
     }
 
     /// Registers per-command global hotkeys; conflicts with the main palette

@@ -80,6 +80,26 @@ final class GlobalHotkeyServiceTests: XCTestCase {
         XCTAssertEqual(logger.events.map(\.title), ["Accessibility Check"])
         XCTAssertEqual(logger.events.first?.category, .accessibility)
     }
+
+    func testCommandShiftSpaceTogglesMultiChatQuickExactlyOnce() {
+        let runtime = FakePluginPlatformRuntime()
+        let pluginService = PluginPlatformService(
+            runtime: runtime,
+            startImmediately: false,
+            presentsSessionWindows: false
+        )
+        let palette = CommandPaletteState(
+            pluginPlatformService: pluginService,
+            hotkeyService: service
+        )
+
+        service.simulateKeyEvent(keyCode: 49, modifiers: [.command, .shift])
+
+        XCTAssertEqual(runtime.startCommandCount, 1)
+        XCTAssertEqual(runtime.lastStartedPluginID, "com.atlas.multichat-desk")
+        XCTAssertEqual(runtime.lastStartedCommandID, "quick")
+        _ = palette
+    }
 }
 
 private final class FakeHotkeyPrivacyPulseAccessLogger: PrivacyPulseAccessLogging {

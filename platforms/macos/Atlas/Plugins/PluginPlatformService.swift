@@ -389,9 +389,39 @@ private extension String {
     }
 }
 
+struct PluginCommandWindowPresentation: Equatable {
+    let initialSize: NSSize
+    let minimumSize: NSSize
+    let level: NSWindow.Level
+
+    static func resolve(commandID: String) -> Self {
+        if commandID == "quick" {
+            return Self(
+                initialSize: NSSize(width: 620, height: 720),
+                minimumSize: NSSize(width: 480, height: 520),
+                level: .floating
+            )
+        }
+        return Self(
+            initialSize: NSSize(width: 1100, height: 760),
+            minimumSize: NSSize(width: 720, height: 520),
+            level: .normal
+        )
+    }
+}
+
+struct PluginSessionWindowSnapshot: Equatable {
+    let size: NSSize
+    let minimumSize: NSSize
+    let level: NSWindow.Level
+    let isVisible: Bool
+    let isFocused: Bool
+}
+
 private struct PluginSessionWindowView: View {
     @ObservedObject var service: PluginPlatformService
     let sessionID: String
+    let minimumSize: NSSize
 
     var body: some View {
         Group {
@@ -410,7 +440,7 @@ private struct PluginSessionWindowView: View {
                 ProgressView()
             }
         }
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(minWidth: minimumSize.width, minHeight: minimumSize.height)
     }
 }
 
@@ -419,21 +449,28 @@ private final class PluginSessionWindowController: NSWindowController, NSWindowD
     private weak var service: PluginPlatformService?
     private let sessionID: String
 
-    init(service: PluginPlatformService, sessionID: String, title: String) {
+    init(service: PluginPlatformService, sessionID: String, commandID: String, title: String) {
         self.service = service
         self.sessionID = sessionID
+        let presentation = PluginCommandWindowPresentation.resolve(commandID: commandID)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
+            contentRect: NSRect(origin: .zero, size: presentation.initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = title
-        window.minSize = NSSize(width: 720, height: 520)
+        window.minSize = presentation.minimumSize
+        window.level = presentation.level
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(
-            rootView: PluginSessionWindowView(service: service, sessionID: sessionID)
+            rootView: PluginSessionWindowView(
+                service: service,
+                sessionID: sessionID,
+                minimumSize: presentation.minimumSize
+            )
         )
+        window.setContentSize(presentation.initialSize)
         super.init(window: window)
         window.delegate = self
     }
@@ -441,6 +478,32 @@ private final class PluginSessionWindowController: NSWindowController, NSWindowD
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    var isVisibleAndFocused: Bool {
+        window?.isVisible == true && window?.isKeyWindow == true
+    }
+
+    func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        showWindow(nil)
+        window?.center()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func hide() {
+        window?.orderOut(nil)
+    }
+
+    var snapshot: PluginSessionWindowSnapshot? {
+        guard let window else { return nil }
+        return PluginSessionWindowSnapshot(
+            size: window.contentView?.frame.size ?? window.contentLayoutRect.size,
+            minimumSize: window.minSize,
+            level: window.level,
+            isVisible: window.isVisible,
+            isFocused: window.isKeyWindow
+        )
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -462,6 +525,12 @@ final class PluginPlatformService: ObservableObject {
     let webViewRegistry = PluginWebViewRegistry()
     private var callback: PluginPlatformCallbackBridge?
     private var sessionWindows: [String: PluginSessionWindowController] = [:]
+    private var pendingCommands: Set<PluginCommandKey> = []
+
+    private struct PluginCommandKey: Hashable {
+        let pluginID: String
+        let commandID: String
+    }
 
     init(
         runtime: any PluginPlatformRuntime = LivePluginPlatformRuntime(),
@@ -548,6 +617,7 @@ final class PluginPlatformService: ObservableObject {
 
     func startCommand(pluginID: String, commandID: String, arguments: [String] = []) {
         lastError = nil
+        let key = PluginCommandKey(pluginID: pluginID, commandID: commandID)
         do {
             let data = try JSONEncoder().encode(arguments)
             _ = try runtime.startCommand(
@@ -555,9 +625,38 @@ final class PluginPlatformService: ObservableObject {
                 commandID: commandID,
                 argumentsJSON: String(decoding: data, as: UTF8.self)
             )
+            pendingCommands.insert(key)
         } catch {
+            pendingCommands.remove(key)
             lastError = error.localizedDescription
         }
+    }
+
+    func toggleCommand(pluginID: String, commandID: String) {
+        if let session = sessions.values.first(where: {
+            $0.pluginID == pluginID && $0.commandID == commandID
+        }) {
+            if let controller = sessionWindows[session.id] {
+                if controller.isVisibleAndFocused || controller.snapshot?.isVisible == true {
+                    controller.hide()
+                } else {
+                    controller.show()
+                }
+            } else {
+                presentSessionWindow(sessionID: session.id)
+            }
+            return
+        }
+        let key = PluginCommandKey(pluginID: pluginID, commandID: commandID)
+        guard !pendingCommands.contains(key) else { return }
+        startCommand(pluginID: pluginID, commandID: commandID)
+    }
+
+    func windowSnapshot(pluginID: String, commandID: String) -> PluginSessionWindowSnapshot? {
+        guard let session = sessions.values.first(where: {
+            $0.pluginID == pluginID && $0.commandID == commandID
+        }) else { return nil }
+        return sessionWindows[session.id]?.snapshot
     }
 
     func startDefaultCommand(pluginID: String) {
@@ -697,10 +796,15 @@ final class PluginPlatformService: ObservableObject {
             case .uiOpen:
                 guard let sessionID = event.sessionId, let instanceID = event.instanceId else { return }
                 let payload = try decode(PluginOpenPayload.self, event.payloadJson)
+                let commandID = event.commandId ?? ""
+                pendingCommands.remove(PluginCommandKey(
+                    pluginID: event.pluginId,
+                    commandID: commandID
+                ))
                 sessions[sessionID] = PluginSessionModel(
                     id: sessionID,
                     pluginID: event.pluginId,
-                    commandID: event.commandId ?? "",
+                    commandID: commandID,
                     instanceID: instanceID,
                     title: payload.title,
                     root: payload.root
@@ -809,6 +913,7 @@ final class PluginPlatformService: ObservableObject {
             try? runtime.cancel(pluginID: session.pluginID, instanceID: session.instanceID)
         }
         sessions.removeAll()
+        pendingCommands.removeAll()
         for sessionID in Array(sessionWindows.keys) {
             closeSessionWindow(sessionID: sessionID)
         }
@@ -820,13 +925,11 @@ final class PluginPlatformService: ObservableObject {
         let controller = sessionWindows[sessionID] ?? PluginSessionWindowController(
             service: self,
             sessionID: sessionID,
+            commandID: session.commandID,
             title: session.title
         )
         sessionWindows[sessionID] = controller
-        NSApp.activate(ignoringOtherApps: true)
-        controller.showWindow(nil)
-        controller.window?.center()
-        controller.window?.makeKeyAndOrderFront(nil)
+        controller.show()
     }
 
     private func closeSessionWindow(sessionID: String) {

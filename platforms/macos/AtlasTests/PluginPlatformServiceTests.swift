@@ -287,6 +287,68 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertNil(service.lastError)
     }
 
+    func testQuickCommandToggleStartsOnceReusesWindowAndKeepsWorkspacePresentation() throws {
+        let runtime = FakePluginPlatformRuntime()
+        let service = PluginPlatformService(
+            runtime: runtime,
+            startImmediately: false,
+            presentsSessionWindows: true
+        )
+
+        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
+        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
+        XCTAssertEqual(runtime.startCommandCount, 1)
+        XCTAssertEqual(runtime.lastStartedPluginID, "com.atlas.multichat-desk")
+        XCTAssertEqual(runtime.lastStartedCommandID, "quick")
+
+        service.receive(event(
+            kind: .uiOpen,
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "quick",
+            instanceID: "instance-quick",
+            sessionID: "session-quick",
+            payload: #"{"title":"MultiChat Quick","root":{"kind":"text","id":"root","value":"ready"}}"#
+        ))
+        let quick = try XCTUnwrap(service.windowSnapshot(
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "quick"
+        ))
+        XCTAssertEqual(quick.size.width, 620, accuracy: 1)
+        XCTAssertEqual(quick.size.height, 720, accuracy: 1)
+        XCTAssertEqual(quick.minimumSize, NSSize(width: 480, height: 520))
+        XCTAssertEqual(quick.level, .floating)
+        XCTAssertTrue(quick.isVisible)
+
+        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
+        XCTAssertFalse(try XCTUnwrap(service.windowSnapshot(
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "quick"
+        )).isVisible)
+        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
+        XCTAssertTrue(try XCTUnwrap(service.windowSnapshot(
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "quick"
+        )).isVisible)
+        XCTAssertEqual(runtime.startCommandCount, 1)
+
+        service.receive(event(
+            kind: .uiOpen,
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "workspace",
+            instanceID: "instance-workspace",
+            sessionID: "session-workspace",
+            payload: #"{"title":"MultiChat","root":{"kind":"text","id":"root","value":"ready"}}"#
+        ))
+        let workspace = try XCTUnwrap(service.windowSnapshot(
+            pluginID: "com.atlas.multichat-desk",
+            commandID: "workspace"
+        ))
+        XCTAssertEqual(workspace.size.width, 1100, accuracy: 1)
+        XCTAssertEqual(workspace.size.height, 760, accuracy: 1)
+        XCTAssertEqual(workspace.minimumSize, NSSize(width: 720, height: 520))
+        XCTAssertEqual(workspace.level, .normal)
+    }
+
     func testPluginCommandsResolveLocaleAndMatchAliases() throws {
         let runtime = FakePluginPlatformRuntime()
         runtime.statusRecords = [
@@ -360,6 +422,7 @@ final class PluginPlatformServiceTests: XCTestCase {
     private func event(
         kind: PluginHostEventKind,
         pluginID: String,
+        commandID: String = "main",
         instanceID: String? = nil,
         sessionID: String? = nil,
         requestID: String? = nil,
@@ -368,7 +431,7 @@ final class PluginPlatformServiceTests: XCTestCase {
         PluginHostEvent(
             kind: kind,
             pluginId: pluginID,
-            commandId: "main",
+            commandId: commandID,
             instanceId: instanceID,
             sessionId: sessionID,
             requestId: requestID,
@@ -398,7 +461,7 @@ private final class SpyContextAdapter: PlatformCapabilityAdapter {
     }
 }
 
-private final class FakePluginPlatformRuntime: PluginPlatformRuntime, @unchecked Sendable {
+final class FakePluginPlatformRuntime: PluginPlatformRuntime, @unchecked Sendable {
     var callback: (any PluginPlatformCallback)?
     var lastEventPluginID: String?
     var lastEventInstanceID: String?
@@ -406,6 +469,7 @@ private final class FakePluginPlatformRuntime: PluginPlatformRuntime, @unchecked
     var statusRecords: [PluginStatusRecord] = []
     var lastStartedPluginID: String?
     var lastStartedCommandID: String?
+    var startCommandCount = 0
 
     func start(callback: any PluginPlatformCallback) throws { self.callback = callback }
     func stage(package: Data) throws -> PluginStageResult { throw TestError.unsupported }
@@ -413,6 +477,7 @@ private final class FakePluginPlatformRuntime: PluginPlatformRuntime, @unchecked
     func statuses() throws -> [PluginStatusRecord] { statusRecords }
     func diagnostics(pluginID: String) throws -> PluginDiagnosticRecord { throw TestError.unsupported }
     func startCommand(pluginID: String, commandID: String, argumentsJSON: String) throws -> String {
+        startCommandCount += 1
         lastStartedPluginID = pluginID
         lastStartedCommandID = commandID
         return "instance"
