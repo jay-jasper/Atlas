@@ -27,6 +27,8 @@ final class AtlasServices {
     var openMainWindow: (() -> Void)?
 
     private init() {
+        let isRunningTests =
+            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         let logger = PrivacyPulseAccessLogger()
         PrivacyPulseReporter.shared.logger = logger
         let sharedWindowManager = AccessibilityWindowManager(accessLogger: logger)
@@ -39,7 +41,7 @@ final class AtlasServices {
         AtlasBridge.captureService = AtlasCaptureService.logging(base: .live, accessLogger: logger)
         AtlasBridge.windowCaptureProvider = LoggingWindowCaptureProvider(accessLogger: logger)
         let pluginPlatform = PluginPlatformService(
-            startImmediately: DistributionPolicy.allowsExecutablePlugins
+            startImmediately: DistributionPolicy.allowsExecutablePlugins && !isRunningTests
         )
         pluginPlatformService = pluginPlatform
         paletteState = CommandPaletteState(

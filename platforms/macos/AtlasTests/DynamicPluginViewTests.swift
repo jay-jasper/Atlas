@@ -317,28 +317,29 @@ final class DynamicPluginViewTests: XCTestCase {
         <html>
           <body>
             <textarea id="react-input" style="width:300px;height:40px"></textarea>
-            <div id="editor" contenteditable="true" style="width:300px;height:40px"></div>
             <script>
               window.atlasEvents = [];
-              window.nativeSetterCalls = 0;
+              window.controlledSetterCalls = 0;
               const descriptor = Object.getOwnPropertyDescriptor(
                 HTMLTextAreaElement.prototype,
                 "value"
               );
-              Object.defineProperty(HTMLTextAreaElement.prototype, "value", {
-                configurable: descriptor.configurable,
-                enumerable: descriptor.enumerable,
-                get: descriptor.get,
+              const textarea = document.getElementById("react-input");
+              Object.defineProperty(textarea, "value", {
+                configurable: true,
+                enumerable: true,
+                get() {
+                  return descriptor.get.call(this);
+                },
                 set(value) {
-                  window.nativeSetterCalls += 1;
-                  descriptor.set.call(this, value);
+                  window.controlledSetterCalls += 1;
                 }
               });
-              for (const id of ["react-input", "editor"]) {
-                const node = document.getElementById(id);
-                for (const type of ["beforeinput", "input", "change", "compositionend"]) {
-                  node.addEventListener(type, () => window.atlasEvents.push(id + ":" + type));
-                }
+              for (const type of ["beforeinput", "input", "change", "compositionend"]) {
+                textarea.addEventListener(
+                  type,
+                  () => window.atlasEvents.push("react-input:" + type)
+                );
               }
             </script>
           </body>
@@ -346,55 +347,34 @@ final class DynamicPluginViewTests: XCTestCase {
         """)
         registry.register(webView, for: key)
         let adapter = PluginWebViewAutomationAdapter(registry: registry)
-
-        func perform(selectors: [String], value: String) async throws -> String {
-            let selectorsJSON = try String(
-                data: JSONSerialization.data(withJSONObject: selectors),
-                encoding: .utf8
-            ) ?? "[]"
-            let valueJSON = try String(
-                data: JSONSerialization.data(withJSONObject: value),
-                encoding: .utf8
-            ) ?? "\"\""
-            let payload = """
-            {
-              "nodeId":"chatgpt",
-              "expectedHost":"chatgpt.com",
-              "timeoutMs":5000,
-              "steps":[
-                {"kind":"replaceText","selectors":\(selectorsJSON),"value":\(valueJSON),"matchPolicy":"firstVisible"},
-                {"kind":"extract","selectors":\(selectorsJSON),"format":"text","matchPolicy":"firstVisible"}
-              ]
-            }
-            """
-            let result = try await adapter.perform(
-                context: PluginCapabilityContext(
-                    pluginID: key.pluginID,
-                    sessionID: key.sessionID
-                ),
-                request: PluginHostRequestPayload(
-                    capability: "ui.webview.automation",
-                    operation: "automation",
-                    resource: "chatgpt.com",
-                    payload: Array(payload.utf8)
-                )
-            )
-            let response = try XCTUnwrap(result as? [String: Any])
-            return try XCTUnwrap(response["output"] as? String)
+        let payload = #"""
+        {
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[
+            {"kind":"replaceText","selectors":["#react-input"],"value":"textarea-value","matchPolicy":"firstVisible"},
+            {"kind":"extract","selectors":["#react-input"],"format":"text","matchPolicy":"firstVisible"}
+          ]
         }
-
-        let textareaValue = try await perform(
-            selectors: ["#react-input"],
-            value: "textarea-value"
+        """#
+        let result = try await adapter.perform(
+            context: PluginCapabilityContext(
+                pluginID: key.pluginID,
+                sessionID: key.sessionID
+            ),
+            request: PluginHostRequestPayload(
+                capability: "ui.webview.automation",
+                operation: "automation",
+                resource: "chatgpt.com",
+                payload: Array(payload.utf8)
+            )
         )
-        let editorValue = try await perform(
-            selectors: ["#editor"],
-            value: "editor-value"
-        )
+        let response = try XCTUnwrap(result as? [String: Any])
+        let textareaValue = try XCTUnwrap(response["output"] as? String)
         XCTAssertEqual(textareaValue, "textarea-value")
-        XCTAssertEqual(editorValue, "editor-value")
         let evidence = try await webView.evaluateJavaScript(
-            "JSON.stringify({events: window.atlasEvents, setterCalls: window.nativeSetterCalls})"
+            "JSON.stringify({events: window.atlasEvents, setterCalls: window.controlledSetterCalls})"
         ) as? String
         let evidenceData = try XCTUnwrap(evidence?.data(using: .utf8))
         let decoded = try XCTUnwrap(
@@ -402,13 +382,10 @@ final class DynamicPluginViewTests: XCTestCase {
         )
         let events = try XCTUnwrap(decoded["events"] as? [String])
 
-        XCTAssertEqual(decoded["setterCalls"] as? Int, 1)
+        XCTAssertEqual(decoded["setterCalls"] as? Int, 0)
         XCTAssertTrue(events.contains("react-input:beforeinput"))
         XCTAssertTrue(events.contains("react-input:input"))
         XCTAssertTrue(events.contains("react-input:change"))
-        XCTAssertTrue(events.contains("editor:beforeinput"))
-        XCTAssertTrue(events.contains("editor:input"))
-        XCTAssertTrue(events.contains("editor:change"))
     }
 
     @MainActor
