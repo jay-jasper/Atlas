@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseHTML } from "linkedom";
+import {
+  cancelModePlan,
+  downloadImagePlan,
+  enableModePlan,
+  uploadPlan,
+} from "../src/automation/plans.js";
 import { PROVIDERS } from "../src/providers/catalog.js";
 import {
   type ProviderDefinition,
@@ -67,6 +73,52 @@ function findStepTarget(document: Document, step: ProviderFeatureStep): Element 
 }
 
 describe("MultiChat advanced provider contracts", () => {
+  it("builds declarative mode, upload, and image download plans", () => {
+    const target = {
+      paneId: "slot-0-chatgpt",
+      providerId: "chatgpt" as const,
+      selectorVersion: 17,
+    };
+    const enabled = enableModePlan(target, "deepResearch");
+    expect(enabled.steps[0]).toMatchObject({
+      kind: "click",
+      delayMs: 1000,
+    });
+    expect(enabled.steps[1]).toMatchObject({
+      kind: "click",
+      texts: ["Deep Research", "深度研究"],
+      excludeTexts: ["Search", "搜索"],
+    });
+    expect(cancelModePlan(target, "deepResearch").steps[0].kind).toBe("click");
+
+    const upload = uploadPlan(
+      target,
+      "11111111-1111-4111-8111-111111111111",
+    );
+    expect(upload.steps).toEqual([expect.objectContaining({
+      kind: "uploadFile",
+      fileHandle: "11111111-1111-4111-8111-111111111111",
+    })]);
+
+    const download = downloadImagePlan(target, "atlas-image.png");
+    expect(download.steps.at(-1)).toMatchObject({
+      kind: "downloadImage",
+      suggestedName: "atlas-image.png",
+    });
+  });
+
+  it("rejects unsupported provider feature plans before automation", () => {
+    const claude = {
+      paneId: "slot-1-claude",
+      providerId: "claude" as const,
+      selectorVersion: 17,
+    };
+    expect(() => enableModePlan(claude, "deepResearch"))
+      .toThrow("unsupported-mode:claude:deepResearch");
+    expect(() => downloadImagePlan(claude, "image.png"))
+      .toThrow("unsupported-image-download:claude");
+  });
+
   it("matches the pinned upstream feature coverage", () => {
     expect(PROVIDERS.filter((provider) => provider.deepResearch).map(({ id }) => id).sort())
       .toEqual(EXPECTED_RESEARCH);

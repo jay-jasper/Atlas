@@ -8,7 +8,9 @@ import {
 } from "../state/model.js";
 import {
   baselinePlan,
+  cancelModePlan,
   clearInputPlan,
+  enableModePlan,
   inputPlan,
   inputValuePlan,
   sendPlan,
@@ -24,6 +26,11 @@ import {
   type DiagnosticOperation,
   type DiagnosticRecord,
 } from "./diagnostics.js";
+import {
+  assertBroadcastMode,
+  type BroadcastMode,
+  type BroadcastPreparationOptions,
+} from "../workflows/modes.js";
 
 export interface AutomationPort {
   run(plan: WebViewAutomationPlan): Promise<WebViewAutomationResult>;
@@ -35,6 +42,16 @@ export interface BroadcastTransactionOptions {
   readonly collectionOptions?: CollectionOptions;
   readonly onDiagnostic?: (record: DiagnosticRecord) => void;
   readonly pluginVersion?: string;
+}
+
+export interface PromptAssignment {
+  readonly target: PaneTarget;
+  readonly prompt: string;
+}
+
+export interface BroadcastPrepareOptions {
+  readonly label?: string;
+  readonly mode?: BroadcastMode;
 }
 
 function defaultToken(): string {
@@ -66,6 +83,8 @@ export class BroadcastTransaction {
   private readonly pluginVersion: string;
   private controller?: AbortController;
   private readonly filledPaneIds = new Set<string>();
+  private readonly activatedPaneIds = new Set<string>();
+  private mode: BroadcastMode = "normal";
 
   constructor(
     private readonly port: AutomationPort,
@@ -92,25 +111,99 @@ export class BroadcastTransaction {
     this.controller = undefined;
     this.listeners.clear();
     this.filledPaneIds.clear();
+    this.activatedPaneIds.clear();
+    this.mode = "normal";
   }
 
   setDraft(draft: string): void {
     this.dispatch({ type: "draft-changed", draft });
   }
 
-  async prepare(prompt: string, targets: readonly PaneTarget[]): Promise<void> {
+  async prepare(
+    prompt: string,
+    targets: readonly PaneTarget[],
+    options: BroadcastPrepareOptions = {},
+  ): Promise<void> {
+    return this.prepareAssignments(
+      targets.map((target) => ({ target, prompt })),
+      {
+        label: options.label ?? prompt,
+        mode: options.mode ?? "normal",
+      },
+    );
+  }
+
+  async prepareAssignments(
+    assignments: readonly PromptAssignment[],
+    options: BroadcastPreparationOptions,
+  ): Promise<void> {
+    assertBroadcastMode(options.mode);
+    if (!options.label.trim()) throw new Error("empty-label");
+    if (assignments.length < 1 || assignments.length > 4) {
+      throw new Error("invalid-target-count");
+    }
+    if (assignments.some(({ prompt }) => !prompt.trim())) {
+      throw new Error("empty-prompt");
+    }
+    const targets = assignments.map(({ target }) => target);
+    const activationPlans = options.mode === "normal"
+      ? []
+      : targets.map((target) => enableModePlan(target, options.mode));
+
     const token = this.tokenFactory();
     const controller = new AbortController();
     this.controller = controller;
     this.filledPaneIds.clear();
+    this.activatedPaneIds.clear();
+    this.mode = options.mode;
     this.dispatch({
       type: "prepare-started",
       token,
-      prompt,
+      prompt: options.label,
       targets,
     });
 
-    const outcomes = await Promise.all(targets.map(async (target) => {
+    const activationOutcomes = await Promise.all(activationPlans.map(async (activationPlan) => {
+      const target = targets.find(({ paneId }) => paneId === activationPlan.nodeId);
+      if (!target) throw new Error(`pane-missing:${activationPlan.nodeId}`);
+      const startedAt = Date.now();
+      try {
+        await this.port.run({ ...activationPlan, signal: controller.signal });
+        if (controller.signal.aborted || this.state.token !== token) {
+          if (options.mode !== "normal") {
+            await this.port.run(cancelModePlan(target, options.mode));
+          }
+          throw Object.assign(new Error("aborted"), { code: "aborted" });
+        }
+        this.activatedPaneIds.add(target.paneId);
+        return undefined;
+      } catch (error) {
+        this.emitDiagnostic(target, "prepare", startedAt, error);
+        this.dispatchIfActive({
+          type: "pane-updated",
+          token,
+          paneId: target.paneId,
+          phase: "fill-failed",
+          errorCode: codeFrom(error),
+        });
+        return error;
+      }
+    }));
+
+    if (
+      this.state.token !== token
+      || activationOutcomes.some((outcome) => outcome !== undefined)
+    ) {
+      await this.clearActivated(targets);
+      if (this.state.token === token) {
+        this.dispatch({ type: "prepare-failed", token });
+      }
+      this.controller = undefined;
+      this.mode = "normal";
+      throw new Error("prepare-failed");
+    }
+
+    const outcomes = await Promise.all(assignments.map(async ({ target, prompt }) => {
       const startedAt = Date.now();
       try {
         let baseline = "";
@@ -164,9 +257,13 @@ export class BroadcastTransaction {
 
     if (this.state.token !== token) throw new Error("prepare-failed");
     if (outcomes.some((outcome) => outcome !== undefined)) {
-      await this.clearFilled(targets);
+      await Promise.all([
+        this.clearFilled(targets),
+        this.clearActivated(targets),
+      ]);
       this.dispatch({ type: "prepare-failed", token });
       this.controller = undefined;
+      this.mode = "normal";
       throw new Error("prepare-failed");
     }
     this.dispatch({ type: "prepare-completed", token });
@@ -203,12 +300,17 @@ export class BroadcastTransaction {
     const targets = this.state.targets;
     this.dispatch({ type: "cancel-started", token });
     this.controller?.abort();
-    await this.clearFilled(targets);
+    await Promise.all([
+      this.clearFilled(targets),
+      this.clearActivated(targets),
+    ]);
     if (this.state.token === token) {
       this.dispatch({ type: "cancelled", token });
     }
     this.controller = undefined;
     this.filledPaneIds.clear();
+    this.activatedPaneIds.clear();
+    this.mode = "normal";
   }
 
   private async sendTargets(
@@ -308,6 +410,21 @@ export class BroadcastTransaction {
       filled.map((target) => this.port.run(clearInputPlan(target))),
     );
     this.filledPaneIds.clear();
+  }
+
+  private async clearActivated(targets: readonly PaneTarget[]): Promise<void> {
+    if (this.mode === "normal") {
+      this.activatedPaneIds.clear();
+      return;
+    }
+    const byId = new Map(targets.map((target) => [target.paneId, target]));
+    const activated = [...this.activatedPaneIds]
+      .map((paneId) => byId.get(paneId))
+      .filter((target): target is PaneTarget => Boolean(target));
+    await Promise.allSettled(
+      activated.map((target) => this.port.run(cancelModePlan(target, this.mode))),
+    );
+    this.activatedPaneIds.clear();
   }
 
   private requiredToken(): string {
