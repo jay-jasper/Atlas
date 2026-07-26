@@ -27,14 +27,24 @@ struct PluginWebViewAutomationRequest: Decodable, Sendable {
         let matchPolicy: MatchPolicy?
         let format: ExtractionFormat?
         let stableMs: Int?
+        let texts: [String]?
+        let excludeTexts: [String]?
+        let exactText: Bool?
+        let optional: Bool?
+        let delayMs: Int?
+        let fileHandle: String?
+        let suggestedName: String?
     }
 
     enum Kind: String, Decodable, Sendable {
         case wait
         case replaceText
         case click
+        case hover
         case waitForStableContent
         case extract
+        case uploadFile
+        case downloadImage
     }
 
     enum MatchPolicy: String, Decodable, Sendable {
@@ -77,26 +87,112 @@ struct PluginWebViewAutomationRequest: Decodable, Sendable {
             else {
                 throw PluginWebViewAutomationError.invalidPayload
             }
+            let texts = step.texts ?? []
+            let excludeTexts = step.excludeTexts ?? []
+            guard texts.count <= 16,
+                  excludeTexts.count <= 16,
+                  texts.allSatisfy({
+                      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                          && $0.lengthOfBytes(using: .utf8) <= 512
+                  }),
+                  excludeTexts.allSatisfy({
+                      !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                          && $0.lengthOfBytes(using: .utf8) <= 512
+                  }),
+                  step.delayMs.map({ (0...2_000).contains($0) }) ?? true
+            else {
+                throw PluginWebViewAutomationError.invalidPayload
+            }
 
             switch step.kind {
             case .replaceText:
                 guard let value = step.value,
-                      value.lengthOfBytes(using: .utf8) <= 256 * 1_024
+                      value.lengthOfBytes(using: .utf8) <= 256 * 1_024,
+                      step.hasNoAdvancedFields
                 else {
                     throw PluginWebViewAutomationError.invalidPayload
                 }
             case .waitForStableContent:
-                guard let stableMs = step.stableMs, (1...10_000).contains(stableMs) else {
+                guard let stableMs = step.stableMs,
+                      (1...10_000).contains(stableMs),
+                      step.hasNoAdvancedFields
+                else {
                     throw PluginWebViewAutomationError.invalidPayload
                 }
             case .extract:
-                guard step.format != nil else {
+                guard step.format != nil, step.hasNoAdvancedFields else {
                     throw PluginWebViewAutomationError.invalidPayload
                 }
-            case .wait, .click:
-                break
+            case .wait:
+                guard step.hasNoAdvancedFields else {
+                    throw PluginWebViewAutomationError.invalidPayload
+                }
+            case .click, .hover:
+                guard step.value == nil,
+                      step.format == nil,
+                      step.stableMs == nil,
+                      step.fileHandle == nil,
+                      step.suggestedName == nil
+                else {
+                    throw PluginWebViewAutomationError.invalidPayload
+                }
+            case .uploadFile:
+                guard let fileHandle = step.fileHandle,
+                      UUID(uuidString: fileHandle) != nil,
+                      texts.isEmpty,
+                      excludeTexts.isEmpty,
+                      step.exactText != true,
+                      step.optional != true,
+                      step.delayMs == nil,
+                      step.value == nil,
+                      step.format == nil,
+                      step.stableMs == nil,
+                      step.suggestedName == nil
+                else {
+                    throw PluginWebViewAutomationError.invalidPayload
+                }
+            case .downloadImage:
+                guard let suggestedName = step.suggestedName,
+                      Self.validImageFileName(suggestedName),
+                      texts.isEmpty,
+                      excludeTexts.isEmpty,
+                      step.exactText != true,
+                      step.optional != true,
+                      step.value == nil,
+                      step.format == nil,
+                      step.stableMs == nil,
+                      step.fileHandle == nil
+                else {
+                    throw PluginWebViewAutomationError.invalidPayload
+                }
             }
         }
+    }
+
+    private static func validImageFileName(_ value: String) -> Bool {
+        guard value == value.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty,
+              !value.contains("/"),
+              !value.contains("\\"),
+              value.lengthOfBytes(using: .utf8) <= 255
+        else {
+            return false
+        }
+        return ["png", "jpg", "jpeg", "gif", "webp"].contains(
+            (value as NSString).pathExtension.lowercased()
+        )
+    }
+}
+
+private extension PluginWebViewAutomationRequest.Step {
+    var hasNoAdvancedFields: Bool {
+        (texts ?? []).isEmpty
+            && (excludeTexts ?? []).isEmpty
+            && exactText != true
+            && optional != true
+            && delayMs == nil
+            && fileHandle == nil
+            && suggestedName == nil
     }
 }
 
@@ -237,14 +333,25 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
         var output: String?
 
         for step in plan.steps {
-            output = try await execute(
+            let stepOutput = try await execute(
                 step,
                 key: key,
                 generation: generation,
                 expectedHost: plan.expectedHost,
                 deadline: deadline,
                 cancelled: { cancelled }
-            ) ?? output
+            )
+            output = stepOutput ?? output
+            if let delayMs = step.delayMs, delayMs > 0 {
+                try await pause(milliseconds: delayMs)
+                _ = try activeWebView(
+                    key: key,
+                    generation: generation,
+                    expectedHost: plan.expectedHost,
+                    deadline: deadline,
+                    cancelled: { cancelled }
+                )
+            }
             completedSteps += 1
         }
 
@@ -311,9 +418,43 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
             let clicked = try await click(
                 in: webView,
                 selectors: step.selectors,
-                matchPolicy: step.matchPolicy ?? .firstVisible
+                matchPolicy: step.matchPolicy ?? .firstVisible,
+                texts: step.texts ?? [],
+                excludeTexts: step.excludeTexts ?? [],
+                exactText: step.exactText ?? false
             )
-            guard clicked else { throw PluginWebViewAutomationError.selectorMissing }
+            guard clicked || step.optional == true else {
+                throw PluginWebViewAutomationError.selectorMissing
+            }
+            guard clicked else { return nil }
+            _ = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            return nil
+        case .hover:
+            let webView = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            let hovered = try await hover(
+                in: webView,
+                selectors: step.selectors,
+                matchPolicy: step.matchPolicy ?? .firstVisible,
+                texts: step.texts ?? [],
+                excludeTexts: step.excludeTexts ?? [],
+                exactText: step.exactText ?? false
+            )
+            guard hovered || step.optional == true else {
+                throw PluginWebViewAutomationError.selectorMissing
+            }
+            guard hovered else { return nil }
             _ = try activeWebView(
                 key: key,
                 generation: generation,
@@ -362,6 +503,8 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
                 cancelled: cancelled
             )
             return output
+        case .uploadFile, .downloadImage:
+            throw PluginWebViewAutomationError.invalidPayload
         }
     }
 
@@ -472,9 +615,9 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
         return webView
     }
 
-    private func pause() async throws {
+    private func pause(milliseconds: Int = 50) async throws {
         do {
-            try await Task.sleep(nanoseconds: 50_000_000)
+            try await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
         } catch {
             throw PluginWebViewAutomationError.cancelled
         }
@@ -553,7 +696,10 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
     private func click(
         in webView: WKWebView,
         selectors: [String],
-        matchPolicy: PluginWebViewAutomationRequest.MatchPolicy
+        matchPolicy: PluginWebViewAutomationRequest.MatchPolicy,
+        texts: [String],
+        excludeTexts: [String],
+        exactText: Bool
     ) async throws -> Bool {
         let result = try await webView.callAsyncJavaScript(
             Self.elementLookupScript + """
@@ -565,6 +711,42 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
             arguments: [
                 "selectors": selectors,
                 "matchPolicy": matchPolicy.rawValue,
+                "texts": texts,
+                "excludeTexts": excludeTexts,
+                "exactText": exactText,
+            ],
+            in: nil,
+            contentWorld: .page
+        )
+        return result as? Bool ?? false
+    }
+
+    private func hover(
+        in webView: WKWebView,
+        selectors: [String],
+        matchPolicy: PluginWebViewAutomationRequest.MatchPolicy,
+        texts: [String],
+        excludeTexts: [String],
+        exactText: Bool
+    ) async throws -> Bool {
+        let result = try await webView.callAsyncJavaScript(
+            Self.elementLookupScript + """
+            const element = pick();
+            if (!element) return false;
+            for (const type of ["pointerenter", "pointerover", "pointermove"]) {
+              element.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+            }
+            for (const type of ["mouseenter", "mouseover", "mousemove"]) {
+              element.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+            }
+            return true;
+            """,
+            arguments: [
+                "selectors": selectors,
+                "matchPolicy": matchPolicy.rawValue,
+                "texts": texts,
+                "excludeTexts": excludeTexts,
+                "exactText": exactText,
             ],
             in: nil,
             contentWorld: .page
@@ -625,6 +807,17 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
     }
 
     private static let elementLookupScript = """
+    const includedTexts = typeof texts === "undefined" ? [] : texts;
+    const excludedTexts = typeof excludeTexts === "undefined" ? [] : excludeTexts;
+    const useExactText = typeof exactText === "undefined" ? false : exactText;
+    const normalizeText = value => (value || "").trim().toLocaleLowerCase();
+    const containsLiteral = (value, candidate) => {
+      const normalized = normalizeText(candidate);
+      if (/^[\\p{L}\\p{N}]+$/u.test(normalized)) {
+        return value.split(/[^\\p{L}\\p{N}]+/u).includes(normalized);
+      }
+      return value.includes(normalized);
+    };
     const isVisible = element => {
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
@@ -633,12 +826,22 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
         && rect.width > 0
         && rect.height > 0;
     };
+    const textMatches = element => {
+      const value = normalizeText(element.innerText || element.textContent || "");
+      const included = includedTexts.length === 0 || includedTexts.some(candidate => {
+        const normalized = normalizeText(candidate);
+        return useExactText ? value === normalized : containsLiteral(value, normalized);
+      });
+      return included && !excludedTexts.some(candidate =>
+        containsLiteral(value, candidate)
+      );
+    };
     const pick = () => {
       const matches = [];
       for (const selector of selectors) {
         try {
           for (const element of document.querySelectorAll(selector)) {
-            if (isVisible(element)) matches.push(element);
+            if (isVisible(element) && textMatches(element)) matches.push(element);
           }
         } catch {
           return null;

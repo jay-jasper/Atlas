@@ -389,6 +389,148 @@ final class DynamicPluginViewTests: XCTestCase {
     }
 
     @MainActor
+    func testAutomationFiltersOptionalClicksAndHoverEvents() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-feature-steps",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(html: """
+        <!doctype html>
+        <html>
+          <body>
+            <button id="search" style="width:120px;height:30px">Deep Search</button>
+            <button id="research" style="width:120px;height:30px">Deep Research</button>
+            <div id="generated" style="width:120px;height:80px">Generated Image</div>
+            <div id="state" style="width:120px;height:30px">idle</div>
+            <script>
+              window.featureEvidence = { clicked: "", hovered: false };
+              for (const id of ["search", "research"]) {
+                document.getElementById(id).addEventListener("click", () => {
+                  window.featureEvidence.clicked = id;
+                });
+              }
+              document.getElementById("generated").addEventListener("mouseenter", () => {
+                window.featureEvidence.hovered = true;
+              });
+              const refresh = () => {
+                document.getElementById("state").textContent =
+                  JSON.stringify(window.featureEvidence);
+              };
+              document.addEventListener("click", refresh);
+              document.getElementById("generated").addEventListener("mouseenter", refresh);
+            </script>
+          </body>
+        </html>
+        """)
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(registry: registry)
+        let payload = #"""
+        {
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[
+            {
+              "kind":"click",
+              "selectors":["button"],
+              "texts":["Deep Research","深度研究"],
+              "excludeTexts":["Search"],
+              "matchPolicy":"firstVisible",
+              "delayMs":20
+            },
+            {
+              "kind":"click",
+              "selectors":["#not-present"],
+              "texts":[],
+              "optional":true,
+              "matchPolicy":"firstVisible"
+            },
+            {
+              "kind":"hover",
+              "selectors":["#generated"],
+              "matchPolicy":"firstVisible"
+            },
+            {
+              "kind":"extract",
+              "selectors":["#state"],
+              "format":"text",
+              "matchPolicy":"firstVisible"
+            }
+          ]
+        }
+        """#
+        let result = try await adapter.perform(
+            context: PluginCapabilityContext(
+                pluginID: key.pluginID,
+                sessionID: key.sessionID
+            ),
+            request: PluginHostRequestPayload(
+                capability: "ui.webview.automation",
+                operation: "automation",
+                resource: "chatgpt.com",
+                payload: Array(payload.utf8)
+            )
+        )
+        let response = try XCTUnwrap(result as? [String: Any])
+        let output = try XCTUnwrap(response["output"] as? String)
+        let evidence = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any]
+        )
+
+        XCTAssertEqual(response["completedSteps"] as? Int, 4)
+        XCTAssertEqual(evidence["clicked"] as? String, "research")
+        XCTAssertEqual(evidence["hovered"] as? Bool, true)
+    }
+
+    @MainActor
+    func testAutomationRejectsUnboundedFeatureStepFields() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-invalid-feature-step",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(
+            html: #"<button style="width:20px;height:20px">Research</button>"#
+        )
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(registry: registry)
+        let payload = #"""
+        {
+          "nodeId":"chatgpt",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":[{
+            "kind":"click",
+            "selectors":["button"],
+            "texts":["Research"],
+            "delayMs":2001
+          }]
+        }
+        """#
+
+        do {
+            _ = try await adapter.perform(
+                context: PluginCapabilityContext(
+                    pluginID: key.pluginID,
+                    sessionID: key.sessionID
+                ),
+                request: PluginHostRequestPayload(
+                    capability: "ui.webview.automation",
+                    operation: "automation",
+                    resource: "chatgpt.com",
+                    payload: Array(payload.utf8)
+                )
+            )
+            XCTFail("expected invalid payload")
+        } catch {
+            XCTAssertEqual(error as? PluginWebViewAutomationError, .invalidPayload)
+        }
+    }
+
+    @MainActor
     func testAutomationCancelsWhenRegistryGenerationChanges() async throws {
         let registry = PluginWebViewRegistry()
         let key = PluginWebViewKey(
