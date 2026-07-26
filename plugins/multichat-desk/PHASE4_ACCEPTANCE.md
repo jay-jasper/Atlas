@@ -22,7 +22,7 @@ evidence. Those manual checks remain `NOT RUN` unless explicitly recorded.
 | 14 | provider switching carries unsent text or preserves it for retry; | `quick.test.tsx` | Live provider switch: `NOT RUN` | PASS (automated) |
 | 15 | `Command-Shift-Space` creates, focuses, hides, and reuses the quick session without duplicates; | `PluginPlatformServiceTests`, `GlobalHotkeyServiceTests` | Installed global shortcut: `NOT RUN` | PASS (automated) |
 | 16 | no new raw JavaScript, path, cookie, storage, Electron, CDP, or plugin API credential boundary is introduced; | Typed protocol/API tests and final source audit | Security review: `NOT RUN` | PASS (automated) |
-| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | 132 plugin tests, complete Rust workspace tests, complete macOS tests, Debug build, CLI inspect, two byte-identical package builds, and CLI package verification pass | Signed/notarized-package smoke: `NOT RUN` | PASS (automated) |
+| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | 132 plugin tests, complete Rust workspace tests, complete macOS tests, Debug build, CLI inspect, two byte-identical package builds, and CLI package verification pass; the literal legacy archive-hash gate is not reproducible | Signed/notarized-package smoke: `NOT RUN` | PARTIAL — spec amendment required |
 | 18 | all Phase 1–3 gates still pass; | Complete Rust, API, renderer, plugin, macOS, inspect, build, and package verification gates pass | Live provider/CLI/BYOK: `NOT RUN` | PASS (automated) |
 | 19 | attribution, migration notes, README, smoke matrix, and acceptance evidence describe the completed migration; | Documentation/provenance checks | Documentation review: `NOT RUN` | PASS (automated) |
 | 20 | the final working tree contains only intentional changes on `codex/multichat-desk`. | Final branch diff, status, whitespace, and prohibited-boundary audits pass | Not applicable | PASS (automated) |
@@ -52,6 +52,18 @@ The package builder now normalizes that generated source label and has a
 regression test for process-specific paths. Two post-fix AI Web Hub builds are
 byte-identical at the SHA-256 above, so the legacy archive hash is retained as
 historical evidence rather than presented as a reproducible invariant.
+
+A normalized rebuild from the Phase 3 completion commit (`c5c9494`) produced
+archive SHA-256 `8f37eaaf62ee07b3c1514c7a4ddbf76421a4dd59440313befd27d4d447b19fba`
+and package root
+`d3764465929559b43b86fad8112fef1cfba202cc7ead3d462759a9d3a3ff497d`.
+Its executable bundles are byte-identical to the final rebuild
+(`f5497068966c18d3393b2bf9b3852326b9ab746a7703644ab643198c373d2f61`);
+only the source map changed as the shared Atlas API sources evolved. This proves
+the existing plugin's executable behavior did not regress, but it does not make
+the literal legacy archive SHA-256 reproducible. Acceptance item 17 therefore
+remains partial until the Phase 4 gate is explicitly amended to require stable
+post-fix archives plus unchanged executable-bundle hashes.
 
 The package catalog contains both `workspace` and `quick`. Catalog serialization
 is deterministic and sorted; the host explicitly prefers `workspace` as the
