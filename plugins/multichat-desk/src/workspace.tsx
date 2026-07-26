@@ -6,6 +6,7 @@ import {
   LocalStorage,
   VStack,
   ai,
+  files,
   webview,
 } from "@atlas/api";
 import { providerById } from "./providers/catalog.js";
@@ -28,7 +29,9 @@ import {
 import {
   BroadcastTransaction,
   type AutomationPort,
+  type BroadcastPrepareOptions,
 } from "./automation/transaction.js";
+import { downloadImagePlan } from "./automation/plans.js";
 import { Composer } from "./ui/Composer.js";
 import { Pane } from "./ui/Pane.js";
 import { PaneGrid } from "./ui/PaneGrid.js";
@@ -50,12 +53,21 @@ import {
   type SummaryViewSource,
 } from "./ui/SummaryView.js";
 import { HistoryView } from "./ui/HistoryView.js";
+import type { BroadcastMode } from "./workflows/modes.js";
+import {
+  UploadController,
+  type UploadState,
+} from "./workflows/uploads.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
   subscribe(listener: (state: WorkspaceState) => void): () => void;
   setDraft(draft: string): void;
-  prepare(prompt: string, targets: readonly PaneTarget[]): Promise<void>;
+  prepare(
+    prompt: string,
+    targets: readonly PaneTarget[],
+    options?: BroadcastPrepareOptions,
+  ): Promise<void>;
   confirmSend(): Promise<void>;
   retryFailed(paneIds: readonly string[]): Promise<void>;
   continueWaiting(paneId: string): Promise<void>;
@@ -69,12 +81,18 @@ interface CoreWorkspaceProps {
   readonly onPreferencesChange: (preferences: PreferencesV1) => void;
   readonly onOpenSummary?: (snapshot: WorkspaceState) => void;
   readonly onOpenHistory?: () => void;
+  readonly uploadController?: UploadController;
+  readonly onTaskAssignment?: () => void;
+  readonly onDebate?: () => void;
+  readonly onDownloadImage?: (target: PaneTarget) => Promise<void>;
 }
 
 const LAYOUT_OPTIONS = [1, 2, 3, 4].map((count) => ({
   value: String(count),
   title: `${count} Pane${count === 1 ? "" : "s"}`,
 }));
+
+const IDLE_UPLOAD_STATE: UploadState = { phase: "idle", panes: {} };
 
 function run(action: () => Promise<void>): void {
   void action().catch(() => {});
@@ -90,10 +108,22 @@ export function CoreWorkspace({
   onPreferencesChange,
   onOpenSummary,
   onOpenHistory,
+  uploadController,
+  onTaskAssignment,
+  onDebate,
+  onDownloadImage,
 }: CoreWorkspaceProps) {
   const [state, setState] = useState(() => engine.snapshot());
+  const [mode, setMode] = useState<BroadcastMode>("normal");
+  const [uploadState, setUploadState] = useState<UploadState>(
+    () => uploadController?.snapshot() ?? IDLE_UPLOAD_STATE,
+  );
 
   useEffect(() => engine.subscribe(setState), [engine]);
+  useEffect(
+    () => uploadController?.subscribe(setUploadState),
+    [uploadController],
+  );
 
   const locked = state.phase !== "editing";
   const providerIds = preferences.providerIds.slice(0, preferences.slotCount);
@@ -107,6 +137,7 @@ export function CoreWorkspace({
     if (locked) return;
     const slotCount = Number(value);
     if (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 4) return;
+    uploadController?.cancel();
     onPreferencesChange(repairPreferences({
       schemaVersion: 1,
       slotCount,
@@ -116,6 +147,7 @@ export function CoreWorkspace({
 
   function changeProvider(slotIndex: number, providerId: ProviderId): void {
     if (locked || !isProviderId(providerId)) return;
+    uploadController?.cancel();
     const nextProviderIds = [...providerIds];
     nextProviderIds[slotIndex] = providerId;
     onPreferencesChange(repairPreferences({
@@ -153,14 +185,36 @@ export function CoreWorkspace({
             onProviderChange={(next) => changeProvider(slotIndex, next)}
             onRetry={(failedPaneId) => run(() => engine.retryFailed([failedPaneId]))}
             onContinue={(failedPaneId) => run(() => engine.continueWaiting(failedPaneId))}
+            uploadState={uploadState.panes[paneId]}
+            onRetryUpload={uploadController
+              ? (failedPaneId) => run(() => uploadController.retry([failedPaneId]))
+              : undefined}
+            canDownloadImage={
+              mode === "imageGeneration"
+              && state.panes[paneId]?.phase === "collected"
+              && Boolean(provider.imageDownload)
+            }
+            onDownloadImage={onDownloadImage
+              ? () => run(() => onDownloadImage(targets[slotIndex]))
+              : undefined}
           />
         );
       })} />
       <Composer
         phase={state.phase}
         prompt={state.draft}
+        mode={mode}
+        onModeChange={setMode}
+        onAttach={uploadController
+          ? () => run(() => uploadController.pickAndUpload(targets))
+          : undefined}
+        onTaskAssignment={onTaskAssignment}
+        onDebate={onDebate}
         onPromptChange={(draft) => engine.setDraft(draft)}
-        onPrepare={() => run(() => engine.prepare(state.draft, targets))}
+        onPrepare={() => run(() => engine.prepare(state.draft, targets, {
+          label: state.draft,
+          mode,
+        }))}
         onConfirm={() => run(() => engine.confirmSend())}
         onCancel={() => run(() => engine.cancel())}
         canSummarize={Object.values(state.panes).some(
@@ -210,6 +264,7 @@ export interface WorkspaceDependencies {
   readonly history?: Pick<HistoryRepository, "recordWorkspaceState">;
   readonly navigation?: NavigationStore;
   readonly ai?: SummaryControllerDependencies["ai"];
+  readonly createUploadController?: () => UploadController;
 }
 
 export default function Workspace({
@@ -245,6 +300,15 @@ export default function Workspace({
     });
   }
   const summaryController = summaryControllerRef.current;
+  const uploadControllerRef = useRef<UploadController | undefined>(undefined);
+  if (!uploadControllerRef.current) {
+    uploadControllerRef.current = dependencies.createUploadController?.()
+      ?? new UploadController({
+        files,
+        automation: webview,
+      });
+  }
+  const uploadController = uploadControllerRef.current;
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
   const [route, setRoute] = useState(() => navigation.snapshot());
   const [summarySource, setSummarySource] = useState<SummaryViewSource>();
@@ -257,9 +321,10 @@ export default function Workspace({
     return () => {
       active = false;
       engine.dispose?.();
+      uploadController.dispose();
       void summaryController.dispose();
     };
-  }, [engine, storage, summaryController]);
+  }, [engine, storage, summaryController, uploadController]);
 
   useEffect(() => navigation.subscribe(setRoute), [navigation]);
 
@@ -310,6 +375,13 @@ export default function Workspace({
       engine={engine}
       preferences={preferences}
       onPreferencesChange={updatePreferences}
+      uploadController={uploadController}
+      onDownloadImage={async (target) => {
+        await webview.run(downloadImagePlan(
+          target,
+          `multichat-${target.providerId}-image.png`,
+        ));
+      }}
       onOpenSummary={(snapshot) => {
         const source = summaryViewSource(
           snapshot,

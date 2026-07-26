@@ -11,6 +11,7 @@
   "capabilities": [
     "ai.generate",
     "files.save",
+    "files.user-selected",
     "ui.webview.automation",
     "storage.kv",
     "ui.webview:chatgpt.com",

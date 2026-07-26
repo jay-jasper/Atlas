@@ -1,6 +1,8 @@
 import React from "react";
 import { Action, Form, HStack, VStack } from "@atlas/api";
 import type { BroadcastPhase } from "../state/model.js";
+import type { BroadcastMode } from "../workflows/modes.js";
+import { WorkflowToolbar } from "./WorkflowToolbar.js";
 
 interface ComposerProps {
   readonly phase: BroadcastPhase;
@@ -12,6 +14,11 @@ interface ComposerProps {
   readonly canSummarize?: boolean;
   readonly onOpenSummary?: () => void;
   readonly onOpenHistory?: () => void;
+  readonly mode?: BroadcastMode;
+  readonly onModeChange?: (mode: BroadcastMode) => void;
+  readonly onAttach?: () => void;
+  readonly onTaskAssignment?: () => void;
+  readonly onDebate?: () => void;
 }
 
 export function Composer({
@@ -24,10 +31,23 @@ export function Composer({
   canSummarize = false,
   onOpenSummary,
   onOpenHistory,
+  mode = "normal",
+  onModeChange = () => {},
+  onAttach,
+  onTaskAssignment,
+  onDebate,
 }: ComposerProps) {
   const editing = phase === "editing";
   return (
     <VStack id="broadcast-composer">
+      <WorkflowToolbar
+        mode={mode}
+        locked={!editing}
+        onModeChange={onModeChange}
+        onAttach={onAttach}
+        onTaskAssignment={onTaskAssignment}
+        onDebate={onDebate}
+      />
       <Form.TextArea
         id="broadcast-prompt"
         title="Prompt"

@@ -3,6 +3,8 @@ import { Action, Form, HStack, Text, VStack, WebView } from "@atlas/api";
 import { PROVIDERS } from "../providers/catalog.js";
 import type { ProviderDefinition, ProviderId } from "../providers/schema.js";
 import type { PaneState } from "../state/model.js";
+import type { UploadPaneState } from "../workflows/uploads.js";
+import { UploadStatus } from "./UploadStatus.js";
 
 interface PaneProps {
   readonly slotIndex: number;
@@ -13,6 +15,10 @@ interface PaneProps {
   readonly onProviderChange: (providerId: ProviderId) => void;
   readonly onRetry: (paneId: string) => void;
   readonly onContinue: (paneId: string) => void;
+  readonly uploadState?: UploadPaneState;
+  readonly onRetryUpload?: (paneId: string) => void;
+  readonly canDownloadImage?: boolean;
+  readonly onDownloadImage?: (paneId: string) => void;
 }
 
 export function Pane({
@@ -24,6 +30,10 @@ export function Pane({
   onProviderChange,
   onRetry,
   onContinue,
+  uploadState,
+  onRetryUpload,
+  canDownloadImage = false,
+  onDownloadImage,
 }: PaneProps) {
   const paneId = `slot-${slotIndex}-${provider.id}`;
   const options = (locked
@@ -65,7 +75,20 @@ export function Pane({
             onAction={() => onContinue(paneId)}
           />
         )}
+        {canDownloadImage && onDownloadImage && (
+          <Action
+            id={`download-image-${paneId}`}
+            title="Download Image"
+            icon="arrow.down.circle"
+            onAction={() => onDownloadImage(paneId)}
+          />
+        )}
       </HStack>
+      <UploadStatus
+        paneId={paneId}
+        state={uploadState}
+        onRetry={onRetryUpload}
+      />
       <WebView
         id={paneId}
         url={provider.startUrl}
