@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 import WebKit
 
 enum PluginWebViewAutomationError: String, LocalizedError {
@@ -10,6 +11,7 @@ enum PluginWebViewAutomationError: String, LocalizedError {
     case timedOut = "webview-timeout"
     case cancelled = "webview-cancelled"
     case oversizedOutput = "webview-output-too-large"
+    case invalidImageDownload = "webview-image-download-invalid"
 
     var errorDescription: String? { rawValue }
 }
@@ -295,11 +297,26 @@ enum PluginWebViewHTMLSanitizer {
 @MainActor
 final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["ui.webview.automation"]
+    private static let maximumFileBytes = 16 * 1_024 * 1_024
 
     private let registry: PluginWebViewRegistry
+    private let bookmarkStore: any PluginBookmarkStoring
+    private let saveImage: (String, UTType) -> URL?
 
-    init(registry: PluginWebViewRegistry) {
+    init(
+        registry: PluginWebViewRegistry,
+        bookmarkStore: any PluginBookmarkStoring = KeychainPluginBookmarkStore(),
+        saveImage: ((String, UTType) -> URL?)? = nil
+    ) {
         self.registry = registry
+        self.bookmarkStore = bookmarkStore
+        self.saveImage = saveImage ?? { suggestedName, contentType in
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = suggestedName
+            panel.allowedContentTypes = [contentType]
+            panel.canCreateDirectories = true
+            return panel.runModal() == .OK ? panel.url : nil
+        }
     }
 
     func perform(
@@ -503,8 +520,51 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
                 cancelled: cancelled
             )
             return output
-        case .uploadFile, .downloadImage:
-            throw PluginWebViewAutomationError.invalidPayload
+        case .uploadFile:
+            let webView = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            try await uploadFile(
+                handle: step.fileHandle ?? "",
+                pluginID: key.pluginID,
+                to: webView,
+                selectors: step.selectors,
+                matchPolicy: step.matchPolicy ?? .firstVisible
+            )
+            _ = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            return nil
+        case .downloadImage:
+            let webView = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            let fileName = try await downloadImage(
+                from: webView,
+                selectors: step.selectors,
+                matchPolicy: step.matchPolicy ?? .firstVisible,
+                suggestedName: step.suggestedName ?? "generated-image.png"
+            )
+            _ = try activeWebView(
+                key: key,
+                generation: generation,
+                expectedHost: expectedHost,
+                deadline: deadline,
+                cancelled: cancelled
+            )
+            return fileName
         }
     }
 
@@ -752,6 +812,236 @@ final class PluginWebViewAutomationAdapter: PlatformCapabilityAdapter {
             contentWorld: .page
         )
         return result as? Bool ?? false
+    }
+
+    private func uploadFile(
+        handle: String,
+        pluginID: String,
+        to webView: WKWebView,
+        selectors: [String],
+        matchPolicy: PluginWebViewAutomationRequest.MatchPolicy
+    ) async throws {
+        let url = try bookmarkStore.resolve(pluginID: pluginID, handle: handle)
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        let values = try url.resourceValues(
+            forKeys: [.isRegularFileKey, .fileSizeKey, .contentTypeKey]
+        )
+        guard values.isRegularFile == true,
+              let declaredSize = values.fileSize,
+              declaredSize <= Self.maximumFileBytes,
+              let type = values.contentType
+                ?? (url.pathExtension.isEmpty
+                    ? nil
+                    : UTType(filenameExtension: url.pathExtension)),
+              let contentType = type.preferredMIMEType,
+              Self.isUploadTypeAllowed(type, contentType: contentType),
+              Self.isSafeFileName(url.lastPathComponent)
+        else {
+            throw PluginPlatformAdapterError.invalidFile
+        }
+        let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+        guard data.count <= Self.maximumFileBytes else {
+            throw PluginPlatformAdapterError.fileTooLarge
+        }
+        let result = try await webView.callAsyncJavaScript(
+            """
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index += 1) {
+              bytes[index] = binary.charCodeAt(index);
+            }
+            const file = new File([bytes], fileName, { type: contentType });
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            const isVisible = element => {
+              const style = getComputedStyle(element);
+              const rect = element.getBoundingClientRect();
+              return style.display !== "none"
+                && style.visibility !== "hidden"
+                && rect.width > 0
+                && rect.height > 0;
+            };
+            const inputs = [];
+            const targets = [];
+            for (const selector of selectors) {
+              try {
+                for (const element of document.querySelectorAll(selector)) {
+                  if (element instanceof HTMLInputElement && element.type === "file") {
+                    inputs.push(element);
+                  } else if (isVisible(element)) {
+                    targets.push(element);
+                  }
+                }
+              } catch {
+                return false;
+              }
+            }
+            const choose = values =>
+              matchPolicy === "lastVisible" ? values[values.length - 1] : values[0];
+            const input = choose(inputs);
+            if (input) {
+              const setter = Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                "files"
+              )?.set;
+              if (setter) setter.call(input, transfer.files);
+              else input.files = transfer.files;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+              input.dispatchEvent(new Event("change", { bubbles: true }));
+              return true;
+            }
+            const target = choose(targets);
+            if (!target) return false;
+            for (const kind of ["dragenter", "dragover", "drop"]) {
+              const event = new DragEvent(kind, {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: transfer
+              });
+              target.dispatchEvent(event);
+            }
+            return true;
+            """,
+            arguments: [
+                "base64": data.base64EncodedString(),
+                "fileName": url.lastPathComponent,
+                "contentType": contentType,
+                "selectors": selectors,
+                "matchPolicy": matchPolicy.rawValue,
+            ],
+            in: nil,
+            contentWorld: .page
+        )
+        guard result as? Bool == true else {
+            throw PluginWebViewAutomationError.selectorMissing
+        }
+    }
+
+    private func downloadImage(
+        from webView: WKWebView,
+        selectors: [String],
+        matchPolicy: PluginWebViewAutomationRequest.MatchPolicy,
+        suggestedName: String
+    ) async throws -> String? {
+        let result = try await webView.callAsyncJavaScript(
+            Self.elementLookupScript + """
+            const selected = pick();
+            if (!selected) return null;
+            const image = selected instanceof HTMLImageElement
+              ? selected
+              : selected.querySelector("img");
+            if (!image) return null;
+            const source = image.currentSrc || image.src;
+            if (!source) return null;
+            const response = await fetch(source);
+            if (!response.ok) throw new Error("image-fetch-failed");
+            const blob = await response.blob();
+            if (blob.size > maximumBytes) throw new Error("image-too-large");
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binary = "";
+            const chunkSize = 32768;
+            for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+              binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+            }
+            return JSON.stringify({
+              contentType: blob.type,
+              base64: btoa(binary)
+            });
+            """,
+            arguments: [
+                "selectors": selectors,
+                "matchPolicy": matchPolicy.rawValue,
+                "maximumBytes": Self.maximumFileBytes,
+            ],
+            in: nil,
+            contentWorld: .page
+        )
+        guard let encoded = result as? String,
+              encoded.lengthOfBytes(using: .utf8) <= 23 * 1_024 * 1_024,
+              let payload = try? JSONDecoder().decode(
+                  ImageDownloadPayload.self,
+                  from: Data(encoded.utf8)
+              ),
+              let data = Data(base64Encoded: payload.base64),
+              data.count <= Self.maximumFileBytes,
+              let imageType = Self.validatedImageType(
+                  contentType: payload.contentType,
+                  data: data
+              )
+        else {
+            throw PluginWebViewAutomationError.invalidImageDownload
+        }
+        let extensionName = Self.imageExtension(for: imageType)
+        let baseName = (suggestedName as NSString).deletingPathExtension
+        let safeName = "\(baseName).\(extensionName)"
+        guard let destination = saveImage(safeName, imageType) else { return nil }
+        let accessed = destination.startAccessingSecurityScopedResource()
+        defer { if accessed { destination.stopAccessingSecurityScopedResource() } }
+        try data.write(to: destination, options: [.atomic])
+        return destination.lastPathComponent
+    }
+
+    private struct ImageDownloadPayload: Decodable {
+        let contentType: String
+        let base64: String
+    }
+
+    private static func isUploadTypeAllowed(_ type: UTType, contentType: String) -> Bool {
+        type.conforms(to: .image)
+            || type.conforms(to: .pdf)
+            || [
+                "text/plain",
+                "text/markdown",
+                "application/json",
+                "text/yaml",
+                "application/yaml",
+                "application/toml",
+                "application/xml",
+                "text/xml",
+                "text/csv",
+                "application/sql",
+                "text/javascript",
+                "text/typescript",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ].contains(contentType)
+    }
+
+    private static func isSafeFileName(_ name: String) -> Bool {
+        !name.isEmpty
+            && name != "."
+            && name != ".."
+            && !name.contains("/")
+            && !name.contains("\\")
+            && name.lengthOfBytes(using: .utf8) <= 255
+    }
+
+    private static func validatedImageType(contentType: String, data: Data) -> UTType? {
+        let bytes = [UInt8](data.prefix(12))
+        switch contentType.lowercased() {
+        case "image/png"
+        where bytes.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]):
+            return .png
+        case "image/jpeg"
+        where bytes.starts(with: [0xFF, 0xD8, 0xFF]):
+            return .jpeg
+        case "image/gif"
+        where data.starts(with: Data("GIF87a".utf8)) || data.starts(with: Data("GIF89a".utf8)):
+            return .gif
+        case "image/webp"
+        where bytes.starts(with: Array("RIFF".utf8))
+            && bytes.count >= 12
+            && Array(bytes[8..<12]) == Array("WEBP".utf8):
+            return UTType(mimeType: "image/webp")
+        default:
+            return nil
+        }
+    }
+
+    private static func imageExtension(for type: UTType) -> String {
+        if type == .jpeg { return "jpg" }
+        return type.preferredFilenameExtension ?? "png"
     }
 
     private func extract(

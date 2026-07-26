@@ -472,14 +472,18 @@ final class PluginPlatformService: ObservableObject {
         self.runtime = runtime
         let runningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         self.presentsSessionWindows = presentsSessionWindows ?? !runningTests
+        let bookmarkStore = KeychainPluginBookmarkStore()
         self.capabilityRouter = capabilityRouter ?? PluginCapabilityRouter(adapters: [
-            PluginWebViewAutomationAdapter(registry: webViewRegistry),
+            PluginWebViewAutomationAdapter(
+                registry: webViewRegistry,
+                bookmarkStore: bookmarkStore
+            ),
             PluginFeedbackAdapter(),
             PluginPreferencesAdapter(),
             PluginStorageAdapter(),
             PluginAIAdapter(),
             PluginFileSaveAdapter(),
-            PluginFileAdapter(),
+            PluginFileAdapter(bookmarkStore: bookmarkStore),
             PluginClipboardAdapter(),
             PluginNotificationAdapter(),
             PluginApplicationAdapter(),

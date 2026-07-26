@@ -531,6 +531,228 @@ final class DynamicPluginViewTests: XCTestCase {
     }
 
     @MainActor
+    func testAutomationUploadsPluginScopedFileToInputAndDropTarget() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-upload",
+            nodeID: "chatgpt"
+        )
+        let webView = try await loadedWebView(html: """
+        <!doctype html>
+        <html>
+          <body>
+            <input id="file-input" type="file" style="width:120px;height:30px">
+            <div id="drop-target" style="width:120px;height:80px">Drop</div>
+            <div id="state" style="width:300px;height:30px">idle</div>
+            <script>
+              const state = document.getElementById("state");
+              document.getElementById("file-input").addEventListener("change", event => {
+                const file = event.target.files[0];
+                state.textContent = `input:${file.name}:${file.type}:${file.size}`;
+              });
+              document.getElementById("drop-target").addEventListener("drop", event => {
+                event.preventDefault();
+                const file = event.dataTransfer.files[0];
+                state.textContent = `drop:${file.name}:${file.type}:${file.size}`;
+              });
+            </script>
+          </body>
+        </html>
+        """)
+        registry.register(webView, for: key)
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("notes-\(UUID().uuidString).txt")
+        try Data("hello".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let bookmarks = AutomationBookmarkStore()
+        let handle = try bookmarks.issue(pluginID: key.pluginID, url: file)
+        let adapter = PluginWebViewAutomationAdapter(
+            registry: registry,
+            bookmarkStore: bookmarks
+        )
+
+        let inputOutput = try await automationOutput(
+            adapter: adapter,
+            key: key,
+            stepsJSON: """
+            [
+              {
+                "kind":"uploadFile",
+                "selectors":["#file-input"],
+                "fileHandle":"\(handle)"
+              },
+              {
+                "kind":"extract",
+                "selectors":["#state"],
+                "format":"text"
+              }
+            ]
+            """
+        )
+        XCTAssertEqual(inputOutput, "input:\(file.lastPathComponent):text/plain:5")
+
+        let dropOutput = try await automationOutput(
+            adapter: adapter,
+            key: key,
+            stepsJSON: """
+            [
+              {
+                "kind":"uploadFile",
+                "selectors":["#drop-target"],
+                "fileHandle":"\(handle)"
+              },
+              {
+                "kind":"extract",
+                "selectors":["#state"],
+                "format":"text"
+              }
+            ]
+            """
+        )
+        XCTAssertEqual(dropOutput, "drop:\(file.lastPathComponent):text/plain:5")
+
+        let otherKey = PluginWebViewKey(
+            pluginID: "com.atlas.other",
+            sessionID: key.sessionID,
+            nodeID: key.nodeID
+        )
+        registry.register(webView, for: otherKey)
+        do {
+            _ = try await adapter.perform(
+                context: PluginCapabilityContext(
+                    pluginID: otherKey.pluginID,
+                    sessionID: otherKey.sessionID
+                ),
+                request: automationRequest(
+                    key: otherKey,
+                    stepsJSON: """
+                    [{
+                      "kind":"uploadFile",
+                      "selectors":["#file-input"],
+                      "fileHandle":"\(handle)"
+                    }]
+                    """
+                )
+            )
+            XCTFail("expected plugin-scoped bookmark rejection")
+        } catch {
+            XCTAssertNotNil(error as? PluginPlatformAdapterError)
+        }
+    }
+
+    @MainActor
+    func testAutomationDownloadsValidatedRasterImageWithoutReturningBytes() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-download",
+            nodeID: "chatgpt"
+        )
+        let pngBase64 =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        let webView = try await loadedWebView(html: """
+        <!doctype html>
+        <html>
+          <body>
+            <img id="generated" style="width:80px;height:80px"
+              src="data:image/png;base64,\(pngBase64)">
+          </body>
+        </html>
+        """)
+        registry.register(webView, for: key)
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("saved-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: destination) }
+        let adapter = PluginWebViewAutomationAdapter(
+            registry: registry,
+            bookmarkStore: AutomationBookmarkStore(),
+            saveImage: { _, _ in destination }
+        )
+
+        let output = try await automationOutput(
+            adapter: adapter,
+            key: key,
+            stepsJSON: """
+            [{
+              "kind":"downloadImage",
+              "selectors":["#generated"],
+              "suggestedName":"generated-image.png",
+              "matchPolicy":"lastVisible"
+            }]
+            """
+        )
+        XCTAssertEqual(output, destination.lastPathComponent)
+        XCTAssertEqual(
+            try Data(contentsOf: destination),
+            try XCTUnwrap(Data(base64Encoded: pngBase64))
+        )
+    }
+
+    @MainActor
+    func testAutomationRejectsSvgDownloadAndTreatsSaveCancellationAsNoOutput() async throws {
+        let registry = PluginWebViewRegistry()
+        let key = PluginWebViewKey(
+            pluginID: "com.atlas.multichat",
+            sessionID: "instance-invalid-download",
+            nodeID: "chatgpt"
+        )
+        let svg = Data("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".utf8)
+            .base64EncodedString()
+        let webView = try await loadedWebView(html: """
+        <img id="generated" style="width:80px;height:80px"
+          src="data:image/svg+xml;base64,\(svg)">
+        """)
+        registry.register(webView, for: key)
+        let adapter = PluginWebViewAutomationAdapter(
+            registry: registry,
+            bookmarkStore: AutomationBookmarkStore(),
+            saveImage: { _, _ in nil }
+        )
+
+        do {
+            _ = try await automationOutput(
+                adapter: adapter,
+                key: key,
+                stepsJSON: """
+                [{
+                  "kind":"downloadImage",
+                  "selectors":["#generated"],
+                  "suggestedName":"generated.png"
+                }]
+                """
+            )
+            XCTFail("expected SVG rejection before save")
+        } catch {
+            XCTAssertEqual(
+                error as? PluginWebViewAutomationError,
+                .invalidImageDownload
+            )
+        }
+
+        let pngBase64 =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        _ = try await webView.callAsyncJavaScript(
+            "document.getElementById('generated').src = source; return true;",
+            arguments: ["source": "data:image/png;base64,\(pngBase64)"],
+            in: nil,
+            contentWorld: .page
+        )
+        let output = try await automationOutput(
+            adapter: adapter,
+            key: key,
+            stepsJSON: """
+            [{
+              "kind":"downloadImage",
+              "selectors":["#generated"],
+              "suggestedName":"generated.png"
+            }]
+            """
+        )
+        XCTAssertNil(output)
+    }
+
+    @MainActor
     func testAutomationCancelsWhenRegistryGenerationChanges() async throws {
         let registry = PluginWebViewRegistry()
         let key = PluginWebViewKey(
@@ -642,7 +864,60 @@ final class DynamicPluginViewTests: XCTestCase {
         throw XCTSkip("WKWebView fixture did not finish loading")
     }
 
+    @MainActor
+    private func automationOutput(
+        adapter: PluginWebViewAutomationAdapter,
+        key: PluginWebViewKey,
+        stepsJSON: String
+    ) async throws -> String? {
+        let result = try await adapter.perform(
+            context: PluginCapabilityContext(
+                pluginID: key.pluginID,
+                sessionID: key.sessionID
+            ),
+            request: automationRequest(key: key, stepsJSON: stepsJSON)
+        )
+        return (result as? [String: Any])?["output"] as? String
+    }
+
+    private func automationRequest(
+        key: PluginWebViewKey,
+        stepsJSON: String
+    ) -> PluginHostRequestPayload {
+        let payload = """
+        {
+          "nodeId":"\(key.nodeID)",
+          "expectedHost":"chatgpt.com",
+          "timeoutMs":5000,
+          "steps":\(stepsJSON)
+        }
+        """
+        return PluginHostRequestPayload(
+            capability: "ui.webview.automation",
+            operation: "automation",
+            resource: "chatgpt.com",
+            payload: Array(payload.utf8)
+        )
+    }
+
     private func decode(_ json: String) throws -> DynamicPluginNode {
         try JSONDecoder().decode(DynamicPluginNode.self, from: Data(json.utf8))
+    }
+}
+
+private final class AutomationBookmarkStore: PluginBookmarkStoring {
+    private var records: [String: URL] = [:]
+
+    func issue(pluginID: String, url: URL) throws -> String {
+        let handle = UUID().uuidString.lowercased()
+        records["\(pluginID):\(handle)"] = url
+        return handle
+    }
+
+    func resolve(pluginID: String, handle: String) throws -> URL {
+        guard let url = records["\(pluginID):\(handle)"] else {
+            throw PluginPlatformAdapterError.invalidBookmark
+        }
+        return url
     }
 }
