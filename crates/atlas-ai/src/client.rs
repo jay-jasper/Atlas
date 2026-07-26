@@ -19,7 +19,8 @@ pub struct SendRequest {
 
 /// Streaming sink implemented by the FFI layer (delegates to the UI).
 pub trait StreamSink: Send + Sync {
-    fn on_delta(&self, text: String);
+    fn on_content_delta(&self, text: String);
+    fn on_reasoning_delta(&self, text: String);
     fn on_done(&self);
     fn on_error(&self, message: String);
 }
@@ -155,10 +156,10 @@ pub async fn send_streaming(
         };
         match chunk {
             Some(Ok(bytes)) => {
-                let text = String::from_utf8_lossy(&bytes);
-                for event in parser.feed(&text) {
+                for event in parser.feed(&bytes) {
                     match event {
-                        SseEvent::Delta(delta) => sink.on_delta(delta),
+                        SseEvent::ContentDelta(delta) => sink.on_content_delta(delta),
+                        SseEvent::ReasoningDelta(delta) => sink.on_reasoning_delta(delta),
                         SseEvent::Done => {
                             sink.on_done();
                             return;

@@ -310,13 +310,13 @@ pub async fn run_prompt_via_cli(
                         // events as fallback when the CLI batches output.
                         if line.contains("content_block_delta") {
                             saw_delta = true;
-                            sink.on_delta(delta);
+                            sink.on_content_delta(delta);
                         } else if !saw_delta {
                             fallback_text = Some(delta);
                         }
                     }
                 } else {
-                    sink.on_delta(format!("{line}\n"));
+                    sink.on_content_delta(format!("{line}\n"));
                     saw_delta = true;
                 }
             }
@@ -330,7 +330,7 @@ pub async fn run_prompt_via_cli(
 
     if !saw_delta {
         if let Some(text) = fallback_text {
-            sink.on_delta(text);
+            sink.on_content_delta(text);
             saw_delta = true;
         }
     }
