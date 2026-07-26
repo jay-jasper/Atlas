@@ -65,6 +65,14 @@ the literal legacy archive SHA-256 reproducible. Acceptance item 17 therefore
 remains partial until the Phase 4 gate is explicitly amended to require stable
 post-fix archives plus unchanged executable-bundle hashes.
 
+For completeness, the Phase 3 builder was rebuilt at `c5c9494`; two legacy
+archives produced `a576e491...` and `07093215...`. A temporary recovery tool
+first reproduced the complete `a576e491...` archive byte for byte from its
+process-specific label, then exhaustively tested every macOS PID from 1 through
+99,999 against the recorded `54e2b156...` target. No PID produced that target.
+The repository contains neither the `54e2b156...` archive nor another provenance
+record for it, so the value cannot serve as a verifiable regression baseline.
+
 The package catalog contains both `workspace` and `quick`. Catalog serialization
 is deterministic and sorted; the host explicitly prefers `workspace` as the
 default command, with regression coverage, while `Command-Shift-Space` targets
