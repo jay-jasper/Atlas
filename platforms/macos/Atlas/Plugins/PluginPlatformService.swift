@@ -476,6 +476,7 @@ final class PluginPlatformService: ObservableObject {
             PluginWebViewAutomationAdapter(registry: webViewRegistry),
             PluginFeedbackAdapter(),
             PluginPreferencesAdapter(),
+            PluginStorageAdapter(),
             PluginFileAdapter(),
             PluginClipboardAdapter(),
             PluginNotificationAdapter(),
