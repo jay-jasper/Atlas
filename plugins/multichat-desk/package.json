@@ -44,5 +44,8 @@
   "dependencies": {
     "@atlas/api": "workspace:*",
     "react": "19.2.4"
+  },
+  "devDependencies": {
+    "linkedom": "0.18.12"
   }
 }

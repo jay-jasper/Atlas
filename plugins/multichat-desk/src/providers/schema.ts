@@ -16,6 +16,26 @@ export const PROVIDER_IDS = [
 
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
+export interface ProviderFeatureStep {
+  readonly selectors: readonly string[];
+  readonly texts?: readonly string[];
+  readonly excludeTexts?: readonly string[];
+  readonly exactText?: boolean;
+  readonly optional?: boolean;
+  readonly delayMs?: number;
+  readonly hover?: boolean;
+}
+
+export interface ProviderFeaturePlan {
+  readonly enable: readonly ProviderFeatureStep[];
+  readonly cancel: readonly ProviderFeatureStep[];
+}
+
+export interface ProviderImageDownloadPlan {
+  readonly steps: readonly ProviderFeatureStep[];
+  readonly imageSelectors: readonly string[];
+}
+
 export interface ProviderDefinition {
   readonly id: ProviderId;
   readonly name: string;
@@ -24,8 +44,12 @@ export interface ProviderDefinition {
   readonly allowedHosts: readonly string[];
   readonly profile: string;
   readonly inputSelectors: readonly string[];
+  readonly uploadSelectors: readonly string[];
   readonly sendSelectors: readonly string[];
   readonly responseSelectors: readonly string[];
+  readonly deepResearch?: ProviderFeaturePlan;
+  readonly imageGeneration?: ProviderFeaturePlan;
+  readonly imageDownload?: ProviderImageDownloadPlan;
   readonly settleMs: number;
   readonly postFillDelayMs: number;
   readonly selectorVersion: number;
@@ -89,6 +113,96 @@ function validateSelectors(provider: ProviderDefinition, selectors: readonly str
   }
 }
 
+const featureStepKeys = new Set([
+  "selectors",
+  "texts",
+  "excludeTexts",
+  "exactText",
+  "optional",
+  "delayMs",
+  "hover",
+]);
+
+function validateFeatureStrings(
+  provider: ProviderDefinition,
+  values: readonly string[] | undefined,
+): void {
+  if (
+    values !== undefined
+    && (
+      !Array.isArray(values)
+      || values.length < 1
+      || values.length > 16
+      || values.some((value) => typeof value !== "string" || !value.trim() || utf8Length(value) > 512)
+    )
+  ) {
+    throw new Error(`provider-feature-text:${provider.id}`);
+  }
+}
+
+function validateFeatureStep(
+  provider: ProviderDefinition,
+  step: ProviderFeatureStep,
+): void {
+  if (
+    !step
+    || typeof step !== "object"
+    || Array.isArray(step)
+    || Object.keys(step).some((key) => !featureStepKeys.has(key))
+  ) {
+    throw new Error(`provider-feature-step:${provider.id}`);
+  }
+  validateSelectors(provider, step.selectors);
+  validateFeatureStrings(provider, step.texts);
+  validateFeatureStrings(provider, step.excludeTexts);
+  for (const value of [step.exactText, step.optional, step.hover]) {
+    if (value !== undefined && typeof value !== "boolean") {
+      throw new Error(`provider-feature-flag:${provider.id}`);
+    }
+  }
+  if (
+    step.delayMs !== undefined
+    && (
+      !Number.isInteger(step.delayMs)
+      || step.delayMs < 0
+      || step.delayMs > 2_000
+    )
+  ) {
+    throw new Error(`provider-feature-delay:${provider.id}`);
+  }
+}
+
+function validateFeatureSteps(
+  provider: ProviderDefinition,
+  steps: readonly ProviderFeatureStep[],
+  allowEmpty = false,
+): void {
+  if (
+    !Array.isArray(steps)
+    || steps.length > 8
+    || (!allowEmpty && steps.length < 1)
+  ) {
+    throw new Error(`provider-feature-steps:${provider.id}`);
+  }
+  for (const step of steps) validateFeatureStep(provider, step);
+}
+
+function validateFeaturePlan(
+  provider: ProviderDefinition,
+  plan: ProviderFeaturePlan | undefined,
+): void {
+  if (!plan) return;
+  if (
+    typeof plan !== "object"
+    || Array.isArray(plan)
+    || Object.keys(plan).some((key) => key !== "enable" && key !== "cancel")
+  ) {
+    throw new Error(`provider-feature-plan:${provider.id}`);
+  }
+  validateFeatureSteps(provider, plan.enable);
+  validateFeatureSteps(provider, plan.cancel);
+}
+
 export function validateCatalog(
   definitions: readonly ProviderDefinition[],
 ): readonly ProviderDefinition[] {
@@ -124,8 +238,24 @@ export function validateCatalog(
     }
 
     validateSelectors(provider, provider.inputSelectors);
+    validateSelectors(provider, provider.uploadSelectors);
     validateSelectors(provider, provider.sendSelectors);
     validateSelectors(provider, provider.responseSelectors);
+    validateFeaturePlan(provider, provider.deepResearch);
+    validateFeaturePlan(provider, provider.imageGeneration);
+    if (provider.imageDownload) {
+      if (
+        typeof provider.imageDownload !== "object"
+        || Array.isArray(provider.imageDownload)
+        || Object.keys(provider.imageDownload).some(
+          (key) => key !== "steps" && key !== "imageSelectors",
+        )
+      ) {
+        throw new Error(`provider-image-download:${provider.id}`);
+      }
+      validateFeatureSteps(provider, provider.imageDownload.steps, true);
+      validateSelectors(provider, provider.imageDownload.imageSelectors);
+    }
     if (
       provider.selectorVersion !== 17
       || !Number.isInteger(provider.settleMs)

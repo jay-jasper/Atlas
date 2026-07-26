@@ -15,6 +15,7 @@ describe("MultiChat provider catalog", () => {
     for (const provider of PROVIDERS) {
       expect(provider.startUrl.startsWith("https://")).toBe(true);
       expect(provider.inputSelectors.length).toBeGreaterThan(0);
+      expect(provider.uploadSelectors.length).toBeGreaterThan(0);
       expect(provider.sendSelectors.length).toBeGreaterThan(0);
       expect(provider.responseSelectors.length).toBeGreaterThan(0);
       expect(provider.selectorVersion).toBe(17);
@@ -54,6 +55,7 @@ describe("MultiChat provider catalog", () => {
       ...provider,
       allowedHosts: [...provider.allowedHosts],
       inputSelectors: [...provider.inputSelectors],
+      uploadSelectors: [...provider.uploadSelectors],
       sendSelectors: [...provider.sendSelectors],
       responseSelectors: [...provider.responseSelectors],
     })) as ProviderDefinition[];
