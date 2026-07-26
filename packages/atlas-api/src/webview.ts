@@ -4,6 +4,16 @@ import { host } from "./host.js";
 export type SelectorMatch = "firstVisible" | "lastVisible";
 export type ExtractionFormat = "text" | "sanitizedHtml";
 
+export interface FilteredElementStep {
+  selectors: readonly string[];
+  texts?: readonly string[];
+  excludeTexts?: readonly string[];
+  exactText?: boolean;
+  optional?: boolean;
+  delayMs?: number;
+  matchPolicy?: SelectorMatch;
+}
+
 export type WebViewAutomationStep =
   | { kind: "wait"; selectors: readonly string[]; matchPolicy?: SelectorMatch }
   | {
@@ -12,7 +22,8 @@ export type WebViewAutomationStep =
     value: string;
     matchPolicy?: SelectorMatch;
   }
-  | { kind: "click"; selectors: readonly string[]; matchPolicy?: SelectorMatch }
+  | ({ kind: "click" } & FilteredElementStep)
+  | ({ kind: "hover" } & FilteredElementStep)
   | {
     kind: "waitForStableContent";
     selectors: readonly string[];
@@ -23,6 +34,18 @@ export type WebViewAutomationStep =
     kind: "extract";
     selectors: readonly string[];
     format: ExtractionFormat;
+    matchPolicy?: SelectorMatch;
+  }
+  | {
+    kind: "uploadFile";
+    selectors: readonly string[];
+    fileHandle: string;
+    matchPolicy?: SelectorMatch;
+  }
+  | {
+    kind: "downloadImage";
+    selectors: readonly string[];
+    suggestedName: string;
     matchPolicy?: SelectorMatch;
   };
 
@@ -100,6 +123,47 @@ function validate(plan: WebViewAutomationPlan): void {
     ) {
       invalid("stableMs is out of range");
     }
+    if (step.kind === "click" || step.kind === "hover") {
+      for (const filters of [step.texts ?? [], step.excludeTexts ?? []]) {
+        if (
+          filters.length > 16
+          || filters.some((text) => typeof text !== "string" || !text.trim() || utf8Length(text) > 512)
+        ) {
+          invalid("text filters are empty, too long, or too numerous");
+        }
+      }
+      if (
+        step.delayMs !== undefined
+        && (!Number.isInteger(step.delayMs) || step.delayMs < 0 || step.delayMs > 2_000)
+      ) {
+        invalid("delayMs is out of range");
+      }
+    }
+    if (
+      step.kind === "uploadFile"
+      && (
+        typeof step.fileHandle !== "string"
+        || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          step.fileHandle,
+        )
+      )
+    ) {
+      invalid("fileHandle must be an opaque UUID");
+    }
+    if (step.kind === "downloadImage") {
+      const name = step.suggestedName;
+      if (
+        typeof name !== "string"
+        || !name.trim()
+        || name !== name.trim()
+        || name.includes("/")
+        || name.includes("\\")
+        || utf8Length(name) > 255
+        || !/\.(?:png|jpe?g|gif|webp)$/i.test(name)
+      ) {
+        invalid("suggestedName must be a safe raster image file name");
+      }
+    }
   }
 }
 
@@ -115,6 +179,10 @@ export const webview = {
         steps: plan.steps.map((step) => ({
           ...step,
           selectors: [...step.selectors],
+          ...("texts" in step && step.texts ? { texts: [...step.texts] } : {}),
+          ...("excludeTexts" in step && step.excludeTexts
+            ? { excludeTexts: [...step.excludeTexts] }
+            : {}),
           matchPolicy: step.matchPolicy ?? "firstVisible",
         })),
       },

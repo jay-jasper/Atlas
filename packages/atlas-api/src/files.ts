@@ -4,6 +4,25 @@ import { host } from "./host.js";
 const MAX_NAME_BYTES = 255;
 const MAX_CHUNK_BYTES = 64 * 1024;
 const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
+const MAX_PICK_TYPES = 16;
+const PICK_CONTENT_TYPES = new Set([
+  "image/*",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "application/json",
+  "text/yaml",
+  "application/yaml",
+  "application/toml",
+  "application/xml",
+  "text/xml",
+  "text/csv",
+  "application/sql",
+  "text/javascript",
+  "text/typescript",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
 
 export interface SaveStart {
   suggestedName: string;
@@ -17,6 +36,18 @@ export interface SaveHandle {
 
 export interface SaveResult {
   fileName: string;
+}
+
+export interface PickFileRequest {
+  allowedContentTypes: readonly string[];
+  maxBytes: number;
+}
+
+export interface UserSelectedFile {
+  handle: string;
+  name: string;
+  contentType: string;
+  size: number;
 }
 
 function utf8Length(value: string): number {
@@ -66,7 +97,37 @@ function validateId(id: string): void {
   if (typeof id !== "string" || !id.trim()) invalid("save id is required");
 }
 
+function validatePick(request: PickFileRequest): void {
+  if (
+    !Array.isArray(request.allowedContentTypes)
+    || request.allowedContentTypes.length < 1
+    || request.allowedContentTypes.length > MAX_PICK_TYPES
+    || request.allowedContentTypes.some(
+      (contentType) => typeof contentType !== "string" || !PICK_CONTENT_TYPES.has(contentType),
+    )
+    || new Set(request.allowedContentTypes).size !== request.allowedContentTypes.length
+  ) {
+    invalid("allowedContentTypes contains an unsupported or duplicate type");
+  }
+  if (
+    !Number.isInteger(request.maxBytes)
+    || request.maxBytes < 1
+    || request.maxBytes > MAX_TOTAL_BYTES
+  ) {
+    invalid("maxBytes must be an integer from 1 through 16 MiB");
+  }
+}
+
 export const files = {
+  async pick(request: PickFileRequest): Promise<UserSelectedFile | undefined> {
+    validatePick(request);
+    const result = await host.request<UserSelectedFile | null>("files.user-selected", {
+      action: "pick",
+      allowedContentTypes: [...request.allowedContentTypes],
+      maxBytes: request.maxBytes,
+    });
+    return result ?? undefined;
+  },
   async beginSave(request: SaveStart): Promise<SaveHandle | undefined> {
     validateSuggestedName(request.suggestedName);
     if (request.contentType !== "text/markdown") {
