@@ -117,7 +117,9 @@ impl PluginStorage {
         include_values: bool,
         max_response_bytes: usize,
     ) -> Result<StorageListPage, StorageError> {
-        validate_key(prefix)?;
+        if prefix.len() > MAX_KEY_BYTES {
+            return Err(StorageError::InvalidKey);
+        }
         if !(1..=50).contains(&limit) {
             return Err(StorageError::InvalidListLimit);
         }

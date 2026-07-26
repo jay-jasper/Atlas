@@ -89,6 +89,25 @@ fn list_never_crosses_plugin_or_publisher_identity() {
 }
 
 #[test]
+fn list_accepts_an_empty_prefix_for_bounded_namespace_iteration() {
+    let (_directory, storage) = test_store();
+    let identity = PluginIdentity::new("plugin-a", "Atlas");
+    storage.put(&identity, b"a", b"one").unwrap();
+    storage.put(&identity, b"b", b"two").unwrap();
+
+    let page = storage
+        .list(&identity, b"", None, 25, false, 128 * 1024)
+        .unwrap();
+    assert_eq!(
+        page.items
+            .into_iter()
+            .map(|item| item.key)
+            .collect::<Vec<_>>(),
+        [b"a".to_vec(), b"b".to_vec()]
+    );
+}
+
+#[test]
 fn values_are_encrypted_at_rest_and_namespaces_are_isolated() {
     let (_directory, storage) = test_store();
     let alpha = identity("dev.example.alpha", "Publisher");
