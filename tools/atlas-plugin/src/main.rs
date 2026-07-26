@@ -7,7 +7,7 @@ use std::path::PathBuf;
 #[command(
     name = "atlas-plugin",
     version,
-    about = "Inspect, build, test, and migrate Atlas plugins"
+    about = "Inspect, build, sign, test, and migrate Atlas plugins"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -25,9 +25,23 @@ enum Command {
         extension: PathBuf,
         #[arg(short, long)]
         output: PathBuf,
+        #[arg(long, requires = "key_id")]
+        signing_key: Option<PathBuf>,
+        #[arg(long, requires = "signing_key")]
+        key_id: Option<String>,
     },
     Test {
         package: PathBuf,
+        #[arg(long, requires = "key_id")]
+        trusted_public_key: Option<PathBuf>,
+        #[arg(long, requires = "trusted_public_key")]
+        key_id: Option<String>,
+    },
+    Keygen {
+        #[arg(long)]
+        signing_key: PathBuf,
+        #[arg(long)]
+        public_key: PathBuf,
     },
     Migrate {
         extension: PathBuf,
@@ -52,10 +66,28 @@ fn main() {
                 Err(error) => Err((2, error)),
             }
         }
-        Command::Build { extension, output } => {
-            commands::build::run(&extension, &output).map_err(|error| (3, error))
-        }
-        Command::Test { package } => commands::test::run(&package).map_err(|error| (4, error)),
+        Command::Build {
+            extension,
+            output,
+            signing_key,
+            key_id,
+        } => commands::build::run(
+            &extension,
+            &output,
+            signing_key.as_deref(),
+            key_id.as_deref(),
+        )
+        .map_err(|error| (3, error)),
+        Command::Test {
+            package,
+            trusted_public_key,
+            key_id,
+        } => commands::test::run(&package, trusted_public_key.as_deref(), key_id.as_deref())
+            .map_err(|error| (4, error)),
+        Command::Keygen {
+            signing_key,
+            public_key,
+        } => commands::keygen::run(&signing_key, &public_key).map_err(|error| (3, error)),
         Command::Migrate { extension, output } => {
             commands::migrate::run(&extension, &output).map_err(|error| (3, error))
         }

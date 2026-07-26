@@ -11,6 +11,8 @@ path = "src/main.rs"
 atlas-plugin-builder = { path = "../../crates/atlas-plugin-builder" }
 atlas-plugin-package = { path = "../../crates/atlas-plugin-package" }
 clap = { version = "4", features = ["derive"] }
+ed25519-dalek = "2"
+getrandom = "0.4"
 serde_json = "1"
 
 [dev-dependencies]

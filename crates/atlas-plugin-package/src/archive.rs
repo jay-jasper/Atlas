@@ -4,11 +4,12 @@ use crate::{
     PackageError, PackageRoot, PluginCatalog, PluginManifestV2, RuntimeKind, SignatureDocument,
     TrustTier, TrustedKeyStore,
 };
-use ed25519_dalek::{Signature, Verifier};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
 use std::collections::{BTreeMap, HashSet};
-use std::io::{Read, Seek};
+use std::io::{Cursor, Read, Seek, Write};
 use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
+use zip::write::SimpleFileOptions;
 
 const MANIFEST_PATH: &str = "plugin.toml";
 const CATALOG_PATH: &str = "catalog.json";
@@ -152,6 +153,61 @@ pub fn verify_archive<R: Read + Seek>(
     }
 
     verify_files(files, trusted_keys, None)
+}
+
+pub fn sign_archive<R: Read + Seek>(
+    reader: R,
+    limits: &PackageLimits,
+    key_id: &str,
+    signing_key: &SigningKey,
+) -> Result<Vec<u8>, PackageError> {
+    if key_id.is_empty()
+        || key_id.len() > 128
+        || !key_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
+    {
+        return Err(PackageError::Signature(
+            "key id must contain 1-128 ASCII letters, digits, '.', '_', ':', or '-'".into(),
+        ));
+    }
+    let package = verify_archive(reader, limits, &TrustedKeyStore::default())?;
+    let signature = signing_key.sign(&canonical_signature_payload(
+        package.root(),
+        package.manifest(),
+    )?);
+    let document = SignatureDocument::from_bytes(key_id, &signature.to_bytes());
+    let mut files = package
+        .files()
+        .iter()
+        .map(|file| (file.path().to_string(), file.bytes().to_vec()))
+        .collect::<BTreeMap<_, _>>();
+    files.insert(
+        SIGNATURE_PATH.into(),
+        serde_json::to_vec(&document)
+            .map_err(|error| PackageError::Signature(error.to_string()))?,
+    );
+
+    let writer = Cursor::new(Vec::new());
+    let mut zip = zip::ZipWriter::new(writer);
+    let options = SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Stored)
+        .last_modified_time(zip::DateTime::default())
+        .unix_permissions(0o644);
+    for (path, bytes) in files {
+        zip.start_file(path, options)
+            .map_err(|error| PackageError::Archive(error.to_string()))?;
+        zip.write_all(&bytes)
+            .map_err(|error| PackageError::Archive(error.to_string()))?;
+    }
+    let bytes = zip
+        .finish()
+        .map_err(|error| PackageError::Archive(error.to_string()))?
+        .into_inner();
+    let mut trusted_keys = TrustedKeyStore::default();
+    trusted_keys.insert(key_id, signing_key.verifying_key(), TrustTier::Verified);
+    verify_archive(Cursor::new(&bytes), limits, &trusted_keys)?;
+    Ok(bytes)
 }
 
 pub fn verify_directory(

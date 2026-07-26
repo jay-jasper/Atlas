@@ -415,6 +415,8 @@ dependencies = [
  "atlas-plugin-builder",
  "atlas-plugin-package",
  "clap",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
  "predicates",
  "serde_json",
  "tempfile",
