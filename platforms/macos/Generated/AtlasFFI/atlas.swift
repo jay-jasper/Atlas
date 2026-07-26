@@ -875,6 +875,58 @@ public func FfiConverterTypeAiDetectedCli_lower(_ value: AiDetectedCli) -> RustB
 }
 
 
+public struct AiGenerateMessage: Equatable, Hashable {
+    public var role: String
+    public var content: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(role: String, content: String) {
+        self.role = role
+        self.content = content
+    }
+
+
+}
+
+#if compiler(>=6)
+extension AiGenerateMessage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAiGenerateMessage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AiGenerateMessage {
+        return
+            try AiGenerateMessage(
+                role: FfiConverterString.read(from: &buf),
+                content: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AiGenerateMessage, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.role, into: &buf)
+        FfiConverterString.write(value.content, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAiGenerateMessage_lift(_ buf: RustBuffer) throws -> AiGenerateMessage {
+    return try FfiConverterTypeAiGenerateMessage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAiGenerateMessage_lower(_ value: AiGenerateMessage) -> RustBuffer {
+    return FfiConverterTypeAiGenerateMessage.lower(value)
+}
+
+
 public struct AiPromptPreset: Equatable, Hashable {
     public var id: String
     public var name: String
@@ -2134,6 +2186,114 @@ public func FfiConverterTypePluginStatusRecord_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypePluginStatusRecord_lower(_ value: PluginStatusRecord) -> RustBuffer {
     return FfiConverterTypePluginStatusRecord.lower(value)
+}
+
+
+public struct PluginStorageListItem: Equatable, Hashable {
+    public var key: String
+    public var valueJson: String?
+    public var oversized: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(key: String, valueJson: String?, oversized: Bool) {
+        self.key = key
+        self.valueJson = valueJson
+        self.oversized = oversized
+    }
+
+
+}
+
+#if compiler(>=6)
+extension PluginStorageListItem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePluginStorageListItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PluginStorageListItem {
+        return
+            try PluginStorageListItem(
+                key: FfiConverterString.read(from: &buf),
+                valueJson: FfiConverterOptionString.read(from: &buf),
+                oversized: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PluginStorageListItem, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.key, into: &buf)
+        FfiConverterOptionString.write(value.valueJson, into: &buf)
+        FfiConverterBool.write(value.oversized, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePluginStorageListItem_lift(_ buf: RustBuffer) throws -> PluginStorageListItem {
+    return try FfiConverterTypePluginStorageListItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePluginStorageListItem_lower(_ value: PluginStorageListItem) -> RustBuffer {
+    return FfiConverterTypePluginStorageListItem.lower(value)
+}
+
+
+public struct PluginStorageListPage: Equatable, Hashable {
+    public var items: [PluginStorageListItem]
+    public var nextCursor: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(items: [PluginStorageListItem], nextCursor: String?) {
+        self.items = items
+        self.nextCursor = nextCursor
+    }
+
+
+}
+
+#if compiler(>=6)
+extension PluginStorageListPage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePluginStorageListPage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PluginStorageListPage {
+        return
+            try PluginStorageListPage(
+                items: FfiConverterSequenceTypePluginStorageListItem.read(from: &buf),
+                nextCursor: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PluginStorageListPage, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypePluginStorageListItem.write(value.items, into: &buf)
+        FfiConverterOptionString.write(value.nextCursor, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePluginStorageListPage_lift(_ buf: RustBuffer) throws -> PluginStorageListPage {
+    return try FfiConverterTypePluginStorageListPage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePluginStorageListPage_lower(_ value: PluginStorageListPage) -> RustBuffer {
+    return FfiConverterTypePluginStorageListPage.lower(value)
 }
 
 
@@ -3485,6 +3645,8 @@ public protocol AiChatStreamDelegate: AnyObject, Sendable {
 
     func onDelta(requestId: UInt64, text: String)
 
+    func onReasoningDelta(requestId: UInt64, text: String)
+
     func onDone(requestId: UInt64)
 
     func onError(requestId: UInt64, message: String)
@@ -3528,6 +3690,32 @@ fileprivate struct UniffiCallbackInterfaceAiChatStreamDelegate {
                     throw UniffiInternalError.unexpectedStaleHandle
                 }
                 return uniffiObj.onDelta(
+                     requestId: try FfiConverterUInt64.lift(requestId),
+                     text: try FfiConverterString.lift(text)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        onReasoningDelta: { (
+            uniffiHandle: UInt64,
+            requestId: UInt64,
+            text: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceAiChatStreamDelegate.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.onReasoningDelta(
                      requestId: try FfiConverterUInt64.lift(requestId),
                      text: try FfiConverterString.lift(text)
                 )
@@ -4203,6 +4391,31 @@ fileprivate struct FfiConverterSequenceTypeAiDetectedCli: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeAiGenerateMessage: FfiConverterRustBuffer {
+    typealias SwiftType = [AiGenerateMessage]
+
+    public static func write(_ value: [AiGenerateMessage], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAiGenerateMessage.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AiGenerateMessage] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AiGenerateMessage]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAiGenerateMessage.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeAiPromptPreset: FfiConverterRustBuffer {
     typealias SwiftType = [AiPromptPreset]
 
@@ -4503,6 +4716,31 @@ fileprivate struct FfiConverterSequenceTypePluginStatusRecord: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypePluginStorageListItem: FfiConverterRustBuffer {
+    typealias SwiftType = [PluginStorageListItem]
+
+    public static func write(_ value: [PluginStorageListItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePluginStorageListItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PluginStorageListItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PluginStorageListItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePluginStorageListItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeProcessSnapshot: FfiConverterRustBuffer {
     typealias SwiftType = [ProcessSnapshot]
 
@@ -4694,6 +4932,29 @@ public func aiExportSessionMarkdown(id: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
     uniffi_atlas_ffi_fn_func_ai_export_session_markdown(
         FfiConverterString.lower(id),$0
+    )
+})
+}
+public func aiGenerateMessage(provider: AiProviderConfig, apiKey: String, systemPrompt: String?, messages: [AiGenerateMessage], delegate: AiChatStreamDelegate)throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_ai_generate_message(
+        FfiConverterTypeAiProviderConfig_lower(provider),
+        FfiConverterString.lower(apiKey),
+        FfiConverterOptionString.lower(systemPrompt),
+        FfiConverterSequenceTypeAiGenerateMessage.lower(messages),
+        FfiConverterCallbackInterfaceAiChatStreamDelegate_lower(delegate),$0
+    )
+})
+}
+public func aiGenerateViaCli(cliId: String, cliPath: String, model: String?, systemPrompt: String?, messages: [AiGenerateMessage], delegate: AiChatStreamDelegate)throws  -> UInt64  {
+    return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_ai_generate_via_cli(
+        FfiConverterString.lower(cliId),
+        FfiConverterString.lower(cliPath),
+        FfiConverterOptionString.lower(model),
+        FfiConverterOptionString.lower(systemPrompt),
+        FfiConverterSequenceTypeAiGenerateMessage.lower(messages),
+        FfiConverterCallbackInterfaceAiChatStreamDelegate_lower(delegate),$0
     )
 })
 }
@@ -5192,6 +5453,47 @@ public func pluginStop(pluginId: String)throws   {try rustCallWithError(FfiConve
     )
 }
 }
+public func pluginStorageClear(pluginId: String)throws   {try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_plugin_storage_clear(
+        FfiConverterString.lower(pluginId),$0
+    )
+}
+}
+public func pluginStorageList(pluginId: String, prefix: String, cursor: String?, limit: UInt32, includeValues: Bool)throws  -> PluginStorageListPage  {
+    return try  FfiConverterTypePluginStorageListPage_lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_plugin_storage_list(
+        FfiConverterString.lower(pluginId),
+        FfiConverterString.lower(prefix),
+        FfiConverterOptionString.lower(cursor),
+        FfiConverterUInt32.lower(limit),
+        FfiConverterBool.lower(includeValues),$0
+    )
+})
+}
+public func pluginStorageRead(pluginId: String, key: String)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_plugin_storage_read(
+        FfiConverterString.lower(pluginId),
+        FfiConverterString.lower(key),$0
+    )
+})
+}
+public func pluginStorageRemove(pluginId: String, key: String)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_plugin_storage_remove(
+        FfiConverterString.lower(pluginId),
+        FfiConverterString.lower(key),$0
+    )
+})
+}
+public func pluginStorageWrite(pluginId: String, key: String, valueJson: String)throws   {try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+    uniffi_atlas_ffi_fn_func_plugin_storage_write(
+        FfiConverterString.lower(pluginId),
+        FfiConverterString.lower(key),
+        FfiConverterString.lower(valueJson),$0
+    )
+}
+}
 /**
  * Searches the unified Rust catalog. Empty namespaces means all namespaces.
  */
@@ -5325,6 +5627,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_atlas_ffi_checksum_func_ai_export_session_markdown() != 64005) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_ai_generate_message() != 3326) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_ai_generate_via_cli() != 12141) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_atlas_ffi_checksum_func_ai_list_presets() != 64834) {
@@ -5525,6 +5833,21 @@ private let initializationResult: InitializationResult = {
     if (uniffi_atlas_ffi_checksum_func_plugin_stop() != 32822) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_atlas_ffi_checksum_func_plugin_storage_clear() != 25302) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_plugin_storage_list() != 57360) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_plugin_storage_read() != 14957) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_plugin_storage_remove() != 50073) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_func_plugin_storage_write() != 33080) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_atlas_ffi_checksum_func_search_query() != 27131) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -5556,6 +5879,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_atlas_ffi_checksum_method_aichatstreamdelegate_on_delta() != 64120) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_atlas_ffi_checksum_method_aichatstreamdelegate_on_reasoning_delta() != 21422) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_atlas_ffi_checksum_method_aichatstreamdelegate_on_done() != 63107) {

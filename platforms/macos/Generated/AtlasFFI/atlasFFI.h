@@ -252,14 +252,21 @@ typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod0)(uint64_t, uin
 #endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD1
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD1
-typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod1)(uint64_t, uint64_t, void* _Nonnull,
+typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod1)(uint64_t, uint64_t, RustBuffer, void* _Nonnull,
         RustCallStatus *_Nonnull uniffiCallStatus
     );
 
 #endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD2
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD2
-typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod2)(uint64_t, uint64_t, RustBuffer, void* _Nonnull,
+typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod2)(uint64_t, uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD3
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_AI_CHAT_STREAM_DELEGATE_METHOD3
+typedef void (*UniffiCallbackInterfaceAiChatStreamDelegateMethod3)(uint64_t, uint64_t, RustBuffer, void* _Nonnull,
         RustCallStatus *_Nonnull uniffiCallStatus
     );
 
@@ -284,8 +291,9 @@ typedef struct UniffiVTableCallbackInterfaceAiChatStreamDelegate {
     UniffiCallbackInterfaceFree _Nonnull uniffiFree;
     UniffiCallbackInterfaceClone _Nonnull uniffiClone;
     UniffiCallbackInterfaceAiChatStreamDelegateMethod0 _Nonnull onDelta;
-    UniffiCallbackInterfaceAiChatStreamDelegateMethod1 _Nonnull onDone;
-    UniffiCallbackInterfaceAiChatStreamDelegateMethod2 _Nonnull onError;
+    UniffiCallbackInterfaceAiChatStreamDelegateMethod1 _Nonnull onReasoningDelta;
+    UniffiCallbackInterfaceAiChatStreamDelegateMethod2 _Nonnull onDone;
+    UniffiCallbackInterfaceAiChatStreamDelegateMethod3 _Nonnull onError;
 } UniffiVTableCallbackInterfaceAiChatStreamDelegate;
 
 #endif
@@ -371,6 +379,16 @@ RustBuffer uniffi_atlas_ffi_fn_func_ai_detect_clis(RustBuffer search_dirs, RustC
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_EXPORT_SESSION_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_EXPORT_SESSION_MARKDOWN
 RustBuffer uniffi_atlas_ffi_fn_func_ai_export_session_markdown(RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_GENERATE_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_GENERATE_MESSAGE
+uint64_t uniffi_atlas_ffi_fn_func_ai_generate_message(RustBuffer provider, RustBuffer api_key, RustBuffer system_prompt, RustBuffer messages, uint64_t delegate, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_GENERATE_VIA_CLI
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_GENERATE_VIA_CLI
+uint64_t uniffi_atlas_ffi_fn_func_ai_generate_via_cli(RustBuffer cli_id, RustBuffer cli_path, RustBuffer model, RustBuffer system_prompt, RustBuffer messages, uint64_t delegate, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_AI_LIST_PRESETS
@@ -719,6 +737,31 @@ RustBuffer uniffi_atlas_ffi_fn_func_plugin_start_command(RustBuffer plugin_id, R
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STOP
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STOP
 void uniffi_atlas_ffi_fn_func_plugin_stop(RustBuffer plugin_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_CLEAR
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_CLEAR
+void uniffi_atlas_ffi_fn_func_plugin_storage_clear(RustBuffer plugin_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_LIST
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_LIST
+RustBuffer uniffi_atlas_ffi_fn_func_plugin_storage_list(RustBuffer plugin_id, RustBuffer prefix, RustBuffer cursor, uint32_t limit, int8_t include_values, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_READ
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_READ
+RustBuffer uniffi_atlas_ffi_fn_func_plugin_storage_read(RustBuffer plugin_id, RustBuffer key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_REMOVE
+int8_t uniffi_atlas_ffi_fn_func_plugin_storage_remove(RustBuffer plugin_id, RustBuffer key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_WRITE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_PLUGIN_STORAGE_WRITE
+void uniffi_atlas_ffi_fn_func_plugin_storage_write(RustBuffer plugin_id, RustBuffer key, RustBuffer value_json, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_SEARCH_QUERY
@@ -1089,6 +1132,18 @@ uint16_t uniffi_atlas_ffi_checksum_func_ai_detect_clis(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_EXPORT_SESSION_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_EXPORT_SESSION_MARKDOWN
 uint16_t uniffi_atlas_ffi_checksum_func_ai_export_session_markdown(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_GENERATE_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_GENERATE_MESSAGE
+uint16_t uniffi_atlas_ffi_checksum_func_ai_generate_message(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_GENERATE_VIA_CLI
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_AI_GENERATE_VIA_CLI
+uint16_t uniffi_atlas_ffi_checksum_func_ai_generate_via_cli(void
 
 );
 #endif
@@ -1488,6 +1543,36 @@ uint16_t uniffi_atlas_ffi_checksum_func_plugin_stop(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_CLEAR
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_CLEAR
+uint16_t uniffi_atlas_ffi_checksum_func_plugin_storage_clear(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_LIST
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_LIST
+uint16_t uniffi_atlas_ffi_checksum_func_plugin_storage_list(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_READ
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_READ
+uint16_t uniffi_atlas_ffi_checksum_func_plugin_storage_read(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_REMOVE
+uint16_t uniffi_atlas_ffi_checksum_func_plugin_storage_remove(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_WRITE
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_PLUGIN_STORAGE_WRITE
+uint16_t uniffi_atlas_ffi_checksum_func_plugin_storage_write(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_SEARCH_QUERY
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_FUNC_SEARCH_QUERY
 uint16_t uniffi_atlas_ffi_checksum_func_search_query(void
@@ -1551,6 +1636,12 @@ uint16_t uniffi_atlas_ffi_checksum_func_uninstall_plugin(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_METHOD_AICHATSTREAMDELEGATE_ON_DELTA
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_METHOD_AICHATSTREAMDELEGATE_ON_DELTA
 uint16_t uniffi_atlas_ffi_checksum_method_aichatstreamdelegate_on_delta(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_METHOD_AICHATSTREAMDELEGATE_ON_REASONING_DELTA
+#define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_CHECKSUM_METHOD_AICHATSTREAMDELEGATE_ON_REASONING_DELTA
+uint16_t uniffi_atlas_ffi_checksum_method_aichatstreamdelegate_on_reasoning_delta(void
 
 );
 #endif

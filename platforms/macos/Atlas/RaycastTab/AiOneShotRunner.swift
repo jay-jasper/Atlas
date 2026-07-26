@@ -139,6 +139,10 @@ private final class OneShotDelegate: AiChatStreamDelegate, @unchecked Sendable {
         Task { @MainActor [weak runner] in runner?.handleDelta(text) }
     }
 
+    func onReasoningDelta(requestId: UInt64, text: String) {
+        // One-shot commands currently render answer content only.
+    }
+
     func onDone(requestId: UInt64) {
         Task { @MainActor [weak runner] in runner?.handleDone() }
     }
