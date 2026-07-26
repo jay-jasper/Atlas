@@ -59,7 +59,8 @@ pub use registry::{PluginRegistry, RegistryError};
 pub use runner_client::{RunnerClient, RunnerError};
 pub use runtime::{PluginRuntimeEntry, PluginRuntimeError, PluginRuntimeHost};
 pub use storage::{
-    ExternalFileHandle, PluginStorage, StorageError, StorageSnapshot, StorageTransaction,
+    ExternalFileHandle, PluginStorage, StorageError, StorageListItem, StorageListPage,
+    StorageSnapshot, StorageTransaction,
 };
 pub use supervisor::{
     Clock, CommandHandle, CommandInvocation, CommandStatus, ManagedRunner, MonotonicClock,

@@ -172,6 +172,17 @@ pub struct PluginStatusRecord {
     pub catalog_json: String,
 }
 
+pub struct PluginStorageListItem {
+    pub key: String,
+    pub value_json: Option<String>,
+    pub oversized: bool,
+}
+
+pub struct PluginStorageListPage {
+    pub items: Vec<PluginStorageListItem>,
+    pub next_cursor: Option<String>,
+}
+
 pub struct PluginDiagnosticRecord {
     pub plugin_id: String,
     pub json: String,
@@ -857,6 +868,136 @@ pub fn plugin_platform_statuses() -> Result<Vec<PluginStatusRecord>, AtlasError>
     }
 }
 
+pub fn plugin_storage_read(plugin_id: String, key: String) -> Result<Option<String>, AtlasError> {
+    #[cfg(not(feature = "executable-plugins"))]
+    {
+        let _ = (plugin_id, key);
+        return Err(executable_plugins_unavailable());
+    }
+    #[cfg(feature = "executable-plugins")]
+    {
+        with_plugin_platform(|platform| {
+            let identity = installed_plugin_identity(platform, &plugin_id)?;
+            let storage = initialized_plugin_storage()?;
+            storage
+                .get(&identity, key.as_bytes())
+                .map_err(plugin_error)?
+                .map(|bytes| stored_json(bytes, "value"))
+                .transpose()
+        })
+    }
+}
+
+pub fn plugin_storage_write(
+    plugin_id: String,
+    key: String,
+    value_json: String,
+) -> Result<(), AtlasError> {
+    #[cfg(not(feature = "executable-plugins"))]
+    {
+        let _ = (plugin_id, key, value_json);
+        return Err(executable_plugins_unavailable());
+    }
+    #[cfg(feature = "executable-plugins")]
+    {
+        serde_json::from_str::<serde_json::Value>(&value_json).map_err(|_| {
+            AtlasError::PluginError("plugin storage value is not valid JSON".into())
+        })?;
+        with_plugin_platform(|platform| {
+            let identity = installed_plugin_identity(platform, &plugin_id)?;
+            initialized_plugin_storage()?
+                .put(&identity, key.as_bytes(), value_json.as_bytes())
+                .map_err(plugin_error)
+        })
+    }
+}
+
+pub fn plugin_storage_remove(plugin_id: String, key: String) -> Result<bool, AtlasError> {
+    #[cfg(not(feature = "executable-plugins"))]
+    {
+        let _ = (plugin_id, key);
+        return Err(executable_plugins_unavailable());
+    }
+    #[cfg(feature = "executable-plugins")]
+    {
+        with_plugin_platform(|platform| {
+            let identity = installed_plugin_identity(platform, &plugin_id)?;
+            initialized_plugin_storage()?
+                .delete(&identity, key.as_bytes())
+                .map_err(plugin_error)
+        })
+    }
+}
+
+pub fn plugin_storage_clear(plugin_id: String) -> Result<(), AtlasError> {
+    #[cfg(not(feature = "executable-plugins"))]
+    {
+        let _ = plugin_id;
+        return Err(executable_plugins_unavailable());
+    }
+    #[cfg(feature = "executable-plugins")]
+    {
+        with_plugin_platform(|platform| {
+            let identity = installed_plugin_identity(platform, &plugin_id)?;
+            initialized_plugin_storage()?
+                .clear(&identity)
+                .map_err(plugin_error)
+        })
+    }
+}
+
+pub fn plugin_storage_list(
+    plugin_id: String,
+    prefix: String,
+    cursor: Option<String>,
+    limit: u32,
+    include_values: bool,
+) -> Result<PluginStorageListPage, AtlasError> {
+    #[cfg(not(feature = "executable-plugins"))]
+    {
+        let _ = (plugin_id, prefix, cursor, limit, include_values);
+        return Err(executable_plugins_unavailable());
+    }
+    #[cfg(feature = "executable-plugins")]
+    {
+        with_plugin_platform(|platform| {
+            let identity = installed_plugin_identity(platform, &plugin_id)?;
+            let page = initialized_plugin_storage()?
+                .list(
+                    &identity,
+                    prefix.as_bytes(),
+                    cursor.as_deref(),
+                    limit as usize,
+                    include_values,
+                    128 * 1024,
+                )
+                .map_err(plugin_error)?;
+            let items = page
+                .items
+                .into_iter()
+                .map(|item| {
+                    let key = String::from_utf8(item.key).map_err(|_| {
+                        AtlasError::PluginError("plugin storage key is not valid UTF-8".into())
+                    })?;
+                    let value_json = item
+                        .value
+                        .map(|bytes| stored_json(bytes, "value"))
+                        .transpose()?;
+                    Ok(PluginStorageListItem {
+                        key,
+                        value_json,
+                        oversized: item.oversized,
+                    })
+                })
+                .collect::<Result<Vec<_>, AtlasError>>()?;
+            Ok(PluginStorageListPage {
+                items,
+                next_cursor: page.next_cursor,
+            })
+        })
+    }
+}
+
 pub fn plugin_export_diagnostics(plugin_id: String) -> Result<PluginDiagnosticRecord, AtlasError> {
     #[cfg(not(feature = "executable-plugins"))]
     {
@@ -1400,6 +1541,52 @@ fn with_plugin_platform<T>(
         .as_mut()
         .ok_or_else(|| AtlasError::PluginError("Plugin platform is not started".into()))?;
     operation(platform)
+}
+
+#[cfg(feature = "executable-plugins")]
+fn initialized_plugin_storage() -> Result<&'static Arc<atlas_plugin_host::PluginStorage>, AtlasError>
+{
+    PLUGIN_STORAGE
+        .get()
+        .ok_or_else(|| AtlasError::PluginError("Plugin storage is not initialized".into()))
+}
+
+#[cfg(feature = "executable-plugins")]
+fn installed_plugin_identity(
+    platform: &PluginPlatform,
+    plugin_id: &str,
+) -> Result<atlas_plugin_host::PluginIdentity, AtlasError> {
+    let statuses = platform
+        .manager
+        .list_statuses()
+        .map_err(plugin_error)?
+        .into_iter()
+        .map(|status| (status.plugin_id, status.publisher))
+        .collect();
+    installed_plugin_identity_from_statuses(statuses, plugin_id)
+}
+
+#[cfg(feature = "executable-plugins")]
+fn installed_plugin_identity_from_statuses(
+    statuses: Vec<(String, String)>,
+    plugin_id: &str,
+) -> Result<atlas_plugin_host::PluginIdentity, AtlasError> {
+    let (plugin_id, publisher) = statuses
+        .into_iter()
+        .find(|(candidate, _)| candidate == plugin_id)
+        .ok_or_else(|| AtlasError::PluginError("plugin status is unavailable".into()))?;
+    Ok(atlas_plugin_host::PluginIdentity::new(plugin_id, publisher))
+}
+
+#[cfg(feature = "executable-plugins")]
+fn stored_json(bytes: Vec<u8>, field: &str) -> Result<String, AtlasError> {
+    let value = String::from_utf8(bytes).map_err(|_| {
+        AtlasError::PluginError(format!("plugin storage {field} is not valid UTF-8"))
+    })?;
+    serde_json::from_str::<serde_json::Value>(&value).map_err(|_| {
+        AtlasError::PluginError(format!("plugin storage {field} is not valid JSON"))
+    })?;
+    Ok(value)
 }
 
 #[cfg(feature = "executable-plugins")]
@@ -2203,6 +2390,44 @@ mod tests {
         assert_eq!(
             authorize_plugin_capability_with_broker(&broker, &identity, &request(&plan)),
             Err("target-out-of-scope".into())
+        );
+    }
+
+    #[cfg(feature = "executable-plugins")]
+    #[test]
+    fn plugin_storage_identity_rejects_unknown_plugin_and_preserves_publisher() {
+        let identity = installed_plugin_identity_from_statuses(
+            vec![("plugin-a".into(), "Atlas".into())],
+            "plugin-a",
+        )
+        .unwrap();
+        assert_eq!(
+            identity,
+            atlas_plugin_host::PluginIdentity::new("plugin-a", "Atlas")
+        );
+
+        let error = installed_plugin_identity_from_statuses(
+            vec![("plugin-a".into(), "Atlas".into())],
+            "missing",
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("status is unavailable"));
+    }
+
+    #[cfg(feature = "executable-plugins")]
+    #[test]
+    fn plugin_storage_decoding_rejects_invalid_utf8_and_json() {
+        assert!(stored_json(vec![0xff], "value")
+            .unwrap_err()
+            .to_string()
+            .contains("UTF-8"));
+        assert!(stored_json(b"not-json".to_vec(), "value")
+            .unwrap_err()
+            .to_string()
+            .contains("JSON"));
+        assert_eq!(
+            stored_json(br#"{"ok":true}"#.to_vec(), "value").unwrap(),
+            r#"{"ok":true}"#
         );
     }
 

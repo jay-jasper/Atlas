@@ -12,6 +12,83 @@ fn test_store() -> (tempfile::TempDir, PluginStorage) {
 }
 
 #[test]
+fn list_is_prefix_scoped_cursor_paged_and_bounded() {
+    let (_directory, storage) = test_store();
+    let identity = PluginIdentity::new("plugin-a", "Atlas");
+    for index in 0..60 {
+        storage
+            .put(
+                &identity,
+                format!("history:{index:03}").as_bytes(),
+                format!("value-{index}").as_bytes(),
+            )
+            .unwrap();
+    }
+    storage.put(&identity, b"other:key", b"hidden").unwrap();
+
+    let first = storage
+        .list(&identity, b"history:", None, 25, true, 128 * 1024)
+        .unwrap();
+    assert_eq!(first.items.len(), 25);
+    assert!(first
+        .items
+        .iter()
+        .all(|item| item.key.starts_with(b"history:")));
+    assert!(first.next_cursor.is_some());
+
+    let second = storage
+        .list(
+            &identity,
+            b"history:",
+            first.next_cursor.as_deref(),
+            25,
+            true,
+            128 * 1024,
+        )
+        .unwrap();
+    assert_eq!(second.items.len(), 25);
+    assert_ne!(first.items[0].key, second.items[0].key);
+}
+
+#[test]
+fn list_returns_oversized_key_without_value() {
+    let (_directory, storage) = test_store();
+    let identity = PluginIdentity::new("plugin-a", "Atlas");
+    storage
+        .put(&identity, b"history:large", &vec![b'x'; 140 * 1024])
+        .unwrap();
+    let page = storage
+        .list(&identity, b"history:", None, 25, true, 128 * 1024)
+        .unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert!(page.items[0].oversized);
+    assert!(page.items[0].value.is_none());
+}
+
+#[test]
+fn list_never_crosses_plugin_or_publisher_identity() {
+    let (_directory, storage) = test_store();
+    let owner = PluginIdentity::new("plugin-a", "Atlas");
+    let other_plugin = PluginIdentity::new("plugin-b", "Atlas");
+    let other_publisher = PluginIdentity::new("plugin-a", "Other");
+    storage
+        .put(&owner, b"history:owner", br#"{"title":"owner"}"#)
+        .unwrap();
+    storage
+        .put(&other_plugin, b"history:other-plugin", b"hidden")
+        .unwrap();
+    storage
+        .put(&other_publisher, b"history:other-publisher", b"hidden")
+        .unwrap();
+
+    let page = storage
+        .list(&owner, b"history:", None, 25, true, 128 * 1024)
+        .unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].key, b"history:owner");
+}
+
+#[test]
 fn values_are_encrypted_at_rest_and_namespaces_are_isolated() {
     let (_directory, storage) = test_store();
     let alpha = identity("dev.example.alpha", "Publisher");

@@ -97,6 +97,17 @@ dictionary PluginStatusRecord {
     string catalog_json;
 };
 
+dictionary PluginStorageListItem {
+    string key;
+    string? value_json;
+    boolean oversized;
+};
+
+dictionary PluginStorageListPage {
+    sequence<PluginStorageListItem> items;
+    string? next_cursor;
+};
+
 dictionary PluginDiagnosticRecord {
     string plugin_id;
     string json;
@@ -409,6 +420,17 @@ namespace atlas {
 
     [Throws=AtlasError]
     sequence<PluginStatusRecord> plugin_platform_statuses();
+
+    [Throws=AtlasError]
+    string? plugin_storage_read(string plugin_id, string key);
+    [Throws=AtlasError]
+    void plugin_storage_write(string plugin_id, string key, string value_json);
+    [Throws=AtlasError]
+    boolean plugin_storage_remove(string plugin_id, string key);
+    [Throws=AtlasError]
+    void plugin_storage_clear(string plugin_id);
+    [Throws=AtlasError]
+    PluginStorageListPage plugin_storage_list(string plugin_id, string prefix, string? cursor, u32 limit, boolean include_values);
 
     [Throws=AtlasError]
     PluginDiagnosticRecord plugin_export_diagnostics(string plugin_id);

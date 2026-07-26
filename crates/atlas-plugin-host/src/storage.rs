@@ -24,6 +24,19 @@ const HANDLE_VERSION: u8 = 1;
 type Namespace = BTreeMap<Vec<u8>, Vec<u8>>;
 type HmacSha256 = Hmac<Sha256>;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorageListItem {
+    pub key: Vec<u8>,
+    pub value: Option<Vec<u8>>,
+    pub oversized: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorageListPage {
+    pub items: Vec<StorageListItem>,
+    pub next_cursor: Option<String>,
+}
+
 pub struct PluginStorage {
     root: PathBuf,
     master_key: Zeroizing<[u8; 32]>,
@@ -93,6 +106,78 @@ impl PluginStorage {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error.into()),
         }
+    }
+
+    pub fn list(
+        &self,
+        identity: &PluginIdentity,
+        prefix: &[u8],
+        cursor: Option<&str>,
+        limit: usize,
+        include_values: bool,
+        max_response_bytes: usize,
+    ) -> Result<StorageListPage, StorageError> {
+        validate_key(prefix)?;
+        if !(1..=50).contains(&limit) {
+            return Err(StorageError::InvalidListLimit);
+        }
+        let cursor = cursor
+            .map(|value| {
+                URL_SAFE_NO_PAD
+                    .decode(value)
+                    .map_err(|_| StorageError::InvalidCursor)
+                    .and_then(|key| {
+                        validate_key(&key)?;
+                        Ok(key)
+                    })
+            })
+            .transpose()?;
+
+        let _guard = self.lock()?;
+        let namespace = self.read_namespace(identity)?;
+        let mut matching = namespace.iter().filter(|(key, _)| {
+            key.starts_with(prefix)
+                && cursor
+                    .as_ref()
+                    .map(|cursor| key.as_slice() > cursor.as_slice())
+                    .unwrap_or(true)
+        });
+        let mut items = Vec::with_capacity(limit);
+        let mut encoded_bytes = 0_usize;
+        let mut has_more = false;
+
+        while let Some((key, value)) = matching.next() {
+            if items.len() == limit {
+                has_more = true;
+                break;
+            }
+            let value_fits = encoded_bytes
+                .saturating_add(key.len())
+                .saturating_add(value.len())
+                <= max_response_bytes;
+            let (included_value, oversized) = if include_values && value_fits {
+                (Some(value.clone()), false)
+            } else if include_values {
+                (None, true)
+            } else {
+                (None, false)
+            };
+            encoded_bytes = encoded_bytes
+                .saturating_add(key.len())
+                .saturating_add(included_value.as_ref().map_or(0, Vec::len));
+            items.push(StorageListItem {
+                key: key.clone(),
+                value: included_value,
+                oversized,
+            });
+        }
+
+        let next_cursor = if has_more {
+            items.last().map(|item| URL_SAFE_NO_PAD.encode(&item.key))
+        } else {
+            None
+        };
+        Ok(StorageListPage { items, next_cursor })
     }
 
     pub fn begin(&self, identity: &PluginIdentity) -> Result<StorageTransaction<'_>, StorageError> {
@@ -369,6 +454,10 @@ pub enum StorageError {
     InvalidKey,
     #[error("storage value exceeds {MAX_VALUE_BYTES} bytes")]
     ValueTooLarge,
+    #[error("storage list limit must be between 1 and 50")]
+    InvalidListLimit,
+    #[error("storage list cursor is invalid")]
+    InvalidCursor,
     #[error("plugin storage namespace exceeds {MAX_NAMESPACE_BYTES} bytes")]
     NamespaceTooLarge,
     #[error("storage data is corrupt")]
