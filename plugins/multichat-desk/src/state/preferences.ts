@@ -5,6 +5,7 @@ import {
 } from "../providers/schema.js";
 
 const PREFERENCES_KEY = "multichat.preferences.v1";
+const QUICK_PROVIDER_KEY = "multichat.quick.provider.v1";
 const knownProviders = new Set<string>(PROVIDER_IDS);
 
 export interface PreferencesV1 {
@@ -76,4 +77,23 @@ export async function savePreferences(
   storage: PreferencesStorage,
 ): Promise<void> {
   await storage.setItem(PREFERENCES_KEY, repairPreferences(value));
+}
+
+export function repairQuickProvider(value: unknown): ProviderId {
+  return typeof value === "string" && knownProviders.has(value)
+    ? value as ProviderId
+    : DEFAULT_PREFERENCES.providerIds[0]!;
+}
+
+export async function loadQuickProvider(
+  storage: PreferencesStorage,
+): Promise<ProviderId> {
+  return repairQuickProvider(await storage.getItem<unknown>(QUICK_PROVIDER_KEY));
+}
+
+export async function saveQuickProvider(
+  value: ProviderId,
+  storage: PreferencesStorage,
+): Promise<void> {
+  await storage.setItem(QUICK_PROVIDER_KEY, repairQuickProvider(value));
 }

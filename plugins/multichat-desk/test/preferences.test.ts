@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PREFERENCES,
   loadPreferences,
+  loadQuickProvider,
   repairPreferences,
+  repairQuickProvider,
   savePreferences,
+  saveQuickProvider,
   type PreferencesStorage,
 } from "../src/state/preferences.js";
 
@@ -81,5 +84,17 @@ describe("MultiChat preferences", () => {
       slotCount: 1,
       providerIds: ["kimi"],
     });
+  });
+
+  it("repairs and persists the compact command provider", async () => {
+    const storage = new MemoryStorage();
+    expect(repairQuickProvider(undefined)).toBe("chatgpt");
+    expect(repairQuickProvider("unknown")).toBe("chatgpt");
+    expect(repairQuickProvider("claude")).toBe("claude");
+
+    storage.value = "not-installed";
+    await expect(loadQuickProvider(storage)).resolves.toBe("chatgpt");
+    await saveQuickProvider("kimi", storage);
+    expect(storage.value).toBe("kimi");
   });
 });
