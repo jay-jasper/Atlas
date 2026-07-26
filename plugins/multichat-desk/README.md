@@ -32,12 +32,71 @@ Diagnostics contain provider/version identifiers, operation, step count,
 duration, and a stable error code. They never contain prompts, answers, page
 HTML, credentials, cookies, or website storage.
 
+## Atlas AI summaries
+
+Summary is available after at least one provider answer has been collected.
+Opening Summary keeps every answer local and does not start an AI request.
+Review the selected sources, role, context rounds, reasoning toggle, and
+optional requirement, then choose **Generate** explicitly.
+
+Summary uses the AI engine already configured globally in Atlas. The plugin
+cannot read or supply an API key, endpoint, executable path, model command, or
+global chat-session ID. If Atlas AI is not configured, collected answers remain
+available and Generate stays disabled with a setup message.
+
+The four pinned upstream roles are:
+
+| Role | Purpose |
+|---|---|
+| 综合最佳 | Reconcile, cross-check, and synthesize the strongest answer |
+| 裁判找茬 | Identify factual, logical, freshness, and quality defects |
+| 辩论裁决 | Trace a debate and issue a scored verdict |
+| 成稿汇总 | Turn task fragments into one coherent deliverable |
+
+While a summary streams, content and reasoning remain separate and **Stop**
+preserves the partial result as cancelled. Completed versions support
+**Regenerate**, **Follow up**, and previous/next version selection. Failed or
+cancelled versions remain labelled honestly and expose **Retry** without
+discarding earlier versions.
+
+Context rounds control how many earlier user/assistant pairs may accompany a
+follow-up: `0` sends no earlier rounds, `20` is the maximum, and `5` is the
+default. The current user message is always preserved. When input exceeds the
+Atlas request boundary, source answers receive a fair UTF-8 byte allocation and
+the affected provider names are shown in the truncation warning.
+
+## Local history and export
+
+Conversation turns and summary versions are saved in MultiChat Desk's encrypted,
+plugin-isolated storage. History provides separate Conversations and Summaries
+tabs, newest-first pages of 25 records, full-content Unicode search after a
+250 ms debounce, single deletion, and exact-count bulk deletion. Deleting a
+source conversation does not delete its summary because the summary retains a
+frozen source snapshot.
+
+Conversation and summary details can be exported only after the native macOS
+save panel approves a Markdown destination. Summary reasoning is excluded unless
+the export checkbox is enabled. Export omits credentials, cookies, profile IDs,
+local paths, diagnostics, failed raw errors, query data, and unselected summary
+versions.
+
+Relevant bounds are:
+
+- AI start request: 192 KiB; one returned stream batch: 64 KiB;
+- combined content plus reasoning: 2 MiB per job;
+- visible Markdown: UTF-8-safe 48 KiB pages, while full text stays in history;
+- history: 1,000 combined records and a 28 MiB soft limit;
+- storage list response: at most 128 KiB;
+- Markdown export: ordered 64 KiB chunks and 16 MiB total.
+
 ## Verification status
 
 Automated tests validate the catalog, transaction model, renderer, package,
-and four sanitized DOM states for every provider. These fixtures are synthetic
-and do not prove that a live provider page or account works. Live results are
-tracked separately and remain `NOT RUN` until tested; see `SMOKE_MATRIX.md`.
+summary controller, local history, search, retention, export transaction, and
+four sanitized DOM states for every provider. These fixtures and fake AI/save
+adapters are synthetic and do not prove that a live provider page, account, CLI
+engine, or BYOK engine works. Live results are tracked separately and remain
+`NOT RUN` until tested; see `SMOKE_MATRIX.md`.
 
 ## Development
 

@@ -8,6 +8,11 @@
 - Selector version: `17`
 - Migrated summary prompt source:
   `src/renderer/src/store/summary-prompts-defaults/*.md`
+- Pinned prompt assets:
+  - `综合最佳.md` → `comprehensive-best`
+  - `裁判找茬.md` → `fact-checker`
+  - `辩论裁决.md` → `debate-verdict`
+  - `成稿汇总.md` → `final-draft`
 
 Atlas uses a one-time, Atlas-native rewrite rather than embedding or tracking
 the upstream desktop runtime. The exact ordered `textarea`, `sendButton`, and
@@ -31,19 +36,28 @@ runtime APIs, `monio-napi`, upstream raw script generation, and custom page CSS.
 Provider interaction uses only Atlas-owned bounded WebView automation plans
 checked against declared capability grants.
 
-The four summary prompt Markdown bodies were imported from the same pinned
-commit into `src/summaries/prompts/roles.json`. The transformation removes only
-the YAML front matter, its closing separator, and the single separating blank
-line; the remaining body, including its trailing newlines, is preserved byte for
-byte and verified by SHA-256 tests.
+The four named summary prompt Markdown bodies were imported from pinned commit
+`6229f0e409dc7ef9b862ec2418fed4f56c11ee31` into
+`src/summaries/prompts/roles.json`. The transformation removes only the YAML
+front matter, its closing separator, and the single separating blank line; the
+remaining body, including its trailing newlines, is preserved byte for byte.
+`test/roles.test.ts` verifies these SHA-256 values:
+
+| Asset | SHA-256 of migrated prompt body |
+|---|---|
+| `综合最佳.md` | `b48e34cd2c67278f1fbbf9ef987ae3b189cf06321bda413166410e5a86d3169d` |
+| `裁判找茬.md` | `7375581635c1da658890687988f80fa7a6bf790182abe5fb1618666be69ed812` |
+| `辩论裁决.md` | `6bfbe79c30cde5d3b4378069628c0a279d70cbb67ced491067554f17796858d1` |
+| `成稿汇总.md` | `5fc65366fccb9ea30f5eb9b719c9ba17280c782a2b882a01fe321bd2af374c7a` |
 
 ## Deferred to approved later phases
 
-Phase 3 covers Atlas AI summaries, versions and follow-ups, explicit context
-carry-forward, plugin-local session history/export, command surfaces, and
-diagnostic workflow enhancements. Phase 4 covers the remaining advanced
-upstream workflows and migration/release cleanup, including research, image,
-upload, and download behavior where Atlas can expose them safely.
+Phase 3 now includes Atlas AI summaries, versions and follow-ups, explicit
+context carry-forward, encrypted plugin-local conversation/summary history,
+full-content search, deletion, retention, and native-panel Markdown export.
+Phase 4 covers the remaining approved advanced workflows and migration/release
+cleanup, including research, image, upload, and download behavior where Atlas
+can expose them safely.
 
 Automated fixtures are not live-provider evidence. See `SMOKE_MATRIX.md` for
 the separate manual status of each service.
