@@ -267,10 +267,11 @@ impl CapabilityBroker {
         let Some(policy) = self.policies.get(identity) else {
             return BrokerDecision::denied("unknown-identity", "plugin identity is not registered");
         };
-        let target = match request_target(capability, request.resource.as_deref()) {
-            Ok(target) => target,
-            Err(error) => return BrokerDecision::denied(error.code, error.reason),
-        };
+        let target =
+            match request_target(capability, &request.operation, request.resource.as_deref()) {
+                Ok(target) => target,
+                Err(error) => return BrokerDecision::denied(error.code, error.reason),
+            };
 
         if !policy
             .manifest
@@ -362,6 +363,7 @@ fn parse_declared_target(
 
 fn request_target(
     capability: CapabilityId,
+    operation: &str,
     resource: Option<&str>,
 ) -> Result<CapabilityTarget, BrokerError> {
     match capability {
@@ -385,6 +387,9 @@ fn request_target(
             }
         }
         CapabilityId::McpTools => required_target(resource, "tool").map(CapabilityTarget::Tool),
+        CapabilityId::FilesUserSelected if operation == "pick" && resource.is_none() => {
+            Ok(CapabilityTarget::Any)
+        }
         CapabilityId::FilesUserSelected => {
             required_target(resource, "bookmark").map(CapabilityTarget::Bookmark)
         }

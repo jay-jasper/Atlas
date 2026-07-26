@@ -21,10 +21,18 @@ fn manifest(capabilities: &[&str]) -> PluginManifestV2 {
 }
 
 fn request(capability: &str, resource: Option<&str>) -> CapabilityRequest {
+    request_with_operation(capability, "execute", resource)
+}
+
+fn request_with_operation(
+    capability: &str,
+    operation: &str,
+    resource: Option<&str>,
+) -> CapabilityRequest {
     CapabilityRequest {
         request_id: None,
         capability: capability.into(),
-        operation: "execute".into(),
+        operation: operation.into(),
         resource: resource.map(str::to_owned),
         payload: Vec::new(),
     }
@@ -296,6 +304,46 @@ fn redirects_and_user_selected_files_are_reauthorized_per_target() {
         .authorize(
             &identity,
             &request("files.user-selected", Some("/Users/lee/secrets"))
+        )
+        .is_allowed());
+}
+
+#[test]
+fn user_selected_file_pick_is_targetless_but_reads_require_handles() {
+    let manifest = manifest(&["files.user-selected"]);
+    let identity = PluginIdentity::from_manifest(&manifest);
+    let broker = CapabilityBroker::for_manifest(
+        &manifest,
+        vec![CapabilityGrant::new(
+            CapabilityId::FilesUserSelected,
+            CapabilityTarget::Any,
+        )],
+    )
+    .unwrap();
+
+    assert!(broker
+        .authorize(
+            &identity,
+            &request_with_operation("files.user-selected", "pick", None)
+        )
+        .is_allowed());
+    assert_eq!(
+        broker
+            .authorize(
+                &identity,
+                &request_with_operation("files.user-selected", "read", None)
+            )
+            .code(),
+        Some("missing-target")
+    );
+    assert!(broker
+        .authorize(
+            &identity,
+            &request_with_operation(
+                "files.user-selected",
+                "read",
+                Some("550e8400-e29b-41d4-a716-446655440000")
+            )
         )
         .is_allowed());
 }

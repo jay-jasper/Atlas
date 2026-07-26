@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Security
+import UniformTypeIdentifiers
 import UserNotifications
 
 struct PluginHostRequestPayload: Decodable, Sendable {
@@ -263,31 +264,175 @@ struct KeychainPluginBookmarkStore: PluginBookmarkStoring {
 @MainActor
 final class PluginFileAdapter: PlatformCapabilityAdapter {
     let capabilities: Set<String> = ["files.user-selected", "storage.files"]
+    static let maximumFileBytes = 16 * 1_024 * 1_024
+    private static let allowedContentTypes: Set<String> = [
+        "image/*",
+        "application/pdf",
+        "text/plain",
+        "text/markdown",
+        "application/json",
+        "text/yaml",
+        "application/yaml",
+        "application/toml",
+        "application/xml",
+        "text/xml",
+        "text/csv",
+        "application/sql",
+        "text/javascript",
+        "text/typescript",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ]
     private let bookmarkStore: any PluginBookmarkStoring
+    private let pickFile: ([UTType]) -> URL?
 
-    init(bookmarkStore: any PluginBookmarkStoring = KeychainPluginBookmarkStore()) {
+    init(
+        bookmarkStore: any PluginBookmarkStoring = KeychainPluginBookmarkStore(),
+        pickFile: (([UTType]) -> URL?)? = nil
+    ) {
         self.bookmarkStore = bookmarkStore
+        self.pickFile = pickFile ?? { allowedTypes in
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowsMultipleSelection = false
+            panel.resolvesAliases = true
+            panel.allowedContentTypes = allowedTypes
+            return panel.runModal() == .OK ? panel.url : nil
+        }
     }
 
     func issue(pluginID: String, url: URL) throws -> String {
         try bookmarkStore.issue(pluginID: pluginID, url: url)
     }
 
-    func read(pluginID: String, handle: String) throws -> Data {
+    func read(
+        pluginID: String,
+        handle: String,
+        maxBytes: Int = 16 * 1_024 * 1_024
+    ) throws -> Data {
+        guard (1...Self.maximumFileBytes).contains(maxBytes) else {
+            throw PluginPlatformAdapterError.invalidPayload
+        }
         let url = try bookmarkStore.resolve(pluginID: pluginID, handle: handle)
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        return try Data(contentsOf: url, options: [.mappedIfSafe])
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size <= maxBytes else {
+            throw PluginPlatformAdapterError.fileTooLarge
+        }
+        let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+        guard data.count <= maxBytes else {
+            throw PluginPlatformAdapterError.fileTooLarge
+        }
+        return data
     }
 
     func perform(
         context: PluginCapabilityContext,
         request: PluginHostRequestPayload
     ) async throws -> Any {
+        if request.operation == "pick" {
+            let selection = try Self.decodePickRequest(Data(request.payload))
+            guard let url = pickFile(selection.allowedTypes) else { return NSNull() }
+            let metadata = try Self.metadata(for: url, request: selection)
+            let handle = try issue(pluginID: context.pluginID, url: url)
+            return [
+                "handle": handle,
+                "name": metadata.name,
+                "contentType": metadata.contentType,
+                "size": metadata.size,
+            ]
+        }
         guard request.operation == "read", let handle = request.resource else {
             throw PluginPlatformAdapterError.unsupportedOperation
         }
         return try read(pluginID: context.pluginID, handle: handle).base64EncodedString()
+    }
+
+    private struct PickPayload: Decodable {
+        let allowedContentTypes: [String]
+        let maxBytes: Int
+    }
+
+    private struct PickRequest {
+        let allowedContentTypes: Set<String>
+        let allowedTypes: [UTType]
+        let maxBytes: Int
+    }
+
+    private struct FileMetadata {
+        let name: String
+        let contentType: String
+        let size: Int
+    }
+
+    private static func decodePickRequest(_ data: Data) throws -> PickRequest {
+        guard let payload = try? JSONDecoder().decode(PickPayload.self, from: data),
+              (1...16).contains(payload.allowedContentTypes.count),
+              Set(payload.allowedContentTypes).count == payload.allowedContentTypes.count,
+              payload.allowedContentTypes.allSatisfy(allowedContentTypes.contains),
+              (1...maximumFileBytes).contains(payload.maxBytes)
+        else {
+            throw PluginPlatformAdapterError.invalidPayload
+        }
+        let panelTypes = payload.allowedContentTypes.compactMap { contentType -> UTType? in
+            contentType == "image/*" ? .image : UTType(mimeType: contentType)
+        }
+        guard !panelTypes.isEmpty else {
+            throw PluginPlatformAdapterError.invalidPayload
+        }
+        return PickRequest(
+            allowedContentTypes: Set(payload.allowedContentTypes),
+            allowedTypes: panelTypes,
+            maxBytes: payload.maxBytes
+        )
+    }
+
+    private static func metadata(for url: URL, request: PickRequest) throws -> FileMetadata {
+        let values = try url.resourceValues(
+            forKeys: [.isRegularFileKey, .fileSizeKey, .contentTypeKey]
+        )
+        guard values.isRegularFile == true,
+              let size = values.fileSize,
+              size >= 0,
+              size <= request.maxBytes,
+              size <= maximumFileBytes
+        else {
+            throw PluginPlatformAdapterError.fileTooLarge
+        }
+        let name = url.lastPathComponent
+        guard !name.isEmpty,
+              name != ".",
+              name != "..",
+              !name.contains("/"),
+              !name.contains("\\"),
+              name.lengthOfBytes(using: .utf8) <= 255
+        else {
+            throw PluginPlatformAdapterError.invalidFile
+        }
+        let type = values.contentType
+            ?? (url.pathExtension.isEmpty ? nil : UTType(filenameExtension: url.pathExtension))
+        guard let type,
+              let contentType = type.preferredMIMEType,
+              allowed(contentType: contentType, type: type, request: request)
+        else {
+            throw PluginPlatformAdapterError.unsupportedFileType
+        }
+        return FileMetadata(name: name, contentType: contentType, size: size)
+    }
+
+    private static func allowed(
+        contentType: String,
+        type: UTType,
+        request: PickRequest
+    ) -> Bool {
+        let globallyAllowed = allowedContentTypes.contains(contentType)
+            || (type.conforms(to: .image) && allowedContentTypes.contains("image/*"))
+        guard globallyAllowed else { return false }
+        return request.allowedContentTypes.contains(contentType)
+            || (type.conforms(to: .image)
+                && request.allowedContentTypes.contains("image/*"))
     }
 }
 
@@ -378,6 +523,7 @@ final class PluginApplicationAdapter: PlatformCapabilityAdapter {
 enum PluginPlatformAdapterError: LocalizedError {
     case invalidBookmark, staleBookmark, keyGeneration, invalidPayload
     case unsupportedOperation, permissionDenied, invalidURL
+    case invalidFile, fileTooLarge, unsupportedFileType
 
     var errorDescription: String? {
         switch self {
@@ -388,6 +534,9 @@ enum PluginPlatformAdapterError: LocalizedError {
         case .unsupportedOperation: "The plugin operation is not supported."
         case .permissionDenied: "The requested system permission was denied."
         case .invalidURL: "The plugin supplied an invalid or disallowed URL."
+        case .invalidFile: "The selected file is invalid."
+        case .fileTooLarge: "The selected file exceeds the allowed size."
+        case .unsupportedFileType: "The selected file type is not allowed."
         }
     }
 }

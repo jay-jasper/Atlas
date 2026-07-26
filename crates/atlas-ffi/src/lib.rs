@@ -2369,6 +2369,13 @@ mod tests {
                 match_policy: atlas_plugin_protocol::SelectorMatch::FirstVisible,
                 format: None,
                 stable_ms: None,
+                texts: Vec::new(),
+                exclude_texts: Vec::new(),
+                exact_text: false,
+                optional: false,
+                delay_ms: None,
+                file_handle: None,
+                suggested_name: None,
             }],
         };
         let request = |plan: &atlas_plugin_protocol::WebViewAutomationRequest| {
