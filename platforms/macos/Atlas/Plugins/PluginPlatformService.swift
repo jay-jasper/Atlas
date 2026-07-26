@@ -478,6 +478,7 @@ final class PluginPlatformService: ObservableObject {
             PluginPreferencesAdapter(),
             PluginStorageAdapter(),
             PluginAIAdapter(),
+            PluginFileSaveAdapter(),
             PluginFileAdapter(),
             PluginClipboardAdapter(),
             PluginNotificationAdapter(),
