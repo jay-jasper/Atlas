@@ -33,6 +33,14 @@ describe("summary UI", () => {
     expect(fixture.controller.calls.some(({ method }) => method === "generate")).toBe(false);
   });
 
+  it("uses a debate verdict role only as the initial selection", () => {
+    const fixture = renderSummary({ initialRoleId: "debate-verdict" });
+
+    expect(fixture.node("summary-role").value).toBe("debate-verdict");
+    fixture.dispatchDropdown("summary-role", "comprehensive-best");
+    expect(fixture.node("summary-role").value).toBe("comprehensive-best");
+  });
+
   it("dispatches explicit generate stop regenerate followup and version actions", () => {
     const fixture = renderSummary({ state: completedSummaryState() });
 
@@ -129,7 +137,10 @@ describe("summary UI", () => {
 });
 
 function renderSummary(
-  options: { state?: SummaryControllerState } = {},
+  options: {
+    state?: SummaryControllerState;
+    initialRoleId?: "debate-verdict";
+  } = {},
 ) {
   const controller = new FakeSummaryController(options.state ?? idleSummaryState());
   const source: SummaryViewSource = {
@@ -144,7 +155,13 @@ function renderSummary(
     }],
   };
   const root = createAtlasRoot(new NoopSink());
-  const view = <SummaryView controller={controller} source={source} />;
+  const view = (
+    <SummaryView
+      controller={controller}
+      source={source}
+      initialRoleId={options.initialRoleId}
+    />
+  );
   root.render(view);
   return {
     controller,
@@ -162,6 +179,11 @@ function renderSummary(
     }),
     dispatchToggle: (id: string, value: boolean) => root.dispatch({
       kind: "toggle-changed",
+      id,
+      value,
+    }),
+    dispatchDropdown: (id: string, value: string) => root.dispatch({
+      kind: "dropdown-changed",
       id,
       value,
     }),

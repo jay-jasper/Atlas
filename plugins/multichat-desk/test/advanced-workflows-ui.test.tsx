@@ -9,6 +9,7 @@ import {
 } from "@atlas/react-renderer";
 import {
   CoreWorkspace,
+  debateVerdictSource,
   type WorkspaceEngine,
 } from "../src/workspace.js";
 import {
@@ -24,6 +25,14 @@ import {
   type TaskAssignmentViewController,
 } from "../src/ui/TaskAssignmentView.js";
 import type { TaskAssignmentState } from "../src/workflows/task-assignment.js";
+import {
+  DebateView,
+  type DebateViewController,
+} from "../src/ui/DebateView.js";
+import {
+  initialDebateState,
+  type DebateState,
+} from "../src/workflows/debate.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -121,6 +130,36 @@ class FakeTaskController implements TaskAssignmentViewController {
   async cancel() { this.calls.push("cancel"); }
   async dispose() { this.calls.push("dispose"); }
   replace(state: TaskAssignmentState) {
+    this.state = state;
+    for (const listener of this.listeners) listener(state);
+  }
+}
+
+class FakeDebateController implements DebateViewController {
+  state: DebateState = initialDebateState();
+  readonly calls: string[] = [];
+  private readonly listeners = new Set<(state: DebateState) => void>();
+  private targets: readonly PaneTarget[] = [];
+
+  snapshot() { return this.state; }
+  targetSnapshot() { return this.targets; }
+  subscribe(listener: (state: DebateState) => void) {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => this.listeners.delete(listener);
+  }
+  async restore() { this.calls.push("restore"); return false; }
+  async start(topic: string, rounds: number, targets: readonly PaneTarget[]) {
+    this.calls.push(`start:${topic}:${rounds}`);
+    this.targets = targets;
+  }
+  async pause() { this.calls.push("pause"); }
+  async resume() { this.calls.push("resume"); }
+  async retry() { this.calls.push("retry"); }
+  async stop() { this.calls.push("stop"); }
+  async reset() { this.calls.push("reset"); }
+  async dispose() { this.calls.push("dispose"); }
+  replace(state: DebateState) {
     this.state = state;
     for (const listener of this.listeners) listener(state);
   }
@@ -343,5 +382,126 @@ describe("advanced workflow controls", () => {
     root.render(view);
     expect(hasNode(root, "confirm-task-send")).toBe(true);
     expect(hasNode(root, "back-task-workspace")).toBe(false);
+  });
+
+  it("renders two-sided debate controls, transcript, recovery, and verdict", () => {
+    const controller = new FakeDebateController();
+    const onVerdict = vi.fn();
+    const root = createAtlasRoot(new Sink());
+    const view = (
+      <DebateView
+        controller={controller}
+        initialProviderIds={["chatgpt", "gemini"]}
+        onBack={() => controller.calls.push("back")}
+        onGenerateVerdict={onVerdict}
+      />
+    );
+    root.render(view);
+
+    expect(allNodes(root.snapshot()).filter(({ kind }) => kind === "web-view"))
+      .toHaveLength(2);
+    expect(node(root, "debate-rounds").options).toHaveLength(10);
+    expect(
+      (node(root, "debate-affirmative-provider").options as Array<{ value: string }>)
+        .some(({ value }) => value === "gemini"),
+    ).toBe(false);
+    expect(hasNode(root, "start-debate-run")).toBe(true);
+    expect(hasNode(root, "generate-debate-verdict")).toBe(false);
+
+    act(() => controller.replace({
+      ...controller.state,
+      phase: "running",
+      topic: "topic",
+      runToken: 1,
+    }));
+    root.render(view);
+    expect(hasNode(root, "pause-debate")).toBe(true);
+    expect(hasNode(root, "stop-debate")).toBe(true);
+
+    act(() => controller.replace({
+      ...controller.state,
+      phase: "paused",
+      errorCode: "collection-timeout",
+      runToken: 2,
+    }));
+    root.render(view);
+    expect(node(root, "debate-error").value).toBe("collection-timeout");
+    expect(hasNode(root, "resume-debate")).toBe(true);
+    expect(hasNode(root, "retry-debate")).toBe(true);
+
+    const finished: DebateState = {
+      ...controller.state,
+      phase: "finished",
+      turnPhase: "collected",
+      currentRound: 1,
+      currentSide: 0,
+      turns: [
+        {
+          round: 0,
+          side: 0,
+          providerId: "chatgpt",
+          speech: "affirmative speech",
+          collectedAt: 1,
+        },
+        {
+          round: 0,
+          side: 1,
+          providerId: "gemini",
+          speech: "negative speech",
+          collectedAt: 2,
+        },
+      ],
+    };
+    act(() => controller.replace(finished));
+    root.render(view);
+    expect(node(root, "debate-speech-0-0").value).toContain("Affirmative");
+    expect(node(root, "debate-speech-0-1").value).toContain("Negative");
+    expect(hasNode(root, "reset-debate")).toBe(true);
+    expect(hasNode(root, "generate-debate-verdict")).toBe(true);
+    root.dispatch({
+      kind: "action-invoked",
+      id: "generate-debate-verdict",
+      action: "generate-debate-verdict",
+    });
+    expect(onVerdict).toHaveBeenCalledWith(
+      finished,
+      expect.arrayContaining([
+        expect.objectContaining({ providerId: "chatgpt" }),
+        expect.objectContaining({ providerId: "gemini" }),
+      ]),
+    );
+
+    const source = debateVerdictSource(
+      finished,
+      [
+        {
+          paneId: "slot-0-chatgpt",
+          providerId: "chatgpt",
+          selectorVersion: 17,
+        },
+        {
+          paneId: "slot-1-gemini",
+          providerId: "gemini",
+          selectorVersion: 11,
+        },
+      ],
+      "conversation-1",
+      "debate-1",
+    );
+    expect(source).toEqual(expect.objectContaining({
+      sourceConversationId: "conversation-1",
+      sourceTurnId: "debate-1",
+      question: "topic",
+    }));
+    expect(source?.sources).toEqual([
+      expect.objectContaining({
+        providerId: "chatgpt",
+        content: "【第 1 轮·正方】\naffirmative speech",
+      }),
+      expect.objectContaining({
+        providerId: "gemini",
+        content: "【第 1 轮·反方】\nnegative speech",
+      }),
+    ]);
   });
 });

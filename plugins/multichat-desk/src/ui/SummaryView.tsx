@@ -39,17 +39,19 @@ export interface SummaryViewController {
 export function SummaryView({
   controller,
   source,
+  initialRoleId = "comprehensive-best",
   onBack,
 }: {
   readonly controller: SummaryViewController;
   readonly source: SummaryViewSource;
+  readonly initialRoleId?: SummaryRoleId;
   readonly onBack?: () => void;
 }) {
   const [state, setState] = useState(() => controller.snapshot());
   const [selectedProviderIds, setSelectedProviderIds] = useState<Set<ProviderId>>(
     () => new Set(source.sources.map(({ providerId }) => providerId)),
   );
-  const [roleId, setRoleId] = useState<SummaryRoleId>("comprehensive-best");
+  const [roleId, setRoleId] = useState<SummaryRoleId>(initialRoleId);
   const [contextRounds, setContextRounds] = useState(5);
   const [reasoningVisible, setReasoningVisible] = useState(false);
   const [requirement, setRequirement] = useState("");

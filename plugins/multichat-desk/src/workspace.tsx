@@ -48,6 +48,7 @@ import {
 } from "./summaries/controller.js";
 import {
   createNavigation,
+  type AppRoute,
   type NavigationStore,
 } from "./state/navigation.js";
 import {
@@ -67,6 +68,13 @@ import {
 } from "./workflows/task-assignment.js";
 import type { BroadcastPreparationOptions } from "./workflows/modes.js";
 import { TaskAssignmentView } from "./ui/TaskAssignmentView.js";
+import {
+  DebateController,
+  type DebateExecutionPort,
+  type DebateState,
+} from "./workflows/debate.js";
+import { DebateView } from "./ui/DebateView.js";
+import type { SummaryRoleId } from "./summaries/roles.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -281,6 +289,7 @@ export interface WorkspaceDependencies {
   readonly createTaskController?: (
     transaction: WorkspaceEngine,
   ) => TaskAssignmentController;
+  readonly createDebateController?: () => DebateController;
 }
 
 export default function Workspace({
@@ -317,6 +326,7 @@ export default function Workspace({
   }
   const summaryController = summaryControllerRef.current;
   const taskControllerRef = useRef<TaskAssignmentController | undefined>(undefined);
+  const debateControllerRef = useRef<DebateController | undefined>(undefined);
   const uploadControllerRef = useRef<UploadController | undefined>(undefined);
   if (!uploadControllerRef.current) {
     uploadControllerRef.current = dependencies.createUploadController?.()
@@ -329,6 +339,10 @@ export default function Workspace({
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
   const [route, setRoute] = useState(() => navigation.snapshot());
   const [summarySource, setSummarySource] = useState<SummaryViewSource>();
+  const [summaryInitialRoleId, setSummaryInitialRoleId] = useState<SummaryRoleId>();
+  const [summaryReturnRoute, setSummaryReturnRoute] = useState<AppRoute>({
+    kind: "workspace",
+  });
 
   useEffect(() => {
     let active = true;
@@ -340,6 +354,7 @@ export default function Workspace({
       engine.dispose?.();
       uploadController.dispose();
       void taskControllerRef.current?.dispose();
+      void debateControllerRef.current?.dispose();
       void summaryController.dispose();
     };
   }, [engine, storage, summaryController, uploadController]);
@@ -375,6 +390,26 @@ export default function Workspace({
     return taskControllerRef.current;
   }
 
+  function ensureDebateController(): DebateController {
+    if (debateControllerRef.current) return debateControllerRef.current;
+    if (dependencies.createDebateController) {
+      debateControllerRef.current = dependencies.createDebateController();
+      return debateControllerRef.current;
+    }
+    const port: DebateExecutionPort = {
+      run: (plan) => webview.run(plan),
+      delay: abortableDelay,
+    };
+    debateControllerRef.current = new DebateController({
+      port,
+      storage: LocalStorage,
+      history: repository,
+      now: Date.now,
+      createId: () => crypto.randomUUID(),
+    });
+    return debateControllerRef.current;
+  }
+
   if (route.kind === "task-assignment") {
     const controller = ensureTaskController();
     if (!controller) {
@@ -407,13 +442,46 @@ export default function Workspace({
     );
   }
 
+  if (route.kind === "debate") {
+    const controller = ensureDebateController();
+    return (
+      <DebateView
+        controller={controller}
+        initialProviderIds={preferences.providerIds}
+        onBack={() => {
+          void controller.dispose().finally(() => {
+            if (debateControllerRef.current === controller) {
+              debateControllerRef.current = undefined;
+            }
+            navigation.navigate({ kind: "workspace" });
+          });
+        }}
+        onGenerateVerdict={(state, targets) => {
+          const source = debateVerdictSource(
+            state,
+            targets,
+            repository.currentConversationId ?? "conversation-pending",
+            controller.historyId() ?? "debate-pending",
+          );
+          if (!source) return;
+          setSummarySource(source);
+          setSummaryInitialRoleId("debate-verdict");
+          setSummaryReturnRoute({ kind: "debate" });
+          navigation.navigate({ kind: "summary" });
+        }}
+      />
+    );
+  }
+
   if (route.kind === "summary") {
     if (summarySource) {
       return (
         <SummaryView
+          key={`${summarySource.sourceTurnId}:${summaryInitialRoleId ?? "default"}`}
           controller={summaryController}
           source={summarySource}
-          onBack={() => navigation.navigate({ kind: "workspace" })}
+          initialRoleId={summaryInitialRoleId}
+          onBack={() => navigation.navigate(summaryReturnRoute)}
         />
       );
     }
@@ -448,6 +516,10 @@ export default function Workspace({
           navigation.navigate({ kind: "task-assignment" });
         }
       }}
+      onDebate={() => {
+        ensureDebateController();
+        navigation.navigate({ kind: "debate" });
+      }}
       onDownloadImage={async (target) => {
         await webview.run(downloadImagePlan(
           target,
@@ -460,6 +532,8 @@ export default function Workspace({
           repository.currentConversationId ?? "conversation-pending",
         );
         if (source) setSummarySource(source);
+        setSummaryInitialRoleId(undefined);
+        setSummaryReturnRoute({ kind: "workspace" });
         navigation.navigate({ kind: "summary" });
       }}
       onOpenHistory={() => navigation.navigate({
@@ -490,6 +564,55 @@ function summaryViewSource(
     sourceTurnId: state.token,
     title: [...state.preparedPrompt.trim()].slice(0, 80).join(""),
     question: state.preparedPrompt,
+    sources,
+  };
+}
+
+export function debateVerdictSource(
+  state: DebateState,
+  targets: readonly PaneTarget[],
+  conversationId: string,
+  turnId: string,
+): SummaryViewSource | undefined {
+  if (
+    state.phase !== "finished"
+    || !state.topic.trim()
+    || targets.length !== 2
+    || targets[0]?.providerId === targets[1]?.providerId
+  ) {
+    return undefined;
+  }
+  const completedRounds = new Set(state.turns
+    .filter(({ side }) => side === 0)
+    .map(({ round }) => round)
+    .filter((round) => state.turns.some((speech) =>
+      speech.round === round && speech.side === 1
+    )));
+  if (completedRounds.size === 0) return undefined;
+
+  const sources = targets.map((target, side) => {
+    const content = state.turns
+      .filter((speech) =>
+        speech.side === side && completedRounds.has(speech.round)
+      )
+      .sort((left, right) => left.round - right.round)
+      .map((speech) =>
+        `【第 ${speech.round + 1} 轮·${side === 0 ? "正方" : "反方"}】\n${speech.speech}`
+      )
+      .join("\n\n");
+    return {
+      providerId: target.providerId,
+      providerName: providerById(target.providerId).name,
+      content,
+    };
+  });
+  if (sources.some(({ content }) => !content.trim())) return undefined;
+
+  return {
+    sourceConversationId: conversationId,
+    sourceTurnId: turnId,
+    title: [...`Debate Verdict: ${state.topic.trim()}`].slice(0, 80).join(""),
+    question: state.topic.trim(),
     sources,
   };
 }

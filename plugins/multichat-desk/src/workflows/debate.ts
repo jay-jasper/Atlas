@@ -424,6 +424,14 @@ export class DebateController {
     return this.state;
   }
 
+  targetSnapshot(): readonly PaneTarget[] {
+    return this.targets?.map((target) => ({ ...target })) ?? [];
+  }
+
+  historyId(): string | undefined {
+    return this.sessionId;
+  }
+
   subscribe(listener: (state: DebateState) => void): () => void {
     this.listeners.add(listener);
     listener(this.state);
