@@ -22,19 +22,38 @@ evidence. Those manual checks remain `NOT RUN` unless explicitly recorded.
 | 14 | provider switching carries unsent text or preserves it for retry; | `quick.test.tsx` | Live provider switch: `NOT RUN` | PASS (automated) |
 | 15 | `Command-Shift-Space` creates, focuses, hides, and reuses the quick session without duplicates; | `PluginPlatformServiceTests`, `GlobalHotkeyServiceTests` | Installed global shortcut: `NOT RUN` | PASS (automated) |
 | 16 | no new raw JavaScript, path, cookie, storage, Electron, CDP, or plugin API credential boundary is introduced; | Typed protocol/API tests and final source audit | Security review: `NOT RUN` | PASS (automated) |
-| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | Targeted plugin tests, focused macOS tests, Debug build, and unsigned package build pass | Signed-package smoke: `NOT RUN` | PENDING final gate |
-| 18 | all Phase 1–3 gates still pass; | Final complete regression gate pending | Live provider/CLI/BYOK: `NOT RUN` | PENDING final gate |
+| 17 | Phase 4 unit, integration, contract, packaging, and macOS build gates pass; | 132 plugin tests, complete Rust workspace tests, complete macOS tests, Debug build, CLI inspect, two byte-identical package builds, and CLI package verification pass | Signed/notarized-package smoke: `NOT RUN` | PASS (automated) |
+| 18 | all Phase 1–3 gates still pass; | Complete Rust, API, renderer, plugin, macOS, inspect, build, and package verification gates pass | Live provider/CLI/BYOK: `NOT RUN` | PASS (automated) |
 | 19 | attribution, migration notes, README, smoke matrix, and acceptance evidence describe the completed migration; | Documentation/provenance checks | Documentation review: `NOT RUN` | PASS (automated) |
-| 20 | the final working tree contains only intentional changes on `codex/multichat-desk`. | Final Git audit pending | Not applicable | PENDING final gate |
+| 20 | the final working tree contains only intentional changes on `codex/multichat-desk`. | Final branch diff, status, whitespace, and prohibited-boundary audits pass | Not applicable | PASS (automated) |
 
 ## Package evidence
 
 - Pinned upstream commit:
   `6229f0e409dc7ef9b862ec2418fed4f56c11ee31`
 - Upstream license: Apache-2.0
-- Phase 3 AI Web Hub reference SHA-256:
-  `54e2b1563152b196195e72260b54b02783cfe7b203f903fd5e1ec86f7729ab67`
-- Final MultiChat signed package SHA-256: `PENDING final gate`
+- Final MultiChat package SHA-256 (two byte-identical builds):
+  `6f2543a778925b182b680d5f313a4dc63ac9e9cc481bb4ce89598af55f0c9f17`
+- Final MultiChat verified package root:
+  `6ab42028d6bb0bccb8925ed6f8ae3158ced197b02d748b3487220f3fe78c81c3`
+- Final AI Web Hub package SHA-256 (two byte-identical builds):
+  `d867c4a08062a8840241b97cb1899403e501fdd5af291cf8572c1afadcfe994f`
+- Final AI Web Hub verified package root:
+  `ba373b9e5f9f6c84931ee2911db3c350d86c9f8657df721419d1aabae8bced9d`
 
-The final gate will replace pending package evidence with the measured hash and
-will update criteria 17, 18, and 20 only after every required command has run.
+## Phase 3 package reproducibility note
+
+The Phase 3 AI Web Hub archive recorded
+`54e2b1563152b196195e72260b54b02783cfe7b203f903fd5e1ec86f7729ab67`.
+Two pre-fix rebuilds instead produced
+`1d57ad25...` and `c5f023f8...`; the only content difference was an esbuild
+source-label comment containing the process-specific temporary bootstrap path.
+The package builder now normalizes that generated source label and has a
+regression test for process-specific paths. Two post-fix AI Web Hub builds are
+byte-identical at the SHA-256 above, so the legacy archive hash is retained as
+historical evidence rather than presented as a reproducible invariant.
+
+The package catalog contains both `workspace` and `quick`. Catalog serialization
+is deterministic and sorted; the host explicitly prefers `workspace` as the
+default command, with regression coverage, while `Command-Shift-Space` targets
+the reusable `quick` session.
