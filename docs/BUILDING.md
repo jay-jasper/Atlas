@@ -1,6 +1,6 @@
 # Building Atlas
 
-The Rust UDL is the public API source of truth. After changing the UDL or Rust FFI implementation, run `./scripts/generate_uniffi_swift.sh`. Commit the generated Swift, C header, module maps, and both universal static libraries: `libatlas_ffi.a` for Direct and `libatlas_ffi_store.a` for Store. The static libraries are Git LFS objects; CI regenerates them before every macOS build so releases do not depend on a stale artifact.
+The Rust UDL is the public API source of truth. After changing the UDL or Rust FFI implementation, run `./scripts/generate_uniffi_swift.sh`. Commit the generated Swift, C header, and module maps, but never commit `libatlas_ffi.a` or `libatlas_ffi_store.a`. Those universal static libraries are ignored build artifacts generated locally and by CI through `scripts/build_uniffi_static.sh`.
 
 Use the `Atlas Store` scheme for Mac App Store builds and `Atlas Direct` for Developer ID builds. Run `ruby platforms/macos/tools/configure_distributions.rb` if build configurations need to be recreated.
 
