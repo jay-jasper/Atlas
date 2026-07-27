@@ -1,5 +1,5 @@
-import React from "react";
-import { Action, Form, HStack, Text, VStack, WebView } from "@atlas/api";
+import React, { useState } from "react";
+import { Action, Form, Spacer, Stack, Text, WebView } from "@atlas/api";
 import { PROVIDERS } from "../providers/catalog.js";
 import type { ProviderDefinition, ProviderId } from "../providers/schema.js";
 import type { PaneState } from "../state/model.js";
@@ -35,6 +35,7 @@ export function Pane({
   canDownloadImage = false,
   onDownloadImage,
 }: PaneProps) {
+  const [reloadToken, setReloadToken] = useState(0);
   const paneId = `slot-${slotIndex}-${provider.id}`;
   const options = (locked
     ? [provider]
@@ -44,8 +45,27 @@ export function Pane({
     )).map(({ id, name }) => ({ value: id, title: name }));
 
   return (
-    <VStack id={`slot-${slotIndex}`}>
-      <HStack id={`slot-${slotIndex}-controls`}>
+    <Stack
+      id={`slot-${slotIndex}`}
+      spacing={0}
+      style={{
+        fill_width: true,
+        fill_height: true,
+        min_width: 220,
+        background: "surface",
+        corner_radius: 18,
+        border_color: "secondary",
+        border_width: 1,
+        shadow: "medium",
+      }}
+    >
+      <Stack
+        id={`slot-${slotIndex}-controls`}
+        axis="horizontal"
+        alignment="center"
+        spacing={8}
+        style={{ padding: 12, fill_width: true }}
+      >
         <Form.Dropdown
           id={`provider-slot-${slotIndex}`}
           title={`Provider ${slotIndex + 1}`}
@@ -55,9 +75,21 @@ export function Pane({
             ? undefined
             : (value) => onProviderChange(value as ProviderId)}
         />
-        <Text
-          id={`${paneId}-status`}
-          value={state?.phase ?? "idle"}
+        <Spacer id={`${paneId}-header-space`} />
+        {state?.phase && state.phase !== "idle" && (
+          <Stack style={{ foreground: "secondary", font_size: 11 }}>
+            <Text
+              id={`${paneId}-status`}
+              value={state.phase}
+            />
+          </Stack>
+        )}
+        <Action
+          id={`reload-${paneId}`}
+          title="刷新"
+          icon="arrow.clockwise"
+          iconOnly
+          onAction={() => setReloadToken((value) => value + 1)}
         />
         {state?.phase === "send-failed" && (
           <Action
@@ -83,7 +115,7 @@ export function Pane({
             onAction={() => onDownloadImage(paneId)}
           />
         )}
-      </HStack>
+      </Stack>
       <UploadStatus
         paneId={paneId}
         state={uploadState}
@@ -95,7 +127,9 @@ export function Pane({
         allowedHosts={provider.allowedHosts}
         profile={provider.profile}
         persistent
+        showControls={false}
+        reloadToken={reloadToken}
       />
-    </VStack>
+    </Stack>
   );
 }

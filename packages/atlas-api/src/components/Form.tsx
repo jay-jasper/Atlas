@@ -9,8 +9,17 @@ type DropdownProps = Omit<FieldProps<string>, "value" | "defaultValue"> & {
   value: string;
   options: readonly DropdownOption[];
 };
-const TextField = (props: FieldProps<string> & { placeholder?: string }) => <atlas-text-field {...props} placeholder={props.placeholder ?? ""} />;
-const TextArea = TextField;
+const TextField = (props: FieldProps<string> & { placeholder?: string }) => (
+  <atlas-text-field {...props} value={props.value ?? props.defaultValue ?? ""} placeholder={props.placeholder ?? ""} />
+);
+const TextArea = (props: FieldProps<string> & { placeholder?: string }) => (
+  <atlas-text-field
+    {...props}
+    value={props.value ?? props.defaultValue ?? ""}
+    placeholder={props.placeholder ?? ""}
+    multiline
+  />
+);
 const Checkbox = (props: FieldProps<boolean> & { label?: string }) => <atlas-toggle {...props} label={props.label ?? props.title ?? ""} value={props.value ?? props.defaultValue ?? false} />;
 const Dropdown = ({ options, ...props }: DropdownProps) => (
   <atlas-dropdown {...props} options={options.map((option) => ({ ...option }))} />

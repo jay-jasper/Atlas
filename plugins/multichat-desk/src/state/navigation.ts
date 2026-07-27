@@ -5,6 +5,7 @@ export type AppRoute =
   | { kind: "task-assignment" }
   | { kind: "debate" }
   | { kind: "summary"; summaryId?: string }
+  | { kind: "settings" }
   | { kind: "history"; tab: HistoryKind; recordId?: string };
 
 export interface NavigationStore {

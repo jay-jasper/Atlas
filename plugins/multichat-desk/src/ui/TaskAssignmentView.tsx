@@ -3,8 +3,8 @@ import {
   Action,
   Form,
   HStack,
+  Stack,
   Text,
-  VStack,
 } from "@atlas/api";
 import { providerById } from "../providers/catalog.js";
 import type { PreferencesV1 } from "../state/preferences.js";
@@ -72,7 +72,11 @@ export function TaskAssignmentView({
   const canLeave = editable || state.phase === "completed";
 
   return (
-    <VStack id="task-assignment-route">
+    <Stack
+      id="task-assignment-route"
+      spacing={12}
+      style={{ fill_width: true, fill_height: true }}
+    >
       <HStack id="task-assignment-header">
         {canLeave && (
           <Action
@@ -94,7 +98,18 @@ export function TaskAssignmentView({
         value={state.goal}
         onChange={editable ? (goal) => controller.setGoal(goal) : undefined}
       />
-      <VStack id="task-editors">
+      <Stack
+        id="task-editors"
+        spacing={8}
+        style={{
+          padding: 12,
+          fill_width: true,
+          background: "surface",
+          corner_radius: 14,
+          border_color: "secondary",
+          border_width: 1,
+        }}
+      >
         {targets.map((target, index) => (
           <Form.TextArea
             key={target.paneId}
@@ -107,7 +122,7 @@ export function TaskAssignmentView({
               : undefined}
           />
         ))}
-      </VStack>
+      </Stack>
       <HStack id="task-actions">
         {editable && (
           <Action
@@ -166,6 +181,6 @@ export function TaskAssignmentView({
           />
         );
       })} />
-    </VStack>
+    </Stack>
   );
 }

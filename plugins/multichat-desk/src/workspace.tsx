@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Action,
-  Form,
-  HStack,
   LocalStorage,
   Text,
   VStack,
@@ -37,7 +35,6 @@ import { downloadImagePlan } from "./automation/plans.js";
 import { Composer } from "./ui/Composer.js";
 import { Pane } from "./ui/Pane.js";
 import { PaneGrid } from "./ui/PaneGrid.js";
-import { StatusBar } from "./ui/StatusBar.js";
 import {
   HistoryRepository,
   type WorkspaceHistoryState,
@@ -75,6 +72,11 @@ import {
 } from "./workflows/debate.js";
 import { DebateView } from "./ui/DebateView.js";
 import type { SummaryRoleId } from "./summaries/roles.js";
+import {
+  WorkspaceShell,
+  type WorkspaceMode,
+} from "./ui/WorkspaceShell.js";
+import { SettingsView } from "./ui/SettingsView.js";
 
 export interface WorkspaceEngine {
   snapshot(): WorkspaceState;
@@ -102,16 +104,12 @@ interface CoreWorkspaceProps {
   readonly onPreferencesChange: (preferences: PreferencesV1) => void;
   readonly onOpenSummary?: (snapshot: WorkspaceState) => void;
   readonly onOpenHistory?: () => void;
+  readonly onOpenSettings?: () => void;
   readonly uploadController?: UploadController;
   readonly onTaskAssignment?: () => void;
   readonly onDebate?: () => void;
   readonly onDownloadImage?: (target: PaneTarget) => Promise<void>;
 }
-
-const LAYOUT_OPTIONS = [1, 2, 3, 4].map((count) => ({
-  value: String(count),
-  title: `${count} Pane${count === 1 ? "" : "s"}`,
-}));
 
 const IDLE_UPLOAD_STATE: UploadState = { phase: "idle", panes: {} };
 
@@ -129,6 +127,7 @@ export function CoreWorkspace({
   onPreferencesChange,
   onOpenSummary,
   onOpenHistory,
+  onOpenSettings,
   uploadController,
   onTaskAssignment,
   onDebate,
@@ -154,9 +153,8 @@ export function CoreWorkspace({
     selectorVersion: providerById(providerId).selectorVersion,
   }));
 
-  function changeLayout(value: string): void {
+  function changeLayout(slotCount: number): void {
     if (locked) return;
-    const slotCount = Number(value);
     if (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 4) return;
     uploadController?.cancel();
     onPreferencesChange(repairPreferences({
@@ -179,19 +177,19 @@ export function CoreWorkspace({
   }
 
   return (
-    <VStack id="multichat-workspace">
-      <HStack id="workspace-toolbar">
-        <Form.Dropdown
-          id="layout-count"
-          title="Layout"
-          value={String(preferences.slotCount)}
-          options={locked
-            ? [LAYOUT_OPTIONS[preferences.slotCount - 1]]
-            : LAYOUT_OPTIONS}
-          onChange={locked ? undefined : changeLayout}
-        />
-        <StatusBar state={state} />
-      </HStack>
+    <WorkspaceShell
+      activeMode="workspace"
+      slotCount={preferences.slotCount}
+      layoutLocked={locked}
+      status={state.phase}
+      onModeChange={(next) => {
+        if (next === "task-assignment") onTaskAssignment?.();
+        if (next === "debate") onDebate?.();
+      }}
+      onLayoutChange={changeLayout}
+      onOpenSettings={onOpenSettings}
+      onOpenHistory={onOpenHistory}
+    >
       <PaneGrid panes={providerIds.map((providerId, slotIndex) => {
         const provider = providerById(providerId);
         const paneId = `slot-${slotIndex}-${providerId}`;
@@ -229,8 +227,6 @@ export function CoreWorkspace({
         onAttach={uploadController
           ? () => run(() => uploadController.pickAndUpload(targets))
           : undefined}
-        onTaskAssignment={onTaskAssignment}
-        onDebate={onDebate}
         onPromptChange={(draft) => engine.setDraft(draft)}
         onPrepare={() => run(() => engine.prepare(state.draft, targets, {
           label: state.draft,
@@ -242,9 +238,8 @@ export function CoreWorkspace({
           ({ phase }) => phase === "collected",
         )}
         onOpenSummary={onOpenSummary ? () => onOpenSummary(state) : undefined}
-        onOpenHistory={onOpenHistory}
       />
-    </VStack>
+    </WorkspaceShell>
   );
 }
 
@@ -275,7 +270,7 @@ function createDefaultEngine(): WorkspaceEngine {
     run: (plan) => webview.run(plan),
     delay: abortableDelay,
   };
-  return new BroadcastTransaction(port, { pluginVersion: "0.3.0" });
+  return new BroadcastTransaction(port, { pluginVersion: "0.5.0" });
 }
 
 export interface WorkspaceDependencies {
@@ -410,6 +405,21 @@ export default function Workspace({
     return debateControllerRef.current;
   }
 
+  function navigateMode(mode: WorkspaceMode): void {
+    if (mode === "workspace") {
+      navigation.navigate({ kind: "workspace" });
+      return;
+    }
+    if (mode === "task-assignment") {
+      if (ensureTaskController()) {
+        navigation.navigate({ kind: "task-assignment" });
+      }
+      return;
+    }
+    ensureDebateController();
+    navigation.navigate({ kind: "debate" });
+  }
+
   if (route.kind === "task-assignment") {
     const controller = ensureTaskController();
     if (!controller) {
@@ -425,51 +435,89 @@ export default function Workspace({
         </VStack>
       );
     }
+    const leaveTask = (next: WorkspaceMode = "workspace") => {
+      void controller.dispose().finally(() => {
+        if (taskControllerRef.current === controller) {
+          taskControllerRef.current = undefined;
+        }
+        navigateMode(next);
+      });
+    };
     return (
-      <TaskAssignmentView
-        controller={controller}
-        engine={engine}
-        preferences={preferences}
-        onBack={() => {
+      <WorkspaceShell
+        activeMode="task-assignment"
+        slotCount={preferences.slotCount}
+        onModeChange={(next) => leaveTask(next)}
+        onOpenSettings={() => {
           void controller.dispose().finally(() => {
-            if (taskControllerRef.current === controller) {
-              taskControllerRef.current = undefined;
-            }
-            navigation.navigate({ kind: "workspace" });
+            taskControllerRef.current = undefined;
+            navigation.navigate({ kind: "settings" });
           });
         }}
-      />
+        onOpenHistory={() => {
+          void controller.dispose().finally(() => {
+            taskControllerRef.current = undefined;
+            navigation.navigate({ kind: "history", tab: "conversation" });
+          });
+        }}
+      >
+        <TaskAssignmentView
+          controller={controller}
+          engine={engine}
+          preferences={preferences}
+          onBack={() => leaveTask()}
+        />
+      </WorkspaceShell>
     );
   }
 
   if (route.kind === "debate") {
     const controller = ensureDebateController();
+    const leaveDebate = (next: WorkspaceMode = "workspace") => {
+      void controller.dispose().finally(() => {
+        if (debateControllerRef.current === controller) {
+          debateControllerRef.current = undefined;
+        }
+        navigateMode(next);
+      });
+    };
     return (
-      <DebateView
-        controller={controller}
-        initialProviderIds={preferences.providerIds}
-        onBack={() => {
+      <WorkspaceShell
+        activeMode="debate"
+        slotCount={2}
+        onModeChange={(next) => leaveDebate(next)}
+        onOpenSettings={() => {
           void controller.dispose().finally(() => {
-            if (debateControllerRef.current === controller) {
-              debateControllerRef.current = undefined;
-            }
-            navigation.navigate({ kind: "workspace" });
+            debateControllerRef.current = undefined;
+            navigation.navigate({ kind: "settings" });
           });
         }}
-        onGenerateVerdict={(state, targets) => {
-          const source = debateVerdictSource(
-            state,
-            targets,
-            repository.currentConversationId ?? "conversation-pending",
-            controller.historyId() ?? "debate-pending",
-          );
-          if (!source) return;
-          setSummarySource(source);
-          setSummaryInitialRoleId("debate-verdict");
-          setSummaryReturnRoute({ kind: "debate" });
-          navigation.navigate({ kind: "summary" });
+        onOpenHistory={() => {
+          void controller.dispose().finally(() => {
+            debateControllerRef.current = undefined;
+            navigation.navigate({ kind: "history", tab: "conversation" });
+          });
         }}
-      />
+      >
+        <DebateView
+          controller={controller}
+          initialProviderIds={preferences.providerIds}
+          onBack={() => leaveDebate()}
+          onGenerateVerdict={(state, targets) => {
+            const source = debateVerdictSource(
+              state,
+              targets,
+              repository.currentConversationId ?? "conversation-pending",
+              controller.historyId() ?? "debate-pending",
+            );
+            if (!source) return;
+            setSummarySource(source);
+            setSummaryInitialRoleId("debate-verdict");
+            setSummaryReturnRoute({ kind: "debate" });
+            navigation.navigate({ kind: "summary" });
+          }}
+        />
+      </WorkspaceShell>
     );
   }
 
@@ -498,11 +546,38 @@ export default function Workspace({
   }
   if (route.kind === "history") {
     return (
-      <HistoryView
-        repository={repository}
-        initialTab={route.tab}
-        onBack={() => navigation.navigate({ kind: "workspace" })}
-      />
+      <WorkspaceShell
+        activeMode="workspace"
+        slotCount={preferences.slotCount}
+        onModeChange={navigateMode}
+        onOpenSettings={() => navigation.navigate({ kind: "settings" })}
+        onOpenHistory={() => {}}
+      >
+        <HistoryView
+          repository={repository}
+          initialTab={route.tab}
+          onBack={() => navigation.navigate({ kind: "workspace" })}
+        />
+      </WorkspaceShell>
+    );
+  }
+  if (route.kind === "settings") {
+    return (
+      <WorkspaceShell
+        activeMode="workspace"
+        slotCount={preferences.slotCount}
+        onModeChange={navigateMode}
+        onOpenSettings={() => {}}
+        onOpenHistory={() => navigation.navigate({
+          kind: "history",
+          tab: "conversation",
+        })}
+      >
+        <SettingsView
+          preferences={preferences}
+          onChange={updatePreferences}
+        />
+      </WorkspaceShell>
     );
   }
   return (
@@ -540,6 +615,7 @@ export default function Workspace({
         kind: "history",
         tab: "conversation",
       })}
+      onOpenSettings={() => navigation.navigate({ kind: "settings" })}
     />
   );
 }

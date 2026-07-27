@@ -1,4 +1,4 @@
-use crate::{NodeId, UiError, UiLimits, UiNode, UiPatch};
+use crate::{NodeId, UiError, UiLimits, UiNode, UiPatch, UiStyle};
 use std::collections::HashSet;
 use url::{Host, Url};
 
@@ -6,6 +6,7 @@ const MAX_WEBVIEW_HOSTS: usize = 64;
 const MAX_DROPDOWN_OPTIONS: usize = 100;
 const MAX_DROPDOWN_VALUE_BYTES: usize = 256;
 const MAX_DROPDOWN_TITLE_BYTES: usize = 512;
+const MAX_LAYOUT_VALUE: f64 = 10_000.0;
 
 pub fn validate_tree(root: &UiNode, limits: &UiLimits) -> Result<(), UiError> {
     let encoded =
@@ -65,6 +66,10 @@ fn validate_node(
     }
 
     match node {
+        UiNode::Stack { spacing, style, .. } => {
+            validate_layout_value(*spacing)?;
+            validate_style(style, limits)?;
+        }
         UiNode::Section { title, .. } | UiNode::Navigation { title, .. } => {
             validate_string(title, limits)?
         }
@@ -113,7 +118,12 @@ fn validate_node(
             validate_string(label, limits)?;
             validate_id(action, limits)?;
         }
-        UiNode::TextField { placeholder, .. } => validate_string(placeholder, limits)?,
+        UiNode::TextField {
+            placeholder, value, ..
+        } => {
+            validate_string(placeholder, limits)?;
+            validate_string(value, limits)?;
+        }
         UiNode::Dropdown { value, options, .. } => validate_dropdown(value, options)?,
         UiNode::Toggle { label, .. } => validate_string(label, limits)?,
         UiNode::Slider {
@@ -242,9 +252,46 @@ fn set_value(target: &mut UiNode, id: &NodeId, value: serde_json::Value) -> Resu
                 .map(str::to_owned)
                 .ok_or_else(|| UiError::InvalidPatchTarget(id.clone()))?;
         }
+        UiNode::TextField { value: current, .. } => {
+            *current = value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| UiError::InvalidPatchTarget(id.clone()))?;
+        }
         _ => return Err(UiError::InvalidPatchTarget(id.clone())),
     }
     Ok(())
+}
+
+fn validate_style(style: &UiStyle, limits: &UiLimits) -> Result<(), UiError> {
+    for value in [
+        style.padding,
+        style.width,
+        style.height,
+        style.min_width,
+        style.min_height,
+        style.max_width,
+        style.max_height,
+        style.corner_radius,
+        style.border_width,
+        style.font_size,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        validate_layout_value(value)?;
+    }
+    validate_optional_string(style.font_weight.as_deref(), limits)?;
+    validate_optional_string(style.shadow.as_deref(), limits)?;
+    Ok(())
+}
+
+fn validate_layout_value(value: f64) -> Result<(), UiError> {
+    if value.is_finite() && (0.0..=MAX_LAYOUT_VALUE).contains(&value) {
+        Ok(())
+    } else {
+        Err(UiError::InvalidLayoutValue(value))
+    }
 }
 
 fn validate_dropdown(value: &str, options: &[crate::DropdownOption]) -> Result<(), UiError> {

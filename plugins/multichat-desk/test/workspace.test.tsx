@@ -125,12 +125,8 @@ describe("Core MultiChat workspace", () => {
       "multichat-gemini",
       "multichat-grok",
     ]);
-    expect(node(root, "layout-count").options).toEqual([
-      { value: "1", title: "1 Pane" },
-      { value: "2", title: "2 Panes" },
-      { value: "3", title: "3 Panes" },
-      { value: "4", title: "4 Panes" },
-    ]);
+    expect([1, 2, 3, 4].map((count) => node(root, `layout-${count}`).selected))
+      .toEqual([false, false, true, false]);
     const firstOptions = node(root, "provider-slot-0").options as Array<{ value: string }>;
     expect(firstOptions.some(({ value }) => value === "chatgpt")).toBe(true);
     expect(firstOptions.some(({ value }) => value === "gemini")).toBe(false);
@@ -245,9 +241,12 @@ describe("Core MultiChat workspace", () => {
         id: "broadcast-prompt",
         value: "changed",
       })).toThrow("No handler");
-      expect(node(root, "layout-count").options).toEqual([
-        { value: "3", title: "3 Panes" },
-      ]);
+      expect(node(root, "layout-3").selected).toBe(true);
+      expect(() => root.dispatch({
+        kind: "action-invoked",
+        id: "layout-1",
+        action: "layout-1",
+      })).toThrow("No handler");
       expect(node(root, "provider-slot-0").options).toEqual([
         { value: "chatgpt", title: "ChatGPT" },
       ]);

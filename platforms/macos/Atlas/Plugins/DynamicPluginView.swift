@@ -19,9 +19,65 @@ struct DynamicPluginDropdownOption: Decodable, Equatable {
     }
 }
 
+struct DynamicPluginStyle: Decodable, Equatable {
+    var padding: CGFloat?
+    var width: CGFloat?
+    var height: CGFloat?
+    var minWidth: CGFloat?
+    var minHeight: CGFloat?
+    var maxWidth: CGFloat?
+    var maxHeight: CGFloat?
+    var fillWidth: Bool
+    var fillHeight: Bool
+    var background: String?
+    var foreground: String?
+    var cornerRadius: CGFloat?
+    var borderColor: String?
+    var borderWidth: CGFloat?
+    var fontSize: CGFloat?
+    var fontWeight: String?
+    var shadow: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case padding, width, height, background, foreground, shadow
+        case minWidth = "min_width"
+        case minHeight = "min_height"
+        case maxWidth = "max_width"
+        case maxHeight = "max_height"
+        case fillWidth = "fill_width"
+        case fillHeight = "fill_height"
+        case cornerRadius = "corner_radius"
+        case borderColor = "border_color"
+        case borderWidth = "border_width"
+        case fontSize = "font_size"
+        case fontWeight = "font_weight"
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        padding = try values.decodeIfPresent(CGFloat.self, forKey: .padding)
+        width = try values.decodeIfPresent(CGFloat.self, forKey: .width)
+        height = try values.decodeIfPresent(CGFloat.self, forKey: .height)
+        minWidth = try values.decodeIfPresent(CGFloat.self, forKey: .minWidth)
+        minHeight = try values.decodeIfPresent(CGFloat.self, forKey: .minHeight)
+        maxWidth = try values.decodeIfPresent(CGFloat.self, forKey: .maxWidth)
+        maxHeight = try values.decodeIfPresent(CGFloat.self, forKey: .maxHeight)
+        fillWidth = try values.decodeIfPresent(Bool.self, forKey: .fillWidth) ?? false
+        fillHeight = try values.decodeIfPresent(Bool.self, forKey: .fillHeight) ?? false
+        background = try values.decodeIfPresent(String.self, forKey: .background)
+        foreground = try values.decodeIfPresent(String.self, forKey: .foreground)
+        cornerRadius = try values.decodeIfPresent(CGFloat.self, forKey: .cornerRadius)
+        borderColor = try values.decodeIfPresent(String.self, forKey: .borderColor)
+        borderWidth = try values.decodeIfPresent(CGFloat.self, forKey: .borderWidth)
+        fontSize = try values.decodeIfPresent(CGFloat.self, forKey: .fontSize)
+        fontWeight = try values.decodeIfPresent(String.self, forKey: .fontWeight)
+        shadow = try values.decodeIfPresent(String.self, forKey: .shadow)
+    }
+}
+
 struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     enum Kind: String, Decodable {
-        case vstack, hstack, section, list
+        case vstack, hstack, stack, section, list
         case listItem = "list-item"
         case detail, form
         case actionPanel = "action-panel"
@@ -40,11 +96,15 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     var allowedHosts: [String]
     var profile: String?
     var persistent: Bool
+    var showControls: Bool
+    var reloadToken: UInt64
     var language: String?
     var label: String?
     var action: String?
     var icon: String?
     var selected: Bool?
+    var iconOnly: Bool
+    var disabled: Bool
     var placeholder: String?
     var options: [DynamicPluginDropdownOption]
     var minimum: Double?
@@ -52,14 +112,24 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     var markdown: String?
     var metadata: [[String]]
     var children: [DynamicPluginNode]
+    var axis: String?
+    var alignment: String?
+    var spacing: CGFloat?
+    var style: DynamicPluginStyle?
+    var multiline: Bool
 
     private enum CodingKeys: String, CodingKey {
         case kind, id, title, subtitle, value, url, language, label, action, icon, selected, placeholder, options
+        case iconOnly = "icon_only"
+        case disabled
         case allowedHosts = "allowed_hosts"
         case profile, persistent
+        case showControls = "show_controls"
+        case reloadToken = "reload_token"
         case minimum = "min"
         case maximum = "max"
         case markdown, metadata, children
+        case axis, alignment, spacing, style, multiline
     }
 
     init(from decoder: Decoder) throws {
@@ -73,11 +143,15 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         allowedHosts = try values.decodeIfPresent([String].self, forKey: .allowedHosts) ?? []
         profile = try values.decodeIfPresent(String.self, forKey: .profile)
         persistent = try values.decodeIfPresent(Bool.self, forKey: .persistent) ?? false
+        showControls = try values.decodeIfPresent(Bool.self, forKey: .showControls) ?? true
+        reloadToken = try values.decodeIfPresent(UInt64.self, forKey: .reloadToken) ?? 0
         language = try values.decodeIfPresent(String.self, forKey: .language)
         label = try values.decodeIfPresent(String.self, forKey: .label)
         action = try values.decodeIfPresent(String.self, forKey: .action)
         icon = try values.decodeIfPresent(String.self, forKey: .icon)
         selected = try values.decodeIfPresent(Bool.self, forKey: .selected)
+        iconOnly = try values.decodeIfPresent(Bool.self, forKey: .iconOnly) ?? false
+        disabled = try values.decodeIfPresent(Bool.self, forKey: .disabled) ?? false
         placeholder = try values.decodeIfPresent(String.self, forKey: .placeholder)
         options = try values.decodeIfPresent([DynamicPluginDropdownOption].self, forKey: .options) ?? []
         minimum = try values.decodeIfPresent(Double.self, forKey: .minimum)
@@ -85,6 +159,11 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         markdown = try values.decodeIfPresent(String.self, forKey: .markdown)
         metadata = try values.decodeIfPresent([[String]].self, forKey: .metadata) ?? []
         children = try values.decodeIfPresent([DynamicPluginNode].self, forKey: .children) ?? []
+        axis = try values.decodeIfPresent(String.self, forKey: .axis)
+        alignment = try values.decodeIfPresent(String.self, forKey: .alignment)
+        spacing = try values.decodeIfPresent(CGFloat.self, forKey: .spacing)
+        style = try values.decodeIfPresent(DynamicPluginStyle.self, forKey: .style)
+        multiline = try values.decodeIfPresent(Bool.self, forKey: .multiline) ?? false
     }
 
     mutating func mutate(id target: String, _ body: (inout DynamicPluginNode) throws -> Void) rethrows -> Bool {
@@ -238,11 +317,29 @@ struct DynamicPluginView: View {
     let send: (DynamicPluginUIEvent) -> Void
 
     var body: some View {
+        content
+            .modifier(DynamicPluginStyleModifier(style: node.style))
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch node.kind {
         case .vstack, .form:
             VStack(alignment: .leading, spacing: 8) { childViews }
         case .hstack, .actionPanel:
             HStack(spacing: 8) { childViews }
+        case .stack:
+            if node.axis == "horizontal" {
+                HStack(
+                    alignment: verticalAlignment(node.alignment),
+                    spacing: node.spacing ?? 8
+                ) { childViews }
+            } else {
+                VStack(
+                    alignment: horizontalAlignment(node.alignment),
+                    spacing: node.spacing ?? 8
+                ) { childViews }
+            }
         case .section:
             GroupBox(node.title ?? "") { VStack(alignment: .leading) { childViews } }
         case .list:
@@ -265,32 +362,34 @@ struct DynamicPluginView: View {
                 }
             }
         case .action:
-            if let selected = node.selected {
-                Button {
-                    send(.action(id: node.id, action: node.action ?? node.id))
-                } label: {
-                    HStack(spacing: 6) {
-                        if let icon = node.icon {
-                            Image(systemName: icon)
-                        }
-                        Text(node.title ?? "Action")
-                            .font(.system(size: 13, weight: selected ? .semibold : .medium))
+            Button {
+                send(.action(id: node.id, action: node.action ?? node.id))
+            } label: {
+                HStack(spacing: 6) {
+                    if let icon = node.icon {
+                        Image(systemName: icon)
                     }
-                    .padding(.horizontal, 13)
-                    .frame(height: 32)
-                    .foregroundStyle(selected ? Color.white : Color.primary)
-                    .background(
-                        selected ? Color.accentColor : Color.primary.opacity(0.07),
-                        in: Capsule()
-                    )
+                    if !node.iconOnly {
+                        Text(node.title ?? "Action")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            } else {
-                Button(node.title ?? "Action") {
-                    send(.action(id: node.id, action: node.action ?? node.id))
-                }
+                .font(.system(size: 13, weight: node.selected == true ? .semibold : .medium))
+                .padding(.horizontal, node.iconOnly ? 8 : 13)
+                .frame(minWidth: 32, minHeight: 32)
+                .foregroundStyle(node.selected == true ? Color.white : Color.primary)
+                .background(
+                    node.selected == true
+                        ? Color.accentColor
+                        : node.selected == false ? Color.primary.opacity(0.07) : Color.clear,
+                    in: Capsule()
+                )
+                .contentShape(Capsule())
+                .accessibilityLabel(node.title ?? "Action")
             }
+            .buttonStyle(.plain)
+            .disabled(node.disabled)
+            .opacity(node.disabled ? 0.45 : 1)
+            .accessibilityAddTraits(node.selected == true ? .isSelected : [])
         case .navigation:
             DisclosureGroup(node.title ?? "") { VStack(alignment: .leading) { childViews } }
         case .spacer:
@@ -311,6 +410,8 @@ struct DynamicPluginView: View {
                     sessionID: sessionID,
                     profile: node.profile ?? "default",
                     persistent: node.persistent,
+                    showControls: node.showControls,
+                    reloadToken: node.reloadToken,
                     registry: webViewRegistry
                 )
             } else {
@@ -326,10 +427,21 @@ struct DynamicPluginView: View {
                 send(.action(id: node.id, action: node.action ?? node.id))
             }
         case .textField:
-            TextField(node.placeholder ?? "", text: Binding(
-                get: { node.value?.string ?? "" },
-                set: { send(.text(id: node.id, value: $0)) }
-            ))
+            if node.multiline {
+                ZStack(alignment: .topLeading) {
+                    if (node.value?.string ?? "").isEmpty {
+                        Text(node.placeholder ?? "")
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 8)
+                    }
+                    TextEditor(text: textBinding)
+                        .scrollContentBackground(.hidden)
+                }
+                .frame(minHeight: 64)
+            } else {
+                TextField(node.placeholder ?? "", text: textBinding)
+            }
         case .dropdown:
             Picker("", selection: Binding(
                 get: { node.value?.string ?? "" },
@@ -355,6 +467,29 @@ struct DynamicPluginView: View {
         }
     }
 
+    private var textBinding: Binding<String> {
+        Binding(
+            get: { node.value?.string ?? "" },
+            set: { send(.text(id: node.id, value: $0)) }
+        )
+    }
+
+    private func horizontalAlignment(_ value: String?) -> HorizontalAlignment {
+        switch value {
+        case "center": .center
+        case "trailing": .trailing
+        default: .leading
+        }
+    }
+
+    private func verticalAlignment(_ value: String?) -> VerticalAlignment {
+        switch value {
+        case "leading": .top
+        case "trailing": .bottom
+        default: .center
+        }
+    }
+
     @ViewBuilder
     private var childViews: some View {
         ForEach(node.children) { child in
@@ -365,6 +500,140 @@ struct DynamicPluginView: View {
                 webViewRegistry: webViewRegistry,
                 send: send
             )
+        }
+    }
+}
+
+private struct DynamicPluginStyleModifier: ViewModifier {
+    let style: DynamicPluginStyle?
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(DynamicPluginLayoutModifier(style: style))
+            .modifier(DynamicPluginTypographyModifier(style: style))
+            .modifier(DynamicPluginSurfaceModifier(style: style))
+    }
+}
+
+private struct DynamicPluginLayoutModifier: ViewModifier {
+    let style: DynamicPluginStyle?
+
+    func body(content: Content) -> some View {
+        let maxWidth: CGFloat? = style?.fillWidth == true ? .infinity : style?.maxWidth
+        let maxHeight: CGFloat? = style?.fillHeight == true ? .infinity : style?.maxHeight
+        content
+            .padding(style?.padding ?? 0)
+            .frame(width: style?.width, height: style?.height)
+            .frame(
+                minWidth: style?.minWidth,
+                maxWidth: maxWidth,
+                minHeight: style?.minHeight,
+                maxHeight: maxHeight
+            )
+    }
+}
+
+private struct DynamicPluginTypographyModifier: ViewModifier {
+    let style: DynamicPluginStyle?
+
+    func body(content: Content) -> some View {
+        content
+            .dynamicFont(size: style?.fontSize, weight: style?.fontWeight)
+            .dynamicForeground(DynamicPluginPalette.color(style?.foreground))
+    }
+}
+
+private struct DynamicPluginSurfaceModifier: ViewModifier {
+    let style: DynamicPluginStyle?
+
+    func body(content: Content) -> some View {
+        content
+            .dynamicSurface(
+                color: DynamicPluginPalette.color(style?.background),
+                cornerRadius: style?.cornerRadius ?? 0
+            )
+            .dynamicBorder(
+                color: DynamicPluginPalette.color(style?.borderColor),
+                width: style?.borderWidth ?? 0,
+                cornerRadius: style?.cornerRadius ?? 0
+            )
+            .dynamicShadow(style?.shadow)
+    }
+}
+
+private enum DynamicPluginPalette {
+    static func color(_ name: String?) -> Color? {
+        switch name {
+        case "canvas": Color(red: 0.945, green: 0.968, blue: 0.995)
+        case "surface": Color(nsColor: .controlBackgroundColor).opacity(0.92)
+        case "surface-strong": Color(nsColor: .windowBackgroundColor)
+        case "primary": .primary
+        case "secondary": .secondary
+        case "accent": .accentColor
+        case "success": .green
+        case "warning": .orange
+        case "danger": .red
+        case "clear": .clear
+        default: nil
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func dynamicFont(size: CGFloat?, weight: String?) -> some View {
+        if let size {
+            font(.system(size: size, weight: dynamicFontWeight(weight)))
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func dynamicForeground(_ color: Color?) -> some View {
+        if let color {
+            foregroundStyle(color)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func dynamicSurface(color: Color?, cornerRadius: CGFloat) -> some View {
+        if let color {
+            background(color, in: RoundedRectangle(cornerRadius: cornerRadius))
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func dynamicBorder(color: Color?, width: CGFloat, cornerRadius: CGFloat) -> some View {
+        if let color, width > 0 {
+            overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(color, lineWidth: width))
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func dynamicShadow(_ shadow: String?) -> some View {
+        switch shadow {
+        case "small":
+            self.shadow(color: .black.opacity(0.08), radius: 5, y: 2)
+        case "medium":
+            self.shadow(color: .black.opacity(0.12), radius: 12, y: 5)
+        default:
+            self
+        }
+    }
+
+    private func dynamicFontWeight(_ value: String?) -> Font.Weight {
+        switch value {
+        case "medium": .medium
+        case "semibold": .semibold
+        case "bold": .bold
+        default: .regular
         }
     }
 }
@@ -392,29 +661,33 @@ private struct PluginRemoteWebView: View {
     let sessionID: String
     let profile: String
     let persistent: Bool
+    let showControls: Bool
+    let reloadToken: UInt64
     let registry: PluginWebViewRegistry
     @StateObject private var model = PluginWebViewModel()
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Button { model.webView?.goBack() } label: {
-                    Image(systemName: "chevron.left")
+            if showControls {
+                HStack(spacing: 8) {
+                    Button { model.webView?.goBack() } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .disabled(!model.canGoBack)
+                    Button { model.webView?.goForward() } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .disabled(!model.canGoForward)
+                    Button { model.webView?.reload() } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    Spacer()
                 }
-                .disabled(!model.canGoBack)
-                Button { model.webView?.goForward() } label: {
-                    Image(systemName: "chevron.right")
-                }
-                .disabled(!model.canGoForward)
-                Button { model.webView?.reload() } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                Spacer()
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(Color.primary.opacity(0.035))
             }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(Color.primary.opacity(0.035))
 
             RestrictedPluginWebView(
                 initialURL: initialURL,
@@ -422,6 +695,7 @@ private struct PluginRemoteWebView: View {
                 scope: scope,
                 profile: profile,
                 persistent: persistent,
+                reloadToken: reloadToken,
                 model: model,
                 key: PluginWebViewKey(pluginID: scope, sessionID: sessionID, nodeID: nodeID),
                 registry: registry
@@ -462,12 +736,34 @@ enum PluginWebNavigationPolicy {
     }
 }
 
+enum PluginWebViewUpdatePolicy: Equatable {
+    case none
+    case reload
+    case navigate(URL)
+
+    static func resolve(
+        initialURL: URL,
+        previousInitialURL: URL,
+        reloadToken: UInt64,
+        previousReloadToken: UInt64
+    ) -> Self {
+        if initialURL != previousInitialURL {
+            return .navigate(initialURL)
+        }
+        if reloadToken != previousReloadToken {
+            return .reload
+        }
+        return .none
+    }
+}
+
 private struct RestrictedPluginWebView: NSViewRepresentable {
     let initialURL: URL
     let allowedHosts: [String]
     let scope: String
     let profile: String
     let persistent: Bool
+    let reloadToken: UInt64
     @ObservedObject var model: PluginWebViewModel
     let key: PluginWebViewKey
     let registry: PluginWebViewRegistry
@@ -476,6 +772,8 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
         Coordinator(
             model: model,
             allowedHosts: allowedHosts,
+            initialURL: initialURL,
+            reloadToken: reloadToken,
             key: key,
             registry: registry
         )
@@ -501,8 +799,21 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.allowedHosts = Set(allowedHosts.map(Self.normalizeHost))
         model.webView = webView
-        if webView.url != initialURL {
+        switch PluginWebViewUpdatePolicy.resolve(
+            initialURL: initialURL,
+            previousInitialURL: context.coordinator.initialURL,
+            reloadToken: reloadToken,
+            previousReloadToken: context.coordinator.reloadToken
+        ) {
+        case .reload:
+            context.coordinator.reloadToken = reloadToken
+            webView.reload()
+        case .navigate:
+            context.coordinator.initialURL = initialURL
+            context.coordinator.reloadToken = reloadToken
             webView.load(URLRequest(url: initialURL))
+        case .none:
+            break
         }
     }
 
@@ -529,10 +840,14 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
         let key: PluginWebViewKey
         let registry: PluginWebViewRegistry
         var generation: UInt64?
+        var reloadToken: UInt64
+        var initialURL: URL
 
         init(
             model: PluginWebViewModel,
             allowedHosts: [String],
+            initialURL: URL,
+            reloadToken: UInt64,
             key: PluginWebViewKey,
             registry: PluginWebViewRegistry
         ) {
@@ -540,6 +855,8 @@ private struct RestrictedPluginWebView: NSViewRepresentable {
             self.allowedHosts = Set(allowedHosts.map(RestrictedPluginWebView.normalizeHost))
             self.key = key
             self.registry = registry
+            self.initialURL = initialURL
+            self.reloadToken = reloadToken
         }
 
         func webView(

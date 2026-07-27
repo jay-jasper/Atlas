@@ -182,29 +182,27 @@ describe("advanced workflow controls", () => {
     );
     root.render(view);
 
-    expect(node(root, "workflow-mode").options).toEqual([
-      { value: "normal", title: "Standard" },
-      { value: "deepResearch", title: "Deep Research" },
-      { value: "imageGeneration", title: "Image Generation" },
-    ]);
+    expect(node(root, "new-conversation").selected).toBe(true);
+    expect(node(root, "mode-deep-research").selected).toBe(false);
+    expect(node(root, "mode-image-generation").selected).toBe(false);
     expect(hasNode(root, "attach-file")).toBe(true);
-    expect(hasNode(root, "task-assignment")).toBe(true);
-    expect(hasNode(root, "start-debate")).toBe(true);
+    expect(hasNode(root, "mode-task-assignment")).toBe(true);
+    expect(hasNode(root, "mode-debate")).toBe(true);
 
     root.dispatch({
-      kind: "dropdown-changed",
-      id: "workflow-mode",
-      value: "deepResearch",
+      kind: "action-invoked",
+      id: "mode-deep-research",
+      action: "mode-deep-research",
     });
     root.dispatch({
       kind: "action-invoked",
-      id: "task-assignment",
-      action: "task-assignment",
+      id: "mode-task-assignment",
+      action: "mode-task-assignment",
     });
     root.dispatch({
       kind: "action-invoked",
-      id: "start-debate",
-      action: "start-debate",
+      id: "mode-debate",
+      action: "mode-debate",
     });
     root.dispatch({
       kind: "action-invoked",
@@ -221,9 +219,12 @@ describe("advanced workflow controls", () => {
 
     act(() => engine.replace({ ...engine.state, phase: "preparing" }));
     root.render(view);
-    expect(node(root, "workflow-mode").options).toEqual([
-      { value: "deepResearch", title: "Deep Research" },
-    ]);
+    expect(node(root, "mode-deep-research").selected).toBe(true);
+    expect(() => root.dispatch({
+      kind: "action-invoked",
+      id: "mode-image-generation",
+      action: "mode-image-generation",
+    })).toThrow("No handler");
   });
 
   it("offers image download only for a collected image result with provider support", () => {
@@ -241,9 +242,9 @@ describe("advanced workflow controls", () => {
     root.render(view);
     expect(hasNode(root, "download-image-slot-0-chatgpt")).toBe(false);
     root.dispatch({
-      kind: "dropdown-changed",
-      id: "workflow-mode",
-      value: "imageGeneration",
+      kind: "action-invoked",
+      id: "mode-image-generation",
+      action: "mode-image-generation",
     });
     const target: PaneTarget = {
       paneId: "slot-0-chatgpt",

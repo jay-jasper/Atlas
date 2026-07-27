@@ -3,8 +3,8 @@ import {
   Action,
   Form,
   HStack,
+  Stack,
   Text,
-  VStack,
 } from "@atlas/api";
 import {
   PROVIDERS,
@@ -116,7 +116,11 @@ export function DebateView({
   }
 
   return (
-    <VStack id="debate-route">
+    <Stack
+      id="debate-route"
+      spacing={12}
+      style={{ fill_width: true, fill_height: true }}
+    >
       <HStack id="debate-header">
         {(state.phase === "idle" || state.phase === "finished") && (
           <Action
@@ -256,7 +260,18 @@ export function DebateView({
           />
         );
       })} />
-      <VStack id="debate-transcript">
+      <Stack
+        id="debate-transcript"
+        spacing={8}
+        style={{
+          padding: 12,
+          fill_width: true,
+          background: "surface",
+          corner_radius: 14,
+          border_color: "secondary",
+          border_width: 1,
+        }}
+      >
         {state.turns.map((speech) => (
           <Text
             key={`${speech.round}-${speech.side}`}
@@ -266,7 +281,7 @@ export function DebateView({
             }\n${speech.speech}`}
           />
         ))}
-      </VStack>
-    </VStack>
+      </Stack>
+    </Stack>
   );
 }

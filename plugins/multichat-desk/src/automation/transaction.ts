@@ -93,7 +93,7 @@ export class BroadcastTransaction {
     this.tokenFactory = options.tokenFactory ?? defaultToken;
     this.collectionOptions = options.collectionOptions ?? {};
     this.onDiagnostic = options.onDiagnostic;
-    this.pluginVersion = options.pluginVersion ?? "0.3.0";
+    this.pluginVersion = options.pluginVersion ?? "0.5.0";
   }
 
   snapshot(): WorkspaceState {

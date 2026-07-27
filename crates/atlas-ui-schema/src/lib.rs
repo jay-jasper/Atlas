@@ -45,6 +45,76 @@ pub struct DropdownOption {
     pub disabled: bool,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StackAxis {
+    #[default]
+    Vertical,
+    Horizontal,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StackAlignment {
+    #[default]
+    Leading,
+    Center,
+    Trailing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UiColor {
+    Canvas,
+    Surface,
+    SurfaceStrong,
+    Primary,
+    Secondary,
+    Accent,
+    Success,
+    Warning,
+    Danger,
+    Clear,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UiStyle {
+    #[serde(default)]
+    pub padding: Option<f64>,
+    #[serde(default)]
+    pub width: Option<f64>,
+    #[serde(default)]
+    pub height: Option<f64>,
+    #[serde(default)]
+    pub min_width: Option<f64>,
+    #[serde(default)]
+    pub min_height: Option<f64>,
+    #[serde(default)]
+    pub max_width: Option<f64>,
+    #[serde(default)]
+    pub max_height: Option<f64>,
+    #[serde(default)]
+    pub fill_width: bool,
+    #[serde(default)]
+    pub fill_height: bool,
+    #[serde(default)]
+    pub background: Option<UiColor>,
+    #[serde(default)]
+    pub foreground: Option<UiColor>,
+    #[serde(default)]
+    pub corner_radius: Option<f64>,
+    #[serde(default)]
+    pub border_color: Option<UiColor>,
+    #[serde(default)]
+    pub border_width: Option<f64>,
+    #[serde(default)]
+    pub font_size: Option<f64>,
+    #[serde(default)]
+    pub font_weight: Option<String>,
+    #[serde(default)]
+    pub shadow: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum UiNode {
@@ -56,6 +126,19 @@ pub enum UiNode {
     Hstack {
         #[serde(default)]
         id: NodeId,
+        children: Vec<UiNode>,
+    },
+    Stack {
+        #[serde(default)]
+        id: NodeId,
+        #[serde(default)]
+        axis: StackAxis,
+        #[serde(default)]
+        alignment: StackAlignment,
+        #[serde(default = "default_stack_spacing")]
+        spacing: f64,
+        #[serde(default)]
+        style: UiStyle,
         children: Vec<UiNode>,
     },
     Section {
@@ -104,6 +187,10 @@ pub enum UiNode {
         icon: Option<String>,
         #[serde(default)]
         selected: Option<bool>,
+        #[serde(default)]
+        icon_only: bool,
+        #[serde(default)]
+        disabled: bool,
     },
     Navigation {
         #[serde(default)]
@@ -135,6 +222,10 @@ pub enum UiNode {
         profile: String,
         #[serde(default)]
         persistent: bool,
+        #[serde(default = "default_true")]
+        show_controls: bool,
+        #[serde(default)]
+        reload_token: u64,
     },
     Code {
         #[serde(default)]
@@ -157,6 +248,10 @@ pub enum UiNode {
         #[serde(default)]
         id: NodeId,
         placeholder: String,
+        #[serde(default)]
+        value: String,
+        #[serde(default)]
+        multiline: bool,
     },
     Dropdown {
         #[serde(default)]
@@ -200,6 +295,7 @@ impl UiNode {
         match self {
             Self::Vstack { id, .. }
             | Self::Hstack { id, .. }
+            | Self::Stack { id, .. }
             | Self::Section { id, .. }
             | Self::List { id, .. }
             | Self::ListItem { id, .. }
@@ -226,6 +322,7 @@ impl UiNode {
         match self {
             Self::Vstack { children, .. }
             | Self::Hstack { children, .. }
+            | Self::Stack { children, .. }
             | Self::Section { children, .. }
             | Self::List { children, .. }
             | Self::Form { children, .. }
@@ -239,6 +336,7 @@ impl UiNode {
         match self {
             Self::Vstack { children, .. }
             | Self::Hstack { children, .. }
+            | Self::Stack { children, .. }
             | Self::Section { children, .. }
             | Self::List { children, .. }
             | Self::Form { children, .. }
@@ -300,6 +398,7 @@ impl UiNode {
         match self {
             Self::Vstack { id, .. }
             | Self::Hstack { id, .. }
+            | Self::Stack { id, .. }
             | Self::Section { id, .. }
             | Self::List { id, .. }
             | Self::ListItem { id, .. }
@@ -321,6 +420,14 @@ impl UiNode {
             | Self::Slider { id, .. } => id,
         }
     }
+}
+
+fn default_stack_spacing() -> f64 {
+    8.0
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -537,6 +644,8 @@ pub enum UiError {
     InvalidSliderRange { min: f64, max: f64 },
     #[error("slider value {value} is outside {min}...{max}")]
     InvalidSliderValue { value: f64, min: f64, max: f64 },
+    #[error("layout value must be finite and between 0 and 10000, got {0}")]
+    InvalidLayoutValue(f64),
     #[error("UI session revision overflowed")]
     RevisionOverflow,
     #[error("invalid JSON UI tree: {0}")]
@@ -589,6 +698,8 @@ mod tests {
                 allowed_hosts: vec!["chatgpt.com".into()],
                 profile: "chatgpt".into(),
                 persistent: true,
+                show_controls: true,
+                reload_token: 0,
             }
             .validate(),
             Err(UiError::InvalidWebViewUrl(_))
@@ -600,6 +711,8 @@ mod tests {
                 allowed_hosts: vec!["chatgpt.com".into()],
                 profile: "chatgpt".into(),
                 persistent: true,
+                show_controls: true,
+                reload_token: 0,
             }
             .validate(),
             Err(UiError::InvalidWebViewHost("evil.example".into()))
@@ -614,6 +727,62 @@ mod tests {
         .unwrap();
         assert_eq!(node.id(), &NodeId::from("browser"));
         assert_eq!(UiNode::parse(&node.to_json()).unwrap(), node);
+    }
+
+    #[test]
+    fn parses_bounded_styled_stack_and_rejects_invalid_layout_values() {
+        let node = UiNode::parse(
+            r#"{
+              "kind":"stack",
+              "id":"card",
+              "axis":"horizontal",
+              "alignment":"center",
+              "spacing":12,
+              "style":{
+                "padding":14,
+                "fill_width":true,
+                "background":"surface",
+                "corner_radius":18
+              },
+              "children":[{"kind":"text","id":"title","value":"MultiChat"}]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(UiNode::parse(&node.to_json()).unwrap(), node);
+
+        assert_eq!(
+            UiNode::parse(r#"{"kind":"stack","id":"bad","spacing":-1,"children":[]}"#),
+            Err(UiError::InvalidLayoutValue(-1.0))
+        );
+    }
+
+    #[test]
+    fn text_field_keeps_controlled_value_and_accepts_value_patches() {
+        let mut session = UiSession::new(
+            "session",
+            UiNode::TextField {
+                id: NodeId::from("prompt"),
+                placeholder: "Ask…".into(),
+                value: "draft".into(),
+                multiline: true,
+            },
+        )
+        .unwrap();
+
+        session
+            .apply(UiPatch::SetValue {
+                id: NodeId::from("prompt"),
+                value: serde_json::json!("updated"),
+            })
+            .unwrap();
+        assert!(matches!(
+            session.root(),
+            UiNode::TextField {
+                value,
+                multiline: true,
+                ..
+            } if value == "updated"
+        ));
     }
 
     #[test]

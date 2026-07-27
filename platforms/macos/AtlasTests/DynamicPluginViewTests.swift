@@ -119,6 +119,43 @@ final class DynamicPluginViewTests: XCTestCase {
         XCTAssertEqual(node.children[1].children[1].value, .bool(true))
     }
 
+    func testDecodesStyledStackAndControlledMultilineTextField() throws {
+        let node = try decode("""
+        {
+          "kind":"stack",
+          "id":"card",
+          "axis":"horizontal",
+          "alignment":"center",
+          "spacing":12,
+          "style":{
+            "padding":14,
+            "fill_width":true,
+            "background":"surface",
+            "corner_radius":18
+          },
+          "children":[
+            {
+              "kind":"text-field",
+              "id":"prompt",
+              "placeholder":"Ask…",
+              "value":"draft",
+              "multiline":true
+            }
+          ]
+        }
+        """)
+
+        XCTAssertEqual(node.kind, .stack)
+        XCTAssertEqual(node.axis, "horizontal")
+        XCTAssertEqual(node.alignment, "center")
+        XCTAssertEqual(node.spacing, 12)
+        XCTAssertEqual(node.style?.padding, 14)
+        XCTAssertEqual(node.style?.background, "surface")
+        XCTAssertTrue(node.style?.fillWidth == true)
+        XCTAssertEqual(node.children[0].value, .string("draft"))
+        XCTAssertTrue(node.children[0].multiline)
+    }
+
     func testPatchRejectsUnknownNodeWithoutMutatingTree() throws {
         var node = try decode(#"{"kind":"text","id":"root","value":"old"}"#)
         let original = node
@@ -139,7 +176,9 @@ final class DynamicPluginViewTests: XCTestCase {
           "url":"https://chatgpt.com/",
           "allowed_hosts":["chatgpt.com","openai.com"],
           "profile":"chatgpt",
-          "persistent":true
+          "persistent":true,
+          "show_controls":false,
+          "reload_token":3
         }
         """)
 
@@ -147,6 +186,8 @@ final class DynamicPluginViewTests: XCTestCase {
         XCTAssertEqual(node.allowedHosts, ["chatgpt.com", "openai.com"])
         XCTAssertEqual(node.profile, "chatgpt")
         XCTAssertTrue(node.persistent)
+        XCTAssertFalse(node.showControls)
+        XCTAssertEqual(node.reloadToken, 3)
     }
 
     func testPatchPreservesStableNodeIdentity() throws {
@@ -190,6 +231,39 @@ final class DynamicPluginViewTests: XCTestCase {
             allowedHosts: allowedHosts,
             isMainFrame: true
         ))
+    }
+
+    func testWebViewUpdatePolicyPreservesInPageNavigationUntilExplicitReload() throws {
+        let start = try XCTUnwrap(URL(string: "https://chatgpt.com/"))
+        let nextStart = try XCTUnwrap(URL(string: "https://gemini.google.com/"))
+
+        XCTAssertEqual(
+            PluginWebViewUpdatePolicy.resolve(
+                initialURL: start,
+                previousInitialURL: start,
+                reloadToken: 0,
+                previousReloadToken: 0
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            PluginWebViewUpdatePolicy.resolve(
+                initialURL: start,
+                previousInitialURL: start,
+                reloadToken: 1,
+                previousReloadToken: 0
+            ),
+            .reload
+        )
+        XCTAssertEqual(
+            PluginWebViewUpdatePolicy.resolve(
+                initialURL: nextStart,
+                previousInitialURL: start,
+                reloadToken: 1,
+                previousReloadToken: 0
+            ),
+            .navigate(nextStart)
+        )
     }
 
     func testWebNavigationPolicyAllowsSafeProviderSubframes() throws {

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 export type UiNodeKind =
-  | "vstack" | "hstack" | "section" | "list" | "list-item" | "detail"
+  | "vstack" | "hstack" | "stack" | "section" | "list" | "list-item" | "detail"
   | "form" | "action-panel" | "action" | "navigation" | "spacer" | "text"
   | "image" | "web-view" | "code" | "progress" | "button" | "text-field"
   | "dropdown" | "toggle" | "slider";

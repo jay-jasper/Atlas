@@ -4,9 +4,16 @@ MultiChat Desk is an Atlas-native macOS plugin migration of
 [max-doo/MultiChat-desk](https://github.com/max-doo/MultiChat-desk).
 
 The Core MultiChat workspace opens one to four persistent provider panes.
-First run selects ChatGPT, Gemini, and Grok. Use the layout dropdown to choose
-the pane count and each pane's provider dropdown to choose among all thirteen
-supported services. A provider can appear in only one visible slot.
+First run selects ChatGPT, Gemini, and Grok. The top bar switches among Multi AI,
+Task Assignment, and Debate, opens settings/history, and changes the one-to-four
+pane layout. Each rounded provider card has its own provider picker and reload
+button; browser addresses and external-browser actions are intentionally absent.
+A provider can appear in only one visible slot.
+
+The workspace shell, pane cards, compact layout controls, and unified bottom
+composer follow upstream commit
+[`6229f0e`](https://github.com/max-doo/MultiChat-desk/tree/6229f0e409dc7ef9b862ec2418fed4f56c11ee31)
+while retaining Atlas-native security boundaries and macOS controls.
 
 ## Login and profiles
 
@@ -30,7 +37,8 @@ only the collection budget and never sends again.
 
 ## Advanced workflows
 
-The mode selector keeps the same prepare/confirm safety boundary:
+The bottom AI Image and Deep Research actions keep the same prepare/confirm
+safety boundary:
 
 - **Deep Research** activates only on the eight providers covered by the pinned
   upstream contract.
@@ -46,14 +54,14 @@ filled or sent.
 
 ### Task assignment
 
-Choose **Task Assignment**, enter the overall goal, and ask Atlas AI to split it
+Choose **Task Assignment** in the top mode bar, enter the overall goal, and ask Atlas AI to split it
 into exactly one editable task per pane. Review every task, choose Prepare to
 fill distinct prompts without sending, then use the normal second confirmation.
 Partial results and failures are recorded without invented answers.
 
 ### Debate
 
-Choose **Debate**, select two different providers, a topic, and 1–10 rounds.
+Choose **Debate** in the top mode bar, select two different providers, a topic, and 1–10 rounds.
 The providers alternate affirmative and negative speeches. Pause, resume,
 retry a failed turn, stop, reset, and interrupted-session recovery preserve the
 last real state without timeout placeholders or duplicate sends. After at least

@@ -2,7 +2,27 @@
   "name": "com.atlas.multichat-desk",
   "title": "MultiChat Desk",
   "description": "Atlas-native multi-provider AI workspace for macOS.",
-  "version": "0.4.0",
+  "aliases": [
+    "multi chat",
+    "multi ai",
+    "ai workspace",
+    "多AI",
+    "多模型",
+    "AI 工作台"
+  ],
+  "localizations": {
+    "zh-Hans": {
+      "title": "MultiChat 多 AI 工作台",
+      "description": "在一个独立工作台中并排使用多个 AI 网页，支持统一提问、任务分配、辩论与总结。",
+      "aliases": ["多AI聊天", "多模型对比", "AI聚合", "AI工作台"]
+    },
+    "zh-Hant": {
+      "title": "MultiChat 多 AI 工作台",
+      "description": "在獨立工作台中並排使用多個 AI 網頁，支援統一提問、任務分配、辯論與總結。",
+      "aliases": ["多AI聊天", "多模型比較", "AI聚合", "AI工作台"]
+    }
+  },
+  "version": "0.5.0",
   "author": "Atlas",
   "scripts": {
     "test": "vitest run test",
@@ -39,12 +59,38 @@
       "name": "workspace",
       "title": "Open MultiChat Desk",
       "description": "Broadcast prompts safely across up to four AI providers",
+      "aliases": ["multichat", "multi ai", "ai workspace", "多AI", "多模型工作台"],
+      "localizations": {
+        "zh-Hans": {
+          "title": "打开 MultiChat 工作台",
+          "description": "并排打开最多四个 AI 网页并统一提问。",
+          "aliases": ["打开多AI", "AI对比", "多模型对话"]
+        },
+        "zh-Hant": {
+          "title": "開啟 MultiChat 工作台",
+          "description": "並排開啟最多四個 AI 網頁並統一提問。",
+          "aliases": ["開啟多AI", "AI比較", "多模型對話"]
+        }
+      },
       "mode": "view"
     },
     {
       "name": "quick",
       "title": "Open MultiChat Quick",
       "description": "Open one persistent AI provider in a compact window",
+      "aliases": ["quick ai", "ai quick", "快速AI", "快速问答"],
+      "localizations": {
+        "zh-Hans": {
+          "title": "打开 MultiChat Quick",
+          "description": "在紧凑窗口中快速打开一个持久化 AI 网页。",
+          "aliases": ["快速AI", "AI小窗", "快速问答"]
+        },
+        "zh-Hant": {
+          "title": "開啟 MultiChat Quick",
+          "description": "在精簡視窗中快速開啟一個持久化 AI 網頁。",
+          "aliases": ["快速AI", "AI小窗", "快速問答"]
+        }
+      },
       "mode": "view"
     }
   ],

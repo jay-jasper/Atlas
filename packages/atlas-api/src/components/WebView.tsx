@@ -6,6 +6,8 @@ export interface WebViewProps {
   allowedHosts: readonly string[];
   profile?: string;
   persistent?: boolean;
+  showControls?: boolean;
+  reloadToken?: number;
 }
 
 export function WebView({
@@ -14,6 +16,8 @@ export function WebView({
   allowedHosts,
   profile = "default",
   persistent = true,
+  showControls = true,
+  reloadToken = 0,
 }: WebViewProps) {
   return (
     <atlas-web-view
@@ -22,6 +26,8 @@ export function WebView({
       allowed_hosts={[...allowedHosts]}
       profile={profile}
       persistent={persistent}
+      show_controls={showControls}
+      reload_token={reloadToken}
     />
   );
 }

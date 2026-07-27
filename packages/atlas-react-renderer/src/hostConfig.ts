@@ -1,7 +1,7 @@
 import type { ReactTestRendererJSON } from "react-test-renderer";
 import type { UiNode } from "./types.js";
 
-const containers = new Set(["vstack", "hstack", "section", "list", "form", "action-panel", "navigation"]);
+const containers = new Set(["vstack", "hstack", "stack", "section", "list", "form", "action-panel", "navigation"]);
 const ignoredProps = new Set(["children", "onAction", "onChange", "onSubmit"]);
 
 function textValue(children: Array<ReactTestRendererJSON | string> | null): string {
