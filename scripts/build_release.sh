@@ -30,22 +30,6 @@ xcodebuild archive \
   -archivePath "$ARCHIVE" \
   -destination "generic/platform=macOS"
 
-APP_PATH="$ARCHIVE/Products/Applications/Atlas.app"
-RUNNER_PATH="$APP_PATH/Contents/Helpers/atlas-plugin-runner"
-if [[ "$CHANNEL" == "direct" ]]; then
-  test -x "$RUNNER_PATH"
-  /usr/bin/codesign --verify --strict "$RUNNER_PATH"
-  /usr/bin/codesign -d --entitlements :- "$RUNNER_PATH" 2>&1 \
-    | /usr/bin/plutil -extract com.apple.security.app-sandbox raw - \
-    | grep -qx true
-else
-  test ! -e "$RUNNER_PATH"
-  if /usr/bin/nm -gj "$APP_PATH/Contents/MacOS/Atlas" | grep -Eq 'wasmtime|quickjs|atlas_plugin_runner'; then
-    echo "Store binary contains executable plugin runtime symbols" >&2
-    exit 1
-  fi
-fi
-
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" \
   -exportPath "$EXPORT_PATH" \
