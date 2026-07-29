@@ -81,3 +81,55 @@ final class LauncherRowMetricsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(style.rowHeight, 44)
     }
 }
+
+final class RootSearchSourcesTests: XCTestCase {
+    private let keys = [
+        "launcher.rootSearch.includeFiles",
+        "launcher.rootSearch.includeMenuBarItems",
+        "launcher.rootSearch.includeQuicklinks",
+    ]
+
+    override func tearDown() {
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        super.tearDown()
+    }
+
+    func testSourcesDefaultToOnWhenUnset() {
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        XCTAssertTrue(RootSearchSources.includeFiles)
+        XCTAssertTrue(RootSearchSources.includeMenuBarItems)
+        XCTAssertTrue(RootSearchSources.includeQuicklinks)
+    }
+
+    func testTurningASourceOffIsHonoured() {
+        UserDefaults.standard.set(false, forKey: "launcher.rootSearch.includeFiles")
+        XCTAssertFalse(RootSearchSources.includeFiles)
+        XCTAssertTrue(RootSearchSources.includeQuicklinks, "unrelated sources stay on")
+    }
+}
+
+final class SystemSettingsIconTests: XCTestCase {
+    func testKnownPanesResolveToRealBundles() {
+        let bluetooth = SystemSettingsIcons.bundleURL(forTarget: "com.apple.BluetoothSettings")
+        XCTAssertNotNil(bluetooth)
+        XCTAssertNotEqual(
+            bluetooth?.lastPathComponent,
+            "System Settings.app",
+            "Bluetooth ships its own settings extension"
+        )
+    }
+
+    func testUnknownPaneFallsBackToSystemSettings() {
+        let url = SystemSettingsIcons.bundleURL(forTarget: "com.apple.does-not-exist")
+        XCTAssertEqual(url?.pathExtension, "app")
+    }
+
+    func testEveryDeclaredPaneResolvesToSomething() {
+        for pane in SystemSettingsProvider.panes {
+            XCTAssertNotNil(
+                SystemSettingsIcons.bundleURL(forTarget: pane.target),
+                "\(pane.en) resolved to nothing at all"
+            )
+        }
+    }
+}

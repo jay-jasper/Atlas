@@ -613,15 +613,22 @@ final class CommandPaletteState: ObservableObject {
                 sourceID: String(describing: type(of: provider)),
                 searchMode: queryDriven ? .queryDriven : .commandList,
                 isSlow: provider is FileSearchProvider,
-                featureName: Self.featureName(backing: provider)
+                featureName: Self.featureName(backing: provider),
+                isAvailable: {
+                    provider is FileSearchProvider ? RootSearchSources.includeFiles : true
+                }
             )
         }
         sources.append(ClosureItemSource(sourceID: "quicklinks") { [launcherQuicklinks] query in
-            launcherQuicklinks.makeItems(query: query)
+            guard RootSearchSources.includeQuicklinks else { return [] }
+            return launcherQuicklinks.makeItems(query: query)
         })
         sources.append(EmojiGridSource())
         sources.append(PluginStoreSource(store: mockPluginStore))
-        sources.append(MenuBarItemSource())
+        sources.append(ClosureItemSource(sourceID: "menu-bar-items") { query in
+            guard RootSearchSources.includeMenuBarItems else { return [] }
+            return MenuBarItemSource().items(for: query)
+        })
 
         self.controller = LauncherPanelController(
             sources: sources,

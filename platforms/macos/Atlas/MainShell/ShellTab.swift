@@ -1,9 +1,10 @@
 import Foundation
 
-/// Top-level main-window tabs (⌘1-⌘4).
+/// Top-level main-window tabs (⌘1-⌘5).
 enum ShellTab: String, CaseIterable, Identifiable {
     case general
     case tools
+    case launcher
     case ai
     case about
 
@@ -13,6 +14,7 @@ enum ShellTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return loc("通用", "General")
         case .tools: return loc("工具", "Tools")
+        case .launcher: return loc("启动台", "Launcher")
         case .ai: return "AI"
         case .about: return loc("关于", "About")
         }
@@ -22,6 +24,7 @@ enum ShellTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "gearshape"
         case .tools: return "wrench.and.screwdriver"
+        case .launcher: return "command.square"
         case .ai: return "sparkles"
         case .about: return "info.circle"
         }
@@ -31,8 +34,9 @@ enum ShellTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return 1
         case .tools: return 2
-        case .ai: return 3
-        case .about: return 4
+        case .launcher: return 3
+        case .ai: return 4
+        case .about: return 5
         }
     }
 }

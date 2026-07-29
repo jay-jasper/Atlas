@@ -5,11 +5,9 @@ import SwiftUI
 struct GeneralSettingsTab: View {
     @Binding var shellThemeRaw: String
     let paletteState: CommandPaletteState
-    let onOpenCommands: () -> Void
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchError: String?
-    @State private var isStyleExpanded = false
     @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
     @State private var languageChanged = false
     @ObservedObject private var menuBarIcon = MenuBarIconStore.shared
@@ -20,7 +18,6 @@ struct GeneralSettingsTab: View {
             VStack(alignment: .leading, spacing: 18) {
                 startupSection
                 appearanceSection
-                launcherSection
             }
             .padding(.vertical, 6)
             .frame(maxWidth: 720, alignment: .leading)
@@ -232,69 +229,4 @@ struct GeneralSettingsTab: View {
             NSApp.terminate(nil)
         }
     }
-
-    // MARK: 启动台
-
-    private var launcherSection: some View {
-        SettingsSection(title: loc("启动台", "Launcher")) {
-            SettingsRow(
-                icon: "command",
-                tint: .orange,
-                title: loc("全局热键", "Global Hotkey"),
-                description: "唤起启动台的快捷键,编辑后立即生效。"
-            ) {
-                KeyRecorderView { [weak controller = paletteState.controller] config in
-                    controller?.updateHotkey(config)
-                }
-                .frame(width: 180)
-            }
-
-            SettingsRowDivider()
-
-            SettingsRow(
-                icon: "paintbrush",
-                tint: .pink,
-                title: loc("启动台样式", "Launcher Style"),
-                description: "背景、边框、圆角、尺寸、字体与强调色。"
-            ) {
-                Button(isStyleExpanded ? "收起" : "展开") {
-                    withAnimation { isStyleExpanded.toggle() }
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(.accentColor)
-                .font(.callout)
-            }
-
-            if isStyleExpanded {
-                LauncherSettingsPanel(
-                    styleStore: paletteState.launcherStyleStore,
-                    quicklinks: paletteState.launcherQuicklinks,
-                    fallbacks: paletteState.launcherFallbacks,
-                    aliases: paletteState.launcherAliases,
-                    hotkeys: paletteState.launcherCommandHotkeys,
-                    hotkeyConflicts: paletteState.commandHotkeyConflicts,
-                    rootItems: { [weak controller = paletteState.controller] in
-                        controller?.allRootItems() ?? []
-                    }
-                )
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-            }
-
-            SettingsRowDivider()
-
-            SettingsRow(
-                icon: "keyboard",
-                tint: .green,
-                title: loc("命令管理", "Commands"),
-                description: "为启动台命令设置 Alias 与独立热键。"
-            ) {
-                Button("打开") { onOpenCommands() }
-                    .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
-                    .font(.callout)
-            }
-        }
-    }
-
 }

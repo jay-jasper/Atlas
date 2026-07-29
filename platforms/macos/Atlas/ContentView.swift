@@ -632,6 +632,16 @@ struct ContentView: View {
             if let paletteState {
                 GeneralSettingsTab(
                     shellThemeRaw: $shellThemeRaw,
+                    paletteState: paletteState
+                )
+            } else {
+                Text("初始化中…").foregroundColor(.secondary)
+            }
+        case .tools:
+            toolsTabView
+        case .launcher:
+            if let paletteState {
+                LauncherTab(
                     paletteState: paletteState,
                     onOpenCommands: {
                         shellTab = .tools
@@ -639,10 +649,8 @@ struct ContentView: View {
                     }
                 )
             } else {
-                Text("初始化中…").foregroundColor(.secondary)
+                Text(loc("初始化中…", "Starting…")).foregroundColor(.secondary)
             }
-        case .tools:
-            toolsTabView
         case .ai:
             AITabView()
         case .about:

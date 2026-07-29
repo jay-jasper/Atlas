@@ -65,7 +65,7 @@ final class SystemSettingsProvider: CommandProviding {
             id: UUID(),
             title: isChineseUI ? "系统设置" : "System Settings",
             subtitle: isChineseUI ? "打开 macOS 设置" : "Open macOS settings",
-            icon: .sfSymbol("gearshape.2"),
+            icon: SystemSettingsIcons.icon(forTarget: ""),
             keywords: ["系统", "系统设置", "system", "settings", "system settings", "偏好设置"],
             action: .execute { [openTarget] in openTarget("") },
             category: isChineseUI ? "系统设置" : "System Settings"
@@ -76,7 +76,7 @@ final class SystemSettingsProvider: CommandProviding {
                 id: UUID(),
                 title: title,
                 subtitle: isChineseUI ? "系统设置 · \(pane.en)" : "System Settings · \(pane.zh)",
-                icon: .sfSymbol("gearshape.2"),
+                icon: SystemSettingsIcons.icon(forTarget: pane.target),
                 keywords: [pane.zh, pane.en, "设置", "偏好"],
                 action: .execute { [openTarget] in openTarget(pane.target) },
                 category: isChineseUI ? "系统设置" : "System Settings"

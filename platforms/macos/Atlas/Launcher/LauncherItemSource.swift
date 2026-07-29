@@ -112,6 +112,8 @@ struct CommandProviderAdapter: LauncherItemSource {
     /// without a feature (calculator, emoji, encoding) are launcher-native and
     /// always available.
     let featureName: String?
+    /// Extra gate for sources the user can switch off in 启动台 settings.
+    private let isAvailable: () -> Bool
 
     init(
         provider: CommandProviding,
@@ -119,6 +121,7 @@ struct CommandProviderAdapter: LauncherItemSource {
         searchMode: SourceSearchMode = .commandList,
         isSlow: Bool = false,
         featureName: String? = nil,
+        isAvailable: @escaping () -> Bool = { true },
         onLegacyPush: @escaping (PaletteDestination) -> LauncherPage = { .legacy($0) }
     ) {
         self.provider = provider
@@ -126,10 +129,12 @@ struct CommandProviderAdapter: LauncherItemSource {
         self.searchMode = searchMode
         self.isSlow = isSlow
         self.featureName = featureName
+        self.isAvailable = isAvailable
         self.onLegacyPush = onLegacyPush
     }
 
     func items(for query: String) -> [LauncherItem] {
+        guard isAvailable() else { return [] }
         if let featureName, !InstalledToolSnapshot.shared.isInstalled(featureName) {
             return []
         }

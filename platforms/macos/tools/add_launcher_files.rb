@@ -52,7 +52,7 @@ end
 
 palette_parent = atlas_group["CommandPalette"]
 if palette_parent
-  ["SystemSettingsProvider.swift"].each do |name|
+  ["SystemSettingsProvider.swift", "SystemSettingsIcons.swift"].each do |name|
     next unless File.exist?(File.join(repo_macos, "Atlas", "CommandPalette", name))
     add_file(palette_parent, app, name)
   end
