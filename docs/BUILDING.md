@@ -2,6 +2,8 @@
 
 The Rust UDL is the public API source of truth. After changing the UDL or Rust FFI implementation, run `./scripts/generate_uniffi_swift.sh`. Commit the generated Swift, C header, and module maps, but never commit `libatlas_ffi.a` or `libatlas_ffi_store.a`. Those universal static libraries are ignored build artifacts generated locally and by CI through `scripts/build_uniffi_static.sh`.
 
+Run `./scripts/install_local.sh` to build and install into `~/Applications`, replacing the copy that is there. Several `Atlas.app` copies otherwise accumulate — the `Debug` product, the `Direct Debug` product, and an installed one — all sharing a bundle id, so Spotlight and the Dock launch whichever LaunchServices prefers rather than the build you just made.
+
 Use the `Atlas Store` scheme for Mac App Store builds and `Atlas Direct` for Developer ID builds. Run `ruby platforms/macos/tools/configure_distributions.rb` if build configurations need to be recreated.
 
 Store builds link `atlas_ffi_store`. `scripts/build_release.sh` verifies the
