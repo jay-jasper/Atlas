@@ -3,12 +3,7 @@ name = "atlas-core"
 version = "0.1.0"
 edition = "2021"
 
-[features]
-default = ["dynamic-modules"]
-dynamic-modules = ["dep:atlas-module-loader"]
-
 [dependencies]
-atlas-module-loader = { path = "../atlas-module-loader", optional = true }
 sysinfo = "0.30"
 tokio = { version = "1.36", features = ["full"] }
 anyhow = "1.0"
