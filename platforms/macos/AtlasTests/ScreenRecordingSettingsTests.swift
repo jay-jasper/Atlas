@@ -8,7 +8,7 @@ final class ScreenRecordingScopeTests: XCTestCase {
             XCTAssertEqual(ScreenRecordingScope(rawValue: scope.rawValue), scope)
             XCTAssertFalse(scope.title.isEmpty)
         }
-        XCTAssertNil(ScreenRecordingScope(rawValue: "window"))
+        XCTAssertNil(ScreenRecordingScope(rawValue: "application"))
     }
 
     func testExplicitDisplayIndexWins() {

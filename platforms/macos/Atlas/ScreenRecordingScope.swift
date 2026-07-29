@@ -6,6 +6,7 @@ import AppKit
 enum ScreenRecordingScope: String, CaseIterable, Identifiable {
     case region
     case fullScreen
+    case window
 
     var id: String { rawValue }
 
@@ -13,6 +14,26 @@ enum ScreenRecordingScope: String, CaseIterable, Identifiable {
         switch self {
         case .region: return loc("选择区域", "Selected Region")
         case .fullScreen: return loc("整个屏幕", "Full Screen")
+        case .window: return loc("指定窗口", "A Window")
+        }
+    }
+}
+
+/// What happens once a recording is written.
+enum ScreenRecordingPostAction: String, CaseIterable, Identifiable {
+    case revealInFinder
+    case openEditor
+    case copyPath
+    case none
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .revealInFinder: return loc("在访达中显示", "Reveal in Finder")
+        case .openEditor: return loc("打开录制编辑器", "Open Recording Editor")
+        case .copyPath: return loc("复制文件路径", "Copy File Path")
+        case .none: return loc("不做任何事", "Do Nothing")
         }
     }
 }

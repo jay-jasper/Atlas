@@ -674,6 +674,8 @@ struct ScreenshotEditorView: View {
                     annotations.append(.highlight(rect: rect, color: color, lineWidth: lineW))
                 case .pixelate:
                     annotations.append(.pixelate(rect: rect))
+                case .solidFill:
+                    annotations.append(.solidFill(rect: rect, color: color))
                 case .blur:
                     annotations.append(.blur(rect: rect))
                 case .measure:
@@ -734,6 +736,7 @@ struct ScreenshotEditorView: View {
         case .highlight: return .highlight(rect: rect, color: color, lineWidth: lineW)
         case .pixelate: return .pixelate(rect: rect)
         case .blur: return .blur(rect: rect)
+        case .solidFill: return .solidFill(rect: rect, color: color)
         case .measure: return .measure(from: start, to: cur, color: color, lineWidth: lineW)
         case .spotlight: return .spotlight(rect: rect)
         case .magnifier:
@@ -870,6 +873,7 @@ struct ScreenshotEditorView: View {
         let imageSize = CGSize(width: bitmap.pixelsWide, height: bitmap.pixelsHigh)
         let canvas = canvasSize
         let redactionSettings = ScreenshotSettings.shared.redactionSettings
+        let redactionStyle = ScreenshotSettings.shared.redactionStyle
 
         DispatchQueue.global(qos: .userInitiated).async {
             var service = ScreenshotRedactionService()
@@ -887,7 +891,7 @@ struct ScreenshotEditorView: View {
                     let rect = RedactionCoordinateMapper
                         .canvasRect(normalized: candidate.boundingBox, renderedImageRect: imageRect)
                         .insetBy(dx: -2, dy: -2)
-                    annotations.append(.pixelate(rect: rect))
+                    annotations.append(redactionStyle.annotation(rect: rect))
                 }
                 redoStack.removeAll()
                 redactionStatus = "已打码 \(candidates.count) 处"
@@ -1121,6 +1125,8 @@ enum ScreenshotEditorRenderer {
                 pixelate(annotation.bounds, sourceBitmap: sourceBitmap, renderedImageRect: renderedImageRect, outputSize: outputSize, in: context)
             case .blur:
                 drawBlur(annotation.bounds, blurredImage: blurredImage, pixelBounds: pixelBounds, renderedImageRect: renderedImageRect, outputSize: outputSize, in: context)
+            case .solidFill:
+                fillSolid(annotation, renderedImageRect: renderedImageRect, outputSize: outputSize, in: context)
             case .measure:
                 drawMeasure(annotation, renderedImageRect: renderedImageRect, outputSize: outputSize, in: context)
             case .spotlight:
@@ -1391,6 +1397,22 @@ enum ScreenshotEditorRenderer {
         context.saveGState()
         context.setBlendMode(.multiply)
         context.setFillColor(color)
+        context.fill(mapped)
+        context.restoreGState()
+    }
+
+    /// Opaque block: unlike pixelate/blur, nothing of the original survives, so
+    /// it is the safe choice for anything that must not be reconstructible.
+    private static func fillSolid(
+        _ annotation: ScreenshotAnnotation,
+        renderedImageRect: CGRect,
+        outputSize: CGSize,
+        in context: CGContext
+    ) {
+        let mapped = map(annotation.bounds, renderedImageRect: renderedImageRect, outputSize: outputSize)
+        guard !mapped.isNull, mapped.width > 0, mapped.height > 0 else { return }
+        context.saveGState()
+        context.setFillColor(nsColor(from: annotation.color).withAlphaComponent(1).cgColor)
         context.fill(mapped)
         context.restoreGState()
     }
@@ -1674,6 +1696,11 @@ private struct AnnotationShape: View {
         case .pixelate:
             Rectangle()
                 .fill(.ultraThinMaterial)
+                .frame(width: annotation.bounds.width, height: annotation.bounds.height)
+                .position(x: annotation.bounds.midX, y: annotation.bounds.midY)
+        case .solidFill:
+            Rectangle()
+                .fill(annotation.color)
                 .frame(width: annotation.bounds.width, height: annotation.bounds.height)
                 .position(x: annotation.bounds.midX, y: annotation.bounds.midY)
         case .ellipse:

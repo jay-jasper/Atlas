@@ -1485,6 +1485,7 @@ struct ContentView: View {
         screenRecordingService.onRecordingStateChanged = { [weak recordingIndicatorService] isRecording in
             recordingIndicatorService?.setScreenRecording(isRecording)
         }
+        screenRecordingService.onFinished = { url in handleFinishedRecording(url) }
         if screenRecordingService.isRecording {
             screenRecordingService.stop()
         } else {
@@ -2889,6 +2890,35 @@ struct ContentView: View {
                     screenRecordingService.start(region: region, screen: screen)
                 }
             )
+        case .window:
+            WindowSelectionWindow.show(
+                windows: (try? AtlasBridge.windowCaptureProvider.listWindows()) ?? [],
+                onSelect: { window in
+                    screenRecordingService.start(
+                        windowID: window.id,
+                        bounds: window.bounds,
+                        screen: screen
+                    )
+                }
+            )
+        }
+    }
+
+    /// Runs the configured post-recording action.
+    private func handleFinishedRecording(_ url: URL) {
+        switch ScreenshotSettings.shared.recordingPostAction {
+        case .revealInFinder:
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        case .openEditor:
+            Task { await recordingEditorService.load(url: url) }
+            AtlasServices.shared.openMainWindow?()
+        case .copyPath:
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(url.path, forType: .string)
+            showStatus("已复制录屏路径", kind: .success)
+        case .none:
+            break
         }
     }
 

@@ -50,6 +50,7 @@ final class ScreenshotModelsTests: XCTestCase {
             .highlight,
             .pixelate,
             .blur,
+            .solidFill,
             .measure,
             .spotlight,
             .magnifier,

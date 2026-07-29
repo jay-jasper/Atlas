@@ -58,6 +58,21 @@ struct ScreenshotCaptureSettingsView: View {
             SettingsRowDivider()
 
             SettingsRow(
+                icon: "arrow.down.right.and.arrow.up.left",
+                tint: .indigo,
+                title: loc("按点尺寸导出", "Export at Point Size"),
+                description: loc("Retina 截图导出为 1x,文件更小。", "Export Retina captures at 1x for smaller files.")
+            ) {
+                Toggle("", isOn: $settings.exportAtPointSize)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .focusable(false)
+            }
+
+            SettingsRowDivider()
+
+            SettingsRow(
                 icon: "macwindow",
                 tint: .teal,
                 title: loc("窗口识别", "Detect Windows"),
@@ -161,6 +176,38 @@ struct ScreenshotCaptureSettingsView: View {
                                  "Ripple on click while recording (needs Accessibility)."),
                 isOn: $settings.recordingClickHighlights
             )
+
+            SettingsRowDivider()
+
+            recordingToggle(
+                icon: "keyboard",
+                tint: .indigo,
+                title: loc("按键叠加", "Keystroke Overlay"),
+                description: loc("在画面底部显示按下的快捷键(需辅助功能授权)。",
+                                 "Show pressed shortcuts at the bottom (needs Accessibility)."),
+                isOn: $settings.recordingKeystrokes
+            )
+
+            SettingsRowDivider()
+
+            SettingsRow(
+                icon: "arrow.right.circle",
+                tint: .teal,
+                title: loc("录制完成后", "When Recording Ends"),
+                description: loc("录屏写盘后自动做什么。", "What happens once the file is written.")
+            ) {
+                Picker("", selection: Binding(
+                    get: { settings.recordingPostAction },
+                    set: { settings.recordingPostAction = $0 }
+                )) {
+                    ForEach(ScreenRecordingPostAction.allCases) { action in
+                        Text(action.title).tag(action)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 170)
+                .focusable(false)
+            }
         }
     }
 
@@ -184,6 +231,27 @@ struct ScreenshotCaptureSettingsView: View {
 
     private var redactionSection: some View {
         SettingsSection(title: loc("自动打码", "Auto Redaction")) {
+            SettingsRow(
+                icon: "eye.slash",
+                tint: .red,
+                title: loc("遮盖方式", "Censor Style"),
+                description: loc("自动打码用哪种方式盖住命中区域。", "How auto-redaction covers a hit.")
+            ) {
+                Picker("", selection: Binding(
+                    get: { settings.redactionStyle },
+                    set: { settings.redactionStyle = $0 }
+                )) {
+                    ForEach(ScreenshotRedactionStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 140)
+                .focusable(false)
+            }
+
+            SettingsRowDivider()
+
             redactionToggle(
                 title: loc("邮箱地址", "Email Addresses"),
                 icon: "envelope",

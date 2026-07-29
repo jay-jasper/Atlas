@@ -9,6 +9,7 @@ struct ScreenRecordingOptions: Equatable {
     var captureSystemAudio: Bool = true
     var captureMicrophone: Bool = false
     var showsClickHighlights: Bool = true
+    var showsKeystrokes: Bool = false
 
     /// H.264 bitrate scaled to the display size.
     func videoBitrate(width: Int, height: Int) -> Int {
@@ -69,9 +70,13 @@ final class ScreenRecordingService: ObservableObject {
 
     /// External hook so the Recording Indicator module reflects screen state.
     var onRecordingStateChanged: ((Bool) -> Void)?
+    /// Runs the configured post-recording action; the service no longer hard-codes
+    /// revealing the file in Finder.
+    var onFinished: ((URL) -> Void)?
 
     private var engine: ScreenRecorderEngine?
     private var clickHighlighter: ClickHighlightOverlay?
+    private var keystrokeOverlay: KeystrokeOverlay?
     private var recordingHUD: ScreenRecordingHUDPanel?
     private var selectionBorder: ScreenRecordingBorderWindow?
     private var elapsedTimer: Timer?
@@ -89,7 +94,12 @@ final class ScreenRecordingService: ObservableObject {
         beginRecording(selection: region, screen: screen)
     }
 
-    private func beginRecording(selection: CGRect?, screen: NSScreen) {
+    /// Records a single window, tracking it as it moves or resizes.
+    func start(windowID: CGWindowID, bounds: CGRect, screen: NSScreen) {
+        beginRecording(selection: bounds, screen: screen, windowID: windowID)
+    }
+
+    private func beginRecording(selection: CGRect?, screen: NSScreen, windowID: CGWindowID? = nil) {
         guard case .idle = state else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
@@ -124,9 +134,15 @@ final class ScreenRecordingService: ObservableObject {
             outputURL: outputURL,
             screen: screen,
             sourceRect: sourceRect,
-            excludedWindowIDs: excludedWindowIDs
+            excludedWindowIDs: excludedWindowIDs,
+            targetWindowID: windowID
         )
         self.engine = engine
+
+        if options.showsKeystrokes {
+            let overlay = KeystrokeOverlay()
+            keystrokeOverlay = overlay.start() ? overlay : nil
+        }
 
         if options.showsClickHighlights {
             let highlighter = ClickHighlightOverlay()
@@ -148,6 +164,8 @@ final class ScreenRecordingService: ObservableObject {
                 self.engine = nil
                 clickHighlighter?.stop()
                 clickHighlighter = nil
+                keystrokeOverlay?.stop()
+                keystrokeOverlay = nil
                 closeRecordingChrome()
                 state = .idle
                 errorMessage = "录屏启动失败：\(error.localizedDescription)"
@@ -161,12 +179,14 @@ final class ScreenRecordingService: ObservableObject {
         closeRecordingChrome()
         clickHighlighter?.stop()
         clickHighlighter = nil
+        keystrokeOverlay?.stop()
+        keystrokeOverlay = nil
 
         Task {
             do {
                 let url = try await engine.finish()
                 lastOutputURL = url
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                onFinished?(url)
             } catch {
                 errorMessage = "录屏保存失败：\(error.localizedDescription)"
             }
@@ -211,6 +231,7 @@ private final class ScreenRecorderEngine: NSObject, SCStreamOutput, SCStreamDele
     AVCaptureAudioDataOutputSampleBufferDelegate {
     private let options: ScreenRecordingOptions
     private let outputURL: URL
+    private let targetWindowID: CGWindowID?
     private let screen: NSScreen
     private let sourceRect: CGRect
     private let excludedWindowIDs: Set<CGWindowID>
@@ -230,13 +251,15 @@ private final class ScreenRecorderEngine: NSObject, SCStreamOutput, SCStreamDele
         outputURL: URL,
         screen: NSScreen,
         sourceRect: CGRect,
-        excludedWindowIDs: [CGWindowID]
+        excludedWindowIDs: [CGWindowID],
+        targetWindowID: CGWindowID? = nil
     ) {
         self.options = options
         self.outputURL = outputURL
         self.screen = screen
         self.sourceRect = sourceRect
         self.excludedWindowIDs = Set(excludedWindowIDs)
+        self.targetWindowID = targetWindowID
     }
 
     func start() async throws {
@@ -249,13 +272,26 @@ private final class ScreenRecorderEngine: NSObject, SCStreamOutput, SCStreamDele
         }
 
         let excludedWindows = content.windows.filter { excludedWindowIDs.contains($0.windowID) }
-        let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
+        let targetWindow = targetWindowID.flatMap { id in
+            content.windows.first { $0.windowID == id }
+        }
+        let filter: SCContentFilter
+        if let targetWindow {
+            filter = SCContentFilter(desktopIndependentWindow: targetWindow)
+        } else {
+            filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
+        }
         let configuration = SCStreamConfiguration()
+        let captureRect = targetWindow.map { CGRect(origin: .zero, size: $0.frame.size) } ?? sourceRect
         let pixelSize = ScreenRecordingGeometry.evenPixelSize(
-            sourceRect: sourceRect,
+            sourceRect: captureRect,
             scale: screen.backingScaleFactor
         )
-        configuration.sourceRect = sourceRect
+        // A window filter already crops to the window; a sourceRect on top of it
+        // would crop twice.
+        if targetWindow == nil {
+            configuration.sourceRect = sourceRect
+        }
         configuration.width = pixelSize.width
         configuration.height = pixelSize.height
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(options.frameRate))

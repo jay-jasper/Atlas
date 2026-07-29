@@ -33,6 +33,15 @@ final class ScreenshotSettings: ObservableObject {
     /// Index into `NSScreen.screens`; -1 keeps the display holding the mouse.
     @Published var recordingDisplayIndex: Int { didSet { store.set(recordingDisplayIndex, forKey: K.recDisplay) } }
 
+    /// Export Retina captures at their point size (1x) instead of pixel size.
+    @Published var exportAtPointSize: Bool { didSet { store.set(exportAtPointSize, forKey: K.exportPointSize) } }
+
+    @Published var recordingKeystrokes: Bool { didSet { store.set(recordingKeystrokes, forKey: K.recKeys) } }
+    @Published var recordingPostActionRaw: String { didSet { store.set(recordingPostActionRaw, forKey: K.recPost) } }
+
+    /// How auto-redaction covers a hit.
+    @Published var redactionStyleRaw: String { didSet { store.set(redactionStyleRaw, forKey: K.redStyle) } }
+
     // Auto-redaction categories
     @Published var redactEmail: Bool { didSet { store.set(redactEmail, forKey: K.redEmail) } }
     @Published var redactPhone: Bool { didSet { store.set(redactPhone, forKey: K.redPhone) } }
@@ -92,6 +101,10 @@ final class ScreenshotSettings: ObservableObject {
         static let redApiKey = "ss.redactAPIKey"
         static let redIP = "ss.redactIPAddress"
         static let redFaces = "ss.redactFaces"
+        static let exportPointSize = "ss.exportAtPointSize"
+        static let redStyle = "ss.redactionStyle"
+        static let recKeys = "ss.recordingKeystrokes"
+        static let recPost = "ss.recordingPostAction"
     }
 
     static var defaultSaveDirectory: String {
@@ -127,6 +140,21 @@ final class ScreenshotSettings: ObservableObject {
         redactAPIKey = store.object(forKey: K.redApiKey) as? Bool ?? true
         redactIPAddress = store.object(forKey: K.redIP) as? Bool ?? true
         redactFaces = store.object(forKey: K.redFaces) as? Bool ?? true
+        exportAtPointSize = store.object(forKey: K.exportPointSize) as? Bool ?? false
+        redactionStyleRaw = store.string(forKey: K.redStyle) ?? ScreenshotRedactionStyle.pixelate.rawValue
+        recordingKeystrokes = store.object(forKey: K.recKeys) as? Bool ?? false
+        recordingPostActionRaw = store.string(forKey: K.recPost)
+            ?? ScreenRecordingPostAction.revealInFinder.rawValue
+    }
+
+    var recordingPostAction: ScreenRecordingPostAction {
+        get { ScreenRecordingPostAction(rawValue: recordingPostActionRaw) ?? .revealInFinder }
+        set { recordingPostActionRaw = newValue.rawValue }
+    }
+
+    var redactionStyle: ScreenshotRedactionStyle {
+        get { ScreenshotRedactionStyle(rawValue: redactionStyleRaw) ?? .pixelate }
+        set { redactionStyleRaw = newValue.rawValue }
     }
 
     var recordingScope: ScreenRecordingScope {
@@ -140,7 +168,8 @@ final class ScreenshotSettings: ObservableObject {
             frameRate: recordingFrameRate,
             captureSystemAudio: recordingSystemAudio,
             captureMicrophone: recordingMicrophone,
-            showsClickHighlights: recordingClickHighlights
+            showsClickHighlights: recordingClickHighlights,
+            showsKeystrokes: recordingKeystrokes
         )
     }
 
@@ -190,6 +219,7 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
     case highlight
     case pixelate
     case blur
+    case solidFill
     case measure
     case spotlight
     case magnifier
@@ -222,6 +252,7 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
         case .highlight: return "Highlighter"
         case .pixelate: return "Pixelate"
         case .blur: return "Blur"
+        case .solidFill: return "Solid Fill"
         case .measure: return "Ruler"
         case .spotlight: return "Spotlight"
         case .magnifier: return "Magnifier"
@@ -244,6 +275,7 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
         case .highlight: return "highlighter"
         case .pixelate: return "checkerboard.rectangle"
         case .blur: return "drop"
+        case .solidFill: return "square.fill"
         case .measure: return "ruler"
         case .spotlight: return "rays"
         case .magnifier: return "plus.magnifyingglass"
@@ -454,6 +486,7 @@ enum ScreenshotAnnotationKind: Equatable {
     case highlight
     case pixelate
     case blur
+    case solidFill
     case measure
     case spotlight
     case magnifier
@@ -578,6 +611,12 @@ struct ScreenshotAnnotation: Identifiable, Equatable {
 
     static func blur(id: UUID = UUID(), rect: CGRect) -> Self {
         ScreenshotAnnotation(id: id, kind: .blur, bounds: rect, color: .gray, lineWidth: 1, points: [])
+    }
+
+    /// Opaque block — the strongest censor, since nothing of the original
+    /// pixels survives it.
+    static func solidFill(id: UUID = UUID(), rect: CGRect, color: Color = .black) -> Self {
+        ScreenshotAnnotation(id: id, kind: .solidFill, bounds: rect, color: color, lineWidth: 1, points: [])
     }
 
     static func measure(id: UUID = UUID(), from start: CGPoint, to end: CGPoint, color: Color, lineWidth: CGFloat) -> Self {

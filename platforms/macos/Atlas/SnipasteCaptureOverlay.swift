@@ -289,6 +289,9 @@ struct SnipasteCaptureOverlay: View {
         case .highlight:
             Rectangle().fill(a.color.opacity(0.35))
                 .frame(width: a.bounds.width, height: a.bounds.height).position(x: a.bounds.midX, y: a.bounds.midY)
+        case .solidFill:
+            Rectangle().fill(a.color)
+                .frame(width: a.bounds.width, height: a.bounds.height).position(x: a.bounds.midX, y: a.bounds.midY)
         case .pixelate, .blur:
             Rectangle().fill(.ultraThinMaterial)
                 .frame(width: a.bounds.width, height: a.bounds.height).position(x: a.bounds.midX, y: a.bounds.midY)
@@ -655,6 +658,7 @@ struct SnipasteCaptureOverlay: View {
         case .counter: return .counter(number: counterNumber, center: end, color: color)
         case .text: return .text(value: "Text", rect: rect.width > 8 ? rect : CGRect(x: start.x, y: start.y, width: 80, height: 26), color: color)
         case .pixelate: return .pixelate(rect: rect)
+        case .solidFill: return .solidFill(rect: rect, color: color)
         case .blur: return .blur(rect: rect)
         case .measure: return .measure(from: start, to: end, color: color, lineWidth: width)
         case .spotlight: return .spotlight(rect: rect)
