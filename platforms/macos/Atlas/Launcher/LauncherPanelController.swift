@@ -28,6 +28,7 @@ final class LauncherPanelController {
     let favorites: FavoritesStore
     private let nav = LauncherNavigationModel()
     private let automationRunner: AutomationProcessRunning
+    private var lastHiddenAt: Date?
 
     // Optional stores wired in later phases.
     var fallbackItemsProvider: ((String) -> [LauncherItem])?
@@ -117,7 +118,9 @@ final class LauncherPanelController {
     func show() {
         guard panel?.isVisible != true else { return }
         removeMonitors()
-        nav.resetToRoot()
+        if LauncherBehavior.shouldPopToRoot(since: lastHiddenAt) {
+            nav.resetToRoot()
+        }
 
         let style = styleStore.style.sanitized()
         searchCoordinator.updateQuery("")
@@ -241,7 +244,12 @@ final class LauncherPanelController {
     func hide() {
         panel?.orderOut(nil)
         removeMonitors()
-        nav.resetToRoot()
+        lastHiddenAt = Date()
+        // The page is kept; `show()` decides whether enough time passed to pop
+        // back to root search.
+        if LauncherBehavior.popToRoot == .immediately {
+            nav.resetToRoot()
+        }
     }
 
     // MARK: Section building
@@ -515,7 +523,7 @@ final class LauncherPanelController {
     }
 
     private func position(_ panel: NSPanel, topOffsetRatio: Double) {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = LauncherBehavior.targetScreen() else { return }
         let screenFrame = screen.visibleFrame
         let x = screenFrame.midX - panel.frame.width / 2
         let y = screenFrame.maxY - screenFrame.height * topOffsetRatio - panel.frame.height

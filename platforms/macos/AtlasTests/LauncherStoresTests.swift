@@ -178,3 +178,77 @@ final class LauncherStoresTests: XCTestCase {
         XCTAssertTrue(CommandHotkeyStore(defaults: defaults).hotkeys.isEmpty)
     }
 }
+
+@MainActor
+final class LauncherBehaviorTests: XCTestCase {
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: LauncherBehavior.placementKey)
+        UserDefaults.standard.removeObject(forKey: LauncherBehavior.popToRootKey)
+        super.tearDown()
+    }
+
+    func testDefaultsAreMouseScreenAndNinetySeconds() {
+        UserDefaults.standard.removeObject(forKey: LauncherBehavior.placementKey)
+        UserDefaults.standard.removeObject(forKey: LauncherBehavior.popToRootKey)
+        XCTAssertEqual(LauncherBehavior.placement, .mouse)
+        XCTAssertEqual(LauncherBehavior.popToRoot, .after90)
+    }
+
+    func testNeverKeepsThePageForever() {
+        UserDefaults.standard.set(LauncherBehavior.PopToRoot.never.rawValue, forKey: LauncherBehavior.popToRootKey)
+        XCTAssertFalse(LauncherBehavior.shouldPopToRoot(since: Date(timeIntervalSinceNow: -10_000)))
+    }
+
+    func testImmediatelyAlwaysPops() {
+        UserDefaults.standard.set(LauncherBehavior.PopToRoot.immediately.rawValue, forKey: LauncherBehavior.popToRootKey)
+        XCTAssertTrue(LauncherBehavior.shouldPopToRoot(since: Date()))
+    }
+
+    func testTimeoutPopsOnlyAfterItElapses() {
+        UserDefaults.standard.set(LauncherBehavior.PopToRoot.after30.rawValue, forKey: LauncherBehavior.popToRootKey)
+        XCTAssertFalse(LauncherBehavior.shouldPopToRoot(since: Date(timeIntervalSinceNow: -5)))
+        XCTAssertTrue(LauncherBehavior.shouldPopToRoot(since: Date(timeIntervalSinceNow: -60)))
+    }
+
+    func testFirstOpenPopsToRoot() {
+        UserDefaults.standard.set(LauncherBehavior.PopToRoot.after90.rawValue, forKey: LauncherBehavior.popToRootKey)
+        XCTAssertTrue(LauncherBehavior.shouldPopToRoot(since: nil))
+    }
+}
+
+@MainActor
+final class FallbackStoreEditingTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private let suite = "FallbackStoreEditingTests"
+
+    override func setUp() {
+        super.setUp()
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+        super.tearDown()
+    }
+
+    func testAddIgnoresDuplicates() {
+        let store = FallbackStore(defaults: defaults)
+        let before = store.commands.count
+        let command = FallbackCommand(id: "x", name: "X", template: "x {query}", enabled: true)
+        store.add(command)
+        store.add(command)
+        XCTAssertEqual(store.commands.count, before + 1)
+    }
+
+    func testRemoveDropsOnlyTheNamedCommand() {
+        let store = FallbackStore(defaults: defaults)
+        store.add(FallbackCommand(id: "x", name: "X", template: "x", enabled: true))
+        store.add(FallbackCommand(id: "y", name: "Y", template: "y", enabled: true))
+
+        store.remove(id: "x")
+
+        XCTAssertFalse(store.commands.contains { $0.id == "x" })
+        XCTAssertTrue(store.commands.contains { $0.id == "y" })
+    }
+}

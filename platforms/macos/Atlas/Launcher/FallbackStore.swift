@@ -50,6 +50,15 @@ final class FallbackStore: ObservableObject {
         }
     }
 
+    func add(_ command: FallbackCommand) {
+        guard !commands.contains(where: { $0.id == command.id }) else { return }
+        commands.append(command)
+    }
+
+    func remove(id: String) {
+        commands.removeAll { $0.id == id }
+    }
+
     func move(fromOffsets source: IndexSet, toOffset destination: Int) {
         commands.move(fromOffsets: source, toOffset: destination)
     }
