@@ -133,3 +133,50 @@ final class SystemSettingsIconTests: XCTestCase {
         }
     }
 }
+
+final class SystemSettingsPaneCoverageTests: XCTestCase {
+    /// Panes that exist on disk but never appear in System Settings' sidebar:
+    /// enablement shims and privacy sub-panels owned by other apps.
+    private let internalOnly: Set<String> = [
+        "com.apple.ExtensionsSettings.DefaultExtensionEnablement",
+        "com.apple.ExtensionsSettings.LegacyPluginEnablementExtension",
+        "com.apple.fskit.ModuleEnablement",
+        "com.apple.FollowUpSettings.FollowUpSettingsExtension",
+        "com.apple.Coverage-Settings.extension",
+        "com.apple.Home.PrivacySettingsExtension",
+    ]
+
+    func testEveryUserFacingPaneIsListed() throws {
+        let root = "/System/Library/ExtensionKit/Extensions"
+        let names = try FileManager.default.contentsOfDirectory(atPath: root)
+        var systemPanes: Set<String> = []
+        for name in names {
+            let url = URL(fileURLWithPath: root).appendingPathComponent(name)
+            guard let bundle = Bundle(url: url),
+                  let identifier = bundle.bundleIdentifier,
+                  let attributes = bundle.infoDictionary?["EXAppExtensionAttributes"] as? [String: Any],
+                  let point = attributes["EXExtensionPointIdentifier"] as? String,
+                  point.lowercased().contains("settings")
+            else { continue }
+            systemPanes.insert(identifier)
+        }
+        // Skip on machines where the extension directory is unreadable.
+        try XCTSkipIf(systemPanes.isEmpty)
+
+        let listed = Set(SystemSettingsProvider.panes.map(\.target))
+        let missing = systemPanes.subtracting(listed).subtracting(internalOnly)
+        XCTAssertTrue(missing.isEmpty, "unlisted settings panes: \(missing.sorted())")
+    }
+
+    func testPaneTargetsAreUnique() {
+        let targets = SystemSettingsProvider.panes.map(\.target)
+        XCTAssertEqual(Set(targets).count, targets.count)
+    }
+
+    func testPaneNamesAreBilingualAndNonEmpty() {
+        for pane in SystemSettingsProvider.panes {
+            XCTAssertFalse(pane.zh.isEmpty, "\(pane.target) has no Chinese name")
+            XCTAssertFalse(pane.en.isEmpty, "\(pane.target) has no English name")
+        }
+    }
+}

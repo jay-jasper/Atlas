@@ -287,6 +287,12 @@ struct LauncherFallbackList: View {
             .buttonStyle(.plain)
             .foregroundColor(.accentColor)
             .focusable(false)
+            // Anchored to the button, not the section: attaching it to the
+            // enclosing stack made macOS place the popover below the whole
+            // list, off the window.
+            .popover(isPresented: $isPicking, arrowEdge: .bottom) {
+                fallbackPicker
+            }
 
             if store.commands.isEmpty {
                 Text(loc("暂无回退命令。", "No fallback commands yet."))
@@ -350,9 +356,6 @@ struct LauncherFallbackList: View {
                 }
                 .padding(.vertical, 4)
             }
-        }
-        .popover(isPresented: $isPicking, arrowEdge: .bottom) {
-            fallbackPicker
         }
     }
 

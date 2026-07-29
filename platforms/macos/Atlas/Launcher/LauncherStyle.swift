@@ -57,7 +57,10 @@ struct LauncherStyle: Codable, Equatable {
     var accent: RGBAColor?
 
     static let `default` = LauncherStyle(
-        background: .theme,
+        // Frosted rather than the theme's flat window colour: the panel floats
+        // over whatever is behind it, and a solid grey slab reads as a stray
+        // layer on a light background.
+        background: .material(opacity: 0.86),
         borderColor: .clear,
         borderWidth: 0,
         cornerRadius: 16,
