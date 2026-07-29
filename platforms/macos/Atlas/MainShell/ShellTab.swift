@@ -3,7 +3,7 @@ import Foundation
 /// Top-level main-window tabs (⌘1-⌘4).
 enum ShellTab: String, CaseIterable, Identifiable {
     case general
-    case plugins
+    case tools
     case ai
     case about
 
@@ -12,7 +12,7 @@ enum ShellTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: return loc("通用", "General")
-        case .plugins: return loc("插件", "Plugins")
+        case .tools: return loc("工具", "Tools")
         case .ai: return "AI"
         case .about: return loc("关于", "About")
         }
@@ -21,7 +21,7 @@ enum ShellTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .general: return "gearshape"
-        case .plugins: return "puzzlepiece.extension"
+        case .tools: return "wrench.and.screwdriver"
         case .ai: return "sparkles"
         case .about: return "info.circle"
         }
@@ -30,7 +30,7 @@ enum ShellTab: String, CaseIterable, Identifiable {
     var shortcutDigit: Int {
         switch self {
         case .general: return 1
-        case .plugins: return 2
+        case .tools: return 2
         case .ai: return 3
         case .about: return 4
         }

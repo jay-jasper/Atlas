@@ -3,8 +3,8 @@ import XCTest
 
 final class ShellTabTests: XCTestCase {
     func testFourTabsOrdered() {
-        XCTAssertEqual(ShellTab.allCases, [.general, .plugins, .ai, .about])
-        XCTAssertEqual(ShellTab.allCases.map(\.title), ["通用", "插件", "AI", "关于"])
+        XCTAssertEqual(ShellTab.allCases, [.general, .tools, .ai, .about])
+        XCTAssertEqual(ShellTab.allCases.map(\.title), ["通用", "工具", "AI", "关于"])
     }
 
     func testShortcutDigitsUnique() {

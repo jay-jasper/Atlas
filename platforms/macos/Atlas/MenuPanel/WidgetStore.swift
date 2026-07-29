@@ -23,6 +23,28 @@ final class WidgetStore: ObservableObject {
         }
     }
 
+    /// The feature backing each widget, so uninstalling a tool also drops the
+    /// widgets that render its data.
+    static func featureName(for kind: WidgetKind) -> String {
+        switch kind {
+        case .gauges: return AtlasModule.monitoring.featureName
+        case .network: return AtlasModule.networkMonitor.featureName
+        case .processTop: return AtlasModule.monitoring.featureName
+        case .calendar: return AtlasModule.calendar.featureName
+        case .deviceBattery: return AtlasModule.bluetoothBattery.featureName
+        }
+    }
+
+    func enabledFeatureNames() -> Set<String> {
+        Set(enabled.map { Self.featureName(for: $0) })
+    }
+
+    func removeWidgets(forFeature featureName: String) {
+        for kind in WidgetKind.allCases where Self.featureName(for: kind) == featureName {
+            remove(kind)
+        }
+    }
+
     func isEnabled(_ kind: WidgetKind) -> Bool {
         enabled.contains(kind)
     }

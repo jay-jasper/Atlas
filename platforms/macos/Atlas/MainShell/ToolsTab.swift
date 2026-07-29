@@ -1,25 +1,18 @@
 import SwiftUI
 
-/// 插件 tab:MacTools 式左侧栏 + 右详情。
-/// 工具页内容由 ContentView 经闭包注入(section 枚举对外不可见,用 AnyHashable tag)。
-struct PluginsTab: View {
-    struct ToolEntry: Identifiable {
-        let id: AnyHashable
-        let title: String
-        let icon: String
-    }
-
+/// 工具 tab:MacTools 式左侧栏 + 右详情。单个工具的设置页由商店卡片进入,
+/// 侧栏只保留三个固定入口。
+struct ToolsTab: View {
     enum Selection: Hashable {
         case dashboard
         case commands
-        case tool(AnyHashable)
+        case store
     }
 
     @Binding var selection: Selection
-    let toolEntries: [ToolEntry]
     let dashboardView: () -> AnyView
     let commandsView: () -> AnyView
-    let toolView: (AnyHashable) -> AnyView
+    let storeView: () -> AnyView
 
     var body: some View {
         HStack(spacing: 0) {
@@ -34,17 +27,10 @@ struct PluginsTab: View {
     private var sidebar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                sidebarHeader(loc("插件", "Plugins"))
-                sidebarRow(.dashboard, title: loc("仪表盘", "Dashboard"), icon: "square.grid.2x2")
+                sidebarHeader(loc("工具", "Tools"))
+                sidebarRow(.dashboard, title: loc("工具台", "Dashboard"), icon: "square.grid.2x2")
                 sidebarRow(.commands, title: loc("快捷命令", "Shortcuts"), icon: "command")
-
-                if !toolEntries.isEmpty {
-                    sidebarHeader(loc("工具设置", "Tool Settings"))
-                        .padding(.top, 10)
-                    ForEach(toolEntries) { entry in
-                        sidebarRow(.tool(entry.id), title: entry.title, icon: entry.icon)
-                    }
-                }
+                sidebarRow(.store, title: loc("商店", "Store"), icon: "shippingbox")
             }
             .padding(8)
         }
@@ -90,8 +76,8 @@ struct PluginsTab: View {
             dashboardView()
         case .commands:
             commandsView()
-        case .tool(let tag):
-            toolView(tag)
+        case .store:
+            storeView()
         }
     }
 }

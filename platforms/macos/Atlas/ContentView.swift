@@ -76,7 +76,7 @@ private enum CaptureStatusKind {
 
 
 /// Press feedback shared by shell buttons: scale to 0.98 and tighten shadow.
-private struct GlassPressButtonStyle: ButtonStyle {
+struct GlassPressButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -518,7 +518,8 @@ struct ContentView: View {
     @State private var selectedShellTool: ToolSection = .screenshot
     @State private var selectedShellTab: ShellToolTab = .overview
     @State private var shellTab: ShellTab = .general
-    @State private var pluginsSelection: PluginsTab.Selection = .dashboard
+    @State private var toolsSelection: ToolsTab.Selection = .dashboard
+    @StateObject private var toolInstallStore = ToolInstallStore()
     @State private var shellPage: ShellPage = .dashboard
     @StateObject private var menuWidgetStore = WidgetStore()
     @StateObject private var menuBluetoothBattery = BluetoothBatteryService()
@@ -633,15 +634,15 @@ struct ContentView: View {
                     shellThemeRaw: $shellThemeRaw,
                     paletteState: paletteState,
                     onOpenCommands: {
-                        shellTab = .plugins
-                        pluginsSelection = .commands
+                        shellTab = .tools
+                        toolsSelection = .commands
                     }
                 )
             } else {
                 Text("初始化中…").foregroundColor(.secondary)
             }
-        case .plugins:
-            pluginsTabView
+        case .tools:
+            toolsTabView
         case .ai:
             AITabView()
         case .about:
@@ -652,18 +653,11 @@ struct ContentView: View {
     // MARK: - Plugins tab (sidebar layout)
 
     @ViewBuilder
-    private var pluginsTabView: some View {
+    private var toolsTabView: some View {
         if let paletteState {
-            PluginsTab(
-                selection: $pluginsSelection,
-                toolEntries: orderedPrimarySections().map { section in
-                    PluginsTab.ToolEntry(
-                        id: AnyHashable(section),
-                        title: section.module.localizedTitle,
-                        icon: ShellToolGroup.group(containing: section).icon
-                    )
-                },
-                dashboardView: { AnyView(self.pluginsDashboard) },
+            ToolsTab(
+                selection: $toolsSelection,
+                dashboardView: { AnyView(self.toolsDashboard) },
                 commandsView: {
                     AnyView(CommandsTableView(
                         aliases: paletteState.launcherAliases,
@@ -676,14 +670,30 @@ struct ContentView: View {
                         }
                     ))
                 },
-                toolView: { tag in AnyView(self.pluginsToolPage(tag)) }
+                storeView: {
+                    AnyView(ToolStoreView(
+                        installStore: self.toolInstallStore,
+                        isEnabled: { name in
+                            guard let module = AtlasModule(rawValue: name) else { return false }
+                            return self.isFeatureEnabled(module)
+                        },
+                        setEnabled: { name, enabled in
+                            self.enabledFeatures[name] = enabled
+                            self.handleFeatureChange(name, enabled: enabled)
+                        },
+                        uninstall: { tool, alsoDeleteData in
+                            self.performUninstall(tool, alsoDeleteData: alsoDeleteData)
+                        },
+                        settingsPage: { section in AnyView(self.toolSettingsPage(section)) }
+                    ))
+                }
             )
         } else {
             Text("初始化中…").foregroundColor(.secondary)
         }
     }
 
-    private var pluginsDashboard: some View {
+    private var toolsDashboard: some View {
         Group {
             switch shellPage {
             case .dashboard:
@@ -696,21 +706,37 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
-    private func pluginsToolPage(_ tag: AnyHashable) -> some View {
-        if let section = tag.base as? ToolSection {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    PermissionStatusSection(permissions: Self.permissions(for: section))
-                    primaryPanelSection(section)
-                        .glassCard(padding: 12)
-                }
-                .padding(14)
-                .frame(maxWidth: 720, alignment: .leading)
-            }
-        } else {
-            EmptyView()
+    private func toolSettingsPage(_ section: ToolSection) -> some View {
+        primaryPanelSection(section)
+            .glassCard(padding: 12)
+    }
+
+    /// The uninstall transaction. Disable first, then clear, then leave every
+    /// surface; failures are collected rather than rolled back because deleted
+    /// data cannot come back and a half-uninstalled tool is worse.
+    private func performUninstall(
+        _ tool: OfficialTool,
+        alsoDeleteData: Bool
+    ) -> ToolCleanupReport {
+        if enabledFeatures[tool.id] == true {
+            enabledFeatures[tool.id] = false
+            handleFeatureChange(tool.id, enabled: false)
         }
+
+        let cleaner = ToolDataCleaner(root: ToolDataCleaner.applicationSupportRoot())
+        var failures = cleaner.clear(tool.settingsLocations).failures
+        if alsoDeleteData {
+            failures += cleaner.clear(tool.dataLocations).failures
+        }
+
+        dashboardTools.removeAll { $0 == tool.id }
+        ShellToolPrefs.saveDashboard(dashboardTools)
+        favoriteShellTools.remove(tool.id)
+        ShellToolPrefs.saveFavorites(favoriteShellTools)
+        menuWidgetStore.removeWidgets(forFeature: tool.id)
+
+        toolInstallStore.uninstall(tool.id)
+        return ToolCleanupReport(failures: failures)
     }
 
     private static func permissions(for section: ToolSection) -> [ToolPermission] {
@@ -1400,6 +1426,13 @@ struct ContentView: View {
             features = entitlementService.applyAvailability(to: synchronizedFeatures)
             enabledFeatures = FeatureStateReducer.enabledMap(from: synchronizedFeatures)
             featureStateStore.saveFeatureStates(enabledFeatures)
+            // Upgrades keep whatever the user was already using; fresh installs
+            // start with an empty store.
+            toolInstallStore.migrateIfNeeded(
+                enabledFeatures: Set(enabledFeatures.filter(\.value).map(\.key)),
+                dashboardTools: dashboardTools,
+                enabledWidgetFeatures: menuWidgetStore.enabledFeatureNames()
+            )
             configureSceneRuntime()
             paletteState?.setWindowManagementEnabled(isFeatureEnabled(.windowManager))
             paletteState?.setAudioHubEnabled(isFeatureEnabled(.audioHub))
@@ -2180,7 +2213,8 @@ struct ContentView: View {
 
     private func orderedPrimarySections() -> [ToolSection] {
         orderedPrimarySectionsUnfiltered().filter {
-            popoverHiddenTools.contains($0.module.featureName) == false
+            toolInstallStore.isInstalled($0.module.featureName)
+                && popoverHiddenTools.contains($0.module.featureName) == false
         }
     }
 
