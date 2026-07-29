@@ -783,7 +783,56 @@ struct ContentView: View {
     }
 
         @ViewBuilder
-    private func menuWidget(for kind: WidgetKind) -> some View {
+    private func menuWidget(for widget: MenuWidget) -> some View {
+        Group {
+            switch widget {
+            case .builtin(let kind):
+                menuBuiltinWidget(for: kind)
+            case .tool(let featureName):
+                menuToolWidget(featureName)
+            }
+        }
+    }
+
+    /// Generic card for an installed tool without a purpose-built widget:
+    /// name, run state, and a tap that opens its settings.
+    @ViewBuilder
+    private func menuToolWidget(_ featureName: String) -> some View {
+        if let tool = OfficialToolCatalog.tool(for: featureName) {
+            let running = isFeatureEnabled(tool.module)
+            Button {
+                AtlasServices.shared.openMainWindow?()
+                shellTab = .tools
+                toolsSelection = .store
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: tool.icon)
+                        .font(.system(size: 15))
+                        .frame(width: 26, height: 26)
+                        .background(Color.accentColor.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tool.title).font(.callout)
+                        Text(running ? loc("运行中", "Running") : loc("未启用", "Disabled"))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Circle()
+                        .fill(running ? Color.green.opacity(0.9) : Color.secondary.opacity(0.3))
+                        .frame(width: 6, height: 6)
+                }
+                .padding(10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .glassCard(cornerRadius: 12, padding: 0)
+        }
+    }
+
+    @ViewBuilder
+    private func menuBuiltinWidget(for kind: WidgetKind) -> some View {
         switch kind {
         case .gauges:
             GaugeQuadWidget(

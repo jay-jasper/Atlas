@@ -4,9 +4,10 @@ import Foundation
 @MainActor
 final class WidgetStore: ObservableObject {
     private static let storageKey = "menuPanel.widgets"
-    static let defaultWidgets: [WidgetKind] = [.gauges, .network]
+    /// Empty by default: the board fills up from the tools the user installs.
+    static let defaultWidgets: [MenuWidget] = []
 
-    @Published private(set) var enabled: [WidgetKind] {
+    @Published private(set) var enabled: [MenuWidget] {
         didSet { save() }
     }
 
@@ -15,8 +16,7 @@ final class WidgetStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.storageKey),
-           let decoded = try? JSONDecoder().decode([WidgetKind].self, from: data),
-           !decoded.isEmpty {
+           let decoded = try? JSONDecoder().decode([MenuWidget].self, from: data) {
             enabled = decoded
         } else {
             enabled = Self.defaultWidgets
@@ -25,7 +25,7 @@ final class WidgetStore: ObservableObject {
 
     /// The feature backing each widget, so uninstalling a tool also drops the
     /// widgets that render its data.
-    static func featureName(for kind: WidgetKind) -> String {
+    nonisolated static func featureName(for kind: WidgetKind) -> String {
         switch kind {
         case .gauges: return AtlasModule.monitoring.featureName
         case .network: return AtlasModule.networkMonitor.featureName
@@ -36,35 +36,45 @@ final class WidgetStore: ObservableObject {
     }
 
     func enabledFeatureNames() -> Set<String> {
-        Set(enabled.map { Self.featureName(for: $0) })
+        Set(enabled.map(\.featureName))
     }
 
     func removeWidgets(forFeature featureName: String) {
-        for kind in WidgetKind.allCases where Self.featureName(for: kind) == featureName {
-            remove(kind)
-        }
+        enabled.removeAll { $0.featureName == featureName }
+    }
+
+    func isEnabled(_ widget: MenuWidget) -> Bool {
+        enabled.contains(widget)
     }
 
     func isEnabled(_ kind: WidgetKind) -> Bool {
-        enabled.contains(kind)
+        enabled.contains(.builtin(kind))
+    }
+
+    func add(_ widget: MenuWidget) {
+        guard !enabled.contains(widget) else { return }
+        enabled.append(widget)
     }
 
     func add(_ kind: WidgetKind) {
-        guard !enabled.contains(kind) else { return }
-        enabled.append(kind)
+        add(.builtin(kind))
+    }
+
+    func remove(_ widget: MenuWidget) {
+        enabled.removeAll { $0 == widget }
     }
 
     func remove(_ kind: WidgetKind) {
-        enabled.removeAll { $0 == kind }
+        remove(.builtin(kind))
     }
 
-    func moveUp(_ kind: WidgetKind) {
-        guard let index = enabled.firstIndex(of: kind), index > 0 else { return }
+    func moveUp(_ widget: MenuWidget) {
+        guard let index = enabled.firstIndex(of: widget), index > 0 else { return }
         enabled.swapAt(index, index - 1)
     }
 
-    func moveDown(_ kind: WidgetKind) {
-        guard let index = enabled.firstIndex(of: kind), index < enabled.count - 1 else { return }
+    func moveDown(_ widget: MenuWidget) {
+        guard let index = enabled.firstIndex(of: widget), index < enabled.count - 1 else { return }
         enabled.swapAt(index, index + 1)
     }
 

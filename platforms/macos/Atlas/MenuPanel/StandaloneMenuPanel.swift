@@ -18,7 +18,14 @@ struct StandaloneMenuPanelView: View {
             theme.spec.makeBackground()
             MenuPanelView(
                 widgetStore: widgetStore,
-                widgetContent: { kind in AnyView(widget(for: kind)) },
+                widgetContent: { menuWidget in
+                    switch menuWidget {
+                    case .builtin(let kind):
+                        return AnyView(widget(for: kind))
+                    case .tool(let featureName):
+                        return AnyView(StandaloneToolWidget(featureName: featureName))
+                    }
+                },
                 statusBanner: nil,
                 onOpenMainWindow: { AtlasServices.shared.openMainWindow?() },
                 onQuit: { NSApp.terminate(nil) }
@@ -73,5 +80,39 @@ struct StandaloneMenuPanelView: View {
               let free = (try? FileManager.default.attributesOfFileSystem(forPath: "/"))?[.systemFreeSize]
                   .flatMap({ ($0 as? NSNumber)?.doubleValue }) else { return nil }
         return total - free
+    }
+}
+
+/// Generic card for an installed tool in the standalone panel. The panel has no
+/// feature state of its own, so it shows the tool identity and opens the store.
+private struct StandaloneToolWidget: View {
+    let featureName: String
+
+    var body: some View {
+        if let tool = OfficialToolCatalog.tool(for: featureName) {
+            Button {
+                AtlasServices.shared.openMainWindow?()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: tool.icon)
+                        .font(.system(size: 15))
+                        .frame(width: 26, height: 26)
+                        .background(Color.accentColor.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tool.title).font(.callout)
+                        Text(tool.summary)
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+                .padding(10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+        }
     }
 }

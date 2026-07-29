@@ -3,7 +3,7 @@ import SwiftUI
 /// 菜单栏面板:只保留组件面板;右上角 主窗口 / 退出 图标。
 struct MenuPanelView: View {
     @ObservedObject var widgetStore: WidgetStore
-    let widgetContent: (WidgetKind) -> AnyView
+    let widgetContent: (MenuWidget) -> AnyView
     var isFeatureInstalled: (String) -> Bool = { _ in true }
     let statusBanner: AnyView?
     let onOpenMainWindow: () -> Void

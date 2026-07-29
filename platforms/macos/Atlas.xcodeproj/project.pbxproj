@@ -615,6 +615,7 @@
 		F6E350A03D6D467AA5978A01 /* CalendarPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9540E9697878405B8C9A19D9 /* CalendarPanel.swift */; };
 		F6EEF253AD349D41EFDD0A3C /* LauncherBackgroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D892E17D71DE168EF3A07ED9 /* LauncherBackgroundView.swift */; };
 		F716E5A0B284A5B9FE4344E3 /* LocalAILoadPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B4B66C6F924212EE16A35 /* LocalAILoadPanel.swift */; };
+		F72F355A3885523AFC378851 /* MenuWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36C68022908755D0BBDEF3D7 /* MenuWidget.swift */; };
 		F77325512D69A0EB5E794B05 /* AtlasUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B66BDF487051665C2CEE4E09 /* AtlasUITests.swift */; };
 		F79810C1069F177A211A6999 /* LauncherTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7319D9C654B06017486DC7CB /* LauncherTab.swift */; };
 		F805388C0D309A34750ABDA2 /* ProviderIcon-venice.svg in Resources */ = {isa = PBXBuildFile; fileRef = 014AE4AB95EC9C12675401FD /* ProviderIcon-venice.svg */; };
@@ -740,6 +741,7 @@
 		34EB499B8503D80D687FCC0D /* CurrencyService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CurrencyService.swift; sourceTree = "<group>"; };
 		3615E911C3BE0F13F8CCBCC5 /* LauncherItemSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LauncherItemSource.swift; sourceTree = "<group>"; };
 		362AE9591CCD0A6003674E83 /* PacketMonitorService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PacketMonitorService.swift; sourceTree = "<group>"; };
+		36C68022908755D0BBDEF3D7 /* MenuWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MenuWidget.swift; sourceTree = "<group>"; };
 		38449942F4A08D4043870538 /* ProviderIcon-sakana.svg */ = {isa = PBXFileReference; includeInIndex = 1; path = "ProviderIcon-sakana.svg"; sourceTree = "<group>"; };
 		38B7331557AC1DD1412B270B /* TokenBarCommandProviderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TokenBarCommandProviderTests.swift; sourceTree = "<group>"; };
 		398205EB68794093864D6724 /* FlowInboxStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlowInboxStoreTests.swift; sourceTree = "<group>"; };
@@ -1323,6 +1325,7 @@
 				5AFFFE331B7F2A1F466FB2E4 /* MenuPanelView.swift */,
 				1D18F5B177AEBB42FFE49D79 /* StandaloneMenuPanel.swift */,
 				C90578AAE91F6B7494193C17 /* QuickMenuPanel.swift */,
+				36C68022908755D0BBDEF3D7 /* MenuWidget.swift */,
 			);
 			name = MenuPanel;
 			path = MenuPanel;
@@ -3133,6 +3136,7 @@
 				F79810C1069F177A211A6999 /* LauncherTab.swift in Sources */,
 				4F836C742531EA1735CD4EB7 /* RootSearchSources.swift in Sources */,
 				C66B6194B24953E01EA32FD0 /* LauncherBehavior.swift in Sources */,
+				F72F355A3885523AFC378851 /* MenuWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

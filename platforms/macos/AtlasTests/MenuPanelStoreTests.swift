@@ -17,36 +17,77 @@ final class MenuPanelStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    func testDefaultsToGaugesAndNetwork() {
-        XCTAssertEqual(WidgetStore(defaults: defaults).enabled, [.gauges, .network])
+    func testDefaultsToEmptyBoard() {
+        XCTAssertTrue(WidgetStore(defaults: defaults).enabled.isEmpty)
     }
 
     func testAddRemovePersist() {
         let store = WidgetStore(defaults: defaults)
+        store.add(.gauges)
+        store.add(.network)
         store.add(.calendar)
         store.add(.calendar) // idempotent
         store.remove(.network)
 
         let reloaded = WidgetStore(defaults: defaults)
-        XCTAssertEqual(reloaded.enabled, [.gauges, .calendar])
+        XCTAssertEqual(reloaded.enabled, [.builtin(.gauges), .builtin(.calendar)])
     }
 
     func testMoveUpDown() {
         let store = WidgetStore(defaults: defaults)
+        store.add(.gauges)
+        store.add(.network)
         store.add(.calendar)
-        store.moveUp(.calendar)
-        XCTAssertEqual(store.enabled, [.gauges, .calendar, .network])
-        store.moveUp(.gauges) // no-op at top
-        XCTAssertEqual(store.enabled.first, .gauges)
-        store.moveDown(.calendar)
-        XCTAssertEqual(store.enabled, [.gauges, .network, .calendar])
-        store.moveDown(.calendar) // no-op at bottom
-        XCTAssertEqual(store.enabled.last, .calendar)
+        store.moveUp(.builtin(.calendar))
+        XCTAssertEqual(store.enabled, [.builtin(.gauges), .builtin(.calendar), .builtin(.network)])
+        store.moveUp(.builtin(.gauges)) // no-op at top
+        XCTAssertEqual(store.enabled.first, .builtin(.gauges))
+        store.moveDown(.builtin(.calendar))
+        XCTAssertEqual(store.enabled, [.builtin(.gauges), .builtin(.network), .builtin(.calendar)])
+        store.moveDown(.builtin(.calendar)) // no-op at bottom
+        XCTAssertEqual(store.enabled.last, .builtin(.calendar))
     }
 
     func testGarbageFallsBackToDefault() {
         defaults.set(Data("junk".utf8), forKey: "menuPanel.widgets")
-        XCTAssertEqual(WidgetStore(defaults: defaults).enabled, [.gauges, .network])
+        XCTAssertTrue(WidgetStore(defaults: defaults).enabled.isEmpty)
+    }
+
+    func testLegacyBoardsDecodeAsBuiltinWidgets() throws {
+        let legacy = try JSONEncoder().encode([WidgetKind.gauges, .network])
+        defaults.set(legacy, forKey: "menuPanel.widgets")
+
+        XCTAssertEqual(
+            WidgetStore(defaults: defaults).enabled,
+            [.builtin(.gauges), .builtin(.network)]
+        )
+    }
+
+    func testToolWidgetsRoundTrip() {
+        let store = WidgetStore(defaults: defaults)
+        store.add(.tool("screenshot"))
+
+        XCTAssertEqual(WidgetStore(defaults: defaults).enabled, [.tool("screenshot")])
+    }
+
+    func testUninstallingAToolDropsBothWidgetShapes() {
+        let store = WidgetStore(defaults: defaults)
+        store.add(.gauges)                    // backed by monitoring
+        store.add(.tool("screenshot"))
+
+        store.removeWidgets(forFeature: "screenshot")
+        XCTAssertEqual(store.enabled, [.builtin(.gauges)])
+
+        store.removeWidgets(forFeature: AtlasModule.monitoring.featureName)
+        XCTAssertTrue(store.enabled.isEmpty)
+    }
+
+    func testGalleryOffersTheDedicatedWidgetWhenThereIsOne() {
+        XCTAssertEqual(
+            MenuWidget.offered(forFeature: AtlasModule.calendar.featureName),
+            .builtin(.calendar)
+        )
+        XCTAssertEqual(MenuWidget.offered(forFeature: "screenshot"), .tool("screenshot"))
     }
 }
 
