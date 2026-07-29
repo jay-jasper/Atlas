@@ -32,6 +32,14 @@ final class LauncherPanelController {
     // Optional stores wired in later phases.
     var fallbackItemsProvider: ((String) -> [LauncherItem])?
     var aliasResolver: AliasResolving?
+    /// 命令启用判定;禁用的命令既不出现在搜索里,也拒绝热键直接执行。
+    var isCommandEnabled: ((String) -> Bool)? {
+        didSet {
+            searchCoordinator.isCommandEnabled = { [weak self] key in
+                self?.isCommandEnabled?(key) ?? true
+            }
+        }
+    }
 
     /// 搜索总控(懒建:等 alias/fallback 接线完成后第一次 show 时创建)。
     private(set) lazy var searchCoordinator = LauncherSearchCoordinator(
@@ -319,6 +327,7 @@ final class LauncherPanelController {
 
     /// Execute an item directly (used by per-command hotkeys). `.push` opens the panel on the page.
     func execute(commandKey: String) {
+        guard isCommandEnabled?(commandKey) ?? true else { return }
         let rootItems = sources.flatMap { $0.items(for: "") }
         guard let item = rootItems.first(where: { $0.id == commandKey }),
               let primary = item.primaryAction else { return }

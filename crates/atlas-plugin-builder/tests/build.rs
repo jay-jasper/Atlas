@@ -9,7 +9,7 @@ fn build_is_reproducible_and_verifiable() {
     fs::create_dir(fixture.path().join("src")).unwrap();
     fs::write(
         fixture.path().join("package.json"),
-        r#"{"name":"demo","title":"Demo","description":"Default description","aliases":["helper"],"localizations":{"zh-Hans":{"title":"演示","description":"中文描述","aliases":["助手"]}},"version":"1.0.0","author":"Atlas","capabilities":["ui.webview:chatgpt.com"],"commands":[{"name":"main","title":"Main","description":"Launch it","aliases":["open demo"],"localizations":{"zh-Hans":{"title":"打开演示","description":"启动插件","aliases":["启动"]}},"mode":"no-view"}]}"#,
+        r#"{"name":"demo","title":"Demo","description":"Default description","aliases":["helper"],"localizations":{"zh-Hans":{"title":"演示","description":"中文描述","aliases":["助手"]}},"version":"1.0.0","author":"Atlas","capabilities":["network.https:chatgpt.com"],"commands":[{"name":"main","title":"Main","description":"Launch it","aliases":["open demo"],"localizations":{"zh-Hans":{"title":"打开演示","description":"启动插件","aliases":["启动"]}},"mode":"no-view"}]}"#,
     )
     .unwrap();
     fs::write(
@@ -32,7 +32,7 @@ fn build_is_reproducible_and_verifiable() {
     assert_eq!(verified.manifest().id, "demo");
     assert_eq!(
         verified.manifest().capabilities,
-        vec!["ui.webview:chatgpt.com"]
+        vec!["network.https:chatgpt.com"]
     );
     assert_eq!(verified.catalog().title, "Demo");
     assert_eq!(verified.catalog().aliases, ["helper"]);

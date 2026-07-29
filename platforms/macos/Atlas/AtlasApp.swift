@@ -116,12 +116,6 @@ final class AtlasAppDelegate: NSObject, NSApplicationDelegate {
         menuBar.install()
         DockIconStore.shared.apply()
 
-        // Raycast 功能服务:开机即挂(内部按开关+权限自行降级)。
-        RaycastStorage.wire()
-        _ = SnippetExpansionService.shared
-        _ = HyperKeyService.shared
-        _ = FocusService.shared
-
         // 兜底:无论主菜单被谁重建,app 激活状态下 ⌘Q 必退、⌘, 必开主界面。
         globalKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -447,12 +441,14 @@ final class CommandPaletteState: ObservableObject {
     let launcherFavorites = FavoritesStore()
     let launcherAliases = AliasStore()
     let launcherCommandHotkeys = CommandHotkeyStore()
+    let launcherCommandEnabled = CommandEnabledStore()
     let launcherQuicklinks = QuicklinkStore()
     let launcherFallbacks = FallbackStore()
     let mockPluginStore = MockPluginStore()
     @Published private(set) var commandHotkeyConflicts: [String: String] = [:]
     private var registeredCommandHotkeys: [String: HotkeyConfig] = [:]
     private var commandHotkeyObservation: AnyCancellable?
+    private var commandEnabledObservation: AnyCancellable?
     private let hotkeyService: GlobalHotkeyService
     private let windowManager: WindowManaging
     private let workspaceStore = WorkspaceStore()
@@ -578,15 +574,6 @@ final class CommandPaletteState: ObservableObject {
         let fileSearchProvider = FileSearchProvider()
         let bookmarkProvider = BookmarkProvider()
         let shellScriptProvider = ShellScriptProvider()
-        let notesProvider = NotesProvider(openTab: {
-            Task { @MainActor in AtlasServices.shared.openMainWindow?() }
-        })
-        let focusCommandsProvider = FocusCommandsProvider()
-        let translateProvider = TranslateProvider()
-        let aiCommandsProvider = AICommandsProvider()
-        let dictationProvider = DictationProvider()
-        let systemCommandsProvider = SystemCommandsProvider()
-        let calendarEventsProvider = CalendarEventsProvider()
         let pluginCommandProvider = pluginPlatformService.map { PluginCommandProvider(service: $0) }
 
         let providers: [CommandProviding] = [
@@ -620,13 +607,6 @@ final class CommandPaletteState: ObservableObject {
             skillProvider,
             appLauncherProvider,
             systemSettingsProvider,
-            notesProvider,
-            focusCommandsProvider,
-            translateProvider,
-            aiCommandsProvider,
-            dictationProvider,
-            systemCommandsProvider,
-            calendarEventsProvider,
         ] + (pluginCommandProvider.map { [$0 as CommandProviding] } ?? [])
 
         var sources: [LauncherItemSource] = providers.map { provider in
@@ -637,9 +617,6 @@ final class CommandPaletteState: ObservableObject {
                 || provider is FileSearchProvider
                 || provider is ClipboardHistoryProvider
                 || provider is AppLauncherProvider
-                || provider is TranslateProvider
-                || provider is NotesProvider
-                || provider is CalendarEventsProvider
             return CommandProviderAdapter(
                 provider: provider,
                 sourceID: String(describing: type(of: provider)),
@@ -660,6 +637,9 @@ final class CommandPaletteState: ObservableObject {
             favorites: launcherFavorites
         )
         self.controller.aliasResolver = launcherAliases
+        self.controller.isCommandEnabled = { [launcherCommandEnabled] key in
+            launcherCommandEnabled.isEnabled(key)
+        }
         self.controller.fallbackItemsProvider = { [launcherFallbacks] query in
             launcherFallbacks.makeItems(query: query)
         }
@@ -676,16 +656,13 @@ final class CommandPaletteState: ObservableObject {
         // Load initial hotkey configuration and start
         let config = HotkeyConfig.load()
         registerHotkey(config)
-        if let pluginPlatformService {
-            self.hotkeyService.register(keyCode: 49, modifiers: [.command, .shift]) {
-                pluginPlatformService.toggleCommand(
-                    pluginID: "com.atlas.multichat-desk",
-                    commandID: "quick"
-                )
-            }
-        }
         registerCommandHotkeys()
         commandHotkeyObservation = launcherCommandHotkeys.$hotkeys
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.registerCommandHotkeys() }
+            }
+        commandEnabledObservation = launcherCommandEnabled.$disabled
             .dropFirst()
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in self?.registerCommandHotkeys() }
@@ -696,19 +673,6 @@ final class CommandPaletteState: ObservableObject {
     /// Registers per-command global hotkeys; conflicts with the main palette
     /// hotkey or between commands are reported instead of registered.
     private func registerCommandHotkeys() {
-        // 每命令热键暂时下线(命令页已隐藏该列);清掉历史注册,避免不可见的按键占用。
-        for (_, previous) in registeredCommandHotkeys {
-            hotkeyService.unregister(
-                keyCode: previous.keyCode,
-                modifiers: NSEvent.ModifierFlags(rawValue: previous.modifiers)
-            )
-        }
-        registeredCommandHotkeys = [:]
-        commandHotkeyConflicts = [:]
-        return
-    }
-
-    private func registerCommandHotkeysDisabled() {
         for (_, previous) in registeredCommandHotkeys {
             hotkeyService.unregister(
                 keyCode: previous.keyCode,
@@ -722,6 +686,7 @@ final class CommandPaletteState: ObservableObject {
         var claimed: [String: String] = [:] // "keyCode|modifiers" → commandKey
 
         for (commandKey, hotkey) in launcherCommandHotkeys.hotkeys.sorted(by: { $0.key < $1.key }) {
+            guard launcherCommandEnabled.isEnabled(commandKey) else { continue }
             let signature = "\(hotkey.keyCode)|\(hotkey.modifiers)"
             if hotkey.keyCode == main.keyCode && hotkey.modifiers == main.modifiers {
                 conflicts[commandKey] = "Conflicts with the launcher hotkey"

@@ -5,7 +5,6 @@
 
 pub mod cli;
 pub mod client;
-pub mod commands;
 pub mod export;
 pub mod models;
 pub mod sse;
@@ -13,7 +12,6 @@ pub mod storage;
 
 pub use cli::{detect_clis, run_prompt_via_cli, DetectedCli};
 pub use client::{build_body, send_streaming, SendRequest, StreamSink};
-pub use commands::{render_prompt, AiCommand, AiCommandOutput, AiCommandStore};
 pub use export::export_markdown;
 pub use models::*;
 pub use sse::{SseEvent, SseParser};

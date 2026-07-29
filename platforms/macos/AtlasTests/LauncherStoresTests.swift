@@ -38,6 +38,29 @@ final class LauncherStoresTests: XCTestCase {
         XCTAssertEqual(reloaded.pinnedKeys, ["c", "a", "b"])
     }
 
+    // MARK: Command enablement
+
+    func testCommandsAreEnabledByDefaultAndDisableIsPersisted() {
+        let store = CommandEnabledStore(defaults: defaults)
+        XCTAssertTrue(store.isEnabled("Tools|Alpha"))
+
+        store.setEnabled(false, for: "Tools|Alpha")
+        XCTAssertFalse(store.isEnabled("Tools|Alpha"))
+
+        let reloaded = CommandEnabledStore(defaults: defaults)
+        XCTAssertFalse(reloaded.isEnabled("Tools|Alpha"))
+        XCTAssertTrue(reloaded.isEnabled("Tools|Beta"))
+    }
+
+    func testBulkEnableClearsWholeGroup() {
+        let store = CommandEnabledStore(defaults: defaults)
+        store.setEnabled(false, for: ["a", "b", "c"])
+        XCTAssertEqual(store.disabled, ["a", "b", "c"])
+
+        store.setEnabled(true, for: ["a", "c"])
+        XCTAssertEqual(store.disabled, ["b"])
+    }
+
     // MARK: Aliases
 
     func testAliasSetAndRemove() {

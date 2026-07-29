@@ -394,20 +394,11 @@ struct PluginCommandWindowPresentation: Equatable {
     let minimumSize: NSSize
     let level: NSWindow.Level
 
-    static func resolve(commandID: String) -> Self {
-        if commandID == "quick" {
-            return Self(
-                initialSize: NSSize(width: 620, height: 720),
-                minimumSize: NSSize(width: 480, height: 520),
-                level: .floating
-            )
-        }
-        return Self(
-            initialSize: NSSize(width: 1100, height: 760),
-            minimumSize: NSSize(width: 720, height: 520),
-            level: .normal
-        )
-    }
+    static let standard = Self(
+        initialSize: NSSize(width: 1100, height: 760),
+        minimumSize: NSSize(width: 720, height: 520),
+        level: .normal
+    )
 }
 
 struct PluginSessionWindowSnapshot: Equatable {
@@ -429,8 +420,7 @@ private struct PluginSessionWindowView: View {
                 DynamicPluginView(
                     node: session.root,
                     pluginID: session.pluginID,
-                    sessionID: session.id,
-                    webViewRegistry: service.webViewRegistry
+                    sessionID: session.id
                 ) {
                     service.send($0, sessionID: session.id)
                 }
@@ -449,10 +439,10 @@ private final class PluginSessionWindowController: NSWindowController, NSWindowD
     private weak var service: PluginPlatformService?
     private let sessionID: String
 
-    init(service: PluginPlatformService, sessionID: String, commandID: String, title: String) {
+    init(service: PluginPlatformService, sessionID: String, title: String) {
         self.service = service
         self.sessionID = sessionID
-        let presentation = PluginCommandWindowPresentation.resolve(commandID: commandID)
+        let presentation = PluginCommandWindowPresentation.standard
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: presentation.initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -522,7 +512,6 @@ final class PluginPlatformService: ObservableObject {
     private let runtime: any PluginPlatformRuntime
     private let capabilityRouter: PluginCapabilityRouter
     private let presentsSessionWindows: Bool
-    let webViewRegistry = PluginWebViewRegistry()
     private var callback: PluginPlatformCallbackBridge?
     private var sessionWindows: [String: PluginSessionWindowController] = [:]
     private var pendingCommands: Set<PluginCommandKey> = []
@@ -543,10 +532,6 @@ final class PluginPlatformService: ObservableObject {
         self.presentsSessionWindows = presentsSessionWindows ?? !runningTests
         let bookmarkStore = KeychainPluginBookmarkStore()
         self.capabilityRouter = capabilityRouter ?? PluginCapabilityRouter(adapters: [
-            PluginWebViewAutomationAdapter(
-                registry: webViewRegistry,
-                bookmarkStore: bookmarkStore
-            ),
             PluginFeedbackAdapter(),
             PluginPreferencesAdapter(),
             PluginStorageAdapter(),
@@ -670,9 +655,7 @@ final class PluginPlatformService: ObservableObject {
             }?
             .commands
             ?? []
-        let commandID = commands.first(where: { $0.id == "workspace" })?.id
-            ?? commands.first?.id
-            ?? "main"
+        let commandID = commands.first?.id ?? "main"
         startCommand(pluginID: pluginID, commandID: commandID)
     }
 
@@ -691,7 +674,6 @@ final class PluginPlatformService: ObservableObject {
 
     func cancel(sessionID: String) {
         guard let session = sessions[sessionID] else { return }
-        webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
         capabilityRouter.cancelSession(
             pluginID: session.pluginID,
             sessionID: session.instanceID
@@ -707,7 +689,6 @@ final class PluginPlatformService: ObservableObject {
         do {
             try runtime.uninstall(pluginID: pluginID)
             for session in sessions.values where session.pluginID == pluginID {
-                webViewRegistry.cancelSession(pluginID: pluginID, sessionID: session.id)
                 capabilityRouter.cancelSession(
                     pluginID: pluginID,
                     sessionID: session.instanceID
@@ -827,7 +808,6 @@ final class PluginPlatformService: ObservableObject {
                       session.pluginID == event.pluginId,
                       session.instanceID == event.instanceId
                 else { return }
-                webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
                 capabilityRouter.cancelSession(
                     pluginID: session.pluginID,
                     sessionID: session.instanceID
@@ -893,7 +873,6 @@ final class PluginPlatformService: ObservableObject {
     fileprivate func sessionWindowDidClose(sessionID: String) {
         sessionWindows.removeValue(forKey: sessionID)
         guard let session = sessions.removeValue(forKey: sessionID) else { return }
-        webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: sessionID)
         capabilityRouter.cancelSession(
             pluginID: session.pluginID,
             sessionID: session.instanceID
@@ -907,7 +886,6 @@ final class PluginPlatformService: ObservableObject {
 
     func shutdown() {
         for session in sessions.values {
-            webViewRegistry.cancelSession(pluginID: session.pluginID, sessionID: session.id)
             capabilityRouter.cancelSession(
                 pluginID: session.pluginID,
                 sessionID: session.instanceID
@@ -927,7 +905,6 @@ final class PluginPlatformService: ObservableObject {
         let controller = sessionWindows[sessionID] ?? PluginSessionWindowController(
             service: self,
             sessionID: sessionID,
-            commandID: session.commandID,
             title: session.title
         )
         sessionWindows[sessionID] = controller

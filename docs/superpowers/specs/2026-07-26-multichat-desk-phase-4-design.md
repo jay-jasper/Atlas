@@ -1,5 +1,9 @@
 # MultiChat Desk Phase 4: Advanced Workflows
 
+> **Superseded 2026-07-29.** MultiChat Desk was removed from Atlas together with
+> the plugin WebView capability. This document is kept only as a design record;
+> nothing here describes shipping behaviour.
+
 **Date:** 2026-07-26
 **Status:** Approved
 **Target:** Atlas Direct on macOS

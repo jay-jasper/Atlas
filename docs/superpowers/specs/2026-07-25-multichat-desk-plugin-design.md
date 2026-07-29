@@ -1,5 +1,9 @@
 # MultiChat Desk Third-Party Plugin Integration
 
+> **Superseded 2026-07-29.** MultiChat Desk was removed from Atlas together with
+> the plugin WebView capability. This document is kept only as a design record;
+> nothing here describes shipping behaviour.
+
 **Date:** 2026-07-25
 **Status:** Approved for planning
 **Target:** Atlas Direct on macOS

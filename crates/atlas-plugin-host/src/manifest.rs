@@ -43,12 +43,12 @@ pub struct Capabilities {
     pub storage: bool,
     #[serde(default)]
     pub clipboard: bool,
-    /// Whether the plugin may render a WebView (Tier 3) node.
-    #[serde(default)]
-    pub webview: bool,
-    /// Whether embedded WebView JS may call back into the plugin.
-    #[serde(default)]
-    pub webview_bridge: bool,
+    /// Removed capabilities. Parsed only so that manifests still declaring them
+    /// fail loudly instead of silently installing without the capability.
+    #[serde(default, rename = "webview")]
+    pub legacy_webview: Option<bool>,
+    #[serde(default, rename = "webview_bridge")]
+    pub legacy_webview_bridge: Option<bool>,
     /// For MCP plugins: the tool names the plugin exposes.
     #[serde(default)]
     pub exposed_tools: Vec<String>,
@@ -79,16 +79,22 @@ impl Capabilities {
                 CapabilityGrant::new(CapabilityId::ClipboardWrite, CapabilityTarget::Any),
             ]);
         }
-        if self.webview {
-            grants.push(CapabilityGrant::new(
-                CapabilityId::UiWebview,
-                CapabilityTarget::Any,
-            ));
-        }
         grants.extend(self.exposed_tools.iter().map(|tool| {
             CapabilityGrant::new(CapabilityId::McpTools, CapabilityTarget::Tool(tool.clone()))
         }));
         Ok(grants)
+    }
+
+    /// True when a manifest still declares the removed webview capability, in
+    /// either the legacy boolean form or the P0 target-scoped form.
+    pub fn declares_removed_webview(&self) -> bool {
+        self.legacy_webview.is_some()
+            || self.legacy_webview_bridge.is_some()
+            || self.requested.iter().any(|value| {
+                value == "ui.webview"
+                    || value.starts_with("ui.webview:")
+                    || value.starts_with("ui.webview.")
+            })
     }
 }
 
@@ -115,8 +121,8 @@ pub enum ManifestError {
     MissingField(&'static str),
     #[error("MCP plugins must specify runtime.command")]
     McpMissingCommand,
-    #[error("webview-bridge capability requires the webview capability")]
-    BridgeWithoutWebview,
+    #[error("the webview capability was removed; plugins must use urls.open instead")]
+    WebViewRemoved,
 }
 
 impl PluginManifest {
@@ -138,8 +144,8 @@ impl PluginManifest {
         if self.runtime.kind == RuntimeKind::Mcp && self.runtime.command.is_none() {
             return Err(ManifestError::McpMissingCommand);
         }
-        if self.capabilities.webview_bridge && !self.capabilities.webview {
-            return Err(ManifestError::BridgeWithoutWebview);
+        if self.capabilities.declares_removed_webview() {
+            return Err(ManifestError::WebViewRemoved);
         }
         Ok(())
     }
@@ -189,7 +195,6 @@ mod tests {
         assert_eq!(manifest.capabilities.requested, vec!["notifications.post"]);
         assert!(manifest.capabilities.storage);
         assert!(manifest.capabilities.clipboard);
-        assert!(!manifest.capabilities.webview);
     }
 
     #[test]
@@ -254,17 +259,24 @@ mod tests {
     }
 
     #[test]
-    fn rejects_bridge_without_webview() {
-        let err = PluginManifest::parse(
-            r#"
-            name = "x"
-            version = "1.0.0"
-            [capabilities]
-            webview_bridge = true
-            "#,
-        )
-        .unwrap_err();
-        assert_eq!(err, ManifestError::BridgeWithoutWebview);
+    fn rejects_removed_webview_capability() {
+        for capabilities in [
+            "webview = true",
+            "webview_bridge = true",
+            r#"requested = ["ui.webview:chatgpt.com"]"#,
+            r#"requested = ["ui.webview.automation"]"#,
+        ] {
+            let err = PluginManifest::parse(&format!(
+                r#"
+                name = "x"
+                version = "1.0.0"
+                [capabilities]
+                {capabilities}
+                "#,
+            ))
+            .unwrap_err();
+            assert_eq!(err, ManifestError::WebViewRemoved, "{capabilities}");
+        }
     }
 
     #[test]

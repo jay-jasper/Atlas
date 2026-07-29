@@ -11,7 +11,7 @@
 
 | # | Decision | Rationale |
 |---|----------|-----------|
-| D1 | Cross-platform UI = **UI schema (Block Kit) + one native renderer per platform** (SwiftUI / WinUI 3 / GTK-or-Qt). Plugins never touch platform APIs. | Only architecture that satisfies all three: any-language plugins, true native controls, cross-platform. Raycast-for-Windows validates it (same plugin API, per-platform native host). |
+| D1 | Cross-platform UI = **UI schema (Block Kit) + one native renderer per platform** (SwiftUI / WinUI 3 / GTK-or-Qt). Plugins never touch platform APIs. | Only architecture that satisfies all three: any-language plugins, true native controls, cross-platform. **Rationale weakened 2026-07-29:** the original evidence was "Raycast-for-Windows validates it (same plugin API, per-platform native host)". Raycast 2.0 abandoned per-platform native renderers for one React frontend hosted in WKWebView/WebView2, so that precedent no longer supports D1. The decision stands for now on its own merits (native feel, no web runtime in the shell) but needs re-argument before a second platform is funded. |
 | D2 | Promote the Block Kit schema from a macOS implementation detail to a **Rust core crate (`atlas-ui-schema`)** — single source of truth; each shell consumes it. | Each new platform then costs one shell + one renderer; the plugin ecosystem is inherited for free. |
 | D3 | Add **Track C: embedded JS plugins** on a QuickJS-family engine via `rquickjs` (QuickJS-NG bindings), behind a `JsEngine` trait. PrimJS is a possible future backend, not the initial one. | JS is the lowest-friction authoring track (Raycast-shaped ecosystem). PrimJS direct embedding rejected for now (see §4). |
 | D4 | **ExtensionKit and dylib rejected** for third-party native UI. ExtensionKit is macOS-13+-only (fails cross-platform); dylib is unsandboxed, ABI-fragile, App-Store-forbidden. | ExtensionKit may return later as a macOS-only escape hatch; not part of the core plugin contract. |
@@ -19,7 +19,7 @@
 | D6 | **Raycast compatibility in two phases**: Phase 1 (now) — native JS API deliberately shaped like `@raycast/api` + a codemod migration tool. Phase 2 (conditional) — full Node-based compat runtime, direct-distribution only. | Vicinae (C++/Qt launcher, 8.5k★) proves a compat runtime is feasible and a growth lever, but it carries a permanent API-chasing tax and requires unsandboxed Node. Do not pay until ecosystem cold-start demands it. |
 | D7 | **Trust tiers**: store-signed plugins may be granted wide capabilities (e.g. `shell.exec` with confirmation); sideloaded plugins are locked to the strict sandbox. Fully untrusted / unreviewed distribution is WASM-track-only. | Middle path between Raycast's zero-sandbox + store-review model and a pure capability sandbox: safer than Raycast, easier to grow than sandbox-only. |
 
-The "three-way trade-off law" that drives D1/D4: **any-language plugins / true native UI / arbitrary custom UI — pick at most two.** Atlas picks the first two; Tier 3 WebView (existing spec §3.1) remains the documented escape hatch for the third.
+The "three-way trade-off law" that drives D1/D4: **any-language plugins / true native UI / arbitrary custom UI — pick at most two.** Atlas picks the first two. **Updated 2026-07-29:** there is no third option any more — Tier 3 WebView was removed from the plugin contract. Plugins that need arbitrary web UI open a URL in the system browser (`urls.open`).
 
 ---
 
@@ -44,7 +44,7 @@ All tracks emit the same `atlas-ui-schema` tree; the renderer cannot tell which 
 | Author writes Rust/Go/Zig | A |
 | Unreviewed third-party distribution | A only (real sandbox) |
 | Heavy integration, resident process, broad system access | B (MCP, high trust bar) |
-| UI inexpressible in Block Kit | Tier 3 WebView (existing spec) |
+| UI inexpressible in Block Kit | Not supported. Request a schema capability, or open a URL in the system browser. |
 
 Rule of thumb for authors: *"Is your plugin expressible as search box + list + detail + a few actions? → JS track. If not, first ask Atlas for a capability; still no → WASM/MCP."*
 

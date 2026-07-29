@@ -112,32 +112,43 @@ struct KeyRecorderView: View {
     }
 
     private func keyCharForCode(_ code: Int) -> String {
-        switch code {
-        case 49: return "Space"
-        case 36: return "↩"
-        case 48: return "⇥"
-        case 53: return "⎋"
-        default:
-            if let str = keyStringFromKeyCode(UInt16(code)) { return str.uppercased() }
-            return "(\(code))"
-        }
-    }
-
-    private func keyStringFromKeyCode(_ keyCode: UInt16) -> String? {
-        let source = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
-        guard let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
-        let layout = unsafeBitCast(layoutData, to: CFData.self)
-        let keyboardLayout = unsafeBitCast(CFDataGetBytePtr(layout), to: UnsafePointer<UCKeyboardLayout>.self)
-        var deadKeyState: UInt32 = 0
-        var chars = [UniChar](repeating: 0, count: 4)
-        var len = 0
-        UCKeyTranslate(keyboardLayout, keyCode, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
-                       OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, 4, &len, &chars)
-        return len > 0 ? String(utf16CodeUnits: chars, count: len) : nil
+        atlasKeyChar(forKeyCode: code)
     }
 }
 
-private struct HotkeyCaptureView: NSViewRepresentable {
+/// 按键显示名。命令表格与全局热键录制共用。
+func atlasKeyChar(forKeyCode code: Int) -> String {
+    switch code {
+    case 49: return "Space"
+    case 36: return "↩"
+    case 48: return "⇥"
+    case 53: return "⎋"
+    default:
+        if let str = atlasKeyString(fromKeyCode: UInt16(code)) { return str.uppercased() }
+        return "(\(code))"
+    }
+}
+
+/// 完整快捷键显示,例如 `⌥⇧K`。
+func atlasHotkeyDisplay(keyCode: Int, modifiers: UInt) -> String {
+    HotkeyConfig(keyCode: keyCode, modifiers: modifiers)
+        .displayString(keyChar: atlasKeyChar(forKeyCode: keyCode))
+}
+
+private func atlasKeyString(fromKeyCode keyCode: UInt16) -> String? {
+    let source = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
+    guard let layoutData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+    let layout = unsafeBitCast(layoutData, to: CFData.self)
+    let keyboardLayout = unsafeBitCast(CFDataGetBytePtr(layout), to: UnsafePointer<UCKeyboardLayout>.self)
+    var deadKeyState: UInt32 = 0
+    var chars = [UniChar](repeating: 0, count: 4)
+    var len = 0
+    UCKeyTranslate(keyboardLayout, keyCode, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
+                   OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, 4, &len, &chars)
+    return len > 0 ? String(utf16CodeUnits: chars, count: len) : nil
+}
+
+struct HotkeyCaptureView: NSViewRepresentable {
     let isActive: Bool
     let onCapture: (Int, NSEvent.ModifierFlags) -> Void
 

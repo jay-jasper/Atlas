@@ -1,5 +1,5 @@
 //! Capability gating: the host checks a plugin's declared capabilities before
-//! performing a gated operation (network, storage, clipboard, webview).
+//! performing a gated operation (network, storage, clipboard).
 
 use crate::broker::CapabilityGrant;
 use crate::manifest::Capabilities;
@@ -14,8 +14,6 @@ pub enum CapabilityError {
     StorageDenied,
     #[error("clipboard capability is not granted")]
     ClipboardDenied,
-    #[error("webview capability is not granted")]
-    WebViewDenied,
     #[error("MCP tool '{0}' is not exposed by the plugin manifest")]
     ToolDenied(String),
 }
@@ -70,14 +68,6 @@ impl<'a> CapabilityGuard<'a> {
         }
     }
 
-    pub fn check_webview(&self) -> Result<(), CapabilityError> {
-        if self.capabilities.webview {
-            Ok(())
-        } else {
-            Err(CapabilityError::WebViewDenied)
-        }
-    }
-
     pub fn check_tool(&self, tool: &str) -> Result<(), CapabilityError> {
         if self
             .capabilities
@@ -102,8 +92,8 @@ mod tests {
             network: vec!["api.github.com".to_string()],
             storage: true,
             clipboard: false,
-            webview: false,
-            webview_bridge: false,
+            legacy_webview: None,
+            legacy_webview_bridge: None,
             exposed_tools: vec![],
         }
     }
@@ -141,7 +131,6 @@ mod tests {
             guard.check_clipboard(),
             Err(CapabilityError::ClipboardDenied)
         );
-        assert_eq!(guard.check_webview(), Err(CapabilityError::WebViewDenied));
         assert_eq!(
             guard.check_tool("delete_everything"),
             Err(CapabilityError::ToolDenied("delete_everything".into()))

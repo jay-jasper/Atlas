@@ -1,5 +1,4 @@
 import XCTest
-import WebKit
 @testable import Atlas
 
 @MainActor
@@ -32,111 +31,6 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertEqual(service.sessions["session-a"]?.root.value, .string("new"))
         XCTAssertEqual(service.sessions["session-a"]?.revision, 1)
         XCTAssertNil(service.sessions["session-b"])
-    }
-
-    func testPatchRetainsFourWebViewGenerationsAndUICloseCancelsThem() throws {
-        let service = PluginPlatformService(
-            runtime: FakePluginPlatformRuntime(),
-            startImmediately: false,
-            presentsSessionWindows: false
-        )
-        service.receive(event(
-            kind: .uiOpen,
-            pluginID: "com.atlas.multichat",
-            instanceID: "instance-a",
-            sessionID: "session-a",
-            payload: #"""
-            {
-              "title":"MultiChat",
-              "root":{"kind":"vstack","id":"root","children":[
-                {"kind":"text","id":"status","value":"old"},
-                {"kind":"web-view","id":"chatgpt","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"]},
-                {"kind":"web-view","id":"claude","url":"https://claude.ai/","allowed_hosts":["claude.ai"]},
-                {"kind":"web-view","id":"gemini","url":"https://gemini.google.com/","allowed_hosts":["google.com"]},
-                {"kind":"web-view","id":"grok","url":"https://grok.com/","allowed_hosts":["grok.com"]}
-              ]}
-            }
-            """#
-        ))
-        let nodeIDs = ["chatgpt", "claude", "gemini", "grok"]
-        let webViews = nodeIDs.map { _ in WKWebView() }
-        let keys = nodeIDs.map {
-            PluginWebViewKey(
-                pluginID: "com.atlas.multichat",
-                sessionID: "session-a",
-                nodeID: $0
-            )
-        }
-        let generations = zip(keys, webViews).map {
-            service.webViewRegistry.register($1, for: $0)
-        }
-
-        service.receive(event(
-            kind: .uiPatch,
-            pluginID: "com.atlas.multichat",
-            instanceID: "instance-a",
-            sessionID: "session-a",
-            payload: #"{"kind":"set-text","id":"status","value":"new"}"#
-        ))
-
-        for (index, key) in keys.enumerated() {
-            XCTAssertEqual(service.webViewRegistry.generation(for: key), generations[index])
-            XCTAssertTrue(
-                service.webViewRegistry.resolve(key, generation: generations[index])
-                    === webViews[index]
-            )
-        }
-
-        var cancelled = false
-        service.webViewRegistry.trackCancellation(for: keys[0]) {
-            cancelled = true
-        }
-        service.receive(event(
-            kind: .uiClose,
-            pluginID: "com.atlas.multichat",
-            instanceID: "instance-a",
-            sessionID: "session-a",
-            payload: "{}"
-        ))
-
-        XCTAssertTrue(cancelled)
-        XCTAssertTrue(keys.allSatisfy { service.webViewRegistry.resolve($0) == nil })
-    }
-
-    func testExplicitSessionCancelCancelsRegisteredWebViewWork() {
-        let service = PluginPlatformService(
-            runtime: FakePluginPlatformRuntime(),
-            startImmediately: false,
-            presentsSessionWindows: false
-        )
-        service.receive(event(
-            kind: .uiOpen,
-            pluginID: "com.atlas.multichat",
-            instanceID: "instance-cancel",
-            sessionID: "session-cancel",
-            payload: #"""
-            {
-              "title":"MultiChat",
-              "root":{"kind":"web-view","id":"chatgpt","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"]}
-            }
-            """#
-        ))
-        let key = PluginWebViewKey(
-            pluginID: "com.atlas.multichat",
-            sessionID: "session-cancel",
-            nodeID: "chatgpt"
-        )
-        let webView = WKWebView()
-        service.webViewRegistry.register(webView, for: key)
-        var cancelled = false
-        service.webViewRegistry.trackCancellation(for: key) {
-            cancelled = true
-        }
-
-        service.cancel(sessionID: "session-cancel")
-
-        XCTAssertTrue(cancelled)
-        XCTAssertNil(service.webViewRegistry.resolve(key))
     }
 
     func testConsentCanDenySubset() {
@@ -189,7 +83,7 @@ final class PluginPlatformServiceTests: XCTestCase {
         )
         service.receive(event(
             kind: .hostRequest,
-            pluginID: "com.atlas.multichat",
+            pluginID: "dev.example.panels",
             instanceID: "instance-1",
             requestID: "request-1",
             payload: #"""
@@ -201,7 +95,7 @@ final class PluginPlatformServiceTests: XCTestCase {
 
         XCTAssertEqual(
             spy.context,
-            PluginCapabilityContext(pluginID: "com.atlas.multichat", sessionID: "instance-1")
+            PluginCapabilityContext(pluginID: "dev.example.panels", sessionID: "instance-1")
         )
     }
 
@@ -215,15 +109,15 @@ final class PluginPlatformServiceTests: XCTestCase {
         )
         service.receive(event(
             kind: .uiOpen,
-            pluginID: "com.atlas.multichat",
+            pluginID: "dev.example.panels",
             instanceID: "instance-cleanup",
             sessionID: "session-cleanup",
-            payload: #"{"title":"MultiChat","root":{"kind":"text","id":"status","value":"ready"}}"#
+            payload: #"{"title":"Panels","root":{"kind":"text","id":"status","value":"ready"}}"#
         ))
 
         service.receive(event(
             kind: .uiClose,
-            pluginID: "com.atlas.multichat",
+            pluginID: "dev.example.panels",
             instanceID: "instance-cleanup",
             sessionID: "session-cleanup",
             payload: "{}"
@@ -232,7 +126,7 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertEqual(
             spy.cancelledContexts,
             [PluginCapabilityContext(
-                pluginID: "com.atlas.multichat",
+                pluginID: "dev.example.panels",
                 sessionID: "instance-cleanup"
             )]
         )
@@ -249,10 +143,10 @@ final class PluginPlatformServiceTests: XCTestCase {
         for suffix in ["cancel", "shutdown"] {
             service.receive(event(
                 kind: .uiOpen,
-                pluginID: "com.atlas.multichat",
+                pluginID: "dev.example.panels",
                 instanceID: "instance-\(suffix)",
                 sessionID: "session-\(suffix)",
-                payload: #"{"title":"MultiChat","root":{"kind":"text","id":"status","value":"ready"}}"#
+                payload: #"{"title":"Panels","root":{"kind":"text","id":"status","value":"ready"}}"#
             ))
         }
 
@@ -261,13 +155,13 @@ final class PluginPlatformServiceTests: XCTestCase {
 
         XCTAssertTrue(spy.cancelledContexts.contains(
             PluginCapabilityContext(
-                pluginID: "com.atlas.multichat",
+                pluginID: "dev.example.panels",
                 sessionID: "instance-cancel"
             )
         ))
         XCTAssertTrue(spy.cancelledContexts.contains(
             PluginCapabilityContext(
-                pluginID: "com.atlas.multichat",
+                pluginID: "dev.example.panels",
                 sessionID: "instance-shutdown"
             )
         ))
@@ -287,11 +181,11 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertNil(service.lastError)
     }
 
-    func testDefaultCommandPrefersWorkspaceOverSortedQuickCatalog() {
+    func testDefaultCommandUsesFirstCatalogCommand() {
         let runtime = FakePluginPlatformRuntime()
         runtime.statusRecords = [
             PluginStatusRecord(
-                pluginId: "com.atlas.multichat-desk",
+                pluginId: "dev.example.panels-desk",
                 version: "0.4.0",
                 updatedAtUnixSeconds: 1,
                 publisher: "Atlas",
@@ -302,14 +196,14 @@ final class PluginPlatformServiceTests: XCTestCase {
                 observingUpdate: false,
                 catalogJson: """
                 {
-                  "title":"MultiChat Desk",
+                  "title":"Panels Desk",
                   "commands":[
                     {
-                      "id":"quick","title":"Quick","description":"",
+                      "id":"browse","title":"Browse","description":"",
                       "aliases":[],"localizations":{}
                     },
                     {
-                      "id":"workspace","title":"Workspace","description":"",
+                      "id":"settings","title":"Settings","description":"",
                       "aliases":[],"localizations":{}
                     }
                   ]
@@ -319,71 +213,33 @@ final class PluginPlatformServiceTests: XCTestCase {
         ]
         let service = PluginPlatformService(runtime: runtime)
 
-        service.startDefaultCommand(pluginID: "com.atlas.multichat-desk")
+        service.startDefaultCommand(pluginID: "dev.example.panels-desk")
 
-        XCTAssertEqual(runtime.lastStartedCommandID, "workspace")
+        XCTAssertEqual(runtime.lastStartedCommandID, "browse")
     }
 
-    func testQuickCommandToggleStartsOnceReusesWindowAndKeepsWorkspacePresentation() throws {
+    func testToggleCommandStartsOnlyOncePerCommand() {
         let runtime = FakePluginPlatformRuntime()
         let service = PluginPlatformService(
             runtime: runtime,
             startImmediately: false,
-            presentsSessionWindows: true
+            presentsSessionWindows: false
         )
 
-        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
-        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
-        XCTAssertEqual(runtime.startCommandCount, 1)
-        XCTAssertEqual(runtime.lastStartedPluginID, "com.atlas.multichat-desk")
-        XCTAssertEqual(runtime.lastStartedCommandID, "quick")
-
+        service.toggleCommand(pluginID: "dev.example.panels", commandID: "main")
         service.receive(event(
             kind: .uiOpen,
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "quick",
-            instanceID: "instance-quick",
-            sessionID: "session-quick",
-            payload: #"{"title":"MultiChat Quick","root":{"kind":"text","id":"root","value":"ready"}}"#
+            pluginID: "dev.example.panels",
+            commandID: "main",
+            instanceID: "instance-main",
+            sessionID: "session-main",
+            payload: #"{"title":"Panels","root":{"kind":"text","id":"root","value":"ready"}}"#
         ))
-        let quick = try XCTUnwrap(service.windowSnapshot(
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "quick"
-        ))
-        XCTAssertEqual(quick.size.width, 620, accuracy: 1)
-        XCTAssertEqual(quick.size.height, 720, accuracy: 1)
-        XCTAssertEqual(quick.minimumSize, NSSize(width: 480, height: 520))
-        XCTAssertEqual(quick.level, .floating)
-        XCTAssertTrue(quick.isVisible)
+        service.toggleCommand(pluginID: "dev.example.panels", commandID: "main")
 
-        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
-        XCTAssertFalse(try XCTUnwrap(service.windowSnapshot(
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "quick"
-        )).isVisible)
-        service.toggleCommand(pluginID: "com.atlas.multichat-desk", commandID: "quick")
-        XCTAssertTrue(try XCTUnwrap(service.windowSnapshot(
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "quick"
-        )).isVisible)
         XCTAssertEqual(runtime.startCommandCount, 1)
-
-        service.receive(event(
-            kind: .uiOpen,
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "workspace",
-            instanceID: "instance-workspace",
-            sessionID: "session-workspace",
-            payload: #"{"title":"MultiChat","root":{"kind":"text","id":"root","value":"ready"}}"#
-        ))
-        let workspace = try XCTUnwrap(service.windowSnapshot(
-            pluginID: "com.atlas.multichat-desk",
-            commandID: "workspace"
-        ))
-        XCTAssertEqual(workspace.size.width, 1100, accuracy: 1)
-        XCTAssertEqual(workspace.size.height, 760, accuracy: 1)
-        XCTAssertEqual(workspace.minimumSize, NSSize(width: 720, height: 520))
-        XCTAssertEqual(workspace.level, .normal)
+        XCTAssertEqual(runtime.lastStartedPluginID, "dev.example.panels")
+        XCTAssertEqual(runtime.lastStartedCommandID, "main")
     }
 
     func testPluginCommandsResolveLocaleAndMatchAliases() throws {

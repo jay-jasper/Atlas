@@ -43,17 +43,13 @@ pub fn update_available(current: &str, latest: &str) -> Result<bool, VersionErro
 
 /// Validates that an install package lists the files an Atlas plugin requires:
 /// always `plugin.toml`, plus a runtime entry (`*.wasm` for WASM plugins, or any
-/// entry for MCP). `webview` UI requires a `web/` bundle.
+/// entry for MCP).
 pub fn validate_package_for_runtime(
     files: &[String],
     runtime: crate::manifest::RuntimeKind,
-    requires_webview: bool,
 ) -> Result<(), String> {
     if !files.iter().any(|f| f == "plugin.toml") {
         return Err("package is missing plugin.toml".into());
-    }
-    if requires_webview && !files.iter().any(|f| f.starts_with("web/")) {
-        return Err("plugin declares the webview capability but ships no web/ bundle".into());
     }
     if runtime == crate::manifest::RuntimeKind::Wasm && !files.iter().any(|f| f.ends_with(".wasm"))
     {
@@ -62,8 +58,8 @@ pub fn validate_package_for_runtime(
     Ok(())
 }
 
-pub fn validate_package(files: &[String], requires_webview: bool) -> Result<(), String> {
-    validate_package_for_runtime(files, crate::manifest::RuntimeKind::Wasm, requires_webview)
+pub fn validate_package(files: &[String]) -> Result<(), String> {
+    validate_package_for_runtime(files, crate::manifest::RuntimeKind::Wasm)
 }
 
 #[cfg(test)]
@@ -94,24 +90,12 @@ mod tests {
     #[test]
     fn validates_package_contents() {
         let files = vec!["plugin.toml".to_string(), "plugin.wasm".to_string()];
-        assert!(validate_package(&files, false).is_ok());
-        assert!(validate_package(&["plugin.wasm".to_string()], false).is_err());
-    }
-
-    #[test]
-    fn webview_package_requires_web_bundle() {
-        let files = vec!["plugin.toml".to_string(), "plugin.wasm".to_string()];
-        assert!(validate_package(&files, true).is_err());
-        let with_web = vec![
-            "plugin.toml".to_string(),
-            "plugin.wasm".to_string(),
-            "web/index.html".to_string(),
-        ];
-        assert!(validate_package(&with_web, true).is_ok());
+        assert!(validate_package(&files).is_ok());
+        assert!(validate_package(&["plugin.wasm".to_string()]).is_err());
     }
 
     #[test]
     fn wasm_package_requires_module() {
-        assert!(validate_package(&["plugin.toml".to_string()], false).is_err());
+        assert!(validate_package(&["plugin.toml".to_string()]).is_err());
     }
 }

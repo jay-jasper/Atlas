@@ -314,7 +314,7 @@ private enum ShellToolPrefs {
     private static let dashboardKey = "atlas.shell.dashboard"
 
     /// Starter set for first launch: the everyday tools.
-    private static let defaultDashboard = ["screenshot", "clipboard", "monitoring", "color-picker"]
+    private static let defaultDashboard: [String] = []
 
     static func loadDashboard() -> [String] {
         UserDefaults.standard.stringArray(forKey: dashboardKey) ?? defaultDashboard
@@ -865,8 +865,6 @@ struct ContentView: View {
             }
         case .plugins:
             pluginsTabView
-        case .raycast:
-            RaycastTab()
         case .ai:
             AITabView()
         case .about:
@@ -889,12 +887,12 @@ struct ContentView: View {
                     )
                 },
                 dashboardView: { AnyView(self.pluginsDashboard) },
-                menuPanelConfigView: { AnyView(MenuPanelConfigView(store: self.menuWidgetStore)) },
                 commandsView: {
                     AnyView(CommandsTableView(
                         aliases: paletteState.launcherAliases,
                         hotkeys: paletteState.launcherCommandHotkeys,
                         favorites: paletteState.launcherFavorites,
+                        enabled: paletteState.launcherCommandEnabled,
                         hotkeyConflicts: paletteState.commandHotkeyConflicts,
                         rootItems: { [weak controller = paletteState.controller] in
                             controller?.allRootItems() ?? []

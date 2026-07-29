@@ -133,9 +133,7 @@ impl Builder {
                     "unsupported APIs are present".into(),
                 ));
             }
-            capabilities.extend(analysis.capabilities.into_iter().filter(|capability| {
-                !is_webview_only_domain(capability, &normalized.capabilities)
-            }));
+            capabilities.extend(analysis.capabilities);
             commands.push((command.name.clone(), entrypoint, command.mode));
         }
         let current = std::env::current_dir()?;
@@ -200,21 +198,6 @@ impl Builder {
             report: normalized.report,
         })
     }
-}
-
-fn is_webview_only_domain(capability: &str, declared: &BTreeSet<String>) -> bool {
-    let Some(host) = capability.strip_prefix("network.https:") else {
-        return false;
-    };
-    let webview_declared = declared
-        .iter()
-        .filter_map(|grant| grant.strip_prefix("ui.webview:"))
-        .any(|allowed| host == allowed || host.ends_with(&format!(".{allowed}")));
-    let network_declared = declared
-        .iter()
-        .filter_map(|grant| grant.strip_prefix("network.https:"))
-        .any(|allowed| host == allowed || host.ends_with(&format!(".{allowed}")));
-    webview_declared && !network_declared
 }
 
 fn resolve_entrypoint(source: &Path, command: &str) -> Result<PathBuf, BuilderError> {

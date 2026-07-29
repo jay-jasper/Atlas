@@ -77,6 +77,12 @@ tests_group = project.main_group["AtlasTests"] or abort "AtlasTests group missin
   end
 end
 
+# Prune test references whose backing files were deleted.
+tests_group.files.select { |f| !File.exist?(File.join(repo_macos, "AtlasTests", f.path.to_s)) }.each do |reference|
+  reference.build_files.each(&:remove_from_project)
+  reference.remove_from_project
+end
+
 # Drop references to palette view layer files once they are deleted from disk;
 # re-add them while they still exist.
 palette_group = atlas_group["CommandPalette"]

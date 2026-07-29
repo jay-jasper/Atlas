@@ -17,8 +17,6 @@ pub enum CapabilityId {
     NotificationsPost,
     ApplicationsFrontmost,
     UrlsOpen,
-    UiWebview,
-    UiWebviewAutomation,
     AiGenerate,
     FilesSave,
     McpTools,
@@ -36,8 +34,6 @@ impl CapabilityId {
             Self::NotificationsPost => "notifications.post",
             Self::ApplicationsFrontmost => "applications.frontmost",
             Self::UrlsOpen => "urls.open",
-            Self::UiWebview => "ui.webview",
-            Self::UiWebviewAutomation => "ui.webview.automation",
             Self::AiGenerate => "ai.generate",
             Self::FilesSave => "files.save",
             Self::McpTools => "mcp.tools",
@@ -59,8 +55,6 @@ impl FromStr for CapabilityId {
             "notifications.post" => Ok(Self::NotificationsPost),
             "applications.frontmost" => Ok(Self::ApplicationsFrontmost),
             "urls.open" => Ok(Self::UrlsOpen),
-            "ui.webview" => Ok(Self::UiWebview),
-            "ui.webview.automation" => Ok(Self::UiWebviewAutomation),
             "ai.generate" => Ok(Self::AiGenerate),
             "files.save" => Ok(Self::FilesSave),
             "mcp.tools" => Ok(Self::McpTools),
@@ -319,16 +313,10 @@ fn parse_declared_target(
     target: Option<&str>,
 ) -> Result<CapabilityTarget, BrokerError> {
     match capability {
-        CapabilityId::NetworkHttps | CapabilityId::UiWebview => target
+        CapabilityId::NetworkHttps => target
             .ok_or_else(|| BrokerError::new("missing-target", "capability needs a host"))
             .and_then(normalize_host)
             .map(CapabilityTarget::Host),
-        CapabilityId::UiWebviewAutomation => target.map_or(Ok(CapabilityTarget::Any), |_| {
-            Err(BrokerError::new(
-                "invalid-target",
-                "ui.webview.automation does not accept a manifest target",
-            ))
-        }),
         CapabilityId::AiGenerate | CapabilityId::FilesSave => {
             if target.is_some() {
                 Err(BrokerError::new(
@@ -367,14 +355,10 @@ fn request_target(
     resource: Option<&str>,
 ) -> Result<CapabilityTarget, BrokerError> {
     match capability {
-        CapabilityId::NetworkHttps | CapabilityId::UiWebview => {
+        CapabilityId::NetworkHttps => {
             let resource = resource
                 .ok_or_else(|| BrokerError::new("missing-target", "request is missing its host"))?;
             normalize_https_resource(resource).map(CapabilityTarget::Host)
-        }
-        CapabilityId::UiWebviewAutomation => {
-            let host = required_target(resource, "host")?;
-            normalize_host(&host).map(CapabilityTarget::Host)
         }
         CapabilityId::AiGenerate | CapabilityId::FilesSave => {
             if resource.is_some() {

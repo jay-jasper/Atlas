@@ -358,15 +358,12 @@ dependencies = [
  "image",
  "notify",
  "serde",
- "serde_json",
  "starship-battery",
  "sysinfo",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
- "uuid",
  "xcap",
- "zip",
 ]
 
 [[package]]
@@ -544,7 +541,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
- "url",
 ]
 
 [[package]]

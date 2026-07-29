@@ -94,28 +94,6 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@22.19.11)
 
-  plugins/ai-web-hub:
-    dependencies:
-      '@atlas/api':
-        specifier: workspace:*
-        version: link:../../packages/atlas-api
-      react:
-        specifier: 19.2.4
-        version: 19.2.4
-
-  plugins/multichat-desk:
-    dependencies:
-      '@atlas/api':
-        specifier: workspace:*
-        version: link:../../packages/atlas-api
-      react:
-        specifier: 19.2.4
-        version: 19.2.4
-    devDependencies:
-      linkedom:
-        specifier: 0.18.12
-        version: 0.18.12
-
 packages:
 
   '@esbuild/aix-ppc64@0.28.1':

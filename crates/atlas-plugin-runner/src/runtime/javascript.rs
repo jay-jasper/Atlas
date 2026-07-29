@@ -210,7 +210,7 @@ mod tests {
         let messages = adapter
             .decode_status(JsCallStatus::HostRequests(vec![serde_json::json!({
                 "requestId": "request-1",
-                "capability": "ui.webview.automation",
+                "capability": "network.https",
                 "payload": {
                     "resource": "chatgpt.com",
                     "nodeId": "chatgpt-pane"

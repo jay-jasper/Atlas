@@ -17,6 +17,8 @@ final class LauncherSearchCoordinator: ObservableObject {
     private let fallbackItems: (String) -> [LauncherItem]
     private let aliases: AliasResolving?
     private let aliasName: (String) -> String?
+    /// 命令启用判定。禁用的命令不进入任何搜索结果分区。
+    var isCommandEnabled: (String) -> Bool = { _ in true }
 
     private var generation = 0
     private var searchTask: Task<Void, Never>?
@@ -188,8 +190,10 @@ final class LauncherSearchCoordinator: ObservableObject {
     private func publish(generation activeGeneration: Int) {
         guard activeGeneration == generation else { return }
         let trimmed = currentQuery.trimmingCharacters(in: .whitespaces)
-        let allItems = currentFastItems + slowResults.values.flatMap { $0 }
-        let candidateItems = currentCandidateItems + slowCandidates.values.flatMap { $0 }
+        let allItems = (currentFastItems + slowResults.values.flatMap { $0 })
+            .filter { isCommandEnabled($0.id) }
+        let candidateItems = (currentCandidateItems + slowCandidates.values.flatMap { $0 })
+            .filter { isCommandEnabled($0.id) }
 
         sections = LauncherSectionBuilder.assemble(
             items: allItems,
@@ -202,7 +206,7 @@ final class LauncherSearchCoordinator: ObservableObject {
             },
             favorites: currentFavorites,
             records: currentRecords,
-            fallbackItems: currentFallbackItems
+            fallbackItems: currentFallbackItems.filter { isCommandEnabled($0.id) }
         )
     }
 }

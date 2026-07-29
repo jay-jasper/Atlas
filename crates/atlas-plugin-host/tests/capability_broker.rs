@@ -148,32 +148,22 @@ fn rejects_grant_that_exceeds_manifest_upper_bound() {
 }
 
 #[test]
-fn webview_automation_requires_umbrella_grant() {
-    let manifest = manifest(&["ui.webview.automation", "ui.webview:chatgpt.com"]);
-    let identity = PluginIdentity::from_manifest(&manifest);
-    let broker = CapabilityBroker::for_manifest(
-        &manifest,
-        vec![
-            CapabilityGrant::new(CapabilityId::UiWebviewAutomation, CapabilityTarget::Any),
-            CapabilityGrant::new(
-                CapabilityId::UiWebview,
-                CapabilityTarget::Host("chatgpt.com".into()),
-            ),
-        ],
-    )
-    .unwrap();
-
-    assert!(broker
-        .authorize(
-            &identity,
-            &request("ui.webview.automation", Some("chatgpt.com"))
-        )
-        .is_allowed());
+fn removed_webview_capabilities_are_unknown() {
+    for capability in ["ui.webview:chatgpt.com", "ui.webview.automation"] {
+        let removed = manifest(&[capability]);
+        assert_eq!(
+            CapabilityBroker::for_manifest(&removed, vec![])
+                .unwrap_err()
+                .code(),
+            "unknown-capability",
+            "{capability}"
+        );
+    }
 }
 
 #[test]
-fn identity_tool_and_scoped_webview_are_enforced() {
-    let manifest = manifest(&["mcp.tools:create_issue", "ui.webview:chatgpt.com"]);
+fn identity_tool_and_scoped_host_are_enforced() {
+    let manifest = manifest(&["mcp.tools:create_issue", "network.https:chatgpt.com"]);
     let identity = PluginIdentity::from_manifest(&manifest);
     let broker = CapabilityBroker::for_manifest(
         &manifest,
@@ -183,7 +173,7 @@ fn identity_tool_and_scoped_webview_are_enforced() {
                 CapabilityTarget::Tool("create_issue".into()),
             ),
             CapabilityGrant::new(
-                CapabilityId::UiWebview,
+                CapabilityId::NetworkHttps,
                 CapabilityTarget::Host("chatgpt.com".into()),
             ),
         ],
@@ -199,20 +189,20 @@ fn identity_tool_and_scoped_webview_are_enforced() {
     assert!(broker
         .authorize(
             &identity,
-            &request("ui.webview", Some("https://chatgpt.com/"))
+            &request("network.https", Some("https://chatgpt.com/"))
         )
         .is_allowed());
     assert!(broker
         .authorize(
             &identity,
-            &request("ui.webview", Some("https://auth.chatgpt.com/login"))
+            &request("network.https", Some("https://auth.chatgpt.com/login"))
         )
         .is_allowed());
     assert_eq!(
         broker
             .authorize(
                 &identity,
-                &request("ui.webview", Some("https://evil.example/"))
+                &request("network.https", Some("https://evil.example/"))
             )
             .code(),
         Some("target-out-of-scope")
@@ -221,7 +211,7 @@ fn identity_tool_and_scoped_webview_are_enforced() {
         broker
             .authorize(
                 &identity,
-                &request("ui.webview", Some("http://chatgpt.com/"))
+                &request("network.https", Some("http://chatgpt.com/"))
             )
             .code(),
         Some("target-policy-denied")

@@ -108,8 +108,6 @@ pub struct PluginInstallPreview {
     pub network_hosts: Vec<String>,
     pub storage: bool,
     pub clipboard: bool,
-    pub webview: bool,
-    pub webview_bridge: bool,
     pub exposed_tools: Vec<String>,
 }
 
@@ -505,8 +503,6 @@ pub fn inspect_plugin_manifest(manifest_toml: String) -> Result<PluginInstallPre
             network_hosts: capabilities.network,
             storage: capabilities.storage,
             clipboard: capabilities.clipboard,
-            webview: capabilities.webview,
-            webview_bridge: capabilities.webview_bridge,
             exposed_tools: capabilities.exposed_tools,
         })
     }
@@ -1651,79 +1647,6 @@ fn validate_plugin_arguments(arguments: &[String]) -> Result<(), AtlasError> {
 }
 
 #[cfg(feature = "executable-plugins")]
-fn authorize_webview_tree(
-    platform: &PluginPlatform,
-    plugin_id: &str,
-    node: &atlas_ui_schema::UiNode,
-) -> Result<(), AtlasError> {
-    let mut urls = Vec::new();
-    collect_webview_urls(node, &mut urls);
-    if urls.is_empty() {
-        return Ok(());
-    }
-    let status = platform
-        .manager
-        .list_statuses()
-        .map_err(plugin_error)?
-        .into_iter()
-        .find(|status| status.plugin_id == plugin_id)
-        .ok_or_else(|| AtlasError::PluginError("Plugin status is unavailable".into()))?;
-    let identity = atlas_plugin_host::PluginIdentity::new(plugin_id, status.publisher);
-    for url in urls {
-        let request = atlas_plugin_protocol::CapabilityRequest {
-            request_id: None,
-            capability: "ui.webview".into(),
-            operation: "navigate".into(),
-            resource: Some(url.to_owned()),
-            payload: Vec::new(),
-        };
-        let decision = platform.broker.authorize(&identity, &request);
-        if !decision.is_allowed() {
-            return Err(AtlasError::PluginError(format!(
-                "WebView navigation denied ({})",
-                decision.code().unwrap_or("capability-denied")
-            )));
-        }
-    }
-    Ok(())
-}
-
-#[cfg(feature = "executable-plugins")]
-fn authorize_webview_patch(
-    platform: &PluginPlatform,
-    plugin_id: &str,
-    patch: &atlas_ui_schema::UiPatch,
-) -> Result<(), AtlasError> {
-    match patch {
-        atlas_ui_schema::UiPatch::ReplaceRoot { node }
-        | atlas_ui_schema::UiPatch::ReplaceNode { node, .. } => {
-            authorize_webview_tree(platform, plugin_id, node)
-        }
-        atlas_ui_schema::UiPatch::AppendChildren { children, .. } => {
-            for child in children {
-                authorize_webview_tree(platform, plugin_id, child)?;
-            }
-            Ok(())
-        }
-        _ => Ok(()),
-    }
-}
-
-#[cfg(feature = "executable-plugins")]
-fn collect_webview_urls<'a>(node: &'a atlas_ui_schema::UiNode, output: &mut Vec<&'a str>) {
-    if let atlas_ui_schema::UiNode::WebView {
-        url, allowed_hosts, ..
-    } = node
-    {
-        output.push(url);
-        output.extend(allowed_hosts.iter().map(String::as_str));
-    }
-    for child in node.children() {
-        collect_webview_urls(child, output);
-    }
-}
-
-#[cfg(feature = "executable-plugins")]
 fn authorize_plugin_capability(
     platform: &PluginPlatform,
     identity: &atlas_plugin_host::PluginIdentity,
@@ -1743,25 +1666,6 @@ fn authorize_plugin_capability_with_broker(
         return Err(decision.code().unwrap_or("capability-denied").to_owned());
     }
 
-    if request.capability == "ui.webview.automation" {
-        let plan: atlas_plugin_protocol::WebViewAutomationRequest =
-            serde_json::from_slice(&request.payload)
-                .map_err(|_| "invalid-automation-payload".to_owned())?;
-        plan.validate()
-            .map_err(|_| "invalid-automation-payload".to_owned())?;
-        let webview = atlas_plugin_protocol::CapabilityRequest {
-            request_id: request.request_id.clone(),
-            capability: "ui.webview".into(),
-            operation: "automate".into(),
-            resource: Some(plan.expected_host),
-            payload: Vec::new(),
-        };
-        let decision = broker.authorize(identity, &webview);
-        if !decision.is_allowed() {
-            return Err(decision.code().unwrap_or("target-out-of-scope").to_owned());
-        }
-    }
-
     Ok(())
 }
 
@@ -1777,7 +1681,6 @@ fn protocol_messages_to_events(
     for message in messages {
         match message {
             atlas_plugin_protocol::MessageKind::UiOpen(open) => {
-                authorize_webview_tree(platform, plugin_id, &open.root)?;
                 events.push(plugin_runtime_event(
                     PluginHostEventKind::UiOpen,
                     plugin_id,
@@ -1793,7 +1696,6 @@ fn protocol_messages_to_events(
                 ));
             }
             atlas_plugin_protocol::MessageKind::UiPatch(patch) => {
-                authorize_webview_patch(platform, plugin_id, &patch)?;
                 events.push(plugin_runtime_event(
                     PluginHostEventKind::UiPatch,
                     plugin_id,
@@ -2327,81 +2229,6 @@ mod tests {
 
     #[cfg(feature = "executable-plugins")]
     #[test]
-    fn webview_automation_requires_declared_matching_host() {
-        let manifest = atlas_plugin_package::PluginManifestV2 {
-            manifest_version: 2,
-            id: "dev.atlas.multichat".into(),
-            name: "MultiChat".into(),
-            version: "1.0.0".into(),
-            publisher: "Atlas".into(),
-            runtime: atlas_plugin_package::RuntimeKind::JavaScript,
-            entrypoint: "bundle/main.js".into(),
-            storage_schema: 1,
-            capabilities: vec![
-                "ui.webview.automation".into(),
-                "ui.webview:chatgpt.com".into(),
-            ],
-            trust: None,
-        };
-        let identity = atlas_plugin_host::PluginIdentity::from_manifest(&manifest);
-        let broker = atlas_plugin_host::CapabilityBroker::for_manifest(
-            &manifest,
-            vec![
-                atlas_plugin_host::CapabilityGrant::new(
-                    atlas_plugin_host::CapabilityId::UiWebviewAutomation,
-                    atlas_plugin_host::CapabilityTarget::Any,
-                ),
-                atlas_plugin_host::CapabilityGrant::new(
-                    atlas_plugin_host::CapabilityId::UiWebview,
-                    atlas_plugin_host::CapabilityTarget::Host("chatgpt.com".into()),
-                ),
-            ],
-        )
-        .unwrap();
-        let mut plan = atlas_plugin_protocol::WebViewAutomationRequest {
-            node_id: "chatgpt-pane".into(),
-            expected_host: "chatgpt.com".into(),
-            timeout_ms: 5_000,
-            steps: vec![atlas_plugin_protocol::WebViewAutomationStep {
-                kind: atlas_plugin_protocol::WebViewAutomationStepKind::Wait,
-                selectors: vec!["textarea".into()],
-                value: None,
-                match_policy: atlas_plugin_protocol::SelectorMatch::FirstVisible,
-                format: None,
-                stable_ms: None,
-                texts: Vec::new(),
-                exclude_texts: Vec::new(),
-                exact_text: false,
-                optional: false,
-                delay_ms: None,
-                file_handle: None,
-                suggested_name: None,
-            }],
-        };
-        let request = |plan: &atlas_plugin_protocol::WebViewAutomationRequest| {
-            atlas_plugin_protocol::CapabilityRequest {
-                request_id: Some("automation-1".into()),
-                capability: "ui.webview.automation".into(),
-                operation: "run".into(),
-                resource: Some("chatgpt.com".into()),
-                payload: serde_json::to_vec(plan).unwrap(),
-            }
-        };
-
-        assert_eq!(
-            authorize_plugin_capability_with_broker(&broker, &identity, &request(&plan)),
-            Ok(())
-        );
-
-        plan.expected_host = "claude.ai".into();
-        assert_eq!(
-            authorize_plugin_capability_with_broker(&broker, &identity, &request(&plan)),
-            Err("target-out-of-scope".into())
-        );
-    }
-
-    #[cfg(feature = "executable-plugins")]
-    #[test]
     fn plugin_storage_identity_rejects_unknown_plugin_and_preserves_publisher() {
         let identity = installed_plugin_identity_from_statuses(
             vec![("plugin-a".into(), "Atlas".into())],
@@ -2555,8 +2382,6 @@ mod tests {
             network = ["api.example.com"]
             storage = true
             clipboard = true
-            webview = true
-            webview_bridge = true
             exposed_tools = ["translate"]
             "#
             .to_string(),
@@ -2568,8 +2393,6 @@ mod tests {
         assert_eq!(preview.network_hosts, ["api.example.com"]);
         assert!(preview.storage);
         assert!(preview.clipboard);
-        assert!(preview.webview);
-        assert!(preview.webview_bridge);
         assert_eq!(preview.exposed_tools, ["translate"]);
     }
 
@@ -3127,399 +2950,4 @@ pub fn ai_generate_via_cli(
     start_ai_request(delegate, move |sink, cancel| async move {
         atlas_ai::run_prompt_via_cli(&cli_id, &cli_path, model, prompt, sink, cancel).await;
     })
-}
-
-// MARK: - Notes / Focus / Transfer / AI Commands
-
-static NOTES_STORE: Lazy<Mutex<Option<atlas_core::notes::NotesStore>>> =
-    Lazy::new(|| Mutex::new(None));
-static FOCUS_STORE: Lazy<Mutex<Option<atlas_core::focus::FocusStore>>> =
-    Lazy::new(|| Mutex::new(None));
-static AI_COMMAND_STORE: Lazy<Mutex<Option<atlas_ai::AiCommandStore>>> =
-    Lazy::new(|| Mutex::new(None));
-
-pub struct NoteMeta {
-    pub id: String,
-    pub title: String,
-    pub pinned: bool,
-    pub created_at: u64,
-    pub updated_at: u64,
-}
-
-pub struct NoteContent {
-    pub meta: NoteMeta,
-    pub body_md: String,
-}
-
-pub struct FocusConfig {
-    pub goal: String,
-    pub duration_min: u32,
-    pub blocked_bundle_ids: Vec<String>,
-    pub enable_dnd: bool,
-}
-
-pub enum FocusPhase {
-    Idle,
-    Running,
-    Paused,
-}
-
-pub struct FocusStatus {
-    pub phase: FocusPhase,
-    pub config: Option<FocusConfig>,
-    pub remaining_secs: u64,
-}
-
-pub struct FocusSessionRecord {
-    pub goal: String,
-    pub duration_min: u32,
-    pub started_at: u64,
-    pub ended_at: u64,
-    pub completed: bool,
-}
-
-pub struct TransferPayload {
-    pub kind: String,
-    pub json: String,
-}
-
-pub struct TransferManifest {
-    pub version: u32,
-    pub exported_at: u64,
-    pub kinds: Vec<String>,
-}
-
-pub enum AiCommandOutputMode {
-    Panel,
-    Paste,
-    Copy,
-}
-
-pub struct AiCommandEntry {
-    pub id: String,
-    pub name: String,
-    pub icon: String,
-    pub prompt_template: String,
-    pub output: AiCommandOutputMode,
-    pub builtin: bool,
-}
-
-impl From<atlas_core::notes::NoteMeta> for NoteMeta {
-    fn from(m: atlas_core::notes::NoteMeta) -> Self {
-        Self {
-            id: m.id,
-            title: m.title,
-            pinned: m.pinned,
-            created_at: m.created_at,
-            updated_at: m.updated_at,
-        }
-    }
-}
-
-impl From<atlas_core::focus::FocusConfig> for FocusConfig {
-    fn from(c: atlas_core::focus::FocusConfig) -> Self {
-        Self {
-            goal: c.goal,
-            duration_min: c.duration_min,
-            blocked_bundle_ids: c.blocked_bundle_ids,
-            enable_dnd: c.enable_dnd,
-        }
-    }
-}
-
-impl From<FocusConfig> for atlas_core::focus::FocusConfig {
-    fn from(c: FocusConfig) -> Self {
-        Self {
-            goal: c.goal,
-            duration_min: c.duration_min,
-            blocked_bundle_ids: c.blocked_bundle_ids,
-            enable_dnd: c.enable_dnd,
-        }
-    }
-}
-
-impl From<atlas_ai::AiCommandOutput> for AiCommandOutputMode {
-    fn from(o: atlas_ai::AiCommandOutput) -> Self {
-        match o {
-            atlas_ai::AiCommandOutput::Panel => Self::Panel,
-            atlas_ai::AiCommandOutput::Paste => Self::Paste,
-            atlas_ai::AiCommandOutput::Copy => Self::Copy,
-        }
-    }
-}
-
-impl From<AiCommandOutputMode> for atlas_ai::AiCommandOutput {
-    fn from(o: AiCommandOutputMode) -> Self {
-        match o {
-            AiCommandOutputMode::Panel => Self::Panel,
-            AiCommandOutputMode::Paste => Self::Paste,
-            AiCommandOutputMode::Copy => Self::Copy,
-        }
-    }
-}
-
-impl From<atlas_ai::AiCommand> for AiCommandEntry {
-    fn from(c: atlas_ai::AiCommand) -> Self {
-        Self {
-            id: c.id,
-            name: c.name,
-            icon: c.icon,
-            prompt_template: c.prompt_template,
-            output: c.output.into(),
-            builtin: c.builtin,
-        }
-    }
-}
-
-impl From<AiCommandEntry> for atlas_ai::AiCommand {
-    fn from(c: AiCommandEntry) -> Self {
-        Self {
-            id: c.id,
-            name: c.name,
-            icon: c.icon,
-            prompt_template: c.prompt_template,
-            output: c.output.into(),
-            builtin: c.builtin,
-        }
-    }
-}
-
-impl From<atlas_core::notes::NotesError> for AtlasError {
-    fn from(error: atlas_core::notes::NotesError) -> Self {
-        AtlasError::AiError(error.to_string())
-    }
-}
-
-impl From<atlas_core::focus::FocusError> for AtlasError {
-    fn from(error: atlas_core::focus::FocusError) -> Self {
-        AtlasError::AiError(error.to_string())
-    }
-}
-
-impl From<atlas_core::transfer::TransferError> for AtlasError {
-    fn from(error: atlas_core::transfer::TransferError) -> Self {
-        AtlasError::AiError(error.to_string())
-    }
-}
-
-fn focus_status_from(state: atlas_core::focus::FocusState, remaining: u64) -> FocusStatus {
-    match state {
-        atlas_core::focus::FocusState::Idle => FocusStatus {
-            phase: FocusPhase::Idle,
-            config: None,
-            remaining_secs: 0,
-        },
-        atlas_core::focus::FocusState::Running { config, .. } => FocusStatus {
-            phase: FocusPhase::Running,
-            config: Some(config.into()),
-            remaining_secs: remaining,
-        },
-        atlas_core::focus::FocusState::Paused {
-            config,
-            remaining_secs,
-            ..
-        } => FocusStatus {
-            phase: FocusPhase::Paused,
-            config: Some(config.into()),
-            remaining_secs,
-        },
-    }
-}
-
-fn with_notes_store<T>(
-    f: impl FnOnce(&atlas_core::notes::NotesStore) -> Result<T, atlas_core::notes::NotesError>,
-) -> Result<T, AtlasError> {
-    let guard = NOTES_STORE.lock().map_err(|_| AtlasError::LockPoisoned)?;
-    let store = guard
-        .as_ref()
-        .ok_or_else(|| AtlasError::AiError("notes storage dir not set".to_string()))?;
-    f(store).map_err(Into::into)
-}
-
-fn with_focus_store<T>(
-    f: impl FnOnce(&atlas_core::focus::FocusStore) -> Result<T, atlas_core::focus::FocusError>,
-) -> Result<T, AtlasError> {
-    let guard = FOCUS_STORE.lock().map_err(|_| AtlasError::LockPoisoned)?;
-    let store = guard
-        .as_ref()
-        .ok_or_else(|| AtlasError::AiError("focus storage dir not set".to_string()))?;
-    f(store).map_err(Into::into)
-}
-
-fn with_ai_command_store<T>(
-    f: impl FnOnce(&atlas_ai::AiCommandStore) -> Result<T, atlas_ai::AiError>,
-) -> Result<T, AtlasError> {
-    let guard = AI_COMMAND_STORE
-        .lock()
-        .map_err(|_| AtlasError::LockPoisoned)?;
-    let store = guard
-        .as_ref()
-        .ok_or_else(|| AtlasError::AiError("ai storage dir not set".to_string()))?;
-    f(store).map_err(Into::into)
-}
-
-pub fn notes_set_storage_dir(path: String) {
-    if let Ok(store) = atlas_core::notes::NotesStore::new(&path) {
-        if let Ok(mut guard) = NOTES_STORE.lock() {
-            *guard = Some(store);
-        }
-    }
-}
-
-pub fn notes_list() -> Result<Vec<NoteMeta>, AtlasError> {
-    with_notes_store(|s| s.list()).map(|v| v.into_iter().map(Into::into).collect())
-}
-
-pub fn notes_get(id: String) -> Result<NoteContent, AtlasError> {
-    with_notes_store(|s| s.get(&id)).map(|n| NoteContent {
-        meta: n.meta.into(),
-        body_md: n.body_md,
-    })
-}
-
-pub fn notes_save(
-    id: Option<String>,
-    title: String,
-    body_md: String,
-) -> Result<String, AtlasError> {
-    with_notes_store(|s| s.save(id.as_deref(), &title, &body_md))
-}
-
-pub fn notes_delete(id: String) -> Result<(), AtlasError> {
-    with_notes_store(|s| s.delete(&id))
-}
-
-pub fn notes_toggle_pin(id: String) -> Result<bool, AtlasError> {
-    with_notes_store(|s| s.toggle_pin(&id))
-}
-
-pub fn notes_search(query: String) -> Result<Vec<NoteMeta>, AtlasError> {
-    with_notes_store(|s| s.search(&query)).map(|v| v.into_iter().map(Into::into).collect())
-}
-
-pub fn focus_set_storage_dir(path: String) {
-    if let Ok(store) = atlas_core::focus::FocusStore::new(&path) {
-        if let Ok(mut guard) = FOCUS_STORE.lock() {
-            *guard = Some(store);
-        }
-    }
-}
-
-pub fn focus_start(config: FocusConfig) -> Result<FocusStatus, AtlasError> {
-    let config: atlas_core::focus::FocusConfig = config.into();
-    let state = with_focus_store(|s| s.start(config))?;
-    let remaining = with_focus_store(|s| s.remaining_secs())?;
-    Ok(focus_status_from(state, remaining))
-}
-
-pub fn focus_pause() -> Result<FocusStatus, AtlasError> {
-    let state = with_focus_store(|s| s.pause())?;
-    Ok(focus_status_from(state, 0))
-}
-
-pub fn focus_resume() -> Result<FocusStatus, AtlasError> {
-    let state = with_focus_store(|s| s.resume())?;
-    let remaining = with_focus_store(|s| s.remaining_secs())?;
-    Ok(focus_status_from(state, remaining))
-}
-
-pub fn focus_stop() -> Result<(), AtlasError> {
-    with_focus_store(|s| s.stop())
-}
-
-pub fn focus_state() -> Result<FocusStatus, AtlasError> {
-    let state = with_focus_store(|s| s.state())?;
-    let remaining = with_focus_store(|s| s.remaining_secs())?;
-    Ok(focus_status_from(state, remaining))
-}
-
-pub fn focus_history() -> Result<Vec<FocusSessionRecord>, AtlasError> {
-    with_focus_store(|s| s.history()).map(|v| {
-        v.into_iter()
-            .map(|r| FocusSessionRecord {
-                goal: r.goal,
-                duration_min: r.duration_min,
-                started_at: r.started_at,
-                ended_at: r.ended_at,
-                completed: r.completed,
-            })
-            .collect()
-    })
-}
-
-pub fn transfer_export(
-    payloads: Vec<TransferPayload>,
-    dest_path: String,
-) -> Result<TransferManifest, AtlasError> {
-    let payloads: Vec<atlas_core::transfer::TransferPayload> = payloads
-        .into_iter()
-        .map(|p| atlas_core::transfer::TransferPayload {
-            kind: p.kind,
-            json: p.json,
-        })
-        .collect();
-    let manifest = atlas_core::transfer::export(&payloads, std::path::Path::new(&dest_path))?;
-    Ok(TransferManifest {
-        version: manifest.version,
-        exported_at: manifest.exported_at,
-        kinds: manifest.kinds,
-    })
-}
-
-pub fn transfer_inspect(path: String) -> Result<TransferManifest, AtlasError> {
-    let manifest = atlas_core::transfer::inspect(std::path::Path::new(&path))?;
-    Ok(TransferManifest {
-        version: manifest.version,
-        exported_at: manifest.exported_at,
-        kinds: manifest.kinds,
-    })
-}
-
-pub fn transfer_import(
-    path: String,
-    kinds: Vec<String>,
-) -> Result<Vec<TransferPayload>, AtlasError> {
-    let payloads = atlas_core::transfer::import(std::path::Path::new(&path), &kinds)?;
-    Ok(payloads
-        .into_iter()
-        .map(|p| TransferPayload {
-            kind: p.kind,
-            json: p.json,
-        })
-        .collect())
-}
-
-pub fn ai_commands_list() -> Result<Vec<AiCommandEntry>, AtlasError> {
-    ensure_ai_command_store();
-    with_ai_command_store(|s| s.list()).map(|v| v.into_iter().map(Into::into).collect())
-}
-
-pub fn ai_commands_save(command: AiCommandEntry) -> Result<(), AtlasError> {
-    ensure_ai_command_store();
-    let command: atlas_ai::AiCommand = command.into();
-    with_ai_command_store(|s| s.save(&command))
-}
-
-pub fn ai_commands_delete(id: String) -> Result<(), AtlasError> {
-    ensure_ai_command_store();
-    with_ai_command_store(|s| s.delete(&id))
-}
-
-pub fn ai_commands_render(template: String, selection: String) -> String {
-    atlas_ai::render_prompt(&template, &selection)
-}
-
-/// AI 指令库与 AiStore 同根:ai_set_storage_dir 已注入时惰性建店。
-fn ensure_ai_command_store() {
-    if let Ok(mut guard) = AI_COMMAND_STORE.lock() {
-        if guard.is_none() {
-            if let Ok(store_guard) = AI_STORE.lock() {
-                if let Some(ai_store) = store_guard.as_ref() {
-                    if let Ok(store) = atlas_ai::AiCommandStore::new(ai_store.root_dir()) {
-                        *guard = Some(store);
-                    }
-                }
-            }
-        }
-    }
 }

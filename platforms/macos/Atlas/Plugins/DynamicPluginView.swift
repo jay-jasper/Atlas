@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import WebKit
 
 struct DynamicPluginDropdownOption: Decodable, Equatable {
     let value: String
@@ -82,7 +81,6 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         case detail, form
         case actionPanel = "action-panel"
         case action, navigation, spacer, text, image, code, progress, button
-        case webView = "web-view"
         case textField = "text-field"
         case dropdown, toggle, slider
     }
@@ -93,11 +91,6 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
     var subtitle: String?
     var value: JSONValue?
     var url: String?
-    var allowedHosts: [String]
-    var profile: String?
-    var persistent: Bool
-    var showControls: Bool
-    var reloadToken: UInt64
     var language: String?
     var label: String?
     var action: String?
@@ -122,10 +115,6 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         case kind, id, title, subtitle, value, url, language, label, action, icon, selected, placeholder, options
         case iconOnly = "icon_only"
         case disabled
-        case allowedHosts = "allowed_hosts"
-        case profile, persistent
-        case showControls = "show_controls"
-        case reloadToken = "reload_token"
         case minimum = "min"
         case maximum = "max"
         case markdown, metadata, children
@@ -140,11 +129,6 @@ struct DynamicPluginNode: Decodable, Equatable, Identifiable {
         subtitle = try values.decodeIfPresent(String.self, forKey: .subtitle)
         value = try values.decodeIfPresent(JSONValue.self, forKey: .value)
         url = try values.decodeIfPresent(String.self, forKey: .url)
-        allowedHosts = try values.decodeIfPresent([String].self, forKey: .allowedHosts) ?? []
-        profile = try values.decodeIfPresent(String.self, forKey: .profile)
-        persistent = try values.decodeIfPresent(Bool.self, forKey: .persistent) ?? false
-        showControls = try values.decodeIfPresent(Bool.self, forKey: .showControls) ?? true
-        reloadToken = try values.decodeIfPresent(UInt64.self, forKey: .reloadToken) ?? 0
         language = try values.decodeIfPresent(String.self, forKey: .language)
         label = try values.decodeIfPresent(String.self, forKey: .label)
         action = try values.decodeIfPresent(String.self, forKey: .action)
@@ -313,7 +297,6 @@ struct DynamicPluginView: View {
     let node: DynamicPluginNode
     let pluginID: String
     let sessionID: String
-    let webViewRegistry: PluginWebViewRegistry
     let send: (DynamicPluginUIEvent) -> Void
 
     var body: some View {
@@ -400,24 +383,6 @@ struct DynamicPluginView: View {
             if let url = node.url.flatMap(URL.init(string:)) {
                 AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
             }
-        case .webView:
-            if let url = node.url.flatMap(URL.init(string:)) {
-                PluginRemoteWebView(
-                    nodeID: node.id,
-                    initialURL: url,
-                    allowedHosts: node.allowedHosts,
-                    scope: pluginID,
-                    sessionID: sessionID,
-                    profile: node.profile ?? "default",
-                    persistent: node.persistent,
-                    showControls: node.showControls,
-                    reloadToken: node.reloadToken,
-                    registry: webViewRegistry
-                )
-            } else {
-                Label("Invalid WebView URL", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-            }
         case .code:
             Text(node.value?.string ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled)
         case .progress:
@@ -497,7 +462,6 @@ struct DynamicPluginView: View {
                 node: child,
                 pluginID: pluginID,
                 sessionID: sessionID,
-                webViewRegistry: webViewRegistry,
                 send: send
             )
         }
@@ -635,313 +599,6 @@ private extension View {
         case "bold": .bold
         default: .regular
         }
-    }
-}
-
-private final class PluginWebViewModel: ObservableObject {
-    @Published var currentURL: URL?
-    @Published var blockedURL: URL?
-    @Published var canGoBack = false
-    @Published var canGoForward = false
-    weak var webView: WKWebView?
-
-    func refreshState(from webView: WKWebView) {
-        self.webView = webView
-        currentURL = webView.url
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-    }
-}
-
-private struct PluginRemoteWebView: View {
-    let nodeID: String
-    let initialURL: URL
-    let allowedHosts: [String]
-    let scope: String
-    let sessionID: String
-    let profile: String
-    let persistent: Bool
-    let showControls: Bool
-    let reloadToken: UInt64
-    let registry: PluginWebViewRegistry
-    @StateObject private var model = PluginWebViewModel()
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if showControls {
-                HStack(spacing: 8) {
-                    Button { model.webView?.goBack() } label: {
-                        Image(systemName: "chevron.left")
-                    }
-                    .disabled(!model.canGoBack)
-                    Button { model.webView?.goForward() } label: {
-                        Image(systemName: "chevron.right")
-                    }
-                    .disabled(!model.canGoForward)
-                    Button { model.webView?.reload() } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    Spacer()
-                }
-                .buttonStyle(.borderless)
-                .padding(.horizontal, 10)
-                .frame(height: 32)
-                .background(Color.primary.opacity(0.035))
-            }
-
-            RestrictedPluginWebView(
-                initialURL: initialURL,
-                allowedHosts: allowedHosts,
-                scope: scope,
-                profile: profile,
-                persistent: persistent,
-                reloadToken: reloadToken,
-                model: model,
-                key: PluginWebViewKey(pluginID: scope, sessionID: sessionID, nodeID: nodeID),
-                registry: registry
-            )
-            .id("\(scope):\(profile):\(persistent)")
-
-            if model.blockedURL != nil {
-                HStack {
-                    Label("This page was blocked by the plugin security policy", systemImage: "hand.raised.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    Spacer()
-                }
-                .padding(8)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
-        .frame(minHeight: 500, idealHeight: 620)
-    }
-}
-
-enum PluginWebNavigationPolicy {
-    static func permits(_ url: URL, allowedHosts: Set<String>, isMainFrame: Bool) -> Bool {
-        let scheme = url.scheme?.lowercased()
-        if scheme == "about" {
-            return url.absoluteString == "about:blank" || url.absoluteString == "about:srcdoc"
-        }
-        if !isMainFrame {
-            return scheme == "https" || scheme == "blob" || scheme == "data"
-        }
-        guard scheme == "https", let host = url.host?.lowercased() else {
-            return false
-        }
-        return allowedHosts.contains { allowed in
-            host == allowed || host.hasSuffix(".\(allowed)")
-        }
-    }
-}
-
-enum PluginWebViewUpdatePolicy: Equatable {
-    case none
-    case reload
-    case navigate(URL)
-
-    static func resolve(
-        initialURL: URL,
-        previousInitialURL: URL,
-        reloadToken: UInt64,
-        previousReloadToken: UInt64
-    ) -> Self {
-        if initialURL != previousInitialURL {
-            return .navigate(initialURL)
-        }
-        if reloadToken != previousReloadToken {
-            return .reload
-        }
-        return .none
-    }
-}
-
-private struct RestrictedPluginWebView: NSViewRepresentable {
-    let initialURL: URL
-    let allowedHosts: [String]
-    let scope: String
-    let profile: String
-    let persistent: Bool
-    let reloadToken: UInt64
-    @ObservedObject var model: PluginWebViewModel
-    let key: PluginWebViewKey
-    let registry: PluginWebViewRegistry
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(
-            model: model,
-            allowedHosts: allowedHosts,
-            initialURL: initialURL,
-            reloadToken: reloadToken,
-            key: key,
-            registry: registry
-        )
-    }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = PluginWebViewDataStores.store(
-            scope: scope,
-            profile: profile,
-            persistent: persistent
-        )
-        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        model.webView = webView
-        context.coordinator.generation = registry.register(webView, for: key)
-        webView.load(URLRequest(url: initialURL))
-        return webView
-    }
-
-    func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.allowedHosts = Set(allowedHosts.map(Self.normalizeHost))
-        model.webView = webView
-        switch PluginWebViewUpdatePolicy.resolve(
-            initialURL: initialURL,
-            previousInitialURL: context.coordinator.initialURL,
-            reloadToken: reloadToken,
-            previousReloadToken: context.coordinator.reloadToken
-        ) {
-        case .reload:
-            context.coordinator.reloadToken = reloadToken
-            webView.reload()
-        case .navigate:
-            context.coordinator.initialURL = initialURL
-            context.coordinator.reloadToken = reloadToken
-            webView.load(URLRequest(url: initialURL))
-        case .none:
-            break
-        }
-    }
-
-    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
-        if let generation = coordinator.generation {
-            coordinator.registry.unregister(coordinator.key, generation: generation)
-        }
-        webView.stopLoading()
-        webView.navigationDelegate = nil
-        webView.uiDelegate = nil
-        if coordinator.model.webView === webView {
-            coordinator.model.webView = nil
-        }
-    }
-
-    private static func normalizeHost(_ host: String) -> String {
-        host.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            .lowercased()
-    }
-
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let model: PluginWebViewModel
-        var allowedHosts: Set<String>
-        let key: PluginWebViewKey
-        let registry: PluginWebViewRegistry
-        var generation: UInt64?
-        var reloadToken: UInt64
-        var initialURL: URL
-
-        init(
-            model: PluginWebViewModel,
-            allowedHosts: [String],
-            initialURL: URL,
-            reloadToken: UInt64,
-            key: PluginWebViewKey,
-            registry: PluginWebViewRegistry
-        ) {
-            self.model = model
-            self.allowedHosts = Set(allowedHosts.map(RestrictedPluginWebView.normalizeHost))
-            self.key = key
-            self.registry = registry
-            self.initialURL = initialURL
-            self.reloadToken = reloadToken
-        }
-
-        func webView(
-            _ webView: WKWebView,
-            decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-        ) {
-            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-            guard let url = navigationAction.request.url,
-                  PluginWebNavigationPolicy.permits(
-                    url,
-                    allowedHosts: allowedHosts,
-                    isMainFrame: isMainFrame
-                  ) else {
-                if isMainFrame {
-                    model.blockedURL = navigationAction.request.url
-                }
-                decisionHandler(.cancel)
-                return
-            }
-            if isMainFrame {
-                model.blockedURL = nil
-            }
-            if navigationAction.targetFrame == nil {
-                webView.load(navigationAction.request)
-                decisionHandler(.cancel)
-                return
-            }
-            decisionHandler(.allow)
-        }
-
-        func webView(
-            _ webView: WKWebView,
-            createWebViewWith configuration: WKWebViewConfiguration,
-            for navigationAction: WKNavigationAction,
-            windowFeatures: WKWindowFeatures
-        ) -> WKWebView? {
-            if let url = navigationAction.request.url,
-               PluginWebNavigationPolicy.permits(
-                url,
-                allowedHosts: allowedHosts,
-                isMainFrame: true
-               ) {
-                webView.load(navigationAction.request)
-            } else {
-                model.blockedURL = navigationAction.request.url
-            }
-            return nil
-        }
-
-        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            model.blockedURL = nil
-            model.refreshState(from: webView)
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            model.refreshState(from: webView)
-        }
-
-        func webView(
-            _ webView: WKWebView,
-            didFail navigation: WKNavigation!,
-            withError error: Error
-        ) {
-            model.refreshState(from: webView)
-        }
-    }
-}
-
-enum PluginWebViewDataStores {
-    static func store(scope: String, profile: String, persistent: Bool) -> WKWebsiteDataStore {
-        guard persistent else { return .nonPersistent() }
-        if #available(macOS 14.0, *) {
-            let key = "Atlas.PluginWebViewStore.\(scope).\(profile)"
-            let identifier: UUID
-            if let stored = UserDefaults.standard.string(forKey: key),
-               let existing = UUID(uuidString: stored) {
-                identifier = existing
-            } else {
-                identifier = UUID()
-                UserDefaults.standard.set(identifier.uuidString, forKey: key)
-            }
-            return WKWebsiteDataStore(forIdentifier: identifier)
-        }
-        return .nonPersistent()
     }
 }
 

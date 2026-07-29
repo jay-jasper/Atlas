@@ -106,8 +106,6 @@ struct PendingPluginInstall: Identifiable {
         }
         if preview.storage { requests.append("Persistent plugin storage") }
         if preview.clipboard { requests.append("Read and write the clipboard") }
-        if preview.webview { requests.append("Display web content") }
-        if preview.webviewBridge { requests.append("Allow web content to call the plugin") }
         if !preview.exposedTools.isEmpty {
             requests.append("Expose MCP tools: \(preview.exposedTools.joined(separator: ", "))")
         }

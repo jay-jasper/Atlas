@@ -306,8 +306,6 @@ fn normalize_capabilities(values: &[String]) -> Result<BTreeSet<String>, Builder
                     | "notifications.post"
                     | "applications.frontmost"
                     | "urls.open"
-                    | "ui.webview"
-                    | "ui.webview.automation"
                     | "mcp.tools"
             );
             if !known {
@@ -315,7 +313,7 @@ fn normalize_capabilities(values: &[String]) -> Result<BTreeSet<String>, Builder
                     "unknown capability `{capability}`"
                 )));
             }
-            if matches!(capability, "network.https" | "ui.webview") {
+            if capability == "network.https" {
                 let host = target.filter(|target| !target.is_empty()).ok_or_else(|| {
                     BuilderError::Manifest(format!("{capability} requires a host target"))
                 })?;

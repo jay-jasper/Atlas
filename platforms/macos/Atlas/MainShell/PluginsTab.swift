@@ -11,7 +11,6 @@ struct PluginsTab: View {
 
     enum Selection: Hashable {
         case dashboard
-        case menuPanel
         case commands
         case market
         case tool(AnyHashable)
@@ -20,7 +19,6 @@ struct PluginsTab: View {
     @Binding var selection: Selection
     let toolEntries: [ToolEntry]
     let dashboardView: () -> AnyView
-    let menuPanelConfigView: () -> AnyView
     let commandsView: () -> AnyView
     let marketView: () -> AnyView
     let toolView: (AnyHashable) -> AnyView
@@ -40,8 +38,7 @@ struct PluginsTab: View {
             VStack(alignment: .leading, spacing: 2) {
                 sidebarHeader(loc("插件", "Plugins"))
                 sidebarRow(.dashboard, title: loc("仪表盘", "Dashboard"), icon: "square.grid.2x2")
-                sidebarRow(.menuPanel, title: loc("功能面板", "Panel Widgets"), icon: "slider.horizontal.3")
-                sidebarRow(.commands, title: loc("命令", "Commands"), icon: "keyboard")
+                sidebarRow(.commands, title: loc("快捷命令", "Shortcuts"), icon: "command")
                 #if !ATLAS_STORE
                 sidebarRow(.market, title: loc("市场", "Market"), icon: "shippingbox")
                 #endif
@@ -96,8 +93,6 @@ struct PluginsTab: View {
         switch selection {
         case .dashboard:
             dashboardView()
-        case .menuPanel:
-            menuPanelConfigView()
         case .commands:
             commandsView()
         case .market:

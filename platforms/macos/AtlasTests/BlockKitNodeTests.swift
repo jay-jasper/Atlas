@@ -143,8 +143,6 @@ private final class FakePluginRuntime: PluginRuntimeProviding, @unchecked Sendab
             networkHosts: [],
             storage: false,
             clipboard: false,
-            webview: false,
-            webviewBridge: false,
             exposedTools: []
         )
     }

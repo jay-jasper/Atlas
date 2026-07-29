@@ -1,5 +1,9 @@
 # MultiChat Desk Phase 4 Implementation Plan
 
+> **Superseded 2026-07-29.** MultiChat Desk was removed from Atlas together with
+> the plugin WebView capability. This document is kept only as a design record;
+> nothing here describes shipping behaviour.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Complete the Atlas-native MultiChat migration with task assignment,

@@ -13,7 +13,7 @@ WASM, JavaScript, and MCP use one versioned plugin protocol and one `UiSession +
 P0 is the mandatory foundation for the Raycast API compatibility program. Later plugin phases build on P0:
 
 - P1: Hub distribution, publisher workflows, updates, and developer publishing tools.
-- P2: WIT Component SDK, WebView, interactive debugger, and advanced observability.
+- P2: WIT Component SDK, interactive debugger, and advanced observability. (WebView was dropped, not deferred — see §13.1.)
 - P3: review governance, trust programs, paid plugins, licensing, and commercial policy.
 
 ## 2. Goals
@@ -33,7 +33,7 @@ P0 is the mandatory foundation for the Raycast API compatibility program. Later 
 
 - Hub browsing, publisher submission, or automatic remote updates in P0.
 - WIT Component Model authoring SDK in P0.
-- Arbitrary custom WebView UI in P0.
+- Arbitrary custom WebView UI. Removed from the plugin contract entirely on 2026-07-29.
 - Interactive debugging, breakpoints, or runtime evaluation in P0.
 - Plugin monetization, licenses, revenue sharing, or store-review policy in P0.
 - Executable plugins in Atlas Store.
@@ -312,11 +312,13 @@ clipboard.write
 notifications.post
 applications.frontmost
 urls.open
-ui.webview
 mcp.tools
 ```
 
-`ui.webview` is reserved in P0 and cannot be granted until P2 implements the WebView host.
+**Superseded 2026-07-29:** `ui.webview` and `ui.webview.automation` were removed
+outright. Plugins never render embedded web content; a manifest that still
+declares either capability fails to parse. `urls.open` (system default browser)
+is the only way a plugin can surface a remote page.
 
 ### 13.2 Authorization
 
@@ -527,7 +529,7 @@ P0 is complete only when:
 P0 deliberately creates stable seams:
 
 - P1 consumes package, trust, update, and diagnostic contracts for Hub distribution.
-- P2 maps WIT, WebView, debugger, and observability features onto the same protocol and broker.
+- P2 maps WIT, debugger, and observability features onto the same protocol and broker.
 - P3 consumes publisher identity, trust, grants, and package records for governance and commerce.
 - Raycast API compatibility uses the QuickJS adapter, dynamic UI, package manager, Capability Broker, and Supervisor from P0.
 

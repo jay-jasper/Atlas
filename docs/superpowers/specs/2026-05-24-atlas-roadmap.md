@@ -239,7 +239,7 @@ Tier 1: Block Kit declarative UI  (95% of plugins)
         Plugin emits JSON UI tree → SwiftUI renders natively
 Tier 2: Host-provided rich components  (4%)
         Video player, rich text editor, charts pre-built by Atlas
-Tier 3: WebView escape hatch  (1%)
+Tier 3: WebView escape hatch  (removed 2026-07-29)
         For canvas / 3D / custom visualization only
 ```
 

@@ -212,21 +212,6 @@ pub enum UiNode {
         id: NodeId,
         url: String,
     },
-    WebView {
-        #[serde(default)]
-        id: NodeId,
-        url: String,
-        #[serde(default)]
-        allowed_hosts: Vec<String>,
-        #[serde(default)]
-        profile: String,
-        #[serde(default)]
-        persistent: bool,
-        #[serde(default = "default_true")]
-        show_controls: bool,
-        #[serde(default)]
-        reload_token: u64,
-    },
     Code {
         #[serde(default)]
         id: NodeId,
@@ -307,7 +292,6 @@ impl UiNode {
             | Self::Spacer { id }
             | Self::Text { id, .. }
             | Self::Image { id, .. }
-            | Self::WebView { id, .. }
             | Self::Code { id, .. }
             | Self::Progress { id, .. }
             | Self::Button { id, .. }
@@ -410,7 +394,6 @@ impl UiNode {
             | Self::Spacer { id }
             | Self::Text { id, .. }
             | Self::Image { id, .. }
-            | Self::WebView { id, .. }
             | Self::Code { id, .. }
             | Self::Progress { id, .. }
             | Self::Button { id, .. }
@@ -424,10 +407,6 @@ impl UiNode {
 
 fn default_stack_spacing() -> f64 {
     8.0
-}
-
-fn default_true() -> bool {
-    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -620,12 +599,6 @@ pub enum UiError {
     CannotRemoveRoot,
     #[error("image source `{0}` is not allowed")]
     InvalidImageSource(String),
-    #[error("WebView URL `{0}` must be an absolute HTTPS URL without credentials")]
-    InvalidWebViewUrl(String),
-    #[error("WebView host `{0}` is not covered by its allowlist")]
-    InvalidWebViewHost(String),
-    #[error("WebView has more than the configured {0} allowed hosts")]
-    WebViewHostsLimit(usize),
     #[error("dropdown has more than the configured {0} options")]
     DropdownOptionsLimit(usize),
     #[error("dropdown option value cannot be empty")]
@@ -691,42 +664,14 @@ mod tests {
             .validate(),
             Err(UiError::InvalidSliderRange { min: 1.0, max: 1.0 })
         );
-        assert!(matches!(
-            UiNode::WebView {
-                id: NodeId::from("browser"),
-                url: "http://chatgpt.com/".into(),
-                allowed_hosts: vec!["chatgpt.com".into()],
-                profile: "chatgpt".into(),
-                persistent: true,
-                show_controls: true,
-                reload_token: 0,
-            }
-            .validate(),
-            Err(UiError::InvalidWebViewUrl(_))
-        ));
-        assert_eq!(
-            UiNode::WebView {
-                id: NodeId::from("browser"),
-                url: "https://evil.example/".into(),
-                allowed_hosts: vec!["chatgpt.com".into()],
-                profile: "chatgpt".into(),
-                persistent: true,
-                show_controls: true,
-                reload_token: 0,
-            }
-            .validate(),
-            Err(UiError::InvalidWebViewHost("evil.example".into()))
-        );
     }
 
     #[test]
-    fn parses_scoped_webview() {
-        let node = UiNode::parse(
-            r#"{"kind":"web-view","id":"browser","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"],"profile":"chatgpt","persistent":true}"#,
+    fn rejects_removed_webview_node() {
+        assert!(UiNode::parse(
+            r#"{"kind":"web-view","id":"browser","url":"https://chatgpt.com/","allowed_hosts":["chatgpt.com"]}"#
         )
-        .unwrap();
-        assert_eq!(node.id(), &NodeId::from("browser"));
-        assert_eq!(UiNode::parse(&node.to_json()).unwrap(), node);
+        .is_err());
     }
 
     #[test]
@@ -744,7 +689,7 @@ mod tests {
                 "background":"surface",
                 "corner_radius":18
               },
-              "children":[{"kind":"text","id":"title","value":"MultiChat"}]
+              "children":[{"kind":"text","id":"title","value":"Panels"}]
             }"#,
         )
         .unwrap();
