@@ -27,7 +27,7 @@ end
 
 atlas_group = project.main_group["Atlas"] or abort "Atlas group missing"
 
-%w[Launcher MainShell AIChat MenuPanel RaycastTab Plugins].each do |dir|
+%w[Launcher MainShell AIChat MenuPanel Tools].each do |dir|
   group = ensure_group(atlas_group, dir, dir)
   Dir.glob(File.join(repo_macos, "Atlas", dir, "*.swift")).sort.each do |file|
     add_file(group, app, File.basename(file))

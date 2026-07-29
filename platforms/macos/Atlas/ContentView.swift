@@ -73,68 +73,6 @@ private enum CaptureStatusKind {
     case error
 }
 
-private enum PrimaryPanelSection: Hashable, CaseIterable {
-    case sceneCenter
-    case audioHub
-    case flowInbox
-    case screenshot
-    case monitoring
-    case clipboard
-    case privacy
-    case aiLoad
-    case scratchpad
-    case systemUtilities
-    case tokenBar
-    case windowManager
-    case colorPicker
-    case ddcControl
-    case calendar
-    case networkMonitor
-    case appAudio
-    case fnKey
-    case totp
-    case pomodoro
-    case subtitles
-    case textExpansion
-    case hosts
-    case browserRouter
-    case envManager
-    case diskUsage
-    case proxy
-    case rss
-    case quickSwitches
-    case chapterMarker
-    case appCleaner
-    case aspectGuide
-    case dragShelf
-    case batteryHealth
-    case watermark
-    case obsControl
-    case teleprompter
-    case webWallpaper
-    case keyboardDisplay
-    case scrollSmoothing
-    case gifProcessing
-    case altTab
-    case colorSampler
-    case recordingIndicator
-    case soundFeedback
-    case keyboardSounds
-    case audioMeter
-    case audioRecording
-    case lanTransfer
-    case translation
-    case bluetoothBattery
-    case noiseGate
-    case packetMonitor
-    case nowPlaying
-    case liveCaption
-    case plugins
-    case notch
-    case transcription
-    case recordingEditor
-    case scripting
-}
 
 
 /// Press feedback shared by shell buttons: scale to 0.98 and tighten shadow.
@@ -186,7 +124,7 @@ private struct ShellTabButton: View {
 
 /// Fine-grained sidebar groups for the main window shell (first level of the
 /// two-level sidebar). Ordered arrays double as the tool order inside a group.
-private enum ShellToolGroup: String, CaseIterable, Identifiable {
+enum ShellToolGroup: String, CaseIterable, Identifiable {
     case captureRecording
     case audio
     case speech
@@ -236,7 +174,7 @@ private enum ShellToolGroup: String, CaseIterable, Identifiable {
         }
     }
 
-    var sections: [PrimaryPanelSection] {
+    var sections: [ToolSection] {
         switch self {
         case .captureRecording:
             return [
@@ -274,14 +212,14 @@ private enum ShellToolGroup: String, CaseIterable, Identifiable {
         }
     }
 
-    static func group(containing section: PrimaryPanelSection) -> ShellToolGroup {
+    static func group(containing section: ToolSection) -> ShellToolGroup {
         allCases.first { $0.sections.contains(section) } ?? .captureRecording
     }
 }
 
 /// Top tab bar entries for the currently selected tool: its live panel plus
 /// its settings pages.
-private enum ShellToolTab: Hashable {
+enum ShellToolTab: Hashable {
     case overview
     case library
     case settings
@@ -341,76 +279,6 @@ private enum ShellToolPrefs {
     }
 }
 
-extension AtlasModule {
-    /// Chinese display title for the main window shell (the module's `title`
-    /// stays English for existing panels/tests).
-    fileprivate var localizedTitle: String {
-        switch self {
-        case .aiLoadMonitor: return "AI 负载"
-        case .altTab: return "窗口切换器"
-        case .appAudio: return "应用音频"
-        case .appCleaner: return "应用清理"
-        case .aspectGuide: return "宽高比参考线"
-        case .audioHub: return "音频中心"
-        case .audioMeter: return "音量电平表"
-        case .audioRecording: return "录音"
-        case .automation: return "自动化"
-        case .batteryHealth: return "电池健康"
-        case .bluetoothBattery: return "蓝牙电量"
-        case .browserRouter: return "浏览器分流"
-        case .calendar: return "日历"
-        case .chapterMarker: return "章节标记"
-        case .clipboard: return "剪贴板历史"
-        case .colorPicker: return "取色器"
-        case .colorSampler: return "颜色采样"
-        case .ddcControl: return "DDC 显示器控制"
-        case .diskUsage: return "磁盘用量"
-        case .dragShelf: return "拖拽暂存架"
-        case .envManager: return "环境变量"
-        case .flowInbox: return "流转收件箱"
-        case .fnKey: return "Fn 键切换"
-        case .gifProcessing: return "GIF 后处理"
-        case .hosts: return "Hosts 编辑器"
-        case .keyboardDisplay: return "按键显示"
-        case .keyboardSounds: return "键盘音效"
-        case .lanTransfer: return "局域网传输"
-        case .liveCaption: return "实时字幕"
-        case .monitoring: return "系统监控"
-        case .networkMonitor: return "网络监控"
-        case .noiseGate: return "麦克风噪声门"
-        case .notch: return "刘海岛"
-        case .nowPlaying: return "正在播放"
-        case .obsControl: return "OBS 控制"
-        case .packetMonitor: return "抓包监控"
-        case .plugins: return "插件"
-        case .pomodoro: return "番茄钟"
-        case .privacy: return "隐私监测"
-        case .proxy: return "代理切换"
-        case .quickSwitches: return "快捷开关"
-        case .recordingEditor: return "录制剪辑"
-        case .recordingIndicator: return "录制指示器"
-        case .rss: return "RSS 阅读器"
-        case .sceneSystem: return "场景系统"
-        case .scratchpad: return "速记板"
-        case .screenshot: return "截图"
-        case .scripting: return "脚本"
-        case .scrollSmoothing: return "平滑滚动"
-        case .skills: return "AI 技能"
-        case .soundFeedback: return "声音反馈"
-        case .subtitles: return "字幕工具"
-        case .systemUtilities: return "系统实用工具"
-        case .teleprompter: return "提词器"
-        case .textExpansion: return "文本扩展"
-        case .tokenbar: return "TokenBar"
-        case .totp: return "TOTP 两步验证"
-        case .transcription: return "转写"
-        case .translation: return "翻译"
-        case .watermark: return "水印"
-        case .webWallpaper: return "网页壁纸"
-        case .windowManager: return "窗口管理"
-        }
-    }
-}
 
 /// Main window pages: dashboard (card grid of the user's tools), the full
 /// tool library (browse/add), and a single tool's detail.
@@ -420,89 +288,6 @@ private enum ShellPage: Hashable {
     case tool
 }
 
-extension PrimaryPanelSection {
-    fileprivate static func section(forFeatureName name: String) -> PrimaryPanelSection? {
-        allCases.first { $0.module.featureName == name }
-    }
-
-    /// Top tabs available for this tool.
-    fileprivate var tabs: [ShellToolTab] {
-        switch self {
-        case .screenshot:
-            return [.overview, .library, .settings, .translation]
-        case .translation:
-            return [.overview, .settings]
-        default:
-            return [.overview, .settings]
-        }
-    }
-
-    /// 1:1 module behind each panel section (title, feature name, availability).
-    fileprivate var module: AtlasModule {
-        switch self {
-        case .sceneCenter: return .sceneSystem
-        case .audioHub: return .audioHub
-        case .flowInbox: return .flowInbox
-        case .screenshot: return .screenshot
-        case .monitoring: return .monitoring
-        case .clipboard: return .clipboard
-        case .privacy: return .privacy
-        case .aiLoad: return .aiLoadMonitor
-        case .scratchpad: return .scratchpad
-        case .systemUtilities: return .systemUtilities
-        case .tokenBar: return .tokenbar
-        case .windowManager: return .windowManager
-        case .colorPicker: return .colorPicker
-        case .ddcControl: return .ddcControl
-        case .calendar: return .calendar
-        case .networkMonitor: return .networkMonitor
-        case .appAudio: return .appAudio
-        case .fnKey: return .fnKey
-        case .totp: return .totp
-        case .pomodoro: return .pomodoro
-        case .subtitles: return .subtitles
-        case .textExpansion: return .textExpansion
-        case .hosts: return .hosts
-        case .browserRouter: return .browserRouter
-        case .envManager: return .envManager
-        case .diskUsage: return .diskUsage
-        case .proxy: return .proxy
-        case .rss: return .rss
-        case .quickSwitches: return .quickSwitches
-        case .chapterMarker: return .chapterMarker
-        case .appCleaner: return .appCleaner
-        case .aspectGuide: return .aspectGuide
-        case .dragShelf: return .dragShelf
-        case .batteryHealth: return .batteryHealth
-        case .watermark: return .watermark
-        case .obsControl: return .obsControl
-        case .teleprompter: return .teleprompter
-        case .webWallpaper: return .webWallpaper
-        case .keyboardDisplay: return .keyboardDisplay
-        case .scrollSmoothing: return .scrollSmoothing
-        case .gifProcessing: return .gifProcessing
-        case .altTab: return .altTab
-        case .colorSampler: return .colorSampler
-        case .recordingIndicator: return .recordingIndicator
-        case .soundFeedback: return .soundFeedback
-        case .keyboardSounds: return .keyboardSounds
-        case .audioMeter: return .audioMeter
-        case .audioRecording: return .audioRecording
-        case .lanTransfer: return .lanTransfer
-        case .translation: return .translation
-        case .bluetoothBattery: return .bluetoothBattery
-        case .noiseGate: return .noiseGate
-        case .packetMonitor: return .packetMonitor
-        case .nowPlaying: return .nowPlaying
-        case .liveCaption: return .liveCaption
-        case .plugins: return .plugins
-        case .notch: return .notch
-        case .transcription: return .transcription
-        case .recordingEditor: return .recordingEditor
-        case .scripting: return .scripting
-        }
-    }
-}
 
 private struct AudioHubSceneModule: SceneControllableModule {
     let isEnabled: Bool
@@ -730,7 +515,7 @@ struct ContentView: View {
     /// The same view instance migrates between the two, so layout must react.
     @ObservedObject var shellMode: ShellModeModel
     @Environment(\.colorScheme) private var systemColorScheme
-    @State private var selectedShellTool: PrimaryPanelSection = .screenshot
+    @State private var selectedShellTool: ToolSection = .screenshot
     @State private var selectedShellTab: ShellToolTab = .overview
     @State private var shellTab: ShellTab = .general
     @State private var pluginsSelection: PluginsTab.Selection = .dashboard
@@ -913,7 +698,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func pluginsToolPage(_ tag: AnyHashable) -> some View {
-        if let section = tag.base as? PrimaryPanelSection {
+        if let section = tag.base as? ToolSection {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     PermissionStatusSection(permissions: Self.permissions(for: section))
@@ -928,7 +713,7 @@ struct ContentView: View {
         }
     }
 
-    private static func permissions(for section: PrimaryPanelSection) -> [ToolPermission] {
+    private static func permissions(for section: ToolSection) -> [ToolPermission] {
         switch section {
         case .windowManager, .altTab:
             return [.accessibility]
@@ -1074,7 +859,7 @@ struct ContentView: View {
         }
     }
 
-    private func openShellTool(_ section: PrimaryPanelSection) {
+    private func openShellTool(_ section: ToolSection) {
         selectedShellTool = section
         selectedShellTab = .overview
         shellReturnPage = shellPage == .tool ? shellReturnPage : shellPage
@@ -1098,8 +883,8 @@ struct ContentView: View {
 
     // MARK: Dashboard
 
-    private var dashboardSections: [PrimaryPanelSection] {
-        dashboardTools.compactMap { PrimaryPanelSection.section(forFeatureName: $0) }
+    private var dashboardSections: [ToolSection] {
+        dashboardTools.compactMap { ToolSection.section(forFeatureName: $0) }
     }
 
     private var shellDashboard: some View {
@@ -1125,7 +910,7 @@ struct ContentView: View {
         }
     }
 
-    private func dashboardCard(_ section: PrimaryPanelSection) -> some View {
+    private func dashboardCard(_ section: ToolSection) -> some View {
         Button {
             openShellTool(section)
         } label: {
@@ -1163,7 +948,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func dashboardCardBody(_ section: PrimaryPanelSection) -> some View {
+    private func dashboardCardBody(_ section: ToolSection) -> some View {
         if isFeatureEnabled(section.module) {
             switch section {
             case .screenshot:
@@ -1265,7 +1050,7 @@ struct ContentView: View {
         }
     }
 
-    private func librarySections(in group: ShellToolGroup) -> [PrimaryPanelSection] {
+    private func librarySections(in group: ShellToolGroup) -> [ToolSection] {
         let query = shellLibraryQuery.trimmingCharacters(in: .whitespaces)
         guard query.isEmpty == false else { return group.sections }
         return group.sections.filter {
@@ -1274,7 +1059,7 @@ struct ContentView: View {
         }
     }
 
-    private func libraryRow(_ section: PrimaryPanelSection) -> some View {
+    private func libraryRow(_ section: ToolSection) -> some View {
         let isAdded = dashboardTools.contains(section.module.featureName)
         return HStack(spacing: 10) {
             Circle()
@@ -2393,14 +2178,14 @@ struct ContentView: View {
         featureAvailability(module.featureName).isAvailable && enabledFeatures[module.featureName, default: false]
     }
 
-    private func orderedPrimarySections() -> [PrimaryPanelSection] {
+    private func orderedPrimarySections() -> [ToolSection] {
         orderedPrimarySectionsUnfiltered().filter {
             popoverHiddenTools.contains($0.module.featureName) == false
         }
     }
 
-    private func orderedPrimarySectionsUnfiltered() -> [PrimaryPanelSection] {
-        let baseOrder: [PrimaryPanelSection] = [
+    private func orderedPrimarySectionsUnfiltered() -> [ToolSection] {
+        let baseOrder: [ToolSection] = [
             .sceneCenter,
             .audioHub,
             .flowInbox,
@@ -2478,7 +2263,7 @@ struct ContentView: View {
         }
     }
 
-    private func scenePanelOrder(for section: PrimaryPanelSection, coordinator: SceneCoordinator) -> Int? {
+    private func scenePanelOrder(for section: ToolSection, coordinator: SceneCoordinator) -> Int? {
         switch section {
         case .sceneCenter:
             return -1
@@ -2528,7 +2313,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func primaryPanelSection(_ section: PrimaryPanelSection) -> some View {
+    private func primaryPanelSection(_ section: ToolSection) -> some View {
         switch section {
         case .sceneCenter:
             if isFeatureEnabled(.sceneSystem), let sceneCoordinator {
