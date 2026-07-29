@@ -9,7 +9,9 @@ struct ToolDetailView: View {
     let setEnabled: ToolEnabledSetter
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
-    let onBack: () -> Void
+    /// Nil when the page is reached from the sidebar, where a back button has
+    /// nowhere to go.
+    var onBack: (() -> Void)?
 
     @State private var showUninstall = false
     @State private var cleanupFailures: [String] = []
@@ -20,7 +22,9 @@ struct ToolDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                backButton
+                if onBack != nil {
+                    backButton
+                }
                 heading
                 Text(tool.summary)
                     .font(.callout)
@@ -48,15 +52,16 @@ struct ToolDetailView: View {
                     let report = uninstall(tool, alsoDeleteData)
                     cleanupFailures = report.failures
                     showUninstall = false
-                    if report.isClean { onBack() }
+                    if report.isClean { onBack?() }
                 },
                 onCancel: { showUninstall = false }
             )
         }
     }
 
+    @ViewBuilder
     private var backButton: some View {
-        Button(action: onBack) {
+        Button { onBack?() } label: {
             Label("商店", systemImage: "chevron.left")
                 .font(.system(size: 12, weight: .medium))
         }

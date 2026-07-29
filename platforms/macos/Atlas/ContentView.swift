@@ -665,6 +665,7 @@ struct ContentView: View {
         if let paletteState {
             ToolsTab(
                 selection: $toolsSelection,
+                installedTools: installedToolEntries,
                 dashboardView: { AnyView(self.toolsDashboard) },
                 commandsView: {
                     AnyView(CommandsTableView(
@@ -694,7 +695,8 @@ struct ContentView: View {
                         },
                         settingsPage: { section in AnyView(self.toolSettingsPage(section)) }
                     ))
-                }
+                },
+                toolView: { featureName in AnyView(self.installedToolPage(featureName)) }
             )
         } else {
             Text("初始化中…").foregroundColor(.secondary)
@@ -711,6 +713,42 @@ struct ContentView: View {
             case .tool:
                 shellToolPage
             }
+        }
+    }
+
+    /// Installed tools, alphabetical, for the sidebar.
+    private var installedToolEntries: [ToolsTab.ToolEntry] {
+        OfficialToolCatalog.all
+            .filter { toolInstallStore.isInstalled($0.id) }
+            .sorted { $0.title < $1.title }
+            .map { ToolsTab.ToolEntry(id: $0.id, title: $0.title, icon: $0.icon) }
+    }
+
+    /// The same detail page the store shows, minus the back button: the sidebar
+    /// is already the way back.
+    @ViewBuilder
+    private func installedToolPage(_ featureName: String) -> some View {
+        if let tool = OfficialToolCatalog.tool(for: featureName) {
+            ToolDetailView(
+                tool: tool,
+                installStore: toolInstallStore,
+                isEnabled: { name in
+                    guard let module = AtlasModule(rawValue: name) else { return false }
+                    return self.isFeatureEnabled(module)
+                },
+                setEnabled: { name, enabled in
+                    self.enabledFeatures[name] = enabled
+                    self.handleFeatureChange(name, enabled: enabled)
+                },
+                uninstall: { tool, alsoDeleteData in
+                    let report = self.performUninstall(tool, alsoDeleteData: alsoDeleteData)
+                    if report.isClean { self.toolsSelection = .store }
+                    return report
+                },
+                settingsPage: { section in AnyView(self.toolSettingsPage(section)) }
+            )
+        } else {
+            EmptyView()
         }
     }
 
