@@ -1,5 +1,28 @@
 import Foundation
 
+/// How the store lays out its results. Cards read well when browsing a
+/// category; the list packs more per screen when scanning all 62.
+enum ToolStoreLayout: String, CaseIterable, Identifiable {
+    case grid
+    case list
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .grid: return "square.grid.2x2"
+        case .list: return "list.bullet"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .grid: return "网格"
+        case .list: return "列表"
+        }
+    }
+}
+
 enum ToolStoreSort: String, CaseIterable, Identifiable {
     case uninstalledFirst
     case installedFirst

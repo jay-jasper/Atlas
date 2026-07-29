@@ -66,11 +66,13 @@ struct LauncherStyle: Codable, Equatable {
         topOffsetRatio: 0.2,
         rowDensity: .regular,
         fontSize: 15,
-        iconSize: 32,
+        iconSize: 34,
         accent: nil
     )
 
-    var rowHeight: CGFloat { rowDensity == .compact ? 40 : 52 }
+    /// Rows carry a title and a subtitle on separate lines, so they need more
+    /// vertical room than the single-line layout they replaced.
+    var rowHeight: CGFloat { rowDensity == .compact ? 48 : 60 }
 
     /// Clamp every field into its documented range so bad persisted data can't break layout.
     func sanitized() -> LauncherStyle {

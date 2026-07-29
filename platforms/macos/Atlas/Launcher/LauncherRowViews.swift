@@ -45,17 +45,18 @@ struct LauncherResultRow: View {
         HStack(spacing: 10) {
             LauncherIconView(icon: item.icon, size: style.iconSize, accent: accent)
 
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
                 highlightedTitle
-                    .font(.system(size: style.fontSize))
+                    .font(.system(size: style.fontSize, weight: .medium))
                     .lineLimit(1)
-                if let subtitle = item.subtitle {
+                if let subtitle = item.subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: max(style.fontSize - 3, 10)))
+                        .font(.system(size: max(style.fontSize - 2, 11)))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Spacer(minLength: 8)
 

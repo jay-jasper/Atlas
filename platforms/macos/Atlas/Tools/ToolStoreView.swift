@@ -20,6 +20,11 @@ struct ToolStoreView: View {
     @State private var category: ShellToolGroup?
     @State private var sort: ToolStoreSort = .uninstalledFirst
     @State private var selectedToolID: String?
+    @AppStorage("tools.store.layout") private var layoutRaw = ToolStoreLayout.list.rawValue
+
+    private var layout: ToolStoreLayout {
+        ToolStoreLayout(rawValue: layoutRaw) ?? .list
+    }
 
     private var visible: [OfficialTool] {
         ToolStoreFilter.apply(
@@ -53,13 +58,22 @@ struct ToolStoreView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 240), spacing: 12)],
-                    alignment: .leading,
-                    spacing: 12
-                ) {
-                    ForEach(visible) { tool in
-                        card(tool)
+                switch layout {
+                case .grid:
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 240), spacing: 12)],
+                        alignment: .leading,
+                        spacing: 12
+                    ) {
+                        ForEach(visible) { tool in
+                            card(tool)
+                        }
+                    }
+                case .list:
+                    LazyVStack(spacing: 6) {
+                        ForEach(visible) { tool in
+                            listRow(tool)
+                        }
                     }
                 }
                 if visible.isEmpty {
@@ -84,6 +98,21 @@ struct ToolStoreView: View {
                         .foregroundColor(.secondary)
                 }
                 Spacer()
+                Picker("", selection: Binding(
+                    get: { layout },
+                    set: { layoutRaw = $0.rawValue }
+                )) {
+                    ForEach(ToolStoreLayout.allCases) { option in
+                        Image(systemName: option.icon)
+                            .help(option.title)
+                            .tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 80)
+                .focusable(false)
+
                 Picker("", selection: $sort) {
                     ForEach(ToolStoreSort.allCases) { option in
                         Text(option.title).tag(option)
@@ -186,5 +215,71 @@ struct ToolStoreView: View {
         }
         .buttonStyle(GlassPressButtonStyle())
         .glassCard(cornerRadius: 14, padding: 14)
+    }
+
+    /// One tool per line: icon, title over summary, then category and the
+    /// primary action. Denser than the cards when scanning the whole catalog.
+    private func listRow(_ tool: OfficialTool) -> some View {
+        let installed = installStore.isInstalled(tool.id)
+        let running = installed && isEnabled(tool.id)
+        return Button {
+            selectedToolID = tool.id
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: tool.icon)
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(width: 34, height: 34)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(tool.title)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                        Text("官方")
+                            .font(.system(size: 9, weight: .semibold))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                    }
+                    Text(tool.summary)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(tool.category.title)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                if installed {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(running ? Color.green.opacity(0.9) : Color.secondary.opacity(0.35))
+                            .frame(width: 6, height: 6)
+                        Text(running ? "运行中" : "已安装")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(width: 68, alignment: .trailing)
+                } else {
+                    Button("安装") { installStore.install(tool.id) }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .focusable(false)
+                        .frame(width: 68, alignment: .trailing)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.primary.opacity(0.04))
+        )
     }
 }

@@ -55,3 +55,29 @@ final class ToolStoreFilterTests: XCTestCase {
         XCTAssertEqual(cold, warm)
     }
 }
+
+final class ToolStoreLayoutTests: XCTestCase {
+    func testEveryLayoutHasAnIconAndTitle() {
+        for layout in ToolStoreLayout.allCases {
+            XCTAssertFalse(layout.icon.isEmpty)
+            XCTAssertFalse(layout.title.isEmpty)
+        }
+    }
+
+    func testLayoutRoundTripsThroughItsRawValue() {
+        for layout in ToolStoreLayout.allCases {
+            XCTAssertEqual(ToolStoreLayout(rawValue: layout.rawValue), layout)
+        }
+        XCTAssertNil(ToolStoreLayout(rawValue: "carousel"))
+    }
+}
+
+final class LauncherRowMetricsTests: XCTestCase {
+    func testRowsAreTallEnoughForTwoLines() {
+        var style = LauncherStyle.default
+        style.rowDensity = .regular
+        XCTAssertGreaterThanOrEqual(style.rowHeight, 56, "title over subtitle needs the room")
+        style.rowDensity = .compact
+        XCTAssertGreaterThanOrEqual(style.rowHeight, 44)
+    }
+}
