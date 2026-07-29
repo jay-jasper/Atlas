@@ -1,5 +1,9 @@
 # Atlas Plugin System — Architecture Design
 
+> **Superseded 2026-07-29.** The third-party plugin platform was removed from
+> Atlas. Its final state is archived on the `archive/third-party-plugins`
+> branch. This document is kept as a design record only.
+
 **Date:** 2026-05-24
 **Status:** Approved (design phase) — **Tier 3 WebView superseded 2026-07-29:**
 the `webview` / `webview-bridge` capabilities and the `web-view` UI node were

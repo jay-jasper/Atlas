@@ -1,5 +1,9 @@
 # Atlas Dynamic Module Loader — Architecture Design
 
+> **Superseded 2026-07-29.** The third-party plugin platform was removed from
+> Atlas. Its final state is archived on the `archive/third-party-plugins`
+> branch. This document is kept as a design record only.
+
 **Date:** 2026-05-24
 **Status:** Approved (design phase) — **NOT YET BUILT** as of 2026-06-17 audit (no `libloading`/`ModuleRegistry`/vtable in code; features remain static in `atlas-core`). This is the gating prerequisite for download-size savings.
 **Scope:** Convert first-party functionality from compile-time members of `atlas-core` into independently shipped dynamic libraries (`.dylib`) discovered and loaded at runtime by a small kernel. Goal is install-time and runtime footprint reduction without changing UX.

@@ -1,5 +1,9 @@
 # JS Plugin Track + Cross-Platform Native UI Strategy
 
+> **Superseded 2026-07-29.** The third-party plugin platform was removed from
+> Atlas. Its final state is archived on the `archive/third-party-plugins`
+> branch. This document is kept as a design record only.
+
 **Date:** 2026-07-20
 **Status:** Approved (design phase)
 **Scope:** Adds a third plugin track (embedded JS engine) to the dual-track plugin system, formalizes the cross-platform UI strategy (schema + per-platform native renderers), records the LynxJS evaluation, and defines the Raycast compatibility strategy.

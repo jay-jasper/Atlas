@@ -1,5 +1,9 @@
 # Raycast API Compatibility and Atlas Migration Design
 
+> **Superseded 2026-07-29.** The third-party plugin platform was removed from
+> Atlas. Its final state is archived on the `archive/third-party-plugins`
+> branch. This document is kept as a design record only.
+
 **Date:** 2026-07-23  
 **Status:** Approved design  
 **Scope:** CLI-first source compatibility for Raycast extensions, plus migration to the canonical Atlas plugin API
