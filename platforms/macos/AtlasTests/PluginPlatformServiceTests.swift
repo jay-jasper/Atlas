@@ -218,6 +218,17 @@ final class PluginPlatformServiceTests: XCTestCase {
         XCTAssertEqual(runtime.lastStartedCommandID, "browse")
     }
 
+    func testEmptyInstallSkipsPlatformStartSoNoKeychainPrompt() {
+        let runtime = FakePluginPlatformRuntime()
+        runtime.hasInstalledContent = false
+        let service = PluginPlatformService(runtime: runtime, presentsSessionWindows: false)
+
+        XCTAssertEqual(runtime.startCount, 0, "空装机不应拉起平台(会触发钥匙串授权)")
+
+        service.ensureStarted()
+        XCTAssertEqual(runtime.startCount, 1)
+    }
+
     func testToggleCommandStartsOnlyOncePerCommand() {
         let runtime = FakePluginPlatformRuntime()
         let service = PluginPlatformService(
@@ -363,8 +374,13 @@ final class FakePluginPlatformRuntime: PluginPlatformRuntime, @unchecked Sendabl
     var lastStartedPluginID: String?
     var lastStartedCommandID: String?
     var startCommandCount = 0
+    var startCount = 0
+    var hasInstalledContent = true
 
-    func start(callback: any PluginPlatformCallback) throws { self.callback = callback }
+    func start(callback: any PluginPlatformCallback) throws {
+        startCount += 1
+        self.callback = callback
+    }
     func stage(package: Data) throws -> PluginStageResult { throw TestError.unsupported }
     func apply(stageID: String, grants: [PluginCapabilityGrant]) throws {}
     func statuses() throws -> [PluginStatusRecord] { statusRecords }

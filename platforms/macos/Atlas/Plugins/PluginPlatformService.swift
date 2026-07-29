@@ -28,9 +28,34 @@ protocol PluginPlatformRuntime: Sendable {
         approvedCommandsJSON: String
     ) throws
     func revokeDeveloperGrant(pluginID: String) throws -> Bool
+    /// 是否存在已安装插件。启动平台要从钥匙串取内容密钥,空装机状态下拉起
+    /// 等于每次开机弹一次钥匙串授权,却没有插件要跑。
+    var hasInstalledContent: Bool { get }
+}
+
+extension PluginPlatformRuntime {
+    var hasInstalledContent: Bool { true }
 }
 
 struct LivePluginPlatformRuntime: PluginPlatformRuntime {
+    /// 直接看安装目录,不碰钥匙串。
+    var hasInstalledContent: Bool {
+        guard let root = try? FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: false
+        ) else { return false }
+        let installed = root
+            .appendingPathComponent("Atlas/Plugins/managed-platform/plugins", isDirectory: true)
+        let entries = (try? FileManager.default.contentsOfDirectory(
+            at: installed,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        return !entries.isEmpty
+    }
+
     func start(callback: any PluginPlatformCallback) throws {
         let root = try FileManager.default.url(
             for: .applicationSupportDirectory,
@@ -543,8 +568,19 @@ final class PluginPlatformService: ObservableObject {
             PluginApplicationAdapter(),
         ])
         if startImmediately {
-            start()
+            startIfPluginsInstalled()
         }
+    }
+
+    /// 启动时只在真的装了插件时才拉起平台,避免空装机每次开机都弹钥匙串授权。
+    func startIfPluginsInstalled() {
+        guard runtime.hasInstalledContent else { return }
+        start()
+    }
+
+    /// 供任何需要平台在线的操作调用(安装、跑命令)。
+    func ensureStarted() {
+        start()
     }
 
     func start() {
@@ -565,6 +601,7 @@ final class PluginPlatformService: ObservableObject {
 
     @discardableResult
     func stage(packageURL: URL) -> Bool {
+        ensureStarted()
         do {
             let result = try runtime.stage(package: Data(contentsOf: packageURL, options: [.mappedIfSafe]))
             setConsent(result)
@@ -601,6 +638,7 @@ final class PluginPlatformService: ObservableObject {
     }
 
     func startCommand(pluginID: String, commandID: String, arguments: [String] = []) {
+        ensureStarted()
         lastError = nil
         let key = PluginCommandKey(pluginID: pluginID, commandID: commandID)
         do {
@@ -752,6 +790,7 @@ final class PluginPlatformService: ObservableObject {
     }
 
     func refreshStatuses() {
+        guard callback != nil else { return }
         do {
             statuses = try runtime.statuses().sorted { $0.pluginId < $1.pluginId }
         } catch {
