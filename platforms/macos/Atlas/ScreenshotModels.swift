@@ -23,6 +23,24 @@ final class ScreenshotSettings: ObservableObject {
     @Published var saveDirectory: String { didSet { store.set(saveDirectory, forKey: K.dir) } }
     @Published var filenamePattern: String { didSet { store.set(filenamePattern, forKey: K.name) } }
 
+    // Screen recording. `ScreenRecordingOptions` used to be constructed fresh on
+    // every launch, so frame rate, audio and click highlights were unsettable.
+    @Published var recordingFrameRate: Int { didSet { store.set(recordingFrameRate, forKey: K.recFps) } }
+    @Published var recordingSystemAudio: Bool { didSet { store.set(recordingSystemAudio, forKey: K.recSystemAudio) } }
+    @Published var recordingMicrophone: Bool { didSet { store.set(recordingMicrophone, forKey: K.recMic) } }
+    @Published var recordingClickHighlights: Bool { didSet { store.set(recordingClickHighlights, forKey: K.recClicks) } }
+    @Published var recordingScopeRaw: String { didSet { store.set(recordingScopeRaw, forKey: K.recScope) } }
+    /// Index into `NSScreen.screens`; -1 keeps the display holding the mouse.
+    @Published var recordingDisplayIndex: Int { didSet { store.set(recordingDisplayIndex, forKey: K.recDisplay) } }
+
+    // Auto-redaction categories
+    @Published var redactEmail: Bool { didSet { store.set(redactEmail, forKey: K.redEmail) } }
+    @Published var redactPhone: Bool { didSet { store.set(redactPhone, forKey: K.redPhone) } }
+    @Published var redactCardNumber: Bool { didSet { store.set(redactCardNumber, forKey: K.redCard) } }
+    @Published var redactAPIKey: Bool { didSet { store.set(redactAPIKey, forKey: K.redApiKey) } }
+    @Published var redactIPAddress: Bool { didSet { store.set(redactIPAddress, forKey: K.redIP) } }
+    @Published var redactFaces: Bool { didSet { store.set(redactFaces, forKey: K.redFaces) } }
+
     // Pin (贴图)
     @Published var pinDefaultOpacity: Double { didSet { store.set(pinDefaultOpacity, forKey: K.opacity) } }
 
@@ -62,6 +80,18 @@ final class ScreenshotSettings: ObservableObject {
         static let hkFull = "ss.hkFull"
         static let hkPin = "ss.hkPin"
         static let hkHide = "ss.hkHide"
+        static let recFps = "ss.recordingFrameRate"
+        static let recSystemAudio = "ss.recordingSystemAudio"
+        static let recMic = "ss.recordingMicrophone"
+        static let recClicks = "ss.recordingClickHighlights"
+        static let recScope = "ss.recordingScope"
+        static let recDisplay = "ss.recordingDisplayIndex"
+        static let redEmail = "ss.redactEmail"
+        static let redPhone = "ss.redactPhone"
+        static let redCard = "ss.redactCardNumber"
+        static let redApiKey = "ss.redactAPIKey"
+        static let redIP = "ss.redactIPAddress"
+        static let redFaces = "ss.redactFaces"
     }
 
     static var defaultSaveDirectory: String {
@@ -85,6 +115,47 @@ final class ScreenshotSettings: ObservableObject {
         hotkeyFullPacked = store.object(forKey: K.hkFull) as? Int ?? hk.full
         hotkeyPinPacked = store.object(forKey: K.hkPin) as? Int ?? hk.pin
         hotkeyHidePacked = store.object(forKey: K.hkHide) as? Int ?? hk.hide
+        recordingFrameRate = store.object(forKey: K.recFps) as? Int ?? 30
+        recordingSystemAudio = store.object(forKey: K.recSystemAudio) as? Bool ?? true
+        recordingMicrophone = store.object(forKey: K.recMic) as? Bool ?? false
+        recordingClickHighlights = store.object(forKey: K.recClicks) as? Bool ?? true
+        recordingScopeRaw = store.string(forKey: K.recScope) ?? ScreenRecordingScope.region.rawValue
+        recordingDisplayIndex = store.object(forKey: K.recDisplay) as? Int ?? -1
+        redactEmail = store.object(forKey: K.redEmail) as? Bool ?? true
+        redactPhone = store.object(forKey: K.redPhone) as? Bool ?? true
+        redactCardNumber = store.object(forKey: K.redCard) as? Bool ?? true
+        redactAPIKey = store.object(forKey: K.redApiKey) as? Bool ?? true
+        redactIPAddress = store.object(forKey: K.redIP) as? Bool ?? true
+        redactFaces = store.object(forKey: K.redFaces) as? Bool ?? true
+    }
+
+    var recordingScope: ScreenRecordingScope {
+        get { ScreenRecordingScope(rawValue: recordingScopeRaw) ?? .region }
+        set { recordingScopeRaw = newValue.rawValue }
+    }
+
+    /// The options the recorder should run with, straight from preferences.
+    var screenRecordingOptions: ScreenRecordingOptions {
+        ScreenRecordingOptions(
+            frameRate: recordingFrameRate,
+            captureSystemAudio: recordingSystemAudio,
+            captureMicrophone: recordingMicrophone,
+            showsClickHighlights: recordingClickHighlights
+        )
+    }
+
+    /// Which categories auto-redaction should look for.
+    var redactionSettings: ScreenshotRedactionService.Settings {
+        ScreenshotRedactionService.Settings(
+            pii: PIIClassifier.Options(
+                email: redactEmail,
+                phone: redactPhone,
+                cardNumber: redactCardNumber,
+                apiKey: redactAPIKey,
+                ipAddress: redactIPAddress
+            ),
+            faces: redactFaces
+        )
     }
 
     var defaultColor: Color { Color(hex: defaultColorHex) }

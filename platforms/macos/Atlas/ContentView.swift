@@ -2507,6 +2507,8 @@ struct ContentView: View {
                         .foregroundColor(.orange)
                 }
 
+                ScreenshotCaptureSettingsView()
+
                 Divider()
             }
         case .monitoring:
@@ -2863,18 +2865,31 @@ struct ContentView: View {
             showStatus("Screen recording is disabled", kind: .error)
             return
         }
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        let settings = ScreenshotSettings.shared
+        guard let screen = ScreenRecordingDisplays.resolveScreen(
+            index: settings.recordingDisplayIndex
+        ) else {
             showStatus("No display is available for recording", kind: .error)
             return
         }
 
-        let previewImageData = selectionPreviewImageData()
-        ScreenshotSelectionWindow.show(
-            previewImageData: previewImageData,
-            onCapture: { region in
-                screenRecordingService.start(region: region, screen: screen)
-            }
-        )
+        screenRecordingService.options = settings.screenRecordingOptions
+
+        switch settings.recordingScope {
+        case .fullScreen:
+            screenRecordingService.start(
+                region: CGRect(origin: .zero, size: screen.frame.size),
+                screen: screen
+            )
+        case .region:
+            let previewImageData = selectionPreviewImageData()
+            ScreenshotSelectionWindow.show(
+                previewImageData: previewImageData,
+                onCapture: { region in
+                    screenRecordingService.start(region: region, screen: screen)
+                }
+            )
+        }
     }
 
     private func startRegionSelection(onSelect: @escaping (CGRect) -> Void) {

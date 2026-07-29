@@ -27,6 +27,19 @@ end
 
 atlas_group = project.main_group["Atlas"] or abort "Atlas group missing"
 
+# Loose sources at Atlas/ root: register any that exist on disk but are missing
+# from the target, and drop references whose file was deleted.
+Dir.glob(File.join(repo_macos, "Atlas", "*.swift")).sort.each do |file|
+  add_file(atlas_group, app, File.basename(file))
+end
+atlas_group.files.select { |f|
+  f.path.to_s.end_with?(".swift") &&
+    !File.exist?(File.join(repo_macos, "Atlas", f.path.to_s))
+}.each do |reference|
+  reference.build_files.each(&:remove_from_project)
+  reference.remove_from_project
+end
+
 %w[Launcher MainShell AIChat MenuPanel Tools].each do |dir|
   group = ensure_group(atlas_group, dir, dir)
   Dir.glob(File.join(repo_macos, "Atlas", dir, "*.swift")).sort.each do |file|
@@ -71,10 +84,9 @@ Dir.glob(File.join(repo_macos, "Atlas", "MenuPanel", "Widgets", "*.swift")).sort
 end
 
 tests_group = project.main_group["AtlasTests"] or abort "AtlasTests group missing"
-["Launcher*Tests.swift", "ShellTab*Tests.swift", "AI*Tests.swift", "MenuPanel*Tests.swift", "Search*Tests.swift", "Tool*Tests.swift"].each do |pattern|
-  Dir.glob(File.join(repo_macos, "AtlasTests", pattern)).sort.each do |file|
-    add_file(tests_group, tests, File.basename(file))
-  end
+# Every test file, so a new suite is never silently left out of the target.
+Dir.glob(File.join(repo_macos, "AtlasTests", "*.swift")).sort.each do |file|
+  add_file(tests_group, tests, File.basename(file))
 end
 
 # Prune test references whose backing files were deleted.

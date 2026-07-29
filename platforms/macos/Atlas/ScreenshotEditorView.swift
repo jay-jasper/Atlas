@@ -869,9 +869,12 @@ struct ScreenshotEditorView: View {
         redactionStatus = nil
         let imageSize = CGSize(width: bitmap.pixelsWide, height: bitmap.pixelsHigh)
         let canvas = canvasSize
+        let redactionSettings = ScreenshotSettings.shared.redactionSettings
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let candidates = (try? ScreenshotRedactionService().detect(in: cgImage)) ?? []
+            var service = ScreenshotRedactionService()
+            service.settings = redactionSettings
+            let candidates = (try? service.detect(in: cgImage)) ?? []
             DispatchQueue.main.async {
                 defer { isDetectingRedactions = false }
                 guard candidates.isEmpty == false else {
