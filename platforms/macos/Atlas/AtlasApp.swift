@@ -18,7 +18,6 @@ final class AtlasServices {
     let windowManager: AccessibilityWindowManager
     let windowPermissionChecker = AccessibilityPermissionChecker()
     let privacyPulseService: PrivacyPulseService
-    let pluginPlatformService: PluginPlatformService
     let paletteState: CommandPaletteState
     let shellMode = ShellModeModel()
     /// Single hosting controller that migrates between the popover and the main
@@ -40,14 +39,9 @@ final class AtlasServices {
         )
         AtlasBridge.captureService = AtlasCaptureService.logging(base: .live, accessLogger: logger)
         AtlasBridge.windowCaptureProvider = LoggingWindowCaptureProvider(accessLogger: logger)
-        let pluginPlatform = PluginPlatformService(
-            startImmediately: DistributionPolicy.allowsExecutablePlugins && !isRunningTests
-        )
-        pluginPlatformService = pluginPlatform
         paletteState = CommandPaletteState(
             windowManager: sharedWindowManager,
-            accessLogger: logger,
-            pluginPlatformService: pluginPlatform
+            accessLogger: logger
         )
     }
 
@@ -58,7 +52,6 @@ final class AtlasServices {
             paletteState: paletteState,
             privacyPulseService: privacyPulseService,
             privacyAccessLogger: privacyAccessLogger,
-            pluginPlatformService: pluginPlatformService,
             shellMode: shellMode
         )
     }
@@ -483,7 +476,6 @@ final class CommandPaletteState: ObservableObject {
     init(
         windowManager: WindowManaging = AccessibilityWindowManager(),
         accessLogger: PrivacyPulseAccessLogging = NoopPrivacyPulseAccessLogger(),
-        pluginPlatformService: PluginPlatformService? = nil,
         hotkeyService: GlobalHotkeyService? = nil
     ) {
         self.windowManager = windowManager
@@ -574,7 +566,6 @@ final class CommandPaletteState: ObservableObject {
         let fileSearchProvider = FileSearchProvider()
         let bookmarkProvider = BookmarkProvider()
         let shellScriptProvider = ShellScriptProvider()
-        let pluginCommandProvider = pluginPlatformService.map { PluginCommandProvider(service: $0) }
 
         let providers: [CommandProviding] = [
             calculatorProvider,
@@ -607,7 +598,7 @@ final class CommandPaletteState: ObservableObject {
             skillProvider,
             appLauncherProvider,
             systemSettingsProvider,
-        ] + (pluginCommandProvider.map { [$0 as CommandProviding] } ?? [])
+        ]
 
         var sources: [LauncherItemSource] = providers.map { provider in
             // 查询驱动源:query 语义在 provider 内部(计算器表达式、emoji 关键词、

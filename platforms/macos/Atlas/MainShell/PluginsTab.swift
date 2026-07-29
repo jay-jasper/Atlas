@@ -12,7 +12,6 @@ struct PluginsTab: View {
     enum Selection: Hashable {
         case dashboard
         case commands
-        case market
         case tool(AnyHashable)
     }
 
@@ -20,7 +19,6 @@ struct PluginsTab: View {
     let toolEntries: [ToolEntry]
     let dashboardView: () -> AnyView
     let commandsView: () -> AnyView
-    let marketView: () -> AnyView
     let toolView: (AnyHashable) -> AnyView
 
     var body: some View {
@@ -39,9 +37,6 @@ struct PluginsTab: View {
                 sidebarHeader(loc("插件", "Plugins"))
                 sidebarRow(.dashboard, title: loc("仪表盘", "Dashboard"), icon: "square.grid.2x2")
                 sidebarRow(.commands, title: loc("快捷命令", "Shortcuts"), icon: "command")
-                #if !ATLAS_STORE
-                sidebarRow(.market, title: loc("市场", "Market"), icon: "shippingbox")
-                #endif
 
                 if !toolEntries.isEmpty {
                     sidebarHeader(loc("工具设置", "Tool Settings"))
@@ -95,14 +90,6 @@ struct PluginsTab: View {
             dashboardView()
         case .commands:
             commandsView()
-        case .market:
-            #if ATLAS_STORE
-            Text(loc("App Store 版本不支持可执行插件。", "Executable plugins are unavailable in the App Store build."))
-                .foregroundStyle(.secondary)
-                .padding()
-            #else
-            marketView()
-            #endif
         case .tool(let tag):
             toolView(tag)
         }

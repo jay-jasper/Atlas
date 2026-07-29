@@ -677,8 +677,6 @@ struct ContentView: View {
     @StateObject private var packetMonitorService = PacketMonitorService()
     @StateObject private var nowPlayingService = NowPlayingService()
     @StateObject private var liveCaptionService = LiveCaptionService()
-    @StateObject private var pluginsService = PluginsService()
-    @StateObject private var pluginPlatformService: PluginPlatformService
     @StateObject private var notchService = NotchService()
     @StateObject private var transcriptionService = TranscriptionService()
     @StateObject private var recordingEditorService = RecordingEditorService()
@@ -758,7 +756,6 @@ struct ContentView: View {
             eventStore: PrivacyPulseAccessLogger()
         ),
         privacyAccessLogger: PrivacyPulseAccessLogging = NoopPrivacyPulseAccessLogger(),
-        pluginPlatformService: PluginPlatformService? = nil,
         shellMode: ShellModeModel = ShellModeModel()
     ) {
         let keepAwakeService = KeepAwakeService()
@@ -771,11 +768,6 @@ struct ContentView: View {
         self.paletteState = paletteState
         self.privacyPulseService = privacyPulseService
         self.privacyAccessLogger = privacyAccessLogger
-        _pluginPlatformService = StateObject(
-            wrappedValue: pluginPlatformService ?? PluginPlatformService(
-                startImmediately: DistributionPolicy.allowsExecutablePlugins
-            )
-        )
         self.hotkeyService = GlobalHotkeyService(accessLogger: privacyAccessLogger)
         self.shellMode = shellMode
     }
@@ -897,12 +889,6 @@ struct ContentView: View {
                         rootItems: { [weak controller = paletteState.controller] in
                             controller?.allRootItems() ?? []
                         }
-                    ))
-                },
-                marketView: {
-                    AnyView(MarketView(
-                        service: self.pluginsService,
-                        platform: self.pluginPlatformService
                     ))
                 },
                 toolView: { tag in AnyView(self.pluginsToolPage(tag)) }
@@ -2914,10 +2900,7 @@ struct ContentView: View {
                 Divider()
             }
         case .plugins:
-            if isFeatureEnabled(.plugins), DistributionPolicy.allowsExecutablePlugins {
-                PluginsPanel(service: pluginsService, platform: pluginPlatformService)
-                Divider()
-            }
+            EmptyView()
         case .notch:
             if isFeatureEnabled(.notch) {
                 NotchPanel(service: notchService)
