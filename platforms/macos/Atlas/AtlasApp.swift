@@ -612,7 +612,8 @@ final class CommandPaletteState: ObservableObject {
                 provider: provider,
                 sourceID: String(describing: type(of: provider)),
                 searchMode: queryDriven ? .queryDriven : .commandList,
-                isSlow: provider is FileSearchProvider
+                isSlow: provider is FileSearchProvider,
+                featureName: Self.featureName(backing: provider)
             )
         }
         sources.append(ClosureItemSource(sourceID: "quicklinks") { [launcherQuicklinks] query in
@@ -758,6 +759,27 @@ final class CommandPaletteState: ObservableObject {
     ) {
         onSaveCurrentWorkspace = onSaveCurrent
         onRestoreWorkspace = onRestore
+    }
+
+    /// Providers that surface a built-in tool disappear from the launcher when
+    /// that tool is uninstalled. Everything else is launcher-native.
+    private static func featureName(backing provider: CommandProviding) -> String? {
+        switch provider {
+        case is ClipboardHistoryProvider: return AtlasModule.clipboard.featureName
+        case is ScratchpadProvider: return AtlasModule.scratchpad.featureName
+        case is SnippetsProvider: return AtlasModule.textExpansion.featureName
+        case is WindowManagementProvider: return AtlasModule.windowManager.featureName
+        case is WorkspaceProvider: return AtlasModule.windowManager.featureName
+        case is TokenBarCommandProvider: return AtlasModule.tokenbar.featureName
+        case is SystemUtilitiesProvider: return AtlasModule.systemUtilities.featureName
+        case is CustomAutomationProvider: return AtlasModule.automation.featureName
+        case is ShellScriptProvider: return AtlasModule.scripting.featureName
+        case is SkillCommandProvider: return AtlasModule.skills.featureName
+        case is SceneCommandProvider: return AtlasModule.sceneSystem.featureName
+        case is AudioHubCommandProvider: return AtlasModule.audioHub.featureName
+        case is FlowInboxCommandProvider: return AtlasModule.flowInbox.featureName
+        default: return nil
+        }
     }
 
     private func registerHotkey(_ config: HotkeyConfig) {

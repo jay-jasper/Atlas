@@ -73,3 +73,33 @@ final class ToolInstallStoreTests: XCTestCase {
         XCTAssertEqual(store.installed, ["screenshot"])
     }
 }
+
+final class InstalledToolSnapshotTests: XCTestCase {
+    func testUnloadedSnapshotHidesNothing() {
+        let snapshot = InstalledToolSnapshot()
+        XCTAssertTrue(snapshot.isInstalled("screenshot"), "must not hide commands before the first update")
+    }
+
+    func testUpdateNarrowsToTheGivenSet() {
+        let snapshot = InstalledToolSnapshot()
+        snapshot.update(["screenshot"])
+        XCTAssertTrue(snapshot.isInstalled("screenshot"))
+        XCTAssertFalse(snapshot.isInstalled("clipboard"))
+    }
+
+    func testTestSuiteStoreDoesNotTouchTheSharedSnapshot() {
+        let defaults = UserDefaults(suiteName: "InstalledToolSnapshotTests")!
+        defaults.removePersistentDomain(forName: "InstalledToolSnapshotTests")
+        defer { defaults.removePersistentDomain(forName: "InstalledToolSnapshotTests") }
+
+        MainActor.assumeIsolated {
+            let store = ToolInstallStore(defaults: defaults)
+            store.install("screenshot")
+        }
+
+        XCTAssertTrue(
+            InstalledToolSnapshot.shared.isInstalled("clipboard"),
+            "a test-suite store must not narrow the shared snapshot"
+        )
+    }
+}

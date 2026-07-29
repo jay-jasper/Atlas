@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuPanelView: View {
     @ObservedObject var widgetStore: WidgetStore
     let widgetContent: (WidgetKind) -> AnyView
+    var isFeatureInstalled: (String) -> Bool = { _ in true }
     let statusBanner: AnyView?
     let onOpenMainWindow: () -> Void
     let onQuit: () -> Void
@@ -23,7 +24,11 @@ struct MenuPanelView: View {
                 statusBanner
             }
 
-            WidgetBoardPanel(store: widgetStore, content: widgetContent)
+            WidgetBoardPanel(
+                store: widgetStore,
+                isFeatureInstalled: isFeatureInstalled,
+                content: widgetContent
+            )
         }
         .padding(10)
         .noDefaultFocus()

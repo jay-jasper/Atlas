@@ -760,6 +760,7 @@ struct ContentView: View {
             MenuPanelView(
                 widgetStore: menuWidgetStore,
                 widgetContent: { kind in AnyView(self.menuWidget(for: kind)) },
+                isFeatureInstalled: { self.toolInstallStore.isInstalled($0) },
                 statusBanner: showCaptureStatus
                     ? AnyView(CaptureStatusBanner(message: captureStatus, kind: captureStatusKind))
                     : nil,

@@ -22,6 +22,7 @@ final class ToolInstallStore: ObservableObject {
         self.defaults = defaults
         let stored = defaults.stringArray(forKey: Self.storageKey) ?? []
         installed = Set(stored.filter { AtlasModule(rawValue: $0) != nil })
+        publishSnapshot()
     }
 
     func isInstalled(_ featureName: String) -> Bool {
@@ -57,5 +58,14 @@ final class ToolInstallStore: ObservableObject {
 
     private func save() {
         defaults.set(installed.sorted(), forKey: Self.storageKey)
+        publishSnapshot()
+    }
+
+    /// Launcher providers run off the main actor and cannot read this store, so
+    /// every change is mirrored into a lock-guarded snapshot. Stores backed by a
+    /// test suite stay out of the shared snapshot.
+    private func publishSnapshot() {
+        guard defaults == .standard else { return }
+        InstalledToolSnapshot.shared.update(installed)
     }
 }

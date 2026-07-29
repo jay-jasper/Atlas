@@ -3,7 +3,13 @@ import SwiftUI
 /// 组件库:全部组件,已添加置灰,可添加/移除。
 struct WidgetGalleryView: View {
     @ObservedObject var store: WidgetStore
+    /// Widgets whose backing tool is uninstalled never reach the gallery.
+    var isFeatureInstalled: (String) -> Bool = { _ in true }
     @Environment(\.dismiss) private var dismiss
+
+    private var availableKinds: [WidgetKind] {
+        WidgetKind.allCases.filter { isFeatureInstalled(WidgetStore.featureName(for: $0)) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -14,7 +20,7 @@ struct WidgetGalleryView: View {
                 Button("完成") { dismiss() }
             }
 
-            ForEach(WidgetKind.allCases) { kind in
+            ForEach(availableKinds) { kind in
                 HStack(spacing: 10) {
                     Image(systemName: kind.icon)
                         .font(.system(size: 15))

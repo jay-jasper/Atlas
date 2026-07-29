@@ -3,6 +3,7 @@ import SwiftUI
 /// 组件面板:按 WidgetStore 顺序渲染卡片,右键 移除/上移/下移,底部添加入口。
 struct WidgetBoardPanel: View {
     @ObservedObject var store: WidgetStore
+    var isFeatureInstalled: (String) -> Bool = { _ in true }
     let content: (WidgetKind) -> AnyView
 
     @State private var isGalleryShown = false
@@ -41,7 +42,7 @@ struct WidgetBoardPanel: View {
             .padding(.vertical, 2)
         }
         .sheet(isPresented: $isGalleryShown) {
-            WidgetGalleryView(store: store)
+            WidgetGalleryView(store: store, isFeatureInstalled: isFeatureInstalled)
         }
     }
 }

@@ -108,23 +108,32 @@ struct CommandProviderAdapter: LauncherItemSource {
     let isSlow: Bool
     private let provider: CommandProviding
     private let onLegacyPush: (PaletteDestination) -> LauncherPage
+    /// The built-in tool backing this provider, when it has one. Providers
+    /// without a feature (calculator, emoji, encoding) are launcher-native and
+    /// always available.
+    let featureName: String?
 
     init(
         provider: CommandProviding,
         sourceID: String,
         searchMode: SourceSearchMode = .commandList,
         isSlow: Bool = false,
+        featureName: String? = nil,
         onLegacyPush: @escaping (PaletteDestination) -> LauncherPage = { .legacy($0) }
     ) {
         self.provider = provider
         self.sourceID = sourceID
         self.searchMode = searchMode
         self.isSlow = isSlow
+        self.featureName = featureName
         self.onLegacyPush = onLegacyPush
     }
 
     func items(for query: String) -> [LauncherItem] {
-        provider.results(for: query).map { makeItem(from: $0) }
+        if let featureName, !InstalledToolSnapshot.shared.isInstalled(featureName) {
+            return []
+        }
+        return provider.results(for: query).map { makeItem(from: $0) }
     }
 
     fileprivate func makeItem(from command: PaletteCommand) -> LauncherItem {

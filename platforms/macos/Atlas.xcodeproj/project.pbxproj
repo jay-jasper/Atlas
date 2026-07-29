@@ -267,6 +267,7 @@
 		815328920EA34A4F104A5409 /* AtlasPaletteScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE4AC85F37B2116C5AC2A8A8 /* AtlasPaletteScreen.swift */; };
 		81D66F1528CDFA538B9AC64D /* TokenBarProviderClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D13CB23AEEF1DA71D5904B40 /* TokenBarProviderClientTests.swift */; };
 		81FBB07ED4034A0A85D1B994 /* BluetoothQuickActionsServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808EB43DD51F4EC29D0DB3B8 /* BluetoothQuickActionsServiceTests.swift */; };
+		82F95EC544E01D9794AC77F2 /* InstalledToolSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF65D5D05CE304F907CF882F /* InstalledToolSnapshot.swift */; };
 		8389FD8E449F99A3D1F59F6C /* AIKeyVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8D5DD822561D9669AF17EE /* AIKeyVault.swift */; };
 		83A295509061E01DB6C09DA7 /* HostsDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCD2DCD6B59BBF64162C7CC /* HostsDocument.swift */; };
 		83A2A94814D707C33574B14A /* QuickSwitchPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBB91A86EB78B6E1398B03FC /* QuickSwitchPanel.swift */; };
@@ -1175,6 +1176,7 @@
 		CE4C4C8543B63537288CA2F0 /* AppCleanerService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppCleanerService.swift; sourceTree = "<group>"; };
 		CE63B6C5B330DD731856FD5E /* ApplicationScanner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ApplicationScanner.swift; sourceTree = "<group>"; };
 		CF32A43697D901DCA404CAD1 /* ProviderIcon-neuralwatt.svg */ = {isa = PBXFileReference; includeInIndex = 1; path = "ProviderIcon-neuralwatt.svg"; sourceTree = "<group>"; };
+		CF65D5D05CE304F907CF882F /* InstalledToolSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstalledToolSnapshot.swift; sourceTree = "<group>"; };
 		CFC25DD80558691BEFCD5E41 /* CommandPaletteModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CommandPaletteModels.swift; sourceTree = "<group>"; };
 		CFCD56654B2BB1EBE0132131 /* TOTPService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TOTPService.swift; sourceTree = "<group>"; };
 		CFE8DD4A7B14944C7B690DAA /* SkillModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkillModelsTests.swift; sourceTree = "<group>"; };
@@ -2365,6 +2367,7 @@
 				E7BD6DAA7BB027388540F9A1 /* ToolDetailView.swift */,
 				A9FBBF79EF399C6DF6589A3A /* ToolStoreView.swift */,
 				6F1BAD7C83ED3C95983CDBF5 /* ToolUninstallSheet.swift */,
+				CF65D5D05CE304F907CF882F /* InstalledToolSnapshot.swift */,
 			);
 			name = Tools;
 			path = Tools;
@@ -3110,6 +3113,7 @@
 				38E54469FB31E6C4A0C167DA /* ToolStoreView.swift in Sources */,
 				8719EBF35DAFFE6E2D0C9D58 /* ToolUninstallSheet.swift in Sources */,
 				3CDCB8E7014C849013DA1464 /* ToolsTab.swift in Sources */,
+				82F95EC544E01D9794AC77F2 /* InstalledToolSnapshot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
