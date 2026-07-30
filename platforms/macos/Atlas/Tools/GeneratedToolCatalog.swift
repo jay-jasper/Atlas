@@ -1247,7 +1247,7 @@ enum OfficialToolCatalog {
             icon: "waveform.and.mic",
             permissions: [.microphone, .speechRecognition],
             settingsSection: .transcription,
-            resourceIDs: [],
+            resourceIDs: ["whisper-tiny", "whisper-base", "whisper-small", "whisper-medium", "whisper-large-v3"],
             settingsLocations: [],
             dataLocations: [.directory(relativePath: "Transcripts")],
             readiness: .releaseCandidate,

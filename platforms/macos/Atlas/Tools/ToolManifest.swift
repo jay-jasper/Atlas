@@ -20,7 +20,7 @@ enum ToolDataLocation: Equatable {
     case keychain(service: String)
 }
 
-struct ResourcePackDescriptor: Identifiable, Equatable {
+struct ResourcePackDescriptor: Identifiable, Equatable, Sendable {
     let id: String
     let version: String
     let url: URL

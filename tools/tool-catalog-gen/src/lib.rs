@@ -8,7 +8,7 @@ use std::path::{Component, Path};
 #[derive(Debug, Clone, Deserialize)]
 pub struct Manifest {
     pub manifest_version: u32,
-    #[serde(default)]
+    #[serde(default, rename = "resource")]
     pub resources: Vec<ResourceRecord>,
     #[serde(rename = "tool")]
     pub tools: Vec<ToolRecord>,
