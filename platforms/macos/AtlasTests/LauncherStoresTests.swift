@@ -122,7 +122,7 @@ final class LauncherStoresTests: XCTestCase {
         quicklink.name = "GH Search"
         store.update(quicklink)
 
-        var reloaded = QuicklinkStore(defaults: defaults)
+        let reloaded = QuicklinkStore(defaults: defaults)
         XCTAssertEqual(reloaded.quicklinks.map(\.name), ["GH Search"])
 
         reloaded.remove(id: quicklink.id)
