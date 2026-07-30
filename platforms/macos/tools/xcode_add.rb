@@ -4,8 +4,9 @@
 # Usage:
 #   ruby tools/xcode_add.rb app  Atlas/CommandPalette CalculatorProvider.swift ...
 #   ruby tools/xcode_add.rb test AtlasTests           CalculatorProviderTests.swift ...
+#   ruby tools/xcode_add.rb resource Atlas/Resources  Localizable.xcstrings ...
 #
-# First arg: target kind ("app" -> Atlas, "test" -> AtlasTests)
+# First arg: target kind ("app" or "resource" -> Atlas, "test" -> AtlasTests)
 # Second arg: group path relative to project root group (slash-separated)
 # Remaining args: file basenames (already written to disk under the group's folder)
 
@@ -17,7 +18,9 @@ target_kind = ARGV.shift
 group_path = ARGV.shift
 files = ARGV
 
-abort "usage: xcode_add.rb <app|test> <group/path> file1 file2 ..." if target_kind.nil? || group_path.nil? || files.empty?
+valid_target_kinds = %w[app test resource]
+abort "usage: xcode_add.rb <app|test|resource> <group/path> file1 file2 ..." unless
+  valid_target_kinds.include?(target_kind) && group_path && !files.empty?
 
 proj = Xcodeproj::Project.open(PROJECT)
 target_name = target_kind == "test" ? "AtlasTests" : "Atlas"
@@ -34,14 +37,22 @@ added = []
 files.each do |basename|
   existing = group.files.find { |f| f.display_name == basename }
   if existing
-    # Ensure it's in the target's sources build phase.
-    unless target.source_build_phase.files_references.include?(existing)
-      target.add_file_references([existing])
+    build_phase = target_kind == "resource" ? target.resources_build_phase : target.source_build_phase
+    unless build_phase.files_references.include?(existing)
+      if target_kind == "resource"
+        build_phase.add_file_reference(existing)
+      else
+        target.add_file_references([existing])
+      end
     end
     next
   end
   ref = group.new_reference(basename)
-  target.add_file_references([ref])
+  if target_kind == "resource"
+    target.resources_build_phase.add_file_reference(ref)
+  else
+    target.add_file_references([ref])
+  end
   added << basename
 end
 

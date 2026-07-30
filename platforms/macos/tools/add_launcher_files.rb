@@ -25,6 +25,79 @@ def add_file(group, target, filename)
   end
 end
 
+def add_resource(group, target, filename)
+  reference = group.files.find { |file| file.path == filename } || group.new_reference(filename)
+  unless target.resources_build_phase.files_references.include?(reference)
+    target.resources_build_phase.add_file_reference(reference)
+  end
+end
+
+def prune_missing_files(group, disk_directory, extension)
+  group.files.select { |file|
+    file.path.to_s.end_with?(extension) &&
+      !File.exist?(File.join(disk_directory, file.path.to_s))
+  }.each do |reference|
+    reference.build_files.each(&:remove_from_project)
+    reference.remove_from_project
+  end
+end
+
+def remove_group_tree(group)
+  group.groups.each { |child| remove_group_tree(child) }
+  group.files.each do |reference|
+    reference.build_files.each(&:remove_from_project)
+    reference.remove_from_project
+  end
+  group.remove_from_project
+end
+
+def sync_source_tree(group, target, disk_directory)
+  return unless Dir.exist?(disk_directory)
+
+  Dir.children(disk_directory).sort.each do |entry|
+    path = File.join(disk_directory, entry)
+    if File.directory?(path)
+      ensure_group(group, entry, entry)
+    elsif File.extname(entry) == ".swift"
+      add_file(group, target, entry)
+    end
+  end
+  group.groups.each do |child|
+    child_directory = File.join(disk_directory, child.path.to_s)
+    if Dir.exist?(child_directory)
+      sync_source_tree(child, target, child_directory)
+    else
+      remove_group_tree(child)
+    end
+  end
+  prune_missing_files(group, disk_directory, ".swift")
+end
+
+def sync_resource_tree(group, target, disk_directory)
+  return unless Dir.exist?(disk_directory)
+
+  Dir.children(disk_directory).sort.each do |entry|
+    path = File.join(disk_directory, entry)
+    if File.directory?(path)
+      ensure_group(group, entry, entry)
+    else
+      add_resource(group, target, entry)
+    end
+  end
+  group.groups.each do |child|
+    child_directory = File.join(disk_directory, child.path.to_s)
+    if Dir.exist?(child_directory)
+      sync_resource_tree(child, target, child_directory)
+    else
+      remove_group_tree(child)
+    end
+  end
+  group.files.select { |file| !File.exist?(File.join(disk_directory, file.path.to_s)) }.each do |reference|
+    reference.build_files.each(&:remove_from_project)
+    reference.remove_from_project
+  end
+end
+
 atlas_group = project.main_group["Atlas"] or abort "Atlas group missing"
 
 # Loose sources at Atlas/ root: register any that exist on disk but are missing
@@ -40,7 +113,7 @@ atlas_group.files.select { |f|
   reference.remove_from_project
 end
 
-%w[Launcher MainShell AIChat MenuPanel Tools].each do |dir|
+%w[Launcher MainShell AIChat MenuPanel].each do |dir|
   group = ensure_group(atlas_group, dir, dir)
   Dir.glob(File.join(repo_macos, "Atlas", dir, "*.swift")).sort.each do |file|
     add_file(group, app, File.basename(file))
@@ -51,6 +124,14 @@ end
     reference.remove_from_project
   end
 end
+
+%w[Tools Settings].each do |directory|
+  group = ensure_group(atlas_group, directory, directory)
+  sync_source_tree(group, app, File.join(repo_macos, "Atlas", directory))
+end
+
+resources_group = ensure_group(atlas_group, "Resources", "Resources")
+sync_resource_tree(resources_group, app, File.join(repo_macos, "Atlas", "Resources"))
 
 # Provider icon SVGs → app resources build phase.
 aichat_group = atlas_group["AIChat"]
