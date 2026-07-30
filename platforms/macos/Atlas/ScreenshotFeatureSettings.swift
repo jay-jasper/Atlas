@@ -239,7 +239,7 @@ struct ScreenshotEditorCapabilities: Equatable {
     )
 }
 
-struct ScreenshotFeatureSettings: Equatable {
+struct ScreenshotFeatureSettings: Equatable, Codable {
     private var enabledByFeature: [ScreenshotSubfeature: Bool]
 
     static let defaultEnabled = ScreenshotFeatureSettings(
@@ -250,6 +250,32 @@ struct ScreenshotFeatureSettings: Equatable {
 
     init(enabledByFeature: [ScreenshotSubfeature: Bool]) {
         self.enabledByFeature = enabledByFeature
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+            .decode([String: Bool].self, forKey: .enabled)
+        enabledByFeature = Dictionary(
+            uniqueKeysWithValues: ScreenshotSubfeature.allCases.map { feature in
+                (feature, values[feature.rawValue, default: true])
+            }
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(
+            Dictionary(
+                uniqueKeysWithValues: ScreenshotSubfeature.allCases.map {
+                    ($0.rawValue, isEnabled($0))
+                }
+            ),
+            forKey: .enabled
+        )
     }
 
     func isEnabled(_ feature: ScreenshotSubfeature) -> Bool {
@@ -291,32 +317,36 @@ struct ScreenshotFeatureSettings: Equatable {
 }
 
 struct ScreenshotFeatureSettingsStore {
-    private let defaults: UserDefaults
+    private static let schemaVersion = 1
+    private let settingsStore: ToolSettingsStore
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(
+        settingsStore: ToolSettingsStore = ToolSettingsStore(
+            root: ToolDataCleaner.applicationSupportRoot()
+                .appendingPathComponent("Settings", isDirectory: true)
+        )
+    ) {
+        self.settingsStore = settingsStore
     }
 
-    func load() -> ScreenshotFeatureSettings {
-        var settings = ScreenshotFeatureSettings.defaultEnabled
-
-        for feature in ScreenshotSubfeature.allCases {
-            let key = defaultsKey(for: feature)
-            if defaults.object(forKey: key) != nil {
-                settings.setEnabled(defaults.bool(forKey: key), for: feature)
-            }
-        }
-
-        return settings
+    func load() throws -> ScreenshotFeatureSettings {
+        try settingsStore.load(
+            ScreenshotFeatureSettings.self,
+            toolID: "screenshot",
+            schemaVersion: Self.schemaVersion,
+            defaultValue: .defaultEnabled
+        )
     }
 
-    func save(_ settings: ScreenshotFeatureSettings) {
-        for feature in ScreenshotSubfeature.allCases {
-            defaults.set(settings.isEnabled(feature), forKey: defaultsKey(for: feature))
-        }
+    func save(_ settings: ScreenshotFeatureSettings) throws {
+        try settingsStore.save(
+            settings,
+            toolID: "screenshot",
+            schemaVersion: Self.schemaVersion
+        )
     }
 
-    private func defaultsKey(for feature: ScreenshotSubfeature) -> String {
-        "screenshot.subfeature.\(feature.rawValue).enabled"
+    func reset() throws {
+        try settingsStore.reset(toolID: "screenshot")
     }
 }

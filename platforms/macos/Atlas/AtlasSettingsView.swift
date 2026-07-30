@@ -86,7 +86,7 @@ struct SettingsPanelsHost: View {
     }
 
     private func load() {
-        screenshotFeatureSettings = featureSettingsStore.load()
+        screenshotFeatureSettings = (try? featureSettingsStore.load()) ?? .defaultEnabled
         featureSettingsIdentity = makeFeatureIdentity()
         translationSettingsDraft = translationConfigStore.settingsDraft()
         isTranslationConfigured = translationConfigStore.httpConfig() != nil
@@ -94,7 +94,7 @@ struct SettingsPanelsHost: View {
     }
 
     private func saveFeatureSettings(_ settings: ScreenshotFeatureSettings) {
-        featureSettingsStore.save(settings)
+        try? featureSettingsStore.save(settings)
         screenshotFeatureSettings = settings
         featureSettingsIdentity = makeFeatureIdentity()
     }

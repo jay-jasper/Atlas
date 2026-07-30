@@ -1575,11 +1575,11 @@ struct ContentView: View {
     }
 
     private func loadScreenshotFeatureSettings() {
-        screenshotFeatureSettings = screenshotFeatureSettingsStore.load()
+        screenshotFeatureSettings = (try? screenshotFeatureSettingsStore.load()) ?? .defaultEnabled
     }
 
     private func saveScreenshotFeatureSettings(_ settings: ScreenshotFeatureSettings) {
-        screenshotFeatureSettingsStore.save(settings)
+        try? screenshotFeatureSettingsStore.save(settings)
         loadScreenshotFeatureSettings()
         showStatus("Screenshot feature settings saved")
     }

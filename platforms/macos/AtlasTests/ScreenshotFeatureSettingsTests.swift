@@ -3,20 +3,17 @@ import XCTest
 
 @MainActor
 final class ScreenshotFeatureSettingsTests: XCTestCase {
-    private var defaults: UserDefaults!
-    private var suiteName: String!
+    private var root: URL!
 
     override func setUp() {
         super.setUp()
-        suiteName = "ScreenshotFeatureSettingsTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-        defaults.removePersistentDomain(forName: suiteName)
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScreenshotFeatureSettingsTests-\(UUID().uuidString)")
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        defaults = nil
-        suiteName = nil
+        try? FileManager.default.removeItem(at: root)
+        root = nil
         super.tearDown()
     }
 
@@ -35,31 +32,30 @@ final class ScreenshotFeatureSettingsTests: XCTestCase {
         XCTAssertEqual(settings.enabledCount, ScreenshotSubfeature.allCases.count)
     }
 
-    func testStoreReturnsDefaultsWhenNothingWasSaved() {
-        let store = ScreenshotFeatureSettingsStore(defaults: defaults)
+    func testStoreReturnsDefaultsWhenNothingWasSaved() throws {
+        let store = makeStore()
 
-        XCTAssertEqual(store.load(), .defaultEnabled)
+        XCTAssertEqual(try store.load(), .defaultEnabled)
     }
 
-    func testStoreSavesAndLoadsDisabledFeatures() {
-        let store = ScreenshotFeatureSettingsStore(defaults: defaults)
+    func testStoreSavesAndLoadsDisabledFeatures() throws {
+        let store = makeStore()
         var settings = ScreenshotFeatureSettings.defaultEnabled
         settings.setEnabled(false, for: .windowCapture)
         settings.setEnabled(false, for: .translation)
 
-        store.save(settings)
+        try store.save(settings)
 
-        let loaded = store.load()
+        let loaded = try store.load()
         XCTAssertFalse(loaded.isEnabled(.windowCapture))
         XCTAssertFalse(loaded.isEnabled(.translation))
         XCTAssertTrue(loaded.isEnabled(.desktopCapture))
         XCTAssertTrue(loaded.isEnabled(.ocr))
     }
 
-    func testStoreTreatsMissingFeatureKeysAsEnabled() {
-        defaults.set(false, forKey: "screenshot.subfeature.ocr.enabled")
-
-        let loaded = ScreenshotFeatureSettingsStore(defaults: defaults).load()
+    func testDecodingTreatsMissingFeatureKeysAsEnabled() throws {
+        let data = Data(#"{"enabled":{"ocr":false}}"#.utf8)
+        let loaded = try JSONDecoder().decode(ScreenshotFeatureSettings.self, from: data)
 
         XCTAssertFalse(loaded.isEnabled(.ocr))
         XCTAssertTrue(loaded.isEnabled(.desktopCapture))
@@ -70,6 +66,16 @@ final class ScreenshotFeatureSettingsTests: XCTestCase {
         XCTAssertTrue(loaded.isEnabled(.annotations))
         XCTAssertTrue(loaded.isEnabled(.pinning))
         XCTAssertTrue(loaded.isEnabled(.translation))
+    }
+
+    func testScreenshotSettingsRoundTripAllSubfeatures() throws {
+        var settings = ScreenshotFeatureSettings.defaultEnabled
+        settings.setEnabled(false, for: .cloudUpload)
+        let store = makeStore()
+
+        try store.save(settings)
+
+        XCTAssertFalse(try store.load().isEnabled(.cloudUpload))
     }
 
     func testCapabilitiesMapSettingsToCaptureAndEditorSurfaces() {
@@ -146,5 +152,11 @@ final class ScreenshotFeatureSettingsTests: XCTestCase {
         XCTAssertEqual(ScreenshotSubfeature.scrollingCapture.title, "Scrolling Capture")
         XCTAssertEqual(ScreenshotSubfeature.gifRecording.systemImage, "record.circle")
         XCTAssertEqual(ScreenshotSubfeature.translation.title, "Translation")
+    }
+
+    private func makeStore() -> ScreenshotFeatureSettingsStore {
+        ScreenshotFeatureSettingsStore(
+            settingsStore: ToolSettingsStore(root: root)
+        )
     }
 }
