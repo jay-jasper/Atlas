@@ -16,9 +16,11 @@ final class ToolInstallStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    let publishesSharedSnapshot: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        publishesSharedSnapshot = defaults === UserDefaults.standard
         let stored = defaults.stringArray(forKey: Self.storageKey) ?? []
         let knownToolIDs = Set(OfficialToolCatalog.all.map(\.id))
         installed = Set(stored.filter(knownToolIDs.contains))
@@ -49,7 +51,7 @@ final class ToolInstallStore: ObservableObject {
     /// every change is mirrored into a lock-guarded snapshot. Stores backed by a
     /// test suite stay out of the shared snapshot.
     private func publishSnapshot() {
-        guard defaults == .standard else { return }
+        guard publishesSharedSnapshot else { return }
         InstalledToolSnapshot.shared.update(installed)
     }
 }

@@ -48,8 +48,11 @@ final class ToolCatalogTests: XCTestCase {
         }
     }
 
-    func testReleaseAudienceIsEmptyUntilPilotsArePromoted() {
-        XCTAssertTrue(OfficialToolCatalog.tools(for: .release).isEmpty)
+    func testReleaseAudienceContainsOnlyPromotedPilots() {
+        XCTAssertEqual(
+            Set(OfficialToolCatalog.tools(for: .release).map(\.id)),
+            Set(["monitoring", "screenshot", "transcription"])
+        )
         XCTAssertEqual(OfficialToolCatalog.tools(for: .debug).count, 61)
     }
 

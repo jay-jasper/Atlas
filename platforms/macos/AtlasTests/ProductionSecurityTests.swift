@@ -13,11 +13,12 @@ final class ProductionSecurityTests: XCTestCase {
 
     func testSecureLocalDataRoundTripIsNotPlaintext() throws {
         let plaintext = Data("private scratchpad text".utf8)
-        let encrypted = try SecureLocalData.shared.seal(plaintext)
+        let secureData = SecureLocalData.testing()
+        let encrypted = try secureData.seal(plaintext)
 
         XCTAssertNotEqual(encrypted, plaintext)
         XCTAssertFalse(String(decoding: encrypted, as: UTF8.self).contains("private scratchpad text"))
-        XCTAssertEqual(try SecureLocalData.shared.open(encrypted), plaintext)
+        XCTAssertEqual(try secureData.open(encrypted), plaintext)
     }
 
     func testSignedDirectLicenseIsVerifiedAndTamperingFails() throws {

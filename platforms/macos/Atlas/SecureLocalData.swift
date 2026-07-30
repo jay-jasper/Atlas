@@ -9,13 +9,31 @@ enum SecureLocalDataError: Error {
 
 /// Encrypts privacy-sensitive local payloads with an AES key kept in Keychain.
 final class SecureLocalData: @unchecked Sendable {
-    static let shared = SecureLocalData()
+    static let shared: SecureLocalData = {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return .testing()
+        }
+        return SecureLocalData()
+    }()
 
     private let service = "ai.atlas.secure-local-data"
     private let account = "content-key-v1"
     private let marker = Data("ATLAS-SEALED-1\n".utf8)
     private let lock = NSLock()
     private var cachedKey: SymmetricKey?
+
+    private init(preloadedKeyData: Data? = nil) {
+        if let preloadedKeyData {
+            precondition(preloadedKeyData.count == 32)
+            cachedKey = SymmetricKey(data: preloadedKeyData)
+        }
+    }
+
+    static func testing(
+        keyData: Data = Data(repeating: 0xA7, count: 32)
+    ) -> SecureLocalData {
+        SecureLocalData(preloadedKeyData: keyData)
+    }
 
     func seal(_ plaintext: Data) throws -> Data {
         let box = try AES.GCM.seal(plaintext, using: key())

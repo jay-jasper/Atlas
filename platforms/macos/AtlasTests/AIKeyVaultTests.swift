@@ -16,7 +16,10 @@ final class AIKeyVaultTests: XCTestCase {
     }
 
     func testKeyRoundTripAndRemoval() throws {
-        let vault = AIKeyVault(directory: directory)
+        let vault = AIKeyVault(
+            directory: directory,
+            sealer: .testing()
+        )
         try vault.setKey("sk-test-123", providerID: "p1")
         XCTAssertEqual(vault.key(providerID: "p1"), "sk-test-123")
 
@@ -30,6 +33,9 @@ final class AIKeyVaultTests: XCTestCase {
     }
 
     func testMissingKeyNil() {
-        XCTAssertNil(AIKeyVault(directory: directory).key(providerID: "nope"))
+        XCTAssertNil(
+            AIKeyVault(directory: directory, sealer: .testing())
+                .key(providerID: "nope")
+        )
     }
 }

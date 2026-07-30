@@ -79,6 +79,10 @@ final class AtlasAppDelegate: NSObject, NSApplicationDelegate {
     private var globalKeyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if runStartupSmokeIfRequested() {
+            return
+        }
+
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = makeMainMenu()
         // SwiftUI 稍后可能重建主菜单(Settings scene),下一拍再夺回。
@@ -110,6 +114,33 @@ final class AtlasAppDelegate: NSObject, NSApplicationDelegate {
                 AtlasServices.shared.openMainWindow?()
             }
         }
+    }
+
+    private func runStartupSmokeIfRequested() -> Bool {
+        guard let outputPath = ProcessInfo.processInfo.environment["ATLAS_STARTUP_SMOKE_OUTPUT"],
+              !outputPath.isEmpty
+        else {
+            return false
+        }
+
+        // Force the complete process-wide composition root to initialize. This
+        // intentionally does not install, enable, request, or download anything.
+        _ = AtlasServices.shared.toolPlatform
+        do {
+            let outputURL = URL(fileURLWithPath: outputPath)
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data("ready".utf8).write(to: outputURL, options: .atomic)
+        } catch {
+            let message = "Atlas startup smoke failed: \(error.localizedDescription)\n"
+            FileHandle.standardError.write(Data(message.utf8))
+        }
+        DispatchQueue.main.async {
+            NSApp.terminate(nil)
+        }
+        return true
     }
 }
 

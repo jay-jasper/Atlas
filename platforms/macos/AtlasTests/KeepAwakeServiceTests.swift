@@ -28,14 +28,15 @@ final class KeepAwakeServiceTests: XCTestCase {
     }
 
     func testStartFailureSetsFailedStatus() {
-        let runner = FakeSystemCommandRunner(startError: NSError(domain: "test", code: 1))
+        let expectedError = NSError(domain: "test", code: 1)
+        let runner = FakeSystemCommandRunner(startError: expectedError)
         let service = KeepAwakeService(commandRunner: runner)
 
         XCTAssertThrowsError(try service.start())
         guard case .failed(let message) = service.status else {
             return XCTFail("Expected failed status")
         }
-        XCTAssertTrue(message.contains("test error 1"))
+        XCTAssertEqual(message, expectedError.localizedDescription)
     }
 
     func testCommandRunnerDrainsAndCapsLargeOutput() throws {

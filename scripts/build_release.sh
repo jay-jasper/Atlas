@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHANNEL="${1:-direct}"
 case "$CHANNEL" in
   direct)
+    "$ROOT_DIR/scripts/verify_tool_release.sh"
     SCHEME="Atlas Direct"
     EXPORT_OPTIONS="$ROOT_DIR/scripts/ExportOptions-Direct.plist"
     ;;

@@ -69,12 +69,8 @@ final class InstalledToolSnapshotTests: XCTestCase {
 
         MainActor.assumeIsolated {
             let store = ToolInstallStore(defaults: defaults)
+            XCTAssertFalse(store.publishesSharedSnapshot)
             store.install("screenshot")
         }
-
-        XCTAssertTrue(
-            InstalledToolSnapshot.shared.isInstalled("clipboard"),
-            "a test-suite store must not narrow the shared snapshot"
-        )
     }
 }
