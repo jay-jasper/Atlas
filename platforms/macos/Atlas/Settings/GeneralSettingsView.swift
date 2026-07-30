@@ -8,9 +8,9 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
-            Section(loc("启动", "Startup")) {
+            Section(settingsText(.startup)) {
                 Toggle(
-                    loc("登录时启动 Atlas", "Launch Atlas at login"),
+                    settingsText(.launchAtLogin),
                     isOn: Binding(
                         get: { launchAtLogin },
                         set: setLaunchAtLogin
@@ -22,13 +22,13 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.red)
                 }
             }
-            Section(loc("语言", "Language")) {
-                Picker(loc("应用语言", "App language"), selection: $languageRaw) {
+            Section(settingsText(.language)) {
+                Picker(settingsText(.appLanguage), selection: $languageRaw) {
                     ForEach(AppLanguage.allCases) { language in
                         Text(language.title).tag(language.rawValue)
                     }
                 }
-                Text(loc("更改语言后请重新启动应用。", "Relaunch the app after changing language."))
+                Text(settingsText(.relaunchAfterLanguageChange))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

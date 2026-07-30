@@ -71,7 +71,10 @@ final class ScrollingCaptureController {
         // Capture everything BELOW the control bar, so the bar never appears in
         // the stitched image even if it overlaps the region.
         let belowID = CGWindowID(barWindow.windowNumber)
-        guard let cg = CGWindowListCreateImage(regionPoints, .optionOnScreenBelowWindow, belowID, [.bestResolution]) else { return }
+        guard let cg = try? ScreenCaptureKitSnapshot.captureRegionSynchronously(
+            regionPoints,
+            excludingWindowIDs: [belowID]
+        ) else { return }
         stitcher?.add(frame: cg)
         bar.height = stitcher?.stitchedHeight ?? 0
     }

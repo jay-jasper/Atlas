@@ -86,7 +86,7 @@ struct ToolDetailView: View {
                 onCancel: { showUninstall = false }
             )
         }
-        .onChange(of: installed) { _ in
+        .onChange(of: installed) { _, _ in
             if !visibleTabs.contains(selectedTab) {
                 selectedTab = .overview
             }

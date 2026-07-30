@@ -12,24 +12,24 @@ struct MonitoringToolSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Monitoring") {
-                Picker("Refresh interval", selection: $settings.intervalMilliseconds) {
-                    Text("250 ms").tag(UInt32(250))
-                    Text("500 ms").tag(UInt32(500))
-                    Text("1 second").tag(UInt32(1_000))
-                    Text("2 seconds").tag(UInt32(2_000))
-                    Text("5 seconds").tag(UInt32(5_000))
+            Section(OfficialToolCatalog.tool(for: "monitoring")!.title) {
+                Picker(settingsText(.refreshInterval), selection: $settings.intervalMilliseconds) {
+                    Text(settingsText(.twoHundredFiftyMilliseconds)).tag(UInt32(250))
+                    Text(settingsText(.fiveHundredMilliseconds)).tag(UInt32(500))
+                    Text(settingsText(.oneSecond)).tag(UInt32(1_000))
+                    Text(settingsText(.twoSeconds)).tag(UInt32(2_000))
+                    Text(settingsText(.fiveSeconds)).tag(UInt32(5_000))
                 }
-                Toggle("CPU", isOn: $settings.showCPU)
-                Toggle("Memory", isOn: $settings.showMemory)
-                Toggle("Network", isOn: $settings.showNetwork)
+                Toggle(settingsText(.cpu), isOn: $settings.showCPU)
+                Toggle(settingsText(.memory), isOn: $settings.showMemory)
+                Toggle(settingsText(.network), isOn: $settings.showNetwork)
             }
 
             HStack {
-                Button("Save") {
+                Button(settingsText(.save)) {
                     do {
                         try store.save(settings)
-                        statusMessage = "Saved"
+                        statusMessage = settingsText(.saved)
                     } catch {
                         statusMessage = error.localizedDescription
                     }

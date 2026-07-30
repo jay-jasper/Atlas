@@ -398,7 +398,7 @@ private struct ByokPresetRow: View {
         )
         .focusable(false)
         .onAppear { loadExisting() }
-        .onChange(of: isExpanded) { expanded in
+        .onChange(of: isExpanded) { _, expanded in
             if expanded { loadExisting() }
         }
     }

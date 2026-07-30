@@ -170,7 +170,7 @@ struct SnipasteCaptureOverlay: View {
                 hexMode = settings.pickerUsesHex
             }
             .onDisappear { if let m = keyMonitor { NSEvent.removeMonitor(m) } }
-            .onChange(of: geo.size) { viewSize = $0 }
+            .onChange(of: geo.size) { _, size in viewSize = size }
         }
         .ignoresSafeArea()
     }
@@ -617,8 +617,7 @@ struct SnipasteCaptureOverlay: View {
     /// window's own pixels — never the windows layered on top of it — regardless
     /// of z-order. Synchronous, so the selection shows the true content at once.
     private func captureWindow(_ id: CGWindowID) {
-        let options: CGWindowImageOption = [.boundsIgnoreFraming, .bestResolution]
-        guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, id, options) else { return }
+        guard let cg = try? ScreenCaptureKitSnapshot.captureWindowSynchronously(id: id) else { return }
         windowCaptureData = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])
     }
 

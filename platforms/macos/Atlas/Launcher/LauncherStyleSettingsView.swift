@@ -425,7 +425,7 @@ struct LauncherAliasHotkeySettings: View {
                 }
             }
             .font(.caption)
-            .onChange(of: selectedKey) { key in
+            .onChange(of: selectedKey) { _, key in
                 aliasDraft = aliases.alias(for: key) ?? ""
             }
 

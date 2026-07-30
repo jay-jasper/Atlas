@@ -1,5 +1,5 @@
 import AppKit
-import AVFoundation
+@preconcurrency import AVFoundation
 import ScreenCaptureKit
 
 // MARK: - Options
@@ -201,9 +201,11 @@ final class ScreenRecordingService: ObservableObject {
         elapsedSeconds = 0
         recordingHUD?.update(elapsedSeconds: elapsedSeconds)
         elapsedTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            elapsedSeconds += 1
-            recordingHUD?.update(elapsedSeconds: elapsedSeconds)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.elapsedSeconds += 1
+                self.recordingHUD?.update(elapsedSeconds: self.elapsedSeconds)
+            }
         }
     }
 
@@ -228,7 +230,7 @@ final class ScreenRecordingService: ObservableObject {
 // MARK: - Engine
 
 private final class ScreenRecorderEngine: NSObject, SCStreamOutput, SCStreamDelegate,
-    AVCaptureAudioDataOutputSampleBufferDelegate {
+    AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let options: ScreenRecordingOptions
     private let outputURL: URL
     private let targetWindowID: CGWindowID?
@@ -361,20 +363,20 @@ private final class ScreenRecorderEngine: NSObject, SCStreamOutput, SCStreamDele
         microphoneSession?.stopRunning()
         microphoneSession = nil
 
-        guard let writer else {
+        guard writer != nil else {
             throw NSError(domain: "atlas.recording", code: 3, userInfo: [NSLocalizedDescriptionKey: "无写入器"])
         }
 
         return try await withCheckedThrowingContinuation { continuation in
-            writerQueue.async {
+            writerQueue.async { [self] in
                 self.videoInput?.markAsFinished()
                 self.systemAudioInput?.markAsFinished()
                 self.microphoneInput?.markAsFinished()
-                writer.finishWriting {
-                    if writer.status == .completed {
+                self.writer?.finishWriting { [self] in
+                    if self.writer?.status == .completed {
                         continuation.resume(returning: self.outputURL)
                     } else {
-                        continuation.resume(throwing: writer.error ?? NSError(
+                        continuation.resume(throwing: self.writer?.error ?? NSError(
                             domain: "atlas.recording",
                             code: 4,
                             userInfo: [NSLocalizedDescriptionKey: "写入未完成"]
@@ -627,8 +629,11 @@ private final class ClickHighlightOverlay {
             context.duration = 0.4
             window.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
-            window.orderOut(nil)
-            self?.windows.removeAll { $0 === window }
+            Task { @MainActor [weak self, weak window] in
+                guard let window else { return }
+                window.orderOut(nil)
+                self?.windows.removeAll { $0 === window }
+            }
         })
     }
 }

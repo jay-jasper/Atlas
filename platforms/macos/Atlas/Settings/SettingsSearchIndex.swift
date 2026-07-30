@@ -25,43 +25,43 @@ struct SettingsSearchIndex {
         let global: [Entry] = [
             Entry(
                 id: "global.general",
-                title: loc("通用", "General"),
+                title: settingsText(.navigationGeneral),
                 destination: .general,
                 terms: ["general", "startup", "language", "通用", "启动", "语言"]
             ),
             Entry(
                 id: "global.appearance",
-                title: loc("外观", "Appearance"),
+                title: settingsText(.navigationAppearance),
                 destination: .appearance,
                 terms: ["appearance", "theme", "menu bar", "dock", "外观", "主题", "菜单栏"]
             ),
             Entry(
                 id: "global.launcher",
-                title: loc("启动台", "Launcher"),
+                title: settingsText(.navigationLauncher),
                 destination: .launcher,
                 terms: ["launcher", "commands", "hotkeys", "启动台", "命令", "快捷键"]
             ),
             Entry(
                 id: "global.permissions",
-                title: loc("权限", "Permissions"),
+                title: settingsText(.navigationPermissions),
                 destination: .permissions,
                 terms: ["permissions", "privacy", "access", "权限", "隐私", "授权"]
             ),
             Entry(
                 id: "global.storage",
-                title: loc("存储", "Storage"),
+                title: settingsText(.navigationStorage),
                 destination: .storage,
                 terms: ["storage", "models", "resources", "存储", "模型", "资源"]
             ),
             Entry(
                 id: "global.diagnostics",
-                title: loc("诊断", "Diagnostics"),
+                title: settingsText(.navigationDiagnostics),
                 destination: .diagnostics,
                 terms: ["diagnostics", "errors", "health", "诊断", "错误", "健康"]
             ),
             Entry(
                 id: "global.about",
-                title: loc("关于", "About"),
+                title: settingsText(.navigationAbout),
                 destination: .about,
                 terms: ["about", "version", "updates", "关于", "版本", "更新"]
             ),

@@ -24,7 +24,9 @@ xcodebuild build \
   -configuration "Direct Release" \
   -destination "generic/platform=macOS" \
   -derivedDataPath "$DERIVED_DATA" \
-  CODE_SIGNING_ALLOWED=NO
+  CODE_SIGNING_ALLOWED=NO \
+  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+  GCC_TREAT_WARNINGS_AS_ERRORS=YES
 
 ATLAS_BINARY="$DERIVED_DATA/Build/Products/Direct Release/Atlas.app/Contents/MacOS/Atlas"
 if [[ ! -x "$ATLAS_BINARY" ]]; then

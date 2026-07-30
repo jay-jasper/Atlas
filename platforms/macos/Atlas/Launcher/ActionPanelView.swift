@@ -93,7 +93,7 @@ struct ActionPanelView: View {
                 .font(.system(size: fontSize - 1))
                 .padding(.horizontal, 10)
                 .frame(height: 32)
-                .onChange(of: filter) { _ in selectedIndex = 0 }
+                .onChange(of: filter) { _, _ in selectedIndex = 0 }
         }
         .frame(width: 300)
         .background(.regularMaterial)

@@ -9,7 +9,7 @@ struct StorageSettingsView: View {
 
     var body: some View {
         Form {
-            Section(loc("按需资源", "On-demand Resources")) {
+            Section(settingsText(.onDemandResources)) {
                 ForEach(GeneratedResourceCatalog.all) { descriptor in
                     HStack {
                         VStack(alignment: .leading) {
@@ -23,13 +23,13 @@ struct StorageSettingsView: View {
                         }
                         Spacer()
                         Text(resourceManager.isInstalled(descriptor.id)
-                            ? loc("已安装", "Installed")
-                            : loc("未安装", "Not installed"))
+                            ? settingsText(.installed)
+                            : settingsText(.notInstalled))
                             .foregroundStyle(.secondary)
                     }
                 }
             }
-            Section(loc("最大下载量", "Maximum Download Size")) {
+            Section(settingsText(.maximumDownloadSize)) {
                 Text(ByteCountFormatter.string(
                     fromByteCount: Int64(totalBytes),
                     countStyle: .file

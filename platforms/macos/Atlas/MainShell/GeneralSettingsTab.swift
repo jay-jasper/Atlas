@@ -94,7 +94,7 @@ struct GeneralSettingsTab: View {
                     }
                     .labelsHidden()
                     .frame(width: 140)
-                    .onChange(of: languageRaw) { _ in
+                    .onChange(of: languageRaw) { _, _ in
                         languageChanged = languageRaw != AppLanguage.current.rawValue
                     }
                     if languageChanged {

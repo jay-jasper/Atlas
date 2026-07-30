@@ -7,7 +7,7 @@ struct DiagnosticsSettingsView: View {
         List {
             if diagnostics.snapshots.isEmpty {
                 ContentUnavailableView(
-                    loc("暂无诊断", "No diagnostics"),
+                    settingsText(.noDiagnostics),
                     systemImage: "checkmark.circle"
                 )
             }

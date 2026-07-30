@@ -162,7 +162,7 @@ struct LauncherRootView: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: style.fontSize + 3))
                 .focused($isSearchFocused)
-                .onChange(of: nav.query) { query in
+                .onChange(of: nav.query) { _, query in
                     nav.selectedIndex = 0
                     coordinator.updateQuery(query)
                 }
@@ -252,7 +252,7 @@ struct LauncherRootView: View {
                 if let selected { runPrimary(selected) }
                 return .handled
             }
-            .onChange(of: nav.selectedIndex) { index in
+            .onChange(of: nav.selectedIndex) { _, index in
                 guard rows.indices.contains(index) else { return }
                 proxy.scrollTo(rows[index].id, anchor: .center)
             }

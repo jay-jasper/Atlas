@@ -48,10 +48,10 @@ final class CalendarService: ObservableObject {
         let current = EKEventStore.authorizationStatus(for: .event)
         authorizationStatus = current
         guard current == .notDetermined else {
-            if current == .authorized { fetchEvents() }
+            if current == .fullAccess { fetchEvents() }
             return
         }
-        store.requestAccess(to: .event) { [weak self] granted, _ in
+        store.requestFullAccessToEvents { [weak self] granted, _ in
             Task { @MainActor [weak self] in
                 self?.authorizationStatus = EKEventStore.authorizationStatus(for: .event)
                 if granted { self?.fetchEvents() }
@@ -60,7 +60,7 @@ final class CalendarService: ObservableObject {
     }
 
     func fetchEvents() {
-        guard authorizationStatus == .authorized else {
+        guard authorizationStatus == .fullAccess else {
             statusMessage = authorizationStatus == .denied ? "Calendar access denied" : "Calendar access required"
             return
         }

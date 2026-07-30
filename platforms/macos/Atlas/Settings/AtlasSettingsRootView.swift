@@ -47,7 +47,7 @@ struct AtlasSettingsRootView: View {
         NavigationSplitView {
             List(selection: $navigation.selection) {
                 if !query.isEmpty {
-                    Section(loc("搜索结果", "Search Results")) {
+                    Section(settingsText(.searchResults)) {
                         ForEach(searchResults) { result in
                             Label(result.title, systemImage: result.destination.systemImage)
                                 .tag(result.destination)
@@ -55,14 +55,14 @@ struct AtlasSettingsRootView: View {
                     }
                 }
 
-                Section(loc("设置", "Settings")) {
+                Section(settingsText(.settingsSection)) {
                     ForEach(SettingsDestination.global) { destination in
                         Label(destination.title, systemImage: destination.systemImage)
                             .tag(destination)
                     }
                 }
 
-                Section(loc("工具", "Tools")) {
+                Section(settingsText(.toolsSection)) {
                     ForEach(settingsRegistry.registeredToolIDs, id: \.self) { toolID in
                         let destination = SettingsDestination.tool(toolID)
                         Label(destination.title, systemImage: destination.systemImage)
@@ -74,9 +74,9 @@ struct AtlasSettingsRootView: View {
             .searchable(
                 text: $query,
                 placement: .sidebar,
-                prompt: loc("搜索设置", "Search Settings")
+                prompt: settingsText(.searchPrompt)
             )
-            .accessibilityLabel(loc("设置导航", "Settings navigation"))
+            .accessibilityLabel(settingsText(.navigationAccessibility))
         } detail: {
             detail(for: navigation.selection)
                 .navigationTitle(navigation.selection.title)
@@ -110,7 +110,7 @@ struct AtlasSettingsRootView: View {
                 }
             } else {
                 ContentUnavailableView(
-                    loc("设置不可用", "Settings unavailable"),
+                    settingsText(.unavailable),
                     systemImage: "gearshape"
                 )
             }

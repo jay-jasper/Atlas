@@ -61,17 +61,12 @@ protocol ScreenshotGIFFrameCapturing {
     func captureFrame(in region: CGRect) throws -> CGImage
 }
 
-struct CGScreenshotGIFFrameCapture: ScreenshotGIFFrameCapturing {
+struct ScreenCaptureKitGIFFrameCapture: ScreenshotGIFFrameCapturing {
     func captureFrame(in region: CGRect) throws -> CGImage {
         guard region.width > 0, region.height > 0 else {
             throw ScreenshotGIFRecordingError.invalidFrameRegion
         }
-        guard let image = CGWindowListCreateImage(
-            region,
-            .optionOnScreenOnly,
-            kCGNullWindowID,
-            [.bestResolution]
-        ) else {
+        guard let image = try? ScreenCaptureKitSnapshot.captureRegionSynchronously(region) else {
             throw ScreenshotGIFRecordingError.noFramesCaptured
         }
         return image
@@ -96,7 +91,7 @@ struct ScreenshotGIFRecorder {
 
     init(
         permissionProvider: ScreenshotGIFRecordingPermissionProviding = LiveScreenshotGIFRecordingPermissionProvider(),
-        frameSource: ScreenshotGIFFrameCapturing = CGScreenshotGIFFrameCapture(),
+        frameSource: ScreenshotGIFFrameCapturing = ScreenCaptureKitGIFFrameCapture(),
         clock: ScreenshotGIFClocking = ThreadScreenshotGIFClock(),
         encoder: ScreenshotGIFEncoding = ImageIOScreenshotGIFEncoder()
     ) {

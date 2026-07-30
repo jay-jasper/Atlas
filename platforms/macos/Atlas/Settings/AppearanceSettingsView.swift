@@ -7,16 +7,16 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         Form {
-            Section(loc("主题", "Theme")) {
+            Section(settingsText(.theme)) {
                 ShellThemePickerPanel(
                     selectionRaw: $shellThemeRaw,
                     onSelect: {},
                     fixedWidth: false
                 )
             }
-            Section(loc("菜单栏图标", "Menu Bar Icon")) {
+            Section(settingsText(.menuBarIcon)) {
                 Picker(
-                    loc("图标", "Icon"),
+                    settingsText(.icon),
                     selection: Binding(
                         get: { menuBarIcon.presetID },
                         set: { selected in
@@ -28,22 +28,22 @@ struct AppearanceSettingsView: View {
                         }
                     )
                 ) {
-                    Text(loc("默认", "Default")).tag(String?.none)
+                    Text(settingsText(.defaultChoice)).tag(String?.none)
                     ForEach(MenuBarIconStore.presets, id: \.id) { preset in
                         Label(preset.id, systemImage: preset.symbol)
                             .tag(Optional(preset.id))
                     }
                 }
             }
-            Section(loc("Dock 图标", "Dock Icon")) {
+            Section(settingsText(.dockIcon)) {
                 Picker(
-                    loc("图标", "Icon"),
+                    settingsText(.icon),
                     selection: Binding(
                         get: { dockIcon.presetID },
                         set: { dockIcon.select($0) }
                     )
                 ) {
-                    Text(loc("默认", "Default")).tag(String?.none)
+                    Text(settingsText(.defaultChoice)).tag(String?.none)
                     ForEach(DockIconStore.presets, id: \.id) { preset in
                         Text(preset.id).tag(Optional(preset.id))
                     }

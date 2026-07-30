@@ -889,7 +889,7 @@ struct ContentView: View {
         .environment(\.shellThemeKind, shellTheme)
         .environment(\.colorScheme, shellThemeColorScheme)
         .onAppear { shellTheme.applyGlobalAppearance() }
-        .onChange(of: shellThemeRaw) { _ in shellTheme.applyGlobalAppearance() }
+        .onChange(of: shellThemeRaw) { _, _ in shellTheme.applyGlobalAppearance() }
     }
 
         @ViewBuilder
@@ -1029,7 +1029,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                .onChange(of: shellTab) { tab in
+                .onChange(of: shellTab) { _, tab in
                     visitedShellTabs.insert(tab)
                 }
                 .padding(.horizontal, 14)
@@ -1040,13 +1040,13 @@ struct ContentView: View {
         }
         .noDefaultFocus()
         .onAppear { shellTheme.applyGlobalAppearance() }
-        .onChange(of: shellThemeRaw) { _ in shellTheme.applyGlobalAppearance() }
+        .onChange(of: shellThemeRaw) { _, _ in shellTheme.applyGlobalAppearance() }
         .environment(\.shellThemeKind, shellTheme)
         // Stage-locked themes override the system appearance: 3D Elements is
         // always a dark stage, Biophilic always a sunlit light one.
         .environment(\.colorScheme, shellThemeColorScheme)
         .frame(minWidth: 960, minHeight: 620)
-        .onChange(of: selectedShellTool) { newTool in
+        .onChange(of: selectedShellTool) { _, newTool in
             if newTool.tabs.contains(selectedShellTab) == false {
                 selectedShellTab = .overview
             }

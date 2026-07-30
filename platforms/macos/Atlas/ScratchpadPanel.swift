@@ -38,7 +38,7 @@ struct ScratchpadPanel: View {
 
             TextField("Search notes", text: $query)
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: query) { _ in loadNotes() }
+                .onChange(of: query) { _, _ in loadNotes() }
 
             HStack(alignment: .top, spacing: 12) {
                 List(notes, selection: $selectedID) { note in
@@ -54,7 +54,7 @@ struct ScratchpadPanel: View {
                     .tag(note.id)
                 }
                 .frame(minWidth: 140, minHeight: 220)
-                .onChange(of: selectedID) { _ in selectCurrentNote() }
+                .onChange(of: selectedID) { _, _ in selectCurrentNote() }
 
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Title", text: $draft.title)

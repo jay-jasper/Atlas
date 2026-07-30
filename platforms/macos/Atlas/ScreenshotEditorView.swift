@@ -492,7 +492,7 @@ struct ScreenshotEditorView: View {
             .contentShape(Rectangle())
             .gesture(annotationDrag)
             .onAppear { canvasSize = geometry.size }
-            .onChange(of: geometry.size) { canvasSize = $0 }
+            .onChange(of: geometry.size) { _, size in canvasSize = size }
         }
     }
 

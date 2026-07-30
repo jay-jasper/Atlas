@@ -340,7 +340,7 @@ struct ScreenshotBeautifyPanel: View {
         }
         .padding(12)
         .frame(width: 300)
-        .onChange(of: options) { newValue in
+        .onChange(of: options) { _, newValue in
             newValue.saveAsLastUsed()
         }
     }

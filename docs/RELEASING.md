@@ -13,7 +13,8 @@ non-blocking compatibility signal and is not a release channel.
 The release gate verifies the 61-tool manifest and generated catalog, the three
 release-ready tools (Monitoring, Screenshot, and Transcription), bilingual
 metadata, the bundled universal Whisper CLI, verified model resource handling,
-the dedicated Settings window contracts, and a clean-profile startup that cannot
-install, enable, request permissions, or download resources.
+the dedicated Settings window contracts, Swift/Objective-C compiler warnings as errors,
+the absence of hard-coded Settings UI copy, and a clean-profile startup that
+cannot install, enable, request permissions, or download resources.
 
 Release credentials stay in the CI secret store. Never commit signing certificates, private Ed25519 keys, App Store Connect keys, or notary credentials.

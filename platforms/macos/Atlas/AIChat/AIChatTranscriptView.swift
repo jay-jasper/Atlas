@@ -30,10 +30,10 @@ struct AIChatTranscriptView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .onChange(of: bridge.streamingText) { _ in
+            .onChange(of: bridge.streamingText) { _, _ in
                 proxy.scrollTo("streaming", anchor: .bottom)
             }
-            .onChange(of: bridge.activeSession?.messages.count) { _ in
+            .onChange(of: bridge.activeSession?.messages.count) { _, _ in
                 if let last = bridge.activeSession?.messages.last?.id {
                     proxy.scrollTo(last, anchor: .bottom)
                 }

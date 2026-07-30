@@ -426,7 +426,7 @@ struct PluginStorePageView: View {
                 installSelected()
                 return .handled
             }
-            .onChange(of: nav.selectedIndex) { index in
+            .onChange(of: nav.selectedIndex) { _, index in
                 guard listings.indices.contains(index) else { return }
                 proxy.scrollTo(index, anchor: .center)
             }

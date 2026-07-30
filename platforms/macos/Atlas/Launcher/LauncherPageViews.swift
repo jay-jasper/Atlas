@@ -72,7 +72,7 @@ struct LauncherPageView: View {
                 if items.indices.contains(nav.selectedIndex) { run(items[nav.selectedIndex]) }
                 return .handled
             }
-            .onChange(of: nav.selectedIndex) { index in
+            .onChange(of: nav.selectedIndex) { _, index in
                 guard items.indices.contains(index) else { return }
                 proxy.scrollTo(index, anchor: .center)
             }
@@ -117,7 +117,7 @@ struct LauncherPageView: View {
                 if items.indices.contains(nav.selectedIndex) { run(items[nav.selectedIndex]) }
                 return .handled
             }
-            .onChange(of: nav.selectedIndex) { index in
+            .onChange(of: nav.selectedIndex) { _, index in
                 guard items.indices.contains(index) else { return }
                 proxy.scrollTo(index, anchor: .center)
             }

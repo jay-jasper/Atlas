@@ -14,6 +14,16 @@ final class GlobalHotkeyService {
         var hotKeyRef: EventHotKeyRef?
     }
 
+    private final class CleanupPayload: @unchecked Sendable {
+        let hotKeyRefs: [EventHotKeyRef]
+        let eventHandlerRef: EventHandlerRef?
+
+        init(hotKeyRefs: [EventHotKeyRef], eventHandlerRef: EventHandlerRef?) {
+            self.hotKeyRefs = hotKeyRefs
+            self.eventHandlerRef = eventHandlerRef
+        }
+    }
+
     // US QWERTY key code for '4'. Together with Ctrl+Shift, this represents Ctrl+Shift+4.
     private let legacyAreaCaptureKeyCode = 21
 
@@ -201,12 +211,16 @@ final class GlobalHotkeyService {
     }
 
     deinit {
-        let refs = registrations.compactMap(\.hotKeyRef)
-        let handler = eventHandlerRef
-        if !refs.isEmpty || handler != nil {
+        let payload = CleanupPayload(
+            hotKeyRefs: registrations.compactMap(\.hotKeyRef),
+            eventHandlerRef: eventHandlerRef
+        )
+        if !payload.hotKeyRefs.isEmpty || payload.eventHandlerRef != nil {
             DispatchQueue.main.async {
-                refs.forEach { UnregisterEventHotKey($0) }
-                if let handler { RemoveEventHandler(handler) }
+                payload.hotKeyRefs.forEach { UnregisterEventHotKey($0) }
+                if let eventHandlerRef = payload.eventHandlerRef {
+                    RemoveEventHandler(eventHandlerRef)
+                }
             }
         }
     }
