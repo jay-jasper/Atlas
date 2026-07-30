@@ -7,6 +7,14 @@ final class ToolCatalogTests: XCTestCase {
         let catalog = Set(OfficialToolCatalog.all.map(\.id))
         XCTAssertEqual(catalog, modules)
         XCTAssertEqual(OfficialToolCatalog.all.count, AtlasModule.allCases.count)
+        XCTAssertEqual(catalog.count, 61)
+        XCTAssertNil(AtlasModule(rawValue: "plugins"))
+    }
+
+    func testGeneratedCatalogMatchesRustRegistry() throws {
+        let rust = Set(try AtlasBridge.listFeatures().map(\.name))
+        let swift = Set(OfficialToolCatalog.all.map(\.id))
+        XCTAssertEqual(swift, rust)
     }
 
     func testEverySettingsSectionIsClaimedByExactlyOneTool() {
@@ -26,6 +34,23 @@ final class ToolCatalogTests: XCTestCase {
             XCTAssertFalse(tool.summary.isEmpty, "\(tool.id) has no summary")
             XCTAssertFalse(tool.icon.isEmpty, "\(tool.id) has no icon")
         }
+    }
+
+    func testPilotMetadataIsBilingual() {
+        for id in ["monitoring", "screenshot", "transcription"] {
+            let tool = try! XCTUnwrap(OfficialToolCatalog.tool(for: id))
+            XCTAssertNotEqual(
+                tool.localizedTitle(locale: Locale(identifier: "zh-Hans")),
+                tool.localizedTitle(locale: Locale(identifier: "en"))
+            )
+            XCTAssertFalse(tool.localizedSummary(locale: Locale(identifier: "zh-Hans")).isEmpty)
+            XCTAssertFalse(tool.localizedSummary(locale: Locale(identifier: "en")).isEmpty)
+        }
+    }
+
+    func testReleaseAudienceIsEmptyUntilPilotsArePromoted() {
+        XCTAssertTrue(OfficialToolCatalog.tools(for: .release).isEmpty)
+        XCTAssertEqual(OfficialToolCatalog.tools(for: .debug).count, 61)
     }
 
     func testDeclaredLocationsAreRelativeAndScoped() {

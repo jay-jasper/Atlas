@@ -1,6 +1,7 @@
 pub mod calculator;
 pub mod capture;
 pub mod features;
+mod generated_features;
 pub mod monitor;
 pub mod search;
 use features::{Edition, FeatureManager};

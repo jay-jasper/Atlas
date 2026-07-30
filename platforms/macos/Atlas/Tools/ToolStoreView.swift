@@ -1,5 +1,11 @@
 import SwiftUI
 
+#if DEBUG
+private let defaultToolCatalogAudience: ToolCatalogAudience = .debug
+#else
+private let defaultToolCatalogAudience: ToolCatalogAudience = .release
+#endif
+
 typealias ToolEnabledLookup = (String) -> Bool
 typealias ToolEnabledSetter = (String, Bool) -> Void
 /// `(tool, alsoDeleteData) -> report`. Runs the whole uninstall transaction.
@@ -15,6 +21,7 @@ struct ToolStoreView: View {
     let setEnabled: ToolEnabledSetter
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
+    var audience: ToolCatalogAudience = defaultToolCatalogAudience
 
     @State private var query = ""
     @State private var category: ShellToolGroup?
@@ -28,12 +35,20 @@ struct ToolStoreView: View {
 
     private var visible: [OfficialTool] {
         ToolStoreFilter.apply(
-            tools: OfficialToolCatalog.all,
+            tools: catalogTools,
             query: query,
             category: category,
             sort: sort,
             isInstalled: { installStore.isInstalled($0) }
         )
+    }
+
+    private var catalogTools: [OfficialTool] {
+        OfficialToolCatalog.tools(for: audience)
+    }
+
+    private var installedVisibleCount: Int {
+        catalogTools.filter { installStore.isInstalled($0.id) }.count
     }
 
     var body: some View {
@@ -93,7 +108,7 @@ struct ToolStoreView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("商店").font(.title3.weight(.semibold))
-                    Text("已安装 \(installStore.installed.count) / 共 \(OfficialToolCatalog.all.count)")
+                    Text("已安装 \(installedVisibleCount) / 共 \(catalogTools.count)")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }

@@ -525,7 +525,7 @@ fn apply_event(index: &SearchIndex, roots: &[PathBuf], event: Event, cancel: &At
                 }
                 if path.is_dir() {
                     if scan_directories {
-                        if let Ok(documents) = scan_roots(&[path.clone()], cancel) {
+                        if let Ok(documents) = scan_roots(std::slice::from_ref(&path), cancel) {
                             for document in documents {
                                 let _ = index.upsert(document);
                                 changed = true;

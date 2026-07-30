@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use thiserror::Error;
 
+use crate::generated_features::FEATURE_DEFINITIONS;
+
 /// Product edition enforced by the core feature gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edition {
@@ -48,70 +50,10 @@ impl Default for FeatureManager {
 impl FeatureManager {
     /// Creates a new FeatureManager with default features.
     pub fn new() -> Self {
-        let mut features = HashMap::new();
-        // Default feature registry
-        features.insert("ai-load-monitor".to_string(), FeatureStatus::Disabled);
-        features.insert("alt-tab".to_string(), FeatureStatus::Disabled);
-        features.insert("app-audio".to_string(), FeatureStatus::Disabled);
-        features.insert("app-cleaner".to_string(), FeatureStatus::Disabled);
-        features.insert("aspect-guide".to_string(), FeatureStatus::Disabled);
-        features.insert("audio-hub".to_string(), FeatureStatus::Disabled);
-        features.insert("audio-meter".to_string(), FeatureStatus::Disabled);
-        features.insert("audio-recording".to_string(), FeatureStatus::Disabled);
-        features.insert("automation".to_string(), FeatureStatus::Disabled);
-        features.insert("battery-health".to_string(), FeatureStatus::Disabled);
-        features.insert("bluetooth-battery".to_string(), FeatureStatus::Disabled);
-        features.insert("browser-router".to_string(), FeatureStatus::Disabled);
-        features.insert("calendar".to_string(), FeatureStatus::Disabled);
-        features.insert("chapter-marker".to_string(), FeatureStatus::Disabled);
-        features.insert("clipboard".to_string(), FeatureStatus::Disabled);
-        features.insert("color-sampler".to_string(), FeatureStatus::Disabled);
-        features.insert("color-picker".to_string(), FeatureStatus::Disabled);
-        features.insert("ddc-control".to_string(), FeatureStatus::Disabled);
-        features.insert("disk-usage".to_string(), FeatureStatus::Disabled);
-        features.insert("drag-shelf".to_string(), FeatureStatus::Disabled);
-        features.insert("env-manager".to_string(), FeatureStatus::Disabled);
-        features.insert("flow-inbox".to_string(), FeatureStatus::Disabled);
-        features.insert("fn-key".to_string(), FeatureStatus::Disabled);
-        features.insert("gif-processing".to_string(), FeatureStatus::Disabled);
-        features.insert("hosts".to_string(), FeatureStatus::Disabled);
-        features.insert("keyboard-display".to_string(), FeatureStatus::Disabled);
-        features.insert("keyboard-sounds".to_string(), FeatureStatus::Disabled);
-        features.insert("lan-transfer".to_string(), FeatureStatus::Disabled);
-        features.insert("live-caption".to_string(), FeatureStatus::Disabled);
-        features.insert("monitoring".to_string(), FeatureStatus::Disabled);
-        features.insert("network-monitor".to_string(), FeatureStatus::Disabled);
-        features.insert("noise-gate".to_string(), FeatureStatus::Disabled);
-        features.insert("notch".to_string(), FeatureStatus::Disabled);
-        features.insert("now-playing".to_string(), FeatureStatus::Disabled);
-        features.insert("obs-control".to_string(), FeatureStatus::Disabled);
-        features.insert("packet-monitor".to_string(), FeatureStatus::Disabled);
-        features.insert("plugins".to_string(), FeatureStatus::Disabled);
-        features.insert("pomodoro".to_string(), FeatureStatus::Disabled);
-        features.insert("privacy".to_string(), FeatureStatus::Disabled);
-        features.insert("proxy".to_string(), FeatureStatus::Disabled);
-        features.insert("quick-switches".to_string(), FeatureStatus::Disabled);
-        features.insert("recording-editor".to_string(), FeatureStatus::Disabled);
-        features.insert("recording-indicator".to_string(), FeatureStatus::Disabled);
-        features.insert("rss".to_string(), FeatureStatus::Disabled);
-        features.insert("scratchpad".to_string(), FeatureStatus::Disabled);
-        features.insert("scene-system".to_string(), FeatureStatus::Disabled);
-        features.insert("screenshot".to_string(), FeatureStatus::Disabled);
-        features.insert("scripting".to_string(), FeatureStatus::Disabled);
-        features.insert("scroll-smoothing".to_string(), FeatureStatus::Disabled);
-        features.insert("skills".to_string(), FeatureStatus::Disabled);
-        features.insert("sound-feedback".to_string(), FeatureStatus::Disabled);
-        features.insert("subtitles".to_string(), FeatureStatus::Disabled);
-        features.insert("system-utilities".to_string(), FeatureStatus::Disabled);
-        features.insert("teleprompter".to_string(), FeatureStatus::Disabled);
-        features.insert("text-expansion".to_string(), FeatureStatus::Disabled);
-        features.insert("tokenbar".to_string(), FeatureStatus::Disabled);
-        features.insert("totp".to_string(), FeatureStatus::Disabled);
-        features.insert("translation".to_string(), FeatureStatus::Disabled);
-        features.insert("transcription".to_string(), FeatureStatus::Disabled);
-        features.insert("watermark".to_string(), FeatureStatus::Disabled);
-        features.insert("web-wallpaper".to_string(), FeatureStatus::Disabled);
-        features.insert("window-manager".to_string(), FeatureStatus::Disabled);
+        let features = FEATURE_DEFINITIONS
+            .iter()
+            .map(|definition| (definition.id.to_string(), FeatureStatus::Disabled))
+            .collect();
         Self {
             features,
             edition: Edition::Free,
@@ -171,10 +113,11 @@ impl FeatureManager {
     }
 
     pub fn required_edition(name: &str) -> Edition {
-        match name {
-            "window-manager" | "tokenbar" | "skills" => Edition::Pro,
-            _ => Edition::Free,
-        }
+        FEATURE_DEFINITIONS
+            .iter()
+            .find(|definition| definition.id == name)
+            .map(|definition| definition.required_edition)
+            .unwrap_or(Edition::Free)
     }
 
     /// Gets the status of a specific feature.
@@ -257,70 +200,10 @@ mod tests {
 
         assert_eq!(
             names,
-            vec![
-                "ai-load-monitor",
-                "alt-tab",
-                "app-audio",
-                "app-cleaner",
-                "aspect-guide",
-                "audio-hub",
-                "audio-meter",
-                "audio-recording",
-                "automation",
-                "battery-health",
-                "bluetooth-battery",
-                "browser-router",
-                "calendar",
-                "chapter-marker",
-                "clipboard",
-                "color-picker",
-                "color-sampler",
-                "ddc-control",
-                "disk-usage",
-                "drag-shelf",
-                "env-manager",
-                "flow-inbox",
-                "fn-key",
-                "gif-processing",
-                "hosts",
-                "keyboard-display",
-                "keyboard-sounds",
-                "lan-transfer",
-                "live-caption",
-                "monitoring",
-                "network-monitor",
-                "noise-gate",
-                "notch",
-                "now-playing",
-                "obs-control",
-                "packet-monitor",
-                "plugins",
-                "pomodoro",
-                "privacy",
-                "proxy",
-                "quick-switches",
-                "recording-editor",
-                "recording-indicator",
-                "rss",
-                "scene-system",
-                "scratchpad",
-                "screenshot",
-                "scripting",
-                "scroll-smoothing",
-                "skills",
-                "sound-feedback",
-                "subtitles",
-                "system-utilities",
-                "teleprompter",
-                "text-expansion",
-                "tokenbar",
-                "totp",
-                "transcription",
-                "translation",
-                "watermark",
-                "web-wallpaper",
-                "window-manager",
-            ]
+            FEATURE_DEFINITIONS
+                .iter()
+                .map(|definition| definition.id.to_string())
+                .collect::<Vec<_>>()
         );
         assert!(names.windows(2).all(|pair| pair[0] <= pair[1]));
     }

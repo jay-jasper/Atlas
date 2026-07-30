@@ -208,7 +208,7 @@ enum ShellToolGroup: String, CaseIterable, Identifiable {
         case .network:
             return [.networkMonitor, .packetMonitor, .proxy, .browserRouter, .lanTransfer]
         case .extensions:
-            return [.plugins, .scripting]
+            return [.scripting]
         }
     }
 
@@ -2372,7 +2372,6 @@ struct ContentView: View {
             .packetMonitor,
             .nowPlaying,
             .liveCaption,
-            .plugins,
             .notch,
             .transcription,
             .recordingEditor,
@@ -2420,7 +2419,7 @@ struct ContentView: View {
             return coordinator.override(for: .tokenbar)?.panelOrder
         case .windowManager:
             return coordinator.override(for: .windowManager)?.panelOrder
-        case .colorPicker, .ddcControl, .calendar, .networkMonitor, .appAudio, .fnKey, .totp, .pomodoro, .subtitles, .textExpansion, .hosts, .browserRouter, .envManager, .diskUsage, .proxy, .rss, .quickSwitches, .chapterMarker, .appCleaner, .aspectGuide, .dragShelf, .batteryHealth, .watermark, .obsControl, .teleprompter, .webWallpaper, .keyboardDisplay, .scrollSmoothing, .gifProcessing, .altTab, .colorSampler, .recordingIndicator, .soundFeedback, .keyboardSounds, .audioMeter, .audioRecording, .lanTransfer, .translation, .bluetoothBattery, .noiseGate, .packetMonitor, .nowPlaying, .liveCaption, .plugins, .notch, .transcription, .recordingEditor, .scripting:
+        case .colorPicker, .ddcControl, .calendar, .networkMonitor, .appAudio, .fnKey, .totp, .pomodoro, .subtitles, .textExpansion, .hosts, .browserRouter, .envManager, .diskUsage, .proxy, .rss, .quickSwitches, .chapterMarker, .appCleaner, .aspectGuide, .dragShelf, .batteryHealth, .watermark, .obsControl, .teleprompter, .webWallpaper, .keyboardDisplay, .scrollSmoothing, .gifProcessing, .altTab, .colorSampler, .recordingIndicator, .soundFeedback, .keyboardSounds, .audioMeter, .audioRecording, .lanTransfer, .translation, .bluetoothBattery, .noiseGate, .packetMonitor, .nowPlaying, .liveCaption, .notch, .transcription, .recordingEditor, .scripting:
             return nil
         }
     }
@@ -2817,8 +2816,6 @@ struct ContentView: View {
                 LiveCaptionPanel(service: liveCaptionService)
                 Divider()
             }
-        case .plugins:
-            EmptyView()
         case .notch:
             if isFeatureEnabled(.notch) {
                 NotchPanel(service: notchService)
