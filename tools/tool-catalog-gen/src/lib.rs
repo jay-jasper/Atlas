@@ -562,7 +562,12 @@ fn render_resource_catalog(manifest: &Manifest) -> String {
             resource.sha256
         ));
     }
-    output.push_str("    ]\n}\n");
+    output.push_str(
+        "    ]\n\
+         \n    private static let index = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })\n\
+         \n    static func resource(for id: String) -> ResourcePackDescriptor? { index[id] }\n\
+         }\n",
+    );
     output
 }
 

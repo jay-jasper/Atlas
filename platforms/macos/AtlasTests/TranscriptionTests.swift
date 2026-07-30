@@ -6,16 +6,17 @@ final class TranscriptionModelTests: XCTestCase {
     func testModelCatalog() {
         XCTAssertEqual(WhisperModel.allCases.count, 5)
         XCTAssertEqual(WhisperModel.tiny.sizeMB, 75)
-        XCTAssertTrue(WhisperModel.large.downloadURL.contains("ggml-large.bin"))
-        XCTAssertLessThan(WhisperModel.tiny.accuracyRank, WhisperModel.large.accuracyRank)
+        XCTAssertEqual(WhisperModel.largeV3.resourceID, "whisper-large-v3")
+        XCTAssertTrue(WhisperModel.largeV3.fileName.hasSuffix("large-v3.bin"))
+        XCTAssertLessThan(WhisperModel.tiny.accuracyRank, WhisperModel.largeV3.accuracyRank)
     }
 
-    func testWhisperModelStoreUsesStableModelFilename() {
-        let directory = URL(fileURLWithPath: "/tmp/atlas-whisper-tests", isDirectory: true)
-        let store = WhisperModelStore(directory: directory)
-
-        XCTAssertEqual(store.url(for: .base).lastPathComponent, "ggml-base.bin")
-        XCTAssertFalse(store.isInstalled(.base))
+    func testEveryWhisperModelMapsToAManifestResource() {
+        for model in WhisperModel.allCases {
+            let descriptor = GeneratedResourceCatalog.resource(for: model.resourceID)
+            XCTAssertNotNil(descriptor)
+            XCTAssertEqual(descriptor?.fileName, model.fileName)
+        }
     }
 
     func testSRTExportReusesSubtitleSerializer() {
@@ -41,14 +42,32 @@ final class TranscriptionModelTests: XCTestCase {
 
 private struct StubTranscriber: Transcribing {
     let segments: [TranscriptSegment]
-    func transcribe(fileURL: URL, model: WhisperModel) throws -> [TranscriptSegment] { segments }
+    func transcribe(
+        fileURL: URL,
+        model: WhisperModel,
+        modelURL: URL?
+    ) throws -> [TranscriptSegment] {
+        segments
+    }
+}
+
+private struct FailingTranscriber: Transcribing {
+    struct Failure: Error {}
+    func transcribe(
+        fileURL: URL,
+        model: WhisperModel,
+        modelURL: URL?
+    ) throws -> [TranscriptSegment] {
+        throw Failure()
+    }
 }
 
 @MainActor
 final class TranscriptionServiceTests: XCTestCase {
     func testTranscribePublishesSegments() async {
         let segments = [TranscriptSegment(startMs: 0, endMs: 1000, text: "hi")]
-        let service = TranscriptionService(transcriber: StubTranscriber(segments: segments))
+        let service = makeService(apple: StubTranscriber(segments: segments))
+        service.provider = .appleSpeech
         service.transcribe(url: URL(fileURLWithPath: "/tmp/a.wav"))
         // Wait for the detached task to publish.
         for _ in 0..<50 where service.isTranscribing { try? await Task.sleep(nanoseconds: 10_000_000) }
@@ -56,11 +75,22 @@ final class TranscriptionServiceTests: XCTestCase {
         XCTAssertFalse(service.isTranscribing)
     }
 
-    func testUnavailableTranscriberSetsStatus() async {
-        let service = TranscriptionService(transcriber: UnavailableTranscriber())
+    func testTranscriberFailureSetsStatus() async {
+        let service = makeService(apple: FailingTranscriber())
+        service.provider = .appleSpeech
         service.transcribe(url: URL(fileURLWithPath: "/tmp/a.wav"))
         for _ in 0..<50 where service.isTranscribing { try? await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertTrue(service.segments.isEmpty)
         XCTAssertFalse(service.statusMessage.isEmpty)
+    }
+
+    private func makeService(apple: Transcribing) -> TranscriptionService {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        return TranscriptionService(
+            whisperTranscriber: StubTranscriber(segments: []),
+            appleSpeechTranscriber: apple,
+            resourceManager: ResourcePackManager(root: root)
+        )
     }
 }

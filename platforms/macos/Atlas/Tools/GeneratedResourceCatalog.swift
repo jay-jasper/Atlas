@@ -9,4 +9,8 @@ enum GeneratedResourceCatalog {
         ResourcePackDescriptor(id: "whisper-medium", version: "whisper.cpp-v1.9.1", url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin")!, fileName: "ggml-medium.bin", sizeBytes: 1533763059, sha256: "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208"),
         ResourcePackDescriptor(id: "whisper-large-v3", version: "whisper.cpp-v1.9.1", url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin")!, fileName: "ggml-large-v3.bin", sizeBytes: 3095033483, sha256: "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"),
     ]
+
+    private static let index = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+
+    static func resource(for id: String) -> ResourcePackDescriptor? { index[id] }
 }

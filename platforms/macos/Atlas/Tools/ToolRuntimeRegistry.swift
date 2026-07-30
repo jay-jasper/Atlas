@@ -6,6 +6,7 @@ struct ToolRuntimeRegistration {
     let prepareDefaults: () throws -> Void
     let validateConfiguration: () async -> [ToolDiagnosticIssue]
     let requiredResourceIDs: () -> [String]
+    let requiredPermissions: () -> [ToolPermission]?
     let start: () async throws -> Void
     let stop: () async throws -> Void
     let health: () async -> ToolDiagnosticSnapshot
@@ -17,6 +18,7 @@ struct ToolRuntimeRegistration {
         prepareDefaults: @escaping () throws -> Void = {},
         validateConfiguration: @escaping () async -> [ToolDiagnosticIssue] = { [] },
         requiredResourceIDs: @escaping () -> [String] = { [] },
+        requiredPermissions: @escaping () -> [ToolPermission]? = { nil },
         start: @escaping () async throws -> Void = {},
         stop: @escaping () async throws -> Void = {},
         health: @escaping () async -> ToolDiagnosticSnapshot,
@@ -27,6 +29,7 @@ struct ToolRuntimeRegistration {
         self.prepareDefaults = prepareDefaults
         self.validateConfiguration = validateConfiguration
         self.requiredResourceIDs = requiredResourceIDs
+        self.requiredPermissions = requiredPermissions
         self.start = start
         self.stop = stop
         self.health = health

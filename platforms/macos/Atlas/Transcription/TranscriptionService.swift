@@ -3,62 +3,93 @@ import Foundation
 
 @MainActor
 final class TranscriptionService: ObservableObject {
+    @Published var provider: TranscriptionProvider = .whisper
     @Published var model: WhisperModel = .base
     @Published private(set) var segments: [TranscriptSegment] = []
     @Published private(set) var isTranscribing = false
     @Published private(set) var statusMessage = ""
     @Published private(set) var isDownloadingModel = false
 
-    private let transcriber: Transcribing
+    private let whisperTranscriber: Transcribing
+    private let appleSpeechTranscriber: Transcribing
     private let modelStore: WhisperModelStore
+    private let resourceManager: ResourcePackManager
+    private var transcriptionTask: Task<Void, Never>?
 
     init(
-        transcriber: Transcribing = WhisperCLITranscriber(),
-        modelStore: WhisperModelStore = WhisperModelStore()
+        whisperTranscriber: Transcribing = WhisperCLITranscriber(),
+        appleSpeechTranscriber: Transcribing = SpeechFileTranscriber(),
+        resourceManager: ResourcePackManager? = nil
     ) {
-        self.transcriber = transcriber
-        self.modelStore = modelStore
+        let resourceManager = resourceManager ?? ResourcePackManager(
+            root: ToolDataCleaner.applicationSupportRoot()
+                .appendingPathComponent("Resources", isDirectory: true)
+        )
+        self.whisperTranscriber = whisperTranscriber
+        self.appleSpeechTranscriber = appleSpeechTranscriber
+        self.resourceManager = resourceManager
+        self.modelStore = WhisperModelStore(resourceManager: resourceManager)
     }
 
-    var isSelectedModelInstalled: Bool { modelStore.isInstalled(model) }
+    var isSelectedModelInstalled: Bool {
+        provider == .appleSpeech || modelStore.isInstalled(model)
+    }
 
     func downloadSelectedModel() {
+        guard provider == .whisper else { return }
         let selectedModel = model
         isDownloadingModel = true
         statusMessage = "Downloading \(selectedModel.displayName) model…"
-        modelStore.download(selectedModel) { [weak self] result in
-            Task { @MainActor [weak self] in
-                self?.isDownloadingModel = false
-                switch result {
-                case .success:
-                    self?.statusMessage = "\(selectedModel.displayName) model is ready."
-                case .failure(let error):
-                    self?.statusMessage = error.localizedDescription
-                }
+        Task {
+            await resourceManager.download(resourceID: selectedModel.resourceID)
+            isDownloadingModel = false
+            if resourceManager.isInstalled(selectedModel.resourceID) {
+                statusMessage = "\(selectedModel.displayName) model is ready."
+            } else if case let .failed(code) = resourceManager.state(for: selectedModel.resourceID) {
+                statusMessage = code
+            } else {
+                statusMessage = "Model download was cancelled."
             }
         }
     }
 
     func transcribe(url: URL) {
+        guard !isTranscribing else { return }
         isTranscribing = true
         statusMessage = ""
-        let transcriber = self.transcriber
+        let transcriber = provider == .whisper
+            ? whisperTranscriber
+            : appleSpeechTranscriber
         let model = self.model
-        Task.detached(priority: .userInitiated) {
+        let modelURL = provider == .whisper ? try? modelStore.url(for: model) : nil
+        transcriptionTask = Task {
             do {
-                let result = try transcriber.transcribe(fileURL: url, model: model)
-                await MainActor.run {
-                    self.segments = result
-                    self.isTranscribing = false
-                    self.statusMessage = result.isEmpty ? "No speech detected." : ""
-                }
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try transcriber.transcribe(
+                        fileURL: url,
+                        model: model,
+                        modelURL: modelURL
+                    )
+                }.value
+                try Task.checkCancellation()
+                segments = result
+                isTranscribing = false
+                statusMessage = result.isEmpty ? "No speech detected." : ""
+            } catch is CancellationError {
+                isTranscribing = false
+                statusMessage = ""
             } catch {
-                await MainActor.run {
-                    self.isTranscribing = false
-                    self.statusMessage = error.localizedDescription
-                }
+                isTranscribing = false
+                statusMessage = error.localizedDescription
             }
         }
+    }
+
+    func cancel() {
+        transcriptionTask?.cancel()
+        transcriptionTask = nil
+        isTranscribing = false
+        statusMessage = ""
     }
 
     func exportSRT() -> String { TranscriptionFormatter.srt(segments) }
@@ -68,13 +99,5 @@ final class TranscriptionService: ObservableObject {
         guard !segments.isEmpty else { return }
         _ = NSPasteboard.general.clearContents()
         _ = NSPasteboard.general.setString(exportSRT(), forType: .string)
-    }
-}
-
-/// Placeholder transcriber used until whisper.cpp is wired; always throws.
-struct UnavailableTranscriber: Transcribing {
-    struct NotInstalled: Error {}
-    func transcribe(fileURL: URL, model: WhisperModel) throws -> [TranscriptSegment] {
-        throw NotInstalled()
     }
 }

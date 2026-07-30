@@ -133,6 +133,28 @@ end
 resources_group = ensure_group(atlas_group, "Resources", "Resources")
 sync_resource_tree(resources_group, app, File.join(repo_macos, "Atlas", "Resources"))
 
+whisper_phase = app.shell_script_build_phases.find { |phase|
+  phase.name == "Build Whisper CLI"
+} || app.new_shell_script_build_phase("Build Whisper CLI")
+whisper_phase.shell_path = "/bin/bash"
+whisper_phase.shell_script = <<~'SCRIPT'
+  if [[ "$CONFIGURATION" == "Direct Release" ]]; then
+    "$SRCROOT/../../scripts/build_whisper_cli.sh"
+  fi
+SCRIPT
+whisper_phase.input_paths = [
+  "$(SRCROOT)/../../scripts/build_whisper_cli.sh",
+  "$(SRCROOT)/../../.git/modules/vendor/whisper.cpp/HEAD",
+]
+whisper_phase.output_paths = [
+  "$(SRCROOT)/Atlas/Resources/bin/whisper-cli",
+  "$(SRCROOT)/../../build/whisper-cli.commit",
+]
+resources_index = app.build_phases.index(app.resources_build_phase)
+if resources_index && app.build_phases.index(whisper_phase) > resources_index
+  app.build_phases.move(whisper_phase, resources_index)
+end
+
 # Provider icon SVGs → app resources build phase.
 aichat_group = atlas_group["AIChat"]
 icons_group = ensure_group(aichat_group, "ProviderIcons", "ProviderIcons")

@@ -166,8 +166,9 @@ final class ToolLifecycleCoordinator: ObservableObject {
                 }
             }
 
-            let permissionStates = await permissions.ensure(tool.permissions)
-            if let denied = tool.permissions.first(where: {
+            let requiredPermissions = runtime.requiredPermissions() ?? tool.permissions
+            let permissionStates = await permissions.ensure(requiredPermissions)
+            if let denied = requiredPermissions.first(where: {
                 permissionStates[$0] != .granted
             }) {
                 throw ToolLifecycleError.permissionDenied(denied)

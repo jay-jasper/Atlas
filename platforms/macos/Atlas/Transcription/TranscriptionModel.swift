@@ -1,8 +1,9 @@
 import Foundation
 
 /// A downloadable Whisper model. Sizes/URLs drive the download UI. Pure data.
-enum WhisperModel: String, CaseIterable, Identifiable {
-    case tiny, base, small, medium, large
+enum WhisperModel: String, CaseIterable, Identifiable, Codable {
+    case tiny, base, small, medium
+    case largeV3 = "large-v3"
 
     var id: String { rawValue }
 
@@ -15,14 +16,13 @@ enum WhisperModel: String, CaseIterable, Identifiable {
         case .base: return 142
         case .small: return 466
         case .medium: return 1500
-        case .large: return 2900
+        case .largeV3: return 2952
         }
     }
 
-    /// Canonical ggml model download URL (Hugging Face).
-    var downloadURL: String {
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-\(rawValue).bin"
-    }
+    var resourceID: String { "whisper-\(rawValue)" }
+
+    var fileName: String { "ggml-\(rawValue).bin" }
 
     /// Larger models are more accurate but slower; used to sort/recommend.
     var accuracyRank: Int { WhisperModel.allCases.firstIndex(of: self)! }
@@ -38,7 +38,11 @@ struct TranscriptSegment: Equatable {
 /// Performs transcription of an audio file into segments. The live implementation
 /// runs whisper.cpp; injected so the pipeline is testable.
 protocol Transcribing {
-    func transcribe(fileURL: URL, model: WhisperModel) throws -> [TranscriptSegment]
+    func transcribe(
+        fileURL: URL,
+        model: WhisperModel,
+        modelURL: URL?
+    ) throws -> [TranscriptSegment]
 }
 
 enum TranscriptionFormatter {

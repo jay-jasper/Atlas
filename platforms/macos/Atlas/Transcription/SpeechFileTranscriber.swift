@@ -8,7 +8,11 @@ import Speech
 struct SpeechFileTranscriber: Transcribing {
     enum TranscribeError: Error { case unauthorized, unavailable, failed }
 
-    func transcribe(fileURL: URL, model: WhisperModel) throws -> [TranscriptSegment] {
+    func transcribe(
+        fileURL: URL,
+        model: WhisperModel,
+        modelURL: URL?
+    ) throws -> [TranscriptSegment] {
         guard authorize() else { throw TranscribeError.unauthorized }
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
             throw TranscribeError.unavailable
@@ -57,69 +61,28 @@ struct SpeechFileTranscriber: Transcribing {
     }
 }
 
+@MainActor
 struct WhisperModelStore {
-    let directory: URL
+    let resourceManager: ResourcePackManager
 
-    init(directory: URL? = nil) {
-        if let directory {
-            self.directory = directory
-        } else {
-            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            self.directory = support.appendingPathComponent("Atlas/WhisperModels", isDirectory: true)
-        }
-    }
-
-    func url(for model: WhisperModel) -> URL {
-        directory.appendingPathComponent("ggml-\(model.rawValue).bin")
+    func url(for model: WhisperModel) throws -> URL {
+        try resourceManager.installedURL(for: model.resourceID)
     }
 
     func isInstalled(_ model: WhisperModel) -> Bool {
-        guard let size = try? url(for: model).resourceValues(forKeys: [.fileSizeKey]).fileSize else {
-            return false
-        }
-        return size > 1_000_000
-    }
-
-    func download(_ model: WhisperModel, completion: @escaping @Sendable (Result<URL, Error>) -> Void) {
-        guard let remoteURL = URL(string: model.downloadURL), remoteURL.scheme == "https" else {
-            completion(.failure(WhisperError.invalidDownload))
-            return
-        }
-        URLSession.shared.downloadTask(with: remoteURL) { temporaryURL, _, error in
-            do {
-                if let error { throw error }
-                guard let temporaryURL else { throw WhisperError.invalidDownload }
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let destination = url(for: model)
-                let staged = destination.appendingPathExtension("download")
-                try? FileManager.default.removeItem(at: staged)
-                try FileManager.default.moveItem(at: temporaryURL, to: staged)
-                let size = try staged.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size > 1_000_000 else {
-                    try? FileManager.default.removeItem(at: staged)
-                    throw WhisperError.invalidDownload
-                }
-                try? FileManager.default.removeItem(at: destination)
-                try FileManager.default.moveItem(at: staged, to: destination)
-                completion(.success(destination))
-            } catch {
-                completion(.failure(error))
-            }
-        }.resume()
+        resourceManager.isInstalled(model.resourceID)
     }
 }
 
 enum WhisperError: LocalizedError {
     case modelMissing
     case executableMissing
-    case invalidDownload
     case transcriptionFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .modelMissing: "The selected Whisper model is not downloaded."
         case .executableMissing: "whisper-cli is not bundled or installed."
-        case .invalidDownload: "The Whisper model download was invalid."
         case .transcriptionFailed(let message): "Whisper transcription failed: \(message)"
         }
     }
@@ -128,23 +91,23 @@ enum WhisperError: LocalizedError {
 /// Local whisper.cpp CLI adapter used by the direct distribution. The command is
 /// invoked without a shell, with bounded output and a two-hour hard timeout.
 struct WhisperCLITranscriber: Transcribing {
-    let modelStore: WhisperModelStore
     let commandRunner: SystemCommandRunning
     let executableCandidates: [URL]
 
     init(
-        modelStore: WhisperModelStore = WhisperModelStore(),
         commandRunner: SystemCommandRunning = LiveSystemCommandRunner(timeout: 7_200),
         executableCandidates: [URL]? = nil
     ) {
-        self.modelStore = modelStore
         self.commandRunner = commandRunner
         self.executableCandidates = executableCandidates ?? Self.defaultExecutableCandidates()
     }
 
-    func transcribe(fileURL: URL, model: WhisperModel) throws -> [TranscriptSegment] {
-        let modelURL = modelStore.url(for: model)
-        guard modelStore.isInstalled(model) else { throw WhisperError.modelMissing }
+    func transcribe(
+        fileURL: URL,
+        model: WhisperModel,
+        modelURL: URL?
+    ) throws -> [TranscriptSegment] {
+        guard let modelURL else { throw WhisperError.modelMissing }
         guard let executable = executableCandidates.first(where: {
             FileManager.default.isExecutableFile(atPath: $0.path)
         }) else {
@@ -172,15 +135,16 @@ struct WhisperCLITranscriber: Transcribing {
         }
     }
 
-    private static func defaultExecutableCandidates() -> [URL] {
+    static func defaultExecutableCandidates() -> [URL] {
         var candidates: [URL] = []
         if let resourceURL = Bundle.main.resourceURL {
+            candidates.append(
+                resourceURL
+                    .appendingPathComponent("bin", isDirectory: true)
+                    .appendingPathComponent("whisper-cli")
+            )
             candidates.append(resourceURL.appendingPathComponent("whisper-cli"))
         }
-        candidates.append(contentsOf: [
-            URL(fileURLWithPath: "/opt/homebrew/bin/whisper-cli"),
-            URL(fileURLWithPath: "/usr/local/bin/whisper-cli"),
-        ])
         return candidates
     }
 }
