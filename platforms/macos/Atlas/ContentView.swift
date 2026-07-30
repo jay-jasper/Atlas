@@ -1523,13 +1523,6 @@ struct ContentView: View {
             features = entitlementService.applyAvailability(to: synchronizedFeatures)
             enabledFeatures = FeatureStateReducer.enabledMap(from: synchronizedFeatures)
             featureStateStore.saveFeatureStates(enabledFeatures)
-            // Upgrades keep whatever the user was already using; fresh installs
-            // start with an empty store.
-            toolInstallStore.migrateIfNeeded(
-                enabledFeatures: Set(enabledFeatures.filter(\.value).map(\.key)),
-                dashboardTools: dashboardTools,
-                enabledWidgetFeatures: menuWidgetStore.enabledFeatureNames()
-            )
             configureSceneRuntime()
             paletteState?.setWindowManagementEnabled(isFeatureEnabled(.windowManager))
             paletteState?.setAudioHubEnabled(isFeatureEnabled(.audioHub))

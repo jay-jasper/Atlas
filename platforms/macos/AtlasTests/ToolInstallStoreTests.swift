@@ -35,42 +35,17 @@ final class ToolInstallStoreTests: XCTestCase {
         XCTAssertTrue(reloaded.isInstalled("clipboard"))
     }
 
-    func testMigrationUnionsEnabledDashboardAndWidgets() {
-        let store = ToolInstallStore(defaults: defaults)
-        store.migrateIfNeeded(
-            enabledFeatures: ["screenshot"],
-            dashboardTools: ["clipboard"],
-            enabledWidgetFeatures: ["monitoring"]
-        )
-        XCTAssertEqual(store.installed, ["screenshot", "clipboard", "monitoring"])
+    func testLegacyPreviewInstallStateIsIgnored() {
+        defaults.set(["screenshot"], forKey: "tools.installed")
+        XCTAssertTrue(ToolInstallStore(defaults: defaults).installed.isEmpty)
     }
 
-    func testMigrationRunsOnlyOnce() {
-        let first = ToolInstallStore(defaults: defaults)
-        first.migrateIfNeeded(
-            enabledFeatures: ["screenshot"],
-            dashboardTools: [],
-            enabledWidgetFeatures: []
+    func testStoredStateFiltersUnknownAndRemovedTools() {
+        defaults.set(
+            ["screenshot", "not-a-feature", "plugins"],
+            forKey: "tools.installed.v2"
         )
-        first.uninstall("screenshot")
-
-        let second = ToolInstallStore(defaults: defaults)
-        second.migrateIfNeeded(
-            enabledFeatures: ["screenshot"],
-            dashboardTools: [],
-            enabledWidgetFeatures: []
-        )
-        XCTAssertTrue(second.installed.isEmpty, "migration must not resurrect an uninstalled tool")
-    }
-
-    func testMigrationIgnoresUnknownFeatureNames() {
-        let store = ToolInstallStore(defaults: defaults)
-        store.migrateIfNeeded(
-            enabledFeatures: ["screenshot", "not-a-feature"],
-            dashboardTools: [],
-            enabledWidgetFeatures: []
-        )
-        XCTAssertEqual(store.installed, ["screenshot"])
+        XCTAssertEqual(ToolInstallStore(defaults: defaults).installed, ["screenshot"])
     }
 }
 

@@ -9,8 +9,7 @@ import Foundation
 /// off should stay visible on the dashboard.
 @MainActor
 final class ToolInstallStore: ObservableObject {
-    private static let storageKey = "tools.installed"
-    private static let migrationKey = "tools.installMigrated.v1"
+    private static let storageKey = "tools.installed.v2"
 
     @Published private(set) var installed: Set<String> {
         didSet { save() }
@@ -21,7 +20,8 @@ final class ToolInstallStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.stringArray(forKey: Self.storageKey) ?? []
-        installed = Set(stored.filter { AtlasModule(rawValue: $0) != nil })
+        let knownToolIDs = Set(OfficialToolCatalog.all.map(\.id))
+        installed = Set(stored.filter(knownToolIDs.contains))
         publishSnapshot()
     }
 
@@ -38,22 +38,6 @@ final class ToolInstallStore: ObservableObject {
     func uninstall(_ featureName: String) {
         guard installed.contains(featureName) else { return }
         installed.remove(featureName)
-    }
-
-    /// One-time upgrade path: anything the user was already using counts as
-    /// installed. The flag is written on the first run either way, so a fresh
-    /// install stays empty rather than migrating an empty set forever.
-    func migrateIfNeeded(
-        enabledFeatures: Set<String>,
-        dashboardTools: [String],
-        enabledWidgetFeatures: Set<String>
-    ) {
-        guard !defaults.bool(forKey: Self.migrationKey) else { return }
-        defaults.set(true, forKey: Self.migrationKey)
-        installed = enabledFeatures
-            .union(dashboardTools)
-            .union(enabledWidgetFeatures)
-            .filter { AtlasModule(rawValue: $0) != nil }
     }
 
     private func save() {
