@@ -42,6 +42,10 @@ final class ToolSettingsRegistry {
             .sorted { $0.id < $1.id }
     }
 
+    var registeredToolIDs: [String] {
+        descriptors.keys.sorted()
+    }
+
     static func pilots(runtimeRegistry: ToolRuntimeRegistry) -> ToolSettingsRegistry {
         let monitoringStore = MonitoringToolSettingsStore()
         let screenshotStore = ScreenshotFeatureSettingsStore()

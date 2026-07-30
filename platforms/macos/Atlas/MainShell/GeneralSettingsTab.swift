@@ -16,8 +16,8 @@ struct GeneralSettingsTab: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                startupSection
-                appearanceSection
+                GeneralSettingsView()
+                AppearanceSettingsView(shellThemeRaw: $shellThemeRaw)
             }
             .padding(.vertical, 6)
             .frame(maxWidth: 720, alignment: .leading)
