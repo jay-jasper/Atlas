@@ -19,6 +19,14 @@ final class ScreenshotSelectionWindow {
         }
     }
 
+    static func dismiss() {
+        if Thread.isMainThread {
+            close()
+        } else {
+            DispatchQueue.main.async { close() }
+        }
+    }
+
     private static func showOnMain(
         previewImageData: Data?,
         onCancel: @escaping () -> Void,

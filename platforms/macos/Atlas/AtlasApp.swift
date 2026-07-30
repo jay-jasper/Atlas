@@ -19,6 +19,7 @@ final class AtlasServices {
     let windowPermissionChecker = AccessibilityPermissionChecker()
     let privacyPulseService: PrivacyPulseService
     let paletteState: CommandPaletteState
+    let toolPlatform: ToolPlatform
     let shellMode = ShellModeModel()
     /// Single hosting controller that migrates between the popover and the main
     /// window, so the 60+ module services and their state exist once per process.
@@ -26,8 +27,6 @@ final class AtlasServices {
     var openMainWindow: (() -> Void)?
 
     private init() {
-        let isRunningTests =
-            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         let logger = PrivacyPulseAccessLogger()
         PrivacyPulseReporter.shared.logger = logger
         let sharedWindowManager = AccessibilityWindowManager(accessLogger: logger)
@@ -43,6 +42,7 @@ final class AtlasServices {
             windowManager: sharedWindowManager,
             accessLogger: logger
         )
+        toolPlatform = ToolPlatform()
     }
 
     func makeContentView() -> ContentView {
@@ -52,6 +52,7 @@ final class AtlasServices {
             paletteState: paletteState,
             privacyPulseService: privacyPulseService,
             privacyAccessLogger: privacyAccessLogger,
+            toolPlatform: toolPlatform,
             shellMode: shellMode
         )
     }
@@ -62,34 +63,13 @@ struct AtlasApp: App {
     @NSApplicationDelegateAdaptor(AtlasAppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        // 旧独立设置窗已废弃:Settings scene 只做重定向 —— 系统 ⌘, 一触发
-        // 就关掉自己并打开主界面(设置在通用 tab)。
         Settings {
-            SettingsRedirectView()
+            AtlasSettingsRootView(
+                platform: AtlasServices.shared.toolPlatform,
+                paletteState: AtlasServices.shared.paletteState
+            )
+            .frame(minWidth: 860, minHeight: 620)
         }
-    }
-}
-
-/// Settings scene 占位:出现即转跳主窗口并自我关闭。
-private struct SettingsRedirectView: View {
-    var body: some View {
-        Color.clear
-            .frame(width: 1, height: 1)
-            .onAppear {
-                AtlasServices.shared.openMainWindow?()
-                DispatchQueue.main.async {
-                    for window in NSApp.windows
-                    where window.contentViewController is NSHostingController<SettingsRedirectView> {
-                        window.close()
-                    }
-                    // SwiftUI settings window content is wrapped; fallback: close by title.
-                    for window in NSApp.windows where window.title.contains("Settings") || window.title.contains("设置") {
-                        if window.frameAutosaveName != "AtlasMainWindow" {
-                            window.close()
-                        }
-                    }
-                }
-            }
     }
 }
 
@@ -118,7 +98,7 @@ final class AtlasAppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.terminate(nil)
                 return nil
             case ",":
-                AtlasServices.shared.openMainWindow?()
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
                 return nil
             default:
                 return event
@@ -135,9 +115,9 @@ final class AtlasAppDelegate: NSObject, NSApplicationDelegate {
 
 extension AtlasAppDelegate {
     /// 系统菜单栏(主窗口打开、app 前台时可见):Atlas 应用菜单 + 编辑菜单。
-    /// ⌘, 打开主界面(设置在通用 tab)、⌘Q 退出;编辑菜单让文本框的 ⌘C/⌘V/⌘A 生效。
-    @objc func openMainWindowFromMenu() {
-        AtlasServices.shared.openMainWindow?()
+    /// ⌘, 打开独立设置窗口；编辑菜单让文本框的 ⌘C/⌘V/⌘A 生效。
+    @objc func openSettingsFromMenu() {
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     }
 
     func makeMainMenu() -> NSMenu {
@@ -158,7 +138,7 @@ extension AtlasAppDelegate {
 
         let settings = NSMenuItem(
             title: loc("设置…", "Settings…"),
-            action: #selector(openMainWindowFromMenu),
+            action: #selector(openSettingsFromMenu),
             keyEquivalent: ","
         )
         settings.target = self
@@ -303,7 +283,7 @@ final class AtlasMenuBarController: NSObject, NSPopoverDelegate {
                 AtlasServices.shared.paletteState.controller.show()
             },
             .init(id: "prefs", icon: "gearshape", title: loc("偏好设置…", "Preferences…"), shortcutHint: "⌘,") {
-                AtlasServices.shared.openMainWindow?()
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
             },
             .init(id: "about", icon: "info.circle", title: loc("关于 Atlas", "About Atlas"), shortcutHint: nil) {
                 NSApp.activate(ignoringOtherApps: true)
@@ -344,7 +324,7 @@ final class AtlasMenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func openPreferences() {
-        AtlasServices.shared.openMainWindow?()
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     }
 
     @objc private func showAbout() {

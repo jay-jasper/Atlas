@@ -383,7 +383,7 @@ struct ContentView: View {
     @State private var statusText: String = "正在初始化…"
     @State private var features: [AtlasFeature] = []
     @State private var enabledFeatures: [String: Bool] = [:]
-    @State private var snapshot: MonitoringSystemSnapshot? = nil
+    private var snapshot: MonitoringSystemSnapshot? { monitoringModel.snapshot }
     @State private var capturedScreenshot: CapturedScreenshot?
     @State private var recognizedScreenshotText: String = ""
     @State private var isRecognizingScreenshotText: Bool = false
@@ -463,7 +463,7 @@ struct ContentView: View {
     @StateObject private var nowPlayingService = NowPlayingService()
     @StateObject private var liveCaptionService = LiveCaptionService()
     @StateObject private var notchService = NotchService()
-    @StateObject private var transcriptionService = TranscriptionService()
+    @ObservedObject private var transcriptionService: TranscriptionService
     @StateObject private var recordingEditorService = RecordingEditorService()
     @StateObject private var scriptingService = ScriptingService()
     @State private var isShowingHandMirror = false
@@ -474,7 +474,6 @@ struct ContentView: View {
     private static var didStartModules = false
     @State private var revealedOnDemandSceneModules = Set<SceneModuleID>()
     @State private var revealedOnDemandSceneID: UUID?
-    private let screenshotFeatureSettingsStore = ScreenshotFeatureSettingsStore()
     private let translationConfigurationStore = ScreenshotTranslationConfigurationStore()
     private let screenshotLibraryStore = ScreenshotLibraryStore()
     private let fallbackClipboardHistoryStore = ClipboardHistoryStore()
@@ -519,7 +518,9 @@ struct ContentView: View {
     @State private var selectedShellTab: ShellToolTab = .overview
     @State private var shellTab: ShellTab = .general
     @State private var toolsSelection: ToolsTab.Selection = .dashboard
-    @StateObject private var toolInstallStore = ToolInstallStore()
+    @ObservedObject private var toolInstallStore: ToolInstallStore
+    @ObservedObject private var monitoringModel: MonitoringToolModel
+    @ObservedObject private var toolPlatform: ToolPlatform
     @State private var shellPage: ShellPage = .dashboard
     @StateObject private var menuWidgetStore = WidgetStore()
     @StateObject private var menuBluetoothBattery = BluetoothBatteryService()
@@ -542,8 +543,10 @@ struct ContentView: View {
             eventStore: PrivacyPulseAccessLogger()
         ),
         privacyAccessLogger: PrivacyPulseAccessLogging = NoopPrivacyPulseAccessLogger(),
+        toolPlatform: ToolPlatform? = nil,
         shellMode: ShellModeModel = ShellModeModel()
     ) {
+        let toolPlatform = toolPlatform ?? ToolPlatform()
         let keepAwakeService = KeepAwakeService()
         _keepAwakeService = StateObject(wrappedValue: keepAwakeService)
         _presentationModeService = StateObject(wrappedValue: PresentationModeService(keepAwakeService: keepAwakeService))
@@ -555,6 +558,12 @@ struct ContentView: View {
         self.privacyPulseService = privacyPulseService
         self.privacyAccessLogger = privacyAccessLogger
         self.hotkeyService = GlobalHotkeyService(accessLogger: privacyAccessLogger)
+        _toolPlatform = ObservedObject(wrappedValue: toolPlatform)
+        _toolInstallStore = ObservedObject(wrappedValue: toolPlatform.installStore)
+        _monitoringModel = ObservedObject(wrappedValue: toolPlatform.monitoringModel)
+        _transcriptionService = ObservedObject(
+            wrappedValue: toolPlatform.transcriptionService
+        )
         self.shellMode = shellMode
     }
 
@@ -618,6 +627,13 @@ struct ContentView: View {
             if let status = notification.object as? TokenBarCommandStatus {
                 showStatus(status.message, kind: status.kind == .success ? .success : .error)
             }
+        }
+        .onReceive(monitoringModel.$snapshot) { snapshot in
+            guard let snapshot else { return }
+            appendHistory(&cpuHistory, value: Double(snapshot.cpuUsage))
+            let memoryUsage = Double(snapshot.memUsedBytes)
+                / Double(max(1, snapshot.memTotalBytes)) * 100
+            appendHistory(&memoryHistory, value: memoryUsage)
         }
     }
 
@@ -683,17 +699,19 @@ struct ContentView: View {
                     AnyView(ToolStoreView(
                         installStore: self.toolInstallStore,
                         isEnabled: { name in
-                            guard let module = AtlasModule(rawValue: name) else { return false }
-                            return self.isFeatureEnabled(module)
+                            self.isToolRunning(name)
                         },
                         setEnabled: { name, enabled in
-                            self.enabledFeatures[name] = enabled
-                            self.handleFeatureChange(name, enabled: enabled)
+                            await self.setToolEnabled(name, enabled: enabled)
+                        },
+                        install: { name in
+                            try await self.installTool(name)
                         },
                         uninstall: { tool, alsoDeleteData in
-                            self.performUninstall(tool, alsoDeleteData: alsoDeleteData)
+                            await self.uninstallTool(tool, alsoDeleteData: alsoDeleteData)
                         },
-                        settingsPage: { section in AnyView(self.toolSettingsPage(section)) }
+                        settingsPage: { section in AnyView(self.toolSettingsPage(section)) },
+                        settingsRegistry: self.toolPlatform.settingsRegistry
                     ))
                 },
                 toolView: { featureName in AnyView(self.installedToolPage(featureName)) }
@@ -733,19 +751,24 @@ struct ContentView: View {
                 tool: tool,
                 installStore: toolInstallStore,
                 isEnabled: { name in
-                    guard let module = AtlasModule(rawValue: name) else { return false }
-                    return self.isFeatureEnabled(module)
+                    self.isToolRunning(name)
                 },
                 setEnabled: { name, enabled in
-                    self.enabledFeatures[name] = enabled
-                    self.handleFeatureChange(name, enabled: enabled)
+                    await self.setToolEnabled(name, enabled: enabled)
+                },
+                install: { name in
+                    try await self.installTool(name)
                 },
                 uninstall: { tool, alsoDeleteData in
-                    let report = self.performUninstall(tool, alsoDeleteData: alsoDeleteData)
+                    let report = await self.uninstallTool(
+                        tool,
+                        alsoDeleteData: alsoDeleteData
+                    )
                     if report.isClean { self.toolsSelection = .store }
                     return report
                 },
-                settingsPage: { section in AnyView(self.toolSettingsPage(section)) }
+                settingsPage: { section in AnyView(self.toolSettingsPage(section)) },
+                settingsRegistry: toolPlatform.settingsRegistry
             )
         } else {
             EmptyView()
@@ -783,6 +806,55 @@ struct ContentView: View {
 
         toolInstallStore.uninstall(tool.id)
         return ToolCleanupReport(failures: failures)
+    }
+
+    private func isToolRunning(_ toolID: String) -> Bool {
+        guard toolPlatform.runtimeRegistry.registration(for: toolID) != nil else {
+            guard let module = AtlasModule(rawValue: toolID) else { return false }
+            return isFeatureEnabled(module)
+        }
+        return toolPlatform.lifecycle.snapshot(for: toolID).phase == .running
+    }
+
+    private func installTool(_ toolID: String) async throws {
+        guard toolPlatform.runtimeRegistry.registration(for: toolID) != nil else {
+            toolInstallStore.install(toolID)
+            return
+        }
+        try await toolPlatform.lifecycle.install(toolID)
+    }
+
+    private func setToolEnabled(_ toolID: String, enabled: Bool) async {
+        guard toolPlatform.runtimeRegistry.registration(for: toolID) != nil else {
+            enabledFeatures[toolID] = enabled
+            handleFeatureChange(toolID, enabled: enabled)
+            return
+        }
+
+        if enabled {
+            await toolPlatform.lifecycle.enable(toolID)
+        } else {
+            await toolPlatform.lifecycle.disable(toolID)
+        }
+        let isRunning = toolPlatform.lifecycle.snapshot(for: toolID).phase == .running
+        enabledFeatures[toolID] = isRunning
+        refreshFeature(toolID, enabled: isRunning)
+        featureStateStore.saveFeatureStates(enabledFeatures)
+    }
+
+    private func uninstallTool(
+        _ tool: OfficialTool,
+        alsoDeleteData: Bool
+    ) async -> ToolCleanupReport {
+        var lifecycleFailures: [String] = []
+        if toolPlatform.runtimeRegistry.registration(for: tool.id) != nil {
+            await toolPlatform.lifecycle.uninstall(tool.id, deleteData: alsoDeleteData)
+            enabledFeatures[tool.id] = false
+            lifecycleFailures = toolPlatform.lifecycle.snapshot(for: tool.id)
+                .diagnostics.issues.map(\.message)
+        }
+        let cleanup = performUninstall(tool, alsoDeleteData: alsoDeleteData)
+        return ToolCleanupReport(failures: lifecycleFailures + cleanup.failures)
     }
 
     private static func permissions(for section: ToolSection) -> [ToolPermission] {
@@ -1424,8 +1496,15 @@ struct ContentView: View {
 
     private func shellFeatureBinding(for module: AtlasModule) -> Binding<Bool> {
         Binding(
-            get: { enabledFeatures[module.featureName, default: false] },
-            set: { handleFeatureChange(module.featureName, enabled: $0) }
+            get: {
+                if toolPlatform.runtimeRegistry.registration(for: module.featureName) != nil {
+                    return isToolRunning(module.featureName)
+                }
+                return enabledFeatures[module.featureName, default: false]
+            },
+            set: { enabled in
+                Task { await setToolEnabled(module.featureName, enabled: enabled) }
+            }
         )
     }
 
@@ -1467,6 +1546,10 @@ struct ContentView: View {
 
     private static let historyMaxCount = 60
 
+    private func appendHistory(_ history: inout [Double], value: Double) {
+        history = Array((history + [value]).suffix(Self.historyMaxCount))
+    }
+
     /// Connects the Pomodoro timer to the Scene System: starting a focus session
     /// activates the "Focus" scene (auto-DND), per the roadmap's cross-cutting
     /// Scene integration.
@@ -1494,6 +1577,8 @@ struct ContentView: View {
     }
 
     private func startModules() {
+        registerScreenshotSurfaceCleanup()
+
         // `onAppear` fires every time the menu bar panel opens. Only run this
         // once per launch so the global hotkey + monitoring stay alive while the
         // panel is closed, and the accessibility prompt isn't shown repeatedly.
@@ -1514,9 +1599,14 @@ struct ContentView: View {
             entitlementState = entitlementService.currentState()
             try AtlasBridge.configureEntitlement(entitlementState.edition)
             let loadedFeatures = try AtlasBridge.listFeatures()
+            let storedStates = featureStateStore.loadFeatureStates()
+            let managedToolIDs = Set(toolPlatform.runtimeRegistry.registeredToolIDs)
+            let bridgeStates = storedStates.merging(
+                Dictionary(uniqueKeysWithValues: managedToolIDs.map { ($0, false) })
+            ) { _, managed in managed }
             let synchronizedFeatures = try FeatureStateSynchronizer.restore(
                 features: loadedFeatures,
-                storedStates: featureStateStore.loadFeatureStates(),
+                storedStates: bridgeStates,
                 isAvailable: { entitlementService.availability(for: $0).isAvailable },
                 toggle: AtlasBridge.toggleFeature
             )
@@ -1544,9 +1634,28 @@ struct ContentView: View {
             if isFeatureEnabled(.privacy) {
                 refreshPrivacyPulse()
             }
+            for toolID in managedToolIDs
+                where toolInstallStore.isInstalled(toolID) && storedStates[toolID] == true {
+                Task { await setToolEnabled(toolID, enabled: true) }
+            }
         } catch {
             statusText = "Atlas 功能加载失败"
             showStatus(error.localizedDescription, kind: .error, autoHide: false)
+        }
+    }
+
+    private func registerScreenshotSurfaceCleanup() {
+        toolPlatform.surfaceCoordinator.register(toolID: AtlasModule.screenshot.featureName) {
+            gifRecordingSession?.cancel()
+            gifRecordingSession = nil
+            isRecordingGIF = false
+            if screenRecordingService.isRecording {
+                screenRecordingService.stop()
+            }
+            ScreenshotSelectionWindow.dismiss()
+            WindowSelectionWindow.dismiss()
+            FloatingScreenshotThumbnailWindow.dismiss()
+            closeScreenshotEditor()
         }
     }
 
@@ -1575,11 +1684,17 @@ struct ContentView: View {
     }
 
     private func loadScreenshotFeatureSettings() {
-        screenshotFeatureSettings = (try? screenshotFeatureSettingsStore.load()) ?? .defaultEnabled
+        screenshotFeatureSettings = (
+            try? ScreenshotFeatureSettingsStore(
+                settingsStore: toolPlatform.settingsStore
+            ).load()
+        ) ?? .defaultEnabled
     }
 
     private func saveScreenshotFeatureSettings(_ settings: ScreenshotFeatureSettings) {
-        try? screenshotFeatureSettingsStore.save(settings)
+        try? ScreenshotFeatureSettingsStore(
+            settingsStore: toolPlatform.settingsStore
+        ).save(settings)
         loadScreenshotFeatureSettings()
         showStatus("Screenshot feature settings saved")
     }

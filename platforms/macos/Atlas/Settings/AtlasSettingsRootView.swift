@@ -29,6 +29,16 @@ struct AtlasSettingsRootView: View {
         searchIndex = SettingsSearchIndex.make(settingsRegistry: settingsRegistry)
     }
 
+    init(platform: ToolPlatform, paletteState: CommandPaletteState) {
+        self.init(
+            settingsRegistry: platform.settingsRegistry,
+            permissionCenter: platform.permissionCenter,
+            resourceManager: platform.resourceManager,
+            diagnostics: platform.diagnostics,
+            paletteState: paletteState
+        )
+    }
+
     private var searchResults: [SettingsSearchResult] {
         searchIndex.search(query)
     }

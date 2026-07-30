@@ -7,9 +7,10 @@ private let defaultToolCatalogAudience: ToolCatalogAudience = .release
 #endif
 
 typealias ToolEnabledLookup = (String) -> Bool
-typealias ToolEnabledSetter = (String, Bool) -> Void
+typealias ToolEnabledSetter = (String, Bool) async -> Void
+typealias ToolInstaller = (String) async throws -> Void
 /// `(tool, alsoDeleteData) -> report`. Runs the whole uninstall transaction.
-typealias ToolUninstaller = (OfficialTool, Bool) -> ToolCleanupReport
+typealias ToolUninstaller = (OfficialTool, Bool) async -> ToolCleanupReport
 typealias ToolSettingsPageBuilder = (ToolSection) -> AnyView
 
 /// The store: every built-in tool, installed or not. Callbacks keep the view
@@ -19,6 +20,7 @@ struct ToolStoreView: View {
     @ObservedObject var installStore: ToolInstallStore
     let isEnabled: ToolEnabledLookup
     let setEnabled: ToolEnabledSetter
+    let install: ToolInstaller
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
     var settingsRegistry: ToolSettingsRegistry? = nil
@@ -60,6 +62,7 @@ struct ToolStoreView: View {
                     installStore: installStore,
                     isEnabled: isEnabled,
                     setEnabled: setEnabled,
+                    install: install,
                     uninstall: uninstall,
                     settingsPage: settingsPage,
                     settingsRegistry: settingsRegistry,
@@ -281,7 +284,9 @@ struct ToolStoreView: View {
                     }
                     .frame(width: 68, alignment: .trailing)
                 } else {
-                    Button("安装") { installStore.install(tool.id) }
+                    Button("安装") {
+                        Task { try? await install(tool.id) }
+                    }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                         .focusable(false)

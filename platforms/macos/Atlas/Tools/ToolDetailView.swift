@@ -7,6 +7,7 @@ struct ToolDetailView: View {
     @ObservedObject var installStore: ToolInstallStore
     let isEnabled: ToolEnabledLookup
     let setEnabled: ToolEnabledSetter
+    let install: ToolInstaller
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
     var settingsRegistry: ToolSettingsRegistry? = nil
@@ -75,10 +76,12 @@ struct ToolDetailView: View {
             ToolUninstallSheet(
                 tool: tool,
                 onConfirm: { alsoDeleteData in
-                    let report = uninstall(tool, alsoDeleteData)
-                    cleanupFailures = report.failures
-                    showUninstall = false
-                    if report.isClean { onBack?() }
+                    Task {
+                        let report = await uninstall(tool, alsoDeleteData)
+                        cleanupFailures = report.failures
+                        showUninstall = false
+                        if report.isClean { onBack?() }
+                    }
                 },
                 onCancel: { showUninstall = false }
             )
@@ -122,7 +125,9 @@ struct ToolDetailView: View {
             HStack(spacing: 12) {
                 Toggle("", isOn: Binding(
                     get: { enabled },
-                    set: { setEnabled(tool.id, $0) }
+                    set: { enabled in
+                        Task { await setEnabled(tool.id, enabled) }
+                    }
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -136,7 +141,7 @@ struct ToolDetailView: View {
         } else {
             Button("安装") {
                 cleanupFailures = []
-                installStore.install(tool.id)
+                Task { try? await install(tool.id) }
             }
             .buttonStyle(.borderedProminent)
             .focusable(false)

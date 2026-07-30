@@ -19,6 +19,14 @@ final class WindowSelectionWindow {
         }
     }
 
+    static func dismiss() {
+        if Thread.isMainThread {
+            close(suppressUserClose: true)
+        } else {
+            DispatchQueue.main.async { close(suppressUserClose: true) }
+        }
+    }
+
     private static func showOnMain(
         windows: [CapturableWindow],
         onCancel: @escaping () -> Void,

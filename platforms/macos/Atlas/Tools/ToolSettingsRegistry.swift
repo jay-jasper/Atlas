@@ -46,10 +46,22 @@ final class ToolSettingsRegistry {
         descriptors.keys.sorted()
     }
 
-    static func pilots(runtimeRegistry: ToolRuntimeRegistry) -> ToolSettingsRegistry {
-        let monitoringStore = MonitoringToolSettingsStore()
-        let screenshotStore = ScreenshotFeatureSettingsStore()
-        let transcriptionStore = TranscriptionToolSettingsStore()
+    static func pilots(
+        runtimeRegistry: ToolRuntimeRegistry,
+        settingsStore: ToolSettingsStore? = nil
+    ) -> ToolSettingsRegistry {
+        let monitoringStore = settingsStore.map {
+            MonitoringToolSettingsStore(settingsStore: $0)
+        }
+            ?? MonitoringToolSettingsStore()
+        let screenshotStore = settingsStore.map {
+            ScreenshotFeatureSettingsStore(settingsStore: $0)
+        }
+            ?? ScreenshotFeatureSettingsStore()
+        let transcriptionStore = settingsStore.map {
+            TranscriptionToolSettingsStore(settingsStore: $0)
+        }
+            ?? TranscriptionToolSettingsStore()
         return ToolSettingsRegistry(descriptors: [
             descriptor(
                 toolID: "monitoring",
