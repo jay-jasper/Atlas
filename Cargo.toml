@@ -3,6 +3,7 @@ members = [
     "crates/atlas-ai",
     "crates/atlas-core",
     "crates/atlas-ffi",
+    "tools/tool-catalog-gen",
     "tools/uniffi-swift-bindgen",
 ]
 resolver = "2"
