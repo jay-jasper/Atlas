@@ -21,6 +21,7 @@ struct ToolStoreView: View {
     let setEnabled: ToolEnabledSetter
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
+    var settingsRegistry: ToolSettingsRegistry? = nil
     var audience: ToolCatalogAudience = defaultToolCatalogAudience
 
     @State private var query = ""
@@ -61,6 +62,7 @@ struct ToolStoreView: View {
                     setEnabled: setEnabled,
                     uninstall: uninstall,
                     settingsPage: settingsPage,
+                    settingsRegistry: settingsRegistry,
                     onBack: { self.selectedToolID = nil }
                 )
             } else {

@@ -9,15 +9,33 @@ struct ToolDetailView: View {
     let setEnabled: ToolEnabledSetter
     let uninstall: ToolUninstaller
     let settingsPage: ToolSettingsPageBuilder
+    var settingsRegistry: ToolSettingsRegistry? = nil
     /// Nil when the page is reached from the sidebar, where a back button has
     /// nowhere to go.
     var onBack: (() -> Void)?
 
     @State private var showUninstall = false
     @State private var cleanupFailures: [String] = []
+    @State private var selectedTab: ToolDetailTab = .overview
 
     private var installed: Bool { installStore.isInstalled(tool.id) }
     private var enabled: Bool { installed && isEnabled(tool.id) }
+    private var detailModel: ToolDetailModel {
+        ToolDetailModel(
+            installed: installed,
+            phase: installed ? (enabled ? .running : .installedDisabled) : .notInstalled
+        )
+    }
+
+    private var visibleTabs: [ToolDetailTab] {
+        ToolDetailTab.allCases.filter { tab in
+            tab != .settings || (
+                detailModel.showsSettings
+                    && (settingsRegistry?.descriptor(for: tool.id) != nil
+                        || tool.settingsSection != nil)
+            )
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -34,12 +52,20 @@ struct ToolDetailView: View {
                     failureList
                 }
 
-                if !tool.permissions.isEmpty {
-                    PermissionStatusSection(permissions: tool.permissions)
+                Picker("Tool detail", selection: $selectedTab) {
+                    ForEach(visibleTabs) { tab in
+                        Text(tab.title).tag(tab)
+                    }
                 }
+                .pickerStyle(.segmented)
 
-                if installed, let section = tool.settingsSection {
-                    settingsBlock(section)
+                switch selectedTab {
+                case .overview:
+                    overview
+                case .settings:
+                    settingsBlock
+                case .permissionsAndDiagnostics:
+                    permissionsAndDiagnostics
                 }
             }
             .padding(16)
@@ -56,6 +82,11 @@ struct ToolDetailView: View {
                 },
                 onCancel: { showUninstall = false }
             )
+        }
+        .onChange(of: installed) { _ in
+            if !visibleTabs.contains(selectedTab) {
+                selectedTab = .overview
+            }
         }
     }
 
@@ -122,16 +153,51 @@ struct ToolDetailView: View {
         }
     }
 
-    private func settingsBlock(_ section: ToolSection) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !enabled {
-                Text("启用后可配置")
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(
+                installed ? (enabled ? "Running" : "Installed, disabled") : "Not installed",
+                systemImage: enabled ? "checkmark.circle.fill" : "circle"
+            )
+            if let limitations = tool.knownLimitations {
+                Text(limitations)
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
-            settingsPage(section)
-                .disabled(!enabled)
-                .opacity(enabled ? 1 : 0.45)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var settingsBlock: some View {
+        if let descriptor = settingsRegistry?.descriptor(for: tool.id) {
+            descriptor.makeView()
+        } else if let section = tool.settingsSection {
+            settingsPage(section)
+        } else {
+            Text("This tool has no configurable settings.")
+                .foregroundColor(.secondary)
+        }
+    }
+
+    private var permissionsAndDiagnostics: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if tool.permissions.isEmpty {
+                Label("No system permissions required", systemImage: "checkmark.shield")
+            } else {
+                PermissionStatusSection(permissions: tool.permissions)
+            }
+            if tool.resourceIDs.isEmpty {
+                Label("No downloadable resources", systemImage: "internaldrive")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else {
+                ForEach(tool.resourceIDs, id: \.self) { resourceID in
+                    Label(resourceID, systemImage: "arrow.down.circle")
+                        .font(.caption)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
