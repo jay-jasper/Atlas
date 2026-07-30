@@ -7,6 +7,7 @@ private extension MonitoringProviding where Self == MonitoringService {
 
 private final class FakeMonitoringProvider: MonitoringProviding {
     var startCount = 0
+    var startedIntervals: [UInt32] = []
     var stopCount = 0
     var callbackSnapshot = MonitoringSystemSnapshot.testFixture()
     var lookedUpPort: UInt16?
@@ -15,9 +16,11 @@ private final class FakeMonitoringProvider: MonitoringProviding {
     var killResult = true
 
     func startMonitoring(
+        intervalMilliseconds: UInt32,
         callback: @escaping (MonitoringSystemSnapshot) -> Void
     ) throws {
         startCount += 1
+        startedIntervals.append(intervalMilliseconds)
         callback(callbackSnapshot)
     }
 
@@ -48,11 +51,12 @@ final class AtlasBridgeMonitoringTests: XCTestCase {
         AtlasBridge.monitoringService = provider
         var received: MonitoringSystemSnapshot?
 
-        try AtlasBridge.startMonitoring { snapshot in
+        try AtlasBridge.startMonitoring(intervalMilliseconds: 2_000) { snapshot in
             received = snapshot
         }
 
         XCTAssertEqual(provider.startCount, 1)
+        XCTAssertEqual(provider.startedIntervals, [2_000])
         XCTAssertEqual(received, provider.callbackSnapshot)
     }
 

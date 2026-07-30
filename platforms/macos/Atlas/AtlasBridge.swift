@@ -23,9 +23,13 @@ class AtlasBridge {
     }
 
     static func startMonitoring(
+        intervalMilliseconds: UInt32 = 1_000,
         callback: @escaping (MonitoringSystemSnapshot) -> Void
     ) throws {
-        try monitoringService.startMonitoring(callback: callback)
+        try monitoringService.startMonitoring(
+            intervalMilliseconds: intervalMilliseconds,
+            callback: callback
+        )
     }
 
     static func stopMonitoring() throws {

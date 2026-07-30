@@ -3329,9 +3329,10 @@ public func searchReplaceNamespace(namespace: String, documents: [SearchDocument
     )
 }
 }
-public func startMonitoring(callback: SystemMonitorCallback)throws   {try rustCallWithError(FfiConverterTypeAtlasError_lift) {
+public func startMonitoring(callback: SystemMonitorCallback, intervalMs: UInt32)throws   {try rustCallWithError(FfiConverterTypeAtlasError_lift) {
     uniffi_atlas_ffi_fn_func_start_monitoring(
-        FfiConverterCallbackInterfaceSystemMonitorCallback_lower(callback),$0
+        FfiConverterCallbackInterfaceSystemMonitorCallback_lower(callback),
+        FfiConverterUInt32.lower(intervalMs),$0
     )
 }
 }
@@ -3466,7 +3467,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_atlas_ffi_checksum_func_search_replace_namespace() != 29492) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_atlas_ffi_checksum_func_start_monitoring() != 53253) {
+    if (uniffi_atlas_ffi_checksum_func_start_monitoring() != 51845) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_atlas_ffi_checksum_func_stop_monitoring() != 54893) {

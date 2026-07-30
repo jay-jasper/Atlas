@@ -8,7 +8,8 @@ final class MonitoringServiceTests: XCTestCase {
         var received: MonitoringSystemSnapshot?
         var didReceiveCallback = false
         let service = MonitoringService(
-            startMonitoring: { callback in
+            startMonitoring: { interval, callback in
+                XCTAssertEqual(interval, 2_000)
                 didReceiveCallback = true
                 callback(expected)
             },
@@ -17,7 +18,7 @@ final class MonitoringServiceTests: XCTestCase {
             killPortProcess: { _ in false }
         )
 
-        try service.startMonitoring(callback: { snapshot in
+        try service.startMonitoring(intervalMilliseconds: 2_000, callback: { snapshot in
             received = snapshot
         })
 
@@ -30,7 +31,7 @@ final class MonitoringServiceTests: XCTestCase {
         var lookupPortArgument: UInt16?
         var killPidArgument: UInt32?
         let service = MonitoringService(
-            startMonitoring: { _ in },
+            startMonitoring: { _, _ in },
             stopMonitoring: {},
             lookupPort: { port in
                 lookupPortArgument = port
@@ -53,13 +54,15 @@ final class MonitoringServiceTests: XCTestCase {
 
     func testStartMonitoringPropagatesInjectedError() {
         let service = MonitoringService(
-            startMonitoring: { _ in throw MonitoringServiceTestError.denied },
+            startMonitoring: { _, _ in throw MonitoringServiceTestError.denied },
             stopMonitoring: {},
             lookupPort: { _ in nil },
             killPortProcess: { _ in false }
         )
 
-        XCTAssertThrowsError(try service.startMonitoring(callback: { _ in })) { error in
+        XCTAssertThrowsError(
+            try service.startMonitoring(intervalMilliseconds: 1_000, callback: { _ in })
+        ) { error in
             XCTAssertEqual(error.localizedDescription, "denied")
         }
     }

@@ -1538,9 +1538,6 @@ struct ContentView: View {
             }
             tokenBarSummary = isFeatureEnabled(.tokenbar) ? ((try? tokenBarLedger.summary()) ?? .empty) : .empty
             statusText = "Atlas 已就绪"
-            if isFeatureEnabled(.monitoring) {
-                startMonitoring()
-            }
             if isFeatureEnabled(.aiLoadMonitor) {
                 startLocalAILoadRefresh()
             }
@@ -1904,18 +1901,6 @@ struct ContentView: View {
         }
 
         guard feature == AtlasModule.monitoring.featureName else { return }
-
-        if enabled {
-            startMonitoring()
-            return
-        }
-
-        do {
-            try AtlasBridge.stopMonitoring()
-            snapshot = nil
-        } catch {
-            showStatus(error.localizedDescription, kind: .error, autoHide: false)
-        }
     }
 
     private func handleWindowGridResult(_ result: WindowGridSelectionResult) {
@@ -2243,22 +2228,6 @@ struct ContentView: View {
     private func revealOnDemandSceneModule(_ moduleID: SceneModuleID) {
         revealedOnDemandSceneID = sceneCoordinator?.activeSceneID
         revealedOnDemandSceneModules.insert(moduleID)
-    }
-
-    private func startMonitoring() {
-        do {
-            try AtlasBridge.startMonitoring { snapshot in
-                DispatchQueue.main.async {
-                    self.snapshot = snapshot
-                    let cpu = Double(snapshot.cpuUsage)
-                    let memRatio = Double(snapshot.memUsedBytes) / Double(max(1, snapshot.memTotalBytes)) * 100
-                    self.cpuHistory = Array((self.cpuHistory + [cpu]).suffix(Self.historyMaxCount))
-                    self.memoryHistory = Array((self.memoryHistory + [memRatio]).suffix(Self.historyMaxCount))
-                }
-            }
-        } catch {
-            showStatus(error.localizedDescription, kind: .error, autoHide: false)
-        }
     }
 
     private func toggleKeepAwakeForScene() {

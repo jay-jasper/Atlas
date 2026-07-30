@@ -1,5 +1,6 @@
 protocol MonitoringProviding {
     func startMonitoring(
+        intervalMilliseconds: UInt32,
         callback: @escaping (MonitoringSystemSnapshot) -> Void
     ) throws
     func stopMonitoring() throws
@@ -9,13 +10,14 @@ protocol MonitoringProviding {
 
 struct MonitoringService: MonitoringProviding {
     private let startMonitoringHandler:
-        (@escaping (MonitoringSystemSnapshot) -> Void) throws -> Void
+        (UInt32, @escaping (MonitoringSystemSnapshot) -> Void) throws -> Void
     private let stopMonitoringHandler: () throws -> Void
     private let lookupPortHandler: (UInt16) throws -> MonitoringPortProcess?
     private let killPortProcessHandler: (UInt32) throws -> Bool
 
     init(
         startMonitoring: @escaping (
+            UInt32,
             @escaping (MonitoringSystemSnapshot) -> Void
         ) throws -> Void,
         stopMonitoring: @escaping () throws -> Void,
@@ -29,9 +31,10 @@ struct MonitoringService: MonitoringProviding {
     }
 
     func startMonitoring(
+        intervalMilliseconds: UInt32,
         callback: @escaping (MonitoringSystemSnapshot) -> Void
     ) throws {
-        try startMonitoringHandler(callback)
+        try startMonitoringHandler(intervalMilliseconds, callback)
     }
 
     func stopMonitoring() throws {
@@ -66,8 +69,11 @@ private final class AtlasSystemMonitorCallback: SystemMonitorCallback, @unchecke
 
 extension MonitoringService {
     static let live = MonitoringService(
-        startMonitoring: { callback in
-            try Atlas.startMonitoring(callback: AtlasSystemMonitorCallback(callback: callback))
+        startMonitoring: { intervalMilliseconds, callback in
+            try Atlas.startMonitoring(
+                callback: AtlasSystemMonitorCallback(callback: callback),
+                intervalMs: intervalMilliseconds
+            )
         },
         stopMonitoring: {
             try Atlas.stopMonitoring()

@@ -214,7 +214,7 @@ namespace atlas {
     sequence<FeatureEntry> list_features();
 
     [Throws=AtlasError]
-    void start_monitoring(SystemMonitorCallback callback);
+    void start_monitoring(SystemMonitorCallback callback, u32 interval_ms);
     
     [Throws=AtlasError]
     void stop_monitoring();

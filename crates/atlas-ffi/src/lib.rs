@@ -337,7 +337,10 @@ pub fn list_features() -> Result<Vec<FeatureEntry>, AtlasError> {
 /// This spawns a background task that collects system metrics every second
 /// and pushes them to the provided callback. If monitoring is already active,
 /// the existing task is stopped before starting a new one.
-pub fn start_monitoring(callback: Box<dyn SystemMonitorCallback>) -> Result<(), AtlasError> {
+pub fn start_monitoring(
+    callback: Box<dyn SystemMonitorCallback>,
+    interval_ms: u32,
+) -> Result<(), AtlasError> {
     require_feature("monitoring")?;
     // Stop existing task if any, then release the lock before spawning (Important
     // Issue 4): holding the MutexGuard across RUNTIME.spawn() is unnecessary and
@@ -353,30 +356,38 @@ pub fn start_monitoring(callback: Box<dyn SystemMonitorCallback>) -> Result<(), 
     } // lock guard is dropped here
 
     let callback = Arc::new(callback);
+    let interval = tokio::time::Duration::from_millis(u64::from(interval_ms.clamp(250, 60_000)));
 
     // Critical Issue 2: the callback is a blocking synchronous FFI call; running
     // it inside spawn_blocking prevents it from starving the Tokio async worker
     // threads.
-    let handle = RUNTIME.spawn(async move {
-        let mut collector = atlas_core::monitor::collector::Collector::new();
-        loop {
-            let snapshot = collector.take_snapshot();
-            let ffi_snapshot = SystemSnapshot::from(snapshot);
-            let cb = Arc::clone(&callback);
-            tokio::task::spawn_blocking(move || {
-                cb.on_snapshot(ffi_snapshot);
-            })
-            .await
-            .ok();
-            tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
-        }
-    });
+    let handle = RUNTIME.spawn(run_monitoring_loop(callback, interval));
 
     MONITOR_HANDLE
         .lock()
         .map_err(|_| AtlasError::LockPoisoned)?
         .replace(handle);
     Ok(())
+}
+
+async fn run_monitoring_loop(
+    callback: Arc<Box<dyn SystemMonitorCallback>>,
+    interval: tokio::time::Duration,
+) {
+    let mut collector = atlas_core::monitor::collector::Collector::new();
+    let mut ticker = tokio::time::interval(interval);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        ticker.tick().await;
+        let snapshot = collector.take_snapshot();
+        let ffi_snapshot = SystemSnapshot::from(snapshot);
+        let cb = Arc::clone(&callback);
+        tokio::task::spawn_blocking(move || {
+            cb.on_snapshot(ffi_snapshot);
+        })
+        .await
+        .ok();
+    }
 }
 
 /// Stops real-time system monitoring.
@@ -675,6 +686,36 @@ mod tests {
             .find(|f| f.name == "monitoring")
             .expect("monitoring feature should exist");
         assert!(matches!(monitoring.status, FeatureStatus::Disabled));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn monitoring_interval_emits_multiple_callbacks_before_one_second() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct CountingCallback(Arc<AtomicUsize>);
+
+        impl SystemMonitorCallback for CountingCallback {
+            fn on_snapshot(&self, _: SystemSnapshot) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        let count = Arc::new(AtomicUsize::new(0));
+        let callback: Arc<Box<dyn SystemMonitorCallback>> =
+            Arc::new(Box::new(CountingCallback(Arc::clone(&count))));
+        let handle = tokio::spawn(run_monitoring_loop(
+            callback,
+            tokio::time::Duration::from_millis(250),
+        ));
+
+        tokio::task::yield_now().await;
+        tokio::time::advance(tokio::time::Duration::from_millis(750)).await;
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+
+        handle.abort();
+        assert!(count.load(Ordering::SeqCst) >= 2);
     }
 
     #[test]

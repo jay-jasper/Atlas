@@ -485,7 +485,7 @@ void uniffi_atlas_ffi_fn_func_search_replace_namespace(RustBuffer namespace, Rus
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_START_MONITORING
 #define UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_START_MONITORING
-void uniffi_atlas_ffi_fn_func_start_monitoring(uint64_t callback, RustCallStatus *_Nonnull out_status
+void uniffi_atlas_ffi_fn_func_start_monitoring(uint64_t callback, uint32_t interval_ms, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ATLAS_FFI_FN_FUNC_STOP_MONITORING
