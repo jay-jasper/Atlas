@@ -1,0 +1,98 @@
+import type { FrontWindow, Rect } from "atlas-sdk";
+import { expect, test } from "nsh/test";
+import { type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles } from "./moves";
+import { fromRectangle } from "./rectangle";
+
+const main: Rect = [0, 34, 2056, 1218];
+const side: Rect = [2056, 25, 1920, 1055];
+const front = (bounds: Rect, screen = 0): FrontWindow => ({
+  id: 1, app: "a.b", name: "甲", bounds, screen, screens: [{ frame: [0, 0, 2056, 1329], area: main }, { frame: [2056, 0, 1920, 1080], area: side }],
+});
+const after = (bounds: Rect, seen: Memory | undefined, command: string, landed: Rect) => {
+  const next = plan(command, front(bounds), seen, 0, 0)!;
+  return { next, memory: remember(seen, { before: bounds, bounds: landed, target: landed }, next) };
+};
+
+test("连按左半屏：二分之一、三分之二、三分之一，再回来", () => {
+  let seen: Memory | undefined;
+  let at: Rect = [100, 100, 800, 600];
+  const widths = [];
+  for (let i = 0; i < 4; i++) {
+    const landed: Rect = [0, 34, 1000 + i, 1218 + i * 5];
+    const { next, memory } = after(at, seen, "left", landed);
+    widths.push(next.frame![2]);
+    [seen, at] = [memory, landed];
+  }
+  expect(widths).toEqual([1 / 2, 2 / 3, 1 / 3, 1 / 2]);
+  // 还原回到第一次动它之前
+  expect(plan("restore", front(at), seen, 0, 0)!.to).toEqual({ bounds: [100, 100, 800, 600] });
+});
+
+test("用户自己拖过以后，从头开始，还原也以新位置为准", () => {
+  const { memory } = after([100, 100, 800, 600], undefined, "right", [1028, 34, 1028, 1218]);
+  const dragged: Rect = [300, 300, 1028, 700];
+  expect(plan("right", front(dragged), memory, 0, 0)!.frame).toEqual([0.5, 0, 0.5, 1]);
+  expect(plan("restore", front(dragged), memory, 0, 0)).toBe(null);
+  expect(after(dragged, memory, "left", [0, 34, 1028, 1218]).memory.original).toEqual(dragged);
+});
+
+test("换屏：摆好的保持摆法，随便放的保持相对位置", () => {
+  const { memory } = after([100, 100, 800, 600], undefined, "left", [0, 34, 1028, 1218]);
+  expect(plan("next-screen", front([0, 34, 1028, 1218]), memory, 4, 8)!.to).toEqual({ frame: [0, 0, 0.5, 1], gap: 4, margin: 8, screen: 1 });
+  // 贴着右下角的，过去也贴着右下角
+  expect(plan("next-screen", front([1256, 652, 800, 600]), undefined, 0, 0)!.to).toEqual({ bounds: [3176, 480, 800, 600] });
+  // 比那块屏还大的，缩到刚好
+  expect(plan("previous-screen", front([0, 34, 2056, 1218]), undefined, 0, 0)!.to).toEqual({ bounds: [2056, 25, 1920, 1055] });
+});
+
+test("只有一块屏时不换屏；居中不改大小", () => {
+  const one = { ...front([0, 34, 800, 600]), screens: [{ frame: [0, 0, 2056, 1329] as Rect, area: main }] };
+  expect(plan("next-screen", one, undefined, 0, 0)).toBe(null);
+  expect(plan("center", one, undefined, 0, 0)!.to).toEqual({ bounds: [628, 343, 800, 600] });
+});
+
+test("没放到位时说得出差在哪", () => {
+  const target: Rect = [0, 34, 685, 1218];
+  expect(shortfall({ before: [9, 99, 900, 500], bounds: target, target })).toBe(null);
+  expect(shortfall({ before: [9, 99, 900, 500], bounds: [0, 34, 800, 1218], target })).toBe("width");
+  expect(shortfall({ before: [9, 99, 900, 500], bounds: [9, 99, 900, 500], target })).toBe("stuck");
+  // 终端按整行整列改大小，小一点点不算
+  expect(shortfall({ before: [9, 99, 900, 500], bounds: [0, 34, 680, 1210], target })).toBe(null);
+});
+
+test("整理：最后一行不满时平分整行，竖屏反过来", () => {
+  expect(tiles(3, false)).toEqual([[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 1, 0.5]]);
+  expect(tiles(3, true).map((r) => r[2])).toEqual([1 / 3, 1 / 3, 1 / 3]);
+  expect(tiles(2, true, false)).toEqual([[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]]);
+  expect(tiles(0, false)).toEqual([]);
+});
+
+test("贴到半屏后知道另一半在哪", () => {
+  expect(otherHalf([0, 34, 1028, 1218], main, 0, 0)).toEqual({ frame: [0.5, 0, 0.5, 1], area: [1028, 34, 1028, 1218] });
+  expect(otherHalf([1033, 44, 1013, 1198], main, 10, 10)?.frame).toEqual([0, 0, 0.5, 1]);
+  expect(otherHalf([0, 34, 2056, 609], main, 0, 0)?.frame).toEqual([0, 0.5, 1, 0.5]);
+  expect(otherHalf([0, 34, 1028, 609], main, 0, 0)).toBe(null);
+  expect(otherHalf(main, main, 0, 0)).toBe(null);
+});
+
+test("自定义：准确大小按点放，比例按屏幕放", () => {
+  const at = front([100, 100, 800, 600], 1);
+  expect(placeSaved({ id: "a", title: "", size: [1280, 720], align: [0.5, 1] }, at, 5, 5).to).toEqual({ bounds: [2376, 360, 1280, 720] });
+  expect(previewOf({ id: "a", title: "", size: [960, 211], align: [0, 0] }, side)).toEqual([0, 0, 0.5, 0.2]);
+});
+
+test("只铺满高度、靠到边上，别的不变", () => {
+  const at = front([100, 100, 800, 600]);
+  expect(plan("height", at, undefined, 0, 10)!.to).toEqual({ bounds: [100, 44, 800, 1198] });
+  expect(plan("move-right", at, undefined, 0, 10)!.to).toEqual({ bounds: [1246, 100, 800, 600] });
+});
+
+test("读 Rectangle 的设置", () => {
+  const text = JSON.stringify({
+    bundleId: "com.knollsoft.Rectangle", version: "90", defaults: { gapSize: { float: 8 } },
+    shortcuts: { leftHalf: { keyCode: 123, modifierFlags: 786432 }, maximize: { keyCode: 36, modifierFlags: 1835008 }, topLeftNinth: { keyCode: 1, modifierFlags: 786432 }, center: { keyCode: 8, modifierFlags: 0 } },
+  });
+  expect(fromRectangle(text)).toEqual({ keys: { left: "ctrl+alt+left", fill: "ctrl+alt+mod+enter" }, skipped: 2, gap: 8 });
+  expect(fromRectangle("[]")).toBe(null);
+  expect(fromRectangle("x")).toBe(null);
+});

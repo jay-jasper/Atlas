@@ -1,0 +1,201 @@
+//! 工具找 Atlas 做事。每一次都查现在的授权。
+
+use std::{
+    collections::HashMap,
+    sync::{
+        LazyLock, Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+};
+
+use dispatch2::{DispatchQueue, DispatchRetained};
+
+use serde_json::{Value, json};
+
+use super::{
+    emit,
+    permissions::{Decision, Verdict, check, needs},
+    with_store,
+};
+
+/// 一次还没回答的调用。回答就是调用它。
+pub type Reply = Box<dyn FnOnce(Result<Value, String>) + Send>;
+
+struct Waiting {
+    tool: String,
+    permission: &'static str,
+    call: String,
+    data: Value,
+    reply: Reply,
+}
+
+/// 等用户决定的调用。
+static WAITING: Mutex<Vec<Waiting>> = Mutex::new(Vec::new());
+
+/// 工具 `tool` 调用了 `call`。
+pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
+    let Some(permission) = needs(call) else { return reply(Err(format!("unknown:{call}"))) };
+    let verdict = with_store(|store| {
+        let tool = store.get(tool).filter(|t| t.enabled)?;
+        Some(check(tool.manifest.as_ref()?, &tool.grants, permission))
+    });
+    match verdict {
+        Ok(Some(Verdict::Allowed)) => run(tool, call, data, reply),
+        Ok(Some(Verdict::Ask)) => {
+            let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+            let asked = waiting.iter().any(|w| w.tool == tool && w.permission == permission);
+            waiting.push(Waiting { tool: tool.to_owned(), permission, call: call.to_owned(), data, reply });
+            if !asked {
+                emit(tool, "ask", json!({ "permission": permission }));
+            }
+        }
+        Ok(_) => {
+            emit(tool, "refused", json!({ "permission": permission }));
+            reply(Err(format!("denied:{permission}")));
+        }
+        Err(error) => reply(Err(error)),
+    }
+}
+
+/// 用户决定了，或者工具停了：把等着的都答掉。
+pub fn decided(tool: &str, permission: Option<&str>) {
+    if permission.is_none() {
+        // 工具停了，没选的问题也不用选了
+        QUESTIONS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(t, ..)| t != tool);
+    }
+    let ready: Vec<Waiting> = {
+        let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+        waiting.extract_if(.., |w| w.tool == tool && permission.is_none_or(|p| p == w.permission)).collect()
+    };
+    for w in ready {
+        let allowed = with_store(|store| {
+            store.get(tool).is_some_and(|t| t.enabled && t.grants.get(w.permission) == Some(&Decision::Allowed))
+        });
+        if allowed == Ok(true) && permission.is_some() {
+            run(tool, &w.call, w.data, w.reply);
+        } else {
+            (w.reply)(Err(format!("denied:{}", w.permission)));
+        }
+    }
+}
+
+/// 在工作线程上做。每个工具一条线，自己的几件事按顺序做，不耽误别的工具。
+pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
+    static LINES: LazyLock<Mutex<HashMap<String, DispatchRetained<DispatchQueue>>>> = LazyLock::new(Mutex::default);
+    let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
+    lines.entry(tool.to_owned()).or_insert_with(|| DispatchQueue::new("dev.atlas.tool", None)).exec_async(f);
+}
+
+/// 要界面做的事：叫什么，界面收到的事件是什么。界面用 `Tools.choose` 回答。
+const ON_SCREEN: &[(&str, &'static str)] = &[
+    ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("windows.grid", "grid"),
+];
+
+fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let Value::Object(mut data) = data else { return reply(Err("data".into())) };
+    data.insert("request".into(), json!(id));
+    QUESTIONS.lock().unwrap_or_else(|e| e.into_inner()).push((tool.to_owned(), id, reply));
+    emit(tool, event, Value::Object(data));
+}
+
+/// 会弹到用户面前的事：只有用户刚用过这个工具才做，由界面判断。
+#[cfg(target_os = "macos")]
+fn if_welcome(tool: &str, reply: Reply, f: impl FnOnce(Reply) + Send + 'static) {
+    let go = move |welcome| if welcome == Ok(json!(true)) { f(reply) } else { reply(Err("denied:files".into())) };
+    on_screen(tool, "welcome", json!({}), Box::new(go));
+}
+
+/// 等用户在小窗里选的问题：工具、编号、回答。
+static QUESTIONS: Mutex<Vec<(String, u32, Reply)>> = Mutex::new(Vec::new());
+
+/// 用户选好了；空的是关掉了。
+pub fn chosen(tool: &str, id: u32, choice: Value) {
+    let reply = {
+        let mut questions = QUESTIONS.lock().unwrap_or_else(|e| e.into_inner());
+        questions.iter().position(|(t, i, _)| t == tool && *i == id).map(|at| questions.swap_remove(at).2)
+    };
+    if let Some(reply) = reply {
+        reply(Ok(choice));
+    }
+}
+
+/// 已经允许了，去做。慢的放到工作线程上。
+fn run(tool: &str, call: &str, data: Value, reply: Reply) {
+    if let Some((_, event)) = ON_SCREEN.iter().find(|(name, _)| *name == call) {
+        return on_screen(tool, event, data, reply);
+    }
+    #[cfg(target_os = "macos")]
+    if call.starts_with("files.") {
+        let (tool, call) = (tool.to_owned(), call.to_owned());
+        return if_welcome(&tool, reply, move |reply| crate::dialogs::call(&call, data, reply));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(area @ ("windows" | "clipboard" | "text" | "queue" | "sync" | "db")) = call.split('.').next() {
+        let (tool, call, area) = (tool.to_owned(), call.to_owned(), area.to_owned());
+        // 认字和读同步文件夹都可能很慢，另走一条线
+        let line = if call == "clipboard.recognize" { format!("{tool} see") } else if call.starts_with("sync.") { format!("{tool} sync") } else { tool.clone() };
+        return work(&line, move || {
+            let folder = with_store(|store| store.data_dir(&tool));
+            if call == "windows.assist" {
+                // 没有别的窗口就不问
+                let icons = folder.map(|f| f.join("icons")).unwrap_or_default();
+                let others = crate::windows::others(data["id"].as_u64().unwrap_or_default() as u32, &icons);
+                let ask = json!({ "area": data["area"], "windows": others });
+                return if others.is_empty() { reply(Ok(Value::Null)) } else { on_screen(&tool, "assist", ask, reply) };
+            }
+            if call == "clipboard.save" {
+                let found = folder.and_then(|folder| crate::clipboard::clip(&tool, &folder, data["id"].as_str().unwrap_or_default()));
+                return match found.as_ref().map(|clip| clip.picture()) {
+                    Ok(Some((bytes, end))) => {
+                        let (name, bytes) = (format!("{}.{end}", data["name"].as_str().unwrap_or("Image")), bytes.to_vec());
+                        if_welcome(&tool, reply, move |reply| crate::dialogs::save(name, bytes, reply));
+                    }
+                    Ok(None) => reply(Err("clipboard:noImage".into())),
+                    Err(error) => reply(Err(error.clone())),
+                };
+            }
+            let result = folder.and_then(|folder| match area.as_str() {
+                "windows" => crate::windows::call(&tool, &folder, &call, data),
+                "text" if call != "text.insert" => crate::expand::call(&tool, &call, data),
+                "sync" => crate::syncing::call(&tool, &folder, &call, data),
+                "queue" => crate::queue::call(&tool, &folder, &call, data),
+                "db" => {
+                    let steps: Vec<crate::data::Step> = serde_json::from_value(data).map_err(|e| e.to_string())?;
+                    crate::data::with(&tool, &folder, |db| db.run(&steps)).map(|rows| json!(rows))
+                }
+                _ => crate::clipboard::call(&tool, &folder, &call, data),
+            });
+            if let Err(error) = &result
+                && let Some(missing) = error.strip_prefix("system:")
+            {
+                emit(&tool, "system", json!({ "missing": missing }));
+            }
+            reply(result);
+        });
+    }
+    reply(quick(tool, call, data));
+}
+
+fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
+    match call {
+        "settings.all" => with_store(|store| json!(store.get(tool).map(|t| t.setting_values()).unwrap_or_default())),
+        "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),
+        "tool.problem" => {
+            if let Some(text) = data["text"].as_str() {
+                eprintln!("{tool}：{text}");
+            }
+            Ok(emit(tool, "problem", data).into())
+        }
+        "tool.alive" => Ok(emit(tool, "alive", Value::Null).into()),
+        // 面板里的事由界面处理
+        "ui.set" => Ok(emit(tool, "set", data).into()),
+        "ui.key" => Ok(emit(tool, "key", data).into()),
+        "ui.close" => Ok(emit(tool, "close", data).into()),
+        "ui.open" => Ok(emit(tool, "open", data).into()),
+        "ui.progress" => Ok(emit(tool, "progress", data).into()),
+        "ui.toast" => Ok(emit(tool, "toast", data).into()),
+        _ => Err(format!("unknown:{call}")),
+    }
+}

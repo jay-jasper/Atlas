@@ -1,0 +1,191 @@
+import { ask, AtlasError, files, commands as own, type FrontWindow, type Moved, type OpenWindow, say, setting, type Snapped, toast, tool, windows } from "atlas-sdk";
+import { effect, Storage } from "nsh";
+import { Custom, loadSaved, savedById } from "./Custom";
+import { FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, shortfall, THROWS, tiles, ZONES } from "./moves";
+import { fromRectangle } from "./rectangle";
+
+const memories = new Map<number, Memory>();
+const keep = (id: number, memory: Memory) => {
+  memories.delete(id);
+  memories.set(id, memory);
+  // 窗口关了系统不会告诉我们，只留最近的
+  if (memories.size > 200) memories.delete(memories.keys().next().value!);
+};
+
+const REASONS: Record<string, [string, string]> = {
+  "window:none": ["没有找到正在用的窗口", "No window to move"],
+  "window:gone": ["窗口已经关了", "The window is gone"],
+  "window:fullscreen": ["窗口正在全屏，先退出全屏", "The window is full screen. Leave full screen first"],
+  "window:neighbour": ["那一边还有一块屏幕，窗口收不进去", "There is another display on that side, so the window can’t be tucked away"],
+  "window:fixed": ["这个窗口不让移动", "This window can’t be moved"],
+};
+
+function explain(error: unknown): string | null {
+  if (!(error instanceof AtlasError)) return String(error);
+  const reason = Object.entries(REASONS).find(([key]) => error.detail.includes(key))?.[1];
+  if (reason) return say(...reason);
+  if (error.code === "system" && error.detail === "partial") return say("系统没有允许 Atlas 移动这个应用的窗口", "macOS doesn’t let Atlas move this app’s windows");
+  return error.code === "failed" ? error.detail : null; // 缺权限时 Atlas 自己会说明
+}
+
+function report(front: FrontWindow, moved: Moved): void {
+  const short = shortfall(moved);
+  if (short === "stuck") toast(say(`${front.name}的窗口没有动`, `${front.name}’s window didn’t move`), true);
+  else if (short) {
+    const size = Math.round(moved.bounds[short === "width" ? 2 : 3]);
+    toast(
+      short === "width"
+        ? say(`${front.name}最窄 ${size}，放不下，已尽量靠边`, `${front.name} can’t be narrower than ${size}, so it was placed as close as possible`)
+        : say(`${front.name}最矮 ${size}，放不下，已尽量靠边`, `${front.name} can’t be shorter than ${size}, so it was placed as close as possible`),
+    );
+  }
+}
+
+/** 做一件和正在用的窗口有关的事；做不成就说明。 */
+async function withFront(run: (front: FrontWindow) => Promise<unknown>): Promise<void> {
+  try {
+    const front = await windows.front();
+    if (ignored().includes(front.app)) return toast(say(`${front.name}在“不管的应用”里`, `${front.name} is in “Apps to leave alone”`));
+    await run(front);
+  } catch (error) {
+    const reason = explain(error);
+    if (reason) toast(reason, true);
+  }
+}
+
+async function put(front: FrontWindow, next: Plan): Promise<void> {
+  const moved = await windows.move(front.id, next.to);
+  keep(front.id, remember(memories.get(front.id), moved, next));
+  report(front, moved);
+}
+
+const move = (command: string) => withFront(async (front) => {
+  const next = plan(command, front, memories.get(front.id), size("gap"), size("margin"));
+  if (!next) return toast(command === "restore" ? say("没有可还原的位置", "Nothing to restore") : say("只有一块屏幕", "There is only one display"));
+  await put(front, next);
+  if (command === "restore") memories.delete(front.id);
+});
+
+const useSaved = (id: string) => withFront(async (front) => {
+  await loadSaved();
+  const saved = savedById(id);
+  if (saved) await put(front, placeSaved(saved, front, size("gap"), size("margin")));
+});
+
+const pickArea = () => withFront(async (front) => {
+  const frame = await windows.grid(front.screens[front.screen]!.area, 6, 4);
+  if (frame) await put(front, { to: { frame, gap: size("gap"), margin: size("margin") }, command: "grid", step: 0, frame });
+});
+
+/** 本屏的窗口，不算不管的应用。 */
+const here = async (front: FrontWindow): Promise<OpenWindow[]> =>
+  (await windows.list()).filter((w) => w.screen === front.screen && !ignored().includes(w.app));
+
+const arrange = (sideBySide: boolean) => withFront(async (front) => {
+  const all = await here(front);
+  const [, , width, height] = front.screens[front.screen]!.area;
+  const places = tiles(all.length, sideBySide, width >= height);
+  const failed: string[] = [];
+  for (const [i, window] of all.entries()) {
+    const frame = places[i]!;
+    const to = { frame, gap: size("gap"), margin: size("margin"), screen: front.screen };
+    try {
+      const moved = await windows.move(window.id, to);
+      keep(window.id, remember(memories.get(window.id), moved, { to, command: "tile", step: 0, frame }));
+      if (shortfall(moved)) failed.push(window.name);
+    } catch (error) {
+      if (error instanceof AtlasError && error.code !== "failed") throw error;
+      failed.push(window.name);
+    }
+  }
+  if (failed.length) toast(say(`这些没放准：${[...new Set(failed)].join("、")}`, `Not placed exactly: ${[...new Set(failed)].join(", ")}`));
+});
+
+const minimizeAll = () => withFront(async (front) => {
+  for (const window of await here(front)) await windows.minimize(window.id);
+});
+
+async function unstash(): Promise<void> {
+  if (!(await windows.unstash())) toast(say("没有收起的窗口", "No tucked-away windows"));
+}
+
+async function importRectangle(): Promise<void> {
+  const file = await files.open(["json"]);
+  if (!file) return;
+  const found = fromRectangle(file.text);
+  if (!found || !Object.keys(found.keys).length) return toast(say(`${file.name} 不是 Rectangle 导出的设置`, `${file.name} isn’t a Rectangle settings file`), true);
+  if (!(await own.setHotkeys(found.keys))) return;
+  const count = Object.keys(found.keys).length;
+  const rest = found.skipped ? say(`，${found.skipped} 个 Atlas 没有`, `, ${found.skipped} not available in Atlas`) : "";
+  const gap = found.gap ? say(`。Rectangle 的间距是 ${found.gap}，可以在设置里填上`, `. Rectangle’s gap was ${found.gap}; you can set it in settings`) : "";
+  toast(say(`已换成 ${count} 个快捷键${rest}${gap}`, `Imported ${count} shortcuts${rest}${gap}`));
+}
+
+/** 用鼠标贴到半屏以后，问另一半放什么。已经有窗口在那了就不问。 */
+async function fillOther({ id, target }: Snapped): Promise<void> {
+  if (!target) return;
+  const { screens } = await windows.front();
+  const [x, y] = [target[0] + target[2] / 2, target[1] + target[3] / 2];
+  const area = screens.map((s) => s.area).find((a) => x >= a[0] && x < a[0] + a[2] && y >= a[1] && y < a[1] + a[3]);
+  const other = area && otherHalf(target, area, size("gap"), size("margin"));
+  if (!other) return;
+  const slack = size("gap") + size("margin") + 4;
+  const filled = (await windows.list()).some((w) => w.id !== id && w.bounds.every((n, i) => Math.abs(n - other.area[i]!) <= 2 * slack));
+  if (filled) return;
+  const chosen = await windows.assist(id, other.area);
+  if (chosen === null) return;
+  const to = { frame: other.frame, gap: size("gap"), margin: size("margin"), screen: screens.findIndex((s) => s.area === area) };
+  const moved = await windows.move(chosen, to);
+  keep(chosen, remember(memories.get(chosen), moved, { to, command: "edge", step: 0, frame: other.frame }));
+}
+
+const size = (id: "gap" | "margin") => Math.min(200, Math.max(0, Number(setting(id)) || 0));
+const ignored = () => setting<string[] | undefined>("ignore") ?? [];
+
+/** macOS 自己的贴靠开着时，只问一次用谁的。 */
+async function askWhoseEdges(): Promise<void> {
+  if (await Storage.getItem("asked")) return;
+  const { systemSnap } = await windows.status();
+  if (!systemSnap || !setting("edge")) return;
+  const choice = await ask(say("把窗口拖到屏幕边缘时，用谁来摆？", "When you drag a window to a screen edge, who should place it?"), [
+    say("用 Atlas 的", "Atlas"), say("用 macOS 自己的", "macOS"),
+  ]);
+  if (choice === null) return;
+  await Storage.setItem("asked", "yes");
+  if (choice === 0) {
+    await windows.openTiling();
+    toast(say("在“窗口”里关掉两个“拖移窗口…来平铺/填充”的开关", "Under “Windows”, turn off the two “Drag windows to…” switches"));
+  }
+}
+
+const placing = [
+  ...Object.keys(FRAMES), "height", "width", "move-left", "move-right", "move-up", "move-down", "center", "restore", "next-screen", "previous-screen",
+];
+tool({
+  ...Object.fromEntries(placing.map((id) => [id, { run: () => move(id) }])),
+  grid: { run: pickArea },
+  tile: { run: () => arrange(false) },
+  columns: { run: () => arrange(true) },
+  "full-screen": { run: () => withFront((front) => windows.fullScreen(front.id)) },
+  "minimize-all": { run: minimizeAll },
+  stash: { run: () => withFront((front) => windows.stash(front.id)) },
+  unstash: { run: unstash },
+  custom: { view: () => <Custom place={(saved) => withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))))} /> },
+  "import-rectangle": { run: importRectangle },
+}, () => {
+  effect(() => {
+    windows.snap({
+      zones: setting("edge") ? ZONES : [], throw: setting("throw") ? THROWS : {}, swipe: !!setting("swipe"), drag: setting<string | undefined>("drag") ?? "",
+      link: !!setting("link"), gap: size("gap"), margin: size("margin"), ignore: ignored(),
+    }).catch((error: unknown) => console.warn(String(error)));
+  });
+  windows.onSnapped((result) => {
+    const { id, before, bounds, target, error, by } = result;
+    if (error || !before || !bounds || !target) return toast(explain(new AtlasError("failed", error ?? "")) ?? "", true);
+    const seen = memories.get(id);
+    if (by === "link") return void (seen && keep(id, { ...seen, last: bounds }));
+    keep(id, remember(seen, { before, bounds, target }, { to: { bounds }, command: "edge", step: 0 }));
+    if (setting("assist")) fillOther(result).catch((error: unknown) => console.warn(String(error)));
+  });
+  void askWhoseEdges().catch((error: unknown) => console.warn(String(error)));
+}, useSaved);

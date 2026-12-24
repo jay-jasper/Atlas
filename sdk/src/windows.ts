@@ -1,0 +1,97 @@
+// 移动别的应用的窗口。都要 `windows.control` 权限。
+import { host } from "nsh";
+import { call } from "./host";
+
+/** 左、上、宽、高。 */
+export type Rect = [number, number, number, number];
+
+export interface FrontWindow {
+  id: number;
+  /** 应用的编号，例如 `com.apple.Notes`。 */
+  app: string;
+  /** 应用的名字。 */
+  name: string;
+  /** 单位是点，主屏左上角为原点。 */
+  bounds: Rect;
+  /** 在第几块屏。 */
+  screen: number;
+  /** `area` 是去掉菜单栏和程序坞的部分。 */
+  screens: { frame: Rect; area: Rect }[];
+}
+
+export interface Moved {
+  before: Rect;
+  /** 移动后读回来的真实位置。 */
+  bounds: Rect;
+  /** 想要的位置。 */
+  target: Rect;
+}
+
+/** 屏幕的比例，或者确切的位置。 */
+export type Place = { frame: Rect; gap?: number; margin?: number; screen?: number } | { bounds: Rect };
+
+export type Edge = "left" | "right" | "top" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "bottom1" | "bottom2" | "bottom3";
+
+export interface Snapping {
+  /** 空的就是关掉。 */
+  zones: { at: Edge; frame: Rect }[];
+  gap: number;
+  margin: number;
+  /** 不管的应用。 */
+  ignore: string[];
+  /** 甩窗口：按住 `⌃⌥` 朝一个方向移动指针。写每个方向放到哪；空的就是关掉。 */
+  throw?: Partial<Record<Direction, Rect>>;
+  /** 标题栏上两指轻扫：左右半屏、上铺满、下最小化。 */
+  swipe?: boolean;
+  /** 按住这些键在窗口任意处拖动，例如 `cmd+ctrl`；右键拖动改大小。空的就是关掉。 */
+  drag?: string;
+  /** 并排放好的两个窗口，拖中间的边时一起变。 */
+  link?: boolean;
+}
+
+/** 用手势放好的一个窗口。没放成就只有 `error`。 */
+export interface Snapped extends Partial<Moved> {
+  id: number;
+  /** 拖到边缘、甩、轻扫，还是跟着旁边的窗口一起变。 */
+  by?: "edge" | "throw" | "swipe" | "link";
+  error?: string;
+}
+
+export type Direction = "left" | "right" | "top" | "bottom" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+
+/** 屏幕上的一个窗口，最前面的在最前。 */
+export interface OpenWindow {
+  id: number;
+  app: string;
+  name: string;
+  title: string;
+  bounds: Rect;
+  screen: number;
+}
+
+export const windows = {
+  /** 用户正在用的窗口。 */
+  front: () => call<FrontWindow>("windows.front"),
+  move: (id: number, to: Place) => call<Moved>("windows.move", { id, ...to }),
+  /** 所有屏幕上能看到的普通窗口。 */
+  list: () => call<OpenWindow[]>("windows.list"),
+  /** 进入或退出全屏。 */
+  fullScreen: (id: number) => call("windows.fullScreen", { id }),
+  minimize: (id: number) => call("windows.minimize", { id }),
+  /** 收到屏幕边外，只露一条；已经收起的就放回来。不写 `left` 就收到近的那边。 */
+  stash: (id: number, left?: boolean) => call<{ stashed: boolean }>("windows.stash", { id, left }),
+  /** 全部放回来，返回放回了几个。 */
+  unstash: () => call<number>("windows.unstash", {}),
+  /** 在 `area` 里画出格子让用户拖一块，返回占 `area` 的比例；没选是 `null`。 */
+  grid: (area: Rect, columns: number, rows: number) => call<Rect | null>("windows.grid", { area, columns, rows }),
+  /** 在 `area` 里列出同一块屏上的其他窗口（不算 `id`），返回用户选的；没选是 `null`。 */
+  assist: (id: number, area: Rect) => call<number | null>("windows.assist", { id, area }),
+  /** 拖到屏幕边缘时贴靠。Atlas 画预览、移动，结果交给 `onSnapped`。 */
+  snap: (rules: Snapping) => call("windows.snap", rules),
+  onSnapped: (done: (result: Snapped) => void) =>
+    host.on("windows.snapped", (event) => done(event as unknown as Snapped)),
+  /** `systemSnap` 是 macOS 自己的贴靠开着没有；开着时 Atlas 的不动。 */
+  status: () => call<{ allowed: "all" | "some" | "none"; systemSnap: boolean }>("windows.status"),
+  /** 打开系统设置里管贴靠的那一页。 */
+  openTiling: () => call("windows.openTiling"),
+};

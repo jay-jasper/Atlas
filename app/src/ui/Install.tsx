@@ -1,0 +1,126 @@
+// 安装页。所有来源都先到这里：先看清楚它是什么、要什么，再装；后台工具装好接着问权限。
+import { Tools } from "atlas-native";
+import { Scroll, signal, Text, View } from "nsh";
+import { Window, type WindowRef } from "nsh/desktop";
+import { t } from "nsh/i18n";
+import { invite, start } from "../runner";
+import { chinese } from "../settings";
+import { windowColors } from "../state";
+import { fromNative, refreshTools, type Tool, toolOf } from "../tools";
+import { Button, Line } from "./parts";
+import { AskCard, permissionName } from "./Permissions";
+
+let installWindow: WindowRef | undefined;
+
+export async function openInstall(folders: string[]): Promise<void> {
+  const found = await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, chinese()))));
+  installWindow?.close();
+  installWindow = Window.open(() => <Install tools={found} done={() => installWindow?.close()} />, {
+    id: "install", title: t("install.title"), defaultSize: { width: 560, height: 560 }, minSize: { width: 460, height: 360 },
+    defaultPosition: "center",
+  });
+  installWindow.focus();
+}
+
+/** 既看得到隐私内容，又能联网。 */
+const canLeak = (tool: Tool) =>
+  !!tool.permissions?.some((p) => p.name.startsWith("network:")) && !!tool.permissions.some((p) => p.sensitive);
+
+export function Install(props: { tools: Tool[]; done: () => void }) {
+  const installed = signal<string[]>([]);
+  const failed = signal("");
+  const good = () => props.tools.filter((tool) => !tool.problem);
+  const questions = () =>
+    installed().flatMap((id) => {
+      const tool = toolOf(id);
+      const open = tool?.background ? (tool.permissions ?? []).filter((p) => p.sensitive && !p.decision) : [];
+      return open.map((p) => ({ tool: id, permission: p.name }));
+    });
+  const install = () => {
+    try {
+      const ids = good().map((tool) => Tools.install(tool.folder!));
+      refreshTools();
+      for (const id of ids) {
+        if (!toolOf(id)?.background) continue;
+        invite(id, 10);
+        start(id);
+      }
+      installed.set(ids);
+      if (!questions().length) props.done();
+    } catch (error) {
+      failed.set((error as Error).message);
+    }
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: windowColors().panel }}>
+      <If
+        when={installed().length === 0}
+        else={
+          <Scroll style={{ flex: 1 }}>
+            <Each of={questions()} key={(q) => `${q.tool} ${q.permission}`}>{(ask) => <AskCard ask={ask()} colors={windowColors()} />}</Each>
+            <If when={questions().length === 0}>
+              <View style={{ padding: 20, gap: 12, alignItems: "flex-start" }}>
+                <Text style={{ fontSize: 17, fontWeight: 600, color: windowColors().text }}>{t("install.done")}</Text>
+                <Button colors={windowColors()} title={t("install.close")} onPress={props.done} />
+              </View>
+            </If>
+          </Scroll>
+        }
+      >
+        <Scroll style={{ flex: 1 }}>
+          <Each of={props.tools} key={(tool) => tool.folder ?? tool.id}>{(tool) => <About tool={tool()} />}</Each>
+        </Scroll>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: windowColors().shore }}>
+          <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 13, color: windowColors().text }}>
+            {failed() ? t("install.failed", { reason: failed() }) : ""}
+          </Text>
+          <Button colors={windowColors()} title={t("card.cancel")} onPress={props.done} />
+          <If when={good().length}>
+            <Button
+              colors={windowColors()}
+              title={good().length === 1 ? t("install.one", { name: good()[0]!.name }) : t("install.many", { count: good().length })}
+              onPress={install}
+            />
+          </If>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+function About(props: { tool: Tool }) {
+  const facts = () => [
+    t(props.tool.source === "official" ? "card.official" : "card.unlisted"),
+    t("card.version", { version: props.tool.version ?? "" }),
+    t("install.island", { name: t(`category.${props.tool.category}`) }),
+  ];
+  return (
+    <View style={{ paddingHorizontal: 20, paddingVertical: 16, gap: 8 }}>
+      <Text role="header" style={{ fontSize: 17, fontWeight: 600, color: windowColors().text }}>{props.tool.name}</Text>
+      <If
+        when={!props.tool.problem}
+        else={
+          <Text style={{ fontSize: 15, color: windowColors().text }}>
+            {props.tool.problem ? t(props.tool.problem.key, { detail: props.tool.problem.detail }) : ""}
+          </Text>
+        }
+      >
+        <Text style={{ fontSize: 15, color: windowColors().text }}>{props.tool.summary ?? ""}</Text>
+        <Text style={{ fontSize: 13, color: windowColors().sub }}>{facts().join("，")}</Text>
+        <If when={props.tool.background}>
+          <Text style={{ fontSize: 13, color: windowColors().text }}>{t("install.background")}</Text>
+        </If>
+        <If when={canLeak(props.tool)}>
+          <Text style={{ fontSize: 13, fontWeight: 600, color: windowColors().text }}>{t("install.leak")}</Text>
+        </If>
+        <Each of={props.tool.permissions ?? []} key={(p) => p.name}>
+          {(permission) => (
+            <Line colors={windowColors()} title={permissionName(permission().name)} note={permission().why}>
+              <Text style={{ fontSize: 13, color: windowColors().sub }}>{t(permission().sensitive ? "install.asksLater" : "install.agrees")}</Text>
+            </Line>
+          )}
+        </Each>
+      </If>
+    </View>
+  );
+}

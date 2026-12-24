@@ -1,0 +1,710 @@
+_version: 2
+
+search.hint:
+  zh: 搜应用、文件、工具，或者直接算
+  en: Search apps, files and tools, or just calculate
+search.count:
+  zh: "%{count} 个结果"
+  en: "%{count} results"
+search.none:
+  zh: 没找到“%{text}”
+  en: Nothing found for “%{text}”
+search.keys:
+  zh: ↑ ↓ 选择，回车执行
+  en: ↑ ↓ to choose, Return to run
+search.results:
+  zh: 搜索结果
+  en: Results
+empty.title:
+  zh: 还没有工具
+  en: No tools yet
+empty.body:
+  zh: 应用、文件和计算现在就能搜
+  en: Apps, files and sums already work
+empty.keys:
+  zh: 直接打字就能搜
+  en: Just start typing
+kind.app:
+  zh: 应用
+  en: App
+kind.answer:
+  zh: 回车复制
+  en: Return to copy
+kind.tool:
+  zh: 工具
+  en: Tool
+toast.copied:
+  zh: 已复制 %{text}
+  en: Copied %{text}
+toast.gone:
+  zh: 打不开“%{name}”，它可能已经移走或删除
+  en: Can’t open “%{name}”. It may have been moved or deleted
+tray.open:
+  zh: 打开 Atlas
+  en: Open Atlas
+tray.quit:
+  zh: 退出 Atlas
+  en: Quit Atlas
+category.launcher:
+  zh: 启动台
+  en: Launcher
+category.capture:
+  zh: 截图
+  en: Screenshots
+category.recording:
+  zh: 录屏
+  en: Screen recording
+category.clipboard-text:
+  zh: 剪贴板与文本
+  en: Clipboard and text
+category.monitor:
+  zh: 系统监控
+  en: System monitor
+category.desktop:
+  zh: 窗口与桌面
+  en: Windows and desktop
+category.input:
+  zh: 键盘与鼠标
+  en: Keyboard and mouse
+category.files:
+  zh: 文件
+  en: Files
+category.system:
+  zh: 系统控制
+  en: System controls
+category.audio:
+  zh: 音频
+  en: Audio
+category.speech:
+  zh: 语音与翻译
+  en: Speech and translation
+category.ai:
+  zh: AI
+  en: AI
+category.productivity:
+  zh: 效率与网络
+  en: Productivity and network
+category.color:
+  zh: 取色
+  en: Color
+category.developer:
+  zh: 开发者
+  en: Developer
+category.automation:
+  zh: 自动化
+  en: Automation
+map.more:
+  zh: 还有 %{count} 个
+  en: "%{count} more"
+map.label:
+  zh: 工具地图
+  en: Tool map
+map.keys:
+  zh: 点一个工具，或直接打字
+  en: Pick a tool, or just start typing
+nav.back:
+  zh: 返回
+  en: Back
+tool.off:
+  zh: 已停用
+  en: Turned off
+menu.label:
+  zh: 还能做什么
+  en: Actions
+menu.hint:
+  zh: 筛选
+  en: Filter
+action.run:
+  zh: 执行
+  en: Run
+action.open:
+  zh: 打开
+  en: Open
+action.reveal:
+  zh: 在访达中显示
+  en: Show in Finder
+action.copyPath:
+  zh: 复制路径
+  en: Copy path
+action.copyFile:
+  zh: 复制文件
+  en: Copy file
+action.copy:
+  zh: 复制
+  en: Copy
+action.addToMap:
+  zh: 放上地图
+  en: Add to map
+action.removeFromMap:
+  zh: 从地图拿下来
+  en: Remove from map
+action.moveIsland:
+  zh: 移动这座岛
+  en: Move this island
+map.moving:
+  zh: 方向键移动这座岛，回车放下
+  en: Arrow keys move this island, Return to drop it
+search.more:
+  zh: ⌘K 更多
+  en: ⌘K for more
+toast.copiedPath:
+  zh: 已复制路径
+  en: Path copied
+toast.copiedFile:
+  zh: 已复制文件
+  en: File copied
+settings.title:
+  zh: Atlas 设置
+  en: Atlas Settings
+settings.general:
+  zh: 通用
+  en: General
+settings.shortcuts:
+  zh: 快捷键
+  en: Shortcuts
+settings.themes:
+  zh: 主题
+  en: Themes
+settings.login:
+  zh: 登录时启动
+  en: Open at login
+settings.loginRefused:
+  zh: 系统没有答应，请到系统设置的“登录项”里看看
+  en: macOS refused. Check Login Items in System Settings
+settings.language:
+  zh: 语言
+  en: Language
+language.system:
+  zh: 跟随系统
+  en: Same as system
+language.zh:
+  zh: 简体中文
+  en: 简体中文
+language.en:
+  zh: English
+  en: English
+shortcut.open:
+  zh: 打开 Atlas
+  en: Open Atlas
+shortcut.record:
+  zh: 按下新的键
+  en: Press new keys
+shortcut.taken:
+  zh: 被其他应用占用，请换一个
+  en: Used by another app. Choose another
+shortcut.refused:
+  zh: “%{keys}”用不了，还是原来的键
+  en: “%{keys}” isn’t available, so nothing changed
+hotkey.taken:
+  zh: "%{keys} 被其他应用占用，请到设置里换一个"
+  en: "%{keys} is used by another app. Choose another in Settings"
+theme.current:
+  zh: "%{name}，正在用"
+  en: "%{name}, in use"
+tray.settings:
+  zh: 设置
+  en: Settings
+theme.atlas:
+  zh: 图集
+  en: Atlas
+theme.plain:
+  zh: 素雅
+  en: Plain
+theme.aurora:
+  zh: 极光
+  en: Aurora
+theme.elements3d:
+  zh: 3D 元素
+  en: 3D elements
+theme.biophilic:
+  zh: 亲自然
+  en: Biophilic
+theme.clay:
+  zh: 黏土
+  en: Clay
+theme.fabric:
+  zh: 织物
+  en: Fabric
+theme.gradient:
+  zh: 渐变
+  en: Gradient
+theme.inkWash:
+  zh: 水墨
+  en: Ink wash
+theme.kawaii:
+  zh: 可爱极简
+  en: Kawaii
+theme.nature:
+  zh: 自然质感
+  en: Nature
+theme.papercraft:
+  zh: 纸雕
+  en: Papercraft
+theme.scandi:
+  zh: 北欧极简
+  en: Scandinavian
+theme.softUI:
+  zh: 柔和浮雕
+  en: Soft relief
+theme.neonGlow:
+  zh: 霓虹光晕
+  en: Neon glow
+theme.holographic:
+  zh: 全息彩膜
+  en: Holographic
+theme.foil:
+  zh: 金属彩箔
+  en: Metal foil
+ask.title:
+  zh: '%{tool}想用：%{permission}'
+  en: '%{tool} wants to use: %{permission}'
+ask.allow:
+  zh: 允许
+  en: Allow
+ask.deny:
+  zh: 不允许
+  en: Don’t allow
+ask.hotkeys:
+  zh: '把 %{count} 个快捷键换成导入的吗？'
+  en: 'Replace %{count} shortcuts with the imported ones?'
+grid.label:
+  zh: 拖出一块放窗口，或用方向键移动、按住 Shift 加方向键扩大，回车确定
+  en: Drag out an area for the window, or move with the arrow keys, hold Shift to extend, and press Return
+grid.area:
+  zh: '第 %{column} 列第 %{row} 行起，宽 %{width} 格，高 %{height} 格'
+  en: 'From column %{column}, row %{row}, %{width} wide and %{height} high'
+assist.label:
+  zh: 选一个窗口放到这边
+  en: Choose a window for this side
+queue.empty:
+  zh: 正在排队，去复制要粘的内容
+  en: Queue is on. Copy what you want to paste
+queue.left:
+  zh: '还有 %{count} 条，按 ⌘V 粘贴：%{next}'
+  en: '%{count} left. ⌘V pastes: %{next}'
+queue.secure:
+  zh: '还有 %{count} 条，这里收不到 ⌘V，请用“粘贴下一条”命令：%{next}'
+  en: '%{count} left. ⌘V isn’t available here, use the “Paste next” command: %{next}'
+queue.picture:
+  zh: 图片
+  en: Image
+queue.stop:
+  zh: 结束
+  en: Stop
+ask.window:
+  zh: 工具要用一项权限
+  en: A tool needs permission
+permission.notifications:
+  zh: 发系统通知
+  en: Send notifications
+permission.clipboard.write:
+  zh: 写剪贴板
+  en: Write to the clipboard
+permission.clipboard.read:
+  zh: 读剪贴板
+  en: Read the clipboard
+permission.text.insert:
+  zh: 在别的应用里输入文字
+  en: Type into other apps
+permission.text.triggers:
+  zh: 认出你打的缩写
+  en: Notice abbreviations you type
+permission.windows.control:
+  zh: 移动别的应用的窗口
+  en: Move other apps’ windows
+permission.network:
+  zh: '连接 %{host}'
+  en: 'Connect to %{host}'
+permission.is.allowed:
+  zh: 已允许
+  en: Allowed
+permission.is.denied:
+  zh: 没允许
+  en: Not allowed
+permission.is.unasked:
+  zh: 还没问过
+  en: Not asked yet
+permission.revoke:
+  zh: 收回
+  en: Revoke
+permission.byTool:
+  zh: 按工具看
+  en: Group by tool
+permission.byPermission:
+  zh: 按权限看
+  en: Group by permission
+permission.none:
+  zh: 还没有工具要权限
+  en: No tool uses permissions yet
+tool.silent:
+  zh: '%{tool}没有回应，已经停下来了'
+  en: '%{tool} stopped responding, so Atlas stopped it'
+tool.failed:
+  zh: '%{tool}没能启动：%{reason}'
+  en: '%{tool} couldn’t start: %{reason}'
+tool.restart:
+  zh: 重新启动
+  en: Restart
+tool.refused:
+  zh: '%{tool}没有获准：%{permission}'
+  en: '%{tool} isn’t allowed to: %{permission}'
+action.card:
+  zh: 工具详情
+  en: Tool details
+card.title:
+  zh: 工具详情
+  en: Tool details
+card.enabled:
+  zh: 启用
+  en: Enabled
+card.reload:
+  zh: 重新读取
+  en: Reload
+card.commands:
+  zh: 命令
+  en: Commands
+card.hotkey:
+  zh: '%{name}的快捷键'
+  en: 'Shortcut for %{name}'
+card.settings:
+  zh: 设置
+  en: Settings
+card.permissions:
+  zh: 权限
+  en: Permissions
+card.official:
+  zh: 官方工具
+  en: Official tool
+card.unlisted:
+  zh: 未收录，来自本地文件夹
+  en: Unlisted, from a local folder
+card.version:
+  zh: '版本 %{version}'
+  en: 'version %{version}'
+card.background:
+  zh: 一直在后台运行
+  en: always runs in the background
+card.remove:
+  zh: 卸载
+  en: Uninstall
+card.removeKeep:
+  zh: 卸载，留着数据
+  en: Uninstall, keep data
+card.removeAll:
+  zh: 卸载并删除数据
+  en: Uninstall and delete data
+card.cancel:
+  zh: 取消
+  en: Cancel
+hotkey.clash:
+  zh: '这个键已经给了“%{name}”'
+  en: 'This shortcut belongs to “%{name}”'
+hotkey.used:
+  zh: '%{keys} 被其他应用占用'
+  en: '%{keys} is used by another app'
+install.title:
+  zh: 安装工具
+  en: Install tools
+install.done:
+  zh: 装好了
+  en: Installed
+install.close:
+  zh: 完成
+  en: Done
+install.one:
+  zh: '安装%{name}'
+  en: 'Install %{name}'
+install.many:
+  zh: '装上这 %{count} 个'
+  en: 'Install these %{count}'
+install.failed:
+  zh: '没装上：%{reason}'
+  en: 'Couldn’t install: %{reason}'
+install.island:
+  zh: '装好后在“%{name}”里'
+  en: 'goes to “%{name}”'
+install.background:
+  zh: 会一直在后台运行。
+  en: Always runs in the background.
+install.leak:
+  zh: 它既能看到隐私内容，也能联网发出去。
+  en: It can see private content and also send it over the network.
+install.agrees:
+  zh: 安装就是同意
+  en: Agreed by installing
+install.asksLater:
+  zh: 会另外问你
+  en: Asks you separately
+settings.permissions:
+  zh: 权限
+  en: Permissions
+settings.developer:
+  zh: 开发者
+  en: Developer
+developer.mode:
+  zh: 开发者模式
+  en: Developer mode
+developer.risk:
+  zh: 可以安装没人检查过的工具。只装你信得过的
+  en: Lets you install tools nobody has checked. Only install ones you trust
+developer.folder:
+  zh: 本地工具
+  en: Local tools
+developer.folderNote:
+  zh: 文件夹里要有 atlas.json 和 bundle.js，文件变了会自动重新加载
+  en: The folder needs atlas.json and bundle.js. Changes reload automatically
+developer.choose:
+  zh: 选文件夹
+  en: Choose folder
+manifest.unreadable:
+  zh: 'atlas.json 读不懂：%{detail}'
+  en: 'Can’t read atlas.json: %{detail}'
+manifest.missing:
+  zh: '文件夹里没有 %{detail}'
+  en: 'The folder has no %{detail}'
+manifest.id:
+  zh: '编号要写成“主人.名字”，只用小写字母、数字和短横线：%{detail}'
+  en: 'The id must be “owner.name” in lowercase letters, digits and hyphens: %{detail}'
+manifest.name:
+  zh: '没有写名字：%{detail}'
+  en: 'No name: %{detail}'
+manifest.version:
+  zh: '版本号要像 1.2.0：%{detail}'
+  en: 'The version must look like 1.2.0: %{detail}'
+manifest.newer:
+  zh: '它要更新的 Atlas（接口 %{detail}）'
+  en: 'It needs a newer Atlas (API %{detail})'
+manifest.api:
+  zh: '接口版本不对：%{detail}'
+  en: 'Unsupported API version: %{detail}'
+manifest.category:
+  zh: '没有这个类别：%{detail}'
+  en: 'Unknown category: %{detail}'
+manifest.platform:
+  zh: '不能在这个系统上用，只支持 %{detail}'
+  en: 'Not for this system, only %{detail}'
+manifest.command:
+  zh: '这条命令写得不对：%{detail}'
+  en: 'This command is wrong: %{detail}'
+manifest.path:
+  zh: '文件要放在工具自己的文件夹里：%{detail}'
+  en: 'The file must be inside the tool’s folder: %{detail}'
+manifest.map:
+  zh: '最多放 %{detail} 条命令到地图上'
+  en: 'At most %{detail} commands can go on the map'
+manifest.setting:
+  zh: '这项设置写得不对：%{detail}'
+  en: 'This setting is wrong: %{detail}'
+manifest.permission:
+  zh: '没有这项权限，可能要更新 Atlas：%{detail}'
+  en: 'Unknown permission, Atlas may need an update: %{detail}'
+manifest.why:
+  zh: '没写这项权限拿来做什么：%{detail}'
+  en: 'No reason given for this permission: %{detail}'
+safe.title:
+  zh: 上两次刚启动就意外退出，这次没有自动运行工具
+  en: Atlas quit unexpectedly right after the last two launches, so no tools were started this time
+safe.start:
+  zh: '运行%{name}'
+  en: 'Run %{name}'
+guide.title:
+  zh: '允许 Atlas 控制其他应用'
+  en: 'Let Atlas control other apps'
+guide.why:
+  zh: '%{tools}要靠它才能移动窗口、输入文字。'
+  en: '%{tools} need this to move windows and type text.'
+guide.and:
+  zh: '、'
+  en: ', '
+guide.step1:
+  zh: '点下面的“打开系统设置”。会打开“系统与 App 保护覆盖”，较早的系统里叫“辅助功能”。'
+  en: 'Click “Open System Settings” below. It opens “System & App Protection Overrides”, called “Accessibility” on earlier systems.'
+guide.step2:
+  zh: '点列表下面的加号，在“最近请求”里选 Atlas。较早的系统里，直接打开 Atlas 右边的开关。'
+  en: 'Click the plus button under the list and pick Atlas under “Recent Requests”. On earlier systems, just turn on the switch next to Atlas.'
+guide.step3:
+  zh: '选“覆盖系统保护”，按提示确认，再验证指纹或密码。只选几个应用的话，其他应用用不了。'
+  en: 'Choose “Override System Protections”, confirm, then use Touch ID or your password. If you pick only some apps, it won’t work in the others.'
+guide.warning:
+  zh: '系统会显示几条红色警告，这是正常的。以后随时可以在同一处收回。'
+  en: 'The system shows a few red warnings. That is expected, and you can take the permission back there at any time.'
+guide.is.none:
+  zh: '还没允许'
+  en: 'Not allowed yet'
+guide.is.some:
+  zh: '只允许了一部分应用。要改成全部，先从列表里删掉 Atlas，再重新加。'
+  en: 'Allowed for some apps only. To allow all, remove Atlas from the list and add it again.'
+guide.is.all:
+  zh: '已允许，可以用了'
+  en: 'Allowed. You’re all set.'
+guide.open:
+  zh: '打开系统设置'
+  en: 'Open System Settings'
+guide.later:
+  zh: '先不给'
+  en: 'Not now'
+preview.label:
+  zh: 预览
+  en: Preview
+apps.add:
+  zh: '打字找应用'
+  en: 'Type to find an app'
+apps.find:
+  zh: '给“%{name}”找应用'
+  en: 'Find an app for “%{name}”'
+apps.remove:
+  zh: '拿掉%{name}'
+  en: 'Remove %{name}'
+tray.paused:
+  zh: 'Atlas，%{tools}暂停了'
+  en: 'Atlas, %{tools} paused'
+settings.english:
+  zh: '打开面板时切到英文键盘'
+  en: 'Switch to an English keyboard when Atlas opens'
+settings.englishNote:
+  zh: '拼音输入法下少按一次回车，但不方便搜中文'
+  en: 'One less Return with a pinyin keyboard, but harder to search in Chinese'
+settings.version:
+  zh: 'Atlas 版本'
+  en: 'Atlas version'
+shortcut.voiceOver:
+  zh: '旁白正开着，它也用 ⌃⌥。下面带 ⌃⌥ 的快捷键可能和它冲突，可以换掉。'
+  en: 'VoiceOver is on and also uses ⌃⌥. Shortcuts below with ⌃⌥ may conflict with it. You can change them.'
+card.sync:
+  zh: '同步'
+  en: 'Sync'
+card.syncFirst:
+  zh: '先到设置的“通用”里选同步文件夹'
+  en: 'Choose a sync folder in Settings, under General, first'
+sync.title:
+  zh: '同步文件夹'
+  en: 'Sync folder'
+sync.about:
+  zh: '选一个能同步的文件夹，例如在 iCloud 云盘或坚果云里，几台电脑就能共用剪贴板和片段。内容加密后才放进去，网盘看不到'
+  en: 'Pick a folder that syncs, such as one in iCloud Drive or Dropbox, to share clipboard history and snippets between computers. Everything is encrypted first, so the cloud service can’t read it'
+sync.choose:
+  zh: '选文件夹'
+  en: 'Choose folder'
+sync.change:
+  zh: '换文件夹'
+  en: 'Change folder'
+sync.stop:
+  zh: '停止同步'
+  en: 'Stop syncing'
+sync.again:
+  zh: '输入密码'
+  en: 'Enter password'
+sync.enter:
+  zh: '输入这个文件夹的同步密码'
+  en: 'Enter this folder’s sync password'
+sync.set:
+  zh: '设一个同步密码'
+  en: 'Set a sync password'
+sync.passwordLabel:
+  zh: '同步密码'
+  en: 'Sync password'
+sync.forgotten:
+  zh: '别的电脑也要输入它。忘了找不回来，但本机的内容还在，重设一个就行'
+  en: 'You’ll enter it on your other computers too. It can’t be recovered, but what’s on this computer stays, so you can set a new one'
+sync.start:
+  zh: '开始同步'
+  en: 'Start syncing'
+sync.renew:
+  zh: '换成这个密码'
+  en: 'Use this as the new password'
+sync.renewNote:
+  zh: '忘了密码，可以换成这个新的。别的电脑也要重新输入一次'
+  en: 'Forgot it? You can make this the new password. Your other computers will need it too'
+sync.last:
+  zh: '上次同步：%{ago}'
+  en: 'Last synced: %{ago}'
+sync.waiting:
+  zh: '还没同步过。到工具卡里打开要同步的工具'
+  en: 'Not synced yet. Turn on sync in a tool’s card'
+sync.now:
+  zh: '刚刚'
+  en: 'just now'
+sync.minutes:
+  zh: '%{count} 分钟前'
+  en: '%{count} min ago'
+sync.hours:
+  zh: '%{count} 小时前'
+  en: '%{count} h ago'
+sync.password:
+  zh: '密码不对'
+  en: 'Wrong password'
+sync.folder:
+  zh: '找不到这个文件夹，可能移走了，或者网盘没有打开'
+  en: 'Can’t find this folder. It may have moved, or its cloud service isn’t running'
+sync.header:
+  zh: '这个文件夹里的同步文件坏了，可以换一个文件夹'
+  en: 'The sync files in this folder are damaged. Try another folder'
+sync.newer:
+  zh: '这个文件夹是新版 Atlas 用的，请先更新这台电脑上的 Atlas'
+  en: 'This folder is used by a newer Atlas. Update Atlas on this computer first'
+sync.failed:
+  zh: '没同步成：%{reason}'
+  en: 'Couldn’t sync: %{reason}'
+welcome.press:
+  zh: '按一下 %{keys}'
+  en: 'Press %{keys}'
+welcome.taken:
+  zh: '%{keys} 被其他应用占用了'
+  en: '%{keys} is used by another app'
+welcome.pressWhy:
+  zh: '以后在哪里都能用它打开 Atlas，搜应用、文件和工具。'
+  en: 'It opens Atlas from anywhere, to find apps, files and tools.'
+welcome.other:
+  zh: '按了没反应，就换一个'
+  en: 'If nothing happens, choose another'
+welcome.skip:
+  zh: '先跳过'
+  en: 'Skip'
+welcome.tools:
+  zh: '先装上这几个工具'
+  en: 'Start with these tools'
+welcome.none:
+  zh: '先不装'
+  en: 'Not now'
+welcome.install:
+  zh: '装上这 %{count} 个'
+  en: 'Install %{count}'
+welcome.permissions:
+  zh: '它们要用到这些'
+  en: 'What they need'
+welcome.permissionsNote:
+  zh: '没选的，用到时再问。以后可以在设置里改。'
+  en: 'Anything you leave open is asked when it’s needed. You can change these in Settings.'
+welcome.continue:
+  zh: '继续'
+  en: 'Continue'
+welcome.tips:
+  zh: '以后按 %{keys} 打开 Atlas'
+  en: 'Press %{keys} to open Atlas'
+welcome.ok:
+  zh: '知道了'
+  en: 'Got it'
+empty.install:
+  zh: '装上推荐的工具'
+  en: 'Install the recommended tools'
+action.hotkey:
+  zh: '设快捷键'
+  en: 'Set shortcut'
+settings.notInstalled:
+  zh: '随 Atlas 一起来的，还没装'
+  en: 'Comes with Atlas, not installed'
+settings.install:
+  zh: '安装'
+  en: 'Install'
+permission.unused:
+  zh: '现在没有工具用“%{permission}”，可以到系统设置里关掉'
+  en: 'No tool uses “%{permission}” now. You can turn it off in System Settings'
+tool.allow:
+  zh: '去允许'
+  en: 'Allow'
+sync.notReady:
+  zh: '网盘还没把同步文件下载下来，过一会儿再试'
+  en: 'Your cloud service hasn’t downloaded the sync files yet. Try again in a moment'
+manifest.reserved:
+  zh: '“%{detail}”以 atlas. 开头，这是留给官方工具的，请换一个编号'
+  en: '“%{detail}” starts with atlas., which is reserved for official tools. Use another id'

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "atlas-sdk",
+      "version": "1.0.0",
+      "path": "..",
+      "exports": {
+        "atlas-sdk": "src/index.tsx"
+      }
+    }
+  ]
+}

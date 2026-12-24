@@ -1,0 +1,10 @@
+{
+  "id": "example.escape",
+  "name": { "zh": "越权测试", "en": "Escape test" },
+  "summary": { "zh": "逐项尝试工具不该做到的事", "en": "Tries everything a tool must not do" },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "developer",
+  "background": true,
+  "commands": [{ "id": "try", "title": { "zh": "越权测试", "en": "Escape test" } }]
+}

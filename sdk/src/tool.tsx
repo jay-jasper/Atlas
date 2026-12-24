@@ -1,0 +1,151 @@
+// 工具的入口：Atlas 叫它执行哪条命令，它就执行或者显示哪个界面。
+import { effect, host, keymap, mount, type JSX, signal, untracked, View } from "nsh";
+import { Window } from "nsh/desktop";
+import { AtlasError, call, colors, loadSettings, post } from "./host";
+
+/** 一件能做的事。第一件是按回车做的。 */
+export interface Action {
+  title: string;
+  /** 例如 `shift+enter`。Atlas 自己用的键不能占。 */
+  shortcut?: string;
+  run: () => unknown;
+}
+
+/** 打开自己的一条命令。只在用户刚运行过命令、或刚打了缩写以后能用。 */
+export const openCommand = (command: string, input: Input = {}) => post("ui.open", { command, input });
+
+/** 从别的工具转交来的内容。 */
+export interface Input {
+  text?: string;
+  /** 自己用 `openCommand` 打开时带的。 */
+  id?: string;
+}
+
+/** 界面要 Atlas 画的部分。 */
+export interface Chrome {
+  /** 要不要 Atlas 的搜索框；没写就按清单。里层的表单写 `false`，焦点就到工具里。 */
+  search?: boolean;
+  /** 没有搜索框时的标题。 */
+  title?: string;
+  /** 搜索框里没字时写什么。 */
+  placeholder?: string;
+  /** 底部左边写什么。 */
+  status?: string;
+  actions?: Action[];
+  /** 选中的文字。写了它，`⌘K` 里就有别的工具能拿它做的事，例如"存成文字片段"。 */
+  text?: string;
+  /** 有没保存的内容：收起面板后一直留着。 */
+  unsaved?: boolean;
+}
+
+export interface Command {
+  /** 在面板里显示的界面。 */
+  view?: (input: Input) => JSX.Element;
+  /** 只执行。 */
+  run?: (input: Input) => unknown;
+}
+
+const query = signal("");
+/** 用户在 Atlas 输入框里打的字。 */
+export const searchText = () => query();
+/** 换掉输入框里的字。 */
+export const setSearchText = (text: string) => post("ui.set", { query: text });
+
+const shown = signal<Chrome>({});
+/** 告诉 Atlas 标题、底部和 `⌘K` 里写什么。 */
+export function setChrome(next: Chrome): void {
+  shown.set(next);
+  post("ui.set", {
+    search: next.search ?? null, title: next.title, placeholder: next.placeholder, status: next.status, unsaved: next.unsaved ?? false, text: next.text ?? "",
+    actions: (next.actions ?? []).map(({ title, shortcut }) => ({ title, shortcut })),
+  });
+}
+
+type KeyHandler = (key: string) => void;
+let onKey: KeyHandler = () => {};
+/** 列表用它收 Atlas 转来的方向键。同一时间只有一个。 */
+export const handleKeys = (handler: KeyHandler) => void (onKey = handler);
+
+let onBack: (() => boolean) | undefined;
+/** 里面还有一层时，返回键先问这里；处理了就返回 `true`。 */
+export const handleBack = (handler: (() => boolean) | undefined) => {
+  onBack = handler;
+  post("ui.set", { inner: handler !== undefined });
+};
+
+/** 做一件事；出错写进日志，也告诉用户。 */
+export async function perform(run: () => unknown): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    console.error(error);
+    // 缺权限时 Atlas 自己会说明
+    if (error instanceof AtlasError && error.code !== "failed") return;
+    post("ui.toast", { text: error instanceof Error ? error.message : String(error), failed: true });
+  }
+}
+
+/**
+ * 登记全部命令。每个工具只调用一次。
+ * `custom` 执行用户自己做的命令，见 `commands.save`。
+ * `start` 在读到设置以后执行一次，后台工具在这里开始工作；里面可以用 `effect` 跟着设置变。
+ */
+export function tool(commands: Record<string, Command>, start?: () => void, custom?: (id: string) => unknown): void {
+  const loaded = signal(false);
+  const settings = loadSettings().catch((error: unknown) => console.warn(String(error))).then(() => loaded.set(true));
+  const showing = signal<{ id: string; input: Input; n: number } | null>(null);
+  let n = 0;
+
+  host.on("run", async (event) => {
+    await settings;
+    const { command, input } = event as { command: string; input: Input | null };
+    const found = commands[command];
+    if (!found) return void perform(() => custom?.(command));
+    if (!found.view) return void perform(() => found.run?.(input ?? {}));
+    query.set("");
+    onKey = () => {};
+    onBack = undefined;
+    showing.set({ id: command, input: input ?? {}, n: ++n });
+  });
+  host.on("query", (event) => query.set((event as { text: string }).text));
+  host.on("key", (event) => onKey((event as { key: string }).key));
+  host.on("act", (event) => {
+    const action = shown().actions?.find((a) => a.title === (event as { title: string }).title);
+    if (action) void perform(action.run);
+  });
+  host.on("back", () => {
+    if (!onBack?.()) post("ui.close", { back: true });
+  });
+  host.on("ping", () => post("tool.alive"));
+
+  mount(() => {
+    effect(() => {
+      if (loaded()) untracked(() => start?.());
+    });
+    void call("tool.ready");
+    // 焦点在工具里时，这几个键仍归 Atlas
+    for (const key of ["escape", "mod+k", "mod+,"]) {
+      keymap.bind(key, () => post("ui.key", { key }), { when: "always", scope: "app" });
+    }
+    // 焦点在工具里时，动作的快捷键由这里收；`⌘回车` 做第一件
+    effect(() => {
+      const { actions = [], search } = shown();
+      for (const { shortcut, run } of actions) {
+        if (shortcut) keymap.bind(shortcut, () => void perform(run), { when: "always", scope: "app" });
+      }
+      const first = actions[0];
+      if (search === false && first) keymap.bind("mod+enter", () => void perform(first.run), { when: "always", scope: "app" });
+    });
+    return (
+      <View style={{ flex: 1 }}>
+        <Each of={showing() ? [showing()!] : []} key={(s) => s.n}>
+          {(s) => commands[s().id]!.view!(s().input)}
+        </Each>
+      </View>
+    );
+  });
+}
+
+/** 工具自己的普通窗口。 */
+export { Window };
+export { colors };

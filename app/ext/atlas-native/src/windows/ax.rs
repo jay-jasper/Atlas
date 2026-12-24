@@ -1,0 +1,398 @@
+//! 看和移动别的应用的窗口。都在工作线程上做，对方没反应时不会卡住界面。
+
+use std::{ffi::c_void, ptr::NonNull, thread::sleep, time::Duration};
+
+use objc2::{rc::Retained, runtime::AnyObject};
+use objc2_app_kit::{NSRunningApplication, NSScreen, NSWorkspace};
+use objc2_core_foundation::{CFArray, CFBoolean, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+use objc2_core_graphics::{CGWindowListCopyWindowInfo, CGWindowListOption};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSUserDefaults};
+
+use super::geometry::{Rect, Screen, screen_of, settle};
+
+type Element = CFRetained<CFType>;
+
+#[link(name = "ApplicationServices", kind = "framework")]
+unsafe extern "C" {
+    fn AXUIElementCreateApplication(pid: i32) -> Option<NonNull<CFType>>;
+    fn AXUIElementCopyAttributeValue(element: &CFType, name: &CFString, value: *mut *const CFType) -> i32;
+    fn AXUIElementCopyParameterizedAttributeValue(element: &CFType, name: &CFString, with: &CFType, value: *mut *const CFType) -> i32;
+    fn AXUIElementSetAttributeValue(element: &CFType, name: &CFString, value: &CFType) -> i32;
+    fn AXUIElementPerformAction(element: &CFType, action: &CFString) -> i32;
+    fn AXUIElementIsAttributeSettable(element: &CFType, name: &CFString, settable: *mut u8) -> i32;
+    fn AXUIElementSetMessagingTimeout(element: &CFType, seconds: f32) -> i32;
+    fn AXValueCreate(kind: u32, value: *const c_void) -> Option<NonNull<CFType>>;
+    fn AXValueGetValue(value: &CFType, kind: u32, out: *mut c_void) -> bool;
+    fn AXIsProcessTrusted() -> bool;
+    fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
+    /// 窗口元素对应的窗口编号。没有公开的对应函数，窗口管理工具都用它。
+    fn _AXUIElementGetWindow(element: &CFType, id: *mut u32) -> i32;
+}
+
+const POINT: u32 = 1;
+const SIZE: u32 = 2;
+const RANGE: u32 = 4;
+/// 系统只允许了部分应用，这个应用不在里面。
+const API_DISABLED: i32 = -25211;
+/// 对方没反应时最多等多久。
+const TIMEOUT: f32 = 1.0;
+
+/// 系统允许 Atlas 控制哪些应用。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Allowed {
+    All,
+    /// 只有一部分应用。
+    Some,
+    None,
+}
+
+impl Allowed {
+    pub fn name(self) -> &'static str {
+        match self {
+            Allowed::All => "all",
+            Allowed::Some => "some",
+            Allowed::None => "none",
+        }
+    }
+}
+
+pub fn allowed() -> Allowed {
+    // 这两个名字是 macOS 27.3 加的，老系统没有，会当作没写
+    let options = NSDictionary::from_slices(
+        &[&*NSString::from_str("AXTrustedCheckOptionTargetBundleIdentifier")],
+        &[&*NSString::from_str("AXTrustedCheckTargetAllApplications")],
+    );
+    if unsafe { AXIsProcessTrustedWithOptions(Retained::as_ptr(&options).cast()) } {
+        Allowed::All
+    } else if unsafe { AXIsProcessTrusted() } {
+        Allowed::Some
+    } else {
+        Allowed::None
+    }
+}
+
+/// 请求一次，这样系统设置的"最近请求"里才有 Atlas。
+pub fn request() {
+    let _ = front_window();
+    let options = NSDictionary::from_slices(
+        &[&*NSString::from_str("AXTrustedCheckOptionPrompt")],
+        &[&*NSNumber::new_bool(true)],
+    );
+    unsafe { AXIsProcessTrustedWithOptions(Retained::as_ptr(&options).cast()) };
+}
+
+fn application(pid: i32) -> Option<Element> {
+    let app = unsafe { CFRetained::from_raw(AXUIElementCreateApplication(pid)?) };
+    unsafe { AXUIElementSetMessagingTimeout(&app, TIMEOUT) };
+    Some(app)
+}
+
+fn get(element: &CFType, name: &str) -> Result<Element, i32> {
+    let mut value = std::ptr::null();
+    let error = unsafe { AXUIElementCopyAttributeValue(element, &CFString::from_str(name), &mut value) };
+    match NonNull::new(value.cast_mut()) {
+        Some(value) if error == 0 => Ok(unsafe { CFRetained::from_raw(value) }),
+        _ => Err(error),
+    }
+}
+
+fn is_true(element: &CFType, name: &str) -> bool {
+    get(element, name).is_ok_and(|v| v.downcast_ref::<CFBoolean>().is_some_and(|b| b.as_bool()))
+}
+
+fn set_bool(element: &CFType, name: &str, on: bool) {
+    unsafe { AXUIElementSetAttributeValue(element, &CFString::from_str(name), CFBoolean::new(on)) };
+}
+
+fn bounds(window: &CFType) -> Result<Rect, i32> {
+    let (mut at, mut size) = (CGPoint::ZERO, CGSize::ZERO);
+    let (position, extent) = (get(window, "AXPosition")?, get(window, "AXSize")?);
+    unsafe {
+        AXValueGetValue(&position, POINT, (&raw mut at).cast());
+        AXValueGetValue(&extent, SIZE, (&raw mut size).cast());
+    }
+    Ok(Rect { x: at.x, y: at.y, w: size.width, h: size.height })
+}
+
+fn set(window: &CFType, name: &str, kind: u32, value: *const c_void) -> i32 {
+    let Some(value) = (unsafe { AXValueCreate(kind, value) }) else { return -1 };
+    let value = unsafe { CFRetained::from_raw(value) };
+    unsafe { AXUIElementSetAttributeValue(window, &CFString::from_str(name), &value) }
+}
+
+fn set_position(window: &CFType, r: Rect) -> i32 {
+    set(window, "AXPosition", POINT, (&raw const *&CGPoint { x: r.x, y: r.y }).cast())
+}
+
+fn set_size(window: &CFType, r: Rect) -> i32 {
+    set(window, "AXSize", SIZE, (&raw const *&CGSize { width: r.w, height: r.h }).cast())
+}
+
+fn id_of(window: &CFType) -> Option<u32> {
+    let mut id = 0;
+    (unsafe { _AXUIElementGetWindow(window, &mut id) } == 0 && id != 0).then_some(id)
+}
+
+/// 系统的错误说成我们的。
+fn explain(error: i32) -> String {
+    match error {
+        API_DISABLED if allowed() == Allowed::None => "system:accessibility",
+        API_DISABLED => "system:partial",
+        _ => "window:none",
+    }
+    .into()
+}
+
+#[derive(Debug, Clone)]
+pub struct Window {
+    pub id: u32,
+    /// 应用的编号，例如 `com.apple.Notes`。
+    pub app: String,
+    pub name: String,
+    pub bounds: Rect,
+}
+
+fn describe(pid: i32, id: u32, bounds: Rect) -> Window {
+    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid);
+    let text = |s: Option<Retained<NSString>>| s.map(|s| s.to_string()).unwrap_or_default();
+    Window { id, bounds, app: text(app.as_ref().and_then(|a| a.bundleIdentifier())), name: text(app.as_ref().and_then(|a| a.localizedName())) }
+}
+
+/// 用户正在用的窗口。面板不抢焦点，所以开着面板时也是原来那个。
+pub fn front_window() -> Result<Window, String> {
+    let app = NSWorkspace::sharedWorkspace().frontmostApplication().ok_or("window:none")?;
+    let pid = app.processIdentifier();
+    let element = application(pid).ok_or("window:none")?;
+    let window = get(&element, "AXFocusedWindow").or_else(|first| get(&element, "AXMainWindow").map_err(|_| first)).map_err(explain)?;
+    Ok(describe(pid, id_of(&window).ok_or("window:none")?, bounds(&window).map_err(explain)?))
+}
+
+/// 屏幕上的一个窗口，从系统的窗口列表里看，不用授权。
+#[derive(Debug, Clone, Copy)]
+pub struct Listed {
+    pub id: u32,
+    pub pid: i32,
+    pub layer: i32,
+    pub bounds: Rect,
+}
+
+/// 普通窗口，从最上面的开始。
+pub fn listed() -> Vec<Listed> {
+    let options = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    parse(CGWindowListCopyWindowInfo(options, 0)).into_iter().filter(|w| w.layer == 0).collect()
+}
+
+/// 这个窗口现在在哪；不在了就是 `None`。
+pub fn listed_one(id: u32) -> Option<Listed> {
+    parse(CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, id)).into_iter().find(|w| w.id == id && w.layer == 0)
+}
+
+fn parse(list: Option<CFRetained<CFArray>>) -> Vec<Listed> {
+    let Some(list) = list else { return vec![] };
+    // CFArray 和 NSArray 是同一种东西
+    let list: &NSArray<NSDictionary<NSString, AnyObject>> = unsafe { &*CFRetained::as_ptr(&list).as_ptr().cast() };
+    let number = |of: &NSDictionary<NSString, AnyObject>, key: &str| {
+        of.objectForKey(&NSString::from_str(key)).and_then(|v| v.downcast::<NSNumber>().ok()).map(|n| n.doubleValue())
+    };
+    list.iter()
+        .filter(|w| number(w, "kCGWindowAlpha").is_none_or(|a| a > 0.0))
+        .filter_map(|w| {
+            let place = w.objectForKey(&NSString::from_str("kCGWindowBounds"))?.downcast::<NSDictionary>().ok()?;
+            let place: Retained<NSDictionary<NSString, AnyObject>> = unsafe { Retained::cast_unchecked(place) };
+            let side = |key| number(&place, key);
+            Some(Listed {
+                id: number(&w, "kCGWindowNumber")? as u32,
+                pid: number(&w, "kCGWindowOwnerPID")? as i32,
+                layer: number(&w, "kCGWindowLayer")? as i32,
+                bounds: Rect { x: side("X")?, y: side("Y")?, w: side("Width")?, h: side("Height")? },
+            })
+        })
+        .collect()
+}
+
+/// 光标前面的字。
+pub struct Caret {
+    pub text: String,
+    /// 应用自己说有还没上屏的字。
+    pub composing: bool,
+}
+
+/// 应用 `pid` 里光标前面最多 `most` 个字。不让读，或者选中了一段，就是 `None`。
+pub fn caret(pid: i32, most: usize) -> Option<Caret> {
+    let field = get(&*application(pid)?, "AXFocusedUIElement").ok()?;
+    let range = |name| -> Option<CFRange> {
+        let value = get(&field, name).ok()?;
+        let mut range = CFRange { location: 0, length: 0 };
+        unsafe { AXValueGetValue(&value, RANGE, (&raw mut range).cast()) }.then_some(range)
+    };
+    let at = range("AXSelectedTextRange").filter(|r| r.length == 0)?.location;
+    let start = (at - most as isize).max(0);
+    let wanted = CFRange { location: start, length: at - start };
+    let wanted = unsafe { CFRetained::from_raw(AXValueCreate(RANGE, (&raw const wanted).cast())?) };
+    let mut text = std::ptr::null();
+    let name = CFString::from_static_str("AXStringForRange");
+    unsafe { AXUIElementCopyParameterizedAttributeValue(&field, &name, &wanted, &mut text) };
+    let text = unsafe { CFRetained::from_raw(NonNull::new(text.cast_mut())?) };
+    let text = text.downcast_ref::<CFString>()?.to_string();
+    Some(Caret { text, composing: range("AXTextInputMarkedRange").is_some_and(|r| r.length > 0) })
+}
+
+/// 输入法的候选框正开着。有的应用不说自己在拼写，只能这样看。
+pub fn choosing(front: i32, input_method: &str) -> bool {
+    parse(CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, 0)).iter().any(|w| {
+        let owner = || NSRunningApplication::runningApplicationWithProcessIdentifier(w.pid).and_then(|a| a.bundleIdentifier());
+        // [实测] 20 是应用自己画的候选框，100 以上是输入法画的
+        w.bounds.w >= 40.0
+            && w.bounds.h >= 20.0
+            && (w.layer == 20 && w.pid == front || (101..1000).contains(&w.layer) && owner().is_some_and(|id| id.to_string() == input_method))
+    })
+}
+
+fn element_of(id: u32) -> Result<(Element, Element, i32), String> {
+    let pid = listed_one(id).ok_or("window:gone")?.pid;
+    let app = application(pid).ok_or("window:gone")?;
+    let windows = get(&app, "AXWindows").map_err(explain)?;
+    let windows: CFRetained<CFArray> = windows.downcast().map_err(|_| "window:gone")?;
+    // 数组里都是窗口元素
+    let windows: &CFArray<CFType> = unsafe { windows.cast_unchecked() };
+    let window = windows.iter().find(|w| id_of(w) == Some(id)).ok_or("window:gone")?;
+    Ok((app, window, pid))
+}
+
+/// 一个窗口，拖动时一直拿着它，不用每次重找。
+#[derive(Clone)]
+pub struct Handle {
+    app: Element,
+    element: Element,
+}
+
+// SAFETY: 这两个只是发消息用的句柄，系统允许在别的线程上用。
+unsafe impl Send for Handle {}
+
+pub fn handle(id: u32) -> Result<Handle, String> {
+    let (app, element, _) = element_of(id)?;
+    Ok(Handle { app, element })
+}
+
+impl Handle {
+    /// 放过去，不检查放得准不准。
+    pub fn put(&self, to: Rect, resize: bool) {
+        set_position(&self.element, to);
+        if resize {
+            set_size(&self.element, to);
+        }
+    }
+    /// 放到最前面。
+    pub fn raise(&self) {
+        set_bool(&self.app, "AXFrontmost", true);
+        let action = CFString::from_static_str("AXRaise");
+        unsafe { AXUIElementPerformAction(&self.element, &action) };
+    }
+    pub fn title(&self) -> String {
+        get(&self.element, "AXTitle").ok().and_then(|t| t.downcast_ref::<CFString>().map(ToString::to_string)).unwrap_or_default()
+    }
+    pub fn minimize(&self) {
+        set_bool(&self.element, "AXMinimized", true);
+    }
+    pub fn toggle_full_screen(&self) {
+        set_bool(&self.element, "AXFullScreen", !is_true(&self.element, "AXFullScreen"));
+    }
+}
+
+/// 移动后读回真实位置，不对就再试一次。返回原来的和现在的位置。
+pub fn move_window(id: u32, target: Rect) -> Result<(Rect, Rect), String> {
+    let (app, window, _) = element_of(id)?;
+    let before = bounds(&window).map_err(explain)?;
+    if is_true(&window, "AXFullScreen") {
+        return Err("window:fullscreen".into());
+    }
+    let mut settable = 0;
+    unsafe { AXUIElementIsAttributeSettable(&window, &CFString::from_str("AXPosition"), &mut settable) };
+    if settable == 0 {
+        return Err("window:fixed".into());
+    }
+    if is_true(&window, "AXMinimized") {
+        set_bool(&window, "AXMinimized", false);
+    }
+    // 有的应用开着这一项时会用动画慢慢移，读回来的位置就不对
+    let enhanced = is_true(&app, "AXEnhancedUserInterface");
+    if enhanced {
+        set_bool(&app, "AXEnhancedUserInterface", false);
+    }
+    let area = screens().get(screen_of(&screens(), target)).map_or(target, |s| s.area);
+    let mut now = before;
+    for attempt in 0..3 {
+        if attempt > 0 {
+            sleep(Duration::from_millis(40));
+        }
+        // 先改大小再移，换到小屏时才不会被挤；移完再改一次，因为旧屏幕可能限制了大小
+        set_size(&window, target);
+        set_position(&window, target);
+        set_size(&window, target);
+        now = bounds(&window).map_err(explain)?;
+        let wanted = settle(area, target, now);
+        if (wanted.x - now.x).abs() > 1.0 || (wanted.y - now.y).abs() > 1.0 {
+            set_position(&window, wanted);
+            now = bounds(&window).map_err(explain)?;
+        }
+        if now.near(&target, 1.0) {
+            break;
+        }
+    }
+    if enhanced {
+        set_bool(&app, "AXEnhancedUserInterface", true);
+    }
+    Ok((before, now))
+}
+
+/// 所有屏幕，主屏第一个。只能在主线程上读，别的线程会等主线程。
+pub fn screens() -> Vec<Screen> {
+    let mut found = vec![];
+    if let Some(mtm) = MainThreadMarker::new() {
+        found = read_screens(mtm);
+    } else {
+        dispatch2::DispatchQueue::main().exec_sync(|| found = read_screens(MainThreadMarker::new().expect("主线程")));
+    }
+    found
+}
+
+fn read_screens(mtm: MainThreadMarker) -> Vec<Screen> {
+    let all = NSScreen::screens(mtm);
+    let Some(main) = all.firstObject() else { return vec![] };
+    let height = main.frame().size.height;
+    // 系统的坐标从主屏左下角往上数，统一用主屏的高度换算
+    let flip = |r: CGRect| Rect { x: r.origin.x, y: height - r.origin.y - r.size.height, w: r.size.width, h: r.size.height };
+    let stage = stage_manager();
+    all.iter()
+        .map(|s| {
+            let (frame, mut area) = (flip(s.frame()), flip(s.visibleFrame()));
+            if stage {
+                // 程序坞在左边时，台前调度的缩略图在右边
+                let dock_left = area.x > frame.x + 1.0;
+                area.w -= STAGE;
+                if !dock_left {
+                    area.x += STAGE;
+                }
+            }
+            Screen { frame, area }
+        })
+        .collect()
+}
+
+/// 台前调度那一列缩略图占的宽度。
+const STAGE: f64 = 190.0;
+
+fn window_manager(key: &str) -> Option<bool> {
+    let defaults = NSUserDefaults::initWithSuiteName(<NSUserDefaults as objc2::AllocAnyThread>::alloc(), Some(&NSString::from_str("com.apple.WindowManager")))?;
+    let key = NSString::from_str(key);
+    defaults.objectForKey(&key).map(|_| defaults.boolForKey(&key))
+}
+
+fn stage_manager() -> bool {
+    window_manager("GloballyEnabled") == Some(true) && window_manager("AutoHide") != Some(true)
+}
+
+/// macOS 自己的"拖到边缘贴靠"开着没有。没改过就是开着。
+pub fn system_snap() -> bool {
+    window_manager("EnableTilingByEdgeDrag") != Some(false) || window_manager("EnableTopTilingByEdgeDrag") != Some(false)
+}

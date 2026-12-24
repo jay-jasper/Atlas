@@ -1,0 +1,838 @@
+{
+  "id": "atlas.windows",
+  "name": {
+    "zh": "窗口管理",
+    "en": "Window management"
+  },
+  "summary": {
+    "zh": "用快捷键、小地图或拖到边缘，把窗口放到想要的位置",
+    "en": "Place windows with shortcuts, the map, or by dragging to an edge"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "background": true,
+  "map": [
+    "left",
+    "right",
+    "fill"
+  ],
+  "commands": [
+    {
+      "id": "left",
+      "title": {
+        "zh": "左半屏",
+        "en": "Left half"
+      },
+      "icon": "assets/left.svg",
+      "hotkey": "ctrl+alt+left",
+      "keywords": [
+        "zbp",
+        "halves"
+      ],
+      "preview": {
+        "frame": [
+          0,
+          0,
+          0.5,
+          1
+        ]
+      }
+    },
+    {
+      "id": "right",
+      "title": {
+        "zh": "右半屏",
+        "en": "Right half"
+      },
+      "icon": "assets/right.svg",
+      "hotkey": "ctrl+alt+right",
+      "preview": {
+        "frame": [
+          0.5,
+          0,
+          0.5,
+          1
+        ]
+      }
+    },
+    {
+      "id": "top",
+      "title": {
+        "zh": "上半屏",
+        "en": "Top half"
+      },
+      "icon": "assets/top.svg",
+      "hotkey": "ctrl+alt+up",
+      "preview": {
+        "frame": [
+          0,
+          0,
+          1,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "bottom",
+      "title": {
+        "zh": "下半屏",
+        "en": "Bottom half"
+      },
+      "icon": "assets/bottom.svg",
+      "hotkey": "ctrl+alt+down",
+      "preview": {
+        "frame": [
+          0,
+          0.5,
+          1,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "top-left",
+      "title": {
+        "zh": "左上角",
+        "en": "Top left quarter"
+      },
+      "icon": "assets/top-left.svg",
+      "hotkey": "ctrl+alt+u",
+      "preview": {
+        "frame": [
+          0,
+          0,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "top-right",
+      "title": {
+        "zh": "右上角",
+        "en": "Top right quarter"
+      },
+      "icon": "assets/top-right.svg",
+      "hotkey": "ctrl+alt+i",
+      "preview": {
+        "frame": [
+          0.5,
+          0,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "bottom-left",
+      "title": {
+        "zh": "左下角",
+        "en": "Bottom left quarter"
+      },
+      "icon": "assets/bottom-left.svg",
+      "hotkey": "ctrl+alt+j",
+      "preview": {
+        "frame": [
+          0,
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "bottom-right",
+      "title": {
+        "zh": "右下角",
+        "en": "Bottom right quarter"
+      },
+      "icon": "assets/bottom-right.svg",
+      "hotkey": "ctrl+alt+k",
+      "preview": {
+        "frame": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "fill",
+      "title": {
+        "zh": "铺满",
+        "en": "Fill screen"
+      },
+      "icon": "assets/fill.svg",
+      "hotkey": "ctrl+alt+enter",
+      "keywords": [
+        "最大化",
+        "maximize"
+      ],
+      "preview": {
+        "frame": [
+          0,
+          0,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "center",
+      "title": {
+        "zh": "居中",
+        "en": "Center"
+      },
+      "icon": "assets/center.svg",
+      "hotkey": "ctrl+alt+c"
+    },
+    {
+      "id": "restore",
+      "title": {
+        "zh": "还原",
+        "en": "Restore"
+      },
+      "icon": "assets/restore.svg",
+      "hotkey": "ctrl+alt+backspace",
+      "keywords": [
+        "撤销",
+        "undo"
+      ]
+    },
+    {
+      "id": "third-left",
+      "title": {
+        "zh": "左边三分之一",
+        "en": "Left third"
+      },
+      "icon": "assets/third-left.svg",
+      "hotkey": "ctrl+alt+d",
+      "preview": {
+        "frame": [
+          0,
+          0,
+          0.333333,
+          1
+        ]
+      }
+    },
+    {
+      "id": "third-center",
+      "title": {
+        "zh": "中间三分之一",
+        "en": "Center third"
+      },
+      "icon": "assets/third-center.svg",
+      "hotkey": "ctrl+alt+f",
+      "preview": {
+        "frame": [
+          0.333333,
+          0,
+          0.333333,
+          1
+        ]
+      }
+    },
+    {
+      "id": "third-right",
+      "title": {
+        "zh": "右边三分之一",
+        "en": "Right third"
+      },
+      "icon": "assets/third-right.svg",
+      "hotkey": "ctrl+alt+g",
+      "preview": {
+        "frame": [
+          0.666667,
+          0,
+          0.333333,
+          1
+        ]
+      }
+    },
+    {
+      "id": "two-thirds-left",
+      "title": {
+        "zh": "左边三分之二",
+        "en": "Left two thirds"
+      },
+      "icon": "assets/two-thirds-left.svg",
+      "hotkey": "ctrl+alt+e",
+      "preview": {
+        "frame": [
+          0,
+          0,
+          0.666667,
+          1
+        ]
+      }
+    },
+    {
+      "id": "two-thirds-center",
+      "title": {
+        "zh": "中间三分之二",
+        "en": "Center two thirds"
+      },
+      "icon": "assets/two-thirds-center.svg",
+      "preview": {
+        "frame": [
+          0.166667,
+          0,
+          0.666667,
+          1
+        ]
+      }
+    },
+    {
+      "id": "two-thirds-right",
+      "title": {
+        "zh": "右边三分之二",
+        "en": "Right two thirds"
+      },
+      "icon": "assets/two-thirds-right.svg",
+      "hotkey": "ctrl+alt+t",
+      "preview": {
+        "frame": [
+          0.333333,
+          0,
+          0.666667,
+          1
+        ]
+      }
+    },
+    {
+      "id": "next-screen",
+      "title": {
+        "zh": "移到下一块屏幕",
+        "en": "Move to next display"
+      },
+      "icon": "assets/next-screen.svg",
+      "hotkey": "ctrl+alt+mod+right",
+      "keywords": [
+        "显示器",
+        "换屏"
+      ]
+    },
+    {
+      "id": "previous-screen",
+      "title": {
+        "zh": "移到上一块屏幕",
+        "en": "Move to previous display"
+      },
+      "icon": "assets/previous-screen.svg",
+      "hotkey": "ctrl+alt+mod+left",
+      "keywords": [
+        "显示器",
+        "换屏"
+      ]
+    },
+    {
+      "id": "fourth-1",
+      "title": {
+        "zh": "第一个四分之一",
+        "en": "First quarter"
+      },
+      "icon": "assets/fourth-1.svg",
+      "keywords": [
+        "竖条",
+        "column"
+      ],
+      "preview": {
+        "frame": [
+          0.0,
+          0,
+          0.25,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fourth-2",
+      "title": {
+        "zh": "第二个四分之一",
+        "en": "Second quarter"
+      },
+      "icon": "assets/fourth-2.svg",
+      "keywords": [
+        "竖条",
+        "column"
+      ],
+      "preview": {
+        "frame": [
+          0.25,
+          0,
+          0.25,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fourth-3",
+      "title": {
+        "zh": "第三个四分之一",
+        "en": "Third quarter"
+      },
+      "icon": "assets/fourth-3.svg",
+      "keywords": [
+        "竖条",
+        "column"
+      ],
+      "preview": {
+        "frame": [
+          0.5,
+          0,
+          0.25,
+          1
+        ]
+      }
+    },
+    {
+      "id": "fourth-4",
+      "title": {
+        "zh": "第四个四分之一",
+        "en": "Last quarter"
+      },
+      "icon": "assets/fourth-4.svg",
+      "keywords": [
+        "竖条",
+        "column"
+      ],
+      "preview": {
+        "frame": [
+          0.75,
+          0,
+          0.25,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sixth-1",
+      "title": {
+        "zh": "左上六分之一",
+        "en": "Top left sixth"
+      },
+      "icon": "assets/sixth-1.svg",
+      "preview": {
+        "frame": [
+          0.0,
+          0.0,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sixth-2",
+      "title": {
+        "zh": "上中六分之一",
+        "en": "Top center sixth"
+      },
+      "icon": "assets/sixth-2.svg",
+      "preview": {
+        "frame": [
+          0.333333,
+          0.0,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sixth-3",
+      "title": {
+        "zh": "右上六分之一",
+        "en": "Top right sixth"
+      },
+      "icon": "assets/sixth-3.svg",
+      "preview": {
+        "frame": [
+          0.666667,
+          0.0,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sixth-4",
+      "title": {
+        "zh": "左下六分之一",
+        "en": "Bottom left sixth"
+      },
+      "icon": "assets/sixth-4.svg",
+      "preview": {
+        "frame": [
+          0.0,
+          0.5,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sixth-5",
+      "title": {
+        "zh": "下中六分之一",
+        "en": "Bottom center sixth"
+      },
+      "icon": "assets/sixth-5.svg",
+      "preview": {
+        "frame": [
+          0.333333,
+          0.5,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sixth-6",
+      "title": {
+        "zh": "右下六分之一",
+        "en": "Bottom right sixth"
+      },
+      "icon": "assets/sixth-6.svg",
+      "preview": {
+        "frame": [
+          0.666667,
+          0.5,
+          0.333333,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "comfortable",
+      "title": {
+        "zh": "合适大小",
+        "en": "Comfortable size"
+      },
+      "icon": "assets/comfortable.svg",
+      "keywords": [
+        "60%"
+      ],
+      "preview": {
+        "frame": [
+          0.2,
+          0.2,
+          0.6,
+          0.6
+        ]
+      }
+    },
+    {
+      "id": "height",
+      "title": {
+        "zh": "铺满高度",
+        "en": "Fill height"
+      },
+      "icon": "assets/height.svg",
+      "keywords": [
+        "maximize height"
+      ]
+    },
+    {
+      "id": "width",
+      "title": {
+        "zh": "铺满宽度",
+        "en": "Fill width"
+      },
+      "icon": "assets/width.svg",
+      "keywords": [
+        "maximize width"
+      ]
+    },
+    {
+      "id": "move-left",
+      "title": {
+        "zh": "靠到左边",
+        "en": "Move to left edge"
+      },
+      "icon": "assets/move-left.svg"
+    },
+    {
+      "id": "move-right",
+      "title": {
+        "zh": "靠到右边",
+        "en": "Move to right edge"
+      },
+      "icon": "assets/move-right.svg"
+    },
+    {
+      "id": "move-up",
+      "title": {
+        "zh": "靠到上边",
+        "en": "Move to top edge"
+      },
+      "icon": "assets/move-up.svg"
+    },
+    {
+      "id": "move-down",
+      "title": {
+        "zh": "靠到下边",
+        "en": "Move to bottom edge"
+      },
+      "icon": "assets/move-down.svg"
+    },
+    {
+      "id": "grid",
+      "title": {
+        "zh": "选一块地方放窗口",
+        "en": "Pick an area"
+      },
+      "icon": "assets/grid.svg",
+      "keywords": [
+        "网格",
+        "grid"
+      ]
+    },
+    {
+      "id": "tile",
+      "title": {
+        "zh": "整理本屏",
+        "en": "Arrange windows on this display"
+      },
+      "icon": "assets/tile.svg",
+      "keywords": [
+        "排列",
+        "平铺",
+        "tile"
+      ]
+    },
+    {
+      "id": "columns",
+      "title": {
+        "zh": "并排本屏的窗口",
+        "en": "Put windows side by side"
+      },
+      "icon": "assets/columns.svg",
+      "keywords": [
+        "排列",
+        "columns"
+      ]
+    },
+    {
+      "id": "full-screen",
+      "title": {
+        "zh": "进入或退出全屏",
+        "en": "Toggle full screen"
+      },
+      "icon": "assets/full-screen.svg",
+      "keywords": [
+        "fullscreen"
+      ]
+    },
+    {
+      "id": "minimize-all",
+      "title": {
+        "zh": "最小化本屏所有窗口",
+        "en": "Minimize all windows on this display"
+      },
+      "icon": "assets/minimize-all.svg",
+      "keywords": [
+        "显示桌面",
+        "hide"
+      ]
+    },
+    {
+      "id": "stash",
+      "title": {
+        "zh": "收到屏幕边",
+        "en": "Tuck away at the edge"
+      },
+      "icon": "assets/stash.svg",
+      "keywords": [
+        "隐藏",
+        "贴边",
+        "stash"
+      ]
+    },
+    {
+      "id": "unstash",
+      "title": {
+        "zh": "放回所有收起的窗口",
+        "en": "Bring back tucked-away windows"
+      },
+      "icon": "assets/unstash.svg",
+      "keywords": [
+        "unstash"
+      ]
+    },
+    {
+      "id": "custom",
+      "title": {
+        "zh": "自定义位置",
+        "en": "Custom position"
+      },
+      "icon": "assets/custom.svg",
+      "keywords": [
+        "大小",
+        "尺寸",
+        "像素",
+        "size"
+      ],
+      "mode": "view",
+      "search": false
+    },
+    {
+      "id": "import-rectangle",
+      "title": {
+        "zh": "导入 Rectangle 的快捷键",
+        "en": "Import shortcuts from Rectangle"
+      },
+      "icon": "assets/import-rectangle.svg",
+      "keywords": [
+        "import"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "edge",
+      "type": "switch",
+      "title": {
+        "zh": "拖到屏幕边缘时摆放窗口",
+        "en": "Place windows when dragged to a screen edge"
+      },
+      "note": {
+        "zh": "macOS 自己的平铺开着时，以系统的为准",
+        "en": "When macOS tiling is on, the system’s is used"
+      },
+      "default": true
+    },
+    {
+      "id": "throw",
+      "type": "switch",
+      "title": {
+        "zh": "按住 ⌃⌥ 甩窗口",
+        "en": "Hold ⌃⌥ and flick to place a window"
+      },
+      "note": {
+        "zh": "朝左、右、上、下或四角移动指针再松开。旁白开着时不启用",
+        "en": "Move the pointer left, right, up, down or to a corner, then let go. Off while VoiceOver is on"
+      },
+      "default": true
+    },
+    {
+      "id": "assist",
+      "type": "switch",
+      "title": {
+        "zh": "贴到半屏后，选另一半放什么",
+        "en": "After filling one half, choose a window for the other"
+      },
+      "default": true
+    },
+    {
+      "id": "link",
+      "type": "switch",
+      "title": {
+        "zh": "并排的窗口一起调大小",
+        "en": "Resize side-by-side windows together"
+      },
+      "default": true
+    },
+    {
+      "id": "drag",
+      "type": "select",
+      "title": {
+        "zh": "按住这些键，在窗口任意处拖动",
+        "en": "Hold these keys to drag from anywhere in a window"
+      },
+      "note": {
+        "zh": "右键拖动是改大小",
+        "en": "Drag with the right button to resize"
+      },
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "title": {
+            "zh": "不用",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "cmd+ctrl",
+          "title": {
+            "zh": "⌃⌘",
+            "en": "⌃⌘"
+          }
+        },
+        {
+          "value": "cmd+alt",
+          "title": {
+            "zh": "⌥⌘",
+            "en": "⌥⌘"
+          }
+        },
+        {
+          "value": "ctrl+shift",
+          "title": {
+            "zh": "⌃⇧",
+            "en": "⌃⇧"
+          }
+        }
+      ]
+    },
+    {
+      "id": "swipe",
+      "type": "switch",
+      "title": {
+        "zh": "在标题栏上两指轻扫",
+        "en": "Swipe with two fingers on the title bar"
+      },
+      "note": {
+        "zh": "左右是半屏，上是铺满，下是最小化。会和浏览器的标签栏冲突",
+        "en": "Left or right for halves, up to fill, down to minimize. Clashes with browser tab bars"
+      },
+      "default": false
+    },
+    {
+      "id": "gap",
+      "type": "number",
+      "title": {
+        "zh": "窗口之间留多少",
+        "en": "Gap between windows"
+      },
+      "note": {
+        "zh": "单位是点",
+        "en": "In points"
+      },
+      "default": 0
+    },
+    {
+      "id": "margin",
+      "type": "number",
+      "title": {
+        "zh": "离屏幕边多远",
+        "en": "Distance from the screen edges"
+      },
+      "note": {
+        "zh": "单位是点",
+        "en": "In points"
+      },
+      "default": 0
+    },
+    {
+      "id": "ignore",
+      "type": "apps",
+      "title": {
+        "zh": "不管的应用",
+        "en": "Apps to leave alone"
+      },
+      "default": []
+    }
+  ],
+  "permissions": {
+    "windows.control": {
+      "zh": "移动、缩放、最小化你的窗口，看到窗口的标题，并认出你用鼠标和触控板做的窗口手势",
+      "en": "Move, resize and minimize your windows, see their titles, and notice window gestures made with the mouse or trackpad"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "example.atlas",
+  "name": { "zh": "示例工具", "en": "Example" },
+  "summary": { "zh": "给作者照着写，也用来测开发包", "en": "A tool to copy from; also tests the SDK" },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "developer",
+  "commands": [
+    { "id": "fruit", "title": { "zh": "挑水果", "en": "Pick fruit" }, "mode": "view" },
+    { "id": "hello", "title": { "zh": "打个招呼", "en": "Say hello" } }
+  ],
+  "settings": [{ "id": "loud", "type": "switch", "title": { "zh": "大声", "en": "Loud" }, "default": false }]
+}

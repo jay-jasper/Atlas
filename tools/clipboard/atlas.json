@@ -1,0 +1,253 @@
+{
+  "id": "atlas.clipboard",
+  "name": {
+    "zh": "剪贴板历史",
+    "en": "Clipboard history"
+  },
+  "summary": {
+    "zh": "记下你复制过的内容，随时找回来再粘贴",
+    "en": "Remembers what you copied so you can find and paste it again"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "clipboard-text",
+  "platforms": [
+    "macos"
+  ],
+  "background": true,
+  "map": [
+    "history",
+    "pause"
+  ],
+  "commands": [
+    {
+      "id": "history",
+      "title": {
+        "zh": "剪贴板历史",
+        "en": "Clipboard history"
+      },
+      "mode": "view",
+      "hotkey": "mod+shift+v",
+      "icon": "assets/history.svg",
+      "keywords": [
+        "粘贴",
+        "paste"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续记录剪贴板",
+        "en": "Pause or resume clipboard recording"
+      },
+      "icon": "assets/pause.svg"
+    },
+    {
+      "id": "skip",
+      "title": {
+        "zh": "跳过下一次复制",
+        "en": "Ignore the next copy"
+      },
+      "icon": "assets/skip.svg"
+    },
+    {
+      "id": "clear",
+      "title": {
+        "zh": "清理剪贴板历史",
+        "en": "Clear clipboard history"
+      },
+      "mode": "view",
+      "icon": "assets/clear.svg",
+      "keywords": [
+        "删除",
+        "delete"
+      ]
+    },
+    {
+      "id": "queue",
+      "title": {
+        "zh": "开始排队粘贴",
+        "en": "Start a paste queue"
+      },
+      "icon": "assets/queue.svg",
+      "keywords": [
+        "队列",
+        "连续粘贴",
+        "paste stack",
+        "queue"
+      ]
+    },
+    {
+      "id": "paste-next",
+      "title": {
+        "zh": "粘贴下一条",
+        "en": "Paste next from the queue"
+      },
+      "icon": "assets/paste-next.svg",
+      "keywords": [
+        "队列",
+        "queue"
+      ]
+    },
+    {
+      "id": "stop-queue",
+      "title": {
+        "zh": "结束排队粘贴",
+        "en": "Stop the paste queue"
+      },
+      "icon": "assets/stop-queue.svg",
+      "keywords": [
+        "队列",
+        "queue"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "keep",
+      "type": "select",
+      "title": {
+        "zh": "保留多久",
+        "en": "Keep for"
+      },
+      "note": {
+        "zh": "置顶的一直留着",
+        "en": "Pinned items are always kept"
+      },
+      "default": "90",
+      "options": [
+        {
+          "value": "1",
+          "title": {
+            "zh": "1 天",
+            "en": "1 day"
+          }
+        },
+        {
+          "value": "7",
+          "title": {
+            "zh": "1 周",
+            "en": "1 week"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "1 个月",
+            "en": "1 month"
+          }
+        },
+        {
+          "value": "90",
+          "title": {
+            "zh": "3 个月",
+            "en": "3 months"
+          }
+        },
+        {
+          "value": "365",
+          "title": {
+            "zh": "1 年",
+            "en": "1 year"
+          }
+        },
+        {
+          "value": "0",
+          "title": {
+            "zh": "不限",
+            "en": "Forever"
+          }
+        }
+      ]
+    },
+    {
+      "id": "limit",
+      "type": "number",
+      "title": {
+        "zh": "最多占多少",
+        "en": "Use at most"
+      },
+      "note": {
+        "zh": "单位是 MB，满了删最旧的",
+        "en": "In MB. The oldest items go first"
+      },
+      "default": 1024
+    },
+    {
+      "id": "remote",
+      "type": "switch",
+      "title": {
+        "zh": "也记从 iPhone 和其他 Mac 传来的",
+        "en": "Also record what comes from your iPhone or other Macs"
+      },
+      "note": {
+        "zh": "记的时候会马上下载，大图可能要等",
+        "en": "It downloads right away, so large images may take a while"
+      },
+      "default": false
+    },
+    {
+      "id": "ignore",
+      "type": "apps",
+      "title": {
+        "zh": "不记这些应用里复制的",
+        "en": "Don’t record copies from"
+      },
+      "default": [
+        "com.apple.Passwords",
+        "com.apple.keychainaccess",
+        "com.1password.1password",
+        "com.bitwarden.desktop"
+      ]
+    },
+    {
+      "id": "ocr",
+      "type": "switch",
+      "title": {
+        "zh": "认出图片里的文字和二维码",
+        "en": "Read text and QR codes in images"
+      },
+      "note": {
+        "zh": "在本机做，只在没人用电脑时做，之后能用文字搜到图片",
+        "en": "Done on this Mac while it’s idle, so you can find images by their text"
+      },
+      "default": true
+    },
+    {
+      "id": "plainFrom",
+      "type": "apps",
+      "title": {
+        "zh": "从这些应用复制的，总是粘贴成纯文本",
+        "en": "Always paste as plain text when copied from"
+      },
+      "default": []
+    },
+    {
+      "id": "plainTo",
+      "type": "apps",
+      "title": {
+        "zh": "粘贴到这些应用时，总是用纯文本",
+        "en": "Always paste as plain text into"
+      },
+      "default": []
+    }
+  ],
+  "permissions": {
+    "clipboard.read": {
+      "zh": "记下你复制的内容，加密存在这台电脑上",
+      "en": "Record what you copy, encrypted on this computer"
+    },
+    "clipboard.write": {
+      "zh": "把选中的一条放回剪贴板",
+      "en": "Put the item you pick back on the clipboard"
+    },
+    "text.insert": {
+      "zh": "把选中的一条直接粘贴到你正在用的应用",
+      "en": "Paste the item you pick into the app you are using"
+    }
+  },
+  "sync": {
+    "zh": "同步文字和 10 MB 以内的图片，不同步文件",
+    "en": "Syncs text and images up to 10 MB, not files"
+  }
+}

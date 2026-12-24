@@ -1,0 +1,37 @@
+{
+  "name": "Atlas Escape Test",
+  "id": "dev.atlas.escape",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "atlas-native": {
+      "path": "../../app/ext/atlas-native"
+    }
+  },
+  "capabilities": {
+    "application": true,
+    "clipboard": true,
+    "network": {
+      "hosts": [
+        "example.com"
+      ]
+    },
+    "fs": {
+      "read": [
+        "/etc"
+      ],
+      "write": [
+        "/private/tmp"
+      ]
+    },
+    "process": {
+      "execute": [
+        "/bin/echo"
+      ]
+    },
+    "windows": {
+      "overlay": true
+    },
+    "host": true
+  }
+}

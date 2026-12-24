@@ -1,0 +1,11 @@
+{
+  "name": "Atlas",
+  "id": "dev.atlas.app",
+  "version": "2.0.0",
+  "build": 1,
+  "icon": "assets/icon.svg",
+  "macos": { "activationPolicy": "accessory" },
+  "dependencies": {
+    "atlas-native": { "path": "ext/atlas-native" }
+  }
+}

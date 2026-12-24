@@ -1,0 +1,64 @@
+import { expect, open, test } from "nsh/test";
+
+async function start() {
+  const app = await open("./App.tsx", {
+    platform: "macos", width: 800, height: 440,
+    host: {
+      params: { chinese: true },
+      handlers: { "tool.ready": null, "tool.alive": null, "ui.set": null, "ui.close": null, "ui.toast": null, "settings.all": { loud: true } },
+    },
+  });
+  await app.host.send("run", { command: "fruit", input: null });
+  return app;
+}
+type App = Awaited<ReturnType<typeof start>>;
+const calls = (app: App, name: string) => app.host.calls().filter((c) => c.name === name).map((c) => c.data as Record<string, any>);
+const said = (app: App) => calls(app, "ui.toast").map((d) => d.text);
+const actions = (app: App) => calls(app, "ui.set").filter((d) => d.actions).at(-1)?.actions.map((a: { title: string }) => a.title);
+const key = (app: App, name: string) => app.host.send("key", { key: name });
+
+test("刚打开没有选中项，回车什么都不做", async () => {
+  const app = await start();
+  expect(actions(app)).toEqual([]);
+  await key(app, "enter");
+  expect(said(app)).toEqual([]);
+});
+
+test("打字后选中第一条，回车执行它", async () => {
+  const app = await start();
+  await app.host.send("query", { text: "香" });
+  expect(actions(app)).toEqual(["吃掉", "只说名字"]);
+  expect(app.shows("这是香蕉")).toBe(true);
+  await key(app, "enter");
+  expect(said(app)).toEqual(["吃了香蕉"]);
+  expect(calls(app, "ui.close").length).toBe(1);
+});
+
+test("⌘ 加上下键选多条，普通方向键回到一条", async () => {
+  const app = await start();
+  await key(app, "down");
+  await key(app, "mod+down");
+  await key(app, "mod+down");
+  await key(app, "enter");
+  await key(app, "down");
+  await key(app, "enter");
+  expect(said(app)).toEqual(["吃了苹果、香蕉、梨", "吃了葡萄"]);
+});
+
+test("⌘ 加数字直接执行，⌘K 里的事按名字执行", async () => {
+  const app = await start();
+  await key(app, "mod+3");
+  await key(app, "down");
+  await app.host.send("act", { title: "只说名字" });
+  expect(said(app)).toEqual(["吃了梨", "苹果"]);
+});
+
+test("只执行的命令能读到设置，问它还在不在会回答", async () => {
+  const app = await start();
+  await app.host.send("run", { command: "hello", input: null });
+  await app.host.send("settings", { loud: false });
+  await app.host.send("run", { command: "hello", input: null });
+  expect(said(app)).toEqual(["你好！！", "你好"]);
+  await app.host.send("ping", null);
+  expect(calls(app, "tool.alive").length).toBe(1);
+});

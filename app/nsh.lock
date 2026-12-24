@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "atlas-native",
+      "version": "0.1.0",
+      "path": "ext/atlas-native",
+      "module": "atlas-native"
+    }
+  ]
+}

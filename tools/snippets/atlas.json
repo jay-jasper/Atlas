@@ -1,0 +1,160 @@
+{
+  "id": "atlas.snippets",
+  "name": {
+    "zh": "文字片段",
+    "en": "Snippets"
+  },
+  "summary": {
+    "zh": "把常用的文字存起来，打缩写就能插入",
+    "en": "Save text you use often and insert it by typing a short keyword"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "clipboard-text",
+  "platforms": [
+    "macos"
+  ],
+  "background": true,
+  "map": [
+    "search",
+    "new"
+  ],
+  "commands": [
+    {
+      "id": "search",
+      "title": {
+        "zh": "文字片段",
+        "en": "Snippets"
+      },
+      "mode": "view",
+      "icon": "assets/search.svg",
+      "keywords": [
+        "snippet",
+        "短语",
+        "模板"
+      ]
+    },
+    {
+      "id": "new",
+      "title": {
+        "zh": "存成文字片段",
+        "en": "Save as snippet"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/new.svg",
+      "accepts": [
+        "text"
+      ],
+      "keywords": [
+        "新建片段",
+        "new snippet"
+      ]
+    },
+    {
+      "id": "import",
+      "title": {
+        "zh": "导入文字片段",
+        "en": "Import snippets"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/import.svg"
+    },
+    {
+      "id": "export",
+      "title": {
+        "zh": "导出文字片段",
+        "en": "Export snippets"
+      },
+      "icon": "assets/export.svg"
+    }
+  ],
+  "settings": [
+    {
+      "id": "when",
+      "type": "select",
+      "title": {
+        "zh": "什么时候展开",
+        "en": "When to expand"
+      },
+      "note": {
+        "zh": "字母开头的缩写总是等到后面出现空格或标点",
+        "en": "Keywords that start with a letter always wait for a space or punctuation"
+      },
+      "default": "now",
+      "options": [
+        {
+          "value": "now",
+          "title": {
+            "zh": "打完马上",
+            "en": "Right away"
+          }
+        },
+        {
+          "value": "keep",
+          "title": {
+            "zh": "打空格或标点后，留下它",
+            "en": "After a space or punctuation, and keep it"
+          }
+        },
+        {
+          "value": "drop",
+          "title": {
+            "zh": "打空格或标点后，去掉它",
+            "en": "After a space or punctuation, and drop it"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inside",
+      "type": "switch",
+      "title": {
+        "zh": "在单词中间也展开",
+        "en": "Expand inside words"
+      },
+      "default": false
+    },
+    {
+      "id": "ignore",
+      "type": "apps",
+      "title": {
+        "zh": "在这些应用里不展开",
+        "en": "Don’t expand in"
+      },
+      "note": {
+        "zh": "VS Code 和打开了“安全键盘输入”的终端不让读光标前的字，在里面不会展开，仍可以搜索后插入",
+        "en": "VS Code, and terminals with Secure Keyboard Entry on, hide the text before the cursor, so keywords don’t expand there. You can still search and insert"
+      },
+      "default": [
+        "com.apple.Passwords",
+        "com.apple.keychainaccess",
+        "com.1password.1password",
+        "com.bitwarden.desktop"
+      ]
+    }
+  ],
+  "permissions": {
+    "text.triggers": {
+      "zh": "看光标前有没有打完的缩写，读到的字不保存",
+      "en": "Check whether a keyword was typed before the cursor. The text is never saved"
+    },
+    "text.insert": {
+      "zh": "把片段插入到你正在用的应用",
+      "en": "Insert snippets into the app you are using"
+    },
+    "clipboard.write": {
+      "zh": "把片段复制到剪贴板",
+      "en": "Copy snippets to the clipboard"
+    },
+    "clipboard.read": {
+      "zh": "片段里写了 {clipboard} 时，读现在复制着的文字",
+      "en": "Read what you last copied when a snippet contains {clipboard}"
+    }
+  },
+  "sync": {
+    "zh": "同步全部片段",
+    "en": "Syncs all snippets"
+  }
+}

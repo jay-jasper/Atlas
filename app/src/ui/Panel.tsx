@@ -1,0 +1,488 @@
+import { Clipboard, computed, effect, keymap, Scroll, type ScrollRef, signal, Text, View } from "nsh";
+import type { InputRef } from "nsh";
+import { Shell, Tools } from "atlas-native";
+import { openInstall } from "./Install";
+import { Input } from "nsh/base";
+import { t } from "nsh/i18n";
+import type { CategoryId } from "../categories";
+import { COLUMNS, type Direction, step, stops } from "../map";
+import { chromeOf, pausedTools, resume, takers, tell } from "../runner";
+import { createSearch, recordUse, type Row } from "../search";
+import { colors } from "../state";
+import { alpha, PANEL_OPACITY } from "../theme";
+import { commands, isOnMap, type KnownCommand, moveIsland, slotOf, toggleOnMap, toolOf, tools, visibleMap } from "../tools";
+import { type Action, ActionMenu, MENU_HEIGHT } from "./ActionMenu";
+import { hasPreview, Preview } from "./Preview";
+import { RowIcon } from "./RowIcon";
+import { ToolCard } from "./ToolCard";
+import { ToolMap } from "./ToolMap";
+import { ToolView } from "./ToolView";
+import { Button, Toggle } from "./parts";
+import { loadLoginItem, openAtLogin, opensAtLogin, shortcut } from "../settings";
+import { goTo, welcomeStep } from "../welcome";
+
+export const PANEL_WIDTH = 800;
+const ROW = 44;
+const VISIBLE_ROWS = 8;
+
+export interface PanelHandle {
+  /** 面板打开了。刚才停在工具里就留在那，否则从头开始。 */
+  shown(): void;
+  /** 面板收起来了。 */
+  hidden(): void;
+  showTool(command: KnownCommand): void;
+  openCard(tool: string): void;
+  /** 退一层。 */
+  back(): void;
+  /** 正在显示哪条命令的界面。 */
+  showing(): string | null;
+  setQuery(text: string): void;
+  /** 焦点在工具里时，它转来的键。 */
+  key(key: string): void;
+}
+
+/** 收起来多久以内，再打开还在原来的工具里。 */
+const STAY_MS = 5 * 60_000;
+/** 这些键 Atlas 自己用，工具的动作不能占。 */
+const RESERVED = new Set(["enter", "escape", "up", "down", "mod+up", "mod+down", "mod+k", "mod+,", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]);
+
+export interface PanelProps {
+  /** 关掉面板。 */
+  close: () => void;
+  /** 面板关了以后，在屏幕下方说一句话。 */
+  notify: (text: string, failed?: boolean) => void;
+  openSettings: () => void;
+  /** 执行工具的一条命令。 */
+  runCommand: (id: string, input?: { text?: string }) => void;
+  handle?: (panel: PanelHandle) => void;
+}
+
+const folder = (path: string) => path.split("/").at(-2) ?? "";
+
+export function Panel(props: PanelProps) {
+  const query = signal("");
+  /** 选中第几条；-1 是没有选中。 */
+  const cursor = signal(-1);
+  /** 正在看哪一类工具；`null` 是小地图。 */
+  const category = signal<CategoryId | null>(null);
+  /** 正在显示哪条命令的界面。 */
+  const tool = signal<KnownCommand | null>(null);
+  /** 给工具的搜索文字，和 Atlas 自己的分开。 */
+  const toolText = signal("");
+  /** 打开了哪个工具的工具卡。 */
+  const card = signal<string | null>(null);
+  /** 小地图上选中的图标。 */
+  const stop = signal<string | null>(null);
+  /** `⌘K` 菜单里的事；`null` 是没打开。 */
+  const menu = signal<Action[] | null>(null);
+  /** 正在用方向键挪岛。 */
+  const moving = signal(false);
+  const commandHeld = signal(false);
+  const found = createSearch(query);
+  const searching = () => query().trim() !== "";
+  const rows = computed<Row[]>(() => {
+    const id = category();
+    if (searching() || !id) return found();
+    // 停用的排在最后
+    return tools()
+      .filter((tool) => tool.category === id)
+      .sort((a, b) => Number(b.enabled) - Number(a.enabled))
+      .flatMap((tool) => tool.commands.map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" })));
+  });
+  const inside = () => tool() !== null || card() !== null;
+  const onMap = () => !searching() && !category() && !inside();
+  /** 有没有输入框：工具卡和写了不要搜索框的界面没有。 */
+  const typing = computed(() => {
+    const open = tool();
+    return !card() && (!open || (chromeOf(open.tool.id).search ?? open.search) !== false);
+  });
+  // 从表单回到列表，输入框重新出现，接着打字
+  effect(() => {
+    if (typing()) setTimeout(() => input?.focus(), 0);
+  });
+  let input: InputRef | undefined;
+  let scroller: ScrollRef | undefined;
+  let scrolled = 0;
+
+  const type = (text: string) => {
+    query.set(text);
+    cursor.set(text.trim() ? 0 : -1);
+    stop.set(null);
+    moving.set(false);
+    scrolled = 0;
+    scroller?.scrollTo({ y: 0, animated: false });
+  };
+
+  const move = (step: number) => {
+    const last = rows().length - 1;
+    if (last < 0) return;
+    const next = Math.min(Math.max(cursor() + step, 0), last);
+    cursor.set(next);
+    const top = next * ROW;
+    const height = VISIBLE_ROWS * ROW;
+    const to = top < scrolled ? top : top + ROW > scrolled + height ? top + ROW - height : scrolled;
+    if (to !== scrolled) scroller?.scrollTo({ y: (scrolled = to), animated: false });
+  };
+
+  const openCategory = (id: CategoryId | null) => {
+    type("");
+    tool.set(null);
+    card.set(null);
+    category.set(id);
+  };
+  const openCard = (id: string) => {
+    openCategory(null);
+    card.set(id);
+  };
+  const typeInTool = (text: string) => {
+    toolText.set(text);
+    const id = tool()?.tool.id;
+    if (id) tell(id, "query", { text });
+  };
+  /** 退一层；已经在最外面就关掉。 */
+  const back = () => {
+    const open = tool();
+    if (moving()) moving.set(false);
+    else if (card()) openCategory(null);
+    else if (open && toolText()) typeInTool("");
+    else if (open && chromeOf(open.tool.id).inner) tell(open.tool.id, "back");
+    else if (open) openCategory(null);
+    else if (query()) type("");
+    else if (category()) openCategory(null);
+    else props.close();
+  };
+
+  const runCommand = (id: string, input?: { text?: string }) => {
+    if (id.startsWith("more:")) return openCategory(id.slice(5) as CategoryId);
+    props.runCommand(id, input);
+  };
+
+  const run = async (row: Row | undefined) => {
+    if (!row) return;
+    if (row.kind === "command") return runCommand(row.id);
+    props.close();
+    if (row.kind === "answer") {
+      await Clipboard.writeText(row.value);
+      props.notify(t("toast.copied", { text: row.value }));
+      return;
+    }
+    recordUse(row.id);
+    if (!(await Shell.open(row.value))) props.notify(t("toast.gone", { name: row.title }), true);
+  };
+
+  const copy = async (text: string, said: string) => {
+    props.close();
+    await Clipboard.writeText(text);
+    props.notify(said);
+  };
+
+  const actionsOf = (row: Row): Action[] => {
+    if (row.kind === "answer") return [{ title: t("action.copy"), run: () => void run(row) }];
+    if (row.kind === "command") {
+      return [
+        { title: t("action.run"), run: () => runCommand(row.id) },
+        { title: t(isOnMap(row.id) ? "action.removeFromMap" : "action.addToMap"), run: () => toggleOnMap(row.id) },
+        { title: t("action.hotkey"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
+        { title: t("action.card"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
+      ];
+    }
+    const failed = () => props.notify(t("toast.gone", { name: row.title }), true);
+    const actions: Action[] = [
+      { title: t("action.open"), run: () => void run(row) },
+      {
+        title: t("action.reveal"),
+        run: async () => {
+          props.close();
+          if (!(await Shell.reveal(row.value))) failed();
+        },
+      },
+      { title: t("action.copyPath"), run: () => void copy(row.value, t("toast.copiedPath")) },
+    ];
+    if (row.kind === "file") {
+      actions.push({
+        title: t("action.copyFile"),
+        run: async () => {
+          props.close();
+          if (await Shell.copyFile(row.value)) props.notify(t("toast.copiedFile"));
+          else failed();
+        },
+      });
+    }
+    return actions;
+  };
+
+  const openMenu = () => {
+    const open = tool();
+    if (card()) return;
+    if (open) {
+      const { id } = open.tool;
+      const own = (chromeOf(id).actions ?? []).map(({ title, shortcut }) => ({ title, shortcut, run: () => tell(id, "act", { title }) }));
+      const { text } = chromeOf(id);
+      const give = text ? takers(id).map((c) => ({ title: c.title, run: () => runCommand(c.id, { text }) })) : [];
+      return menu.set([...own, ...give, { title: t("action.card"), run: () => openCard(id) }]);
+    }
+    const at = stop();
+    const row = onMap() ? undefined : rows()[cursor()];
+    if (row) return menu.set(actionsOf(row));
+    const command = onMap() && at ? commands().get(at) : undefined;
+    if (!command) return;
+    menu.set([
+      ...actionsOf({ id: command.id, kind: "command", title: command.title, value: "" }),
+      { title: t("action.moveIsland"), run: () => moving.set(true) },
+    ]);
+  };
+  const closeMenu = () => {
+    menu.set(null);
+    input?.focus();
+  };
+
+  const always = { when: "always", scope: "window" } as const;
+  const walk = (to: Direction) => {
+    const at = stop();
+    if (!moving() || !at) return stop.set(step(stops(visibleMap()), at, to));
+    const slot = slotOf(at);
+    const column = slot % COLUMNS;
+    if (to === "up" && slot >= COLUMNS) moveIsland(slot, slot - COLUMNS);
+    if (to === "down") moveIsland(slot, slot + COLUMNS);
+    if (to === "left" && column > 0) moveIsland(slot, slot - 1);
+    if (to === "right" && column < COLUMNS - 1) moveIsland(slot, slot + 1);
+  };
+  const openSettings = () => {
+    props.close();
+    props.openSettings();
+  };
+  keymap.bind("mod+k", openMenu, always);
+  keymap.bind("mod+,", openSettings, always);
+  keymap.bind("escape", back, always);
+  // 工具的列表由工具管选中项，按键转过去
+  effect(() => {
+    const id = tool()?.tool.id;
+    if (!id || !typing()) return;
+    for (const key of ["down", "up", "mod+down", "mod+up"]) keymap.bind(key, () => tell(id, "key", { key }), { ...always, repeat: true });
+    for (const key of ["enter", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]) keymap.bind(key, () => tell(id, "key", { key }), always);
+  });
+  effect(() => {
+    const id = tool()?.tool.id;
+    if (!id) return;
+    for (const { title, shortcut } of chromeOf(id).actions ?? []) {
+      if (shortcut && !RESERVED.has(shortcut)) keymap.bind(shortcut, () => tell(id, "act", { title }), always);
+    }
+  });
+  effect(() => {
+    if (inside()) return;
+    keymap.bind("down", () => (onMap() ? walk("down") : move(1)), { ...always, repeat: true });
+    keymap.bind("up", () => (onMap() ? walk("up") : move(-1)), { ...always, repeat: true });
+    keymap.bind("enter", () => {
+      const at = stop();
+      if (moving()) moving.set(false);
+      else if (!onMap()) void run(rows()[cursor()]);
+      else if (at) runCommand(at);
+    }, always);
+    for (let n = 1; n <= 9; n++) keymap.bind(`mod+${n}`, () => void run(rows()[n - 1]), always);
+  });
+  effect(() => {
+    if (query() !== "" || category() || inside()) return; // 有字的时候，左右键是移动光标
+    keymap.bind("left", () => walk("left"), { ...always, repeat: true });
+    keymap.bind("right", () => walk("right"), { ...always, repeat: true });
+  });
+  let hiddenAt = 0;
+  props.handle?.({
+    shown() {
+      const open = tool();
+      const stay = open && (chromeOf(open.tool.id).unsaved || Date.now() - hiddenAt < STAY_MS);
+      if (!stay) openCategory(null);
+      input?.focus();
+    },
+    hidden() {
+      hiddenAt = Date.now();
+      menu.set(null);
+      commandHeld.set(false);
+      if (!tool()) openCategory(null);
+    },
+    showTool(command) {
+      openCategory(null);
+      toolText.set("");
+      tool.set(command);
+      input?.focus();
+    },
+    openCard,
+    back() {
+      openCategory(null);
+    },
+    showing: () => tool()?.id ?? null,
+    setQuery: typeInTool,
+    key(key) {
+      if (key === "escape") back();
+      else if (key === "mod+k") openMenu();
+      else if (key === "mod+,") openSettings();
+    },
+  });
+
+  const detail = (row: Row) => {
+    if (row.kind === "file") return folder(row.value);
+    if (row.kind !== "command") return t(row.kind === "answer" ? "kind.answer" : "kind.app");
+    const owner = commands().get(row.id)?.tool;
+    return !owner ? "" : owner.enabled ? owner.name : `${owner.name}，${t("tool.off")}`;
+  };
+  const hint = () => (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
+  const status = () => {
+    const open = tool();
+    if (moving()) return t("map.moving");
+    if (card()) return "";
+    if (open) return chromeOf(open.tool.id).status ?? open.tool.name;
+    if (onMap()) return commands().get(stop() ?? "")?.title ?? "";
+    const kind = category();
+    if (!searching() && kind) return t(`category.${kind}`);
+    const count = rows().length;
+    return count ? t("search.count", { count }) : t("search.none", { text: query().trim() });
+  };
+
+  return (
+    <View
+      onKeyDown={({ key }) => key === "Meta" && commandHeld.set(true)}
+      onKeyUp={({ key }) => key === "Meta" && commandHeld.set(false)}
+      style={{ minHeight: menu() ? MENU_HEIGHT + 60 : undefined, width: PANEL_WIDTH, borderRadius: 16, overflow: "hidden", backgroundColor: alpha(colors().panel, PANEL_OPACITY) }}
+    >
+      <View style={{ height: 60, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <If when={category() || inside()}>
+          <View
+            role="button"
+            accessibilityLabel={t("nav.back")}
+            onPress={() => openCategory(null)}
+            style={{ height: 28, paddingHorizontal: 10, borderRadius: 8, justifyContent: "center", backgroundColor: colors().selected }}
+          >
+            <Text style={{ fontSize: 13, color: colors().text }}>{t("nav.back")}</Text>
+          </View>
+        </If>
+        <If
+          when={typing()}
+          else={
+            <Text role="header" style={{ numberOfLines: 1, flex: 1, fontSize: 20, color: colors().text }}>
+              {card() ? t("card.title") : (chromeOf(tool()?.tool.id ?? "").title ?? tool()?.title ?? "")}
+            </Text>
+          }
+        >
+        <Input
+          ref={input}
+          testID="search"
+          autoFocus
+          autoCorrect={false}
+          autoCapitalize="none"
+          submitBehavior="submit"
+          accessibilityLabel={hint()}
+          placeholder={hint()}
+          value={tool() ? toolText() : query()}
+          onChange={({ value }) => (tool() ? typeInTool(value) : type(value))}
+          style={{ flex: 1, fontSize: 20, color: colors().text, placeholderColor: colors().sub }}
+        />
+        </If>
+      </View>
+      <If when={card()}>{(id) => <ToolCard tool={id()} gone={() => openCategory(null)} />}</If>
+      <Each of={tool() ? [tool()!] : []} key={(c) => c.id}>
+        {(command) => <ToolView tool={command().tool.id} focus={!typing()} />}
+      </Each>
+      <If when={onMap() && pausedTools().length}>
+        <View role="group" accessibilityLabel={t("safe.title")} style={{ marginHorizontal: 13, marginBottom: 10, padding: 12, gap: 8, borderRadius: 14, backgroundColor: colors().shore }}>
+          <Text style={{ fontSize: 13, color: colors().text }}>{t("safe.title")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Each of={pausedTools()} key={(id) => id}>
+              {(id) => <Button colors={colors()} title={t("safe.start", { name: toolOf(id())?.name ?? "" })} onPress={() => resume(id())} />}
+            </Each>
+          </View>
+        </View>
+      </If>
+      <If when={onMap() && welcomeStep() === "tips"}><Tips /></If>
+      <If when={!inside()}>
+      <If
+        when={!onMap()}
+        else={
+          <If when={visibleMap().some((i) => i?.icons.some(Boolean))} else={<EmptyMap />}>
+            <ToolMap selected={stop()} run={runCommand} openCategory={openCategory} />
+          </If>
+        }
+      >
+        <View style={{ flexDirection: "row" }}>
+        <Scroll
+          ref={scroller}
+          role="listbox"
+          accessibilityLabel={t("search.results")}
+          onScroll={({ offset }) => (scrolled = offset.y)}
+          style={{ flex: 1, height: hasPreview(rows()[cursor()]) ? VISIBLE_ROWS * ROW : Math.min(rows().length, VISIBLE_ROWS) * ROW }}
+        >
+          <Each of={rows()} key={(row) => row.id}>
+            {(row, i) => (
+              <View
+                role="option"
+                accessibilityLabel={row().title}
+                accessibilityState={{ selected: cursor() === i() }}
+                onPress={() => void run(row())}
+                style={{
+                  height: ROW, marginHorizontal: 8, paddingHorizontal: 12, borderRadius: 10,
+                  flexDirection: "row", alignItems: "center", gap: 12,
+                  backgroundColor: cursor() === i() ? colors().selected : "transparent",
+                }}
+              >
+                <RowIcon row={row()} />
+                <Text style={{ numberOfLines: 1, flex: 1, color: colors().text,
+                    fontSize: row().kind === "answer" ? 19 : 15,
+                    fontWeight: row().kind === "answer" ? 600 : 400,
+                  }}
+                >
+                  {row().title}
+                </Text>
+                <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 13, color: colors().sub }}>
+                  {commandHeld() && i() < 9 ? `⌘${i() + 1}` : detail(row())}
+                </Text>
+              </View>
+            )}
+          </Each>
+        </Scroll>
+        <If when={hasPreview(rows()[cursor()])}><Preview row={rows()[cursor()]!} /></If>
+        </View>
+      </If>
+      </If>
+      <View
+        style={{
+          height: 36, marginTop: "auto", paddingHorizontal: 20, flexDirection: "row", alignItems: "center",
+          justifyContent: "space-between", backgroundColor: alpha(colors().shore, 0.6),
+        }}
+      >
+        <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: colors().sub }}>{status()}</Text>
+        <Text style={{ fontSize: 12, color: colors().sub }}>
+          {card() ? "" : tool() ? (chromeOf(tool()!.tool.id).actions?.length ? t("search.more") : "") : cursor() >= 0 || stop() ? t("search.more") : onMap() ? t(tools().length ? "map.keys" : "empty.keys") : rows().length ? t("search.keys") : ""}
+        </Text>
+      </View>
+      <If when={menu()}>{(actions) => <ActionMenu actions={actions()} close={closeMenu} />}</If>
+    </View>
+  );
+}
+
+/** 首次启动的最后一句。 */
+function Tips() {
+  void loadLoginItem();
+  return (
+    <View role="group" accessibilityLabel={t("welcome.tips", { keys: keymap.label(shortcut()) })} style={{ marginHorizontal: 13, marginBottom: 10, padding: 12, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: colors().shore }}>
+      <Text style={{ flex: 1, fontSize: 13, color: colors().text }}>{t("welcome.tips", { keys: keymap.label(shortcut()) })}</Text>
+      <Text style={{ fontSize: 13, color: colors().text }}>{t("settings.login")}</Text>
+      <Toggle label={t("settings.login")} on={opensAtLogin()} onChange={(on) => void openAtLogin(on)} />
+      <Button colors={colors()} title={t("welcome.ok")} onPress={() => goTo("over")} />
+    </View>
+  );
+}
+
+function EmptyMap() {
+  return (
+    <View
+      style={{
+        height: 220, marginHorizontal: 12, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 8,
+        backgroundColor: colors().water,
+      }}
+    >
+      <Text style={{ fontSize: 20, fontWeight: 600, color: colors().text }}>{t("empty.title")}</Text>
+      <Text style={{ fontSize: 15, color: colors().text }}>{t("empty.body")}</Text>
+      <If when={!tools().length}>
+        <Button colors={colors()} title={t("empty.install")} onPress={() => void openInstall(Tools.official())} />
+      </If>
+    </View>
+  );
+}
