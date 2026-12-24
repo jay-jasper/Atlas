@@ -2,80 +2,43 @@
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
-## Project Overview
+## 这是什么
 
-**Atlas** is an AI-native macOS menu bar application designed to replace 10+ standalone utilities (system monitoring, screen capture, port management, window management, etc.) with a single lightweight, modular app. The architecture is a **Rust core + SwiftUI frontend** connected via a UniFFI FFI bridge.
+Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索、快捷键、工具地图、权限、设置），具体功能都是单独安装的**工具**。官方工具和第三方工具走同一套规则。框架是 [NSH](https://nsh.dev) 0.11（TSX + Rust）。
 
-## Commands
+旧的 SwiftUI 应用已从 `main` 删除，存档在标签 `archive/swift-app`。旧版没有用户，不写兼容代码。
 
-### Rust
+## 目录
+
+| 位置 | 内容 |
+|---|---|
+| `app/` | 主程序。`App.tsx` 是入口，`src/` 是界面，`locales/app.yml` 是中英文案 |
+| `app/ext/atlas-native/` | 主程序的 Rust：剪贴板、窗口、输入文字、同步、加密存储、运行工具 |
+| `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权 |
+| `tools/` | 官方工具：`clipboard`、`snippets`、`windows` |
+| `crates/atlas-core`、`crates/atlas-ai` | 旧版留下的 Rust 逻辑，新版还没有用到 |
+| `docs/superpowers/specs/` | 设计稿。`2026-12-24-*` 是现行的，更早的只作历史 |
+
+## 命令
 
 ```bash
-# Build all crates
-cargo build
-
-# Run all tests
-cargo test
-
-# Run tests for a specific crate
-cargo test -p atlas-core
-cargo test -p atlas-ffi
-
-# Run a single test by name
-cargo test -p atlas-core test_feature_toggle
+cd app
+nsh run .                                   # 开发时运行
+nsh check                                   # 类型检查；tools/*、sdk/example 里也一样
+nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，不能传文件夹
+./package.sh                                # 打包到 app/.nsh/out/Atlas.app
+(cd ext/atlas-native && cargo test --lib)   # Rust 测试
+../tools/build.sh                           # 构建官方工具到各自的 dist/
 ```
 
-### macOS App
+改了 `sdk/` 或 `tools/` 以后要重跑 `tools/build.sh`，Atlas 装的是 `dist/`。
 
-Open `platforms/macos/` in Xcode to build and run the Swift app. There is no Makefile or script for this — Xcode is required.
+## 约定
 
-## Architecture
-
-### Two-layer design
-
-```
-platforms/macos/   ← SwiftUI app (menu bar UI)
-      ↕  UniFFI FFI
-crates/atlas-ffi/  ← FFI bridge (exposes Rust to Swift)
-      ↕  Rust library
-crates/atlas-core/ ← Core logic (capture, monitoring, features)
-```
-
-### `crates/atlas-core`
-
-Pure Rust logic with no FFI concerns:
-
-- `features.rs` — `FeatureManager`: a `HashMap`-backed toggle system for named modules (`monitoring`, `screenshot`, `window-manager`). All features start `Disabled`.
-- `capture/engine.rs` — `CaptureEngine`: screen capture using `xcap`. Returns raw PNG bytes and supports display composition.
-- `monitor/collector.rs` — `Collector`: polls CPU, memory, and network delta bytes per second using `sysinfo`. Requires two successive calls to compute meaningful CPU and network rates.
-- `monitor/port_master.rs` — Port-to-process lookup via `lsof -sTCP:LISTEN`, process kill via `kill -9`. macOS-only.
-- `monitor/models.rs` — shared data structs (`SystemSnapshot`, `PortProcessInfo`).
-
-### `crates/atlas-ffi`
-
-UniFFI bridge that exposes `atlas-core` to Swift:
-
-- `atlas.udl` — the UniFFI Interface Definition Language file. **This is the source of truth for the public API surface.** Any new function exposed to Swift must be declared here first.
-- `build.rs` — calls `uniffi::generate_scaffolding("src/atlas.udl")` at compile time to auto-generate Rust scaffolding.
-- `lib.rs` — implements the UDL-declared functions using three global statics:
-  - `CORE: Lazy<Mutex<AtlasCore>>` — shared singleton
-  - `MONITOR_HANDLE: Lazy<Mutex<Option<JoinHandle<()>>>>` — controls the background monitoring task
-  - `RUNTIME: Lazy<Runtime>` — single shared Tokio runtime for all async work
-
-### `platforms/macos/Atlas`
-
-SwiftUI app structured as a `MenuBarExtra` with `.window` style:
-
-- `AtlasApp.swift` — app entry point; registers the menu bar item.
-- `ContentView.swift` — canonical menu bar panel. `AtlasBridge` delegates to the generated UniFFI bindings and restores persisted, entitlement-checked feature state.
-- `SelectionOverlay.swift` — full-screen drag gesture overlay for region capture; calls back with a `CGRect` on release.
-
-### FFI integration status
-
-Rust and Swift are integrated through committed, generated UniFFI bindings in `platforms/macos/Generated/AtlasFFI`. Run `scripts/generate_uniffi_swift.sh` after every UDL change.
-
-## Key conventions
-
-- New feature modules must be registered in `FeatureManager::new()` in `features.rs` and declared in `atlas.udl` before being callable from Swift.
-- The monitoring callback (`SystemMonitorCallback`) runs on a Tokio background thread — UI updates from Swift must be dispatched to `DispatchQueue.main`.
-- `port_master.rs` shells out to `lsof` and `kill`; tests that exercise these spawn real processes and are not mocked.
+- 主程序是手和眼，工具是脑子：要系统权限的事在 `atlas-native` 里做，怎么用由工具决定。
+- 每个工具在自己的引擎里运行，只能通过 `atlas-sdk` 调用 Atlas。新的调用要写进 `app/ext/atlas-native/src/tools/permissions.rs` 的 `CALLS`，并写明需要哪项权限。
+- 工具要的权限写在自己的 `atlas.json` 里。`atlas.` 开头的编号只给官方工具。
+- 会弹到用户面前的事，只有用户刚用过那个工具才做。
+- 弹出面板不能有默认焦点环，也不能有像预选中的外观。
+- 界面文字放 `locales/app.yml`，中英文都要有。
+- 数据库密钥：开发时放文件，正式版放钥匙串，见 `secrets.rs`。

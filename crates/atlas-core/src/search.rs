@@ -1124,6 +1124,8 @@ mod tests {
         );
         save_cache(&cache_path, &roots, vec![cached]).unwrap();
         fs::write(root.path().join("uncached-probe.txt"), "probe").unwrap();
+        // FSEvents can still report a write made just before the watch starts.
+        thread::sleep(Duration::from_secs(1));
 
         let service = SearchService::new();
         service

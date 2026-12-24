@@ -1,9 +1,7 @@
-# Privacy
+# 隐私
 
-Atlas processes screenshots, audio, clipboard history, and scratchpad content locally. Clipboard history and scratchpad persistence use AES-GCM with a per-installation key stored in macOS Keychain. Clipboard entries expire after seven days and common secrets, one-time codes, and payment-card numbers are excluded.
-
-Whisper transcription is local. Screenshot translation uses the local dictionary unless the user explicitly configures a remote HTTPS endpoint. Executable plugins are unavailable in the App Store distribution. Before a direct-distribution plugin is installed, Atlas validates its signed integrity document and asks the user to approve each declared capability independently. Network domains, URL schemes, application identifiers, security-scoped file bookmarks, and exposed MCP tools are checked at the host boundary. Capability expansion pauses an update for new consent, while capability reduction preserves only the still-valid subset.
-
-Plugin key-value and file metadata are encrypted with a separate Keychain-derived content key and isolated by plugin ID plus publisher. Diagnostics redact tokens, paths, URLs, and user content, retain payload-bearing events for seven days, and enforce a 10 MiB bound. Developer-mode grants use a separate encrypted store; leaving developer mode terminates unsigned MCP plugins.
-
-Users can stop, roll back, revoke, clear, export redacted diagnostics for, or uninstall a plugin from the Market diagnostics panel. They can clear clipboard history from its panel and remove scratchpad and screenshot-library items individually. Uninstalling Atlas should be followed by deleting `~/Library/Application Support/Atlas` to remove local models, licenses, notes, and staged plugin packages.
+- 剪贴板历史和文字片段存在本机，数据库整个加密（SQLCipher），每个工具一把密钥，正式版放在系统钥匙串里。
+- 被别的应用标记为保密或临时的内容不记录。
+- 图片认字在本机做。
+- 同步默认关闭。打开后，内容先用你设的密码加密（Argon2id、XChaCha20-Poly1305），再写进你选的文件夹。Atlas 没有服务器；本机只存由密码算出的密钥，不存密码本身。
+- 工具要用剪贴板、输入文字或控制窗口，都要你同意，随时可以在设置里收回。

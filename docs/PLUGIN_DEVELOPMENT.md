@@ -1,75 +1,13 @@
-# Atlas plugin development
+# 写一个工具
 
-Atlas Direct supports signed or explicitly approved JavaScript, WASM, and MCP
-plugins. Atlas Store deliberately excludes executable plugin runtimes.
+照着 `sdk/example/` 写。一个工具是一个文件夹：
 
-## Canonical API
+- `atlas.json`：编号、名字、命令、设置，以及要用的权限和理由。编号不能以 `atlas.` 开头。
+- `App.tsx`：用 `atlas-sdk` 的 `tool({ … })` 登记命令。
+- `nsh.json`：依赖。
 
-New plugins import `@atlas/api`. It provides React components (`List`, `Grid`,
-`Detail`, `Form`, `ActionPanel`, `MenuBarExtra`), navigation, feedback,
-clipboard, isolated storage, HTTPS, preferences, and lifecycle APIs. Every
-effect crosses the versioned host RPC boundary; plugins receive no Node.js,
-DOM, filesystem, process, or raw socket globals.
+`tools/build.sh <文件夹>` 把它构建到 `dist/`。打开 Atlas 设置里的开发者模式，就能从本地文件夹安装。
 
-```tsx
-import { Action, ActionPanel, List } from "@atlas/api";
+工具在自己的引擎里运行，读不到文件和别的工具的数据，只能访问清单里写明的网站，只能调用 `atlas-sdk` 里的函数。需要权限的函数会先问用户。
 
-export default function Command() {
-  return (
-    <List>
-      <List.Item
-        id="hello"
-        title="Hello Atlas"
-        actions={<ActionPanel><Action id="copy" title="Copy" /></ActionPanel>}
-      />
-    </List>
-  );
-}
-```
-
-## Tooling
-
-```bash
-cargo run -p atlas-plugin -- inspect ./extension --format json
-cargo run -p atlas-plugin -- build ./extension --output extension.atlasplugin
-cargo run -p atlas-plugin -- test extension.atlasplugin
-cargo run -p atlas-plugin -- migrate ./extension --output ./atlas-extension
-```
-
-Inspection infers the minimum capability upper bound and rejects Node builtins,
-native dependencies, lifecycle scripts, dynamic code/imports, DOM globals, and
-non-HTTPS network access. Oxc parses and semantically binds every reachable
-relative import and re-export, so aliases and indirect capability use cannot
-bypass inspection. Build output is a deterministic integrity-protected archive
-consumed by the same P0 installer used by the app.
-
-For a signed package, generate an Ed25519 key pair once, keep the signing key
-private, and give verifiers only the public key:
-
-```bash
-cargo run -p atlas-plugin -- keygen \
-  --signing-key developer-signing-key.hex \
-  --public-key developer-public-key.hex
-cargo run -p atlas-plugin -- build ./extension \
-  --output extension.atlasplugin \
-  --signing-key developer-signing-key.hex \
-  --key-id developer.example
-cargo run -p atlas-plugin -- test extension.atlasplugin \
-  --trusted-public-key developer-public-key.hex \
-  --key-id developer.example
-```
-
-`keygen` refuses to overwrite existing files and creates the private key with
-owner-only permissions on Unix. Never commit or share the signing key.
-
-Legacy directory install and dispatch symbols remain ABI-compatible but cannot
-execute in-process; migrate the source or build an `.atlasplugin` package.
-
-Migration never changes the Raycast source tree. It writes a new Atlas tree,
-rewrites only matrix-declared deterministic mappings, creates `plugin.toml`,
-and records unresolved work in `MIGRATION.md`.
-
-Interactive nodes require stable IDs. React commits produce bounded keyed
-`UiPatch` batches. Clipboard, storage, network, notifications, automation, and
-selected files require explicit broker grants. Cancellation disposes the UI
-root, timers, and pending host requests.
+插件市场还没有开放，规则见 [平台设计稿](superpowers/specs/2026-12-24-atlas-plugin-platform-design.md)。
