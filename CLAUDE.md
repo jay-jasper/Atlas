@@ -16,7 +16,6 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/ext/atlas-native/` | 主程序的 Rust：剪贴板、窗口、输入文字、同步、加密存储、运行工具 |
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权 |
 | `tools/` | 官方工具：`clipboard`、`snippets`、`windows` |
-| `crates/atlas-core`、`crates/atlas-ai` | 旧版留下的 Rust 逻辑，新版还没有用到 |
 | `docs/superpowers/specs/` | 设计稿。`2026-12-24-*` 是现行的，更早的只作历史 |
 
 ## 命令

@@ -1,6 +1,0 @@
-[workspace]
-members = [
-    "crates/atlas-ai",
-    "crates/atlas-core",
-]
-resolver = "2"
