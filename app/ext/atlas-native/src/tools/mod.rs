@@ -75,7 +75,7 @@ pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
         keywords.extend(c.keywords.iter().map(String::as_str));
         json!({
             "id": c.id, "title": c.title.pick(chinese), "keywords": keywords, "mode": c.mode, "hotkey": tool.hotkey(&c.id),
-            "custom": tool.custom.contains(c), "search": c.search, "accepts": c.accepts, "icon": c.icon.as_deref().map(file), "preview": c.preview,
+            "custom": tool.custom.contains(c), "search": c.search, "accepts": c.accepts, "icon": c.icon.as_deref().map(file), "preview": c.preview, "window": c.window,
         })
     });
     let values = tool.setting_values();
@@ -97,13 +97,29 @@ pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
     });
     let rest = json!({
         "name": m.name.pick(chinese), "summary": m.summary.pick(chinese), "version": m.version, "category": m.category,
-        "background": m.background, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(chinese) })), "map": m.map, "commands": commands.collect::<Vec<_>>(),
+        "background": m.background, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(chinese) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "permissions": permissions.collect::<Vec<_>>(),
     });
     if let (Some(all), Value::Object(rest)) = (all.as_object_mut(), rest) {
         all.extend(rest);
     }
     all
+}
+
+/// 工具给首页卡片的内容。只留认识的字段，太长的截断，图标只能是包里的。
+pub fn widget(tool: &Installed, data: &Value) -> Result<Value, String> {
+    if !tool.manifest.as_ref().is_some_and(|m| matches!(m.widget, Some(manifest::Widget::Given(_)))) {
+        return Err("widget".into());
+    }
+    let short = |value: &Value| value.as_str().map(|text| text.chars().take(120).collect::<String>());
+    let rows = data["rows"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let rows = rows.iter().take(manifest::WIDGET_ROWS).filter_map(|row| {
+        let icon = row["icon"].as_str().filter(|path| manifest::is_inside(path)).map(|path| tool.folder.join(path));
+        let image = row["image"].as_str().filter(|src| src.starts_with("data:image/") && src.len() < 200_000);
+        let id = row["id"].as_str().filter(|id| id.len() <= 200)?;
+        Some(json!({ "id": id, "title": short(&row["title"])?, "note": short(&row["note"]), "color": short(&row["color"]), "icon": icon, "image": image }))
+    });
+    Ok(json!({ "rows": rows.collect::<Vec<_>>(), "note": short(&data["note"]), "empty": short(&data["empty"]) }))
 }
 
 /// 文件夹里的工具，还没装。
@@ -144,4 +160,27 @@ pub fn official() -> Vec<PathBuf> {
     let mut found: Vec<_> = entries.flatten().map(|e| e.path().join(inner)).filter(|p| p.join("atlas.json").exists()).collect();
     found.sort();
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widget_content_is_checked() {
+        let mut tool = Installed::unknown(Path::new("/tools/a"));
+        let mut sample = manifest::tests::sample();
+        tool.manifest = manifest::parse(&sample.to_string()).ok();
+        assert!(widget(&tool, &json!({ "rows": [] })).is_err()); // 清单没写 `list`
+        sample["background"] = json!(true);
+        sample["widget"] = json!("list");
+        tool.manifest = manifest::parse(&sample.to_string()).ok();
+        let row = json!({ "id": "1", "title": "字".repeat(500), "icon": "../../etc/x.svg", "image": "https://example.com/a.png", "more": 1 });
+        let good = json!({ "id": "2", "title": "b", "icon": "assets/b.svg", "image": "data:image/png;base64,AA" });
+        let all = widget(&tool, &json!({ "rows": [row, good, { "title": "没有编号" }, {}, {}, { "id": "6", "title": "太多了" }] })).unwrap();
+        assert_eq!(all["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(all["rows"][0]["title"].as_str().unwrap().chars().count(), 120);
+        assert!(all["rows"][0]["icon"].is_null() && all["rows"][0]["image"].is_null() && all["rows"][0].get("more").is_none());
+        assert_eq!((&all["rows"][1]["icon"], &all["rows"][1]["image"]), (&json!("/tools/a/assets/b.svg"), &json!("data:image/png;base64,AA")));
+    }
 }

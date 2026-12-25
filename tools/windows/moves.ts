@@ -121,7 +121,7 @@ export function placeSaved(saved: Saved, front: FrontWindow, gap: number, margin
   return { ...done, to: { bounds: [area[0] + Math.round((area[2] - w) * ax), area[1] + Math.round((area[3] - h) * ay), w, h] } };
 }
 
-/** 在小地图旁边画出大概落在哪。 */
+/** 在预览里画出大概落在哪。 */
 export function previewOf(saved: Saved, area: Rect): Rect {
   if ("frame" in saved) return saved.frame;
   const screens = [{ frame: area, area }];

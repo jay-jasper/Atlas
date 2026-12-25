@@ -4,7 +4,7 @@ import { t } from "nsh/i18n";
 import { type Ask, asks, decide } from "../runner";
 import type { Colors } from "../theme";
 import { type Permission, type Tool, toolOf } from "../tools";
-import { Button, Line } from "./parts";
+import { Button, Buttons, Line } from "./parts";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
 type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control";
@@ -18,14 +18,14 @@ export function AskCard(props: { ask: Ask; colors: Colors }) {
   const why = () => tool()?.permissions?.find((p) => p.name === props.ask.permission)?.why ?? "";
   return (
     <View role="group" style={{ padding: 20, gap: 12 }}>
-      <Text style={{ fontSize: 17, fontWeight: 600, color: props.colors.text }}>
+      <Text style={{ fontSize: 15, fontWeight: 600, color: props.colors.text }}>
         {t("ask.title", { tool: tool()?.name ?? "", permission: permissionName(props.ask.permission) })}
       </Text>
-      <Text style={{ fontSize: 15, color: props.colors.text }}>{why()}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <Text style={{ fontSize: 13, color: props.colors.text }}>{why()}</Text>
+      <Buttons>
         <Button colors={props.colors} title={t("ask.deny")} onPress={() => decide(props.ask, false)} />
         <Button colors={props.colors} title={t("ask.allow")} onPress={() => decide(props.ask, true)} />
-      </View>
+      </Buttons>
     </View>
   );
 }

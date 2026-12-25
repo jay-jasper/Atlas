@@ -4,6 +4,7 @@ import { computed, Image, resource, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { colors } from "../state";
+import { fieldStyle } from "./parts";
 
 const SHOWN = 5;
 
@@ -27,7 +28,7 @@ export function AppsSetting(props: { label: string; value: string[]; onChange: (
         placeholder={t("apps.add")}
         value={text()}
         onChange={({ value }) => text.set(value)}
-        style={{ height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: colors().text, backgroundColor: colors().shore, placeholderColor: colors().sub }}
+        style={{ ...fieldStyle(colors()), placeholderColor: colors().sub }}
       />
       <Each of={found()} key={(app) => app.id}>
         {(app) => (

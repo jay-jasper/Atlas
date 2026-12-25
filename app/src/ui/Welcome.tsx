@@ -1,15 +1,14 @@
 // 首次启动：试快捷键，推荐三个工具，看权限。不提前要任何系统权限。
 import { Shell, Tools } from "atlas-native";
 import { keymap, resource, Scroll, signal, Text, View } from "nsh";
-import { ShortcutInput } from "nsh/base";
 import { t } from "nsh/i18n";
 import { start } from "../runner";
 import { changeShortcut, chinese, shortcut, shortcutTaken } from "../settings";
-import { colors } from "../state";
+import { colors, glass } from "../state";
 import { fromNative, refreshTools, toolOf } from "../tools";
 import { goTo, nextStep, welcomeStep } from "../welcome";
 import { NEEDS, openGuide } from "./AccessibilityGuide";
-import { Button, Heading, Line, Toggle } from "./parts";
+import { Button, Group, Heading, KeyField, Line, Toggle } from "./parts";
 import { permissionName } from "./Permissions";
 
 const WIDTH = 800;
@@ -19,7 +18,7 @@ export function Welcome(props: { close: () => void }) {
   const installed = signal<string[]>([]);
   keymap.bind("escape", props.close, { when: "always", scope: "window" });
   return (
-    <View style={{ width: WIDTH, borderRadius: 16, overflow: "hidden", padding: 28, gap: 20, backgroundColor: colors().panel }}>
+    <View style={{ ...glass(), width: WIDTH, padding: 28, gap: 20 }}>
       <If when={welcomeStep() === "shortcut"}><TryShortcut /></If>
       <If when={welcomeStep() === "tools"}><Recommend install={(ids) => installed.set(ids)} /></If>
       <If when={welcomeStep() === "permissions"}><Decide tools={installed()} /></If>
@@ -28,7 +27,7 @@ export function Welcome(props: { close: () => void }) {
 }
 
 function Title(props: { children: string }) {
-  return <Text role="header" style={{ fontSize: 24, fontWeight: 600, color: colors().text }}>{props.children}</Text>;
+  return <Text role="header" style={{ fontSize: 20, fontWeight: 600, color: colors().text }}>{props.children}</Text>;
 }
 
 function TryShortcut() {
@@ -40,17 +39,17 @@ function TryShortcut() {
   return (
     <>
       <Title>{shortcutTaken() ? t("welcome.taken", { keys: keymap.label(shortcut()) }) : t("welcome.press", { keys: keymap.label(shortcut()) })}</Title>
-      <Text style={{ fontSize: 15, color: colors().text }}>{t("welcome.pressWhy")}</Text>
+      <Text style={{ fontSize: 13, color: colors().text }}>{t("welcome.pressWhy")}</Text>
+      <Group colors={colors()}>
       <Line colors={colors()} title={t("shortcut.open")} note={note()}>
-        <ShortcutInput
-          accessibilityLabel={t("shortcut.open")}
-          placeholder={t("shortcut.record")}
+        <KeyField
+          colors={colors()}
+          label={t("shortcut.open")}
           value={shortcut()}
-          class="text-sm focus:border-2 focus:border-blue-600"
-          onChange={async ({ value }) => refused.set((await changeShortcut(value)) ? "" : value)}
-          style={{ height: 32, minWidth: 120, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center", backgroundColor: colors().shore }}
+          onChange={async (keys) => refused.set((await changeShortcut(keys)) ? "" : keys)}
         />
       </Line>
+      </Group>
       <View style={{ flexDirection: "row" }}><Button colors={colors()} title={t("welcome.skip")} onPress={nextStep} /></View>
     </>
   );
@@ -76,7 +75,7 @@ function Recommend(props: { install: (ids: string[]) => void }) {
   return (
     <>
       <Title>{t("welcome.tools")}</Title>
-      <View style={{ gap: 8 }}>
+      <Group colors={colors()}>
         <Each of={all()} key={(tool) => tool.id}>
           {(tool) => (
             <Line colors={colors()} title={tool().name} note={tool().summary}>
@@ -88,7 +87,7 @@ function Recommend(props: { install: (ids: string[]) => void }) {
             </Line>
           )}
         </Each>
-      </View>
+      </Group>
       <If when={failed()}><Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: colors().text }}>{t("install.failed", { reason: failed() })}</Text></If>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button colors={colors()} title={t("welcome.none")} onPress={() => goTo("tips")} />
@@ -116,8 +115,9 @@ function Decide(props: { tools: string[] }) {
         <View style={{ gap: 16 }}>
           <Each of={tools()} key={(tool) => tool.id}>
             {(tool) => (
-              <View style={{ gap: 4 }}>
+              <View style={{ gap: 6 }}>
                 <Heading colors={colors()}>{tool().name}</Heading>
+                <Group colors={colors()}>
                 <Each of={tool().permissions ?? []} key={(p) => p.name}>
                   {(permission) => (
                     <Line colors={colors()} title={permissionName(permission().name)} note={permission().why}>
@@ -127,6 +127,7 @@ function Decide(props: { tools: string[] }) {
                     </Line>
                   )}
                 </Each>
+                </Group>
               </View>
             )}
           </Each>

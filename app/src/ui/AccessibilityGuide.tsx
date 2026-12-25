@@ -5,7 +5,7 @@ import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import { windowColors } from "../state";
 import { tools } from "../tools";
-import { Button } from "./parts";
+import { Button, Buttons, Dark, systemDark } from "./parts";
 
 let guideWindow: WindowRef | undefined;
 
@@ -27,23 +27,25 @@ export function Guide(props: { close: () => void }) {
   cleanup(() => clearInterval(timer));
   const who = () => tools().filter((tool) => tool.permissions?.some((p) => NEEDS.includes(p.name))).map((tool) => tool.name).join(t("guide.and"));
   return (
+    <Dark.Provider value={systemDark}>
     <View style={{ width: 420, padding: 20, gap: 16, backgroundColor: windowColors().panel }}>
-      <Text style={{ fontSize: 17, fontWeight: 600, color: windowColors().text }}>{t("guide.why", { tools: who() })}</Text>
+      <Text style={{ fontSize: 15, fontWeight: 600, color: windowColors().text }}>{t("guide.why", { tools: who() })}</Text>
       <If when={state() !== "all"}>
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 8 }}>
           <Each of={STEPS} key={(step) => step}>
-            {(step, index) => <Text style={{ fontSize: 15, color: windowColors().text }}>{`${index() + 1}. ${t(step())}`}</Text>}
+            {(step, index) => <Text style={{ fontSize: 13, color: windowColors().text }}>{`${index() + 1}. ${t(step())}`}</Text>}
           </Each>
         </View>
-        <Text style={{ fontSize: 13, color: windowColors().sub }}>{t("guide.warning")}</Text>
+        <Text style={{ fontSize: 12, color: windowColors().sub }}>{t("guide.warning")}</Text>
       </If>
-      <Text role="status" accessibilityLiveRegion="polite" style={{ fontSize: 15, fontWeight: 600, color: windowColors().text }}>{t(`guide.is.${state()}`)}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <Text role="status" accessibilityLiveRegion="polite" style={{ fontSize: 13, fontWeight: 600, color: windowColors().text }}>{t(`guide.is.${state()}`)}</Text>
+      <Buttons>
         <Button colors={windowColors()} title={t(state() === "all" ? "install.close" : "guide.later")} onPress={props.close} />
         <If when={state() !== "all"}>
-          <Button colors={windowColors()} title={t("guide.open")} onPress={() => void Shell.askAccessibility()} />
+          <Button colors={windowColors()} title={t("guide.open")} primary onPress={() => void Shell.askAccessibility()} />
         </If>
-      </View>
+      </Buttons>
     </View>
+    </Dark.Provider>
   );
 }

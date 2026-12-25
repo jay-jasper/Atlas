@@ -16,6 +16,14 @@ test("每个词都要对上，可以只看一类", () => {
   expect(finding("", "all").sql).not.toContain("WHERE");
 });
 
+test("自己的窗口里按时间排，置顶的单独看；面板里置顶的在最前", () => {
+  expect(finding("", "all").sql).toContain("pinned DESC");
+  expect(finding("", "all", true).sql).not.toContain("pinned DESC");
+  const pinned = finding("a", "pinned", true);
+  expect(pinned.sql).toContain("pinned = 1");
+  expect(pinned.params).toEqual(["a"]);
+});
+
 test("搜索时不分大小写，名字和来源也能搜", () => {
   expect(searchable("地址", "Safari", "Hello")).toBe("地址\nsafari\nhello");
 });
@@ -27,5 +35,5 @@ test("时间写成人话", () => {
     "1 分钟前", "30 分钟前", "今天 09:05", "昨天 23:00", "3 月 1 日 08:00",
   ]);
   expect(ago(now - 10_000, now)).toBe("刚刚");
-  expect(ago(new Date(2025, 0, 2).getTime(), now)).toBe("2025 1 月 2 日");
+  expect(ago(new Date(2025, 0, 2).getTime(), now)).toBe("2025 年 1 月 2 日");
 });

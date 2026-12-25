@@ -6,8 +6,9 @@ import { t } from "nsh/i18n";
 import { invite, start } from "../runner";
 import { chinese } from "../settings";
 import { windowColors } from "../state";
+import { alpha } from "../theme";
 import { fromNative, refreshTools, type Tool, toolOf } from "../tools";
-import { Button, Line } from "./parts";
+import { Button, Dark, Group, Line, systemDark } from "./parts";
 import { AskCard, permissionName } from "./Permissions";
 
 let installWindow: WindowRef | undefined;
@@ -52,6 +53,7 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
     }
   };
   return (
+    <Dark.Provider value={systemDark}>
     <View style={{ flex: 1, backgroundColor: windowColors().panel }}>
       <If
         when={installed().length === 0}
@@ -70,7 +72,7 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
         <Scroll style={{ flex: 1 }}>
           <Each of={props.tools} key={(tool) => tool.folder ?? tool.id}>{(tool) => <About tool={tool()} />}</Each>
         </Scroll>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: windowColors().shore }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderColor: alpha(windowColors().text, 0.1) }}>
           <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 13, color: windowColors().text }}>
             {failed() ? t("install.failed", { reason: failed() }) : ""}
           </Text>
@@ -79,12 +81,14 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
             <Button
               colors={windowColors()}
               title={good().length === 1 ? t("install.one", { name: good()[0]!.name }) : t("install.many", { count: good().length })}
+              primary
               onPress={install}
             />
           </If>
         </View>
       </If>
     </View>
+    </Dark.Provider>
   );
 }
 
@@ -92,7 +96,7 @@ function About(props: { tool: Tool }) {
   const facts = () => [
     t(props.tool.source === "official" ? "card.official" : "card.unlisted"),
     t("card.version", { version: props.tool.version ?? "" }),
-    t("install.island", { name: t(`category.${props.tool.category}`) }),
+    t("install.category", { name: t(`category.${props.tool.category}`) }),
   ];
   return (
     <View style={{ paddingHorizontal: 20, paddingVertical: 16, gap: 8 }}>
@@ -100,12 +104,12 @@ function About(props: { tool: Tool }) {
       <If
         when={!props.tool.problem}
         else={
-          <Text style={{ fontSize: 15, color: windowColors().text }}>
+          <Text style={{ fontSize: 13, color: windowColors().text }}>
             {props.tool.problem ? t(props.tool.problem.key, { detail: props.tool.problem.detail }) : ""}
           </Text>
         }
       >
-        <Text style={{ fontSize: 15, color: windowColors().text }}>{props.tool.summary ?? ""}</Text>
+        <Text style={{ fontSize: 13, color: windowColors().text }}>{props.tool.summary ?? ""}</Text>
         <Text style={{ fontSize: 13, color: windowColors().sub }}>{facts().join("，")}</Text>
         <If when={props.tool.background}>
           <Text style={{ fontSize: 13, color: windowColors().text }}>{t("install.background")}</Text>
@@ -113,13 +117,17 @@ function About(props: { tool: Tool }) {
         <If when={canLeak(props.tool)}>
           <Text style={{ fontSize: 13, fontWeight: 600, color: windowColors().text }}>{t("install.leak")}</Text>
         </If>
-        <Each of={props.tool.permissions ?? []} key={(p) => p.name}>
+        <If when={props.tool.permissions?.length}>
+        <Group colors={windowColors()}>
+        <Each of={props.tool.permissions!} key={(p) => p.name}>
           {(permission) => (
             <Line colors={windowColors()} title={permissionName(permission().name)} note={permission().why}>
               <Text style={{ fontSize: 13, color: windowColors().sub }}>{t(permission().sensitive ? "install.asksLater" : "install.agrees")}</Text>
             </Line>
           )}
         </Each>
+        </Group>
+        </If>
       </If>
     </View>
   );

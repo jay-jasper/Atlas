@@ -1,5 +1,5 @@
 // 面板里放工具界面的地方。
-import { effect, nativeComponent, type NativeComponentRef, Text, View } from "nsh";
+import { effect, nativeComponent, type NativeComponentRef, Text, View, type ViewStyle } from "nsh";
 import { t } from "nsh/i18n";
 import { asks, brokenReason, restart } from "../runner";
 import { colors } from "../state";
@@ -12,7 +12,8 @@ export const TOOL_HEIGHT = 444;
 
 const Slot = nativeComponent<{ tool: string }>("atlas.tool", { props: ["tool"] });
 
-export function ToolView(props: { tool: string; focus: boolean }) {
+/** `style` 是放在别处时占哪块地方。 */
+export function ToolView(props: { tool: string; focus: boolean; style?: ViewStyle }) {
   const waiting = () => asks().some((ask) => ask.tool === props.tool);
   let slot: NativeComponentRef | undefined;
   // 没有搜索框的界面，焦点交给工具
@@ -20,7 +21,7 @@ export function ToolView(props: { tool: string; focus: boolean }) {
     if (props.focus) setTimeout(() => slot?.focus(), 0);
   });
   return (
-    <View style={{ height: TOOL_HEIGHT }}>
+    <View style={props.style ?? { height: TOOL_HEIGHT }}>
       <If
         when={!brokenReason(props.tool)}
         else={

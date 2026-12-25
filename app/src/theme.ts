@@ -1,4 +1,4 @@
-// 17 套主题。每套 7 种颜色；只写一版的主题深浅固定。
+// 跟随系统的外观，和 17 套主题。每套 7 种颜色；只写一版的主题深浅固定。
 export interface Colors {
   panel: string;
   text: string;
@@ -18,6 +18,11 @@ const colors = (list: string): Colors => {
 };
 
 export const THEMES = {
+  // 底是系统的玻璃，其余是叠在上面的半透明色，和系统控件的填充色一样
+  system: {
+    light: colors("#F6F6F7 #1D1D1F #48484D #0000001A #0000000D #FFFFFF59 #FFFFFFA6"),
+    dark: colors("#1E1E20 #F5F5F6 #CDCDD2 #FFFFFF21 #FFFFFF12 #FFFFFF14 #FFFFFF1F"),
+  },
   atlas: {
     light: colors("#F8FBFC #1F2F3A #4E606C #D3E4EB #CBE0E8 #DCEBF0 #F2E8CC"),
     dark: colors("#16232B #E9F0F3 #A9BBC5 #2A4553 #1A3340 #254959 #3B3928"),
@@ -48,8 +53,11 @@ export const THEMES = {
 
 export type ThemeId = keyof typeof THEMES;
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[];
-/** 面板底色的不透明度，底下是系统的半透明材质。 */
+/** 面板底色的不透明度，底下是系统的玻璃。 */
 export const PANEL_OPACITY = 0.92;
+/** 跟随系统时少盖一点，让玻璃透出来，又保证文字看得清。 */
+export const GLASS_OPACITY = 0.6;
+export const panelOpacity = (id: ThemeId) => (id === "system" ? GLASS_OPACITY : PANEL_OPACITY);
 
 /** 主题实际用哪一版：只有一版的不跟系统。 */
 export function schemeOf(id: ThemeId, system: Scheme): Scheme {
@@ -61,16 +69,19 @@ export function colorsOf(id: ThemeId, system: Scheme): Colors {
 }
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** `#RRGGBBAA` 自己带的不透明度。 */
+const own = (hex: string) => (hex.length > 7 ? parseInt(hex.slice(7, 9), 16) / 255 : 1);
 
 /** `#RRGGBB` 加上不透明度。 */
 export function alpha(hex: string, opacity: number): string {
-  return `rgba(${channels(hex).join(", ")}, ${opacity})`;
+  return `rgba(${channels(hex).join(", ")}, ${+(opacity * own(hex)).toFixed(3)})`;
 }
 
 /** 半透明的颜色盖在另一种颜色上看到的样子。 */
 export function over(hex: string, opacity: number, below: string): string {
   const under = channels(below);
-  const mixed = channels(hex).map((c, i) => Math.round(c * opacity + under[i]! * (1 - opacity)));
+  const top = opacity * own(hex);
+  const mixed = channels(hex).map((c, i) => Math.round(c * top + under[i]! * (1 - top)));
   return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 

@@ -31,6 +31,7 @@ unsafe extern "C" {
 
 const POINT: u32 = 1;
 const SIZE: u32 = 2;
+const RECT: u32 = 3;
 const RANGE: u32 = 4;
 /// 系统只允许了部分应用，这个应用不在里面。
 const API_DISABLED: i32 = -25211;
@@ -237,6 +238,80 @@ pub fn caret(pid: i32, most: usize) -> Option<Caret> {
     Some(Caret { text, composing: range("AXTextInputMarkedRange").is_some_and(|r| r.length > 0) })
 }
 
+/// 用户正在打字的地方。
+#[derive(Debug, Clone, Copy)]
+pub enum Typing {
+    /// 光标，或者装着它的单行输入框。
+    Caret(Rect),
+    /// 应用不说光标在哪，只知道是哪个窗口。
+    Window(Rect),
+}
+
+/// 小窗要放在它旁边，所以问得快：对方 0.2 秒没回答就算不知道。
+pub fn typing_at() -> Option<Typing> {
+    let pid = NSWorkspace::sharedWorkspace().frontmostApplication()?.processIdentifier();
+    caret_place(pid).map(Typing::Caret).or_else(|| listed().iter().find(|w| w.pid == pid).map(|w| Typing::Window(w.bounds)))
+}
+
+fn caret_place(pid: i32) -> Option<Rect> {
+    let quick = |element: &CFType| unsafe { AXUIElementSetMessagingTimeout(element, 0.2) };
+    let app = application(pid)?;
+    quick(&app);
+    let field = get(&app, "AXFocusedUIElement").ok()?;
+    quick(&field);
+    let ask = |name: &str, with: &CFType| -> Option<Rect> {
+        let mut value = std::ptr::null();
+        unsafe { AXUIElementCopyParameterizedAttributeValue(&field, &CFString::from_str(name), with, &mut value) };
+        let value = unsafe { CFRetained::from_raw(NonNull::new(value.cast_mut())?) };
+        let mut r = CGRect::ZERO;
+        let known = unsafe { AXValueGetValue(&value, RECT, (&raw mut r).cast()) };
+        let r = Rect { x: r.origin.x, y: r.origin.y, w: r.size.width, h: r.size.height };
+        (known && is_caret(r)).then_some(r)
+    };
+    let of_text = || {
+        let value = get(&field, "AXSelectedTextRange").ok()?;
+        let mut range = CFRange { location: 0, length: 0 };
+        unsafe { AXValueGetValue(&value, RANGE, (&raw mut range).cast()) }.then_some(())?;
+        let place = |location, length| {
+            let range = CFRange { location, length };
+            let range = unsafe { CFRetained::from_raw(AXValueCreate(RANGE, (&raw const range).cast())?) };
+            ask("AXBoundsForRange", &range)
+        };
+        if range.length > 0 {
+            return place(range.location, range.length);
+        }
+        let before = (range.location > 0).then(|| place(range.location - 1, 1)).flatten();
+        beside(place(range.location, 1), before, place(range.location, 0), bounds(&field).ok())
+    };
+    // 网页里的光标要这样问
+    let of_page = || ask("AXBoundsForTextMarkerRange", &*get(&field, "AXSelectedTextMarkerRange").ok()?);
+    of_text().or_else(of_page).or_else(|| bounds(&field).ok().filter(|r| is_caret(*r)))
+}
+
+/// 从后一个字、前一个字、空的一段和输入框的位置，算出光标在哪。
+/// [实测] 系统自带的文本框说"空的一段"时，会高一行，所以先看旁边的字。
+fn beside(after: Option<Rect>, before: Option<Rect>, empty: Option<Rect>, field: Option<Rect>) -> Option<Rect> {
+    let letter = |r: &Rect| r.w > 0.0;
+    if let Some(r) = after.filter(letter) {
+        return Some(Rect { w: 0.0, ..r });
+    }
+    if let Some(r) = before.filter(letter) {
+        // 前面是换行时，它一直占到行尾，光标在下一行
+        return if r.w > r.h * 3.0 { empty.map(|e| Rect { y: r.y + r.h, ..e }) } else { Some(Rect { x: r.x + r.w, w: 0.0, ..r }) };
+    }
+    let e = empty?;
+    let above = field.is_some_and(|f| e.y + e.h <= f.y + 1.0);
+    Some(if above { Rect { y: e.y + e.h, ..e } } else { e })
+}
+
+/// 不知道的时候，有的应用会答一个空的、或者整页那么大的框。
+fn is_caret(r: Rect) -> bool {
+    (4.0..=80.0).contains(&r.h) && screens().iter().any(|s| {
+        let a = s.area;
+        (a.x - 1.0..=a.x + a.w).contains(&r.x) && (a.y - 40.0..=a.y + a.h).contains(&r.y)
+    })
+}
+
 /// 输入法的候选框正开着。有的应用不说自己在拼写，只能这样看。
 pub fn choosing(front: i32, input_method: &str) -> bool {
     parse(CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, 0)).iter().any(|w| {
@@ -395,4 +470,27 @@ fn stage_manager() -> bool {
 /// macOS 自己的"拖到边缘贴靠"开着没有。没改过就是开着。
 pub fn system_snap() -> bool {
     window_manager("EnableTilingByEdgeDrag") != Some(false) || window_manager("EnableTopTilingByEdgeDrag") != Some(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 数字是从系统自带的文本框里量来的，真的第一行在 689，一行高 18。
+    #[test]
+    fn the_caret_is_read_from_the_letters_beside_it() {
+        let r = |x: f64, y: f64, w: f64| Some(Rect { x, y, w, h: 18.0 });
+        let field = Some(Rect { x: 300.0, y: 689.0, w: 420.0, h: 220.0 });
+        let at = |after, before, empty| beside(after, before, empty, field).map(|r| (r.x, r.y, r.w));
+        assert_eq!(at(None, r(322.0, 689.0, 8.0), r(330.0, 671.0, 0.0)), Some((330.0, 689.0, 0.0)));
+        assert_eq!(at(r(322.0, 689.0, 8.0), r(314.0, 689.0, 8.0), r(322.0, 671.0, 0.0)), Some((322.0, 689.0, 0.0)));
+        // 刚换了行
+        assert_eq!(at(None, r(330.0, 689.0, 385.0), r(305.0, 689.0, 0.0)), Some((305.0, 707.0, 0.0)));
+        // 还没写字：高出了输入框，就往下挪一行；没高出的照用
+        assert_eq!(at(None, None, r(305.0, 671.0, 0.0)), Some((305.0, 689.0, 0.0)));
+        assert_eq!(at(None, None, r(305.0, 695.0, 0.0)), Some((305.0, 695.0, 0.0)));
+        // 问过了末尾，有的应用答的也是空的一段
+        assert_eq!(at(r(330.0, 671.0, 0.0), r(322.0, 689.0, 8.0), None), Some((330.0, 689.0, 0.0)));
+        assert_eq!(at(None, None, None), None);
+    }
 }

@@ -20,6 +20,9 @@ export interface Chrome {
   unsaved?: boolean;
   /** 工具里面还有一层，返回要先问它。 */
   inner?: boolean;
+  /** 在自己的窗口里：旁边有没有预览，搜索框右边留多宽给工具。 */
+  beside?: boolean;
+  corner?: number;
 }
 
 export interface Ask {
@@ -63,7 +66,7 @@ export interface Screen {
   close: () => void;
   /** 工具里的界面做完了，退回上一层。 */
   back: () => void;
-  /** 面板正开着并显示哪条命令。 */
+  /** 面板或者工具自己的窗口正显示哪条命令。 */
   showing: () => string | null;
   setQuery: (text: string) => void;
   key: (key: string) => void;
@@ -153,6 +156,7 @@ export function stopTool(id: string): void {
   lastUsed.delete(id);
   chromes.update((all) => without(all, id));
   troubles.update((all) => without(all, id));
+  widgets.update((all) => without(all, id));
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
   Tools.stop(id);
@@ -210,6 +214,32 @@ export function run(id: string, input: { text?: string } | null = null): void {
 
 export const tell = (tool: string, name: string, data: unknown = null) => send(tool, name, data);
 
+/** 卡片里的一行。 */
+export interface WidgetRow {
+  id: string;
+  title: string;
+  note?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  image?: string | null;
+}
+export interface WidgetContent {
+  rows: WidgetRow[];
+  note?: string | null;
+  empty?: string | null;
+}
+const widgets = signal<Record<string, WidgetContent>>({});
+export const contentOf = (tool: string) => widgets()[tool];
+
+/** 点了卡片里的一行。先收起面板，动作才落在用户原来的应用上。 */
+export function pickRow(tool: string, row: string): void {
+  invite(tool, 1);
+  screen.close();
+  lastUsed.set(tool, Date.now());
+  send(tool, "widget", { id: row });
+  expectAnswer(tool);
+}
+
 /** 工具自己说的、现在用不了的地方。 */
 const troubles = signal<Record<string, string>>({});
 export const troubleOf = (tool: string) => troubles()[tool];
@@ -248,6 +278,9 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       chromes.update((all) => ({ ...all, [tool]: { ...all[tool], ...chrome } }));
       return;
     }
+    case "widget":
+      widgets.update((all) => ({ ...all, [tool]: data as WidgetContent }));
+      return;
     case "close":
       if (showing) (data as { back?: boolean } | null)?.back ? screen.back() : screen.close();
       return;

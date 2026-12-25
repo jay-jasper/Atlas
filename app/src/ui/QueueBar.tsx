@@ -4,7 +4,7 @@ import { signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import type { QueueState } from "../runner";
-import { colors } from "../state";
+import { colors, glass } from "../state";
 import { Button } from "./parts";
 import { activeArea } from "./place";
 
@@ -40,8 +40,8 @@ function QueueBar() {
       <View
         role="status"
         style={{
-          maxWidth: SIZE.width, height: 44, paddingLeft: 20, paddingRight: 7, gap: 12, flexDirection: "row", alignItems: "center", borderRadius: 14,
-          backgroundColor: colors().panel, borderWidth: 1, borderColor: colors().selected,
+          maxWidth: SIZE.width, height: 44, paddingLeft: 20, paddingRight: 7, gap: 12, flexDirection: "row", alignItems: "center",
+          ...glass(), borderRadius: 14,
         }}
       >
         <Text style={{ flexShrink: 1, numberOfLines: 1, fontSize: 13, color: colors().text }}>{state() ? line(state()!) : ""}</Text>

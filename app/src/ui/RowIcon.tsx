@@ -1,27 +1,40 @@
 import { Shell } from "atlas-native";
 import { Image, signal, View } from "nsh";
+import all from "../../assets/all.svg";
 import answer from "../../assets/answer.svg";
-import { CATEGORIES } from "../categories";
+import { CATEGORIES, PALETTE, type PaletteColor } from "../categories";
 import type { Row } from "../search";
-import { commands } from "../tools";
+import { colors } from "../state";
+import { alpha } from "../theme";
+import { commands, type Tool, toolOf } from "../tools";
 
 /** 取过的图标留着，再搜到时马上显示。 */
 const loaded = new Map<string, string>();
 
+/** 工具的图标：白色线条，底色从浅到深，像系统的应用图标。 */
+export function Badge(props: { size: number; color: Pick<Tool, "color" | "category"> | PaletteColor; icon?: string; off?: boolean; all?: boolean }) {
+  const shades = () => PALETTE[typeof props.color === "string" ? props.color : (props.color.color ?? CATEGORIES[props.color.category])];
+  const inner = () => Math.round(props.size * 0.6);
+  return (
+    <View
+      style={{
+        width: props.size, height: props.size, borderRadius: props.size * 0.26, alignItems: "center", justifyContent: "center",
+        backgroundColor: props.off ? alpha(colors().text, 0.35) : shades()[1],
+        backgroundImage: props.off ? undefined : `linear-gradient(${shades()[0]}, ${shades()[1]})`,
+      }}
+    >
+      <Image src={props.all ? all : (props.icon ?? answer)} style={{ width: inner(), height: inner() }} />
+    </View>
+  );
+}
+
 export function RowIcon(props: { row: Row }) {
-  const { kind, value } = props.row;
-  const command = kind === "command" ? commands().get(props.row.id) : undefined;
-  if (kind === "answer" || kind === "command") {
-    return (
-      <View
-        style={{
-          width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center",
-          backgroundColor: command ? CATEGORIES[command.tool.category] : CATEGORIES.developer,
-        }}
-      >
-        <Image src={command?.icon ?? answer} style={{ width: 18, height: 18 }} />
-      </View>
-    );
+  const { id, kind, value } = props.row;
+  if (kind === "answer") return <Badge size={28} color="indigo" />;
+  if (kind === "command" || kind === "tool") {
+    const tool = kind === "tool" ? toolOf(id) : commands().get(id)?.tool;
+    const icon = kind === "tool" ? tool?.commands[0]?.icon : commands().get(id)?.icon;
+    return <Badge size={28} color={tool ?? "indigo"} icon={icon ?? ""} off={tool?.enabled === false} />;
   }
   const src = signal(loaded.get(value) ?? "");
   if (!src()) {

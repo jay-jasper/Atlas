@@ -4,6 +4,7 @@ import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { colors } from "../state";
 import { alpha } from "../theme";
+import { accent } from "./parts";
 
 export interface Action {
   title: string;
@@ -52,12 +53,12 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
             accessibilityState={{ selected: cursor() === i() }}
             onPress={() => choose(action())}
             style={{
-              height: 32, paddingHorizontal: 10, borderRadius: 8, flexDirection: "row", alignItems: "center",
-              backgroundColor: cursor() === i() ? colors().selected : "transparent",
+              height: 28, paddingHorizontal: 10, borderRadius: 8, flexDirection: "row", alignItems: "center",
+              backgroundColor: cursor() === i() ? accent() : "transparent",
             }}
           >
-            <Text style={{ flex: 1, fontSize: 13, color: colors().text }}>{action().title}</Text>
-            <Text style={{ fontSize: 12, color: colors().sub }}>{action().shortcut ? keymap.label(action().shortcut!) : ""}</Text>
+            <Text style={{ flex: 1, fontSize: 13, color: cursor() === i() ? "#FFFFFF" : colors().text }}>{action().title}</Text>
+            <Text style={{ fontSize: 12, color: cursor() === i() ? "#FFFFFFE0" : colors().sub }}>{action().shortcut ? keymap.label(action().shortcut!) : ""}</Text>
           </View>
         )}
       </Each>

@@ -23,9 +23,9 @@ test("试快捷键，挑工具，选权限；选完才开始运行", async () =>
   const app = await stage();
   await app.waitFor("text:按一下 ⌥Space");
   await app.press("label:按了快捷键");
-  await app.waitFor("text:装上这 2 个");
+  await app.waitFor("role:button[装上这 2 个]");
   await app.press("label:窗口管理");
-  await app.press("text:装上这 1 个");
+  await app.press("role:button[装上这 1 个]");
   expect(app.shows("剪贴板历史")).toBe(true);
   expect(app.shows("窗口管理")).toBe(false);
   // 两个都不预选
@@ -33,7 +33,7 @@ test("试快捷键，挑工具，选权限；选完才开始运行", async () =>
   expect(app.count("role:radio[checked]")).toBe(0);
   expect(app.texts("id:log")).toEqual([""]);
   await app.press("role:radio[允许]");
-  await app.press("text:继续");
+  await app.press("role:button[继续]");
   expect(app.shows("走完了")).toBe(true);
   expect(app.texts("id:log")).toEqual(["clips<start|clips<ping"]);
   expect(app.storage().welcomed).toBe("yes");
@@ -41,9 +41,9 @@ test("试快捷键，挑工具，选权限；选完才开始运行", async () =>
 
 test("每一步都能跳过；走过的不再出现", async () => {
   const app = await stage();
-  await app.waitFor("text:先跳过");
-  await app.press("text:先跳过");
-  await app.press("text:先不装");
+  await app.waitFor("role:button[先跳过]");
+  await app.press("role:button[先跳过]");
+  await app.press("role:button[先不装]");
   expect(app.shows("走完了")).toBe(true);
   const again = await stage({ welcomed: "yes" });
   expect(again.shows("走完了")).toBe(true);

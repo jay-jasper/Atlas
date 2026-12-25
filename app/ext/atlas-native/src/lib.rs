@@ -4,6 +4,8 @@ mod apps;
 mod calc;
 #[cfg(target_os = "macos")]
 mod clipboard;
+#[cfg(target_os = "macos")]
+mod controls;
 mod data;
 #[cfg(target_os = "macos")]
 mod dialogs;
@@ -43,6 +45,7 @@ fn native(registry: &mut Registry) {
 #[native_components(macos)]
 fn components(components: &nsh_platform_macos::Components) {
     tools::runner::register(components);
+    controls::register(|name, factory| components.register(name, factory));
 }
 
 /// 工具也能引用这个模块，所以每个函数先查是不是 Atlas 自己在用。工具的引擎永远没有 `application` 能力。
@@ -93,6 +96,17 @@ pub struct Use {
 pub struct Point {
     pub x: f64,
     pub y: f64,
+}
+
+/// 屏幕上的一块地方，从主屏左上角算起。
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct Place {
+    /// `caret` 是光标，`window` 是用户正在用的窗口。
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
 }
 
 #[derive(Default)]
@@ -246,6 +260,13 @@ impl Shell {
         Ok(apps::id_of(&PathBuf::from(path)))
     }
 
+    /// 用户正在用的应用叫什么。面板不会抢走它。
+    pub fn front_name(sys: System) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication();
+        Ok(app.and_then(|app| app.localizedName()).map(|name| name.to_string()))
+    }
+
     /// 请求控制其他应用，并打开系统设置里的那一页。
     pub async fn ask_accessibility(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
@@ -291,6 +312,34 @@ impl Shell {
         atlas_only(&sys)?;
         let at = objc2_app_kit::NSEvent::mouseLocation();
         Ok(Point { x: at.x, y: at.y })
+    }
+
+    /// 用户正在打字的地方；取不到光标就给他正在用的窗口。
+    pub async fn typing_at(sys: System) -> Result<Option<Place>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(|| {
+            let (kind, r) = match windows::ax::typing_at()? {
+                windows::ax::Typing::Caret(r) => ("caret", r),
+                windows::ax::Typing::Window(r) => ("window", r),
+            };
+            Some(Place { kind: kind.into(), x: r.x, y: r.y, width: r.w, height: r.h })
+        })
+        .await)
+    }
+
+    /// 现在按着哪些修饰键；0 是一个都没按。
+    pub fn modifiers(sys: System) -> Result<u32, String> {
+        atlas_only(&sys)?;
+        use objc2_app_kit::{NSEvent, NSEventModifierFlags as Flags};
+        Ok((NSEvent::modifierFlags_class() & (Flags::Command | Flags::Shift | Flags::Option | Flags::Control)).bits() as u32)
+    }
+
+    /// 窗口留着，把键盘还给用户正在用的应用。
+    pub fn release_keyboard(sys: System) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        typing::release_keyboard();
+        Ok(())
     }
 
     /// 应用或文件的图标，返回图片文件的位置。

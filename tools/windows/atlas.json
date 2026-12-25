@@ -5,8 +5,8 @@
     "en": "Window management"
   },
   "summary": {
-    "zh": "用快捷键、小地图或拖到边缘，把窗口放到想要的位置",
-    "en": "Place windows with shortcuts, the map, or by dragging to an edge"
+    "zh": "用快捷键、首页卡片或拖到边缘，把窗口放到想要的位置",
+    "en": "Place windows with shortcuts, its Home card, or by dragging to an edge"
   },
   "version": "1.0.0",
   "atlasApi": "1.0",
@@ -15,10 +15,19 @@
     "macos"
   ],
   "background": true,
-  "map": [
+  "home": [
+    "center",
+    "restore"
+  ],
+  "widget": [
     "left",
     "right",
-    "fill"
+    "fill",
+    "comfortable",
+    "third-left",
+    "third-center",
+    "two-thirds-right",
+    "top-right"
   ],
   "commands": [
     {

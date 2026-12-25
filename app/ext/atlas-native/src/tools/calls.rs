@@ -181,6 +181,10 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
 fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
     match call {
         "settings.all" => with_store(|store| json!(store.get(tool).map(|t| t.setting_values()).unwrap_or_default())),
+        "widget.set" => {
+            let content = with_store(|store| store.get(tool).map(|t| super::widget(t, &data)))?.ok_or("off")??;
+            Ok(emit(tool, "widget", content).into())
+        }
         "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),
         "tool.problem" => {
             if let Some(text) = data["text"].as_str() {

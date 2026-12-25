@@ -1,21 +1,22 @@
 import { Shell, Tools } from "atlas-native";
 import { appInfo, colorScheme, keymap, resource, screenReaderEnabled, Scroll, signal, Text, View } from "nsh";
-import { ShortcutInput } from "nsh/base";
+import { TitleBar } from "nsh/base";
 import { FileDialog, Window, type WindowRef } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import {
   changeShortcut, chinese, chooseLanguage, englishKeyboard, type Language, language, loadLoginItem, openAtLogin, opensAtLogin, shortcut, shortcutTaken,
   useEnglishKeyboard,
 } from "../settings";
+import { type Style, STYLES } from "../home";
 import { hotkeyProblem } from "../hotkeys";
 import { developer, reload, setDeveloper } from "../developer";
 import { chooseTheme, currentTheme, windowColors } from "../state";
-import { colorsOf, type Scheme, THEME_IDS, type ThemeId } from "../theme";
-import { fromNative, tools } from "../tools";
+import { alpha, colorsOf, contrast, type Scheme, THEME_IDS, type ThemeId } from "../theme";
+import { chooseStyle, fromNative, homeStyle, tools } from "../tools";
 import { NEEDS } from "./AccessibilityGuide";
 import { HotkeyLine } from "./HotkeyLine";
 import { openInstall } from "./Install";
-import { Button, Heading, Line, Toggle } from "./parts";
+import { accent, Button, Choice, Dark, Group, Heading, KeyField, Line, Symbol, Toggle, systemDark } from "./parts";
 import { PermissionLine, permissionName } from "./Permissions";
 import { SyncLine } from "./SyncLine";
 
@@ -24,12 +25,25 @@ type Page = (typeof PAGES)[number];
 
 let settingsWindow: WindowRef | undefined;
 
+const SIDEBAR = 200;
+const BAR = 52;
+/** 侧栏里每页的图标和底色，和"系统设置"一样。 */
+const LOOKS: Record<Page, [symbol: string, color: string]> = {
+  general: ["gearshape.fill", "#77777D"],
+  shortcuts: ["keyboard.fill", "#5E5CE6"],
+  themes: ["paintpalette.fill", "#0A84FF"],
+  permissions: ["hand.raised.fill", "#1F7AE0"],
+  developer: ["hammer.fill", "#5A6472"],
+};
+/** 强调色上的字：黄色这类浅的用黑字。 */
+const onAccent = () => (contrast("#FFFFFF", accent()) >= 3 ? "#FFFFFF" : "#000000");
+
 export function openSettings(): void {
   void loadLoginItem();
   if (settingsWindow?.state()) return settingsWindow.focus();
   settingsWindow = Window.open(() => <Settings />, {
-    id: "settings", title: t("settings.title"), defaultSize: { width: 820, height: 640 }, minSize: { width: 640, height: 420 },
-    defaultPosition: "center",
+    id: "settings", title: t("settings.title"), defaultSize: { width: 760, height: 560 }, minSize: { width: 640, height: 420 },
+    defaultPosition: "center", titleBar: { style: "hidden", height: BAR }, backdrop: "sidebar",
   });
   settingsWindow.focus();
 }
@@ -37,74 +51,77 @@ export function openSettings(): void {
 export function Settings() {
   const page = signal<Page>("general");
   return (
-    <View style={{ flex: 1, flexDirection: "row", backgroundColor: windowColors().panel }}>
-      <View role="tablist" style={{ width: 180, padding: 12, gap: 4, backgroundColor: windowColors().shore }}>
-        <Each of={PAGES}>
-          {(id) => (
-            <View
-              role="tab"
-              accessibilityState={{ selected: page() === id() }}
-              onPress={() => page.set(id())}
-              style={{
-                height: 32, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center",
-                backgroundColor: page() === id() ? windowColors().selected : "transparent",
-              }}
-            >
-              <Text style={{ fontSize: 13, color: windowColors().text }}>{t(`settings.${id()}`)}</Text>
-            </View>
-          )}
-        </Each>
-      </View>
-      <Scroll style={{ flex: 1 }}>
-        <View style={{ padding: 24, gap: 24 }}>
-          <Text role="header" style={{ fontSize: 20, fontWeight: 600, color: windowColors().text }}>{t(`settings.${page()}`)}</Text>
-          <If when={page() === "general"}><General /></If>
-          <If when={page() === "shortcuts"}><Shortcuts /></If>
-          <If when={page() === "themes"}><Themes /></If>
-          <If when={page() === "permissions"}><Permissions /></If>
-          <If when={page() === "developer"}><Developer /></If>
+    <Dark.Provider value={systemDark}>
+    <View style={{ flex: 1, flexDirection: "row" }}>
+      <View style={{ width: SIDEBAR }}>
+        <TitleBar style={{ height: BAR }} />
+        <View role="tablist" style={{ paddingHorizontal: 10, gap: 2 }}>
+          <Each of={PAGES}>
+            {(id) => {
+              const on = () => page() === id();
+              return (
+                <View
+                  role="tab"
+                  accessibilityState={{ selected: on() }}
+                  onPress={() => page.set(id())}
+                  style={{
+                    height: 32, paddingHorizontal: 8, gap: 8, borderRadius: 8, flexDirection: "row", alignItems: "center",
+                    backgroundColor: on() ? accent() : "transparent",
+                  }}
+                >
+                  <View style={{ width: 20, height: 20, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: LOOKS[id()][1] }}>
+                    <Symbol name={LOOKS[id()][0]} size={11} color="#FFFFFF" />
+                  </View>
+                  <Text style={{ fontSize: 13, color: on() ? onAccent() : windowColors().text }}>{t(`settings.${id()}`)}</Text>
+                </View>
+              );
+            }}
+          </Each>
         </View>
-      </Scroll>
+      </View>
+      <View style={{ flex: 1, backgroundColor: systemDark() ? "#1E1E20" : "#FFFFFF" }}>
+        <TitleBar style={{ height: BAR, paddingHorizontal: 20, alignItems: "center" }}>
+          <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: windowColors().text }}>{t(`settings.${page()}`)}</Text>
+        </TitleBar>
+        <Scroll style={{ flex: 1 }}>
+          <View style={{ paddingHorizontal: 20, paddingBottom: 20, gap: 20 }}>
+            <If when={page() === "general"}><General /></If>
+            <If when={page() === "shortcuts"}><Shortcuts /></If>
+            <If when={page() === "themes"}><Themes /></If>
+            <If when={page() === "permissions"}><Permissions /></If>
+            <If when={page() === "developer"}><Developer /></If>
+          </View>
+        </Scroll>
+      </View>
     </View>
+    </Dark.Provider>
   );
 }
 
 function General() {
   const refused = signal(false);
-  const languages: Language[] = ["system", "zh", "en"];
+  const languages = () => (["system", "zh", "en"] as Language[]).map((value) => ({ value, title: t(`language.${value}`) }));
   return (
-    <View style={{ gap: 12 }}>
-      <Line colors={windowColors()} title={t("settings.login")} note={refused() ? t("settings.loginRefused") : undefined}>
-        <Toggle label={t("settings.login")} on={opensAtLogin()} onChange={async (on) => refused.set(!(await openAtLogin(on)))} />
-      </Line>
-      <Line colors={windowColors()} title={t("settings.language")}>
-        <View role="radiogroup" accessibilityLabel={t("settings.language")} style={{ flexDirection: "row", gap: 4 }}>
-          <Each of={languages}>
-            {(id) => (
-              <View
-                role="radio"
-                accessibilityState={{ checked: language() === id() }}
-                onPress={() => chooseLanguage(id())}
-                style={{
-                  height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center",
-                  backgroundColor: language() === id() ? windowColors().selected : "transparent",
-                }}
-              >
-                <Text style={{ fontSize: 13, color: windowColors().text }}>{t(`language.${id()}`)}</Text>
-              </View>
-            )}
-          </Each>
-        </View>
-      </Line>
-      <Line colors={windowColors()} title={t("settings.english")} note={t("settings.englishNote")}>
-        <Toggle label={t("settings.english")} on={englishKeyboard()} onChange={useEnglishKeyboard} />
-      </Line>
-      <SyncLine />
-      <Missing />
-      <Line colors={windowColors()} title={t("settings.version")}>
-        <Text style={{ fontSize: 13, color: windowColors().sub }}>{appInfo().version ?? ""}</Text>
-      </Line>
-    </View>
+    <>
+      <Group colors={windowColors()}>
+        <Line colors={windowColors()} title={t("settings.login")} note={refused() ? t("settings.loginRefused") : undefined}>
+          <Toggle label={t("settings.login")} on={opensAtLogin()} onChange={async (on) => refused.set(!(await openAtLogin(on)))} />
+        </Line>
+        <Line colors={windowColors()} title={t("settings.language")}>
+          <Choice colors={windowColors()} label={t("settings.language")} options={languages()} value={language()} onChange={chooseLanguage} />
+        </Line>
+        <Line colors={windowColors()} title={t("settings.english")} note={t("settings.englishNote")}>
+          <Toggle label={t("settings.english")} on={englishKeyboard()} onChange={useEnglishKeyboard} />
+        </Line>
+      </Group>
+      <Group colors={windowColors()}><SyncLine /></Group>
+      <Group colors={windowColors()}>
+        <Missing />
+        <Line colors={windowColors()} title={t("settings.version")}>
+          <Text style={{ fontSize: 13, color: windowColors().sub }}>{appInfo().version ?? ""}</Text>
+        </Line>
+      </Group>
+    </>
   );
 }
 
@@ -136,33 +153,84 @@ function Shortcuts() {
       .flatMap((tool) => tool.commands.map((command) => ({ tool: tool.id, command })))
       .sort((a, b) => Number(!hotkeyProblem(a.command.id)) - Number(!hotkeyProblem(b.command.id)));
   return (
-    <View style={{ gap: 4 }}>
+    <>
+    <Group colors={windowColors()}>
     <Line colors={windowColors()} title={t("shortcut.open")} note={note()}>
-      <ShortcutInput
-        accessibilityLabel={t("shortcut.open")}
-        placeholder={t("shortcut.record")}
+      <KeyField
+        colors={windowColors()}
+        label={t("shortcut.open")}
         value={shortcut()}
-        class="text-sm focus:border-2 focus:border-blue-600"
-        onChange={async ({ value }) => refused.set((await changeShortcut(value)) ? "" : value)}
-        style={{
-          height: 32, minWidth: 120, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center", backgroundColor: windowColors().shore,
-        }}
+        onChange={async (keys) => refused.set((await changeShortcut(keys)) ? "" : keys)}
       />
     </Line>
+    </Group>
     <If when={screenReaderEnabled() && lines().some((l) => l.command.hotkey?.startsWith("ctrl+alt+"))}>
       <Text style={{ fontSize: 13, color: windowColors().text }}>{t("shortcut.voiceOver")}</Text>
     </If>
-    <Each of={lines()} key={(l) => l.command.id}>
-      {(line) => <HotkeyLine tool={line().tool} command={line().command} colors={windowColors()} />}
-    </Each>
-    </View>
+    <If when={lines().length}>
+      <Group colors={windowColors()}>
+        <Each of={lines()} key={(l) => l.command.id}>
+          {(line) => <HotkeyLine tool={line().tool} command={line().command} colors={windowColors()} />}
+        </Each>
+      </Group>
+    </If>
+    </>
   );
 }
 
 function Themes() {
   return (
-    <View role="radiogroup" accessibilityLabel={t("settings.themes")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-      <Each of={THEME_IDS}>{(id) => <ThemeCard id={id()} />}</Each>
+    <>
+      <View style={{ gap: 10 }}>
+        <Heading colors={windowColors()}>{t("home.style")}</Heading>
+        <View role="radiogroup" accessibilityLabel={t("home.style")} style={{ flexDirection: "row", gap: 16 }}>
+          <Each of={STYLES}>{(style) => <StyleCard style={style()} />}</Each>
+        </View>
+        <Text style={{ fontSize: 12, color: windowColors().sub }}>{t("home.styleNote")}</Text>
+      </View>
+      <View style={{ gap: 10 }}>
+        <Heading colors={windowColors()}>{t("theme.title")}</Heading>
+        <View role="radiogroup" accessibilityLabel={t("theme.title")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+          <Each of={THEME_IDS}>{(id) => <ThemeCard id={id()} />}</Each>
+        </View>
+      </View>
+    </>
+  );
+}
+
+/** 首页的一种风格，画个大概。 */
+function StyleCard(props: { style: Style }) {
+  const chosen = () => homeStyle() === props.style;
+  const ink = (strength: number) => alpha(windowColors().text, strength);
+  const dots = (count: number, size: number) => (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: size * 0.7 }}>
+      <Each of={Array.from({ length: count }, (_, i) => i)}>{() => <View style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: ink(0.4) }} />}</Each>
+    </View>
+  );
+  return (
+    <View role="radio" accessibilityLabel={t(`home.style.${props.style}`)} accessibilityState={{ checked: chosen() }} onPress={() => chooseStyle(props.style)} style={{ width: 160, gap: 6 }}>
+      <View style={{ height: 96, padding: 10, gap: 8, borderRadius: 10, backgroundColor: windowColors().land, borderWidth: chosen() ? 3 : 1, borderColor: chosen() ? accent() : windowColors().selected }}>
+        <View style={{ height: 8, width: 64, borderRadius: 3, backgroundColor: ink(0.25) }} />
+        <If when={props.style === "panel"}>
+          <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
+            <View style={{ flex: 1, borderRadius: 6, backgroundColor: ink(0.15) }} />
+            <View style={{ flex: 1, borderRadius: 6, backgroundColor: ink(0.15) }} />
+          </View>
+          {dots(5, 12)}
+        </If>
+        <If when={props.style === "icons"}>{dots(10, 16)}</If>
+        <If when={props.style === "list"}>
+          <Each of={[70, 54, 62, 46]}>
+            {(width) => (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: ink(0.4) }} />
+                <View style={{ width: width(), height: 5, borderRadius: 2, backgroundColor: ink(0.2) }} />
+              </View>
+            )}
+          </Each>
+        </If>
+      </View>
+      <Text style={{ fontSize: 13, color: windowColors().text }}>{chosen() ? t("theme.current", { name: t(`home.style.${props.style}`) }) : t(`home.style.${props.style}`)}</Text>
     </View>
   );
 }
@@ -176,18 +244,21 @@ function ThemeCard(props: { id: ThemeId }) {
       accessibilityLabel={t(`theme.${props.id}`)}
       accessibilityState={{ checked: chosen() }}
       onPress={() => chooseTheme(props.id)}
-      style={{ width: 176, gap: 8 }}
+      style={{ width: 160, gap: 6 }}
     >
       <View
         style={{
-          height: 104, padding: 10, gap: 8, borderRadius: 12, backgroundColor: c().panel,
-          borderWidth: chosen() ? 3 : 1, borderColor: chosen() ? windowColors().text : windowColors().selected,
+          height: 96, padding: 10, gap: 8, borderRadius: 10, backgroundColor: c().panel,
+          borderWidth: chosen() ? 3 : 1, borderColor: chosen() ? accent() : windowColors().selected,
         }}
       >
         <View style={{ height: 14, width: 84, borderRadius: 4, backgroundColor: c().selected }} />
-        <View style={{ flex: 1, borderRadius: 8, padding: 8, flexDirection: "row", gap: 10, backgroundColor: c().water }}>
-          <View style={{ flex: 1, borderRadius: 12, borderWidth: 3, borderColor: c().shore, backgroundColor: c().land }} />
-          <View style={{ flex: 1, borderRadius: 14, borderWidth: 3, borderColor: c().shore, backgroundColor: c().land }} />
+        <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
+          <View style={{ flex: 1, borderRadius: 6, backgroundColor: c().land }} />
+          <View style={{ flex: 1, borderRadius: 6, backgroundColor: c().land }} />
+        </View>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          <Each of={[0.5, 0.35, 0.35, 0.35]} key="index">{(strength) => <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: alpha(c().text, strength()) }} />}</Each>
         </View>
       </View>
       <Text style={{ fontSize: 13, color: windowColors().text }}>
@@ -220,16 +291,18 @@ function Permissions() {
       </If>
       <Each of={groups()} key={(g) => g.title}>
         {(group) => (
-          <View style={{ gap: 4 }}>
+          <View style={{ gap: 6 }}>
             <Heading colors={windowColors()}>{group().title}</Heading>
-            <Each of={group().lines} key={(l) => `${l.tool.id} ${l.permission.name}`}>
-              {(line) => <PermissionLine tool={line().tool} permission={line().permission} colors={windowColors()} showTool={!byTool()} />}
-            </Each>
+            <Group colors={windowColors()}>
+              <Each of={group().lines} key={(l) => `${l.tool.id} ${l.permission.name}`}>
+                {(line) => <PermissionLine tool={line().tool} permission={line().permission} colors={windowColors()} showTool={!byTool()} />}
+              </Each>
+            </Group>
           </View>
         )}
       </Each>
       <If when={all().length === 0}>
-        <Text style={{ fontSize: 15, color: windowColors().text }}>{t("permission.none")}</Text>
+        <Text style={{ fontSize: 13, color: windowColors().text }}>{t("permission.none")}</Text>
       </If>
     </View>
   );
@@ -241,7 +314,7 @@ function Developer() {
     if (folder) await openInstall([folder]);
   };
   return (
-    <View style={{ gap: 12 }}>
+    <Group colors={windowColors()}>
       <Line colors={windowColors()} title={t("developer.mode")} note={t("developer.risk")}>
         <Toggle label={t("developer.mode")} on={developer()} onChange={setDeveloper} />
       </Line>
@@ -257,6 +330,6 @@ function Developer() {
           )}
         </Each>
       </If>
-    </View>
+    </Group>
   );
 }

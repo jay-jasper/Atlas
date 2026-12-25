@@ -1,6 +1,7 @@
 // 工具的入口：Atlas 叫它执行哪条命令，它就执行或者显示哪个界面。
 import { effect, host, keymap, mount, type JSX, signal, untracked, View } from "nsh";
 import { Window } from "nsh/desktop";
+import { frame } from "./frame";
 import { AtlasError, call, colors, loadSettings, post } from "./host";
 
 /** 一件能做的事。第一件是按回车做的。 */
@@ -62,9 +63,14 @@ export function setChrome(next: Chrome): void {
 }
 
 type KeyHandler = (key: string) => void;
-let onKey: KeyHandler = () => {};
+let onKey: KeyHandler | undefined;
+/** 内容还没读好时按的键，读好了再补上。 */
+let early: string[] = [];
 /** 列表用它收 Atlas 转来的方向键。同一时间只有一个。 */
-export const handleKeys = (handler: KeyHandler) => void (onKey = handler);
+export function handleKeys(handler: KeyHandler | undefined): void {
+  onKey = handler;
+  if (handler) for (const key of early.splice(0)) handler(key);
+}
 
 let onBack: (() => boolean) | undefined;
 /** 里面还有一层时，返回键先问这里；处理了就返回 `true`。 */
@@ -103,12 +109,17 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     if (!found) return void perform(() => custom?.(command));
     if (!found.view) return void perform(() => found.run?.(input ?? {}));
     query.set("");
-    onKey = () => {};
+    onKey = undefined;
+    early = [];
     onBack = undefined;
     showing.set({ id: command, input: input ?? {}, n: ++n });
   });
   host.on("query", (event) => query.set((event as { text: string }).text));
-  host.on("key", (event) => onKey((event as { key: string }).key));
+  host.on("key", (event) => {
+    const { key } = event as { key: string };
+    if (onKey) onKey(key);
+    else early.push(key);
+  });
   host.on("act", (event) => {
     const action = shown().actions?.find((a) => a.title === (event as { title: string }).title);
     if (action) void perform(action.run);
@@ -137,7 +148,7 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
       if (search === false && first) keymap.bind("mod+enter", () => void perform(first.run), { when: "always", scope: "app" });
     });
     return (
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: frame()?.top ?? 0 }}>
         <Each of={showing() ? [showing()!] : []} key={(s) => s.n}>
           {(s) => commands[s().id]!.view!(s().input)}
         </Each>

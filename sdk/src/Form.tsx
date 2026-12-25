@@ -1,7 +1,14 @@
-// 表单用的控件，样子跟着 Atlas 的主题。
-import { type InputRef, type JSX, Scroll, Text, View } from "nsh";
+// 表单用的控件。Mac 上按钮、开关、下拉菜单是真的系统控件，由 Atlas 登记；其他平台先画一个。
+import { type InputRef, type JSX, nativeComponent, type NativeComponentRef, platform, Scroll, Text, View } from "nsh";
 import { Input, Switch } from "nsh/base";
-import { colors } from "./host";
+import { colors, look } from "./host";
+
+const mac = platform.os === "macos";
+const NativeButton = nativeComponent<{ title: string; dark: boolean }, { fire: null }>("atlas.button", { props: ["title", "dark"], events: ["fire"] });
+const NativeSwitch = nativeComponent<{ on: boolean; dark: boolean }, { change: { on: boolean } }>("atlas.switch", { props: ["on", "dark"], events: ["change"] });
+const NativeChoice = nativeComponent<{ options: [string, string][]; value: string; dark: boolean }, { change: { value: string } }>("atlas.choice", {
+  props: ["options", "value", "dark"], events: ["change"],
+});
 
 export function Form(props: { children: JSX.Element | JSX.Element[] }) {
   return (
@@ -51,8 +58,8 @@ export function TextField(props: TextFieldProps) {
         value={props.value}
         onChange={({ value }) => props.onChange(value)}
         style={{
-          height: lines > 0 ? lines * 20 + 16 : 34, paddingVertical: lines > 0 ? 8 : 0, paddingHorizontal: 10, borderRadius: 8,
-          borderWidth: 1, borderColor: colors().selected, fontSize: 15, color: colors().text, backgroundColor: colors().panel,
+          height: lines > 0 ? lines * 18 + 14 : 26, paddingVertical: lines > 0 ? 6 : 0, paddingHorizontal: 8, borderRadius: 6,
+          borderWidth: 1, borderColor: colors().selected, fontSize: 13, color: colors().text, backgroundColor: colors().land,
           placeholderColor: colors().sub,
         }}
       />
@@ -61,6 +68,28 @@ export function TextField(props: TextFieldProps) {
 }
 
 export function Choices<T extends string>(props: { label: string; value: T; options: { value: T; title: string }[]; onChange: (value: T) => void }) {
+  let control: NativeComponentRef | undefined;
+  if (mac) {
+    return (
+      <View
+        role="combobox"
+        accessibilityLabel={props.label}
+        accessibilityValue={{ text: props.options.find((o) => o.value === props.value)?.title ?? "" }}
+        onPress={() => control?.command("open")}
+        style={{ alignSelf: "flex-start" }}
+      >
+        <NativeChoice
+          ref={(node) => (control = node)}
+          testID="choice"
+          options={props.options.map((o): [string, string] => [o.value, o.title])}
+          value={props.value}
+          dark={look().dark}
+          onChange={({ value }) => props.onChange(value as T)}
+          style={{ minWidth: 60, minHeight: 20 }}
+        />
+      </View>
+    );
+  }
   return (
     <View role="radiogroup" accessibilityLabel={props.label} style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
       <Each of={props.options} key={(o) => o.value}>
@@ -83,18 +112,34 @@ export function Choices<T extends string>(props: { label: string; value: T; opti
 }
 
 export function Toggle(props: { label: string; note?: string; value: boolean; onChange: (on: boolean) => void }) {
+  let control: NativeComponentRef | undefined;
+  const change = async (on: boolean) => {
+    await props.onChange(on);
+    control?.command("settle"); // 没改成时回到原来的样子
+  };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 13, color: colors().text }}>{props.label}</Text>
         <If when={props.note}>{(note) => <Text style={{ fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
       </View>
-      <Switch checked={props.value} onChange={({ checked }) => props.onChange(checked)} accessibilityLabel={props.label} />
+      <If when={mac} else={<Switch checked={props.value} onChange={({ checked }) => props.onChange(checked)} accessibilityLabel={props.label} />}>
+        <View role="switch" accessibilityLabel={props.label} accessibilityState={{ checked: props.value }} onPress={() => void change(!props.value)}>
+          <NativeSwitch ref={(node) => (control = node)} on={props.value} dark={look().dark} onChange={({ on }) => void change(on)} style={{ minWidth: 36, minHeight: 20 }} />
+        </View>
+      </If>
     </View>
   );
 }
 
 export function Button(props: { title: string; onPress: () => void }) {
+  if (mac) {
+    return (
+      <View role="button" accessibilityLabel={props.title} onPress={props.onPress} style={{ alignSelf: "flex-start" }}>
+        <NativeButton title={props.title} dark={look().dark} onFire={props.onPress} style={{ minWidth: 40, minHeight: 20 }} />
+      </View>
+    );
+  }
   return (
     <View
       role="button"

@@ -1,11 +1,11 @@
 // 设置窗口里的同步文件夹：选文件夹、设密码、看上次什么时候同步的。
 import { Tools } from "atlas-native";
-import { cleanup, signal, View } from "nsh";
+import { cleanup, signal } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import { windowColors } from "../state";
-import { Button, Line } from "./parts";
+import { Button, fieldStyle, Line } from "./parts";
 
 interface Status {
   folder: string;
@@ -72,7 +72,7 @@ export function SyncLine() {
     return `${now.folder}\n${now.last ? t("sync.last", { ago: ago(now.last) }) : t("sync.waiting")}`;
   };
   return (
-    <View style={{ gap: 8 }}>
+    <>
       <Line colors={windowColors()} title={t("sync.title")} note={note()}>
         <If when={status()?.error?.includes("sync:password")}>
           <Button colors={windowColors()} title={t("sync.again")} onPress={() => ask(status()!.folder)} />
@@ -93,7 +93,7 @@ export function SyncLine() {
               value={password()}
               onChange={({ value }) => password.set(value)}
               onSubmit={() => void begin(false)}
-              style={{ width: 180, height: 30, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: windowColors().text, backgroundColor: windowColors().shore }}
+              style={{ ...fieldStyle(windowColors()), width: 180 }}
             />
             <If when={wrong().includes("sync:password")}>
               <Button colors={windowColors()} title={t("sync.renew")} onPress={() => void begin(true)} />
@@ -103,6 +103,6 @@ export function SyncLine() {
           </Line>
         )}
       </If>
-    </View>
+    </>
   );
 }

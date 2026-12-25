@@ -93,15 +93,6 @@ category.developer:
 category.automation:
   zh: 自动化
   en: Automation
-map.more:
-  zh: 还有 %{count} 个
-  en: "%{count} more"
-map.label:
-  zh: 工具地图
-  en: Tool map
-map.keys:
-  zh: 点一个工具，或直接打字
-  en: Pick a tool, or just start typing
 nav.back:
   zh: 返回
   en: Back
@@ -132,18 +123,6 @@ action.copyFile:
 action.copy:
   zh: 复制
   en: Copy
-action.addToMap:
-  zh: 放上地图
-  en: Add to map
-action.removeFromMap:
-  zh: 从地图拿下来
-  en: Remove from map
-action.moveIsland:
-  zh: 移动这座岛
-  en: Move this island
-map.moving:
-  zh: 方向键移动这座岛，回车放下
-  en: Arrow keys move this island, Return to drop it
 search.more:
   zh: ⌘K 更多
   en: ⌘K for more
@@ -162,9 +141,6 @@ settings.general:
 settings.shortcuts:
   zh: 快捷键
   en: Shortcuts
-settings.themes:
-  zh: 主题
-  en: Themes
 settings.login:
   zh: 登录时启动
   en: Open at login
@@ -420,9 +396,6 @@ install.many:
 install.failed:
   zh: '没装上：%{reason}'
   en: 'Couldn’t install: %{reason}'
-install.island:
-  zh: '装好后在“%{name}”里'
-  en: 'goes to “%{name}”'
 install.background:
   zh: 会一直在后台运行。
   en: Always runs in the background.
@@ -489,9 +462,6 @@ manifest.command:
 manifest.path:
   zh: '文件要放在工具自己的文件夹里：%{detail}'
   en: 'The file must be inside the tool’s folder: %{detail}'
-manifest.map:
-  zh: '最多放 %{detail} 条命令到地图上'
-  en: 'At most %{detail} commands can go on the map'
 manifest.setting:
   zh: '这项设置写得不对：%{detail}'
   en: 'This setting is wrong: %{detail}'
@@ -708,3 +678,138 @@ sync.notReady:
 manifest.reserved:
   zh: '“%{detail}”以 atlas. 开头，这是留给官方工具的，请换一个编号'
   en: '“%{detail}” starts with atlas., which is reserved for official tools. Use another id'
+theme.system:
+  zh: 跟随系统
+  en: Match the system
+home.label:
+  zh: '首页'
+  en: 'Home'
+home.all:
+  zh: '全部工具'
+  en: 'All tools'
+home.keys:
+  zh: '打字搜索，或点一个'
+  en: 'Type to search, or pick one'
+home.count:
+  zh: '%{count} 个工具'
+  en: '%{count} tools'
+home.commands:
+  zh: '%{count} 个命令'
+  en: '%{count} commands'
+home.moves:
+  zh: '会移动 %{app}'
+  en: 'Moves %{app}'
+home.hidden:
+  zh: '内容已隐藏'
+  en: 'Content hidden'
+home.hide:
+  zh: '隐藏%{name}的内容'
+  en: 'Hide %{name} content'
+home.show:
+  zh: '显示%{name}的内容'
+  en: 'Show %{name} content'
+home.more:
+  zh: '看%{name}的全部'
+  en: 'See all of %{name}'
+home.nothing:
+  zh: '还没有内容'
+  en: 'Nothing yet'
+home.widget:
+  zh: '在首页显示卡片'
+  en: 'Show its card on Home'
+home.addIcon:
+  zh: '放上首页'
+  en: 'Add to Home'
+home.removeIcon:
+  zh: '从首页拿下来'
+  en: 'Remove from Home'
+home.moveIcon:
+  zh: '移动图标'
+  en: 'Move icon'
+home.moving:
+  zh: '方向键移动图标，回车放下'
+  en: 'Arrow keys move the icon, Return to drop it'
+manifest.home:
+  zh: '最多放 %{detail} 条命令到首页'
+  en: 'At most %{detail} commands can go on Home'
+manifest.window:
+  zh: '自己的窗口写得不对：“%{detail}”要是一项选择设置，选项只能是 caret、bottom、side、panel'
+  en: 'The window is wrong: “%{detail}” must be a select setting whose choices are caret, bottom, side or panel'
+window.keep:
+  zh: 一直开着
+  en: Keep open
+manifest.widget:
+  zh: '首页卡片写得不对：写 1 到 %{detail} 条命令，或者后台工具写 list'
+  en: 'The Home card is wrong: name 1 to %{detail} commands, or use list in a background tool'
+manifest.color:
+  zh: '没有这种图标底色：%{detail}'
+  en: 'Unknown icon color: %{detail}'
+install.category:
+  zh: '类别是“%{name}”'
+  en: 'category: “%{name}”'
+settings.themes:
+  zh: '外观'
+  en: 'Appearance'
+theme.title:
+  zh: '颜色'
+  en: 'Colors'
+home.widgetNote:
+  zh: '内容直接显示在首页，不用先打开工具'
+  en: 'See its content on Home without opening the tool'
+home.style:
+  zh: '首页风格'
+  en: 'Home style'
+home.style.panel:
+  zh: '控制台'
+  en: 'Panel'
+home.style.icons:
+  zh: '图标'
+  en: 'Icons'
+home.style.list:
+  zh: '列表'
+  en: 'List'
+home.styleNote:
+  zh: '每种风格各记各的摆法。想自己排，在首页按 ⌘E'
+  en: 'Each style keeps its own layout. Press ⌘E on Home to arrange it'
+home.edit:
+  zh: '编辑'
+  en: 'Edit'
+home.done:
+  zh: '完成'
+  en: 'Done'
+home.editing:
+  zh: '拖动换位置，点减号拿下来'
+  en: 'Drag to move, minus to remove'
+home.reset:
+  zh: '恢复默认'
+  en: 'Reset'
+home.addCard:
+  zh: '加上%{name}卡片'
+  en: 'Add %{name} card'
+home.search:
+  zh: '搜命令，放上首页'
+  en: 'Search for a command to add'
+home.remove:
+  zh: '拿下%{name}'
+  en: 'Remove %{name}'
+home.removeCard:
+  zh: '拿下%{name}卡片'
+  en: 'Remove %{name} card'
+home.widen:
+  zh: '变宽'
+  en: 'Widen'
+home.narrow:
+  zh: '变窄'
+  en: 'Narrow'
+home.cardFirst:
+  zh: '把这张卡片移到最前'
+  en: 'Move this card first'
+home.cardWiden:
+  zh: '让这张卡片占一整行'
+  en: 'Give this card a full row'
+home.cardNarrow:
+  zh: '让这张卡片占半行'
+  en: 'Give this card half a row'
+home.cardRemove:
+  zh: '从首页拿下这张卡片'
+  en: 'Remove this card from Home'

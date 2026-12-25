@@ -4,7 +4,9 @@ import { computed, Image, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { Row } from "../search";
 import { colors } from "../state";
+import { alpha } from "../theme";
 import { commands } from "../tools";
+import { accent } from "./parts";
 
 export const PREVIEW_WIDTH = 280;
 const PICTURES = /\.(png|jpe?g|gif|webp|heic|bmp|tiff?|svg)$/i;
@@ -22,18 +24,24 @@ export function Preview(props: { row: Row }) {
   return (
     <View accessibilityLabel={t("preview.label")} style={{ width: PREVIEW_WIDTH, padding: 20, alignItems: "center", justifyContent: "center" }}>
       <If when={frame()} else={<Image src={props.row.value} style={{ width, height: 260, objectFit: "contain", borderRadius: 8 }} />}>
-        {(place) => (
-          <View style={{ width, height: height(), borderRadius: 10, backgroundColor: colors().water }}>
-            <View
-              testID="landing"
-              style={{
-                position: "absolute", left: place()[0]! * width + 2, top: place()[1]! * height() + 2, width: place()[2]! * width - 4, height: place()[3]! * height() - 4,
-                borderRadius: 8, borderWidth: 2, borderColor: colors().text, backgroundColor: colors().land,
-              }}
-            />
-          </View>
-        )}
+        {(place) => <Landing frame={place()} width={width} height={height()} radius={10} inset={4} />}
       </If>
+    </View>
+  );
+}
+
+/** 屏幕缩略图，和窗口会落到的位置。`frame` 是左、上、宽、高占屏幕的比例。 */
+export function Landing(props: { frame: number[]; width: number; height: number; radius: number; inset: number }) {
+  const at = (n: number, of: number) => n * (of - props.inset);
+  return (
+    <View style={{ width: props.width, height: props.height, borderRadius: props.radius, backgroundColor: alpha(colors().text, 0.12) }}>
+      <View
+        testID="landing"
+        style={{
+          position: "absolute", left: at(props.frame[0]!, props.width) + props.inset / 2 + 1, top: at(props.frame[1]!, props.height) + props.inset / 2 + 1,
+          width: at(props.frame[2]!, props.width) - 2, height: at(props.frame[3]!, props.height) - 2, borderRadius: props.radius / 2, backgroundColor: accent(),
+        }}
+      />
     </View>
   );
 }

@@ -15,10 +15,11 @@
     "macos"
   ],
   "background": true,
-  "map": [
-    "history",
-    "pause"
+  "home": [
+    "queue"
   ],
+  "widget": "list",
+  "color": "pink",
   "commands": [
     {
       "id": "history",
@@ -28,6 +29,7 @@
       },
       "mode": "view",
       "hotkey": "mod+shift+v",
+      "window": "look",
       "icon": "assets/history.svg",
       "keywords": [
         "粘贴",
@@ -103,6 +105,49 @@
     }
   ],
   "settings": [
+    {
+      "id": "look",
+      "type": "select",
+      "title": {
+        "zh": "按快捷键打开成什么样",
+        "en": "How the shortcut opens it"
+      },
+      "note": {
+        "zh": "从 Atlas 搜索面板里打开时，总是在面板里看",
+        "en": "Opened from the Atlas panel, it always shows there"
+      },
+      "default": "caret",
+      "options": [
+        {
+          "value": "caret",
+          "title": {
+            "zh": "光标旁小窗",
+            "en": "By the cursor"
+          }
+        },
+        {
+          "value": "bottom",
+          "title": {
+            "zh": "底边横条",
+            "en": "Bottom shelf"
+          }
+        },
+        {
+          "value": "side",
+          "title": {
+            "zh": "侧边竖条",
+            "en": "Side strip"
+          }
+        },
+        {
+          "value": "panel",
+          "title": {
+            "zh": "搜索面板",
+            "en": "Atlas panel"
+          }
+        }
+      ]
+    },
     {
       "id": "keep",
       "type": "select",

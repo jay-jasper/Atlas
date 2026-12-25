@@ -5,13 +5,14 @@ import { host, signal } from "nsh";
 export interface Look {
   chinese: boolean;
   dark: boolean;
-  colors: { panel: string; text: string; sub: string; selected: string; shore: string };
+  /** `land` 是卡片的底，`fill` 是盖在玻璃上的底。 */
+  colors: { panel: string; text: string; sub: string; selected: string; shore: string; land: string; fill: string };
 }
 
 const plain: Look = {
   chinese: true,
   dark: false,
-  colors: { panel: "#ffffff", text: "#1d1d1f", sub: "#5c5c61", selected: "#e3e3e8", shore: "#f2f2f5" },
+  colors: { panel: "#ffffff", text: "#1d1d1f", sub: "#5c5c61", selected: "#e3e3e8", shore: "#f2f2f5", land: "#ffffff", fill: "#ffffff" },
 };
 
 const current = signal<Look>({ ...plain, ...(host.params as Partial<Look>) });

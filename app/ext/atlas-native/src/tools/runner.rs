@@ -134,6 +134,7 @@ fn start(mtm: MainThreadMarker, id: &str) -> Result<Rc<AppView>, String> {
     view.register_component("atlas.tool", Rc::new(move |_: ComponentContext| -> Box<dyn NativeComponent> {
         Box::new(Nothing(plain_view(mtm)))
     }));
+    crate::controls::register(|name, factory| view.register_component(name, factory));
     let host = view.host();
     host.set_params(PARAMS.lock().unwrap_or_else(|e| e.into_inner()).clone());
     for (call, _) in permissions::CALLS {

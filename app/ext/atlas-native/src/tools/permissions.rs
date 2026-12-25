@@ -53,6 +53,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("ui.key", ""),
     ("ui.toast", ""),
     ("settings.all", ""),
+    ("widget.set", ""),
     ("ui.ask", ""),
     ("ui.progress", ""),
     ("db.run", ""),

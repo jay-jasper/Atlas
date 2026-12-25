@@ -1,10 +1,11 @@
 import { expect, open, test } from "nsh/test";
+import type { Layout, Style } from "../home";
 
 const stage = (storage: Record<string, string> = {}) =>
   open("./Panel.stage.tsx", {
     storage, clock: {}, host: { handlers: {} },
     platform: "macos", locale: "zh-CN", width: 800, height: 640,
-    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
+    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
   });
 type App = Awaited<ReturnType<typeof stage>>;
 type Node = NonNullable<ReturnType<App["accessibility"]>>;
@@ -67,47 +68,82 @@ test("没找到时说清楚", async () => {
   expect(app.shows("没找到“qqqqzzz”")).toBe(true);
 });
 
-/** 小地图上显示成选中的图标。 */
-const onMap = (app: App) => flat(app.accessibility()).filter((n) => n.role === "button" && n.selected).map((n) => n.name);
+/** 首页上显示成选中的。 */
+const atHome = (app: App) => flat(app.accessibility()).filter((n) => n.role === "button" && n.selected).map((n) => n.name);
+const home = (app: App) => JSON.parse(app.storage().home!) as { style: Style; layouts: Partial<Record<Style, Layout>>; hidden: string[] };
+const saved = (app: App) => home(app).layouts[home(app).style]!;
+const cards = (app: App) => saved(app).cards.map((card) => (card.wide ? `${card.tool} 整行` : card.tool));
+const copied = { note: "点一下就粘贴", rows: [{ id: "1", title: "第一条", note: "刚刚" }, { id: "2", title: "#FF8800", color: "#FF8800" }] };
 
-test("小地图刚打开没有选中项，方向键走，回车执行", async () => {
+test("首页刚打开没有选中项，方向键走，回车执行", async () => {
   const app = await stage();
-  expect(onMap(app)).toEqual([]);
+  expect(atHome(app)).toEqual([]);
   await app.keyboard.press("enter");
   expect(app.texts("id:log")).toEqual([""]);
   await app.keyboard.press("down");
-  expect(onMap(app)).toEqual(["左半屏"]);
+  expect(atHome(app)).toEqual(["左半屏"]);
   await app.keyboard.press("right");
-  expect(onMap(app)).toEqual(["右半屏"]);
+  expect(atHome(app)).toEqual(["右半屏"]);
   await app.keyboard.press("enter");
   expect(app.texts("id:log")).toEqual(["执行 windows/right"]);
 });
 
-test("图标在格子里，岛不重叠", async () => {
+test("卡片显示工具给的内容，点一行就收起面板并告诉它", async () => {
   const app = await stage();
-  const at = (name: string) => app.layout(`role:group[${name}]`)!;
-  const [a, b, c] = [at("窗口与桌面"), at("开发者"), at("取色")];
-  expect(a.x + a.width <= b.x && b.x + b.width <= c.x).toBe(true);
-  expect(b.height < 206 && b.width < 258).toBe(true);
+  await fromTool(app, "widget", copied);
+  expect(app.shows("点一下就粘贴")).toBe(true);
+  await app.press("role:button[第一条]");
+  const log = app.texts("id:log").join("");
+  expect(log).toContain("关闭");
+  expect(log).toContain('clips<widget {"id":"1"}');
 });
 
-test("点收起来的，看到这一类的全部命令，Esc 退回小地图", async () => {
+test("隐藏卡片内容以后，内容不显示也选不中，下次打开还是隐藏的", async () => {
   const app = await stage();
-  await app.press("还有 3 个");
-  expect(app.shows("12 个结果") || app.shows("text:测试命令 12") || app.count("role:option") === 12).toBe(true);
-  expect(chosen(app)).toEqual([]);
+  await fromTool(app, "widget", copied);
+  await app.press("隐藏剪贴板的内容");
+  expect(app.shows("第一条")).toBe(false);
+  expect(app.shows("内容已隐藏")).toBe(true);
+  expect(home(app).hidden).toEqual(["clips"]);
+  for (const key of ["down", "right", "right", "right"]) await app.keyboard.press(key);
+  expect(atHome(app)).toEqual(["右半屏"]);
+});
+
+test("卡片内容换了，选中的那行没了，就回到没有选中", async () => {
+  const app = await stage();
+  await fromTool(app, "widget", copied);
   await app.keyboard.press("down");
-  expect(chosen(app)).toEqual(["测试命令 1"]);
-  await app.keyboard.press("escape");
-  expect(app.shows("还有 3 个")).toBe(true);
-  expect(onMap(app)).toEqual([]);
+  await app.keyboard.press("right");
+  await app.keyboard.press("right");
+  expect(atHome(app)).toEqual(["第一条"]);
+  await fromTool(app, "widget", { rows: [{ id: "9", title: "新的" }] });
+  expect(atHome(app)).toEqual([]);
 });
 
-test("拖动一座岛，下次打开还在新位置", async () => {
+test("全部工具：看到每个工具，进去看它的命令，Esc 一层层退回", async () => {
   const app = await stage();
-  await app.drag("text:取色", { x: -258, y: 206 });
-  const saved = JSON.parse(app.storage().map!) as ({ category: string } | null)[];
-  expect(saved.map((i) => i?.category ?? null)).toEqual(["desktop", "developer", null, null, "color"]);
+  await app.press("全部工具");
+  expect(chosen(app)).toEqual([]);
+  expect(app.count("role:option")).toBe(4);
+  expect(app.shows("12 个命令")).toBe(true);
+  await app.keyboard.press("down");
+  await app.keyboard.press("down");
+  expect(chosen(app)).toEqual(["很多命令"]);
+  await app.keyboard.press("enter");
+  expect(app.shows("role:option[测试命令 1]")).toBe(true);
+  expect(chosen(app)).toEqual([]);
+  await app.keyboard.press("escape");
+  expect(app.count("role:option")).toBe(4);
+  await app.keyboard.press("escape");
+  expect(app.shows("label:首页")).toBe(true);
+  expect(atHome(app)).toEqual([]);
+});
+
+test("拖动图标，下次打开还在新位置", async () => {
+  const app = await stage();
+  const before = saved(app).icons;
+  await app.drag("role:button[测试命令 1]", { x: 193, y: 0 });
+  expect(saved(app).icons).toEqual([before[0], before[2], before[3], before[1], ...before.slice(4)]);
 });
 
 test("停用的工具写明已停用，搜不到", async () => {
@@ -144,30 +180,120 @@ test("没有选中项时 ⌘K 不出菜单", async () => {
   expect(inMenu(app)).toEqual([]);
 });
 
-test("只用键盘挪岛", async () => {
+test("只用键盘挪图标", async () => {
   const app = await stage();
+  const before = saved(app).icons;
   await app.keyboard.press("down");
+  await app.keyboard.press("down");
+  const [name] = atHome(app);
   await app.keyboard.press("mod+k");
-  await app.press("移动这座岛");
-  await app.keyboard.press("down");
+  await app.press("移动图标");
+  await app.keyboard.press("right");
   await app.keyboard.press("enter");
-  const saved = JSON.parse(app.storage().map!) as ({ category: string } | null)[];
-  expect(saved.map((i) => i?.category ?? null)).toEqual([null, "developer", "color", "desktop"]);
-  expect(onMap(app)).toEqual(["左半屏"]);
+  expect(saved(app).icons).not.toEqual(before);
+  expect([...saved(app).icons].sort()).toEqual([...before].sort());
+  expect(atHome(app)).toEqual([name]);
 });
 
-test("从地图拿下来，还能放回去", async () => {
+test("图标和卡片能从首页拿下来，图标还能放回去", async () => {
   const app = await stage();
-  await app.type("id:search", "左半屏");
+  await app.type("id:search", "测试命令 1");
   await app.keyboard.press("mod+k");
-  await app.press("从地图拿下来");
+  await app.press("从首页拿下来");
   await app.keyboard.press("escape");
+  expect(app.shows("role:button[测试命令 1]")).toBe(false);
+  await app.type("id:search", "测试命令 1");
+  await app.keyboard.press("mod+k");
+  await app.press("放上首页");
+  await app.keyboard.press("escape");
+  expect(app.shows("role:button[测试命令 1]")).toBe(true);
+  await app.keyboard.press("down");
+  await app.keyboard.press("mod+k");
+  await app.press("从首页拿下这张卡片");
+  expect(cards(app)).toEqual(["clips"]);
+});
+
+const editing = async () => {
+  const app = await stage();
+  await app.press("role:button[编辑]");
+  return app;
+};
+
+test("编辑首页：点了不执行；拿下、变宽、加回来；恢复默认", async () => {
+  const app = await editing();
+  expect(app.shows("拖动换位置，点减号拿下来")).toBe(true);
+  await app.press("role:button[左半屏]");
+  expect(app.texts("id:log")).toEqual([""]);
+  await app.press("拿下窗口管理卡片");
+  expect(cards(app)).toEqual(["clips"]);
+  await app.press("role:button[加上窗口管理卡片]");
+  await app.press("role:button[变宽，剪贴板]");
+  expect(cards(app)).toEqual(["clips 整行", "windows"]);
+  await app.press("拿下测试命令 1");
+  expect(saved(app).icons).not.toContain("many/0");
+  await app.press("role:button[恢复默认]");
+  expect(cards(app)).toEqual(["windows", "clips"]);
+  expect(saved(app).icons).toContain("many/0");
+});
+
+test("编辑时拖动卡片换位置，平时拖不动", async () => {
+  const app = await stage();
+  await app.drag("role:header[窗口管理]", { x: 392, y: 0 });
+  expect(cards(app)).toEqual(["windows", "clips"]);
+  await app.press("role:button[编辑]");
+  await app.drag("role:header[窗口管理]", { x: 392, y: 0 });
+  expect(cards(app)).toEqual(["clips", "windows"]);
+});
+
+test("编辑时搜到的命令，点了放上首页，不执行；Esc 一步步退出编辑", async () => {
+  const app = await editing();
+  await app.type("id:search", "左半屏");
+  await app.keyboard.press("enter");
+  expect(saved(app).icons).toContain("windows/left");
+  expect(app.shows("从首页拿下来")).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.shows("role:button[完成]")).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.shows("role:button[编辑]")).toBe(true);
+  expect(app.texts("id:log")).toEqual([""]);
+});
+
+test("换成图标和列表风格：各摆各的，换回来还是原来的样子", async () => {
+  const app = await editing();
+  await app.press("拿下剪贴板卡片");
+  await app.press("role:radio[图标]");
+  expect(app.shows("role:group[窗口管理]")).toBe(false);
+  expect(saved(app).icons.slice(0, 2)).toEqual(["windows/left", "windows/right"]);
+  await app.press("role:radio[列表]");
+  await app.keyboard.press("mod+e");
+  await app.keyboard.press("down");
+  await app.keyboard.press("down");
+  expect(atHome(app)).toEqual(["右半屏"]);
+  await app.keyboard.press("mod+e");
+  await app.press("role:radio[控制台]");
+  expect(cards(app)).toEqual(["windows"]);
+});
+
+test("工具比摆法先读好，也不会盖掉上次的摆法", async () => {
+  const before = JSON.stringify({ style: "list", hidden: [], layouts: { list: { known: ["windows", "many", "off", "clips"], cards: [], icons: ["many/3"] } } });
+  const app = await stage({ stage: "early", home: before });
+  expect(app.shows("role:button[测试命令 4]")).toBe(true);
   expect(app.shows("role:button[左半屏]")).toBe(false);
-  await app.type("id:search", "左半屏");
+  expect(app.storage().home).toBe(before);
+});
+
+test("用键盘给卡片换大小和位置", async () => {
+  const app = await stage();
+  await fromTool(app, "widget", copied);
+  for (const key of ["down", "right", "right"]) await app.keyboard.press(key);
+  expect(atHome(app)).toEqual(["第一条"]);
   await app.keyboard.press("mod+k");
-  await app.press("放上地图");
+  await app.press("把这张卡片移到最前");
   await app.keyboard.press("escape");
-  expect(app.shows("role:button[左半屏]")).toBe(true);
+  expect(cards(app)).toEqual(["clips", "windows"]);
+  await app.keyboard.press("mod+k");
+  await app.press("让这张卡片占一整行");
+  expect(cards(app)).toEqual(["clips 整行", "windows"]);
 });
 
 const last = (app: App) => app.texts("id:log").join("").split("|").at(-1);
@@ -200,7 +326,7 @@ test("打开工具：搜索文字、方向键、回车和动作都转给它", as
   expect(last(app)).toBe('clips<act {"title":"粘贴"}');
 });
 
-test("工具里按 Esc：先清空文字，再问工具里层，最后回到小地图", async () => {
+test("工具里按 Esc：先清空文字，再问工具里层，最后回到首页", async () => {
   const app = await inTool();
   await app.type("id:search", "上海");
   await app.keyboard.press("escape");
@@ -239,7 +365,7 @@ test("5 秒没回应就停下来，能重新启动", async () => {
   expect(app.shows("id:tool")).toBe(true);
 });
 
-test("收起再打开还在工具里，隔太久就回到小地图", async () => {
+test("收起再打开还在工具里，隔太久就回到首页", async () => {
   const app = await inTool();
   await app.host.send("panel", "hidden");
   await app.wait(60_000);
@@ -264,7 +390,7 @@ test("右侧预览只在移动窗口的命令上出现，画在对的位置", as
   const app = await stage();
   await app.type("id:search", "左半屏");
   const { width, height } = app.layout("id:landing")!;
-  expect([width, height]).toEqual([116, 116]);
+  expect([width, height]).toEqual([116, 114]);
   await app.type("id:search", "右半屏");
   expect(app.shows("label:预览")).toBe(false);
 });

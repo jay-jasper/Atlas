@@ -2,7 +2,7 @@
 import { signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "nsh/i18n";
-import { colors } from "../state";
+import { colors, glass } from "../state";
 import { Button } from "./parts";
 import { activeArea } from "./place";
 
@@ -70,7 +70,7 @@ function Toast() {
         role="status"
         onMouseEnter={() => clearTimeout(timer)}
         onMouseLeave={hideLater}
-        style={{ maxWidth: SIZE.width, paddingHorizontal: 20, paddingVertical: button() ? 7 : 12, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors().panel, borderWidth: 1, borderColor: colors().selected }}
+        style={{ maxWidth: SIZE.width, paddingHorizontal: 20, paddingVertical: button() ? 7 : 12, flexDirection: "row", alignItems: "center", gap: 12, ...glass(), borderRadius: 14 }}
       >
         <Text style={{ numberOfLines: 1, flexShrink: 1, fontSize: 13, color: colors().text }}>{message()}</Text>
         <If when={button()}>

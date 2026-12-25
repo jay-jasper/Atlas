@@ -4,11 +4,13 @@ import { Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { brokenReason, restart, start, stopTool, troubleOf } from "../runner";
+import type { Shape } from "../shapes";
 import { colors } from "../state";
-import { isOnMap, refreshTools, type Setting, type Tool, toggleOnMap, toolOf } from "../tools";
+import { alpha } from "../theme";
+import { hasCard, isOnHome, refreshTools, type Setting, showCard, type Tool, toggleOnHome, toolOf } from "../tools";
 import { AppsSetting } from "./AppsSetting";
 import { HotkeyLine } from "./HotkeyLine";
-import { Button, Heading, Line, Toggle } from "./parts";
+import { accent, Button, Choice, fieldStyle, Group, Heading, Line, Toggle } from "./parts";
 import { PermissionLine } from "./Permissions";
 import { TOOL_HEIGHT } from "./ToolView";
 
@@ -37,6 +39,7 @@ function Card(props: { tool: Tool; gone: () => void }) {
   };
   return (
     <View style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 20 }}>
+      <Group colors={colors()}>
       <Line colors={colors()} title={props.tool.name} note={props.tool.summary}>
         <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={enable} />
       </Line>
@@ -66,26 +69,43 @@ function Card(props: { tool: Tool; gone: () => void }) {
           <Button colors={colors()} title={t("tool.restart")} onPress={() => restart(id())} />
         </Line>
       </If>
+      <If when={props.tool.widget && props.tool.enabled}>
+        <Line colors={colors()} title={t("home.widget")} note={t("home.widgetNote")}>
+          <Toggle label={t("home.widget")} on={hasCard(id())} onChange={(on) => showCard(id(), on)} />
+        </Line>
+      </If>
+      </Group>
       <If when={props.tool.commands.length}>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 6 }}>
           <Heading colors={colors()}>{t("card.commands")}</Heading>
+          <Group colors={colors()}>
           <Each of={props.tool.commands} key={(c) => c.id}>
             {(command) => (
               <HotkeyLine tool={id()} command={command()} colors={colors()}>
-                <Button colors={colors()} title={t(isOnMap(command().id) ? "action.removeFromMap" : "action.addToMap")} onPress={() => toggleOnMap(command().id)} />
+                <Button colors={colors()} title={t(isOnHome(command().id) ? "home.removeIcon" : "home.addIcon")} onPress={() => toggleOnHome(command().id)} />
               </HotkeyLine>
             )}
           </Each>
+          </Group>
         </View>
       </If>
       <If when={props.tool.settings?.length}>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 6 }}>
           <Heading colors={colors()}>{t("card.settings")}</Heading>
-          <Each of={props.tool.settings!} key={(s) => s.id}>{(setting) => <SettingLine tool={id()} setting={setting()} />}</Each>
+          <Group colors={colors()}>
+          <Each of={props.tool.settings!} key={(s) => s.id}>
+            {(setting) => (
+              <If when={props.tool.commands.some((c) => c.window === setting().id)} else={<SettingLine tool={id()} setting={setting()} />}>
+                <WindowSetting tool={id()} setting={setting()} />
+              </If>
+            )}
+          </Each>
+          </Group>
         </View>
       </If>
       <If when={props.tool.sync}>
         {(sync) => (
+          <Group colors={colors()}>
           <Line colors={colors()} title={t("card.sync")} note={Tools.syncStatus() ? sync().what : `${sync().what}\n${t("card.syncFirst")}`}>
             <Toggle
               label={t("card.sync")}
@@ -96,16 +116,20 @@ function Card(props: { tool: Tool; gone: () => void }) {
               }}
             />
           </Line>
+          </Group>
         )}
       </If>
       <If when={props.tool.permissions?.length}>
-        <View style={{ gap: 4 }}>
+        <View style={{ gap: 6 }}>
           <Heading colors={colors()}>{t("card.permissions")}</Heading>
+          <Group colors={colors()}>
           <Each of={props.tool.permissions!} key={(p) => p.name}>
             {(permission) => <PermissionLine tool={props.tool} permission={permission()} colors={colors()} />}
           </Each>
+          </Group>
         </View>
       </If>
+      <Group colors={colors()}>
       <Line
         colors={colors()}
         title={t(props.tool.source === "official" ? "card.official" : "card.unlisted")}
@@ -121,22 +145,63 @@ function Card(props: { tool: Tool; gone: () => void }) {
           <Button colors={colors()} title={t("card.remove")} onPress={() => removing.set(true)} />
         </If>
       </Line>
+      </Group>
     </View>
   );
 }
 
+const saveSetting = (tool: string, id: string, value: unknown) => {
+  Tools.setSetting(tool, id, value as never);
+  refreshTools();
+};
+
+/** 工具的窗口打开成什么样，每种画个大概。 */
+function WindowSetting(props: { tool: string; setting: Setting }) {
+  return (
+    <View style={{ marginLeft: 12, paddingRight: 12, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderColor: alpha(colors().text, 0.1) }}>
+      <Text style={{ fontSize: 13, color: colors().text }}>{props.setting.title}</Text>
+      <View role="radiogroup" accessibilityLabel={props.setting.title} style={{ flexDirection: "row", gap: 14 }}>
+        <Each of={props.setting.options} key={(o) => o.value}>
+          {(option) => {
+            const on = () => props.setting.value === option().value;
+            return (
+              <View role="radio" accessibilityLabel={option().title} accessibilityState={{ checked: on() }} onPress={() => saveSetting(props.tool, props.setting.id, option().value)} style={{ width: 132, gap: 6 }}>
+                <View style={{ height: 84, borderRadius: 9, overflow: "hidden", backgroundColor: colors().land, borderWidth: on() ? 3 : 1, borderColor: on() ? accent() : alpha(colors().text, 0.16) }}>
+                  <Sketch shape={option().value as Shape | "panel"} />
+                </View>
+                <Text style={{ fontSize: 13, textAlign: "center", color: colors().text }}>{option().title}</Text>
+              </View>
+            );
+          }}
+        </Each>
+      </View>
+      <If when={props.setting.note}>{(note) => <Text style={{ fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
+    </View>
+  );
+}
+
+/** 一块小屏幕：灰的是用户的文章，深的是工具的窗口。 */
+function Sketch(props: { shape: Shape | "panel" }) {
+  const ink = (strength: number) => alpha(colors().text, strength);
+  const at = { caret: { left: 40, top: 31, width: 40, height: 40 }, bottom: { left: 5, right: 5, bottom: 5, height: 26 }, side: { right: 5, top: 5, bottom: 5, width: 28 }, panel: { left: 26, right: 26, top: 18, height: 42 } }[props.shape];
+  return (
+    <>
+      <Each of={[14, 23]} key="index">{(top, i) => <View style={{ position: "absolute", left: 12, top: top(), width: i() ? 27 : 62, height: 4, borderRadius: 2, backgroundColor: ink(0.18) }} />}</Each>
+      <If when={props.shape === "caret"}><View style={{ position: "absolute", left: 40, top: 20, width: 2, height: 9, backgroundColor: accent() }} /></If>
+      <View style={{ position: "absolute", borderRadius: 5, backgroundColor: ink(0.42), ...at }} />
+    </>
+  );
+}
+
 function SettingLine(props: { tool: string; setting: Setting }) {
-  const save = (value: unknown) => {
-    Tools.setSetting(props.tool, props.setting.id, value as never);
-    refreshTools();
-  };
+  const save = (value: unknown) => saveSetting(props.tool, props.setting.id, value);
   const field = (value: string, onChange: (text: string) => void, width: number) => (
     <Input
       autoCorrect={false}
       accessibilityLabel={props.setting.title}
       value={value}
       onChange={(event) => onChange(event.value)}
-      style={{ width, height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: colors().text, backgroundColor: colors().shore }}
+      style={{ ...fieldStyle(colors()), width }}
     />
   );
   const { type } = props.setting;
@@ -154,23 +219,7 @@ function SettingLine(props: { tool: string; setting: Setting }) {
         <AppsSetting label={props.setting.title} value={apps()} onChange={save} />
       </If>
       <If when={type === "select"}>
-        <View role="radiogroup" accessibilityLabel={props.setting.title} style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, maxWidth: 420 }}>
-          <Each of={props.setting.options} key={(o) => o.value}>
-            {(option) => (
-              <View
-                role="radio"
-                accessibilityState={{ checked: props.setting.value === option().value }}
-                onPress={() => save(option().value)}
-                style={{
-                  height: 28, paddingHorizontal: 12, borderRadius: 8, justifyContent: "center",
-                  backgroundColor: props.setting.value === option().value ? colors().selected : "transparent",
-                }}
-              >
-                <Text style={{ fontSize: 13, color: colors().text }}>{option().title}</Text>
-              </View>
-            )}
-          </Each>
-        </View>
+        <Choice colors={colors()} label={props.setting.title} options={props.setting.options ?? []} value={String(props.setting.value ?? "")} onChange={save} />
       </If>
     </Line>
   );

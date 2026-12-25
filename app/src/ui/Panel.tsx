@@ -4,25 +4,25 @@ import { Shell, Tools } from "atlas-native";
 import { openInstall } from "./Install";
 import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
-import type { CategoryId } from "../categories";
-import { COLUMNS, type Direction, step, stops } from "../map";
-import { chromeOf, pausedTools, resume, takers, tell } from "../runner";
+import { type Direction, keyOf, LOOK, step, stops, targetOf } from "../home";
+import { chromeOf, pausedTools, pickRow, resume, tell } from "../runner";
 import { createSearch, recordUse, type Row } from "../search";
-import { colors } from "../state";
-import { alpha, PANEL_OPACITY } from "../theme";
-import { commands, isOnMap, type KnownCommand, moveIsland, slotOf, toggleOnMap, toolOf, tools, visibleMap } from "../tools";
+import { colors, glass } from "../state";
+import { alpha } from "../theme";
+import { commands, homeCards, homeIcons, homeStyle, isOnHome, type KnownCommand, moveCard, moveIcon, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
 import { type Action, ActionMenu, MENU_HEIGHT } from "./ActionMenu";
+import { cardShapes, Home } from "./Home";
 import { hasPreview, Preview } from "./Preview";
 import { RowIcon } from "./RowIcon";
 import { ToolCard } from "./ToolCard";
-import { ToolMap } from "./ToolMap";
+import { bindTool, toolActions } from "./toolKeys";
 import { ToolView } from "./ToolView";
-import { Button, Toggle } from "./parts";
+import { Button, Symbol, Toggle } from "./parts";
 import { loadLoginItem, openAtLogin, opensAtLogin, shortcut } from "../settings";
 import { goTo, welcomeStep } from "../welcome";
 
 export const PANEL_WIDTH = 800;
-const ROW = 44;
+const ROW = 40;
 const VISIBLE_ROWS = 8;
 
 export interface PanelHandle {
@@ -43,8 +43,6 @@ export interface PanelHandle {
 
 /** 收起来多久以内，再打开还在原来的工具里。 */
 const STAY_MS = 5 * 60_000;
-/** 这些键 Atlas 自己用，工具的动作不能占。 */
-const RESERVED = new Set(["enter", "escape", "up", "down", "mod+up", "mod+down", "mod+k", "mod+,", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]);
 
 export interface PanelProps {
   /** 关掉面板。 */
@@ -63,34 +61,38 @@ export function Panel(props: PanelProps) {
   const query = signal("");
   /** 选中第几条；-1 是没有选中。 */
   const cursor = signal(-1);
-  /** 正在看哪一类工具；`null` 是小地图。 */
-  const category = signal<CategoryId | null>(null);
+  /** 从首页一层层进到哪：`""` 是全部工具，其他是一个工具的全部命令。空的是首页。 */
+  const path = signal<string[]>([]);
+  const listing = () => path().at(-1);
   /** 正在显示哪条命令的界面。 */
   const tool = signal<KnownCommand | null>(null);
   /** 给工具的搜索文字，和 Atlas 自己的分开。 */
   const toolText = signal("");
   /** 打开了哪个工具的工具卡。 */
   const card = signal<string | null>(null);
-  /** 小地图上选中的图标。 */
+  /** 首页上选中的一处，见 `keyOf`。 */
   const stop = signal<string | null>(null);
   /** `⌘K` 菜单里的事；`null` 是没打开。 */
   const menu = signal<Action[] | null>(null);
-  /** 正在用方向键挪岛。 */
+  /** 正在用方向键挪图标。 */
   const moving = signal(false);
+  /** 正在编辑首页：点一下不执行，搜到的命令点了放上首页。 */
+  const editing = signal(false);
+  /** 用户正在用的应用。 */
+  const front = signal<string | null>(null);
   const commandHeld = signal(false);
   const found = createSearch(query);
   const searching = () => query().trim() !== "";
   const rows = computed<Row[]>(() => {
-    const id = category();
-    if (searching() || !id) return found();
+    const id = listing();
+    if (searching() || id === undefined) return editing() ? found().filter((row) => row.kind === "command") : found();
+    const wanted = toolOf(id);
+    if (wanted) return wanted.commands.map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
     // 停用的排在最后
-    return tools()
-      .filter((tool) => tool.category === id)
-      .sort((a, b) => Number(b.enabled) - Number(a.enabled))
-      .flatMap((tool) => tool.commands.map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" })));
+    return [...tools()].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map((tool) => ({ id: tool.id, kind: "tool" as const, title: tool.name, value: "" }));
   });
   const inside = () => tool() !== null || card() !== null;
-  const onMap = () => !searching() && !category() && !inside();
+  const atHome = () => !searching() && !path().length && !inside();
   /** 有没有输入框：工具卡和写了不要搜索框的界面没有。 */
   const typing = computed(() => {
     const open = tool();
@@ -124,14 +126,14 @@ export function Panel(props: PanelProps) {
     if (to !== scrolled) scroller?.scrollTo({ y: (scrolled = to), animated: false });
   };
 
-  const openCategory = (id: CategoryId | null) => {
+  const goTo = (to: string[]) => {
     type("");
     tool.set(null);
     card.set(null);
-    category.set(id);
+    path.set(to);
   };
   const openCard = (id: string) => {
-    openCategory(null);
+    goTo([]);
     card.set(id);
   };
   const typeInTool = (text: string) => {
@@ -143,23 +145,45 @@ export function Panel(props: PanelProps) {
   const back = () => {
     const open = tool();
     if (moving()) moving.set(false);
-    else if (card()) openCategory(null);
+    else if (card()) goTo([]);
     else if (open && toolText()) typeInTool("");
     else if (open && chromeOf(open.tool.id).inner) tell(open.tool.id, "back");
-    else if (open) openCategory(null);
+    else if (open) goTo([]);
     else if (query()) type("");
-    else if (category()) openCategory(null);
+    else if (path().length) goTo(path().slice(0, -1));
+    else if (editing()) editing.set(false);
     else props.close();
   };
 
   const runCommand = (id: string, input?: { text?: string }) => {
-    if (id.startsWith("more:")) return openCategory(id.slice(5) as CategoryId);
     props.runCommand(id, input);
   };
 
+  /** 看一个工具的全部：给内容的打开它的界面，其他的列出命令。 */
+  const openTool = (open: Tool) => {
+    const view = open.widget === "list" ? open.commands.find((c) => c.mode === "view") : undefined;
+    if (view) runCommand(view.id);
+    else goTo([open.id]);
+  };
+  const act = (key: string) => {
+    const target = targetOf(key);
+    if (target.kind === "all") goTo([""]);
+    else if (editing()) {
+      if (target.kind !== "icon") return;
+      stop.set(key);
+      moving.set(true);
+    }
+    else if (target.kind === "row") pickRow(target.tool, target.id);
+    else runCommand(target.id);
+  };
+  const homeStops = () => stops(homeStyle(), cardShapes(), homeIcons());
+  /** 选中的还在不在；卡片的内容可能刚换过。 */
+  const chosen = () => (atHome() && homeStops().some((s) => s.key === stop()) ? stop() : null);
+
   const run = async (row: Row | undefined) => {
     if (!row) return;
-    if (row.kind === "command") return runCommand(row.id);
+    if (row.kind === "tool") return goTo([...path(), row.id]);
+    if (row.kind === "command") return editing() ? toggleOnHome(row.id) : runCommand(row.id);
     props.close();
     if (row.kind === "answer") {
       await Clipboard.writeText(row.value);
@@ -178,10 +202,11 @@ export function Panel(props: PanelProps) {
 
   const actionsOf = (row: Row): Action[] => {
     if (row.kind === "answer") return [{ title: t("action.copy"), run: () => void run(row) }];
+    if (row.kind === "tool") return [{ title: t("action.open"), run: () => void run(row) }, { title: t("action.card"), run: () => openCard(row.id) }];
     if (row.kind === "command") {
       return [
         { title: t("action.run"), run: () => runCommand(row.id) },
-        { title: t(isOnMap(row.id) ? "action.removeFromMap" : "action.addToMap"), run: () => toggleOnMap(row.id) },
+        { title: t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon"), run: () => toggleOnHome(row.id) },
         { title: t("action.hotkey"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
         { title: t("action.card"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
       ];
@@ -211,24 +236,32 @@ export function Panel(props: PanelProps) {
     return actions;
   };
 
+  const cardActions = (owner: Tool): Action[] => {
+    const at = homeCards().findIndex((card) => card.tool.id === owner.id);
+    return [
+      ...(at > 0 ? [{ title: t("home.cardFirst"), run: () => moveCard(owner.id, 0) }] : []),
+      { title: t(homeCards()[at]?.wide ? "home.cardNarrow" : "home.cardWiden"), run: () => widenCard(owner.id) },
+      { title: t("home.cardRemove"), run: () => showCard(owner.id, false) },
+    ];
+  };
+
   const openMenu = () => {
     const open = tool();
     if (card()) return;
-    if (open) {
-      const { id } = open.tool;
-      const own = (chromeOf(id).actions ?? []).map(({ title, shortcut }) => ({ title, shortcut, run: () => tell(id, "act", { title }) }));
-      const { text } = chromeOf(id);
-      const give = text ? takers(id).map((c) => ({ title: c.title, run: () => runCommand(c.id, { text }) })) : [];
-      return menu.set([...own, ...give, { title: t("action.card"), run: () => openCard(id) }]);
+    if (open) return menu.set(toolActions(open.tool.id, runCommand, openCard));
+    const key = chosen();
+    if (!key) {
+      const row = atHome() ? undefined : rows()[cursor()];
+      return row && menu.set(actionsOf(row));
     }
-    const at = stop();
-    const row = onMap() ? undefined : rows()[cursor()];
-    if (row) return menu.set(actionsOf(row));
-    const command = onMap() && at ? commands().get(at) : undefined;
-    if (!command) return;
+    const target = targetOf(key);
+    if (target.kind === "all") return;
+    const owner = target.kind === "icon" ? commands().get(target.id)?.tool : toolOf(target.tool);
+    if (!owner) return;
+    const command = target.kind === "row" ? undefined : commands().get(target.id);
     menu.set([
-      ...actionsOf({ id: command.id, kind: "command", title: command.title, value: "" }),
-      { title: t("action.moveIsland"), run: () => moving.set(true) },
+      ...(command ? actionsOf({ id: command.id, kind: "command", title: command.title, value: "" }) : [{ title: t("action.run"), run: () => act(key) }, { title: t("action.card"), run: () => openCard(owner.id) }]),
+      ...(target.kind === "icon" ? [{ title: t("home.moveIcon"), run: () => moving.set(true) }] : cardActions(owner)),
     ]);
   };
   const closeMenu = () => {
@@ -238,14 +271,15 @@ export function Panel(props: PanelProps) {
 
   const always = { when: "always", scope: "window" } as const;
   const walk = (to: Direction) => {
-    const at = stop();
-    if (!moving() || !at) return stop.set(step(stops(visibleMap()), at, to));
-    const slot = slotOf(at);
-    const column = slot % COLUMNS;
-    if (to === "up" && slot >= COLUMNS) moveIsland(slot, slot - COLUMNS);
-    if (to === "down") moveIsland(slot, slot + COLUMNS);
-    if (to === "left" && column > 0) moveIsland(slot, slot - 1);
-    if (to === "right" && column < COLUMNS - 1) moveIsland(slot, slot + 1);
+    const at = chosen();
+    if (!moving() || !at) return stop.set(step(homeStops(), at, to));
+    const { id } = targetOf(at) as { id: string };
+    const { columns } = LOOK[homeStyle()];
+    moveIcon(id, homeIcons().indexOf(id) + { left: -1, right: 1, up: -columns, down: columns }[to]);
+  };
+  const toggleEditing = () => {
+    type("");
+    editing.set(!editing() && tools().length > 0);
   };
   const openSettings = () => {
     props.close();
@@ -253,35 +287,23 @@ export function Panel(props: PanelProps) {
   };
   keymap.bind("mod+k", openMenu, always);
   keymap.bind("mod+,", openSettings, always);
+  keymap.bind("mod+e", () => atHome() && toggleEditing(), always);
   keymap.bind("escape", back, always);
-  // 工具的列表由工具管选中项，按键转过去
-  effect(() => {
-    const id = tool()?.tool.id;
-    if (!id || !typing()) return;
-    for (const key of ["down", "up", "mod+down", "mod+up"]) keymap.bind(key, () => tell(id, "key", { key }), { ...always, repeat: true });
-    for (const key of ["enter", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]) keymap.bind(key, () => tell(id, "key", { key }), always);
-  });
-  effect(() => {
-    const id = tool()?.tool.id;
-    if (!id) return;
-    for (const { title, shortcut } of chromeOf(id).actions ?? []) {
-      if (shortcut && !RESERVED.has(shortcut)) keymap.bind(shortcut, () => tell(id, "act", { title }), always);
-    }
-  });
+  bindTool(() => tool()?.tool.id, typing);
   effect(() => {
     if (inside()) return;
-    keymap.bind("down", () => (onMap() ? walk("down") : move(1)), { ...always, repeat: true });
-    keymap.bind("up", () => (onMap() ? walk("up") : move(-1)), { ...always, repeat: true });
+    keymap.bind("down", () => (atHome() ? walk("down") : move(1)), { ...always, repeat: true });
+    keymap.bind("up", () => (atHome() ? walk("up") : move(-1)), { ...always, repeat: true });
     keymap.bind("enter", () => {
-      const at = stop();
+      const at = chosen();
       if (moving()) moving.set(false);
-      else if (!onMap()) void run(rows()[cursor()]);
-      else if (at) runCommand(at);
+      else if (!atHome()) void run(rows()[cursor()]);
+      else if (at) act(at);
     }, always);
     for (let n = 1; n <= 9; n++) keymap.bind(`mod+${n}`, () => void run(rows()[n - 1]), always);
   });
   effect(() => {
-    if (query() !== "" || category() || inside()) return; // 有字的时候，左右键是移动光标
+    if (query() !== "" || path().length || inside()) return; // 有字的时候，左右键是移动光标
     keymap.bind("left", () => walk("left"), { ...always, repeat: true });
     keymap.bind("right", () => walk("right"), { ...always, repeat: true });
   });
@@ -290,24 +312,26 @@ export function Panel(props: PanelProps) {
     shown() {
       const open = tool();
       const stay = open && (chromeOf(open.tool.id).unsaved || Date.now() - hiddenAt < STAY_MS);
-      if (!stay) openCategory(null);
+      if (!stay) goTo([]);
+      front.set(Shell.frontName() ?? null);
       input?.focus();
     },
     hidden() {
       hiddenAt = Date.now();
       menu.set(null);
       commandHeld.set(false);
-      if (!tool()) openCategory(null);
+      editing.set(false);
+      if (!tool()) goTo([]);
     },
     showTool(command) {
-      openCategory(null);
+      goTo([]);
       toolText.set("");
       tool.set(command);
       input?.focus();
     },
     openCard,
     back() {
-      openCategory(null);
+      goTo([]);
     },
     showing: () => tool()?.id ?? null,
     setQuery: typeInTool,
@@ -320,35 +344,54 @@ export function Panel(props: PanelProps) {
 
   const detail = (row: Row) => {
     if (row.kind === "file") return folder(row.value);
+    if (row.kind === "tool") {
+      const listed = toolOf(row.id);
+      return listed?.enabled ? t("home.commands", { count: listed.commands.length }) : t("tool.off");
+    }
     if (row.kind !== "command") return t(row.kind === "answer" ? "kind.answer" : "kind.app");
     const owner = commands().get(row.id)?.tool;
+    if (editing()) return t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon");
     return !owner ? "" : owner.enabled ? owner.name : `${owner.name}，${t("tool.off")}`;
   };
-  const hint = () => (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
+  const hint = () => (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
   const status = () => {
     const open = tool();
-    if (moving()) return t("map.moving");
+    if (moving()) return t("home.moving");
     if (card()) return "";
+    if (editing() && atHome()) return t("home.editing");
     if (open) return chromeOf(open.tool.id).status ?? open.tool.name;
-    if (onMap()) return commands().get(stop() ?? "")?.title ?? "";
-    const kind = category();
-    if (!searching() && kind) return t(`category.${kind}`);
+    if (atHome()) {
+      const key = chosen();
+      const target = key ? targetOf(key) : undefined;
+      return target?.kind === "command" || target?.kind === "icon" ? (commands().get(target.id)?.title ?? "") : tools().length ? t("home.count", { count: tools().length }) : "";
+    }
+    if (!searching()) return toolOf(listing()!)?.name ?? t("home.all");
     const count = rows().length;
     return count ? t("search.count", { count }) : t("search.none", { text: query().trim() });
+  };
+
+  /** 右下角的提示。 */
+  const keysHint = () => {
+    const open = tool();
+    if (card() || (editing() && atHome())) return "";
+    if (open) return chromeOf(open.tool.id).actions?.length ? t("search.more") : "";
+    if (atHome()) return chosen() && chosen() !== keyOf.all ? t("search.more") : t(tools().length ? "home.keys" : "empty.keys");
+    return cursor() >= 0 ? t("search.more") : rows().length ? t("search.keys") : "";
   };
 
   return (
     <View
       onKeyDown={({ key }) => key === "Meta" && commandHeld.set(true)}
       onKeyUp={({ key }) => key === "Meta" && commandHeld.set(false)}
-      style={{ minHeight: menu() ? MENU_HEIGHT + 60 : undefined, width: PANEL_WIDTH, borderRadius: 16, overflow: "hidden", backgroundColor: alpha(colors().panel, PANEL_OPACITY) }}
+      style={{ minHeight: menu() ? MENU_HEIGHT + 60 : undefined, width: PANEL_WIDTH, ...glass() }}
     >
-      <View style={{ height: 60, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <If when={category() || inside()}>
+      <View style={{ height: 56, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <If when={!path().length && !inside()}><Symbol name="magnifyingglass" size={17} color={colors().sub} /></If>
+        <If when={path().length || inside()}>
           <View
             role="button"
             accessibilityLabel={t("nav.back")}
-            onPress={() => openCategory(null)}
+            onPress={() => goTo(inside() ? [] : path().slice(0, -1))}
             style={{ height: 28, paddingHorizontal: 10, borderRadius: 8, justifyContent: "center", backgroundColor: colors().selected }}
           >
             <Text style={{ fontSize: 13, color: colors().text }}>{t("nav.back")}</Text>
@@ -376,12 +419,15 @@ export function Panel(props: PanelProps) {
           style={{ flex: 1, fontSize: 20, color: colors().text, placeholderColor: colors().sub }}
         />
         </If>
+        <If when={!searching() && !inside() ? toolOf(listing() ?? "") : undefined}>
+          {(open) => <Button colors={colors()} title={t("action.card")} onPress={() => openCard(open().id)} />}
+        </If>
       </View>
-      <If when={card()}>{(id) => <ToolCard tool={id()} gone={() => openCategory(null)} />}</If>
+      <If when={card()}>{(id) => <ToolCard tool={id()} gone={() => goTo([])} />}</If>
       <Each of={tool() ? [tool()!] : []} key={(c) => c.id}>
         {(command) => <ToolView tool={command().tool.id} focus={!typing()} />}
       </Each>
-      <If when={onMap() && pausedTools().length}>
+      <If when={atHome() && pausedTools().length}>
         <View role="group" accessibilityLabel={t("safe.title")} style={{ marginHorizontal: 13, marginBottom: 10, padding: 12, gap: 8, borderRadius: 14, backgroundColor: colors().shore }}>
           <Text style={{ fontSize: 13, color: colors().text }}>{t("safe.title")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -391,17 +437,17 @@ export function Panel(props: PanelProps) {
           </View>
         </View>
       </If>
-      <If when={onMap() && welcomeStep() === "tips"}><Tips /></If>
+      <If when={atHome() && welcomeStep() === "tips"}><Tips /></If>
       <If when={!inside()}>
       <If
-        when={!onMap()}
+        when={!atHome()}
         else={
-          <If when={visibleMap().some((i) => i?.icons.some(Boolean))} else={<EmptyMap />}>
-            <ToolMap selected={stop()} run={runCommand} openCategory={openCategory} />
+          <If when={tools().length} else={<EmptyHome />}>
+            <Home selected={chosen()} front={front()} editing={editing()} act={act} open={openTool} />
           </If>
         }
       >
-        <View style={{ flexDirection: "row" }}>
+        <View style={{ flexDirection: "row", paddingBottom: 8 }}>
         <Scroll
           ref={scroller}
           role="listbox"
@@ -424,13 +470,13 @@ export function Panel(props: PanelProps) {
               >
                 <RowIcon row={row()} />
                 <Text style={{ numberOfLines: 1, flex: 1, color: colors().text,
-                    fontSize: row().kind === "answer" ? 19 : 15,
+                    fontSize: row().kind === "answer" ? 19 : 14,
                     fontWeight: row().kind === "answer" ? 600 : 400,
                   }}
                 >
                   {row().title}
                 </Text>
-                <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 13, color: colors().sub }}>
+                <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 12, color: colors().sub }}>
                   {commandHeld() && i() < 9 ? `⌘${i() + 1}` : detail(row())}
                 </Text>
               </View>
@@ -443,14 +489,19 @@ export function Panel(props: PanelProps) {
       </If>
       <View
         style={{
-          height: 36, marginTop: "auto", paddingHorizontal: 20, flexDirection: "row", alignItems: "center",
-          justifyContent: "space-between", backgroundColor: alpha(colors().shore, 0.6),
+          height: 34, marginTop: "auto", paddingHorizontal: 20, flexDirection: "row", alignItems: "center",
+          justifyContent: "space-between", borderTopWidth: 1, borderColor: alpha(colors().text, 0.1),
         }}
       >
         <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: colors().sub }}>{status()}</Text>
-        <Text style={{ fontSize: 12, color: colors().sub }}>
-          {card() ? "" : tool() ? (chromeOf(tool()!.tool.id).actions?.length ? t("search.more") : "") : cursor() >= 0 || stop() ? t("search.more") : onMap() ? t(tools().length ? "map.keys" : "empty.keys") : rows().length ? t("search.keys") : ""}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text style={{ fontSize: 12, color: colors().sub }}>{keysHint()}</Text>
+          <If when={atHome() && tools().length}>
+            <View role="button" accessibilityLabel={t(editing() ? "home.done" : "home.edit")} onPress={toggleEditing} style={{ height: 28, justifyContent: "center" }}>
+              <Text style={{ fontSize: 12, fontWeight: 600, color: colors().text }}>{t(editing() ? "home.done" : "home.edit")}</Text>
+            </View>
+          </If>
+        </View>
       </View>
       <If when={menu()}>{(actions) => <ActionMenu actions={actions()} close={closeMenu} />}</If>
     </View>
@@ -470,16 +521,16 @@ function Tips() {
   );
 }
 
-function EmptyMap() {
+function EmptyHome() {
   return (
     <View
       style={{
-        height: 220, marginHorizontal: 12, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 8,
-        backgroundColor: colors().water,
+        height: 220, marginHorizontal: 14, marginBottom: 14, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 8,
+        backgroundColor: colors().land,
       }}
     >
       <Text style={{ fontSize: 20, fontWeight: 600, color: colors().text }}>{t("empty.title")}</Text>
-      <Text style={{ fontSize: 15, color: colors().text }}>{t("empty.body")}</Text>
+      <Text style={{ fontSize: 13, color: colors().text }}>{t("empty.body")}</Text>
       <If when={!tools().length}>
         <Button colors={colors()} title={t("empty.install")} onPress={() => void openInstall(Tools.official())} />
       </If>

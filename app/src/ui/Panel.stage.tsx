@@ -4,7 +4,7 @@ import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
 import { loadUsage } from "../search";
 import { attach, pauseTools, receive, run } from "../runner";
-import { setTools } from "../tools";
+import { loadHome, setTools } from "../tools";
 import { Panel, type PanelHandle } from "./Panel";
 
 const log = signal<string[]>([]);
@@ -14,17 +14,21 @@ const make = (id: string, title: string, keywords: string[] = []) => ({ id, titl
 const many = Array.from({ length: 12 }, (_, i) => make(`many/${i}`, `测试命令 ${i + 1}`));
 const useTools = () =>
   setTools([
-    { id: "windows", name: "窗口管理", category: "desktop", enabled: true, map: ["windows/left", "windows/right"], commands: [{ ...make("windows/left", "左半屏", ["Left Half"]), preview: { frame: [0, 0, 0.5, 1] } }, make("windows/right", "右半屏", ["Right Half"])] },
-    { id: "many", name: "很多命令", category: "developer", enabled: true, map: many.slice(0, 8).map((c) => c.id), commands: many },
+    { id: "windows", name: "窗口管理", category: "desktop", enabled: true, home: ["windows/right"], widget: ["windows/left", "windows/right"], commands: [{ ...make("windows/left", "左半屏", ["Left Half"]), preview: { frame: [0, 0, 0.5, 1] } }, make("windows/right", "右半屏", ["Right Half"])] },
+    { id: "many", name: "很多命令", category: "developer", enabled: true, home: many.slice(0, 3).map((c) => c.id), commands: many },
     { id: "off", name: "取色", category: "color", enabled: false, commands: [make("off/pick", "吸取颜色")] },
     {
-      id: "clips", name: "剪贴板", category: "clipboard-text", enabled: true, map: [],
+      id: "clips", name: "剪贴板", category: "clipboard-text", enabled: true, home: [], widget: "list",
       commands: [{ ...make("clips/list", "剪贴板历史"), mode: "view" }, { ...make("clips/new", "新建片段"), mode: "view", search: false }],
       permissions: [{ name: "clipboard.read", why: "记下你复制的内容", sensitive: true, decision: null }],
     },
   ]);
 void loadUsage();
-void Storage.getItem("stage").then((stage) => stage === "empty" || useTools());
+void Storage.getItem("stage").then(async (stage) => {
+  if (stage === "early") useTools(); // 工具比摆法先读好
+  await loadHome();
+  if (stage !== "empty") useTools();
+});
 
 let panel: PanelHandle | undefined;
 attach(

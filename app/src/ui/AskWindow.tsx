@@ -4,7 +4,7 @@ import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import { asks, choose, questions } from "../runner";
 import { toolOf } from "../tools";
-import { Button } from "./parts";
+import { Button, Buttons, Dark, systemDark } from "./parts";
 import { windowColors } from "../state";
 import { AskAll } from "./Permissions";
 
@@ -25,21 +25,23 @@ function AskWindow() {
     if (asks().length === 0 && questions().length === 0) askWindow?.close();
   });
   return (
+    <Dark.Provider value={systemDark}>
     <View style={{ width: 460, backgroundColor: windowColors().panel }}>
       <AskAll colors={windowColors()} />
       <Each of={questions()} key={(q) => `${q.tool} ${q.id}`}>
         {(question) => (
           <View role="group" style={{ padding: 20, gap: 12 }}>
             <Text style={{ fontSize: 13, color: windowColors().sub }}>{toolOf(question().tool)?.name ?? ""}</Text>
-            <Text style={{ fontSize: 17, fontWeight: 600, color: windowColors().text }}>{question().text}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Text style={{ fontSize: 15, fontWeight: 600, color: windowColors().text }}>{question().text}</Text>
+            <Buttons>
               <Each of={question().options} key="index">
                 {(option, index) => <Button colors={windowColors()} title={option()} onPress={() => choose(question(), index())} />}
               </Each>
-            </View>
+            </Buttons>
           </View>
         )}
       </Each>
     </View>
+    </Dark.Provider>
   );
 }

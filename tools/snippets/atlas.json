@@ -15,10 +15,11 @@
     "macos"
   ],
   "background": true,
-  "map": [
+  "home": [
     "search",
     "new"
   ],
+  "color": "orange",
   "commands": [
     {
       "id": "search",

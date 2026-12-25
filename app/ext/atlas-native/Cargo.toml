@@ -34,6 +34,6 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = [
 objc2-foundation = "0.3"
 objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNDetectBarcodesRequest", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler", "VNTypes"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
-  "std", "block2", "libc", "objc2-core-foundation", "NSBitmapImageRep", "NSBox", "NSColor", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep",
+  "std", "block2", "libc", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityProtocols", "NSAppearance", "NSBitmapImageRep", "NSBox", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageCell", "NSImageRep", "NSImageView", "NSMenu", "NSMenuItem", "NSPopUpButton", "NSSwitch",
   "NSPanel", "NSOpenPanel", "NSSavePanel", "NSApplication", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSScreen", "NSView", "NSWindow", "NSWorkspace",
 ] }

@@ -5,6 +5,10 @@ import { signal } from "nsh";
 export type Kind = "text" | "link" | "color" | "image" | "file";
 export const KINDS: Kind[] = ["text", "link", "color", "image", "file"];
 
+/** 能只看哪些。 */
+export type Filter = Kind | "all" | "pinned";
+export const FILTERS: Filter[] = ["all", "pinned", ...KINDS];
+
 export interface Item {
   id: string;
   kind: Kind;
@@ -140,22 +144,32 @@ export async function receive(changes: SyncChange[], now = Date.now()): Promise<
 
 export const follow = () => sync.follow({ deletes: true, all: () => toShare("true", []), apply: receive });
 
-/** 列表的查询。每个词都要在，原文、全拼、首字母哪个对上都算。 */
-export function finding(text: string, kind: Kind | "all"): { sql: string; params: Value[] } {
+/** 列表的查询。每个词都要在，原文、全拼、首字母哪个对上都算。`byTime` 是置顶的不排在前面。 */
+export function finding(text: string, kind: Filter, byTime = false): { sql: string; params: Value[] } {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const where = words.map((_, i) => `(instr(search, ?${i + 1}) OR instr(pinyin, ?${i + 1}))`);
-  if (kind !== "all") where.push(`kind = ?${words.length + 1}`);
+  const one = kind !== "all" && kind !== "pinned";
+  if (kind === "pinned") where.push("pinned = 1");
+  if (one) where.push(`kind = ?${words.length + 1}`);
   return {
-    sql: `SELECT ${COLUMNS} FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY pinned DESC, at DESC LIMIT 500`,
-    params: kind === "all" ? words : [...words, kind],
+    sql: `SELECT ${COLUMNS} FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${byTime ? "" : "pinned DESC, "}at DESC LIMIT 500`,
+    params: one ? [...words, kind] : words,
   };
 }
 
-export async function find(text: string, kind: Kind | "all"): Promise<Item[]> {
+export async function find(text: string, kind: Filter, byTime = false): Promise<Item[]> {
   await prepare();
-  const { sql, params } = finding(text, kind);
+  const { sql, params } = finding(text, kind, byTime);
   return db.query<Item>(sql, params);
 }
+
+/** 最近复制的几条，不管置顶。 */
+export const recent = (count: number) => db.query<Item>(`SELECT ${COLUMNS} FROM items ORDER BY at DESC LIMIT ?`, [count]);
+export async function pinnedCount(): Promise<number> {
+  await prepare();
+  return (await db.query<{ n: number }>("SELECT count(*) AS n FROM items WHERE pinned = 1"))[0]?.n ?? 0;
+}
+export const byId = async (id: string) => (await db.query<Item>(`SELECT ${COLUMNS} FROM items WHERE id = ?`, [id]))[0];
 
 /** 一条的全部文字；图片是认出来的字。 */
 export const fullText = async (id: string) =>
@@ -247,7 +261,7 @@ export function ago(at: number, now = Date.now()): string {
   if (at >= midnight) return say(`今天 ${time}`, `Today ${time}`);
   if (at >= midnight - DAY) return say(`昨天 ${time}`, `Yesterday ${time}`);
   const date = say(`${then.getMonth() + 1} 月 ${then.getDate()} 日`, then.toDateString().slice(4, 10));
-  return then.getFullYear() === today.getFullYear() ? `${date} ${time}` : `${then.getFullYear()} ${date}`;
+  return then.getFullYear() === today.getFullYear() ? `${date} ${time}` : say(`${then.getFullYear()} 年 ${date}`, `${date}, ${then.getFullYear()}`);
 }
 
 export const bytes = (n: number) => (n < 1000 ? `${n} B` : n < 1e6 ? `${(n / 1000).toFixed(0)} KB` : `${(n / 1e6).toFixed(1)} MB`);

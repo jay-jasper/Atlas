@@ -4,9 +4,9 @@ import { cleanup, computed, effect, signal, Storage } from "nsh";
 
 export interface Row {
   id: string;
-  kind: "answer" | "command" | "app" | "file";
+  kind: "answer" | "command" | "tool" | "app" | "file";
   title: string;
-  /** 应用和文件的位置，答案要复制的内容，命令为空。 */
+  /** 应用和文件的位置，答案要复制的内容，命令和工具为空。 */
   value: string;
 }
 

@@ -182,6 +182,17 @@ pub fn keyboard() -> Keyboard {
     found
 }
 
+/// 收着键盘的窗口先收起再放回来，就不再收了。
+pub fn release_keyboard() {
+    DispatchQueue::main().exec_async(|| {
+        let window = MainThreadMarker::new().and_then(|mtm| NSApplication::sharedApplication(mtm).keyWindow());
+        if let Some(window) = window {
+            window.orderOut(None);
+            window.orderFrontRegardless();
+        }
+    });
+}
+
 /// 打开面板时换成英文键盘，关上时换回来。只能在主线程上叫，所以排过去做。
 pub fn english(on: bool) {
     thread_local!(static BEFORE: std::cell::RefCell<Option<CFRetained<CFType>>> = const { std::cell::RefCell::new(None) });
