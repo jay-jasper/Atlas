@@ -47,7 +47,8 @@ jobs:
       - run: app/package.ps1
 
   interface:
-    runs-on: macos-15
+    # 语音工具要 macOS 26 的开发工具才能编译
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
