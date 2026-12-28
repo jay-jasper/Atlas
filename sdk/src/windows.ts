@@ -78,6 +78,8 @@ export const windows = {
   /** 进入或退出全屏。 */
   fullScreen: (id: number) => call("windows.fullScreen", { id }),
   minimize: (id: number) => call("windows.minimize", { id }),
+  /** 一直浮在别的窗口上面；不写 `on` 就换成相反的。返回现在是不是。只有 Windows 有。 */
+  onTop: (id: number, on?: boolean) => call<{ on: boolean }>("windows.onTop", { id, on }),
   /** 收到屏幕边外，只露一条；已经收起的就放回来。不写 `left` 就收到近的那边。 */
   stash: (id: number, left?: boolean) => call<{ stashed: boolean }>("windows.stash", { id, left }),
   /** 全部放回来，返回放回了几个。 */

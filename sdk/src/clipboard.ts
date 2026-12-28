@@ -41,6 +41,8 @@ export type Content = ({ id: string } | { ids: string[] } | { text: string; html
   plainIn?: string[];
   /** 图片换成 PNG。 */
   png?: boolean;
+  /** 密码这类内容：剪贴板历史都不会记。 */
+  secret?: boolean;
 };
 
 export const clipboard = {

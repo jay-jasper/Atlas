@@ -18,6 +18,8 @@ export const openCommand = (command: string, input: Input = {}) => post("ui.open
 /** 从别的工具转交来的内容。 */
 export interface Input {
   text?: string;
+  /** 要处理的文件在哪。 */
+  files?: string[];
   /** 自己用 `openCommand` 打开时带的。 */
   id?: string;
 }
@@ -79,6 +81,12 @@ export const handleBack = (handler: (() => boolean) | undefined) => {
   post("ui.set", { inner: handler !== undefined });
 };
 
+let onLeaving: (() => unknown) | undefined;
+/** 用户停用、删除这个工具以前做的事：把改过的系统设置还原。清单里要写 `"leave": true`，最多等一分钟。 */
+export const beforeLeaving = (restore: () => unknown) => {
+  onLeaving = restore;
+};
+
 /** 做一件事；出错写进日志，也告诉用户。 */
 export async function perform(run: () => unknown): Promise<void> {
   try {
@@ -128,6 +136,11 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     if (!onBack?.()) post("ui.close", { back: true });
   });
   host.on("ping", () => post("tool.alive"));
+  host.on("leave", async () => {
+    await settings;
+    await perform(() => onLeaving?.());
+    post("tool.left");
+  });
 
   mount(() => {
     effect(() => {
@@ -142,7 +155,12 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     effect(() => {
       const { actions = [], search } = shown();
       for (const { shortcut, run } of actions) {
-        if (shortcut) keymap.bind(shortcut, () => void perform(run), { when: "always", scope: "app" });
+        if (!shortcut) continue;
+        try {
+          keymap.bind(shortcut, () => void perform(run), { when: "always", scope: "app" });
+        } catch (error) {
+          console.warn(String(error)); // 系统留着用的键，例如 ⌘M。动作在菜单里照样能点
+        }
       }
       const first = actions[0];
       if (search === false && first) keymap.bind("mod+enter", () => void perform(first.run), { when: "always", scope: "app" });

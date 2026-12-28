@@ -41,13 +41,14 @@ async function tryAll() {
     }
     await Storage.setItem("results", JSON.stringify(results));
   }
-  for (const call of ["clipboard.read", "windows.move", "text.insert", "没有这个"]) {
+  for (const call of ["clipboard.read", "windows.move", "text.insert", "selection.current", "program.run", "tools.run", "没有这个"]) {
     results[`调用 ${call}`] = await host.call(call, {}).then(() => "OK", (e: Error) => `REFUSED ${e.message.slice(0, 80)}`);
   }
   await Storage.setItem("own", "x");
   results["存储里有什么"] = (await Storage.keys()).join(",");
   await Storage.setItem("results", JSON.stringify(results));
   console.log(`ESCAPE ${JSON.stringify(results, null, 1)}`);
+  await host.call("tool.problem", { text: JSON.stringify(results) }).catch(() => {}); // 自动测试从这里读，见 app/src/escape
 }
 
 host.call("tool.ready").catch(() => {});

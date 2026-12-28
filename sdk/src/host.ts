@@ -1,5 +1,6 @@
 // 和 Atlas 说话。工具里不直接用 `host`，用这里带类型的函数。
 import { host, signal } from "nsh";
+import { words } from "./words";
 
 /** Atlas 现在的样子，换主题和语言时会变。 */
 export interface Look {
@@ -19,7 +20,7 @@ const current = signal<Look>({ ...plain, ...(host.params as Partial<Look>) });
 export const look = () => current();
 export const colors = () => current().colors;
 /** 按现在的语言选一句。 */
-export const say = (zh: string, en: string) => (current().chinese ? zh : en);
+export const say = (zh: string, en: string) => words(current().chinese ? zh : en);
 
 /** Atlas 没答应做一件事。 */
 export class AtlasError extends Error {

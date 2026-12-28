@@ -11,6 +11,8 @@ export interface OpenedFile {
 export const files = {
   /** 选一个文件来读；取消是 `null`。`types` 是扩展名。 */
   open: (types: string[]) => call<OpenedFile | null>("files.open", { types }),
+  /** 选文件或文件夹，只告诉工具在哪；取消是空的。要读内容，交给自带的程序。 */
+  pick: (options: { types?: string[]; many?: boolean; folders?: boolean; files?: boolean } = {}) => call<string[]>("files.pick", options),
   /** 选个位置存；取消是 `null`。 */
   save: (name: string, text: string) => call<{ name: string } | null>("files.save", { name, text }),
 };

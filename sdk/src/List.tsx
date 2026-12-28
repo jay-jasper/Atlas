@@ -22,6 +22,8 @@ export interface PickProps<T> {
   selectFirst: boolean;
   /** 可以按 `⌘` 加上下键选多条。 */
   multiple?: boolean;
+  /** 不是一条条竖着排时，从第几条按方向键到第几条。 */
+  move?: (from: number, key: "up" | "down" | "left" | "right") => number;
 }
 
 export interface ListProps<T> extends PickProps<T> {
@@ -98,7 +100,8 @@ export function usePick<T>(props: PickProps<T>, reveal: (index: number) => void)
     if (first) void perform(first.run);
   };
   const press = (key: string) => {
-    if (key === "down" || key === "right") select(index() + 1);
+    if (props.move && (key === "up" || key === "down" || key === "left" || key === "right")) select(index() < 0 ? 0 : props.move(index(), key));
+    else if (key === "down" || key === "right") select(index() + 1);
     else if (key === "up" || key === "left") select(index() - 1);
     else if (key === "mod+down" && props.multiple) select(index() + 1, true);
     else if (key === "mod+up" && props.multiple) select(index() - 1, true);

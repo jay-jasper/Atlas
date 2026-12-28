@@ -37,6 +37,8 @@ export interface TextFieldProps {
   autoFocus?: boolean;
   /** 多行，写几行高。 */
   lines?: number;
+  /** 密码、密钥：显示成圆点。 */
+  secret?: boolean;
   testID?: string;
   /** 拿到输入框，用来在光标处插字。 */
   handle?: (input: InputRef) => void;
@@ -50,6 +52,7 @@ export function TextField(props: TextFieldProps) {
         ref={(node) => props.handle?.(node)}
         testID={props.testID}
         multiline={lines > 0}
+        masked={props.secret}
         autoFocus={props.autoFocus}
         autoCorrect={false}
         autoCapitalize="none"
