@@ -300,7 +300,7 @@ switch arguments.first {
 case "check": check(arguments[1])
 case "record":
     NSApplication.shared.setActivationPolicy(.accessory)
-    listen({ message in
+    listen({ (message: [String: Any]) in
         switch message["do"] as? String {
         case "start":
             let options = message
@@ -312,8 +312,8 @@ case "record":
                 if options["what"] as? String == "screen" { begin(mouseScreen.frame, options) } else { Pick.start { begin($0, options) } }
             }
             // 要哪样先问哪样
-            let camera = { (options["camera"] as? String ?? "").isEmpty ? go() : needDevice(.video) { problem in problem.map { give(up: $0.text) }; go() } }
-            (options["mic"] as? String ?? "").isEmpty ? camera() : needDevice(.audio) { problem in problem.map { give(up: $0.text) }; camera() }
+            let askCamera = { (options["camera"] as? String ?? "").isEmpty ? go() : needDevice(.video) { problem in problem.map { give(up: $0.text) }; go() } }
+            (options["mic"] as? String ?? "").isEmpty ? askCamera() : needDevice(.audio) { problem in problem.map { give(up: $0.text) }; askCamera() }
         case "stop": recorder?.finish()
         case "pause": controls?.pause()
         case "mark": controls?.mark()

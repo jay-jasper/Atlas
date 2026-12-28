@@ -57,12 +57,10 @@ jobs:
           workspaces: app/ext/atlas-native
           # nsh 编译主程序的地方
           cache-directories: app/target
+          cache-on-failure: true
       - uses: native-shell/setup-nsh@v1
         with:
           version: "0.11"
-      - name: 主程序
-        run: cd app && nsh check && nsh test $(find src -path src/escape -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print)
-
       - name: 工具和开发包
         run: |
           for dir in tools/*/ sdk/example/ market/template/; do
@@ -70,7 +68,15 @@ jobs:
             tests=$(cd "$dir" && find . -name '*.test.ts' -o -name '*.test.tsx' | grep -v /.nsh/ || true)
             (cd "$dir" && nsh check && { [ -z "$tests" ] || nsh test $tests; }) || exit 1
           done
-      - run: tools/build.sh
+      - name: 构建工具，坏的一次全列出来
+        run: |
+          for dir in tools/*/nsh.json; do
+            tool=$(basename "$(dirname "$dir")")
+            tools/build.sh "$tool" || bad="$bad $tool"
+          done
+          [ -z "$bad" ] || { echo "::error::没编译成：$bad"; exit 1; }
+      - name: 主程序
+        run: cd app && nsh check && nsh test $(find src -path src/escape -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print)
       - name: 越权检查，和每个工具能不能打开
         run: sdk/escape/run.sh
       - name: 清单仓库的机器人
