@@ -35,6 +35,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/ext/atlas-native
+          # nsh 编译主程序的地方
+          cache-directories: app/target
       - run: cargo test --lib --locked
         working-directory: app/ext/atlas-native
       - uses: native-shell/setup-nsh@v1
@@ -52,6 +54,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/ext/atlas-native
+          # nsh 编译主程序的地方
+          cache-directories: app/target
       - uses: native-shell/setup-nsh@v1
         with:
           version: "0.11"

@@ -240,6 +240,7 @@ mod tests {
         assert_eq!(all["rows"].as_array().unwrap().len(), 2);
         assert_eq!(all["rows"][0]["title"].as_str().unwrap().chars().count(), 120);
         assert!(all["rows"][0]["icon"].is_null() && all["rows"][0]["image"].is_null() && all["rows"][0].get("more").is_none());
-        assert_eq!((&all["rows"][1]["icon"], &all["rows"][1]["image"]), (&json!("/tools/a/assets/b.svg"), &json!("data:image/png;base64,AA")));
+        let icon = Path::new("/tools/a").join("assets/b.svg");
+        assert_eq!((&all["rows"][1]["icon"], &all["rows"][1]["image"]), (&json!(icon), &json!("data:image/png;base64,AA")));
     }
 }

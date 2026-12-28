@@ -231,6 +231,7 @@ pub mod tests {
         assert_eq!(Data::open(&file(&folder), &[8; 32]).err().as_deref(), Some("data:locked"));
         let again = Data::open(&file(&folder), &[7; 32]).unwrap();
         assert_eq!(again.run(&[step("SELECT count(*) AS n FROM notes", json!([]))]).unwrap()[0][0]["n"], 1);
+        drop(again); // Windows 上开着的文件删不掉
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -242,6 +243,7 @@ pub mod tests {
         let twice = [step("INSERT INTO t VALUES (?)", json!([1])), step("INSERT INTO t VALUES (?)", json!([1]))];
         assert!(db.run(&twice).is_err());
         assert_eq!(db.run(&[step("SELECT count(*) AS n FROM t", json!([]))]).unwrap()[0][0]["n"], 0);
+        drop(db);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -263,6 +265,7 @@ pub mod tests {
             assert!(db.run(&[step(&sql, json!([]))]).is_err(), "{sql}");
         }
         assert!(!out.exists());
+        drop(db);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -282,6 +285,7 @@ pub mod tests {
         // 没优化的编译慢好几倍，只在正式编译里算
         assert!(cfg!(debug_assertions) || start.elapsed() < Duration::from_millis(50), "{:?}", start.elapsed());
         eprintln!("一万条里找一次：{:?}", start.elapsed());
+        drop(db);
         fs::remove_dir_all(folder).unwrap();
     }
 }

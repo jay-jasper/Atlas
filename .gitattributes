@@ -1,0 +1,3 @@
+# Windows 上也用 \n：有测试读源码，脚本带 \r 跑不了
+* text=auto eol=lf
+*.cmd -text
