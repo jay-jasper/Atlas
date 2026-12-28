@@ -1,0 +1,81 @@
+# 每小时查新版，生成总表。合并了 PR 也跑一次。
+name: Refresh
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths: ["plugins/**", "blocked.json"]
+  workflow_dispatch:
+concurrency: refresh
+permissions:
+  contents: read
+jobs:
+  # 运行陌生人的代码：只能读，结果用附件传给下一步
+  inspect:
+    runs-on: macos-15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - run: python3 bot.py inspect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/
+          if-no-files-found: ignore
+  publish:
+    needs: inspect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out/
+        continue-on-error: true
+      - name: 收下新版。刚合并进来的，合并就是官方同意了
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          mkdir -p out
+          ids=""
+          if [ "$EVENT" = push ]; then
+            ids=$(git diff --name-only --diff-filter=A HEAD~1 -- plugins/ | sed -n 's#^plugins/\(.*\)\.json$#\1#p')
+          fi
+          python3 bot.py accept $ids
+      - name: 存下新版
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet || { git commit -m "chore: update plugin versions" && git push; }
+      - name: 要人决定的、检查不过的，开 issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 report.py
+      - run: mkdir -p site && python3 bot.py index site/index.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

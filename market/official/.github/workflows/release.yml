@@ -1,0 +1,50 @@
+# 推 v1.2.3 这样的标签就发布，一次放齐全部工具。版本没变的工具，市场会跳过。
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-26
+          - runner: macos-26-intel
+            only: --native
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - run: tools/build.sh
+      - run: tools/pack.sh ${{ matrix.only }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: tools/out/*.atlasplugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.runner }}
+          path: tools/out/
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" out/*.atlasplugin --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

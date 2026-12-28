@@ -1,0 +1,17 @@
+{
+  "id": "your-name.hello",
+  "name": { "zh": "打个招呼", "en": "Say hello" },
+  "summary": { "zh": "一句话说明它做什么", "en": "One line about what it does" },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "productivity",
+  "commands": [
+    { "id": "greet", "title": { "zh": "打个招呼", "en": "Say hello" }, "mode": "view", "icon": "assets/hello.svg" }
+  ],
+  "settings": [
+    { "id": "loud", "type": "switch", "title": { "zh": "大声", "en": "Loud" }, "default": false }
+  ],
+  "permissions": {
+    "clipboard.write": { "zh": "复制你选的那句话", "en": "Copies the greeting you pick" }
+  }
+}

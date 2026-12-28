@@ -1,0 +1,29 @@
+# 有人提交新工具：检查它，把结果写在日志里。会运行陌生人的代码，所以没有密钥，只能读。
+name: PR
+on:
+  pull_request:
+    paths: ["plugins/**", "blocked.json", "bot.py", "test_bot.py", "check/**"]
+permissions:
+  contents: read
+  attestations: read
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - run: python3 -m unittest
+      - name: 检查改过的工具
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          ids=$(git diff --name-only --diff-filter=AM "$BASE" -- plugins/ | sed -n 's#^plugins/\(.*\)\.json$#\1#p')
+          [ -z "$ids" ] || python3 bot.py inspect $ids

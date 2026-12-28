@@ -1,0 +1,26 @@
+# 推 v1.2.3 这样的标签就发布。构建证明说明安装包确实来自这个仓库，进市场要有它。
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - name: 标签和 atlas.json 的版本要一样
+        run: test "v$(python3 -c 'import json; print(json.load(open("atlas.json"))["version"])')" = "$GITHUB_REF_NAME"
+      - run: ./build.sh pack
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/*.atlasplugin
+      - run: gh release create "$GITHUB_REF_NAME" out/*.atlasplugin --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,8 @@
+{
+  "name": "Say hello",
+  "id": "your-name.hello",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": { "host": true },
+  "dependencies": { "atlas-sdk": { "path": "../../sdk" } }
+}

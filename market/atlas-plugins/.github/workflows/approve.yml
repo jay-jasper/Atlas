@@ -1,0 +1,55 @@
+# 官方看过以后手动运行：收下一个多要了权限、或者换了主人的版本。
+name: Approve
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 工具编号
+        required: true
+concurrency: refresh
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: macos-15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - run: python3 bot.py inspect "$ID"
+        env:
+          ID: ${{ inputs.id }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/
+  accept:
+    needs: inspect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out/
+      - run: |
+          python3 bot.py accept "$ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state
+          git diff --cached --quiet || { git commit -m "chore: approve $ID" && git push; }
+          gh workflow run refresh.yml
+        env:
+          ID: ${{ inputs.id }}
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""atlas-plugins 的机器人：检查工具的安装包，生成 Atlas 读的总表。
+
+    bot.py inspect <编号>...    检查最新版，结果写进 out/<编号>.json，不改仓库。会运行陌生人的代码
+    bot.py accept [编号...]     读 out/，能自动收的和写了编号的（官方同意了）写进 state/，其余列在 out/review.json
+    bot.py index <文件>         用 state/ 生成 index.json
+"""
+
+import hashlib
+import io
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent
+OUT = ROOT / "out"
+KEEP = 5
+MAX_BYTES = 100 << 20
+MAX_UNPACKED = 300 << 20
+OFFICIAL = "jay-jasper/atlas-official-plugins"
+CATEGORIES = set(
+    "launcher capture recording clipboard-text monitor desktop input files system audio speech ai productivity color developer automation".split()
+)
+SENSITIVE = {"clipboard.read", "text.insert", "text.triggers", "windows.control", "selection.read", "screen.capture", "program"}
+NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open"}
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
+REPO = re.compile(r"[\w.-]+/[\w.-]+")
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+FILE = re.compile(r"-(macos|windows|linux)(?:-(aarch64|x86_64))?\.atlasplugin$")
+
+
+class Refused(Exception):
+    """检查不通过，原因给作者看。"""
+
+
+def need(ok, why):
+    if not ok:
+        raise Refused(why)
+
+
+def order(version):
+    return [int(part) for part in version.split(".")]
+
+
+def known(permission):
+    host = r"network:[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+"
+    folder = r"files\.(read|write):\S+"
+    return permission in SENSITIVE | NORMAL or bool(re.fullmatch(host, permission) or re.fullmatch(folder, permission))
+
+
+def request(url, accept="application/vnd.github+json"):
+    headers = {"Accept": accept, "User-Agent": "atlas-plugins"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+        data = response.read(MAX_BYTES + 1)
+    need(len(data) <= MAX_BYTES, "安装包超过 100 MB")
+    return data
+
+
+def github(path):
+    try:
+        return json.loads(request(f"https://api.github.com/{path}"))
+    except urllib.error.HTTPError as error:
+        raise Refused(f"GitHub 上找不到 {path}（{error.code}）") from error
+
+
+def check_manifest(manifest, tool_id):
+    """清单写得对不对。和 Atlas 里的规则一样，只挑收录要看的。"""
+    need(isinstance(manifest, dict), "atlas.json 不是一个对象")
+    need(manifest.get("id") == tool_id, f"atlas.json 里的编号是 {manifest.get('id')}，和登记的不一样")
+    need(VERSION.fullmatch(str(manifest.get("version"))), "版本号要像 1.2.0")
+    need(re.fullmatch(r"\d+\.\d+", str(manifest.get("atlasApi"))), "atlasApi 要像 1.0")
+    need(manifest.get("category") in CATEGORIES, f"没有这个类别：{manifest.get('category')}")
+    need(manifest.get("name"), "没有写名字")
+    permissions = manifest.get("permissions", {})
+    need(isinstance(permissions, dict), "permissions 要写成 {权限: 用途}")
+    for name, why in permissions.items():
+        need(known(name), f"没有这项权限：{name}")
+        need(why, f"没写这项权限拿来做什么：{name}")
+
+
+def open_package(data, tool_id):
+    """看包里有什么，返回清单和自带的程序。不运行。"""
+    try:
+        package = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as error:
+        raise Refused("安装包不是 zip") from error
+    names = package.namelist()
+    need(len(names) <= 5000 and sum(i.file_size for i in package.infolist()) <= MAX_UNPACKED, "解开以后太大")
+    for info in package.infolist():
+        parts = pathlib.PurePosixPath(info.filename).parts
+        need(not info.filename.startswith("/") and ".." not in parts and "\\" not in info.filename, f"文件跑到包外面了：{info.filename}")
+        need((info.external_attr >> 16) & 0o170000 != 0o120000, f"不收链接：{info.filename}")
+    need("atlas.json" in names and "bundle.js" in names, "最外层要有 atlas.json 和 bundle.js")
+    try:
+        package.read("bundle.js").decode()
+        manifest = json.loads(package.read("atlas.json"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise Refused("bundle.js 要是源码，atlas.json 要是 JSON，不收字节码") from error
+    check_manifest(manifest, tool_id)
+    programs = [name for name in names if name.startswith("bin/") and not name.endswith("/")]
+    magic = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\x7fELF", b"MZ", b"#!")
+    for name in names:
+        if name not in programs and not name.endswith("/"):
+            with package.open(name) as file:
+                need(not file.read(4).startswith(magic), f"可执行文件要放在 bin/ 里：{name}")
+    need(bool(programs) == ("program" in manifest.get("permissions", {})), "自带本地程序要申请 program 权限，没带就不要申请")
+    short = tool_id.split(".")[1]
+    for name in programs:
+        file = pathlib.PurePosixPath(name).parts[2] if len(pathlib.PurePosixPath(name).parts) > 2 else ""
+        need(short in file, f"本地程序的文件名要包含“{short}”：{name}")
+        need(tool_id.startswith("atlas.") or "atlas" not in file.lower(), f"本地程序的文件名不能有 atlas：{name}")
+    return manifest, programs
+
+
+def signed(data, programs):
+    """macOS 上看本地程序有没有签名，临时签名也行。"""
+    if not any("macos" in name for name in programs):
+        return
+    need(sys.platform == "darwin", "自带 macOS 程序的工具要在 macOS 上检查")
+    with tempfile.TemporaryDirectory() as folder:
+        zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
+        for name in programs:
+            if "macos" in name and ".app/" not in name:
+                done = subprocess.run(["codesign", "--verify", "--strict", os.path.join(folder, name)], capture_output=True, check=False)
+                need(done.returncode == 0, f"本地程序没有签名：{name}")
+
+
+def starts(data):
+    """隔离加载一次。"""
+    with tempfile.TemporaryDirectory() as folder:
+        for file in (ROOT / "check").iterdir():
+            shutil.copy(file, folder)
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            (pathlib.Path(folder) / "bundle.js").write_bytes(package.read("bundle.js"))
+        # 不给它任何密钥
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "TMPDIR", "LANG")}
+        try:
+            done = subprocess.run(["nsh", "test", "load.test.ts"], cwd=folder, env=env, capture_output=True, text=True, timeout=120, check=False)
+        except subprocess.TimeoutExpired as error:
+            raise Refused("加载超过两分钟") from error
+        need(done.returncode == 0, "起不来：\n" + (done.stdout + done.stderr)[-1500:])
+
+
+def attested(data, repo):
+    """确实是这个仓库的 Actions 构建的。"""
+    with tempfile.NamedTemporaryFile(suffix=".atlasplugin") as file:
+        file.write(data)
+        file.flush()
+        done = subprocess.run(["gh", "attestation", "verify", file.name, "--repo", repo], capture_output=True, text=True, check=False)
+    need(done.returncode == 0, "没有这个仓库的构建证明。用模板里的 Actions 发布就会有")
+
+
+def inspect(tool_id, author=None):
+    """检查最新版。返回新的版本记录；没有新版返回 None。"""
+    need(ID.fullmatch(tool_id), "编号要写成“主人.名字”，只用小写字母、数字和短横线")
+    entry = json.loads((ROOT / "plugins" / f"{tool_id}.json").read_text())
+    repo = entry.get("repo", "")
+    need(entry.get("id") == tool_id, "文件名和里面的编号不一样")
+    need(REPO.fullmatch(repo), "repo 要写成“主人/仓库”")
+    path = entry.get("path", "").strip("/")
+    need(".." not in path.split("/"), "path 不能有 ..")
+    old = state(tool_id)
+    about = github(f"repos/{repo}")
+    owner = about["owner"]["login"].lower()
+    need(not about["private"], "仓库要公开")
+    need(about.get("license"), "仓库要有开源许可证")
+    official = tool_id.startswith("atlas.")
+    need(not official or about["full_name"].lower() == OFFICIAL, "atlas. 开头的编号只给官方工具")
+    if not old:
+        need(official or tool_id.split(".")[0] == owner, f"编号的前半要是仓库主人：{owner}")
+    release = github(f"repos/{repo}/releases/latest")
+    tag = release["tag_name"]
+    # 一个仓库放几个工具时，只看名字对得上的包
+    assets = [a for a in release["assets"] if a["name"].startswith(f"{tool_id}-") and a["name"].endswith(".atlasplugin")]
+    need(assets, f"Release {tag} 里没有 {tool_id}-<版本>.atlasplugin")
+    source = json.loads(request(f"https://raw.githubusercontent.com/{repo}/{tag}/{path + '/' if path else ''}atlas.json"))
+    if old and old["versions"] and order(str(source.get("version"))) <= order(old["versions"][0]["version"]):
+        return None
+    if not old and author:
+        maintainers = [str(name).lower() for name in source.get("maintainers", [])]
+        need(author.lower() == owner or author.lower() in maintainers, "开 PR 的人要是仓库主人，或者写在 atlas.json 的 maintainers 里")
+    files, manifest = {}, None
+    for asset in assets:
+        data = request(asset["browser_download_url"], "application/octet-stream")
+        attested(data, repo)
+        manifest, programs = open_package(data, tool_id)
+        need(manifest == source, f"包里的 atlas.json 和标签 {tag} 的源码不一样")
+        need(asset["name"].startswith(f"{tool_id}-{manifest['version']}"), f"文件名里的版本不对：{asset['name']}")
+        signed(data, programs)
+        starts(data)
+        match = FILE.search(asset["name"])
+        place = "-".join(filter(None, match.groups())) if match else "any"
+        files[place] = {"url": asset["browser_download_url"], "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    version = {
+        "version": manifest["version"], "atlasApi": manifest["atlasApi"], "background": bool(manifest.get("background")),
+        "permissions": manifest.get("permissions", {}), "program": "program" in manifest.get("permissions", {}),
+        "files": files, "published": int(time.time() * 1000),
+    }
+    return {
+        "id": tool_id, "repo": about["full_name"], "repoId": about["id"], "ownerId": about["owner"]["id"], "official": official,
+        "name": manifest["name"], "summary": manifest.get("summary", ""), "category": manifest["category"], "color": manifest.get("color"),
+        "version": version,
+    }
+
+
+def state(tool_id):
+    file = ROOT / "state" / f"{tool_id}.json"
+    return json.loads(file.read_text()) if file.exists() else None
+
+
+def questions(old, new):
+    """哪些事要官方决定。"""
+    if not old:
+        return ["首次收录"]
+    asks = []
+    if (old["repoId"], old["ownerId"]) != (new["repoId"], new["ownerId"]):
+        asks.append("仓库换了主人，或者不是原来那个仓库")
+    before = old["versions"][0]["permissions"] if old["versions"] else {}
+    more = sorted(set(new["version"]["permissions"]) - set(before))
+    if more:
+        asks.append("多要了权限：" + "、".join(more))
+    return asks
+
+
+def merged(old, new):
+    """把新版放在最前，只留最近几个。"""
+    rest = [v for v in (old or {}).get("versions", []) if v["version"] != new["version"]["version"]]
+    return {**{k: v for k, v in new.items() if k != "version"}, "versions": [new["version"], *rest][:KEEP]}
+
+
+def accept(approved):
+    review = []
+    (ROOT / "state").mkdir(exist_ok=True)
+    for file in sorted(OUT.glob("*.json")):
+        if file.name == "review.json":
+            continue
+        new = json.loads(file.read_text())
+        if "failed" in new:
+            review.append(new)
+            continue
+        old = state(new["id"])
+        asks = questions(old, new)
+        if asks and new["id"] not in approved:
+            review.append({"id": new["id"], "asks": asks, "version": new["version"]["version"]})
+            continue
+        (ROOT / "state" / f"{new['id']}.json").write_text(json.dumps(merged(old, new), ensure_ascii=False, indent=2) + "\n")
+    (OUT / "review.json").write_text(json.dumps(review, ensure_ascii=False, indent=2))
+
+
+def index():
+    tools = []
+    for file in sorted((ROOT / "plugins").glob("*.json")):
+        kept = state(file.stem)
+        if kept:
+            tools.append({k: v for k, v in kept.items() if k not in ("repoId", "ownerId")})
+    return {"time": int(time.time() * 1000), "tools": tools, "blocked": json.loads((ROOT / "blocked.json").read_text())}
+
+
+def main(args):
+    if args[:1] == ["inspect"]:
+        OUT.mkdir(exist_ok=True)
+        ids = args[1:] or [file.stem for file in sorted((ROOT / "plugins").glob("*.json"))]
+        failed = False
+        for tool_id in ids:
+            try:
+                new = inspect(tool_id, os.environ.get("PR_AUTHOR"))
+            except Refused as error:
+                new, failed = {"id": tool_id, "failed": str(error)}, True
+            except (OSError, KeyError, ValueError) as error:  # 网络断了、回答的样子不对
+                new, failed = {"id": tool_id, "failed": f"没查成：{error!r}"}, True
+            if new:
+                (OUT / f"{tool_id}.json").write_text(json.dumps(new, ensure_ascii=False, indent=2))
+                print(tool_id, new.get("failed") or f"{new['version']['version']} 通过")
+            else:
+                print(tool_id, "没有新版")
+        return int(failed and bool(args[1:]))
+    if args[:1] == ["accept"]:
+        accept(args[1:])
+        return 0
+    if len(args) == 2 and args[0] == "index":
+        pathlib.Path(args[1]).write_text(json.dumps(index(), ensure_ascii=False))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

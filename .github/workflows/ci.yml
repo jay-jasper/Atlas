@@ -26,3 +26,47 @@ jobs:
       - run: cargo test --lib --locked
       - run: cargo install cargo-audit --locked
       - run: cargo audit
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/ext/atlas-native
+      - run: cargo test --lib --locked
+        working-directory: app/ext/atlas-native
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - run: nsh check
+        working-directory: app
+      - run: app/package.ps1
+
+  interface:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/ext/atlas-native
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+      - name: 主程序
+        run: cd app && nsh check && nsh test $(find src -path src/escape -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print)
+
+      - name: 工具和开发包
+        run: |
+          for dir in tools/*/ sdk/example/ market/template/; do
+            [ -f "$dir/nsh.json" ] || continue
+            tests=$(cd "$dir" && find . -name '*.test.ts' -o -name '*.test.tsx' | grep -v /.nsh/ || true)
+            (cd "$dir" && nsh check && { [ -z "$tests" ] || nsh test $tests; }) || exit 1
+          done
+      - run: tools/build.sh
+      - name: 越权检查，和每个工具能不能打开
+        run: sdk/escape/run.sh
+      - name: 清单仓库的机器人
+        run: cd market/atlas-plugins && python3 -m unittest
