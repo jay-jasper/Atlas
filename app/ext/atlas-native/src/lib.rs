@@ -1,28 +1,34 @@
 //! Atlas 界面要用的本机能力。TypeScript 的类型由这里生成到 `.nsh/types/atlas-native.d.ts`。
+//! 算法和规则两个系统共用；和系统打交道的，Mac 的写在各自的文件里，Windows 的在 `win/`。
 
+#[cfg_attr(windows, path = "win/apps.rs")]
 mod apps;
 mod calc;
-#[cfg(target_os = "macos")]
 mod clipboard;
 #[cfg(target_os = "macos")]
 mod controls;
 mod data;
-#[cfg(target_os = "macos")]
+mod dates;
 mod dialogs;
-#[cfg(target_os = "macos")]
 mod expand;
+#[cfg_attr(windows, path = "win/files.rs")]
 mod files;
-#[cfg(target_os = "macos")]
+#[cfg(windows)]
+#[path = "win/hooks.rs"]
+mod hooks;
+#[cfg(windows)]
+#[path = "win/images.rs"]
+mod images;
+mod money;
+mod program;
 mod queue;
 mod search;
 mod secrets;
+mod selection;
 mod sync;
-#[cfg(target_os = "macos")]
 mod syncing;
 mod tools;
-#[cfg(target_os = "macos")]
 mod typing;
-#[cfg(target_os = "macos")]
 mod windows;
 
 use std::{
@@ -46,6 +52,12 @@ fn native(registry: &mut Registry) {
 fn components(components: &nsh_platform_macos::Components) {
     tools::runner::register(components);
     controls::register(|name, factory| components.register(name, factory));
+}
+
+#[cfg(windows)]
+#[native_components(windows)]
+fn components(components: &nsh_platform_windows::Components) {
+    tools::runner::register(components);
 }
 
 /// 工具也能引用这个模块，所以每个函数先查是不是 Atlas 自己在用。工具的引擎永远没有 `application` 能力。
@@ -79,8 +91,10 @@ pub struct CommandName {
 pub struct Answer {
     /// 给人看的，带千分位和单位。
     pub text: String,
-    /// 复制出去的，只有数字。
+    /// 复制出去的，只有答案，没有单位和千分位。
     pub value: String,
+    /// 汇率是哪天的。
+    pub rates: Option<String>,
 }
 
 /// 一条东西用过几次、最后一次是什么时候。
@@ -96,6 +110,8 @@ pub struct Use {
 pub struct Point {
     pub x: f64,
     pub y: f64,
+    /// 从第几块屏的左上角算起；`-1` 是从主屏算起。
+    pub screen: i32,
 }
 
 /// 屏幕上的一块地方，从主屏左上角算起。
@@ -107,6 +123,8 @@ pub struct Place {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    /// 从第几块屏的左上角算起；`-1` 是从主屏算起。
+    pub screen: i32,
 }
 
 #[derive(Default)]
@@ -114,6 +132,7 @@ struct Index {
     apps: Vec<Entry<Hit>>,
     commands: Vec<Entry<Hit>>,
     usage: Usage,
+    folders: Vec<PathBuf>,
 }
 
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
@@ -130,6 +149,15 @@ fn now() -> u64 {
 
 fn hit(id: String, kind: &str, title: String, path: String) -> Hit {
     Hit { id, kind: kind.into(), title, path }
+}
+
+fn file_roots() -> Vec<PathBuf> {
+    std::env::home_dir().into_iter().chain(with_index(|i| i.folders.clone())).collect()
+}
+fn file_hit(path: PathBuf) -> Hit {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let path = path.to_string_lossy().into_owned();
+    hit(path.clone(), "file", name, path)
 }
 
 /// 在别的线程上做慢事。出错时记下来，按"什么都没有"处理。
@@ -192,13 +220,11 @@ impl Search {
     pub async fn files(sys: System, text: String, limit: u32) -> Result<Vec<Hit>, String> {
         atlas_only(&sys)?;
         let found = off_thread(move || {
-            let Some(home) = std::env::home_dir() else { return vec![] };
-            let entries: Vec<_> = files::find(&search::clean_query(&text), &home)
+            let entries: Vec<_> = files::find(&search::clean_query(&text), &file_roots())
                 .into_iter()
                 .map(|p| {
-                    let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    let path = p.to_string_lossy().into_owned();
-                    Entry::new(path.clone(), &[&name], hit(path.clone(), "file", name.clone(), path))
+                    let one = file_hit(p);
+                    Entry::new(one.id.clone(), &[one.title.clone().as_str()], one)
                 })
                 .collect();
             let usage = with_index(|i| i.usage.clone());
@@ -207,14 +233,49 @@ impl Search {
         Ok(found.await)
     }
 
-    /// 算式或换算的答案，不是就为空。
-    pub fn answer(sys: System, text: String) -> Result<Option<Answer>, String> {
+    /// 最近打开过的文件，刚打开的在前。
+    pub async fn recent_files(sys: System, limit: u32) -> Result<Vec<Hit>, String> {
         atlas_only(&sys)?;
-        let found = calc::convert(&text).or_else(|| Some((calc::evaluate(&text)?, String::new())));
-        let Some((value, unit)) = found else { return Ok(None) };
-        let shown = calc::format(value);
-        let text = if unit.is_empty() { shown.clone() } else { format!("{shown} {unit}") };
-        Ok(Some(Answer { text, value: shown.replace(',', "") }))
+        Ok(off_thread(move || files::recent(&file_roots(), limit as usize).into_iter().map(file_hit).collect()).await)
+    }
+
+    /// 除了个人文件夹，还在哪些文件夹里找文件。
+    pub fn set_folders(sys: System, folders: Vec<String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        with_index(|i| i.folders = folders.into_iter().map(PathBuf::from).collect());
+        Ok(())
+    }
+
+    /// 算式、换算、货币或日子的答案，不是就为空。`today` 是 `2026-12-25` 这样的。还没有汇率时 `text` 是空的。
+    pub fn answer(sys: System, text: String, today: String, chinese: bool) -> Result<Option<Answer>, String> {
+        atlas_only(&sys)?;
+        if let Some(found) = dates::answer(&text, &today) {
+            let (text, value) = dates::shown(&found, chinese);
+            return Ok(Some(Answer { text, value, rates: None }));
+        }
+        let plain = |(value, unit): (calc::Value, String), rates| {
+            let shown = calc::format(value);
+            let text = if unit.is_empty() { shown.clone() } else if unit == "%" { format!("{shown}%") } else { format!("{shown} {unit}") };
+            Some(Answer { text, value: shown.replace(',', ""), rates })
+        };
+        if let Some(found) = calc::convert(&text) {
+            return Ok(plain(found, None));
+        }
+        if let Some(found) = money::convert(&text, chinese) {
+            return Ok(match found.value {
+                Some(value) => plain((value, found.unit), Some(found.date)),
+                None => Some(Answer { text: String::new(), value: String::new(), rates: Some(String::new()) }),
+            });
+        }
+        let found = calc::percent(&text).map(|(value, unit)| (value, unit.to_owned())).or_else(|| Some((calc::evaluate(&text)?, String::new())));
+        Ok(found.and_then(|found| plain(found, None)))
+    }
+
+    /// 放进新的汇率：公布的日子，和 1 欧元等于多少。
+    pub fn set_rates(sys: System, date: String, of: HashMap<String, String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        money::set(money::Rates { date, of });
+        Ok(())
     }
 
     /// 启动时把存着的使用记录放进来。
@@ -263,15 +324,13 @@ impl Shell {
     /// 用户正在用的应用叫什么。面板不会抢走它。
     pub fn front_name(sys: System) -> Result<Option<String>, String> {
         atlas_only(&sys)?;
-        let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication();
-        Ok(app.and_then(|app| app.localizedName()).map(|name| name.to_string()))
+        Ok(windows::ax::front().map(|app| app.name))
     }
 
     /// 请求控制其他应用，并打开系统设置里的那一页。
     pub async fn ask_accessibility(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
         off_thread(windows::ax::request).await;
-        windows::open_settings("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility");
         Ok(())
     }
 
@@ -293,25 +352,55 @@ impl Shell {
         Ok(off_thread(move || apps::reveal(&PathBuf::from(path))).await)
     }
 
+    /// 正在运行的应用在哪。
+    pub fn running(sys: System) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        Ok(apps::running())
+    }
+
+    /// 对运行中的应用做一件事：`quit`、`kill`、`hide`、`restart`。没做成返回 `false`。
+    pub async fn control_app(sys: System, path: String, what: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::control(&PathBuf::from(path), &what)).await)
+    }
+
+    /// 文件第一页的图。画不出来就是空的。
+    pub async fn thumbnail(sys: System, path: String) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        let cache = nsh_core::cache_dir().ok_or("no cache folder")?.join("looks");
+        Ok(off_thread(move || Some(files::thumbnail(&PathBuf::from(path), &cache)?.to_string_lossy().into_owned())).await)
+    }
+
+    /// 快速查看，和访达里按空格一样。
+    pub fn quick_look(sys: System, path: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(files::look(&PathBuf::from(path)))
+    }
+
     /// 把文件放进剪贴板，粘出来是文件本身。
     pub async fn copy_file(sys: System, path: String) -> Result<bool, String> {
         atlas_only(&sys)?;
         Ok(off_thread(move || apps::copy_file(&PathBuf::from(path))).await)
     }
 
-    /// 鼠标指针在哪，从主屏左下角算起，向上为正。
+    /// 打开面板时换成英文键盘，关上时换回来。
     pub fn english_keyboard(sys: System, on: bool) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         typing::english(on);
         Ok(())
     }
 
-    /// 鼠标指针在哪。
+    /// 鼠标指针在哪。Mac 从主屏左下角算起、向上为正；Windows 从所在那块屏的左上角算起。
     pub fn pointer(sys: System) -> Result<Point, String> {
         atlas_only(&sys)?;
-        let at = objc2_app_kit::NSEvent::mouseLocation();
-        Ok(Point { x: at.x, y: at.y })
+        let (x, y, screen) = windows::ax::mouse();
+        Ok(Point { x, y, screen })
+    }
+
+    /// 用户在别的应用里选中的文字；没选中，或者应用不说，就是空的。
+    pub async fn selected_text(sys: System) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(selection::text).await)
     }
 
     /// 用户正在打字的地方；取不到光标就给他正在用的窗口。
@@ -322,7 +411,8 @@ impl Shell {
                 windows::ax::Typing::Caret(r) => ("caret", r),
                 windows::ax::Typing::Window(r) => ("window", r),
             };
-            Some(Place { kind: kind.into(), x: r.x, y: r.y, width: r.w, height: r.h })
+            let (r, screen) = windows::ax::for_window(r);
+            Some(Place { kind: kind.into(), x: r.x, y: r.y, width: r.w, height: r.h, screen })
         })
         .await)
     }
@@ -330,14 +420,12 @@ impl Shell {
     /// 现在按着哪些修饰键；0 是一个都没按。
     pub fn modifiers(sys: System) -> Result<u32, String> {
         atlas_only(&sys)?;
-        use objc2_app_kit::{NSEvent, NSEventModifierFlags as Flags};
-        Ok((NSEvent::modifierFlags_class() & (Flags::Command | Flags::Shift | Flags::Option | Flags::Control)).bits() as u32)
+        Ok(typing::modifiers())
     }
 
     /// 窗口留着，把键盘还给用户正在用的应用。
     pub fn release_keyboard(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         typing::release_keyboard();
         Ok(())
     }
@@ -388,14 +476,106 @@ impl Tools {
         atlas_only(&sys)?;
         let folder = PathBuf::from(folder);
         let source = if tools::official().contains(&folder) { Source::Official } else { Source::Folder };
-        let id = tools::with_store(|s| s.install(&folder, source))?.map_err(|p| p.to_string())?;
-        #[cfg(target_os = "macos")]
+        let id = tools::with_store(|s| if s.source_of(&folder).is_some() { s.install_package(&folder) } else { s.install(&folder, source) })?
+            .map_err(|p| p.to_string())?;
         if apps::screen_reader() {
             // 旁白自己用 ⌃⌥，新工具建议的这类快捷键先不设，由用户自己选
             tools::change(&id, |t| t.drop_default_hotkeys("ctrl+alt+"))?;
         }
         tools::stop(&id);
         Ok(id)
+    }
+
+    /// 市场现在有什么，类型见 `src/market.ts`。
+    pub fn market(sys: System, chinese: bool) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        tools::market(chinese)
+    }
+
+    /// 选中的文字能问哪些工具。
+    pub fn matching(sys: System, text: String) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        tools::matching(&text)
+    }
+
+    /// 用户填的地址里的主机名；看不懂是空的。
+    pub fn host_of(sys: System, address: String) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        Ok(tools::permissions::host_of(&address))
+    }
+
+    /// 用户确认了，让工具能连这个主机。工具重新启动以后才生效。
+    pub fn add_host(sys: System, id: String, host: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        tools::change(&id, |tool| {
+            if !tool.hosts.contains(&host) {
+                tool.hosts.push(host);
+            }
+        })
+    }
+
+    /// 这台电脑在安装包的文件名里叫什么，例如 `macos-aarch64`。
+    pub fn platform(sys: System) -> Result<String, String> {
+        atlas_only(&sys)?;
+        Ok(tools::package::platform())
+    }
+
+    /// 换上新的总表。返回刚被封禁的工具，已经停了。
+    pub fn set_index(sys: System, text: String) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        let stopped = tools::with_store(|s| s.set_index(&text))??;
+        stopped.iter().for_each(|id| tools::stop(id));
+        Ok(stopped)
+    }
+
+    /// 解开下载好的包，返回放在哪个文件夹，再用 `inspect` 看、用 `install` 装。
+    /// `from` 是 `official`、`listed`、`github`；`sha256` 是总表里记的指纹。
+    pub fn open_package(sys: System, bytes: Vec<u8>, from: String, repo: String, sha256: Option<String>) -> Result<String, String> {
+        atlas_only(&sys)?;
+        let source = match from.as_str() {
+            "official" => Source::Official,
+            "listed" => Source::Listed,
+            _ => Source::Github,
+        };
+        if source != Source::Github && sha256.is_none() {
+            return Err("package.changed: ".into());
+        }
+        let folder = tools::with_store(|s| s.open_package(&bytes, source, Some(repo), sha256.as_deref()))?.map_err(|p| p.to_string())?;
+        Ok(folder.to_string_lossy().into_owned())
+    }
+
+    /// 解开用户自己选的安装包。
+    pub async fn read_package(sys: System, path: String) -> Result<String, String> {
+        atlas_only(&sys)?;
+        let read = off_thread(move || -> Option<Result<String, String>> {
+            let work = || {
+                let path = PathBuf::from(path);
+                let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+                if size > tools::package::MAX_BYTES as u64 {
+                    return Err("package.broken: too big".to_owned());
+                }
+                let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+                let folder = tools::with_store(|s| s.open_package(&bytes, Source::File, None, None))?.map_err(|p| p.to_string())?;
+                #[cfg(target_os = "macos")]
+                tools::package::keep_quarantine(&path, &folder).map_err(|e| e.to_string())?;
+                Ok(folder.to_string_lossy().into_owned())
+            };
+            Some(work())
+        });
+        read.await.unwrap_or_else(|| Err("package.broken: ".into()))
+    }
+
+    /// 新版起不来，退回上一版。没有上一版返回 `false`。
+    pub fn roll_back(sys: System, id: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        tools::stop(&id);
+        tools::with_store(|s| s.roll_back(&id))?.map_err(|e| e.to_string())
+    }
+
+    /// 新版起来了，不用再退回。
+    pub fn proven(sys: System, id: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        tools::with_store(|s| s.proven(&id))?.map_err(|e| e.to_string())
     }
 
     /// 卸载。`delete_data` 决定它存的数据删不删。
@@ -423,7 +603,7 @@ impl Tools {
         tools::change(&id, |t| _ = t.grants.insert(permission.clone(), decision))?;
         tools::calls::decided(&id, Some(&permission));
         // 收回以后，它登记过的监听都要停。后两种由引擎自己拦，允许了也要重启才换得掉
-        if !allow || permission.starts_with("network:") || permission == "notifications" {
+        if !allow || permission.starts_with("network") || permission == "notifications" {
             tools::stop(&id);
         }
         Ok(())
@@ -433,7 +613,6 @@ impl Tools {
     pub fn set_setting(sys: System, id: String, setting: String, value: JsonValue) -> Result<(), String> {
         atlas_only(&sys)?;
         tools::change(&id, |t| _ = t.settings.insert(setting, value))?;
-        #[cfg(target_os = "macos")]
         tools::runner::settings_changed(id);
         Ok(())
     }
@@ -447,10 +626,7 @@ impl Tools {
     /// 同步现在怎样：`folder`、`last` 上次什么时候、`error`。没开就是空的。
     pub fn sync_status(sys: System) -> Result<JsonValue, String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
-        return syncing::status();
-        #[cfg(not(target_os = "macos"))]
-        Ok(JsonValue::Null)
+        syncing::status()
     }
 
     /// 这个文件夹已经设过同步密码。
@@ -462,7 +638,6 @@ impl Tools {
     /// 用这个文件夹同步。文件夹已经有密码时必须对上；`renew` 是换成这个密码。
     pub async fn sync_start(sys: System, folder: String, password: String, renew: bool) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         if let Some(error) = off_thread(move || syncing::start(&PathBuf::from(folder), &password, renew).err()).await {
             return Err(error);
         }
@@ -485,7 +660,6 @@ impl Tools {
                 t.synced_from = now;
             }
         })?;
-        #[cfg(target_os = "macos")]
         syncing::poke();
         Ok(())
     }
@@ -493,7 +667,6 @@ impl Tools {
     /// 停掉粘贴队列，剪贴板放回排队前的内容。
     pub fn end_queue(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         std::thread::spawn(queue::stop);
         Ok(())
     }
@@ -501,7 +674,6 @@ impl Tools {
     /// Atlas 退出前要收拾的。
     pub async fn leave(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         off_thread(|| {
             queue::stop();
             windows::leave();
@@ -549,7 +721,6 @@ impl Tools {
     /// 给工具发一件事，没在运行就先启动。
     pub fn send(sys: System, id: String, name: String, data: JsonValue) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         tools::runner::send(id, name, data);
         Ok(())
     }
@@ -564,7 +735,6 @@ impl Tools {
     /// 语言和主题颜色，工具启动时能读到，换了也会收到。
     pub fn set_look(sys: System, look: HashMap<String, JsonValue>) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
         tools::runner::set_look(look.into_iter().collect());
         Ok(())
     }
@@ -580,6 +750,12 @@ impl Tools {
     pub fn safe_mode(sys: System) -> Result<bool, String> {
         atlas_only(&sys)?;
         tools::with_store(|s| s.safe_mode)
+    }
+
+    /// 这个工具还有自己的程序在跑。
+    pub fn has_program(sys: System, tool: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(program::busy(&tool))
     }
 
     /// 上次在运行的工具。

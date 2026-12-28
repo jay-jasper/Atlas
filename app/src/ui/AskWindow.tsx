@@ -1,7 +1,7 @@
 // 面板没开着时，工具要用权限，或者要用户选一个，就在这个小窗里问。
 import { effect, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { asks, choose, questions } from "../runner";
 import { toolOf } from "../tools";
 import { Button, Buttons, Dark, systemDark } from "./parts";

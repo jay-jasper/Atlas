@@ -2,7 +2,7 @@
 import { Tools } from "atlas-native";
 import { signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import type { QueueState } from "../runner";
 import { colors, glass } from "../state";
 import { Button } from "./parts";

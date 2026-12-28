@@ -1,6 +1,6 @@
 // 整个应用共用的状态：用哪套主题。
 import { colorScheme, computed, signal, Storage } from "nsh";
-import { alpha, colorsOf, panelOpacity, type Scheme, schemeOf, THEME_IDS, type ThemeId } from "./theme";
+import { alpha, colorsOf, panelOpacity, type Scheme, schemeOf, textureOf, THEME_IDS, type ThemeId } from "./theme";
 
 const THEME_KEY = "theme";
 const themeId = signal<ThemeId>("system");
@@ -15,6 +15,8 @@ export const glass = () => ({
 });
 /** 普通窗口全部跟系统，和主题无关。 */
 export const windowColors = computed(() => colorsOf("system", colorScheme() as Scheme));
+/** 现在主题的花纹。 */
+export const texture = computed(() => textureOf(themeId(), colorScheme() as Scheme));
 /** 现在的主题是不是深色。 */
 export const isDark = () => schemeOf(themeId(), colorScheme() as Scheme) === "dark";
 export const currentTheme = () => themeId();

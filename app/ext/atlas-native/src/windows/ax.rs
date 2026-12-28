@@ -1,12 +1,12 @@
 //! 看和移动别的应用的窗口。都在工作线程上做，对方没反应时不会卡住界面。
 
-use std::{ffi::c_void, ptr::NonNull, thread::sleep, time::Duration};
+use std::{ffi::c_void, path::PathBuf, ptr::NonNull, thread::sleep, time::Duration};
 
 use objc2::{rc::Retained, runtime::AnyObject};
-use objc2_app_kit::{NSRunningApplication, NSScreen, NSWorkspace};
+use objc2_app_kit::{NSApplicationActivationPolicy, NSEvent, NSRunningApplication, NSScreen, NSWorkspace};
 use objc2_core_foundation::{CFArray, CFBoolean, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGWindowListCopyWindowInfo, CGWindowListOption};
-use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSUserDefaults};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSURL, NSUserDefaults};
 
 use super::geometry::{Rect, Screen, screen_of, settle};
 
@@ -72,7 +72,55 @@ pub fn allowed() -> Allowed {
     }
 }
 
-/// 请求一次，这样系统设置的"最近请求"里才有 Atlas。
+/// 一个有界面的应用。
+#[derive(Debug, Clone, Default)]
+pub struct Program {
+    pub pid: i32,
+    /// 例如 `com.apple.Notes`；没有就是空的。
+    pub id: String,
+    pub name: String,
+    pub path: Option<PathBuf>,
+}
+
+fn about(app: &NSRunningApplication) -> Program {
+    let text = |s: Option<Retained<NSString>>| s.map(|s| s.to_string()).unwrap_or_default();
+    Program {
+        pid: app.processIdentifier(), id: text(app.bundleIdentifier()), name: text(app.localizedName()),
+        path: app.bundleURL().and_then(|u| u.path()).map(|p| PathBuf::from(p.to_string())),
+    }
+}
+
+pub fn program(pid: i32) -> Option<Program> {
+    NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|app| about(&app))
+}
+
+/// 会出现在程序坞里的应用。
+pub fn regular(pid: i32) -> bool {
+    NSRunningApplication::runningApplicationWithProcessIdentifier(pid).is_some_and(|app| app.activationPolicy() == NSApplicationActivationPolicy::Regular)
+}
+
+/// 用户正在用的应用。面板不会抢走它。
+pub fn front() -> Option<Program> {
+    NSWorkspace::sharedWorkspace().frontmostApplication().map(|app| about(&app))
+}
+
+/// 鼠标指针，从主屏左下角算起，向上为正。
+pub fn mouse() -> (f64, f64, i32) {
+    let at = NSEvent::mouseLocation();
+    (at.x, at.y, -1)
+}
+
+/// 换成摆窗口用的坐标。这里本来就一样。
+pub fn for_window(r: Rect) -> (Rect, i32) {
+    (r, -1)
+}
+
+/// 用户在系统设置里打开了"减弱动态效果"。
+pub fn still() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
+/// 请求一次，这样系统设置的"最近请求"里才有 Atlas。再打开那一页。
 pub fn request() {
     let _ = front_window();
     let options = NSDictionary::from_slices(
@@ -80,6 +128,18 @@ pub fn request() {
         &[&*NSNumber::new_bool(true)],
     );
     unsafe { AXIsProcessTrustedWithOptions(Retained::as_ptr(&options).cast()) };
+    open_settings("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility");
+}
+
+fn open_settings(url: &str) {
+    if let Some(url) = NSURL::URLWithString(&NSString::from_str(url)) {
+        NSWorkspace::sharedWorkspace().openURL(&url);
+    }
+}
+
+/// 系统设置里管贴靠的那一页。
+pub fn open_tiling() {
+    open_settings("x-apple.systempreferences:com.apple.Desktop-Settings.extension");
 }
 
 fn application(pid: i32) -> Option<Element> {
@@ -154,9 +214,8 @@ pub struct Window {
 }
 
 fn describe(pid: i32, id: u32, bounds: Rect) -> Window {
-    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid);
-    let text = |s: Option<Retained<NSString>>| s.map(|s| s.to_string()).unwrap_or_default();
-    Window { id, bounds, app: text(app.as_ref().and_then(|a| a.bundleIdentifier())), name: text(app.as_ref().and_then(|a| a.localizedName())) }
+    let app = program(pid).unwrap_or_default();
+    Window { id, bounds, app: app.id, name: app.name }
 }
 
 /// 用户正在用的窗口。面板不抢焦点，所以开着面板时也是原来那个。
@@ -236,6 +295,18 @@ pub fn caret(pid: i32, most: usize) -> Option<Caret> {
     let text = unsafe { CFRetained::from_raw(NonNull::new(text.cast_mut())?) };
     let text = text.downcast_ref::<CFString>()?.to_string();
     Some(Caret { text, composing: range("AXTextInputMarkedRange").is_some_and(|r| r.length > 0) })
+}
+
+/// 用户正在用的应用里选中的文字。问得快，对方 0.2 秒没回答就算没有。
+pub fn selected_text() -> Option<String> {
+    let app = application(NSWorkspace::sharedWorkspace().frontmostApplication()?.processIdentifier())?;
+    let quick = |element: &CFType| unsafe { AXUIElementSetMessagingTimeout(element, 0.2) };
+    quick(&app);
+    let field = get(&app, "AXFocusedUIElement").ok()?;
+    quick(&field);
+    // 密码框里的不读
+    let secure = get(&field, "AXSubrole").is_ok_and(|v| v.downcast_ref::<CFString>().is_some_and(|s| s.to_string() == "AXSecureTextField"));
+    (!secure).then(|| get(&field, "AXSelectedText").ok()?.downcast_ref::<CFString>().map(ToString::to_string)).flatten()
 }
 
 /// 用户正在打字的地方。

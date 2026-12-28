@@ -1,29 +1,35 @@
-import { Clipboard, computed, effect, keymap, Scroll, type ScrollRef, signal, Text, View } from "nsh";
+import { cleanup, createMotion, type JSX, Clipboard, computed, effect, keymap, platform, Scroll, type ScrollRef, signal, Text, View } from "nsh";
 import type { InputRef } from "nsh";
 import { Shell, Tools } from "atlas-native";
 import { openInstall } from "./Install";
 import { Input } from "nsh/base";
-import { t } from "nsh/i18n";
+import { t, words } from "../text";
 import { type Direction, keyOf, LOOK, step, stops, targetOf } from "../home";
-import { chromeOf, pausedTools, pickRow, resume, tell } from "../runner";
-import { createSearch, recordUse, type Row } from "../search";
+import { checkMarket, during, fetchOffer, findOffers, isBusy, marketTime, type Offer, offers, offline, reasonOf, updateAll, updates } from "../market";
+import { CATEGORIES, type CategoryId } from "../categories";
+import { answers, askAnswers, chromeOf, pausedTools, pickAnswer, pickRow, resume, tell } from "../runner";
+import { createSearch, FILES_PAGE, findFiles, isRunning, readRunning, recentFiles, recordUse, type Row } from "../search";
 import { colors, glass } from "../state";
 import { alpha } from "../theme";
-import { commands, homeCards, homeIcons, homeStyle, isOnHome, type KnownCommand, moveCard, moveIcon, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
+import { commands, homeCards, homeIcons, homeStyle, isOnHome, type KnownCommand, moveCard, moveIcon, seen, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
 import { type Action, ActionMenu, MENU_HEIGHT } from "./ActionMenu";
+import { onDesktop, toggleDesktop } from "./Desktop";
 import { cardShapes, Home } from "./Home";
 import { hasPreview, Preview } from "./Preview";
 import { RowIcon } from "./RowIcon";
 import { ToolCard } from "./ToolCard";
+import { Texture } from "./Texture";
 import { bindTool, toolActions } from "./toolKeys";
 import { ToolView } from "./ToolView";
-import { Button, Symbol, Toggle } from "./parts";
+import { Button, Choice, Symbol, Toggle } from "./parts";
 import { loadLoginItem, openAtLogin, opensAtLogin, shortcut } from "../settings";
 import { goTo, welcomeStep } from "../welcome";
 
 export const PANEL_WIDTH = 800;
 const ROW = 40;
 const VISIBLE_ROWS = 8;
+/** `path` 里写这个就是市场。工具编号都有点，不会重。 */
+const MARKET = "market";
 
 export interface PanelHandle {
   /** 面板打开了。刚才停在工具里就留在那，否则从头开始。 */
@@ -57,6 +63,12 @@ export interface PanelProps {
 
 const folder = (path: string) => path.split("/").at(-2) ?? "";
 
+/** 换一层时淡入。系统设了减弱动态效果，motion 会自己直接到位。 */
+function Enter(props: { children?: JSX.Element }) {
+  const motion = createMotion({ enter: "fadeIn", duration: 150 });
+  return <View style={motion.style}>{props.children}</View>;
+}
+
 export function Panel(props: PanelProps) {
   const query = signal("");
   /** 选中第几条；-1 是没有选中。 */
@@ -81,18 +93,52 @@ export function Panel(props: PanelProps) {
   /** 用户正在用的应用。 */
   const front = signal<string | null>(null);
   const commandHeld = signal(false);
+  /** 面板开着没有。 */
+  const visible = signal(false);
+  /** 打开面板时，用户在别的应用里选中的文字。 */
+  const selected = signal<string | null>(null);
+  const forget = () => {
+    if (selected() === null) return;
+    selected.set(null);
+    askAnswers(null);
+  };
+  const answering = () => selected() !== null && answers().length > 0 && !searching() && !path().length && !inside();
   const found = createSearch(query);
   const searching = () => query().trim() !== "";
+  /** "文件"那一页：空着是最近打开的，打字只找文件。 */
+  const inFiles = () => listing() === FILES_PAGE && !inside();
+  const files = signal<Row[] | null>(null);
+  effect(() => {
+    if (!inFiles()) return;
+    const text = query().trim();
+    let current = true;
+    const timer = setTimeout(() => {
+      void (text ? findFiles(text) : recentFiles()).then((rows) => {
+        if (!current) return;
+        files.set(rows);
+        cursor.set(text && rows.length ? 0 : -1);
+      });
+    }, text ? 120 : 0);
+    cleanup(() => {
+      current = false;
+      clearTimeout(timer);
+    });
+  });
   const rows = computed<Row[]>(() => {
     const id = listing();
+    if (answering()) return answers().map((answer, i) => ({ id: String(i), kind: "result" as const, title: answer.title, value: answer.note ?? "" }));
+    if (id === MARKET) return findOffers(query(), category()).map((offer) => ({ id: offer.id, kind: "offer" as const, title: offer.name, value: offer.summary }));
+    if (id === FILES_PAGE) return files() ?? [];
     if (searching() || id === undefined) return editing() ? found().filter((row) => row.kind === "command") : found();
     const wanted = toolOf(id);
-    if (wanted) return wanted.commands.map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
+    if (wanted) return seen(wanted).map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
     // 停用的排在最后
     return [...tools()].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map((tool) => ({ id: tool.id, kind: "tool" as const, title: tool.name, value: "" }));
   });
+  const inMarket = () => listing() === MARKET && !inside();
+  const category = signal<CategoryId | "all">("all");
   const inside = () => tool() !== null || card() !== null;
-  const atHome = () => !searching() && !path().length && !inside();
+  const atHome = () => !searching() && !path().length && !inside() && !answering();
   /** 有没有输入框：工具卡和写了不要搜索框的界面没有。 */
   const typing = computed(() => {
     const open = tool();
@@ -128,6 +174,7 @@ export function Panel(props: PanelProps) {
 
   const goTo = (to: string[]) => {
     type("");
+    files.set(null);
     tool.set(null);
     card.set(null);
     path.set(to);
@@ -141,6 +188,21 @@ export function Panel(props: PanelProps) {
     const id = tool()?.tool.id;
     if (id) tell(id, "query", { text });
   };
+  const openMarket = (text = "") => {
+    goTo([MARKET]);
+    category.set("all");
+    if (text) type(text);
+    void checkMarket();
+  };
+  const take = async (offer: Offer) => {
+    if (offer.installed) return openCard(offer.id);
+    if (isBusy(offer.id)) return;
+    try {
+      await openInstall([await during(offer.id, () => fetchOffer(offer))]);
+    } catch (error) {
+      props.notify(t("market.failed", { reason: reasonOf(error) }), true);
+    }
+  };
   /** 退一层；已经在最外面就关掉。 */
   const back = () => {
     const open = tool();
@@ -152,6 +214,7 @@ export function Panel(props: PanelProps) {
     else if (query()) type("");
     else if (path().length) goTo(path().slice(0, -1));
     else if (editing()) editing.set(false);
+    else if (answering()) forget();
     else props.close();
   };
 
@@ -183,6 +246,9 @@ export function Panel(props: PanelProps) {
   const run = async (row: Row | undefined) => {
     if (!row) return;
     if (row.kind === "tool") return goTo([...path(), row.id]);
+    if (row.kind === "place") return goTo([row.id]);
+    if (row.kind === "result") return pickAnswer(answers()[Number(row.id)]!);
+    if (row.kind === "offer") return void take(offers().find((offer) => offer.id === row.id)!);
     if (row.kind === "command") return editing() ? toggleOnHome(row.id) : runCommand(row.id);
     props.close();
     if (row.kind === "answer") {
@@ -202,6 +268,7 @@ export function Panel(props: PanelProps) {
 
   const actionsOf = (row: Row): Action[] => {
     if (row.kind === "answer") return [{ title: t("action.copy"), run: () => void run(row) }];
+    if (row.kind === "result") return [{ title: t("action.run"), run: () => void run(row) }, { title: t("action.card"), run: () => openCard(answers()[Number(row.id)]!.tool) }];
     if (row.kind === "tool") return [{ title: t("action.open"), run: () => void run(row) }, { title: t("action.card"), run: () => openCard(row.id) }];
     if (row.kind === "command") {
       return [
@@ -211,7 +278,15 @@ export function Panel(props: PanelProps) {
         { title: t("action.card"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
       ];
     }
+    if (row.kind === "place") return [{ title: t("action.open"), run: () => void run(row) }];
     const failed = () => props.notify(t("toast.gone", { name: row.title }), true);
+    const control = (title: "app.hide" | "app.quit" | "app.restart" | "app.kill", what: string, shortcut?: string): Action => ({
+      title: t(title), shortcut,
+      run: async () => {
+        props.close();
+        if (!(await Shell.controlApp(row.value, what))) props.notify(t(what === "hide" ? "app.cannotHide" : "app.cannotQuit", { name: row.title }), true);
+      },
+    });
     const actions: Action[] = [
       { title: t("action.open"), run: () => void run(row) },
       {
@@ -223,7 +298,9 @@ export function Panel(props: PanelProps) {
       },
       { title: t("action.copyPath"), run: () => void copy(row.value, t("toast.copiedPath")) },
     ];
+    if (row.kind === "app" && isRunning(row.value)) actions.push(control("app.hide", "hide"), control("app.quit", "quit"), control("app.restart", "restart"), control("app.kill", "kill"));
     if (row.kind === "file") {
+      if (platform.os === "macos") actions.push({ title: t("action.look"), shortcut: "mod+y", run: () => void (Shell.quickLook(row.value) || failed()) });
       actions.push({
         title: t("action.copyFile"),
         run: async () => {
@@ -241,6 +318,7 @@ export function Panel(props: PanelProps) {
     return [
       ...(at > 0 ? [{ title: t("home.cardFirst"), run: () => moveCard(owner.id, 0) }] : []),
       { title: t(homeCards()[at]?.wide ? "home.cardNarrow" : "home.cardWiden"), run: () => widenCard(owner.id) },
+      { title: t(onDesktop(owner.id) ? "home.offDesktop" : "home.toDesktop"), run: () => toggleDesktop(owner.id) },
       { title: t("home.cardRemove"), run: () => showCard(owner.id, false) },
     ];
   };
@@ -300,6 +378,11 @@ export function Panel(props: PanelProps) {
       else if (!atHome()) void run(rows()[cursor()]);
       else if (at) act(at);
     }, always);
+    if (platform.os === "macos")
+      keymap.bind("mod+y", () => {
+        const row = rows()[cursor()];
+        if (row?.kind === "file") Shell.quickLook(row.value);
+      }, always);
     for (let n = 1; n <= 9; n++) keymap.bind(`mod+${n}`, () => void run(rows()[n - 1]), always);
   });
   effect(() => {
@@ -308,16 +391,32 @@ export function Panel(props: PanelProps) {
     keymap.bind("right", () => walk("right"), { ...always, repeat: true });
   });
   let hiddenAt = 0;
+  let opened = 0;
   props.handle?.({
     shown() {
+      visible.set(true);
       const open = tool();
       const stay = open && (chromeOf(open.tool.id).unsaved || Date.now() - hiddenAt < STAY_MS);
       if (!stay) goTo([]);
       front.set(Shell.frontName() ?? null);
+      readRunning();
+      forget();
+      // 没有工具会用，就不读
+      if (!stay && tools().some((tool) => tool.enabled && tool.results && tool.permissions?.some((p) => p.name === "selection.read" && p.decision === "allowed"))) {
+        const asked = ++opened;
+        void Shell.selectedText().then((text) => {
+          if (!text || asked !== opened || !atHome()) return;
+          selected.set(text);
+          askAnswers(text);
+        });
+      }
       input?.focus();
     },
     hidden() {
+      visible.set(false);
       hiddenAt = Date.now();
+      opened++;
+      forget();
       menu.set(null);
       commandHeld.set(false);
       editing.set(false);
@@ -344,27 +443,42 @@ export function Panel(props: PanelProps) {
 
   const detail = (row: Row) => {
     if (row.kind === "file") return folder(row.value);
+    if (row.kind === "place") return t("files.note");
+    if (row.kind === "app" && isRunning(row.value)) return t("kind.running");
+    if (row.rates) return t("answer.rates", { date: row.rates });
+    if (row.kind === "result") return row.value;
     if (row.kind === "tool") {
       const listed = toolOf(row.id);
-      return listed?.enabled ? t("home.commands", { count: listed.commands.length }) : t("tool.off");
+      return listed?.enabled ? t("home.commands", { count: seen(listed).length }) : t("tool.off");
+    }
+    if (row.kind === "offer") {
+      const offer = offers().find((one) => one.id === row.id);
+      if (!offer) return "";
+      return t(isBusy(row.id) ? "market.loading" : offer.update ? "market.update" : offer.installed ? "market.installed" : offer.official ? "market.official" : "market.listed");
     }
     if (row.kind !== "command") return t(row.kind === "answer" ? "kind.answer" : "kind.app");
     const owner = commands().get(row.id)?.tool;
     if (editing()) return t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon");
     return !owner ? "" : owner.enabled ? owner.name : `${owner.name}，${t("tool.off")}`;
   };
-  const hint = () => (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
+  const hint = () => (inMarket() ? t("market.hint") : inFiles() ? t("files.hint") : null) || (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
   const status = () => {
     const open = tool();
     if (moving()) return t("home.moving");
     if (card()) return "";
+    if (inMarket()) {
+      if (offline() && marketTime()) return t("market.stale", { date: new Date(marketTime()).toLocaleDateString() });
+      return t("market.promise");
+    }
     if (editing() && atHome()) return t("home.editing");
+    if (answering()) return t("answers.count", { count: rows().length });
     if (open) return chromeOf(open.tool.id).status ?? open.tool.name;
     if (atHome()) {
       const key = chosen();
       const target = key ? targetOf(key) : undefined;
-      return target?.kind === "command" || target?.kind === "icon" ? (commands().get(target.id)?.title ?? "") : tools().length ? t("home.count", { count: tools().length }) : "";
+      return target?.kind === "command" || target?.kind === "icon" ? (commands().get(target.id)?.title ?? "") : updates().length ? t("market.count", { count: updates().length }) : tools().length ? t("home.count", { count: tools().length }) : "";
     }
+    if (inFiles() && !searching()) return t(files()?.length === 0 ? "files.none" : "files.recent");
     if (!searching()) return toolOf(listing()!)?.name ?? t("home.all");
     const count = rows().length;
     return count ? t("search.count", { count }) : t("search.none", { text: query().trim() });
@@ -385,6 +499,7 @@ export function Panel(props: PanelProps) {
       onKeyUp={({ key }) => key === "Meta" && commandHeld.set(false)}
       style={{ minHeight: menu() ? MENU_HEIGHT + 60 : undefined, width: PANEL_WIDTH, ...glass() }}
     >
+      <Texture moving={visible() && atHome()} />
       <View style={{ height: 56, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 10 }}>
         <If when={!path().length && !inside()}><Symbol name="magnifyingglass" size={17} color={colors().sub} /></If>
         <If when={path().length || inside()}>
@@ -396,6 +511,11 @@ export function Panel(props: PanelProps) {
           >
             <Text style={{ fontSize: 13, color: colors().text }}>{t("nav.back")}</Text>
           </View>
+        </If>
+        <If when={answering()}>
+          <Text accessibilityLabel={t("answers.of", { text: selected() ?? "" })} style={{ maxWidth: 180, numberOfLines: 1, fontSize: 13, color: colors().text, backgroundColor: colors().selected, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 5 }}>
+            {(selected() ?? "").trim().slice(0, 80)}
+          </Text>
         </If>
         <If
           when={typing()}
@@ -419,13 +539,29 @@ export function Panel(props: PanelProps) {
           style={{ flex: 1, fontSize: 20, color: colors().text, placeholderColor: colors().sub }}
         />
         </If>
+        <If when={inMarket()}>
+          <Choice
+            colors={colors()}
+            label={t("market.category")}
+            value={category()}
+            options={[{ value: "all", title: t("market.all") }, ...(Object.keys(CATEGORIES) as CategoryId[]).filter((id) => offers().some((offer) => offer.category === id)).map((id) => ({ value: id, title: t(`category.${id}`) }))]}
+            onChange={(next) => {
+              category.set(next as CategoryId | "all");
+              cursor.set(-1);
+            }}
+          />
+        </If>
+        <If when={listing() === "" && !searching() && !inside()}>
+          <Button colors={colors()} title={t("files.title")} onPress={() => goTo([FILES_PAGE])} />
+          <Button colors={colors()} title={t("market.open")} onPress={() => openMarket()} />
+        </If>
         <If when={!searching() && !inside() ? toolOf(listing() ?? "") : undefined}>
           {(open) => <Button colors={colors()} title={t("action.card")} onPress={() => openCard(open().id)} />}
         </If>
       </View>
-      <If when={card()}>{(id) => <ToolCard tool={id()} gone={() => goTo([])} />}</If>
+      <If when={card()}>{(id) => <Enter><ToolCard tool={id()} gone={() => goTo([])} /></Enter>}</If>
       <Each of={tool() ? [tool()!] : []} key={(c) => c.id}>
-        {(command) => <ToolView tool={command().tool.id} focus={!typing()} />}
+        {(command) => <Enter><ToolView tool={command().tool.id} focus={!typing()} /></Enter>}
       </Each>
       <If when={atHome() && pausedTools().length}>
         <View role="group" accessibilityLabel={t("safe.title")} style={{ marginHorizontal: 13, marginBottom: 10, padding: 12, gap: 8, borderRadius: 14, backgroundColor: colors().shore }}>
@@ -442,11 +578,27 @@ export function Panel(props: PanelProps) {
       <If
         when={!atHome()}
         else={
-          <If when={tools().length} else={<EmptyHome />}>
-            <Home selected={chosen()} front={front()} editing={editing()} act={act} open={openTool} />
+          <If when={tools().length} else={<EmptyHome market={() => openMarket()} />}>
+            <Enter><Home selected={chosen()} front={front()} editing={editing()} act={act} open={openTool} /></Enter>
           </If>
         }
       >
+        <If when={inMarket() && updates().length}>
+          <View style={{ marginHorizontal: 13, marginBottom: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors().shore }}>
+            <Text style={{ fontSize: 13, color: colors().text }}>{t("market.count", { count: updates().length })}</Text>
+            <If when={updates().some((offer) => !offer.extra.length)}>
+              <Button colors={colors()} title={t("market.updateAll")} onPress={() => void updateAll().catch((error) => props.notify(reasonOf(error), true))} />
+            </If>
+          </View>
+        </If>
+        <If when={!rows().length && !inFiles()}>
+          <View style={{ padding: 20, gap: 10, alignItems: "center" }}>
+            <If when={inMarket()} else={<Button colors={colors()} title={t("market.findThere", { text: query().trim() })} onPress={() => openMarket(query().trim())} />}>
+              <Text style={{ fontSize: 13, color: colors().text }}>{t(offers().length ? "market.empty" : "market.never")}</Text>
+              <If when={!offers().length}><Button colors={colors()} title={t("market.retry")} onPress={() => void checkMarket()} /></If>
+            </If>
+          </View>
+        </If>
         <View style={{ flexDirection: "row", paddingBottom: 8 }}>
         <Scroll
           ref={scroller}
@@ -469,15 +621,16 @@ export function Panel(props: PanelProps) {
                 }}
               >
                 <RowIcon row={row()} />
-                <Text style={{ numberOfLines: 1, flex: 1, color: colors().text,
+                <Text style={{ numberOfLines: 1, flex: row().kind === "offer" ? 0 : 1, color: colors().text,
                     fontSize: row().kind === "answer" ? 19 : 14,
                     fontWeight: row().kind === "answer" ? 600 : 400,
                   }}
                 >
                   {row().title}
                 </Text>
+                <If when={row().kind === "offer"}><Text style={{ numberOfLines: 1, flex: 1, fontSize: 12, color: colors().sub }}>{row().value}</Text></If>
                 <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 12, color: colors().sub }}>
-                  {commandHeld() && i() < 9 ? `⌘${i() + 1}` : detail(row())}
+                  {commandHeld() && i() < 9 ? words(`⌘${i() + 1}`) : detail(row())}
                 </Text>
               </View>
             )}
@@ -521,7 +674,7 @@ function Tips() {
   );
 }
 
-function EmptyHome() {
+function EmptyHome(props: { market: () => void }) {
   return (
     <View
       style={{
@@ -532,7 +685,10 @@ function EmptyHome() {
       <Text style={{ fontSize: 20, fontWeight: 600, color: colors().text }}>{t("empty.title")}</Text>
       <Text style={{ fontSize: 13, color: colors().text }}>{t("empty.body")}</Text>
       <If when={!tools().length}>
-        <Button colors={colors()} title={t("empty.install")} onPress={() => void openInstall(Tools.official())} />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button colors={colors()} title={t("empty.install")} onPress={() => void openInstall(Tools.official())} />
+          <Button colors={colors()} title={t("market.open")} onPress={props.market} />
+        </View>
       </If>
     </View>
   );

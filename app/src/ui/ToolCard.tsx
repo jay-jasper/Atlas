@@ -2,16 +2,18 @@
 import { Tools } from "atlas-native";
 import { Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { t } from "nsh/i18n";
-import { brokenReason, restart, start, stopTool, troubleOf } from "../runner";
+import { t } from "../text";
+import { brokenReason, farewell, restart, start, stopTool, troubleOf } from "../runner";
 import type { Shape } from "../shapes";
 import { colors } from "../state";
+import { type Offer, fetchOffer, isBusy, during, reasonOf, refreshMarket, update, updates } from "../market";
 import { alpha } from "../theme";
-import { hasCard, isOnHome, refreshTools, type Setting, showCard, type Tool, toggleOnHome, toolOf } from "../tools";
+import { hasCard, isOnHome, refreshTools, seen, type Setting, showCard, type Tool, toggleOnHome, toolOf } from "../tools";
 import { AppsSetting } from "./AppsSetting";
 import { HotkeyLine } from "./HotkeyLine";
+import { openInstall, sizeText, sourceName } from "./Install";
 import { accent, Button, Choice, fieldStyle, Group, Heading, Line, Toggle } from "./parts";
-import { PermissionLine } from "./Permissions";
+import { PermissionLine, permissionName } from "./Permissions";
 import { TOOL_HEIGHT } from "./ToolView";
 
 export function ToolCard(props: { tool: string; gone: () => void }) {
@@ -25,23 +27,26 @@ export function ToolCard(props: { tool: string; gone: () => void }) {
 function Card(props: { tool: Tool; gone: () => void }) {
   const removing = signal(false);
   const id = () => props.tool.id;
-  const enable = (on: boolean) => {
+  const enable = async (on: boolean) => {
+    if (!on) await farewell(id());
     Tools.enable(id(), on);
     refreshTools();
     if (!on) stopTool(id());
     else if (props.tool.background) start(id());
   };
-  const remove = (deleteData: boolean) => {
+  const remove = async (deleteData: boolean) => {
+    await farewell(id());
     stopTool(id());
     Tools.uninstall(id(), deleteData);
     refreshTools();
+    refreshMarket();
     props.gone();
   };
   return (
     <View style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 20 }}>
       <Group colors={colors()}>
       <Line colors={colors()} title={props.tool.name} note={props.tool.summary}>
-        <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={enable} />
+        <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(on)} />
       </Line>
       <If when={props.tool.problem}>
         {(problem) => (
@@ -74,12 +79,13 @@ function Card(props: { tool: Tool; gone: () => void }) {
           <Toggle label={t("home.widget")} on={hasCard(id())} onChange={(on) => showCard(id(), on)} />
         </Line>
       </If>
+      <If when={updates().find((offer) => offer.id === id())}>{(offer) => <UpdateLine offer={offer()} />}</If>
       </Group>
-      <If when={props.tool.commands.length}>
+      <If when={seen(props.tool).length}>
         <View style={{ gap: 6 }}>
           <Heading colors={colors()}>{t("card.commands")}</Heading>
           <Group colors={colors()}>
-          <Each of={props.tool.commands} key={(c) => c.id}>
+          <Each of={seen(props.tool)} key={(c) => c.id}>
             {(command) => (
               <HotkeyLine tool={id()} command={command()} colors={colors()}>
                 <Button colors={colors()} title={t(isOnHome(command().id) ? "home.removeIcon" : "home.addIcon")} onPress={() => toggleOnHome(command().id)} />
@@ -132,14 +138,14 @@ function Card(props: { tool: Tool; gone: () => void }) {
       <Group colors={colors()}>
       <Line
         colors={colors()}
-        title={t(props.tool.source === "official" ? "card.official" : "card.unlisted")}
-        note={[props.tool.version && t("card.version", { version: props.tool.version }), props.tool.background && t("card.background")].filter(Boolean).join("，")}
+        title={sourceName(props.tool)}
+        note={[props.tool.version && t("card.version", { version: props.tool.version }), sizeText(props.tool.size ?? 0), props.tool.background && t("card.background")].filter(Boolean).join("，")}
       >
         <If when={!removing()} else={
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Button colors={colors()} title={t("card.cancel")} onPress={() => removing.set(false)} />
-            <Button colors={colors()} title={t("card.removeKeep")} onPress={() => remove(false)} />
-            <Button colors={colors()} title={t("card.removeAll")} onPress={() => remove(true)} />
+            <Button colors={colors()} title={t("card.removeKeep")} onPress={() => void remove(false)} />
+            <Button colors={colors()} title={t("card.removeAll")} onPress={() => void remove(true)} />
           </View>
         }>
           <Button colors={colors()} title={t("card.remove")} onPress={() => removing.set(true)} />
@@ -147,6 +153,25 @@ function Card(props: { tool: Tool; gone: () => void }) {
       </Line>
       </Group>
     </View>
+  );
+}
+
+/** 有新版：直接换上；多要权限的，先到安装页看清楚。 */
+export function UpdateLine(props: { offer: Offer }) {
+  const failed = signal("");
+  const go = async () => {
+    failed.set("");
+    try {
+      if (props.offer.extra.length) await openInstall([await during(props.offer.id, () => fetchOffer(props.offer))]);
+      else await update(props.offer);
+    } catch (error) {
+      failed.set(reasonOf(error));
+    }
+  };
+  return (
+    <Line colors={colors()} title={t("market.newVersion", { version: props.offer.version })} note={failed() || (props.offer.extra.length ? t("market.extra", { names: props.offer.extra.map(permissionName).join("、") }) : undefined)}>
+      <Button colors={colors()} title={t(isBusy(props.offer.id) ? "market.loading" : "market.update")} onPress={() => void (isBusy(props.offer.id) || go())} />
+    </Line>
   );
 }
 

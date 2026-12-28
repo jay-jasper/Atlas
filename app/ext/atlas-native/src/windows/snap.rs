@@ -6,16 +6,14 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use block2::RcBlock;
-use dispatch2::{DispatchQoS, DispatchQueue, GlobalQueueIdentifier};
-use objc2::{rc::Retained, runtime::AnyObject};
-use objc2_app_kit::{NSEvent, NSEventMask, NSEventType, NSRunningApplication, NSScreen};
-use objc2_foundation::MainThreadMarker;
 use serde::Deserialize;
+
+use crate::tools::runner::{Main, aside};
 
 use super::{
     ax::{self, Listed},
     geometry::{Rect, edge_at, followers, place},
+    mouse::{Kind, Watch, pointer, watch},
     overlay::Preview,
 };
 
@@ -56,7 +54,7 @@ pub type Dropped = std::rc::Rc<dyn Fn(u32, Option<Rect>, &'static str)>;
 struct Snap {
     rules: Rules,
     dropped: Dropped,
-    monitor: Option<Retained<AnyObject>>,
+    _watch: Option<Watch>,
     /// 按下时指针底下的窗口。
     held: Option<Listed>,
     /// 这次拖动不管：系统自己会贴靠，或者应用在忽略名单里。
@@ -72,37 +70,22 @@ thread_local! {
 }
 
 /// 换一套规则。`None` 是停掉。
-pub fn set(rules: Option<(Rules, Dropped)>) {
+pub fn set(main: Main, rules: Option<(Rules, Dropped)>) {
     SNAP.with_borrow_mut(|snap| {
         if let Some(mut old) = snap.take() {
-            if let Some(mtm) = MainThreadMarker::new() {
-                old.preview.show(mtm, 0.0, None);
-            }
-            if let Some(monitor) = old.monitor {
-                unsafe { NSEvent::removeMonitor(&monitor) };
-            }
+            old.preview.show(main, 0.0, None);
         }
         let Some((rules, dropped)) = rules else { return };
-        let handler = RcBlock::new(|event: std::ptr::NonNull<NSEvent>| {
-            // 系统给的事件，在这次调用里一直有效
-            let kind = unsafe { event.as_ref() }.r#type();
-            SNAP.with_borrow_mut(|snap| {
-                if let (Some(snap), Some(mtm)) = (snap, MainThreadMarker::new()) {
-                    snap.event(mtm, kind);
-                }
-            });
-        });
-        let mask = NSEventMask::LeftMouseDown | NSEventMask::LeftMouseDragged | NSEventMask::LeftMouseUp;
-        let monitor = NSEvent::addGlobalMonitorForEventsMatchingMask_handler(mask, &handler);
-        *snap = Some(Snap { rules, dropped, monitor, held: None, skip: false, target: None, preview: Preview::default(), linking: vec![] });
+        let _watch = watch(true, |main, kind| SNAP.with_borrow_mut(|snap| _ = snap.as_mut().map(|snap| snap.event(main, kind))));
+        *snap = Some(Snap { rules, dropped, _watch, held: None, skip: false, target: None, preview: Preview::default(), linking: vec![] });
     });
 }
 
 impl Snap {
-    fn event(&mut self, mtm: MainThreadMarker, kind: NSEventType) {
+    fn event(&mut self, mtm: Main, kind: Kind) {
         let (height, x, y) = pointer(mtm);
         match kind {
-            NSEventType::LeftMouseDown => {
+            Kind::Down => {
                 let all = ax::listed();
                 // 拖右边或下边时，指针可能刚好在窗口外面一点
                 let close = |r: Rect| Rect { x: r.x - 5.0, y: r.y - 5.0, w: r.w + 10.0, h: r.h + 10.0 };
@@ -114,7 +97,7 @@ impl Snap {
                 self.skip = false;
                 self.target = None;
             }
-            NSEventType::LeftMouseDragged => self.drag(mtm, height, x, y),
+            Kind::Drag => self.drag(mtm, height, x, y),
             _ => {
                 match (self.held.take(), self.target.take()) {
                     (Some(held), Some(target)) => (self.dropped)(held.id, Some(target), "edge"),
@@ -133,7 +116,7 @@ impl Snap {
             return;
         }
         let (others, gap) = (self.linking.clone(), self.rules.gap);
-        DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::UserInteractive)).exec_async(move || {
+        aside(move || {
             if let Some(now) = ax::listed_one(held.id).filter(|now| now.bounds.w != held.bounds.w || now.bounds.h != held.bounds.h) {
                 for (id, to) in followers(held.bounds, now.bounds, &others, gap) {
                     _ = ax::handle(id).map(|w| w.put(to, true));
@@ -143,7 +126,7 @@ impl Snap {
         });
     }
 
-    fn drag(&mut self, mtm: MainThreadMarker, height: f64, x: f64, y: f64) {
+    fn drag(&mut self, mtm: Main, height: f64, x: f64, y: f64) {
         _ = self.held.map(|held| self.follow(held));
         let Some(held) = self.held.filter(|_| !self.skip) else { return };
         let screen = ax::screens().into_iter().find(|s| s.frame.contains(x, y));
@@ -187,15 +170,7 @@ impl Snap {
     }
 }
 
-/// 主屏的高度，和指针在哪。坐标从主屏左上角算。
-pub fn pointer(mtm: MainThreadMarker) -> (f64, f64, f64) {
-    let height = NSScreen::screens(mtm).firstObject().map_or(0.0, |s| s.frame().size.height);
-    let at = NSEvent::mouseLocation();
-    (height, at.x, height - at.y)
-}
-
 /// 这个窗口的应用在不管的名单里。
 pub fn ignored(ignore: &[String], pid: i32) -> bool {
-    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid).and_then(|a| a.bundleIdentifier());
-    app.is_some_and(|id| ignore.contains(&id.to_string()))
+    !ignore.is_empty() && ax::program(pid).is_some_and(|app| ignore.contains(&app.id))
 }

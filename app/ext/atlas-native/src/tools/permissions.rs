@@ -29,10 +29,20 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" => Some(Level::Normal),
-        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" => Some(Level::Sensitive),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" => Some(Level::Normal),
+        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" => Some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
     }
+}
+
+/// 用户自己填的地址里的主机。可以是局域网里的机器，所以比清单里的宽一点，但还是不收通配符。
+pub fn host_of(address: &str) -> Option<String> {
+    let rest = address.trim();
+    let rest = rest.split_once("://").map_or(rest, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    let host = host.rsplit_once(':').map_or(host, |(host, port)| if port.parse::<u16>().is_ok() { host } else { "" }).to_ascii_lowercase();
+    let ok = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '.';
+    (!host.is_empty() && host.len() <= 253 && host.chars().all(ok) && !host.starts_with(['-', '.'])).then_some(host)
 }
 
 /// 一个确切的主机名。不收通配符、端口和网址。
@@ -47,6 +57,7 @@ fn is_host(host: &str) -> bool {
 pub const CALLS: &[(&str, &str)] = &[
     ("tool.ready", ""),
     ("tool.alive", ""),
+    ("tool.left", ""),
     ("tool.problem", ""),
     ("ui.set", ""),
     ("ui.close", ""),
@@ -58,8 +69,27 @@ pub const CALLS: &[(&str, &str)] = &[
     ("ui.progress", ""),
     ("db.run", ""),
     ("files.open", ""),
+    ("files.pick", ""),
     ("files.save", ""),
     ("ui.open", ""),
+    ("selection.current", "selection.read"),
+    ("results.set", "selection.read"),
+    ("network.add", "network.custom"),
+    ("notify.show", "notifications"),
+    ("notify.close", "notifications"),
+    ("tools.can", "tools.open"),
+    ("tools.open", "tools.open"),
+    ("tools.list", "tools.run"),
+    ("tools.run", "tools.run"),
+    ("activity.set", ""),
+    ("activity.watch", "activity.read"),
+    ("activity.press", "activity.read"),
+    ("activity.outcomes", "activity.read"),
+    ("ui.guide", "program"),
+    ("program.run", "program"),
+    ("program.start", "program"),
+    ("program.write", "program"),
+    ("program.stop", "program"),
     ("clipboard.current", "clipboard.read"),
     ("clipboard.recognize", "clipboard.read"),
     ("clipboard.html", "clipboard.read"),
@@ -86,6 +116,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("windows.grid", "windows.control"),
     ("windows.list", "windows.control"),
     ("windows.minimize", "windows.control"),
+    ("windows.onTop", "windows.control"),
     ("windows.move", "windows.control"),
     ("windows.openTiling", "windows.control"),
     ("windows.snap", "windows.control"),
@@ -136,10 +167,14 @@ pub fn check(manifest: &Manifest, grants: &Grants, permission: &str) -> Verdict 
 }
 
 /// 交给工具引擎的授权。只写允许的，其他全部没有。
-pub fn capabilities(manifest: &Manifest, grants: &Grants) -> Value {
+/// `added` 是用户自己填的、确认过的地址。
+pub fn capabilities(manifest: &Manifest, grants: &Grants, added: &[String]) -> Value {
     let allowed = |name: &str| check(manifest, grants, name) == Verdict::Allowed;
-    let hosts: Vec<&str> =
+    let mut hosts: Vec<&str> =
         manifest.permissions.keys().filter(|p| allowed(p)).filter_map(|p| p.strip_prefix("network:")).collect();
+    if allowed("network.custom") {
+        hosts.extend(added.iter().map(String::as_str));
+    }
     let calls: Vec<&str> = CALLS
         .iter()
         // 声明过的都能打过来，由 Atlas 每次再查，这样收回和允许都马上生效
@@ -166,8 +201,16 @@ mod tests {
     #[test]
     fn knows_exact_hosts_only() {
         assert_eq!(level("network:api.example.com"), Some(Level::Normal));
-        for name in ["network:*", "network:*.example.com", "network:localhost", "network:a.com:80", "network:https://a.com", "network:", "fs", "program"] {
+        for name in ["network:*", "network:*.example.com", "network:localhost", "network:a.com:80", "network:https://a.com", "network:", "fs"] {
             assert_eq!(level(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn reads_the_host_a_person_typed() {
+        for (typed, host) in [("https://example.com/feed?x=1", Some("example.com")), ("nas.local:8080", Some("nas.local")), ("http://a@192.168.1.2:80/", Some("192.168.1.2")),
+            ("*.com", None), ("", None), ("https://", None), ("a b", None), ("[::1]", None)] {
+            assert_eq!(host_of(typed).as_deref(), host, "{typed}");
         }
     }
 
@@ -184,9 +227,9 @@ mod tests {
     #[test]
     fn capabilities_hold_only_what_is_allowed() {
         let m = parse(&sample().to_string()).unwrap();
-        let none = capabilities(&m, &Grants::new());
+        let none = capabilities(&m, &Grants::new(), &["nas.local".into()]);
         assert_eq!(none["network"]["hosts"], json!([]));
-        let some = capabilities(&m, &grants(&[("network:api.example.com", Decision::Allowed)]));
+        let some = capabilities(&m, &grants(&[("network:api.example.com", Decision::Allowed)]), &["nas.local".into()]);
         assert_eq!(some["network"]["hosts"], json!(["api.example.com"]));
         for never in ["clipboard", "process", "application", "homeDir", "webview", "fs", "openUrl", "picker"] {
             assert!(some.get(never).is_none(), "{never}");

@@ -1,18 +1,22 @@
 import { Shell, Tools } from "atlas-native";
-import { effect, keymap, mount, untracked } from "nsh";
+import { effect, keymap, mount, untracked, UrlScheme } from "nsh";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "./src/text";
 import tray from "./assets/tray.svg";
 import trayPaused from "./assets/tray-paused.svg";
 import { loadDeveloper } from "./src/developer";
 import { bindHotkeys } from "./src/hotkeys";
+import { parseLink } from "./src/links";
+import { startMarket } from "./src/market";
 import { attach, pausedNames, run, startAll, tell } from "./src/runner";
-import { loadApps, loadUsage } from "./src/search";
+import { loadRates } from "./src/rates";
+import { loadApps, loadFolders, loadUsage } from "./src/search";
 import { chinese, englishKeyboard, loadEnglishKeyboard, loadLanguage, shortcut, startShortcut } from "./src/settings";
 import { colors, isDark, loadTheme, panelFill } from "./src/state";
 import { shapeOf } from "./src/shapes";
 import { commands, loadHome, refreshTools, toolOf } from "./src/tools";
 import { openGuide } from "./src/ui/AccessibilityGuide";
+import { startDesktop } from "./src/ui/Desktop";
 import { openAsk } from "./src/ui/AskWindow";
 import { Panel, PANEL_WIDTH, type PanelHandle } from "./src/ui/Panel";
 import { permissionName } from "./src/ui/Permissions";
@@ -143,14 +147,29 @@ function Atlas() {
   // ⌘Q、注销、关机也先收拾好：剪贴板、收在屏幕边的窗口
   Application.setQuitRequestOptions({ system: true });
   Application.on("quitRequest", () => void quit());
+  // Windows 上又点了一次图标；打开链接的另外处理
+  Application.on("secondInstance", ({ args }) => {
+    if (!args.some((arg) => arg.startsWith("atlas:"))) show();
+  });
   void loadTheme();
   void loadUsage();
+  void loadFolders();
+  void loadRates();
   void loadHome().then(() => {
     refreshTools();
     void startAll();
+    void startMarket((id) => (toolWindow.showing() ?? (open ? panel?.showing() : null))?.startsWith(`${id}/`) ?? false);
     void loadWelcome().then((first) => first && show());
   });
   void loadDeveloper();
+  startDesktop();
+  UrlScheme.on("open", ({ url }) => {
+    const link = parseLink(url);
+    // 网页也能打开这种链接，所以只让它打开界面，动手的事由用户在界面里做
+    if (!link) return;
+    if (!commands().has(link.id)) return notify(t("link.missing"), true);
+    if (commands().get(link.id)!.mode === "view") run(link.id, link.input);
+  });
   bindHotkeys(hotkey);
   void loadLanguage();
   void loadEnglishKeyboard();

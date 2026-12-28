@@ -11,6 +11,7 @@ export const PALETTE = {
   indigo: ["#6E6BE8", "#4B48C4"],
   purple: ["#A65BD6", "#7E36AD"],
   gray: ["#7F838B", "#5C6068"],
+  yellow: ["#C08A00", "#936600"],
 } as const;
 export type PaletteColor = keyof typeof PALETTE;
 

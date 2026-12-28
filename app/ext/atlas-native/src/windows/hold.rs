@@ -1,16 +1,11 @@
 //! 按住修饰键，在窗口任意处拖动来移动，右键拖动来改大小。只有按着修饰键时才拦下鼠标。
 
-use std::{
-    ffi::c_void,
-    ptr::{NonNull, null_mut},
-    sync::{
-        Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
 };
 
-use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopDefaultMode};
-use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType};
+use crate::tools::runner::aside;
 
 use super::{
     ax::{self, Handle},
@@ -18,13 +13,28 @@ use super::{
     snap::ignored,
 };
 
-const KEYS: CGEventFlags = CGEventFlags(
-    CGEventFlags::MaskCommand.0 | CGEventFlags::MaskControl.0 | CGEventFlags::MaskAlternate.0 | CGEventFlags::MaskShift.0,
-);
+#[cfg_attr(windows, path = "../win/grab.rs")]
+#[cfg_attr(target_os = "macos", path = "grab_mac.rs")]
+mod grab;
+
+/// 按着的修饰键，几个加在一起。
+type Keys = u8;
+const COMMAND: Keys = 1;
+const CONTROL: Keys = 2;
+const OPTION: Keys = 4;
+const SHIFT: Keys = 8;
 
 struct Wanted {
-    flags: CGEventFlags,
+    keys: Keys,
     ignore: Vec<String>,
+}
+
+/// 鼠标做了什么。
+enum Mouse {
+    /// 按下；`true` 是右键。
+    Down(bool),
+    Drag,
+    Up,
 }
 
 struct Held {
@@ -39,12 +49,7 @@ struct Held {
 
 static WANTED: Mutex<Option<Wanted>> = Mutex::new(None);
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
-static RUNNING: AtomicBool = AtomicBool::new(false);
 static MOVING: AtomicBool = AtomicBool::new(false);
-
-thread_local! {
-    static TAP: std::cell::RefCell<Option<CFRetained<CFMachPort>>> = const { std::cell::RefCell::new(None) };
-}
 
 fn lock<T>(of: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     of.lock().unwrap_or_else(|e| e.into_inner())
@@ -52,70 +57,42 @@ fn lock<T>(of: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// `keys` 例如 `ctrl+alt`；空的是关掉。
 pub fn set(keys: &str, ignore: Vec<String>) {
-    let mut flags = CGEventFlags::empty();
-    for key in keys.split('+') {
-        flags |= match key {
-            "cmd" => CGEventFlags::MaskCommand,
-            "ctrl" => CGEventFlags::MaskControl,
-            "alt" => CGEventFlags::MaskAlternate,
-            "shift" => CGEventFlags::MaskShift,
-            _ => CGEventFlags::empty(),
-        };
-    }
-    *lock(&WANTED) = (!flags.is_empty()).then_some(Wanted { flags, ignore });
-    if !flags.is_empty() && !RUNNING.swap(true, Ordering::Relaxed) {
-        _ = std::thread::Builder::new().name("window-drag".into()).spawn(watch);
-    }
-}
-
-fn watch() {
-    let kinds = [
-        CGEventType::LeftMouseDown, CGEventType::LeftMouseDragged, CGEventType::LeftMouseUp, CGEventType::RightMouseDown,
-        CGEventType::RightMouseDragged, CGEventType::RightMouseUp,
-    ];
-    let mask = kinds.iter().fold(0, |all, kind| all | 1u64 << kind.0);
-    while lock(&WANTED).is_some() {
-        if TAP.with_borrow(Option::is_none) {
-            let tap = unsafe {
-                CGEvent::tap_create(
-                    CGEventTapLocation::SessionEventTap, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default, mask, Some(event),
-                    null_mut(),
-                )
-            };
-            let Some(tap) = tap else {
-                // 还没授权，过一会儿再试
-                std::thread::sleep(std::time::Duration::from_secs(3));
-                continue;
-            };
-            let source = CFMachPort::new_run_loop_source(None, Some(&tap), 0);
-            _ = CFRunLoop::current().map(|r| r.add_source(source.as_deref(), unsafe { kCFRunLoopDefaultMode }));
-            TAP.set(Some(tap));
-        }
-        CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, 2.0, false);
-    }
-    _ = TAP.take().map(|tap| tap.invalidate());
-    RUNNING.store(false, Ordering::Relaxed);
-}
-
-unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
-    if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
-        TAP.with_borrow(|tap| _ = tap.as_ref().map(|tap| CGEvent::tap_enable(tap, true)));
-        *lock(&HELD) = None;
-        return event.as_ptr();
-    }
-    let e = Some(unsafe { event.as_ref() });
-    let at = CGEvent::location(e);
-    let taken = match kind {
-        CGEventType::LeftMouseDown | CGEventType::RightMouseDown => grab(CGEvent::flags(e), at.x, at.y, kind == CGEventType::RightMouseDown),
-        CGEventType::LeftMouseDragged | CGEventType::RightMouseDragged => drag(at.x, at.y),
-        _ => lock(&HELD).take().is_some(),
+    let one = |key: &str| match key {
+        "cmd" => COMMAND,
+        "ctrl" => CONTROL,
+        "alt" => OPTION,
+        "shift" => SHIFT,
+        _ => 0,
     };
-    if taken { null_mut() } else { event.as_ptr() }
+    let keys = keys.split('+').map(one).fold(0, |all, key| all | key);
+    *lock(&WANTED) = (keys != 0).then_some(Wanted { keys, ignore });
+    grab::listen(keys != 0);
 }
 
-fn grab(flags: CGEventFlags, x: f64, y: f64, resize: bool) -> bool {
+/// 还要不要拦。
+#[cfg(target_os = "macos")]
+fn wanted() -> bool {
+    lock(&WANTED).is_some()
+}
+
+/// 用不着了，或者系统把监听停过一次。
+#[cfg(target_os = "macos")]
+fn let_go() {
+    *lock(&HELD) = None;
+}
+
+/// 鼠标动了；返回 `true` 就不交给别的应用。
+fn heard(mouse: Mouse, held: Keys, x: f64, y: f64) -> bool {
+    match mouse {
+        Mouse::Down(right) => take(held, x, y, right),
+        Mouse::Drag => drag(x, y),
+        Mouse::Up => lock(&HELD).take().is_some(),
+    }
+}
+
+fn take(held: Keys, x: f64, y: f64, resize: bool) -> bool {
     let wanted = lock(&WANTED);
-    let Some(wanted) = wanted.as_ref().filter(|w| flags & KEYS == w.flags) else { return false };
+    let Some(wanted) = wanted.as_ref().filter(|w| held == w.keys) else { return false };
     let Some(under) = ax::listed().into_iter().find(|w| w.bounds.contains(x, y)) else { return false };
     if ignored(&wanted.ignore, under.pid) {
         return false;
@@ -133,8 +110,7 @@ fn drag(x: f64, y: f64) -> bool {
     drop(held);
     // 移动窗口要等对方回答，不能在这里等，不然鼠标会卡
     if !MOVING.swap(true, Ordering::AcqRel) {
-        dispatch2::DispatchQueue::global_queue(dispatch2::GlobalQueueIdentifier::QualityOfService(dispatch2::DispatchQoS::UserInteractive))
-            .exec_async(follow);
+        aside(follow);
     }
     true
 }

@@ -20,7 +20,8 @@ const useTools = () =>
     {
       id: "clips", name: "剪贴板", category: "clipboard-text", enabled: true, home: [], widget: "list",
       commands: [{ ...make("clips/list", "剪贴板历史"), mode: "view" }, { ...make("clips/new", "新建片段"), mode: "view", search: false }],
-      permissions: [{ name: "clipboard.read", why: "记下你复制的内容", sensitive: true, decision: null }],
+      results: true,
+      permissions: [{ name: "selection.read", why: "算", sensitive: true, decision: "allowed" }, { name: "clipboard.read", why: "记下你复制的内容", sensitive: true, decision: null }],
     },
   ]);
 void loadUsage();

@@ -1,7 +1,7 @@
 // 一条命令和它的快捷键。工具卡和设置窗口都用。
 import { Tools } from "atlas-native";
 import { type JSX } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { hotkeyProblem } from "../hotkeys";
 import type { Colors } from "../theme";
 import { type Command, refreshTools } from "../tools";

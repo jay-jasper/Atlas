@@ -1,5 +1,6 @@
 //! 每个工具的数据库密钥。放在系统钥匙串里，工具看不到。
 
+#[cfg(any(debug_assertions, target_os = "macos"))]
 use std::path::Path;
 
 /// 32 个字节。
@@ -12,7 +13,7 @@ fn fresh() -> Result<Key, String> {
 }
 
 /// 开发时每次编译签名都变，系统会反复要密码，所以放在文件里。正式版不走这里。
-#[cfg(any(debug_assertions, not(target_os = "macos")))]
+#[cfg(debug_assertions)]
 pub fn key(tool: &str, data: &Path, create: bool) -> Result<Key, String> {
     use std::fs;
     // `data` 是 `tools/data/<编号>`。工作线程上问不到应用自己的文件夹，所以从它推
@@ -30,12 +31,18 @@ pub fn key(tool: &str, data: &Path, create: bool) -> Result<Key, String> {
 }
 
 /// 换成这个密钥。只给同步用，数据库的密钥不能换。
-#[cfg(any(debug_assertions, not(target_os = "macos")))]
+#[cfg(debug_assertions)]
 pub fn put(name: &str, data: &Path, key: &Key) -> Result<(), String> {
-    use std::{fs, io::Write, os::unix::fs::OpenOptionsExt};
+    use std::{fs, io::Write};
+    #[cfg(unix)]
+    use std::os::unix::fs::OpenOptionsExt;
     let folder = data.ancestors().nth(2).ok_or("data:nowhere")?.join("dev-keys");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let mut out = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(folder.join(name)).map_err(|e| e.to_string())?;
+    let mut how = fs::OpenOptions::new();
+    how.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    how.mode(0o600);
+    let mut out = how.open(folder.join(name)).map_err(|e| e.to_string())?;
     out.write_all(key).map_err(|e| e.to_string())
 }
 
@@ -62,3 +69,10 @@ pub fn key(tool: &str, data: &Path, create: bool) -> Result<Key, String> {
         Err(_) => Err("data:locked".into()),
     }
 }
+
+/// Windows 正式版：文件用系统给这个用户的密钥（DPAPI）加密，换个用户或电脑就打不开。
+#[cfg(all(not(debug_assertions), windows))]
+#[path = "win/vault.rs"]
+mod vault;
+#[cfg(all(not(debug_assertions), windows))]
+pub use vault::{key, put};

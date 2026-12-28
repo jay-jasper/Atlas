@@ -1,6 +1,6 @@
 // 工具开着的时候，面板和工具自己的窗口都要做的：把按键转给它，列出它能做的事。
 import { effect, keymap } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { chromeOf, takers, tell } from "../runner";
 import type { Action } from "./ActionMenu";
 
@@ -14,14 +14,19 @@ export function bindTool(tool: () => string | undefined, typing: () => boolean, 
   effect(() => {
     const id = tool();
     if (!id || !typing()) return;
-    for (const key of ["down", "up", "mod+down", "mod+up", ...(across() ? ["left", "right"] : [])]) keymap.bind(key, () => tell(id, "key", { key }), { ...always, repeat: true });
+    for (const key of ["down", "up", "mod+down", "mod+up", ...(across() || chromeOf(id).across ? ["left", "right"] : [])]) keymap.bind(key, () => tell(id, "key", { key }), { ...always, repeat: true });
     for (const key of ["enter", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]) keymap.bind(key, () => tell(id, "key", { key }), always);
   });
   effect(() => {
     const id = tool();
     if (!id) return;
     for (const { title, shortcut } of chromeOf(id).actions ?? []) {
-      if (shortcut && !RESERVED.has(shortcut)) keymap.bind(shortcut, () => tell(id, "act", { title }), always);
+      if (!shortcut || RESERVED.has(shortcut)) continue;
+      try {
+        keymap.bind(shortcut, () => tell(id, "act", { title }), always);
+      } catch (error) {
+        console.warn(`${id}：${String(error)}`); // 系统留着用的键
+      }
     }
   });
 }

@@ -19,7 +19,7 @@ export function setDeveloper(on: boolean): void {
   enabled.set(on);
   void Storage.setItem(KEY, on ? "yes" : "no");
   if (on) return;
-  for (const tool of tools().filter((x) => x.source === "folder" && x.enabled)) {
+  for (const tool of tools().filter((x) => ["folder", "github", "file"].includes(x.source ?? "") && x.enabled)) {
     stopTool(tool.id);
     Tools.enable(tool.id, false);
   }

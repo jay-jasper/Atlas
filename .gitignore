@@ -3,6 +3,7 @@
 **/build/
 **/node_modules/
 **/dist/
+**/.nsh/
 **/*.rs.bk
 *.app
 *.atlasplugin
@@ -13,6 +14,10 @@
 .code-review-graph/
 .codegraph/
 .tmp/
+/tools/*/target/
+/tools/out/
+# app/package.ps1 放进来的
+/app/tools/
 
 # brainstorming visual-companion scratch
 .superpowers/

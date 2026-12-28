@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    manifest::{Command, Manifest, Problem, is_inside, is_name, parse, problem},
+    manifest::{Command, Manifest, Problem, Text, is_inside, is_name, parse, problem},
+    market::{Index, order},
+    package,
     permissions::{Decision, Grants, Level, level},
 };
 
@@ -24,8 +26,14 @@ const MAX_CUSTOM: usize = 100;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
-    /// 随 Atlas 一起来的官方工具。
+    /// 官方工具：随 Atlas 一起来的，或者市场里标了官方的。
     Official,
+    /// 市场里收录的。
+    Listed,
+    /// 贴 GitHub 链接装的，没收录。
+    Github,
+    /// 本地的安装包，没收录。
+    File,
     /// 开发者模式选的本地文件夹。
     Folder,
 }
@@ -53,6 +61,24 @@ pub struct Installed {
     /// 用户用这个工具做的命令，和清单里的一样能搜到、能设快捷键。
     #[serde(default)]
     pub custom: Vec<Command>,
+    /// 用户自己填、确认过能连的主机。
+    #[serde(default)]
+    pub hosts: Vec<String>,
+    /// 从哪个 GitHub 仓库来的：`主人/仓库`。
+    #[serde(default)]
+    pub repo: Option<String>,
+    /// 安装包的指纹，核对封禁用。
+    #[serde(default)]
+    pub sha256: Option<String>,
+    /// 更新以前的那一版，新的起不来就退回去。
+    #[serde(default)]
+    pub previous: Option<PathBuf>,
+    /// 退回过的版本，不再装。
+    #[serde(default)]
+    pub skipped: Option<String>,
+    /// 为什么被封禁；没封是空的。
+    #[serde(default)]
+    pub blocked: Option<Text>,
     #[serde(skip)]
     pub manifest: Option<Manifest>,
     /// 清单为什么读不了。
@@ -87,8 +113,19 @@ pub struct SyncPlace {
     pub since: i64,
 }
 
+/// 解开了、等用户点安装的包。
+#[derive(Debug, Clone)]
+struct Ready {
+    source: Source,
+    repo: Option<String>,
+    sha256: String,
+}
+
 pub struct Store {
     root: PathBuf,
+    ready: BTreeMap<PathBuf, Ready>,
+    /// 上次拿到的总表。
+    pub index: Index,
     saved: Saved,
     /// 本地文件夹里的文件上次看到时的修改时间。
     seen: BTreeMap<String, SystemTime>,
@@ -116,7 +153,10 @@ impl Store {
         }
         let safe_mode = saved.early_exits >= CRASHES;
         saved.early_exits = saved.early_exits.saturating_add(1);
-        let store = Store { root: root.to_owned(), saved, seen: BTreeMap::new(), safe_mode };
+        // 上次解开了却没装的，不用留
+        let _ = fs::remove_dir_all(root.join("ready"));
+        let index = fs::read_to_string(root.join("market.json")).ok().and_then(|text| Index::read(&text).ok()).unwrap_or_default();
+        let store = Store { root: root.to_owned(), ready: BTreeMap::new(), index, saved, seen: BTreeMap::new(), safe_mode };
         store.save()?;
         Ok(store)
     }
@@ -180,7 +220,17 @@ impl Store {
         let read = |name: &str| fs::read_to_string(folder.join(name)).or_else(|_| problem("manifest.missing", name));
         let manifest = parse(&read("atlas.json")?)?;
         read("bundle.js")?;
-        Ok(manifest)
+        let programs = package::programs(folder);
+        if programs.is_empty() != !manifest.permissions.contains_key("program") {
+            return problem("manifest.program", manifest.id);
+        }
+        // 系统弹窗里只写程序的文件名，不能让人看不出是谁的
+        let own = manifest.id.rsplit('.').next().unwrap_or_default();
+        let strange = programs.iter().filter_map(|p| p.file_name()?.to_str()).find(|n| !n.contains(own) || n.to_lowercase().contains("atlas"));
+        match strange.filter(|_| !manifest.id.starts_with("atlas.")) {
+            Some(name) => problem("manifest.programName", name),
+            None => Ok(manifest),
+        }
     }
 
     /// 装上。普通权限就在这一步同意；换掉同一个工具时，旧的授权只留下清单里还有的。
@@ -191,6 +241,9 @@ impl Store {
         if id.starts_with("atlas.") && source != Source::Official {
             return problem("manifest.reserved", id);
         }
+        if let Some(reason) = self.index.blocked(&id, &manifest.version, None, None) {
+            return problem("market.blocked", reason.pick(true));
+        }
         let old = self.saved.tools.remove(&id);
         let mut grants: Grants = BTreeMap::new();
         for name in manifest.permissions.keys() {
@@ -198,10 +251,11 @@ impl Store {
             let decision = before.or_else(|| (level(name) == Some(Level::Normal)).then_some(Decision::Allowed));
             grants.extend(decision.map(|d| (name.clone(), d)));
         }
-        let (settings, hotkeys, custom, sync, synced_from) = old.map(|o| (o.settings, o.hotkeys, o.custom, o.sync, o.synced_from)).unwrap_or_default();
         let folder = folder.canonicalize().or_else(|e| problem("manifest.missing", e.to_string()))?;
-        let tool =
-            Installed { source, folder, enabled: true, grants, settings, hotkeys, custom, sync, synced_from, manifest: Some(manifest), problem: None };
+        let mut tool = Installed { source, enabled: true, grants, manifest: Some(manifest), ..Installed::unknown(&folder) };
+        if let Some(o) = old {
+            (tool.settings, tool.hotkeys, tool.custom, tool.sync, tool.synced_from) = (o.settings, o.hotkeys, o.custom, o.sync, o.synced_from);
+        }
         self.saved.tools.insert(id.clone(), tool);
         self.save().or_else(|e| problem("store.write", e.to_string()))?;
         Ok(id)
@@ -212,13 +266,107 @@ impl Store {
         for folder in folders {
             let Ok(manifest) = Store::inspect(folder) else { continue };
             let Some(tool) = self.saved.tools.get_mut(&manifest.id).filter(|t| t.source == Source::Official) else { continue };
-            if tool.folder != *folder {
+            // 从市场更新过的，比随身带的新就不动
+            let newer = tool.manifest.as_ref().is_some_and(|m| order(&m.version) > order(&manifest.version));
+            if tool.folder != *folder && !newer {
                 tool.folder.clone_from(folder);
                 tool.reload();
                 self.save()?;
             }
         }
         Ok(())
+    }
+
+    fn package_dir(&self, id: &str) -> PathBuf {
+        self.root.join("packages").join(id)
+    }
+
+    /// 解开一个安装包，返回放在哪个文件夹，等用户看过再装。`sha256` 是总表里记的指纹。
+    pub fn open_package(&mut self, bytes: &[u8], source: Source, repo: Option<String>, sha256: Option<&str>) -> Result<PathBuf, Problem> {
+        let hash = package::fingerprint(bytes);
+        if sha256.is_some_and(|wanted| !wanted.eq_ignore_ascii_case(&hash)) {
+            return problem("package.changed", hash);
+        }
+        let folder = self.root.join("ready").join(&hash[..16]);
+        let _ = fs::remove_dir_all(&folder);
+        package::unpack(bytes, &folder)?;
+        self.ready.insert(folder.clone(), Ready { source, repo, sha256: hash });
+        Ok(folder)
+    }
+
+    /// 从哪来的。还没装的包也知道。
+    pub fn source_of(&self, folder: &Path) -> Option<(Source, Option<String>)> {
+        self.ready.get(folder).map(|ready| (ready.source, ready.repo.clone()))
+    }
+
+    /// 装上解开的包。原来的那一版留着，新的起不来时退回去。
+    pub fn install_package(&mut self, folder: &Path) -> Result<String, Problem> {
+        let Some(ready) = self.ready.get(folder).cloned() else { return problem("package.gone", folder.to_string_lossy()) };
+        let manifest = Self::inspect(folder)?;
+        if let Some(reason) = self.index.blocked(&manifest.id, &manifest.version, ready.repo.as_deref(), Some(&ready.sha256)) {
+            return problem("market.blocked", reason.pick(true));
+        }
+        if manifest.id.starts_with("atlas.") && ready.source != Source::Official {
+            return problem("manifest.reserved", manifest.id);
+        }
+        let home = self.package_dir(&manifest.id);
+        let to = home.join(format!("{}-{}", manifest.version, &ready.sha256[..8]));
+        let old = self.get(&manifest.id).filter(|o| o.source == ready.source && o.folder != to).map(|o| o.folder.clone());
+        let moved = fs::create_dir_all(&home).and_then(|()| {
+            if to.exists() {
+                fs::remove_dir_all(&to)?;
+            }
+            fs::rename(folder, &to)
+        });
+        moved.or_else(|e| problem("store.write", e.to_string()))?;
+        self.ready.remove(folder);
+        let id = self.install(&to, ready.source)?;
+        let Some(tool) = self.saved.tools.get_mut(&id) else { return problem("store.write", id) };
+        (tool.repo, tool.sha256) = (ready.repo, Some(ready.sha256));
+        tool.previous.clone_from(&old);
+        // 只留现在的和上一版
+        for entry in fs::read_dir(&home).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let keep = [Some(&tool.folder), old.as_ref()].into_iter().flatten().any(|f| f.file_name() == path.file_name());
+            if !keep {
+                let _ = fs::remove_dir_all(path);
+            }
+        }
+        self.save().or_else(|e| problem("store.write", e.to_string()))?;
+        Ok(id)
+    }
+
+    /// 新版起不来：退回上一版，以后跳过这个版本。没有上一版返回 `false`。
+    pub fn roll_back(&mut self, id: &str) -> io::Result<bool> {
+        let Some(tool) = self.saved.tools.get_mut(id) else { return Ok(false) };
+        let Some(before) = tool.previous.take().filter(|p| p.join("atlas.json").exists()) else { return Ok(false) };
+        tool.skipped = tool.manifest.as_ref().map(|m| m.version.clone());
+        tool.folder = before;
+        tool.sha256 = None;
+        tool.reload();
+        self.save()?;
+        Ok(true)
+    }
+
+    /// 新版能运行，不用再退回。
+    pub fn proven(&mut self, id: &str) -> io::Result<()> {
+        if self.saved.tools.get_mut(id).and_then(|tool| tool.previous.take()).is_some() { self.save() } else { Ok(()) }
+    }
+
+    /// 换上新的总表，返回这次新封禁的工具。
+    pub fn set_index(&mut self, text: &str) -> Result<Vec<String>, String> {
+        self.index = Index::read(text)?;
+        let mut stopped = vec![];
+        for (id, tool) in &mut self.saved.tools {
+            let version = tool.manifest.as_ref().map_or("", |m| &m.version);
+            let reason = self.index.blocked(id, version, tool.repo.as_deref(), tool.sha256.as_deref()).cloned();
+            if reason.is_some() && tool.blocked.is_none() {
+                stopped.push(id.clone());
+            }
+            tool.blocked = reason;
+        }
+        fs::write(self.root.join("market.json"), text).and_then(|()| self.save()).map_err(|e| e.to_string())?;
+        Ok(stopped)
     }
 
     /// 本地文件夹里的工具，从上次问到现在改过的。第一次问只记下来。
@@ -249,6 +397,7 @@ impl Store {
             return Ok(());
         }
         self.save()?;
+        let _ = fs::remove_dir_all(self.package_dir(id));
         let data = self.data_dir(id);
         if delete_data && data.exists() { fs::remove_dir_all(data) } else { Ok(()) }
     }
@@ -257,8 +406,25 @@ impl Store {
 impl Installed {
     /// 还没装的工具，只用来看。
     pub fn unknown(folder: &Path) -> Installed {
-        let (grants, settings, hotkeys, custom, sync, synced_from) = Default::default();
-        Installed { source: Source::Folder, folder: folder.to_owned(), enabled: false, grants, settings, hotkeys, custom, sync, synced_from, manifest: None, problem: None }
+        Installed {
+            source: Source::Folder,
+            folder: folder.to_owned(),
+            enabled: false,
+            grants: Grants::new(),
+            settings: BTreeMap::new(),
+            hotkeys: BTreeMap::new(),
+            sync: false,
+            synced_from: 0,
+            custom: vec![],
+            hosts: vec![],
+            repo: None,
+            sha256: None,
+            previous: None,
+            skipped: None,
+            blocked: None,
+            manifest: None,
+            problem: None,
+        }
     }
 
     /// 重新读清单。
@@ -466,5 +632,55 @@ mod tests {
         assert_eq!((tool.custom.len(), tool.custom[0].title.pick(true), tool.hotkey("mine")), (1, "左窄", Some("ctrl+alt+w")));
         store.change(&id, |t| t.delete_command("mine")).unwrap();
         assert_eq!((store.get(&id).unwrap().custom.len(), store.get(&id).unwrap().hotkey("mine")), (0, None));
+    }
+
+    fn package(version: &str) -> Vec<u8> {
+        let mut manifest = sample();
+        manifest["version"] = json!(version);
+        super::package::tests::pack(&[("atlas.json", &manifest.to_string()), ("bundle.js", "1")])
+    }
+
+    #[test]
+    fn a_package_updates_and_rolls_back() {
+        let temp = Temp::new("package");
+        let mut store = temp.open();
+        let install = |store: &mut Store, version: &str| {
+            let folder = store.open_package(&package(version), Source::Listed, Some("alice/tool".into()), None).unwrap();
+            store.install_package(&folder).unwrap()
+        };
+        assert_eq!(install(&mut store, "1.0.0"), ID);
+        store.change(ID, |t| _ = t.settings.insert("gap".into(), json!(8))).unwrap();
+        install(&mut store, "1.1.0");
+        let version = |store: &Store| store.get(ID).unwrap().manifest.as_ref().unwrap().version.clone();
+        assert_eq!(version(&store), "1.1.0");
+        assert!(store.roll_back(ID).unwrap());
+        assert_eq!(version(&store), "1.0.0");
+        assert_eq!(store.get(ID).unwrap().skipped.as_deref(), Some("1.1.0"));
+        assert_eq!(store.get(ID).unwrap().setting_values()["gap"], json!(8));
+        assert!(!store.roll_back(ID).unwrap()); // 没有更早的了
+        assert_eq!(temp.open().get(ID).unwrap().repo.as_deref(), Some("alice/tool"));
+        store.uninstall(ID, false).unwrap();
+        assert!(!store.package_dir(ID).exists());
+    }
+
+    #[test]
+    fn a_changed_download_is_refused() {
+        let temp = Temp::new("hash");
+        let mut store = temp.open();
+        let problem = store.open_package(&package("1.0.0"), Source::Listed, None, Some("00")).unwrap_err();
+        assert_eq!(problem.key, "package.changed");
+    }
+
+    #[test]
+    fn a_block_from_the_market_stops_a_tool_and_can_be_lifted() {
+        let temp = Temp::new("block");
+        let mut store = temp.open();
+        store.install(&temp.tool(), Source::Folder).unwrap();
+        let blocked = json!({ "blocked": [{ "id": ID, "reason": "偷数据" }] }).to_string();
+        assert_eq!(store.set_index(&blocked).unwrap(), [ID]);
+        assert!(store.get(ID).unwrap().blocked.is_some());
+        assert_eq!(store.install(&temp.tool(), Source::Folder).unwrap_err().key, "market.blocked");
+        assert!(store.set_index("{}").unwrap().is_empty());
+        assert!(store.get(ID).unwrap().blocked.is_none());
     }
 }

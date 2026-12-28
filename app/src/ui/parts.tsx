@@ -1,7 +1,7 @@
 // 几个页面都用的小零件。Mac 上是真的系统控件，其他平台先画一个。
 import { accentColor, colorScheme, context, type JSX, nativeComponent, type NativeComponentRef, platform, signal, Text, View } from "nsh";
 import { ShortcutInput, Switch } from "nsh/base";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { isDark } from "../state";
 import { alpha, type Colors } from "../theme";
 

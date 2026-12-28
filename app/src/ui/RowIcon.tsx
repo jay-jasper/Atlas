@@ -3,6 +3,10 @@ import { Image, signal, View } from "nsh";
 import all from "../../assets/all.svg";
 import answer from "../../assets/answer.svg";
 import { CATEGORIES, PALETTE, type PaletteColor } from "../categories";
+import files from "../../assets/files.svg";
+import command from "../../assets/command.svg";
+import { offers } from "../market";
+import { answers } from "../runner";
 import type { Row } from "../search";
 import { colors } from "../state";
 import { alpha } from "../theme";
@@ -31,6 +35,16 @@ export function Badge(props: { size: number; color: Pick<Tool, "color" | "catego
 export function RowIcon(props: { row: Row }) {
   const { id, kind, value } = props.row;
   if (kind === "answer") return <Badge size={28} color="indigo" />;
+  if (kind === "place") return <Badge size={28} color="blue" icon={files.url} />;
+  if (kind === "result") {
+    const { tool, color } = answers()[Number(id)] ?? { tool: "", color: null };
+    if (color) return <View style={{ width: 28, height: 28, borderRadius: 7, borderWidth: 1, borderColor: alpha(colors().text, 0.15), backgroundColor: color }} />;
+    return <Badge size={28} color={toolOf(tool) ?? "gray"} icon={toolOf(tool)?.commands[0]?.icon ?? command.url} />;
+  }
+  if (kind === "offer") {
+    const offer = offers().find((one) => one.id === id);
+    return <Badge size={28} color={offer ?? "indigo"} icon={toolOf(id)?.commands[0]?.icon ?? command.url} />;
+  }
   if (kind === "command" || kind === "tool") {
     const tool = kind === "tool" ? toolOf(id) : commands().get(id)?.tool;
     const icon = kind === "tool" ? tool?.commands[0]?.icon : commands().get(id)?.icon;

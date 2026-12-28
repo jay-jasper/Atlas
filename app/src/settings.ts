@@ -1,5 +1,5 @@
 // 用户的设置。快捷键的登记也在这里，设不上时记下来给设置窗口显示。
-import { locale, signal, Storage } from "nsh";
+import { locale, platform, signal, Storage } from "nsh";
 import { Application, GlobalShortcut } from "nsh/desktop";
 import { setLocale } from "nsh/i18n";
 
@@ -7,7 +7,8 @@ export type Language = "system" | "zh" | "en";
 
 const LANGUAGE_KEY = "language";
 const SHORTCUT_KEY = "shortcut";
-export const DEFAULT_SHORTCUT = "alt+space";
+// Windows 上 Alt+空格 是窗口菜单，Ctrl+空格 是切换输入法
+export const DEFAULT_SHORTCUT = platform.os === "windows" ? "ctrl+alt+space" : "alt+space";
 
 const ENGLISH_KEY = "englishKeyboard";
 const englishChoice = signal(false);

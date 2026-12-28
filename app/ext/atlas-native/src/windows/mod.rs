@@ -1,23 +1,24 @@
 //! 移动别的应用的窗口：`windows.*` 这几个函数。
 
+#[cfg_attr(windows, path = "../win/ax.rs")]
 pub mod ax;
 pub mod geometry;
 mod gesture;
 mod hold;
+#[cfg_attr(windows, path = "../win/mouse.rs")]
+mod mouse;
+#[cfg_attr(windows, path = "../win/overlay.rs")]
 mod overlay;
 pub mod snap;
 mod stash;
 
 use std::{
     collections::BTreeMap,
-    path::{Path, PathBuf},
+    path::Path,
     rc::Rc,
     sync::Mutex,
 };
 
-use dispatch2::DispatchQueue;
-use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace};
-use objc2_foundation::{NSString, NSURL};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -64,15 +65,11 @@ fn is_placed(id: u32, now: Rect) -> bool {
 
 /// 一个窗口给工具看的样子。`folder` 有的话带上图标。
 fn describe(w: &ax::Listed, screens: &[geometry::Screen], icons: Option<&Path>) -> Option<Value> {
-    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(w.pid)?;
-    if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
-        return None;
-    }
+    let app = ax::program(w.pid).filter(|_| ax::regular(w.pid))?;
     let window = ax::handle(w.id).ok()?;
-    let path = || app.bundleURL().and_then(|u| u.path()).map(|p| PathBuf::from(p.to_string()));
-    let icon = icons.and_then(|folder| crate::apps::icon(&path()?, folder)).map(|p| p.to_string_lossy().into_owned());
+    let icon = icons.and_then(|folder| crate::apps::icon(app.path.as_ref()?, folder)).map(|p| p.to_string_lossy().into_owned());
     Some(json!({
-        "id": w.id, "app": app.bundleIdentifier().map(|s| s.to_string()), "name": app.localizedName().map(|s| s.to_string()),
+        "id": w.id, "app": app.id, "name": app.name,
         "title": window.title(), "bounds": w.bounds, "screen": screen_of(screens, w.bounds), "icon": icon,
     }))
 }
@@ -118,6 +115,9 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
             Ok(ax::listed().iter().filter_map(|w| describe(w, &screens, None)).collect())
         }
         "windows.fullScreen" => ax::handle(id).map(|w| w.toggle_full_screen()).map(Value::from),
+        // 只有 Windows 有：别人的窗口浮在最上面
+        #[cfg(windows)]
+        "windows.onTop" => ax::on_top(id, data["on"].as_bool()).map(|on| json!({ "on": on })),
         "windows.minimize" => ax::handle(id).map(|w| w.minimize()).map(Value::from),
         "windows.stash" => {
             stash::recover(folder);
@@ -140,16 +140,10 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
             Ok(json!({ "allowed": ax::allowed().name(), "systemSnap": ax::system_snap() }))
         }
         "windows.openTiling" => {
-            open_settings("x-apple.systempreferences:com.apple.Desktop-Settings.extension");
+            ax::open_tiling();
             Ok(Value::Null)
         }
         _ => Err(format!("unknown:{name}")),
-    }
-}
-
-pub fn open_settings(url: &str) {
-    if let Some(url) = NSURL::URLWithString(&NSString::from_str(url)) {
-        NSWorkspace::sharedWorkspace().openURL(&url);
     }
 }
 
@@ -171,9 +165,9 @@ fn set_snap(tool: &str, rules: Option<snap::Rules>) {
     *SNAPPING.lock().unwrap_or_else(|e| e.into_inner()) = rules.is_some().then(|| tool.clone());
     let (keys, ignore) = rules.as_ref().map(|r| (r.drag.clone(), r.ignore.clone())).unwrap_or_default();
     hold::set(&keys, ignore);
-    DispatchQueue::main().exec_async(move || {
+    runner::on_main(move |main| {
         let Some(rules) = rules else {
-            snap::set(None);
+            snap::set(main, None);
             return gesture::set(None);
         };
         let dropped: snap::Dropped = Rc::new(move |id, target: Option<Rect>, by| {
@@ -198,7 +192,7 @@ fn set_snap(tool: &str, rules: Option<snap::Rules>) {
         let throw = if crate::apps::screen_reader() { BTreeMap::new() } else { rules.throw.clone() };
         let gestures = gesture::Rules { throw, swipe: rules.swipe, gap: rules.gap, margin: rules.margin, ignore: rules.ignore.clone() };
         gesture::set(Some((gestures, dropped.clone())));
-        snap::set((!rules.zones.is_empty() || rules.link).then_some((rules, dropped)));
+        snap::set(main, (!rules.zones.is_empty() || rules.link).then_some((rules, dropped)));
     });
 }
 

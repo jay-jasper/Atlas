@@ -1,9 +1,10 @@
 // 运行工具：发消息给它，收它发来的事，没回应就重启，闲久了就停。
 import { Tools } from "atlas-native";
-import { signal } from "nsh";
+import { computed, signal } from "nsh";
+import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice } from "./notices";
 import { recordUse } from "./search";
 import type { Bounds } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "./text";
 import { type Command, commands, type KnownCommand, refreshTools, toolOf, tools } from "./tools";
 
 /** 工具要 Atlas 画的部分。 */
@@ -22,6 +23,8 @@ export interface Chrome {
   inner?: boolean;
   /** 在自己的窗口里：旁边有没有预览，搜索框右边留多宽给工具。 */
   beside?: boolean;
+  /** 左右键也归工具，用来在格子里走。 */
+  across?: boolean;
   corner?: number;
 }
 
@@ -143,6 +146,8 @@ const welcome = (tool: string) => {
 };
 
 const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+/** 问了还没回答。 */
+export const unanswered = (tool: string) => waiting.has(tool);
 const lastUsed = new Map<string, number>();
 /** 连着坏了几次，上一次是什么时候。 */
 const restarts = new Map<string, { count: number; at: number }>();
@@ -159,7 +164,32 @@ export function stopTool(id: string): void {
   widgets.update((all) => without(all, id));
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
+  forgetNotices(id);
+  forgetActivities(id);
+  listeners.delete(id);
   Tools.stop(id);
+}
+
+/** 想知道别的工具做完没有的工具。只说成没成，不说是什么事。 */
+const listeners = new Set<string>();
+function ring(from: string, failed: boolean): void {
+  for (const id of listeners) if (id !== from) send(id, "outcome", { failed });
+}
+
+const leaving = new Map<string, () => void>();
+/** 停用、删除以前，等它把改过的系统设置还原。最多一分钟，坏了的不等。 */
+export function farewell(id: string): Promise<void> {
+  const tool = toolOf(id);
+  if (!tool?.leave || !tool.enabled || tool.problem || brokenReason(id)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => leaving.get(id)?.(), 60_000);
+    leaving.set(id, () => {
+      clearTimeout(timer);
+      leaving.delete(id);
+      resolve();
+    });
+    send(id, "leave", null);
+  });
 }
 
 /** 问它还在不在。到时间没回答，就当它坏了。 */
@@ -175,6 +205,14 @@ function fail(id: string, reason: string): void {
   // 好好运行过一阵的，从头数
   const count = last && Date.now() - last.at < STEADY_MS ? last.count + 1 : 1;
   restarts.set(id, { count, at: Date.now() });
+  // 更新以后连着两次起不来，退回上一版
+  if (count >= 2 && toolOf(id)?.trial && Tools.rollBack(id)) {
+    restarts.delete(id);
+    refreshTools();
+    screen.notify(t("market.rolledBack", { tool: toolOf(id)!.name }), true);
+    if (toolOf(id)?.background) start(id);
+    return;
+  }
   if (toolOf(id)?.background && screen.showing()?.startsWith(`${id}/`) !== true && count <= RESTARTS) return start(id);
   broken.update((all) => ({ ...all, [id]: reason }));
   // 后台的停了，用户自己看不出来
@@ -194,7 +232,7 @@ export function restart(id: string): void {
   start(id);
 }
 
-export function run(id: string, input: { text?: string } | null = null): void {
+export function run(id: string, input: { text?: string; files?: string[] } | null = null): void {
   const command = commands().get(id);
   if (!command) return;
   const { tool } = command;
@@ -240,6 +278,74 @@ export function pickRow(tool: string, row: string): void {
   expectAnswer(tool);
 }
 
+/** 选中的文字算出来的一条。 */
+export interface Answer {
+  tool: string;
+  index: number;
+  title: string;
+  note?: string | null;
+  color?: string | null;
+}
+const MOST_ANSWERS = 6;
+let round = 0;
+const answered = signal<Record<string, Answer[]>>({});
+/** 每个工具先各出一条，再出第二条，谁都不占满。 */
+export const answers = computed(() => {
+  const all = tools().flatMap((tool) => (answered()[tool.id] ? [answered()[tool.id]!] : []));
+  const longest = Math.max(0, ...all.map((rows) => rows.length));
+  return Array.from({ length: longest }, (_, i) => all.flatMap((rows) => rows[i] ?? [])).flat().slice(0, MOST_ANSWERS);
+});
+/** 拿选中的文字去问工具；`null` 是不问了。 */
+export function askAnswers(text: string | null): void {
+  round++;
+  answered.set({});
+  if (text === null) return;
+  for (const id of Tools.matching(text)) {
+    if (broken()[id] || paused().includes(id)) continue;
+    lastUsed.set(id, Date.now());
+    send(id, "result", { n: round, text });
+  }
+}
+export function pickAnswer({ tool, index }: Answer): void {
+  invite(tool, 1);
+  screen.close();
+  send(tool, "pick", { n: round, index });
+}
+
+/** 工具正在忙的一件事：计时、录制、传输、有谁在等用户。刘海岛这类工具拿去显示。 */
+export interface Activity {
+  id: string;
+  title: string;
+  note?: string;
+  /** 0 到 1。 */
+  progress?: number;
+  /** 到什么时候，毫秒。写了就倒着数。 */
+  until?: number;
+  /** 从什么时候开始，毫秒。写了就正着数。 */
+  since?: number;
+  /** 在等用户。 */
+  waiting?: boolean;
+  /** 点了打开哪条命令。 */
+  command?: string;
+  input?: { text?: string; id?: string };
+}
+let activities: (Activity & { tool: string; name: string })[] = [];
+const watchers = new Set<string>();
+const shareActivities = () => watchers.forEach((id) => send(id, "activities", activities));
+function setActivity(tool: string, next: Activity): void {
+  const rest = activities.filter((a) => a.tool !== tool || a.id !== next.id);
+  if (!next.title && rest.length === activities.length) return;
+  activities = next.title ? [...rest, { ...next, tool, name: toolOf(tool)?.name ?? tool }].slice(-20) : rest;
+  shareActivities();
+}
+function forgetActivities(tool: string): void {
+  watchers.delete(tool);
+  const rest = activities.filter((a) => a.tool !== tool);
+  if (rest.length === activities.length) return;
+  activities = rest;
+  shareActivities();
+}
+
 /** 工具自己说的、现在用不了的地方。 */
 const troubles = signal<Record<string, string>>({});
 export const troubleOf = (tool: string) => troubles()[tool];
@@ -251,6 +357,12 @@ export const pausedNames = () => quiet().map((id) => toolOf(id)?.name ?? id);
 /** 能接收这段文字的命令，不算它自己的。 */
 export const takers = (from: string) =>
   tools().filter((tool) => tool.enabled && tool.id !== from).flatMap((tool) => tool.commands.filter((c) => c.accepts?.includes("text")));
+
+/** 装着、开着、说了愿意接东西的命令，别的工具才能打开。 */
+const takes = (id: string) => {
+  const found = commands().get(id);
+  return Boolean(found?.accepts?.length && toolOf(id.split("/")[0]!)?.enabled);
+};
 
 /** 用户答应或拒绝了。 */
 export function decide(ask: Ask, allow: boolean): void {
@@ -267,10 +379,16 @@ export function decide(ask: Ask, allow: boolean): void {
 export function receive({ tool, name, data }: { tool: string; name: string; data: unknown }): void {
   const showing = screen.showing()?.startsWith(`${tool}/`) ?? false;
   switch (name) {
+    case "left":
+      return leaving.get(tool)?.();
     case "ready":
     case "alive":
       clearTimeout(waiting.get(tool));
       waiting.delete(tool);
+      if (toolOf(tool)?.trial) {
+        Tools.proven(tool);
+        refreshTools();
+      }
       return;
     case "set": {
       const { query, ...chrome } = data as Chrome & { query?: string };
@@ -281,9 +399,84 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
     case "widget":
       widgets.update((all) => ({ ...all, [tool]: data as WidgetContent }));
       return;
+    case "results": {
+      const { n, rows } = data as { n: number; rows: Omit<Answer, "tool" | "index">[] };
+      if (n === round) answered.update((all) => ({ ...all, [tool]: rows.map((row, index) => ({ ...row, tool, index })) }));
+      return;
+    }
+    case "address": {
+      const { request, url } = data as { request: number; url: string };
+      const host = Tools.hostOf(String(url));
+      const answer = (yes: boolean) => Tools.choose(tool, request, yes);
+      if (!host || !welcome(tool) || asked().some((q) => q.tool === tool)) return answer(false);
+      asked.update((all) => [...all, {
+        tool, id: request, text: t("ask.address", { tool: toolOf(tool)?.name ?? tool, host }), options: [t("ask.allow"), t("ask.deny")],
+        then(choice) {
+          if (choice === 0) Tools.addHost(tool, host);
+          answer(choice === 0);
+          // 能连哪些主机是启动时定的。先让工具收到回答，再重新启动
+          if (choice === 0) setTimeout(() => (toolOf(tool)?.background ? restart(tool) : stopTool(tool)), 300);
+        },
+      }]);
+      return screen.ask();
+    }
     case "close":
       if (showing) (data as { back?: boolean } | null)?.back ? screen.back() : screen.close();
       return;
+    case "notice": {
+      const { request, ...notice } = data as { request: number } & Notice;
+      const name = toolOf(tool)?.name ?? tool;
+      ring(tool, false);
+      void showNotice(tool, name, notice).then((shown) => {
+        // 系统不让发通知，至少在屏幕下方说一声
+        if (!shown) screen.notify(`${name}：${notice.title}${notice.body ? `，${notice.body}` : ""}`);
+        Tools.choose(tool, request, shown);
+      });
+      return;
+    }
+    case "can": {
+      const { request, commands: wanted } = data as { request: number; commands: string[] };
+      return Tools.choose(tool, request, (Array.isArray(wanted) ? wanted : []).filter((id) => takes(id)));
+    }
+    case "hand": {
+      const { request, command, input } = data as { request: number; command: string; input: { text?: string; files?: string[] } };
+      const yes = welcome(tool) && takes(command);
+      Tools.choose(tool, request, yes);
+      if (yes) run(command, { text: input?.text, files: input?.files });
+      return;
+    }
+    case "commandList": {
+      // 要打开界面的不算：自动运行时没有人在看
+      const all = tools().filter((one) => one.id !== tool && one.enabled && !one.problem);
+      return Tools.choose(tool, (data as { request: number }).request, all.flatMap((one) => one.commands.filter((c) => c.mode !== "view").map((c) => ({ id: `${one.id}/${c.id}`, title: c.title, tool: one.name }))));
+    }
+    case "commandRun": {
+      const { request, command } = data as { request: number; command: string };
+      const found = commands().get(command);
+      const yes = found !== undefined && found.mode !== "view" && found.tool.id !== tool && found.tool.enabled && !found.tool.problem && !brokenReason(found.tool.id);
+      Tools.choose(tool, request, yes);
+      if (!yes) return;
+      // 不收面板、不记成用户用过：是自动化在跑
+      invite(found.tool.id, 1);
+      lastUsed.set(found.tool.id, Date.now());
+      send(found.tool.id, "run", { command: command.slice(found.tool.id.length + 1), input: null });
+      return expectAnswer(found.tool.id);
+    }
+    case "activity":
+      return setActivity(tool, data as Activity);
+    case "outcomes":
+      return void listeners.add(tool);
+    case "activities":
+      watchers.add(tool);
+      return send(tool, "activities", activities);
+    case "activityPress": {
+      const { of, id } = data as { of: string; id: string };
+      const found = activities.find((a) => a.tool === of && a.id === id);
+      if (found?.command && commands().has(`${of}/${found.command}`)) run(`${of}/${found.command}`, found.input ?? {});
+      return;
+    }
+    case "unnotice":
+      return closeNotice(tool, (data as { id: string }).id);
     case "invited":
       return invite(tool, 1);
     case "open": {
@@ -304,6 +497,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return;
     case "toast": {
       const { text, failed } = data as { text: string; failed?: boolean };
+      ring(tool, Boolean(failed));
       return screen.notify(text, failed);
     }
     case "ask":
@@ -384,7 +578,7 @@ function check(): void {
     if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) expectAnswer(tool.id);
   }
   for (const [id, at] of lastUsed) {
-    const busy = toolOf(id)?.background || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved;
+    const busy = toolOf(id)?.background || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || Tools.hasProgram(id);
     if (!busy && Date.now() - at > IDLE_MS) stopTool(id);
   }
 }
@@ -396,6 +590,10 @@ export async function startAll(): Promise<void> {
   else background.forEach(start);
   setTimeout(() => Tools.settled(), 10_000);
   setInterval(check, CHECK_MS);
+  onNoticePress((tool, { command, input }) => {
+    invite(tool, 1);
+    if (command) run(`${tool}/${command}`, input ?? {});
+  });
   for (;;) {
     const event = await Tools.next();
     try {

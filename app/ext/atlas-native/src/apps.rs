@@ -10,7 +10,7 @@ use std::{
 
 use objc2::{rc::autoreleasepool, runtime::{AnyObject, ProtocolObject}};
 use objc2_app_kit::{
-    NSPasteboard, NSWorkspace,
+    NSApplicationActivationPolicy, NSPasteboard, NSRunningApplication, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
 
@@ -164,6 +164,46 @@ fn file_url(path: &Path) -> Option<objc2::rc::Retained<NSURL>> {
 /// 打开应用或文件。文件已经不在时返回 `false`。
 pub fn open(path: &Path) -> bool {
     path.exists() && file_url(path).is_some_and(|u| NSWorkspace::sharedWorkspace().openURL(&u))
+}
+
+/// 正在运行、有界面的应用。
+fn running_apps() -> Vec<(PathBuf, objc2::rc::Retained<NSRunningApplication>)> {
+    let all = NSWorkspace::sharedWorkspace().runningApplications();
+    all.iter()
+        .filter(|app| app.activationPolicy() != NSApplicationActivationPolicy::Prohibited)
+        .filter_map(|app| Some((PathBuf::from(app.bundleURL()?.path()?.to_string()), app)))
+        .collect()
+}
+pub fn running() -> Vec<String> {
+    running_apps().into_iter().map(|(path, _)| path.to_string_lossy().into_owned()).collect()
+}
+/// `quit`、`kill`、`hide`、`restart`。没在运行、不肯退出就返回 `false`。
+pub fn control(path: &Path, what: &str) -> bool {
+    let same = |a: &Path| a == path || a.canonicalize().ok().zip(path.canonicalize().ok()).is_some_and(|(a, b)| a == b);
+    let find = || running_apps().into_iter().filter(|(p, _)| same(p)).map(|(_, app)| app).collect::<Vec<_>>();
+    let apps = find();
+    if apps.is_empty() || !apps.iter().fold(true, |ok, app| {
+        let done = match what {
+            "quit" | "restart" => app.terminate(),
+            "kill" => app.forceTerminate(),
+            "hide" => app.hide(),
+            _ => false,
+        };
+        ok && done
+    }) {
+        return false;
+    }
+    if what == "hide" {
+        return true;
+    }
+    // 有没存的内容时，应用会停下来问用户，所以等久一点
+    for _ in 0..if what == "restart" { 300 } else { 50 } {
+        if find().is_empty() {
+            return what != "restart" || open(path);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    false
 }
 
 /// 在访达中选中它。

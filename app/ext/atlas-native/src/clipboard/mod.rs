@@ -1,18 +1,17 @@
 //! 剪贴板：`clipboard.*` 和 `text.insert`。
 
 pub mod board;
+#[cfg_attr(windows, path = "../win/see.rs")]
 mod see;
 
 use std::{
     path::Path,
-    sync::{Mutex, Once},
+    sync::{Mutex, Once, atomic::{AtomicBool, Ordering}},
     thread::sleep,
     time::Duration,
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use objc2::{msg_send, sel, runtime::NSObjectProtocol};
-use objc2_app_kit::{NSPasteboard, NSWorkspace};
 use rusqlite::OptionalExtension;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -45,6 +44,9 @@ struct Watch {
     skip: bool,
 }
 
+/// Atlas 正借用剪贴板读选中的内容，这时变的不记。
+pub static BORROWING: AtomicBool = AtomicBool::new(false);
+
 /// 在记录剪贴板的工具，可以不止一个。
 static WATCHING: Mutex<Vec<Watch>> = Mutex::new(Vec::new());
 
@@ -68,6 +70,8 @@ struct Content {
     plain_in: Vec<String>,
     /// 图片换成 PNG。
     png: bool,
+    /// 标成敏感内容，剪贴板软件都不记。
+    secret: bool,
     /// 用完还原剪贴板。
     restore: bool,
 }
@@ -88,13 +92,13 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
             all.push(Watch { tool: tool.into(), folder: folder.into(), rules, skip: false });
             static STARTED: Once = Once::new();
             STARTED.call_once(|| _ = std::thread::Builder::new().name("clipboard".into()).spawn(watch));
-            Ok(json!({ "access": access() }))
+            Ok(json!({ "access": board::access() }))
         }
         "clipboard.skipNext" => {
             watching().iter_mut().filter(|w| w.tool == tool).for_each(|w| w.skip = true);
             Ok(Value::Null)
         }
-        "clipboard.status" => Ok(json!({ "access": access() })),
+        "clipboard.status" => Ok(json!({ "access": board::access() })),
         "clipboard.forget" => {
             let ids = ids("ids");
             db(&|db| {
@@ -145,7 +149,7 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         "text.insert" => {
             let cursor = data["cursor"].as_u64().map(|n| n as usize);
             let (content, restore) = content(tool, folder, data)?;
-            let back = typing::after_cursor(&content.plain().unwrap_or_default(), cursor);
+            let back = crate::expand::after_cursor(&content.plain().unwrap_or_default(), cursor);
             emit(tool, "close", Value::Null);
             if ax::allowed() == ax::Allowed::None {
                 board::write(&content, false);
@@ -176,9 +180,8 @@ pub fn content(tool: &str, folder: &Path, data: Value) -> Result<(Snapshot, bool
         }
         (None, None) => return Err("text or id".into()),
     };
-    let front = || NSWorkspace::sharedWorkspace().frontmostApplication()?.bundleIdentifier();
     // 图片和文件没有纯文字可用，按规则变纯文字时不动它们
-    let by_rule = !wanted.plain_in.is_empty() && content.kind() == Some("text") && front().is_some_and(|id| wanted.plain_in.contains(&id.to_string()));
+    let by_rule = !wanted.plain_in.is_empty() && content.kind() == Some("text") && ax::front().is_some_and(|app| wanted.plain_in.contains(&app.id));
     if wanted.png {
         let png = content.image().and_then(board::png).ok_or("clipboard:noImage")?;
         content = Snapshot(vec![vec![("public.png".into(), png)]]);
@@ -187,22 +190,10 @@ pub fn content(tool: &str, folder: &Path, data: Value) -> Result<(Snapshot, bool
     } else if let (Some(html), Some(first)) = (wanted.html, content.0.first_mut()) {
         first.push(("public.html".into(), html.into_bytes()));
     }
+    if let Some(first) = content.0.first_mut().filter(|_| wanted.secret) {
+        first.push((board::CONCEALED.into(), vec![]));
+    }
     Ok((content, wanted.restore))
-}
-
-/// 系统让不让读：`ok`、`ask` 每次都问、`blocked` 不让。
-fn access() -> &'static str {
-    let board = NSPasteboard::generalPasteboard();
-    // macOS 15.4 才有
-    if !board.respondsToSelector(sel!(accessBehavior)) {
-        return "ok";
-    }
-    let behavior: isize = unsafe { msg_send![&board, accessBehavior] };
-    match behavior {
-        1 => "ask",
-        3 => "blocked",
-        _ => "ok",
-    }
 }
 
 /// 一直在后台看剪贴板变没变。
@@ -228,13 +219,14 @@ fn watch() {
 
 /// 剪贴板变了。读到空的返回 `false`。
 fn changed(count: isize, last_try: bool) -> bool {
+    if BORROWING.load(Ordering::SeqCst) {
+        return true;
+    }
     let marks = board::marks();
     if marks.ours || marks.private {
         return true;
     }
-    let app = NSWorkspace::sharedWorkspace().frontmostApplication();
-    let source = app.as_ref().and_then(|a| a.bundleIdentifier()).map(|s| s.to_string()).unwrap_or_default();
-    let name = app.as_ref().and_then(|a| a.localizedName()).map(|s| s.to_string()).unwrap_or_default();
+    let ax::Program { id: source, name, .. } = ax::front().unwrap_or_default();
     // 先定下给谁，都不要就不读
     let wanted: Vec<(String, std::path::PathBuf)> = watching()
         .iter_mut()

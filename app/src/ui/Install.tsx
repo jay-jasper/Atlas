@@ -2,11 +2,12 @@
 import { Tools } from "atlas-native";
 import { Scroll, signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { invite, start } from "../runner";
 import { chinese } from "../settings";
 import { windowColors } from "../state";
 import { alpha } from "../theme";
+import { reasonOf, refreshMarket } from "../market";
 import { fromNative, refreshTools, type Tool, toolOf } from "../tools";
 import { Button, Dark, Group, Line, systemDark } from "./parts";
 import { AskCard, permissionName } from "./Permissions";
@@ -46,10 +47,11 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
         invite(id, 10);
         start(id);
       }
+      refreshMarket();
       installed.set(ids);
       if (!questions().length) props.done();
     } catch (error) {
-      failed.set((error as Error).message);
+      failed.set(reasonOf(error));
     }
   };
   return (
@@ -92,10 +94,21 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
   );
 }
 
+/** 谁做的，从哪来的。 */
+export function sourceName(tool: Tool): string {
+  if (tool.source === "official") return t("card.official");
+  if (tool.source === "listed") return t("card.listed", { author: tool.repo ?? "" });
+  if (tool.source === "github") return t("card.github", { author: tool.repo ?? "" });
+  return t(tool.source === "file" ? "card.file" : "card.unlisted");
+}
+
+export const sizeText = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
 function About(props: { tool: Tool }) {
   const facts = () => [
-    t(props.tool.source === "official" ? "card.official" : "card.unlisted"),
+    sourceName(props.tool),
     t("card.version", { version: props.tool.version ?? "" }),
+    t("install.size", { size: sizeText(props.tool.size ?? 0) }),
     t("install.category", { name: t(`category.${props.tool.category}`) }),
   ];
   return (

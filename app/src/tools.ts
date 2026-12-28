@@ -5,6 +5,8 @@ import command from "../assets/command.svg";
 import type { CategoryId, PaletteColor } from "./categories";
 import * as layout from "./home";
 import { EMPTY, type Home, layoutOf, type Style } from "./home";
+import { t } from "./text";
+import { FILES_PAGE } from "./search";
 import { chinese } from "./settings";
 
 export interface Command {
@@ -17,6 +19,8 @@ export interface Command {
   keywords: string[];
   /** `view` 在面板里显示界面，`action` 只执行。 */
   mode?: "view" | "action";
+  /** 只由工具自己打开，不给用户列出来。 */
+  hidden?: boolean;
   hotkey?: string | null;
   /** 界面要不要搜索框，没写就是要。 */
   search?: boolean;
@@ -48,7 +52,7 @@ export interface Permission {
 }
 
 /** 和 Rust 那边 `Problem::key` 对应。 */
-export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "version" | "newer" | "api" | "category" | "platform" | "command" | "path" | "home" | "widget" | "window" | "color" | "setting" | "permission" | "why" | "reserved"}`;
+export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "version" | "newer" | "api" | "category" | "platform" | "command" | "path" | "home" | "widget" | "window" | "color" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
 
 export interface Tool {
   id: string;
@@ -64,11 +68,21 @@ export interface Tool {
   color?: PaletteColor | null;
   summary?: string;
   version?: string;
-  source?: "official" | "folder";
+  source?: "official" | "listed" | "github" | "file" | "folder";
+  /** 从哪个 GitHub 仓库来的。 */
+  repo?: string | null;
+  /** 装好以后占多大，字节。 */
+  size?: number;
+  /** 刚更新过，起不来要退回上一版。 */
+  trial?: boolean;
   folder?: string;
   background?: boolean;
+  /** 停用、删除以前要先让它还原改过的系统设置。 */
+  leave?: boolean;
   /** 能同步的才有：开没开，同步哪些内容。 */
   sync?: { on: boolean; what: string } | null;
+  /** 选中的文字能给出答案。 */
+  results?: boolean;
   settings?: Setting[];
   permissions?: Permission[];
   /** 清单为什么读不了。`key` 是界面文字的名字。 */
@@ -84,6 +98,8 @@ const placed = signal<Home>(EMPTY);
 let loaded = false;
 
 export const tools = () => installed();
+/** 给用户看的命令。 */
+export const seen = (tool: Tool) => tool.commands.filter((c) => !c.hidden);
 
 /** 按编号找命令。 */
 export const commands = computed(
@@ -128,11 +144,12 @@ export async function loadHome(): Promise<void> {
 /** 换掉全部工具。没摆过的工具放上首页，摆过的不动。 */
 export function setTools(list: Tool[]): void {
   installed.set(list);
-  Search.setCommands(
-    list.filter((tool) => tool.enabled).flatMap((tool) =>
-      tool.commands.map((c) => ({ id: c.id, title: c.title, keywords: [...c.keywords, tool.name] })),
+  Search.setCommands([
+    { id: FILES_PAGE, title: t("files.title"), keywords: ["最近的文件", "Recent files", "Files", "文件"] },
+    ...list.filter((tool) => tool.enabled).flatMap((tool) =>
+      seen(tool).map((c) => ({ id: c.id, title: c.title, keywords: [...c.keywords, tool.name] })),
     ),
-  );
+  ]);
   const home = settled(placed());
   if (home === placed()) return;
   if (loaded) save(home);

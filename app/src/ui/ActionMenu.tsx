@@ -1,7 +1,7 @@
 // `⌘K`：选中的这一项还能做什么。打开时没有选中项，能打字筛选。
 import { computed, type InputRef, keymap, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { colors } from "../state";
 import { alpha } from "../theme";
 import { accent } from "./parts";

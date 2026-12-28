@@ -1,6 +1,6 @@
 // 面板里放工具界面的地方。
 import { effect, nativeComponent, type NativeComponentRef, Text, View, type ViewStyle } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { asks, brokenReason, restart } from "../runner";
 import { colors } from "../state";
 import { toolOf } from "../tools";

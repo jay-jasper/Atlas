@@ -1,7 +1,7 @@
-// 列表右边的预览。只有两种：窗口会落在哪，图片长什么样。
+// 列表右边的预览：窗口会落在哪，文件长什么样。
 import { Shell } from "atlas-native";
-import { computed, Image, View } from "nsh";
-import { t } from "nsh/i18n";
+import { computed, Image, resource, View } from "nsh";
+import { t } from "../text";
 import type { Row } from "../search";
 import { colors } from "../state";
 import { alpha } from "../theme";
@@ -13,7 +13,7 @@ const PICTURES = /\.(png|jpe?g|gif|webp|heic|bmp|tiff?|svg)$/i;
 
 /** 这一条有没有预览。 */
 export const hasPreview = (row: Row | undefined) =>
-  !!row && ((row.kind === "file" && PICTURES.test(row.value)) || (row.kind === "command" && !!commands().get(row.id)?.preview));
+  !!row && (row.kind === "file" || (row.kind === "command" && !!commands().get(row.id)?.preview));
 
 export function Preview(props: { row: Row }) {
   const frame = () => (props.row.kind === "command" ? commands().get(props.row.id)?.preview?.frame : undefined);
@@ -21,9 +21,14 @@ export function Preview(props: { row: Row }) {
   const screen = computed(() => Shell.screens()[0] ?? [0, 0, 16, 10]);
   const width = PREVIEW_WIDTH - 40;
   const height = () => Math.min(200, (width * screen()[3]!) / screen()[2]!);
+  // 图片直接显示，别的让系统画第一页，画不出来就显示图标
+  const picture = resource(() => (props.row.kind === "file" ? props.row.value : null), async (path) => {
+    if (!path || PICTURES.test(path)) return path;
+    return (await Shell.thumbnail(path)) ?? (await Shell.icon(path));
+  });
   return (
     <View accessibilityLabel={t("preview.label")} style={{ width: PREVIEW_WIDTH, padding: 20, alignItems: "center", justifyContent: "center" }}>
-      <If when={frame()} else={<Image src={props.row.value} style={{ width, height: 260, objectFit: "contain", borderRadius: 8 }} />}>
+      <If when={frame()} else={<If when={picture()}>{(src) => <Image src={src()} style={{ width, height: 260, objectFit: "contain", borderRadius: 8 }} />}</If>}>
         {(place) => <Landing frame={place()} width={width} height={height()} radius={10} inset={4} />}
       </If>
     </View>

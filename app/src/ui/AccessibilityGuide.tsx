@@ -2,7 +2,7 @@
 import { Shell } from "atlas-native";
 import { cleanup, signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { windowColors } from "../state";
 import { tools } from "../tools";
 import { Button, Buttons, Dark, systemDark } from "./parts";

@@ -1,7 +1,7 @@
 // 盖在屏幕上的两种选择：拖出一块格子放窗口，和选一个窗口补上另一半。
 import { effect, Image, keymap, type Point, Scroll, signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { type AssistRequest, type Box, type GridRequest, toBounds } from "../runner";
 import { colors } from "../state";
 

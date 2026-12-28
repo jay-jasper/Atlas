@@ -7,26 +7,29 @@ publish = false
 [workspace]
 
 [dependencies]
+base64 = "0.22"
+unicode-segmentation = "1"
 nsh-core = "0.11.0"
 getrandom = "0.4"
 nucleo-matcher = "0.3"
+regex = "1"
+rust_decimal = { version = "1", default-features = false, features = ["maths", "std"] }
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher", "functions", "hooks", "limits"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 pinyin = { version = "0.10", default-features = false, features = ["plain"] }
 argon2 = "0.6.0"
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 chacha20poly1305 = "0.11.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-base64 = "0.22"
 block2 = "0.6"
 dispatch2 = "0.3"
 nsh-platform-macos = { version = "0.11.0", default-features = false, features = ["js"] }
 objc2 = "0.6"
 # 正式版才用，见 `secrets.rs`
 security-framework = "3"
-sha2 = "0.11"
-unicode-segmentation = "1"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = { version = "0.3", default-features = false, features = [
   "std", "libc", "objc2", "CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation", "CGSession", "CGWindow",
@@ -36,4 +39,16 @@ objc2-vision = { version = "0.3", default-features = false, features = ["std", "
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std", "block2", "libc", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityProtocols", "NSAppearance", "NSBitmapImageRep", "NSBox", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageCell", "NSImageRep", "NSImageView", "NSMenu", "NSMenuItem", "NSPopUpButton", "NSSwitch",
   "NSPanel", "NSOpenPanel", "NSSavePanel", "NSApplication", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSScreen", "NSView", "NSWindow", "NSWorkspace",
+] }
+
+[target.'cfg(windows)'.dependencies]
+nsh-platform-windows = { version = "0.11.0", default-features = false, features = ["js"] }
+# 系统没有现成的加密库，一起编译进来
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
+windows = { version = "0.62", features = [
+  "Globalization", "Graphics_Imaging", "Foundation", "Foundation_Collections", "Media_Ocr", "Storage_Streams",
+  "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Security_Cryptography", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory",
+  "Win32_System_Ole", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_ColorSystem", "Win32_UI_HiDpi", "Win32_UI_Input_Ime",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging",
 ] }

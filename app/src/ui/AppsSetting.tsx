@@ -2,7 +2,7 @@
 import { Search, Shell } from "atlas-native";
 import { computed, Image, resource, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { colors } from "../state";
 import { fieldStyle } from "./parts";
 

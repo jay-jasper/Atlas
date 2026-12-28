@@ -97,6 +97,8 @@ export interface Box {
 }
 export const SIZE = { width: 772, gap: 12, head: 32, row: 38, rows: 5, thumb: 88, foot: 8 };
 
+/** 一张卡片多高：列表固定几行，命令按个数排。 */
+export const cardHeight = (list: boolean, items: number, across: number) => SIZE.head + (list ? SIZE.rows * SIZE.row : Math.ceil(items / across) * SIZE.thumb) + SIZE.foot;
 /** 卡片放在哪。半行的两张拼一排；旁边没有的，自己占满。 */
 export function arrange(cards: CardShape[]): { boxes: Box[]; height: number } {
   const boxes: Box[] = [];
@@ -106,8 +108,7 @@ export function arrange(cards: CardShape[]): { boxes: Box[]; height: number } {
     const line = cards.slice(i, i + (pair ? 2 : 1));
     const width = pair ? (SIZE.width - SIZE.gap) / 2 : SIZE.width;
     const across = pair ? 4 : 8;
-    const inner = line.map((card) => (card.list ? SIZE.rows * SIZE.row : Math.ceil(card.items.length / across) * SIZE.thumb));
-    const height = SIZE.head + Math.max(...inner) + SIZE.foot;
+    const height = Math.max(...line.map((card) => cardHeight(card.list, card.items.length, across)));
     line.forEach((card, at) => boxes.push({ tool: card.tool, x: at * (width + SIZE.gap), y, width, height, across }));
     y += height + SIZE.gap;
     i += line.length;

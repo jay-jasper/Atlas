@@ -1,8 +1,10 @@
 import { Shell, Tools } from "atlas-native";
-import { appInfo, colorScheme, keymap, resource, screenReaderEnabled, Scroll, signal, Text, View } from "nsh";
+import { Input } from "nsh/base";
+import { openUrl, appInfo, colorScheme, keymap, resource, screenReaderEnabled, Scroll, signal, Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { FileDialog, Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
+import { folders, setFolders } from "../search";
 import {
   changeShortcut, chinese, chooseLanguage, englishKeyboard, type Language, language, loadLoginItem, openAtLogin, opensAtLogin, shortcut, shortcutTaken,
   useEnglishKeyboard,
@@ -12,11 +14,13 @@ import { hotkeyProblem } from "../hotkeys";
 import { developer, reload, setDeveloper } from "../developer";
 import { chooseTheme, currentTheme, windowColors } from "../state";
 import { alpha, colorsOf, contrast, type Scheme, THEME_IDS, type ThemeId } from "../theme";
-import { chooseStyle, fromNative, homeStyle, tools } from "../tools";
+import { chooseStyle, fromNative, homeStyle, seen, tools } from "../tools";
 import { NEEDS } from "./AccessibilityGuide";
 import { HotkeyLine } from "./HotkeyLine";
+import { autoUpdate, fetchFromGithub, reasonOf, repoOf, setAutoUpdate } from "../market";
+import { lookForUpdate, newVersion, restartToUpdate, type UpdateState, updateState, updateUrl } from "../update";
 import { openInstall } from "./Install";
-import { accent, Button, Choice, Dark, Group, Heading, KeyField, Line, Symbol, Toggle, systemDark } from "./parts";
+import { fieldStyle, accent, Button, Choice, Dark, Group, Heading, KeyField, Line, Symbol, Toggle, systemDark } from "./parts";
 import { PermissionLine, permissionName } from "./Permissions";
 import { SyncLine } from "./SyncLine";
 
@@ -98,6 +102,23 @@ export function Settings() {
   );
 }
 
+const UPDATE_BUTTON: Partial<Record<UpdateState, "update.restart" | "update.page">> = { ready: "update.restart", manual: "update.page" };
+const updateNow = () => {
+  if (updateState() === "ready") void restartToUpdate();
+  else if (updateState() === "manual") void openUrl(updateUrl());
+  else void lookForUpdate();
+};
+/** 还没查过就不写。 */
+const updateNote = () => {
+  const state = updateState();
+  return state === "idle" ? undefined : t(`update.${state}`, { version: newVersion() });
+};
+
+async function addFolder(): Promise<void> {
+  const folder = await FileDialog.openFolder({ title: t("files.add") });
+  if (folder && !folders().includes(folder)) setFolders([...folders(), folder]);
+}
+
 function General() {
   const refused = signal(false);
   const languages = () => (["system", "zh", "en"] as Language[]).map((value) => ({ value, title: t(`language.${value}`) }));
@@ -114,11 +135,29 @@ function General() {
           <Toggle label={t("settings.english")} on={englishKeyboard()} onChange={useEnglishKeyboard} />
         </Line>
       </Group>
+      <Group colors={windowColors()}>
+        <Line colors={windowColors()} title={t("files.folders")} note={t("files.foldersNote")}>
+          <Button colors={windowColors()} title={t("files.add")} onPress={() => void addFolder()} />
+        </Line>
+        <Each of={folders()} key={(path) => path}>
+          {(path) => (
+            <Line colors={windowColors()} title={path().split("/").at(-1) ?? path()} note={path()}>
+              <Button colors={windowColors()} title={t("files.remove")} label={`${t("files.remove")}，${path()}`} onPress={() => setFolders(folders().filter((one) => one !== path()))} />
+            </Line>
+          )}
+        </Each>
+      </Group>
       <Group colors={windowColors()}><SyncLine /></Group>
       <Group colors={windowColors()}>
+        <Line colors={windowColors()} title={t("market.auto")} note={t("market.autoNote")}>
+          <Toggle label={t("market.auto")} on={autoUpdate()} onChange={setAutoUpdate} />
+        </Line>
+      </Group>
+      <Group colors={windowColors()}>
         <Missing />
-        <Line colors={windowColors()} title={t("settings.version")}>
+        <Line colors={windowColors()} title={t("settings.version")} note={updateNote()}>
           <Text style={{ fontSize: 13, color: windowColors().sub }}>{appInfo().version ?? ""}</Text>
+          <Button colors={windowColors()} title={t(UPDATE_BUTTON[updateState()] ?? "update.check")} onPress={updateNow} />
         </Line>
       </Group>
     </>
@@ -150,7 +189,7 @@ function Shortcuts() {
   const lines = () =>
     tools()
       .filter((tool) => tool.enabled && !tool.problem)
-      .flatMap((tool) => tool.commands.map((command) => ({ tool: tool.id, command })))
+      .flatMap((tool) => seen(tool).map((command) => ({ tool: tool.id, command })))
       .sort((a, b) => Number(!hotkeyProblem(a.command.id)) - Number(!hotkeyProblem(b.command.id)));
   return (
     <>
@@ -313,6 +352,30 @@ function Developer() {
     const folder = await FileDialog.openFolder({ title: t("developer.choose") });
     if (folder) await openInstall([folder]);
   };
+  const link = signal("");
+  const failed = signal("");
+  const loading = signal(false);
+  const attempt = async (work: () => Promise<string>) => {
+    failed.set("");
+    loading.set(true);
+    try {
+      await openInstall([await work()]);
+    } catch (error) {
+      failed.set(reasonOf(error));
+    } finally {
+      loading.set(false);
+    }
+  };
+  const chooseFile = async () => {
+    const [file] = (await FileDialog.openFile({ title: t("developer.chooseFile"), filters: [{ name: "Atlas", extensions: ["atlasplugin"] }] })) ?? [];
+    if (file) await attempt(() => Tools.readPackage(file));
+  };
+  const fetchLink = async () => {
+    if (loading()) return;
+    const repo = repoOf(link());
+    if (!repo) return failed.set(t("github.link"));
+    await attempt(() => fetchFromGithub(repo));
+  };
   return (
     <Group colors={windowColors()}>
       <Line colors={windowColors()} title={t("developer.mode")} note={t("developer.risk")}>
@@ -321,6 +384,21 @@ function Developer() {
       <If when={developer()}>
         <Line colors={windowColors()} title={t("developer.folder")} note={t("developer.folderNote")}>
           <Button colors={windowColors()} title={t("developer.choose")} onPress={() => void choose()} />
+        </Line>
+        <Line colors={windowColors()} title={t("developer.file")} note={t("developer.fileNote")}>
+          <Button colors={windowColors()} title={t("developer.chooseFile")} onPress={() => void chooseFile()} />
+        </Line>
+        <Line colors={windowColors()} title={t("developer.github")} note={failed() || t("developer.githubNote")}>
+          <Input
+            autoCorrect={false}
+            accessibilityLabel={t("developer.github")}
+            placeholder="github.com/…/…"
+            value={link()}
+            onChange={({ value }) => link.set(value)}
+            onSubmit={() => void fetchLink()}
+            style={{ ...fieldStyle(windowColors()), width: 200, placeholderColor: windowColors().sub }}
+          />
+          <Button colors={windowColors()} title={t(loading() ? "market.loading" : "developer.fetch")} onPress={() => void fetchLink()} />
         </Line>
         <Each of={tools().filter((tool) => tool.source === "folder")} key={(tool) => tool.id}>
           {(tool) => (

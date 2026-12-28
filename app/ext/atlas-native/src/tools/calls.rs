@@ -8,8 +8,6 @@ use std::{
     },
 };
 
-use dispatch2::{DispatchQueue, DispatchRetained};
-
 use serde_json::{Value, json};
 
 use super::{
@@ -81,14 +79,32 @@ pub fn decided(tool: &str, permission: Option<&str>) {
 
 /// 在工作线程上做。每个工具一条线，自己的几件事按顺序做，不耽误别的工具。
 pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
-    static LINES: LazyLock<Mutex<HashMap<String, DispatchRetained<DispatchQueue>>>> = LazyLock::new(Mutex::default);
-    let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
-    lines.entry(tool.to_owned()).or_insert_with(|| DispatchQueue::new("dev.atlas.tool", None)).exec_async(f);
+    #[cfg(target_os = "macos")]
+    {
+        use dispatch2::{DispatchQueue, DispatchRetained};
+        static LINES: LazyLock<Mutex<HashMap<String, DispatchRetained<DispatchQueue>>>> = LazyLock::new(Mutex::default);
+        let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
+        lines.entry(tool.to_owned()).or_insert_with(|| DispatchQueue::new("dev.atlas.tool", None)).exec_async(f);
+    }
+    #[cfg(windows)]
+    {
+        use std::sync::mpsc::{Sender, channel};
+        type Job = Box<dyn FnOnce() + Send>;
+        static LINES: LazyLock<Mutex<HashMap<String, Sender<Job>>>> = LazyLock::new(Mutex::default);
+        let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
+        let line = lines.entry(tool.to_owned()).or_insert_with(|| {
+            let (line, jobs) = channel::<Job>();
+            std::thread::spawn(move || jobs.into_iter().for_each(|job| _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))));
+            line
+        });
+        _ = line.send(Box::new(f));
+    }
 }
 
 /// 要界面做的事：叫什么，界面收到的事件是什么。界面用 `Tools.choose` 回答。
 const ON_SCREEN: &[(&str, &'static str)] = &[
-    ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("windows.grid", "grid"),
+    ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("windows.grid", "grid"), ("network.add", "address"), ("notify.show", "notice"), ("tools.can", "can"), ("tools.open", "hand"),
+    ("tools.list", "commandList"), ("tools.run", "commandRun"),
 ];
 
 fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
@@ -101,7 +117,6 @@ fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
 }
 
 /// 会弹到用户面前的事：只有用户刚用过这个工具才做，由界面判断。
-#[cfg(target_os = "macos")]
 fn if_welcome(tool: &str, reply: Reply, f: impl FnOnce(Reply) + Send + 'static) {
     let go = move |welcome| if welcome == Ok(json!(true)) { f(reply) } else { reply(Err("denied:files".into())) };
     on_screen(tool, "welcome", json!({}), Box::new(go));
@@ -126,13 +141,16 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
     if let Some((_, event)) = ON_SCREEN.iter().find(|(name, _)| *name == call) {
         return on_screen(tool, event, data, reply);
     }
-    #[cfg(target_os = "macos")]
     if call.starts_with("files.") {
         let (tool, call) = (tool.to_owned(), call.to_owned());
         return if_welcome(&tool, reply, move |reply| crate::dialogs::call(&call, data, reply));
     }
-    #[cfg(target_os = "macos")]
-    if let Some(area @ ("windows" | "clipboard" | "text" | "queue" | "sync" | "db")) = call.split('.').next() {
+    if call.starts_with("program.") {
+        let found = with_store(|store| Some((store.get(tool)?.folder.clone(), store.data_dir(tool))));
+        let Ok(Some((folder, home))) = found else { return reply(Err("off".into())) };
+        return crate::program::call(tool, &folder, &home, call, data, reply);
+    }
+    if let Some(area @ ("windows" | "clipboard" | "text" | "queue" | "sync" | "db" | "selection")) = call.split('.').next() {
         let (tool, call, area) = (tool.to_owned(), call.to_owned(), area.to_owned());
         // 认字和读同步文件夹都可能很慢，另走一条线
         let line = if call == "clipboard.recognize" { format!("{tool} see") } else if call.starts_with("sync.") { format!("{tool} sync") } else { tool.clone() };
@@ -157,6 +175,7 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
                 };
             }
             let result = folder.and_then(|folder| match area.as_str() {
+                "selection" => crate::selection::read(),
                 "windows" => crate::windows::call(&tool, &folder, &call, data),
                 "text" if call != "text.insert" => crate::expand::call(&tool, &call, data),
                 "sync" => crate::syncing::call(&tool, &folder, &call, data),
@@ -185,6 +204,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             let content = with_store(|store| store.get(tool).map(|t| super::widget(t, &data)))?.ok_or("off")??;
             Ok(emit(tool, "widget", content).into())
         }
+        "results.set" => Ok(emit(tool, "results", super::results(&data)?).into()),
         "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),
         "tool.problem" => {
             if let Some(text) = data["text"].as_str() {
@@ -193,12 +213,19 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             Ok(emit(tool, "problem", data).into())
         }
         "tool.alive" => Ok(emit(tool, "alive", Value::Null).into()),
+        "tool.left" => Ok(emit(tool, "left", Value::Null).into()),
         // 面板里的事由界面处理
         "ui.set" => Ok(emit(tool, "set", data).into()),
         "ui.key" => Ok(emit(tool, "key", data).into()),
         "ui.close" => Ok(emit(tool, "close", data).into()),
         "ui.open" => Ok(emit(tool, "open", data).into()),
         "ui.progress" => Ok(emit(tool, "progress", data).into()),
+        "activity.set" => Ok(emit(tool, "activity", data).into()),
+        "activity.outcomes" => Ok(emit(tool, "outcomes", Value::Null).into()),
+        "activity.watch" => Ok(emit(tool, "activities", Value::Null).into()),
+        "activity.press" => Ok(emit(tool, "activityPress", data).into()),
+        "ui.guide" => Ok(emit(tool, "system", Value::Null).into()),
+        "notify.close" => Ok(emit(tool, "unnotice", data).into()),
         "ui.toast" => Ok(emit(tool, "toast", data).into()),
         _ => Err(format!("unknown:{call}")),
     }

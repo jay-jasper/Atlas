@@ -2,9 +2,7 @@
 
 use std::{
     collections::VecDeque,
-    ffi::c_void,
     path::PathBuf,
-    ptr::{NonNull, null_mut},
     sync::{
         Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -14,10 +12,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopDefaultMode};
-use objc2_core_graphics::{
-    CGEvent, CGEventField, CGEventFlags, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType,
-};
 use serde_json::{Value, json};
 
 use crate::{
@@ -27,12 +21,13 @@ use crate::{
     windows::ax,
 };
 
+#[cfg_attr(windows, path = "win/paste.rs")]
+#[cfg_attr(target_os = "macos", path = "paste_mac.rs")]
+mod paste_key;
+
 /// 这么久没动静就停。
 const QUIET: Duration = Duration::from_secs(5 * 60);
 const MOST: usize = 1000;
-const KEYS: CGEventFlags = CGEventFlags(
-    CGEventFlags::MaskCommand.0 | CGEventFlags::MaskControl.0 | CGEventFlags::MaskAlternate.0 | CGEventFlags::MaskShift.0,
-);
 
 struct Queue {
     tool: String,
@@ -64,10 +59,6 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 /// 接住一次 `⌘V`。
 fn claim() -> bool {
     LEFT.try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1)).is_ok() || BUSY.load(Ordering::Acquire)
-}
-
-thread_local! {
-    static TAP: std::cell::RefCell<Option<CFRetained<CFMachPort>>> = const { std::cell::RefCell::new(None) };
 }
 
 fn queue() -> MutexGuard<'static, Option<Queue>> {
@@ -225,7 +216,7 @@ fn listen() {
                 Ok(queue) => queue,
                 Err(TryLockError::Poisoned(error)) => error.into_inner(),
                 Err(TryLockError::WouldBlock) => {
-                    CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, 0.1, false);
+                    paste_key::wait(Duration::from_millis(100));
                     continue;
                 }
             };
@@ -234,7 +225,7 @@ fn listen() {
                 finish(&mut queue);
             }
             let Some(q) = queue.as_mut() else {
-                _ = TAP.take().map(|tap| tap.invalidate());
+                paste_key::stop();
                 LISTENING.store(false, Ordering::Release);
                 return;
             };
@@ -244,45 +235,19 @@ fn listen() {
                 q.tell();
             }
         }
-        if TAP.with_borrow(Option::is_none) {
-            let tap = unsafe {
-                CGEvent::tap_create(
-                    CGEventTapLocation::SessionEventTap, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default,
-                    1u64 << CGEventType::KeyDown.0, Some(event), null_mut(),
-                )
-            };
-            if let Some(tap) = tap {
-                let source = CFMachPort::new_run_loop_source(None, Some(&tap), 0);
-                _ = CFRunLoop::current().map(|r| r.add_source(source.as_deref(), unsafe { kCFRunLoopDefaultMode }));
-                TAP.set(Some(tap));
-            } else {
-                sleep(Duration::from_secs(1));
-                continue;
-            }
-        }
-        CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, 1.0, false);
+        if paste_key::listen() { paste_key::wait(Duration::from_secs(1)) } else { sleep(Duration::from_secs(1)) }
     }
 }
 
-unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
-    if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
-        TAP.with_borrow(|tap| _ = tap.as_ref().map(|tap| CGEvent::tap_enable(tap, true)));
-        return event.as_ptr();
-    }
-    let e = Some(unsafe { event.as_ref() });
-    let field = |f| CGEvent::integer_value_field(e, f);
-    let ours = field(CGEventField::EventSourceUserData) == typing::OURS;
-    if ours || field(CGEventField::KeyboardEventKeycode) != i64::from(typing::V) || CGEvent::flags(e) & KEYS != CGEventFlags::MaskCommand {
-        return event.as_ptr();
-    }
+/// 用户按了粘贴；`again` 是按着不放。返回 `true` 就不交给别的应用。
+fn caught(again: bool) -> bool {
     // 按着不放只算一次
-    if field(CGEventField::KeyboardEventAutorepeat) != 0 {
-        let ours = LEFT.load(Ordering::Acquire) > 0 || BUSY.load(Ordering::Acquire);
-        return if ours { null_mut() } else { event.as_ptr() };
+    if again {
+        return LEFT.load(Ordering::Acquire) > 0 || BUSY.load(Ordering::Acquire);
     }
     if !claim() {
-        return event.as_ptr();
+        return false;
     }
     _ = std::thread::Builder::new().name("queue-key".into()).spawn(|| _ = queue().as_mut().map(Queue::pasted));
-    null_mut()
+    true
 }

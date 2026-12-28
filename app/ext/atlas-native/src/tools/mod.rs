@@ -2,8 +2,9 @@
 
 pub mod calls;
 pub mod manifest;
+pub mod market;
+pub mod package;
 pub mod permissions;
-#[cfg(target_os = "macos")]
 pub mod runner;
 pub mod store;
 
@@ -66,7 +67,12 @@ pub async fn next_event() -> Event {
 pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
     let mut all = json!({
         "id": id, "source": tool.source, "enabled": tool.enabled, "folder": tool.folder,
-        "problem": tool.problem.as_ref().map(|(key, detail)| json!({ "key": key, "detail": detail })),
+        "repo": tool.repo, "size": package::size(&tool.folder), "trial": tool.previous.is_some(),
+        "problem": match (&tool.blocked, &tool.problem) {
+            (Some(reason), _) => json!({ "key": "market.blocked", "detail": reason.pick(chinese) }),
+            (None, Some((key, detail))) => json!({ "key": key, "detail": detail }),
+            _ => Value::Null,
+        },
     });
     let Some(m) = &tool.manifest else { return all };
     let file = |path: &str| tool.folder.join(path);
@@ -75,7 +81,7 @@ pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
         keywords.extend(c.keywords.iter().map(String::as_str));
         json!({
             "id": c.id, "title": c.title.pick(chinese), "keywords": keywords, "mode": c.mode, "hotkey": tool.hotkey(&c.id),
-            "custom": tool.custom.contains(c), "search": c.search, "accepts": c.accepts, "icon": c.icon.as_deref().map(file), "preview": c.preview, "window": c.window,
+            "custom": tool.custom.contains(c), "search": c.search, "hidden": c.hidden, "accepts": c.accepts, "icon": c.icon.as_deref().map(file), "preview": c.preview, "window": c.window,
         })
     });
     let values = tool.setting_values();
@@ -97,13 +103,37 @@ pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
     });
     let rest = json!({
         "name": m.name.pick(chinese), "summary": m.summary.pick(chinese), "version": m.version, "category": m.category,
-        "background": m.background, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(chinese) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
-        "settings": settings.collect::<Vec<_>>(), "permissions": permissions.collect::<Vec<_>>(),
+        "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(chinese) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
+        "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
     });
     if let (Some(all), Value::Object(rest)) = (all.as_object_mut(), rest) {
         all.extend(rest);
     }
     all
+}
+
+/// 一个工具最多给几条结果。
+const MOST_RESULTS: usize = 6;
+
+/// 选中的文字能问哪些工具：开着、允许读选中内容、文字对得上。
+pub fn matching(text: &str) -> Result<Vec<String>, String> {
+    with_store(|store| {
+        let fits = |tool: &Installed| {
+            let manifest = tool.manifest.as_ref().filter(|_| tool.enabled && tool.blocked.is_none())?;
+            let pattern = manifest.results.as_ref()?;
+            let allowed = permissions::check(manifest, &tool.grants, "selection.read") == permissions::Verdict::Allowed;
+            (allowed && regex::Regex::new(pattern).ok()?.is_match(text)).then_some(())
+        };
+        store.all().iter().filter(|(_, tool)| fits(tool).is_some()).map(|(id, _)| id.clone()).collect()
+    })
+}
+
+/// 工具算出的结果。只留认识的字段，太长的截断。
+fn results(data: &Value) -> Result<Value, String> {
+    let short = |value: &Value| value.as_str().map(|text| text.chars().take(300).collect::<String>());
+    let rows = data["rows"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let rows = rows.iter().take(MOST_RESULTS).filter_map(|row| Some(json!({ "title": short(&row["title"])?, "note": short(&row["note"]), "color": short(&row["color"]) })));
+    Ok(json!({ "n": data["n"].as_u64().ok_or("n")?, "rows": rows.collect::<Vec<_>>() }))
 }
 
 /// 工具给首页卡片的内容。只留认识的字段，太长的截断，图标只能是包里的。
@@ -126,8 +156,34 @@ pub fn widget(tool: &Installed, data: &Value) -> Result<Value, String> {
 pub fn inspect(folder: &Path, chinese: bool) -> Value {
     let mut tool = Installed::unknown(folder);
     tool.reload();
+    if let Ok(Some((source, repo))) = with_store(|store| store.source_of(folder)) {
+        (tool.source, tool.repo) = (source, repo);
+    } else if official().iter().any(|f| f == folder) {
+        tool.source = store::Source::Official;
+    }
     let id = tool.manifest.as_ref().map(|m| m.id.clone()).unwrap_or_default();
     describe(&id, &tool, chinese)
+}
+
+/// 市场：能装的工具，和装着的哪些有新版。
+pub fn market(chinese: bool) -> Result<Value, String> {
+    with_store(|store| {
+        let index = &store.index;
+        let tools = index.tools.iter().filter_map(|tool| {
+            let best = index.best(&tool.id)?;
+            let asset = best.asset()?;
+            let mine = store.get(&tool.id);
+            let next = mine.and_then(|m| index.update(&tool.id, m));
+            Some(json!({
+                "id": tool.id, "name": tool.name.pick(chinese), "summary": tool.summary.pick(chinese), "names": tool.name.all(),
+                "category": tool.category, "color": tool.color, "repo": tool.repo, "official": tool.official,
+                "version": best.version, "url": asset.url, "sha256": asset.sha256, "size": asset.size,
+                "installed": mine.is_some(), "update": next.is_some(),
+                "extra": mine.zip(next).map(|(m, n)| market::extra(m, n)).unwrap_or_default(),
+            }))
+        });
+        json!({ "time": index.time, "tools": tools.collect::<Vec<_>>() })
+    })
 }
 
 /// 改一个工具的记录。
@@ -141,23 +197,26 @@ pub fn change(id: &str, f: impl FnOnce(&mut Installed)) -> Result<(), String> {
 
 /// 停掉一个工具的引擎。
 pub fn stop(id: &str) {
-    #[cfg(target_os = "macos")]
     runner::stop(id.to_owned());
-    #[cfg(not(target_os = "macos"))]
-    let _ = id;
 }
 
 /// 随 Atlas 一起来的工具所在的文件夹。
 /// 打包好的在 `Contents/Resources/tools/` 里，开发时在仓库的 `tools/*/dist` 里。
 pub fn official() -> Vec<PathBuf> {
-    let packaged = std::env::current_exe().ok().and_then(|exe| Some(exe.canonicalize().ok()?.parent()?.parent()?.join("Resources/tools")));
+    let beside = |exe: PathBuf| {
+        let folder = exe.canonicalize().ok()?.parent()?.to_owned();
+        Some(if cfg!(windows) { folder.join("nsh/assets/tools") } else { folder.parent()?.join("Resources/tools") })
+    };
+    let packaged = std::env::current_exe().ok().and_then(beside);
     let (root, inner) = match packaged.filter(|p| p.is_dir()) {
         Some(root) => (root, ""),
         None if cfg!(debug_assertions) => (Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools"), "dist"),
         None => return vec![],
     };
     let Ok(entries) = root.canonicalize().and_then(std::fs::read_dir) else { return vec![] };
-    let mut found: Vec<_> = entries.flatten().map(|e| e.path().join(inner)).filter(|p| p.join("atlas.json").exists()).collect();
+    // 别的系统的工具不列
+    let runs_here = |p: &PathBuf| std::fs::read_to_string(p.join("atlas.json")).is_ok_and(|text| !matches!(manifest::parse(&text), Err(e) if e.key == "manifest.platform"));
+    let mut found: Vec<_> = entries.flatten().map(|e| e.path().join(inner)).filter(runs_here).collect();
     found.sort();
     found
 }

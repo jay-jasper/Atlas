@@ -1,13 +1,13 @@
 // 权限：一项叫什么、问用户、逐项开关。
 import { Text, View } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { type Ask, asks, decide } from "../runner";
 import type { Colors } from "../theme";
 import { type Permission, type Tool, toolOf } from "../tools";
 import { Button, Buttons, Line } from "./parts";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
-type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control";
+type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "tools.run" | "program";
 
 export const permissionName = (name: string) =>
   name.startsWith("network:") ? t("permission.network", { host: name.slice(8) }) : t(`permission.${name as Fixed}`);
@@ -22,6 +22,9 @@ export function AskCard(props: { ask: Ask; colors: Colors }) {
         {t("ask.title", { tool: tool()?.name ?? "", permission: permissionName(props.ask.permission) })}
       </Text>
       <Text style={{ fontSize: 13, color: props.colors.text }}>{why()}</Text>
+      <If when={props.ask.permission === "program" && tool()?.source !== "official"}>
+        <Text style={{ fontSize: 13, color: props.colors.text }}>{t("ask.program")}</Text>
+      </If>
       <Buttons>
         <Button colors={props.colors} title={t("ask.deny")} onPress={() => decide(props.ask, false)} />
         <Button colors={props.colors} title={t("ask.allow")} onPress={() => decide(props.ask, true)} />

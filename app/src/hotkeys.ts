@@ -1,7 +1,7 @@
 // 工具命令的快捷键。工具只能建议，由 Atlas 登记；被占用就标出来。
 import { effect, keymap, signal } from "nsh";
 import { GlobalShortcut } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "./text";
 import { shortcut } from "./settings";
 import { tools } from "./tools";
 

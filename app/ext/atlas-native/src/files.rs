@@ -2,9 +2,11 @@
 
 use std::{
     collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher},
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
+    sync::Mutex,
 };
 
 /// 不想看到的地方：系统和程序自己的文件、依赖和编译结果。
@@ -21,8 +23,13 @@ fn expression(query: &str) -> String {
     format!("kMDItemFSName == \"*{escaped}*\"cd")
 }
 
-fn wanted(path: &Path, home: &Path) -> bool {
-    path.strip_prefix(home).is_ok_and(|rest| {
+/// 云盘在 `Library` 里，但里面是用户自己的文件。
+const CLOUD: &[&str] = &["Library/Mobile Documents", "Library/CloudStorage"];
+
+/// `root` 是个人文件夹，或者用户另外加的文件夹。
+fn wanted(path: &Path, root: &Path) -> bool {
+    let cloud = CLOUD.iter().map(|c| root.join(c)).find(|c| path.starts_with(c));
+    path.strip_prefix(cloud.as_deref().unwrap_or(root)).is_ok_and(|rest| {
         let inside = rest.parent().into_iter().flat_map(Path::components).map(|c| c.as_os_str().to_string_lossy());
         !rest.file_name().is_none_or(|n| n.to_string_lossy().starts_with('.'))
             && inside.into_iter().all(|p| !p.starts_with('.') && !SKIP.contains(&&*p) && !p.ends_with(".app"))
@@ -40,33 +47,80 @@ fn in_cache(path: &Path, home: &Path, known: &mut HashMap<PathBuf, bool>) -> boo
     hit
 }
 
-/// 至少两个字符才找。最多看 400 条，够挑出最好的几条，又不会等很久。
-pub fn find(query: &str, home: &Path) -> Vec<PathBuf> {
-    let query = query.trim();
-    if query.chars().count() < 2 {
-        return vec![];
+/// 问系统索引。`roots` 第一个是个人文件夹，后面是用户另外加的。
+fn ask(expression: &str, roots: &[PathBuf], more: &[&str], limit: usize) -> Vec<(PathBuf, String)> {
+    let mut command = Command::new("/usr/bin/mdfind");
+    for root in roots {
+        command.arg("-onlyin").arg(root);
     }
-    let child = Command::new("/usr/bin/mdfind")
-        .arg("-onlyin")
-        .arg(home)
-        .arg(expression(query))
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn();
-    let Ok(mut child) = child else { return vec![] };
+    let Ok(mut child) = command.args(more).arg(expression).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return vec![] };
     let mut known = HashMap::new();
     let found = child.stdout.take().map(|out| {
         BufReader::new(out)
             .lines()
             .map_while(Result::ok)
-            .map(PathBuf::from)
-            .filter(|p| wanted(p, home) && p.extension().is_none_or(|e| e != "app") && !in_cache(p, home, &mut known))
-            .take(400)
+            .map(|line| line.split_once("   kMDItem").map_or_else(|| (PathBuf::from(&line), String::new()), |(path, rest)| (PathBuf::from(path), rest.to_owned())))
+            .filter(|(p, _)| p.extension().is_none_or(|e| e != "app"))
+            // 自己加的文件夹在个人文件夹里也行，哪怕在平时跳过的地方
+            .filter(|(p, _)| roots.iter().rev().any(|root| wanted(p, root) && !in_cache(p, root, &mut known)))
+            .take(limit)
             .collect()
     });
     let _ = child.kill();
     let _ = child.wait();
     found.unwrap_or_default()
+}
+
+/// 至少两个字符才找。最多看 400 条，够挑出最好的几条，又不会等很久。
+pub fn find(query: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
+    let query = query.trim();
+    if query.chars().count() < 2 {
+        return vec![];
+    }
+    ask(&expression(query), roots, &[], 400).into_iter().map(|f| f.0).collect()
+}
+
+/// 两个月里打开过的文件，刚打开的在前。
+pub fn recent(roots: &[PathBuf], limit: usize) -> Vec<PathBuf> {
+    let mut found = ask("kMDItemLastUsedDate >= $time.now(-5184000) && kMDItemContentTypeTree != 'public.folder'", roots, &["-attr", "kMDItemLastUsedDate"], 2000);
+    // 日期是 `LastUsedDate = 2026-12-25 03:04:05 +0000`，都是同一个时区，按字排就对
+    found.sort_by(|a, b| b.1.cmp(&a.1));
+    found.into_iter().map(|f| f.0).filter(|p| p.exists()).take(limit).collect()
+}
+
+/// 系统的快速查看画出来的第一页，存成 PNG，返回位置。没法预览的为空。
+pub fn thumbnail(path: &Path, cache: &Path) -> Option<PathBuf> {
+    let modified = path.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    let mut hash = DefaultHasher::new();
+    (path, modified).hash(&mut hash);
+    let folder = cache.join(format!("{:016x}", hash.finish()));
+    let picture = || std::fs::read_dir(&folder).ok()?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "png"));
+    if !folder.is_dir() {
+        std::fs::create_dir_all(&folder).ok()?;
+        let mut child = Command::new("/usr/bin/qlmanage").args(["-t", "-s", "520", "-o"]).arg(&folder).arg(path).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
+        // 个别文件会一直画不完
+        for _ in 0..80 {
+            if child.try_wait().ok()?.is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    picture()
+}
+
+/// 用系统的快速查看打开，和访达里按空格一样。再开一个之前先关掉上一个。
+pub fn look(path: &Path) -> bool {
+    static SHOWN: Mutex<Option<Child>> = Mutex::new(None);
+    let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(mut last) = shown.take() {
+        let _ = last.kill();
+        let _ = last.wait();
+    }
+    *shown = path.exists().then(|| Command::new("/usr/bin/qlmanage").arg("-p").arg(path).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).flatten();
+    shown.is_some()
 }
 
 #[cfg(test)]
@@ -86,6 +140,9 @@ mod tests {
             ("/Users/a/Documents/x.pdf", true),
             ("/Users/a/Library", true),
             ("/Users/a/Library/x.plist", false),
+            ("/Users/a/Library/Mobile Documents/com~apple~CloudDocs/报告.pdf", true),
+            ("/Users/a/Library/CloudStorage/Dropbox/a/b.key", true),
+            ("/Users/a/Library/CloudStorage/Dropbox/node_modules/b.js", false),
             ("/Users/a/.config/x", false),
             ("/Users/a/.zshrc", false),
             ("/Users/a/p/node_modules/x/index.js", false),
@@ -112,7 +169,7 @@ mod tests {
 
     #[test]
     fn short_queries_find_nothing() {
-        assert!(find("a", Path::new("/")).is_empty());
-        assert!(find("  ", Path::new("/")).is_empty());
+        assert!(find("a", &["/".into()]).is_empty());
+        assert!(find("  ", &["/".into()]).is_empty());
     }
 }

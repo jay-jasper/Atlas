@@ -4,8 +4,56 @@
   "version": "2.0.0",
   "build": 1,
   "icon": "assets/icon.svg",
-  "macos": { "activationPolicy": "accessory" },
+  "schemes": ["atlas"],
+  "singleInstance": true,
+  "windows": { "assets": ["tools"] },
+  "macos": {
+    "activationPolicy": "accessory",
+    "infoPlist": {
+      "NSAppleEventsUsageDescription": "Tools control other apps for you, such as emptying the Trash or reading what’s playing.",
+      "NSMicrophoneUsageDescription": "Used when you record audio or the screen, or dictate.",
+      "NSCameraUsageDescription": "Used for the mirror and the picture-in-picture in recordings.",
+      "NSAudioCaptureUsageDescription": "Used to record system audio, caption it, and set the volume of each app.",
+      "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
+      "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
+      "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
+      "NSRemindersFullAccessUsageDescription": "Adds items to Reminders.",
+      "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
+      "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
+    },
+    "infoPlistStrings": {
+      "zh-Hans": {
+        "NSAppleEventsUsageDescription": "工具要替你控制别的应用，例如清空废纸篓、读正在播放的歌。",
+        "NSMicrophoneUsageDescription": "录音、录屏和语音输入时用麦克风。",
+        "NSCameraUsageDescription": "手镜和录屏里的画中画用摄像头。",
+        "NSAudioCaptureUsageDescription": "录音、字幕和调整单个应用的音量时读取电脑的声音。",
+        "NSSpeechRecognitionUsageDescription": "把说的话变成文字，在本机做。",
+        "NSBluetoothAlwaysUsageDescription": "读蓝牙设备的电量。",
+        "NSCalendarsFullAccessUsageDescription": "显示下一场日程，新建日程。",
+        "NSRemindersFullAccessUsageDescription": "把事情加进提醒事项。",
+        "NSLocalNetworkUsageDescription": "在局域网里收发文件。",
+        "NSLocationWhenInUseUsageDescription": "macOS 要有定位权限才给出 Wi-Fi 的名字，用来切换场景。"
+      },
+      "en": {
+        "NSAppleEventsUsageDescription": "Tools control other apps for you, such as emptying the Trash or reading what’s playing.",
+        "NSMicrophoneUsageDescription": "Used when you record audio or the screen, or dictate.",
+        "NSCameraUsageDescription": "Used for the mirror and the picture-in-picture in recordings.",
+        "NSAudioCaptureUsageDescription": "Used to record system audio, caption it, and set the volume of each app.",
+        "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
+        "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
+        "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
+        "NSRemindersFullAccessUsageDescription": "Adds items to Reminders.",
+        "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
+        "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
+      }
+    }
+  },
   "dependencies": {
-    "atlas-native": { "path": "ext/atlas-native" }
+    "atlas-native": {
+      "path": "ext/atlas-native"
+    }
+  },
+  "updater": {
+    "github": "jay-jasper/Atlas"
   }
 }

@@ -3,7 +3,7 @@ import { Tools } from "atlas-native";
 import { cleanup, signal } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { windowColors } from "../state";
 import { Button, fieldStyle, Line } from "./parts";
 

@@ -1,7 +1,7 @@
 // 首次启动：试快捷键，推荐三个工具，看权限。不提前要任何系统权限。
 import { Shell, Tools } from "atlas-native";
 import { keymap, resource, Scroll, signal, Text, View } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { start } from "../runner";
 import { changeShortcut, chinese, shortcut, shortcutTaken } from "../settings";
 import { colors, glass } from "../state";

@@ -24,6 +24,60 @@ empty.body:
 empty.keys:
   zh: 直接打字就能搜
   en: Just start typing
+kind.running:
+  zh: 运行中
+  en: Running
+answer.rates:
+  zh: "欧洲央行 %{date} 的汇率，回车复制"
+  en: "ECB rates of %{date}. Return to copy"
+app.hide:
+  zh: 隐藏
+  en: Hide
+app.quit:
+  zh: 退出
+  en: Quit
+app.restart:
+  zh: 退出再打开
+  en: Restart
+app.kill:
+  zh: 强制退出，没存的内容会丢
+  en: Force quit and lose unsaved work
+app.cannotQuit:
+  zh: “%{name}”没有退出，它可能在等你存东西
+  en: “%{name}” didn’t quit. It may be waiting for you to save
+app.cannotHide:
+  zh: “%{name}”没能隐藏
+  en: Couldn’t hide “%{name}”
+action.look:
+  zh: 快速查看
+  en: Quick Look
+files.title:
+  zh: 文件
+  en: Files
+files.note:
+  zh: 最近打开的，和按名字找
+  en: Recent files, or find by name
+files.hint:
+  zh: 按名字找文件
+  en: Find a file by name
+files.recent:
+  zh: 最近打开的
+  en: Recently opened
+files.none:
+  zh: 最近没有打开过文件
+  en: No recently opened files
+files.folders:
+  zh: 还在这些文件夹里找文件
+  en: Also search these folders
+files.foldersNote:
+  zh: 个人文件夹和云盘已经包括在内。外接硬盘上的在这里加
+  en: Your home folder and cloud drives are already included. Add folders on external drives here
+files.add:
+  zh: 加一个文件夹
+  en: Add a folder
+files.remove:
+  zh: 不找了
+  en: Remove
 kind.app:
   zh: 应用
   en: App
@@ -321,6 +375,9 @@ tool.failed:
 tool.restart:
   zh: 重新启动
   en: Restart
+link.missing:
+  zh: '要先安装能做这件事的工具'
+  en: 'Install the tool that does this first'
 tool.refused:
   zh: '%{tool}没有获准：%{permission}'
   en: '%{tool} isn’t allowed to: %{permission}'
@@ -810,6 +867,204 @@ home.cardWiden:
 home.cardNarrow:
   zh: '让这张卡片占半行'
   en: 'Give this card half a row'
+home.toDesktop:
+  zh: '放到桌面上'
+  en: 'Put this card on the desktop'
+home.offDesktop:
+  zh: '从桌面上收起来'
+  en: 'Take this card off the desktop'
 home.cardRemove:
   zh: '从首页拿下这张卡片'
   en: 'Remove this card from Home'
+market.title:
+  zh: 工具市场
+  en: Tool market
+market.hint:
+  zh: 在市场里找
+  en: Search the market
+market.open:
+  zh: 去市场看看
+  en: Browse the market
+market.findThere:
+  zh: '去市场找“%{text}”'
+  en: 'Look for “%{text}” in the market'
+market.empty:
+  zh: 市场里没有找到
+  en: Nothing found in the market
+market.never:
+  zh: 还没连上市场，联网后再试
+  en: The market hasn’t loaded yet. Try again when you’re online
+market.retry:
+  zh: 再试一次
+  en: Try again
+market.stale:
+  zh: '没连上，这是 %{date} 的内容'
+  en: 'Offline. Showing the list from %{date}'
+market.offline:
+  zh: 连不上网，过会儿再试
+  en: Can’t connect. Try again later
+market.promise:
+  zh: 已收录表示登记过、能撤下，不等于检查过每一行代码
+  en: Listed means registered and removable, not that every line was reviewed
+market.official:
+  zh: 官方
+  en: Official
+market.listed:
+  zh: 已收录
+  en: Listed
+market.installed:
+  zh: 已安装
+  en: Installed
+market.all:
+  zh: 全部类别
+  en: All categories
+market.category:
+  zh: 类别
+  en: Category
+market.loading:
+  zh: 正在下载
+  en: Downloading
+market.update:
+  zh: 更新
+  en: Update
+market.updateAll:
+  zh: 全部更新
+  en: Update all
+market.count:
+  zh: '%{count} 个工具可以更新'
+  en: '%{count} tools can be updated'
+market.newVersion:
+  zh: '有新版 %{version}'
+  en: 'Version %{version} is available'
+market.extra:
+  zh: '新版还要：%{names}'
+  en: 'It also needs: %{names}'
+market.rolledBack:
+  zh: '%{tool}的新版起不来，已经退回上一版'
+  en: 'The new %{tool} wouldn’t start, so the previous version is back'
+market.blocked:
+  zh: '已被下架：%{detail}'
+  en: 'Withdrawn: %{detail}'
+market.failed:
+  zh: '没装上：%{reason}'
+  en: 'Couldn’t install: %{reason}'
+market.auto:
+  zh: 自动更新工具
+  en: Update tools automatically
+market.autoNote:
+  zh: 每天查一次。新版多要权限时，会先问你
+  en: Checks once a day. Asks first if a new version needs more permissions
+package.changed:
+  zh: 安装包和清单记录的不一致，已经停下
+  en: The package doesn’t match the listing, so it was not installed
+package.broken:
+  zh: '安装包打不开%{detail}'
+  en: 'This package can’t be opened%{detail}'
+github.none:
+  zh: 这个仓库还没有发布版本，或者找不到它
+  en: This repository has no release, or can’t be found
+github.busy:
+  zh: GitHub 暂时不让再查，过一小时再试
+  en: GitHub is limiting requests. Try again in an hour
+github.noPackage:
+  zh: 最新的版本里没有这台电脑能用的 .atlasplugin 文件
+  en: The latest release has no .atlasplugin for this computer
+github.link:
+  zh: 要像 github.com/主人/仓库 这样
+  en: It should look like github.com/owner/repository
+developer.file:
+  zh: 安装包
+  en: Package
+developer.fileNote:
+  zh: 选一个 .atlasplugin 文件。浏览器下载的包，里面的本地程序会被 macOS 拦下，改用 GitHub 链接就行
+  en: Choose an .atlasplugin file. macOS blocks local programs in packages downloaded by a browser. A GitHub link works instead
+developer.chooseFile:
+  zh: 选安装包
+  en: Choose a package
+developer.github:
+  zh: GitHub 仓库
+  en: GitHub repository
+developer.githubNote:
+  zh: 从最新的 Release 里下载。Atlas 不替你构建源码
+  en: Downloads the latest release. Atlas won’t build source code
+developer.fetch:
+  zh: 下载
+  en: Download
+card.listed:
+  zh: '已收录，来自 %{author}'
+  en: 'Listed, from %{author}'
+card.github:
+  zh: '未收录，来自 %{author}'
+  en: 'Not listed, from %{author}'
+card.file:
+  zh: 未收录，来自安装包
+  en: Not listed, from a package
+install.size:
+  zh: '占 %{size}'
+  en: '%{size}'
+update.check:
+  zh: 检查更新
+  en: Check for updates
+update.checking:
+  zh: 正在查
+  en: Checking
+update.latest:
+  zh: 没有更新的版本
+  en: No newer version
+update.loading:
+  zh: '正在下载 %{version}'
+  en: 'Downloading %{version}'
+update.ready:
+  zh: '%{version} 已下载，退出 Atlas 时换上'
+  en: '%{version} is downloaded and installs when you quit Atlas'
+update.manual:
+  zh: '有新版 %{version}，这里换不了，要自己下载'
+  en: '%{version} is available. It can’t install itself here, so download it yourself'
+update.failed:
+  zh: 没查成，过会儿再试
+  en: Couldn’t check. Try again later
+update.restart:
+  zh: 重启更新
+  en: Restart to update
+update.page:
+  zh: 打开下载页
+  en: Open the download page
+ask.address:
+  zh: '%{tool}要连接你填的 %{host}'
+  en: '%{tool} wants to connect to %{host}, which you entered'
+answers.count:
+  zh: '选中的内容有 %{count} 个答案'
+  en: '%{count} answers for the selection'
+answers.of:
+  zh: '选中的内容：%{text}'
+  en: 'Selected: %{text}'
+permission.selection.read:
+  zh: 读你选中的内容
+  en: Read what you select
+permission.tools.open:
+  zh: '把结果交给别的工具'
+  en: 'Hand results to other tools'
+permission.tools.run:
+  zh: '替你运行别的工具的命令'
+  en: 'Run other tools’ commands for you'
+permission.activity.read:
+  zh: '看别的工具正在忙什么'
+  en: 'See what other tools are doing'
+permission.network.custom:
+  zh: 连接你填写的地址
+  en: Connect to addresses you enter
+manifest.results:
+  zh: '“结果”写得不对，或者没申请读选中的内容：%{detail}'
+  en: 'The results pattern is wrong, or selection.read is missing: %{detail}'
+permission.program:
+  zh: 运行自带的本地程序
+  en: Run its own program
+ask.program:
+  zh: Atlas 管不住这个程序：它能读写你的文件，也能联网。只在信任作者时允许。
+  en: Atlas can’t limit this program. It can read and change your files and use the network. Allow it only if you trust the author.
+manifest.program:
+  zh: 自带本地程序要申请 program 权限，没带就不要申请：%{detail}
+  en: 'A bundled program and the program permission must come together: %{detail}'
+manifest.programName:
+  zh: 本地程序的文件名要含有工具的名字，不能含有 atlas：%{detail}
+  en: 'The program’s file name must contain the tool’s name and not “atlas”: %{detail}'

@@ -3,7 +3,7 @@ import { Shell } from "atlas-native";
 import { type InputRef, signal, effect, keymap, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { chromeOf, tell } from "../runner";
 import { englishKeyboard } from "../settings";
 import { type Near, placed, type Placed, type Shape } from "../shapes";
@@ -11,7 +11,8 @@ import { colors, glass } from "../state";
 import type { KnownCommand } from "../tools";
 import { type Action, ActionMenu } from "./ActionMenu";
 import { Symbol } from "./parts";
-import { displayAt } from "./place";
+import { displayAt, onScreen } from "./place";
+import { Texture } from "./Texture";
 import { bindTool, toolActions } from "./toolKeys";
 import { ToolView } from "./ToolView";
 
@@ -87,7 +88,7 @@ function open(): void {
 
 const near = () =>
   Promise.race([
-    Shell.typingAt().then((at): Near | null => at && { kind: at.kind as Near["kind"], origin: { x: at.x, y: at.y }, size: { width: at.width, height: at.height } }),
+    Shell.typingAt().then((at): Near | null => at && { kind: at.kind as Near["kind"], origin: onScreen(at), size: { width: at.width, height: at.height } }),
     new Promise<null>((done) => setTimeout(() => done(null), WAIT_MS)),
   ]).catch(() => null);
 
@@ -236,7 +237,7 @@ function ToolWindow() {
                 {/* 预览出来以后，点空白处就收起 */}
                 <View accessible={false} testID="blank" onPress={() => (stays() ? clear() : toolWindow.hide())} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
               </If>
-              <View style={{ ...box(), ...glass(), borderRadius: now().shape === "caret" ? 16 : 20 }} />
+              <View style={{ ...box(), ...glass(), borderRadius: now().shape === "caret" ? 16 : 20 }}><Texture /></View>
               <ToolView tool={now().command.tool.id} focus={!typing()} style={chrome().beside ? { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } : box()} />
               <View style={{ ...head(), paddingLeft: now().shape === "caret" ? 14 : 18, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 9 }}>
                 <If

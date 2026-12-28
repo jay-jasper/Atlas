@@ -1,7 +1,7 @@
 // 提示条：面板关了以后，在屏幕下方说一句话。不抢焦点。
 import { signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { colors, glass } from "../state";
 import { Button } from "./parts";
 import { activeArea } from "./place";

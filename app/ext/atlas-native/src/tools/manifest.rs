@@ -2,20 +2,21 @@
 
 use std::{collections::BTreeMap, fmt};
 
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::permissions;
 
 /// Atlas 提供的接口版本：主版本、次版本。
-pub const API: (u32, u32) = (1, 0);
+pub const API: (u32, u32) = (1, 2);
 const MAX_ON_HOME: usize = 3;
 /// 卡片里最多几条命令，几行内容。
 const MAX_IN_WIDGET: usize = 8;
 pub const WIDGET_ROWS: usize = 5;
 /// 光标旁、屏幕底边、屏幕侧边，或者不要自己的窗口，在搜索面板里。
 const WINDOWS: [&str; 4] = ["caret", "bottom", "side", "panel"];
-const COLORS: [&str; 10] = ["pink", "red", "orange", "brown", "green", "teal", "blue", "indigo", "purple", "gray"];
+const COLORS: [&str; 11] = ["pink", "red", "orange", "brown", "green", "teal", "blue", "indigo", "purple", "gray", "yellow"];
 pub const CATEGORIES: [&str; 16] = [
     "launcher", "capture", "recording", "clipboard-text", "monitor", "desktop", "input", "files", "system", "audio", "speech",
     "ai", "productivity", "color", "developer", "automation",
@@ -33,6 +34,30 @@ impl Default for Text {
     fn default() -> Self {
         Text::One(String::new())
     }
+}
+
+/// 清单按 Mac 写。Windows 上，按键的符号换成名字；`⌘` 在那边是 Windows 键。
+#[cfg(any(windows, test))]
+fn plain_keys(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let name = match c {
+            '⌃' => "Ctrl",
+            '⌥' => "Alt",
+            '⇧' => "Shift",
+            '⌘' => "Win",
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        out += name;
+        if chars.peek().is_some_and(|next| next.is_alphanumeric() || "⌃⌥⇧⌘".contains(*next)) {
+            out.push('+');
+        }
+    }
+    out
 }
 
 impl Text {
@@ -75,7 +100,10 @@ pub struct Command {
     /// 界面要不要搜索框。
     #[serde(default = "yes")]
     pub search: bool,
-    /// 能接收用户从别的工具转交来的什么，目前只有 `text`。
+    /// 只由工具自己打开，搜索和设置里不列。
+    #[serde(default)]
+    pub hidden: bool,
+    /// 能接收用户从别的工具转交来的什么：`text`、`files`。
     #[serde(default)]
     pub accepts: Vec<String>,
     #[serde(default)]
@@ -137,6 +165,9 @@ pub struct Manifest {
     pub platforms: Vec<String>,
     #[serde(default)]
     pub background: bool,
+    /// 停用、删除以前要先还原它改过的系统设置，例如默认浏览器。
+    #[serde(default)]
+    pub leave: bool,
     /// 能在几台电脑之间同步，写同步哪些内容。
     #[serde(default)]
     pub sync: Option<Text>,
@@ -146,6 +177,9 @@ pub struct Manifest {
     /// 首页上的卡片。
     #[serde(default)]
     pub widget: Option<Widget>,
+    /// 选中的文字符合这个正则，就问工具要结果。空的是都问。要 `selection.read`。
+    #[serde(default)]
+    pub results: Option<String>,
     /// 图标底色，不写就按类别。
     #[serde(default)]
     pub color: Option<String>,
@@ -208,7 +242,15 @@ fn numbers(version: &str) -> Option<Vec<u32>> {
 }
 
 pub fn parse(json: &str) -> Result<Manifest, Problem> {
-    let m: Manifest = serde_json::from_str(json).or_else(|e| problem("manifest.unreadable", e.to_string()))?;
+    #[cfg(windows)]
+    let json = &plain_keys(json);
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut m: Manifest = serde_json::from_str(json).or_else(|e| problem("manifest.unreadable", e.to_string()))?;
+    // 建议的键里，`mod` 在 Mac 上是 ⌘。Windows 上的 Ctrl 组合各个应用自己都在用，所以换成 Windows 键
+    #[cfg(windows)]
+    for keys in m.commands.iter_mut().filter_map(|c| c.hotkey.as_mut()) {
+        *keys = keys.split('+').map(|key| if key == "mod" { "cmd" } else { key }).collect::<Vec<_>>().join("+");
+    }
     if !is_id(&m.id) {
         return problem("manifest.id", m.id);
     }
@@ -269,6 +311,11 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
             return problem("manifest.window", id.clone());
         }
     }
+    if let Some(pattern) = &m.results
+        && (Regex::new(pattern).is_err() || !m.permissions.contains_key("selection.read"))
+    {
+        return problem("manifest.results", pattern);
+    }
     for (name, why) in &m.permissions {
         if permissions::level(name).is_none() {
             return problem("manifest.permission", name.clone());
@@ -304,6 +351,11 @@ pub mod tests {
 
     fn key(result: Result<Manifest, Problem>) -> &'static str {
         result.expect_err("应该报错").key
+    }
+
+    #[test]
+    fn key_symbols_become_names() {
+        assert_eq!(["按住 ⌃⌥ 甩窗口", "⌃⌘", "⌘V", "没有"].map(plain_keys), ["按住 Ctrl+Alt 甩窗口", "Ctrl+Win", "Win+V", "没有"]);
     }
 
     #[test]
@@ -345,6 +397,14 @@ pub mod tests {
         assert_eq!(key(with("/widget", json!("list"))), "manifest.widget"); // 不是后台工具
         assert_eq!(key(with("/color", json!("#ff0000"))), "manifest.color");
         assert_eq!(key(with("/commands/1/id", json!("left"))), "manifest.command");
+        let results = |pattern: &str, permissions: Value| {
+            let mut all = sample();
+            (all["results"], all["permissions"]) = (json!(pattern), permissions);
+            parse(&all.to_string())
+        };
+        assert_eq!(key(results("(", json!({ "selection.read": "算" }))), "manifest.results");
+        assert_eq!(key(results("^a", json!({}))), "manifest.results");
+        assert!(results("^a", json!({ "selection.read": "算" })).is_ok());
         assert_eq!(key(with("/settings/0/type", json!("html"))), "manifest.setting");
     }
 

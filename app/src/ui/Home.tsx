@@ -1,6 +1,6 @@
 // 首页：上面是卡片，下面是命令。卡片里能直接做事，不用先打开工具。编辑时能换位置、改大小、拿下来。
 import { effect, Image, type JSX, keymap, Scroll, type ScrollRef, Text, View } from "nsh";
-import { t } from "nsh/i18n";
+import { t } from "../text";
 import { arrange, type Box, type CardShape, dropAt, keyOf, LOOK, SIZE, STYLES } from "../home";
 import { brokenReason, contentOf, type WidgetRow } from "../runner";
 import { colors } from "../state";
@@ -26,12 +26,9 @@ export interface HomeProps {
 const MAX_HEIGHT = 496;
 
 /** 现在显示的卡片，和里面能选中的。 */
-export const cardShapes = (): CardShape[] =>
-  homeCards().map(({ tool: { id, widget }, wide }) =>
-    Array.isArray(widget)
-      ? { tool: id, wide, list: false, items: widget.filter((c) => commands().has(c)) }
-      : { tool: id, wide, list: true, items: isHidden(id) ? [] : (contentOf(id)?.rows ?? []).map((row) => row.id) },
-  );
+export const cardShapes = (): CardShape[] => homeCards().map(({ tool, wide }) => ({ tool: tool.id, wide, list: !Array.isArray(tool.widget), items: itemsOf(tool) }));
+export const itemsOf = ({ id, widget }: Tool): string[] =>
+  Array.isArray(widget) ? widget.filter((c) => commands().has(c)) : isHidden(id) ? [] : (contentOf(id)?.rows ?? []).map((row) => row.id);
 
 export function Home(props: HomeProps) {
   let scroller: ScrollRef | undefined;
@@ -165,12 +162,13 @@ function Minus(props: { label: string; press: () => void }) {
   );
 }
 
-function Card(props: HomeProps & { tool: Tool; box: Box; dropped: (by: { x: number; y: number }) => void }) {
+/** `bare`：外面已经有底了，桌面上的那张用。 */
+export function Card(props: HomeProps & { tool: Tool; box: Box; bare?: boolean; dropped: (by: { x: number; y: number }) => void }) {
   const id = () => props.tool.id;
   const content = () => contentOf(id());
   const hidden = () => isHidden(id());
   const list = () => props.tool.widget === "list";
-  const ids = () => cardShapes().find((card) => card.tool === id())?.items ?? [];
+  const ids = () => itemsOf(props.tool);
   /** 都是移动窗口的，写清楚会移动谁。 */
   const moves = () => !list() && ids().length > 0 && ids().every((c) => commands().get(c)?.preview);
   const note = () => (props.editing ? "" : list() ? content()?.note : moves() && props.front ? t("home.moves", { app: props.front }) : null) ?? "";
@@ -182,7 +180,7 @@ function Card(props: HomeProps & { tool: Tool; box: Box; dropped: (by: { x: numb
       role="group"
       accessibilityLabel={props.tool.name}
       onPanEnd={({ translation }) => props.editing && props.dropped(translation)}
-      style={{ position: "absolute", left: props.box.x, top: props.box.y, width: props.box.width, height: props.box.height, borderRadius: 16, backgroundColor: colors().land }}
+      style={{ position: "absolute", left: props.box.x, top: props.box.y, width: props.box.width, height: props.box.height, borderRadius: 16, backgroundColor: props.bare ? "transparent" : colors().land }}
     >
       <View style={{ height: SIZE.head, paddingLeft: props.editing ? 4 : 16, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 4 }}>
         <If when={props.editing}><Minus label={t("home.removeCard", { name: props.tool.name })} press={() => showCard(id(), false)} /></If>

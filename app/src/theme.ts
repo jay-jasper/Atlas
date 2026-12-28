@@ -51,6 +51,37 @@ export const THEMES = {
   foil: { dark: colors("#1F1C19 #F6EDD9 #C4B596 #4A3C22 #2A2723 #38332B #5A4524") },
 } satisfies Record<string, Partial<Record<Scheme, Colors>>>;
 
+/** 面板底上的花纹：一种墨色、最浓多浓，花纹怎么画见 `ui/Texture.tsx`。`lights` 是首页上慢慢移动的光。 */
+export interface Texture {
+  ink: string;
+  strength: number;
+  lights?: string[];
+}
+export const TEXTURES: Partial<Record<keyof typeof THEMES, Partial<Record<Scheme, Texture>>>> = {
+  atlas: { light: { ink: "#8FB4C4", strength: 0.26 }, dark: { ink: "#5C8496", strength: 0.22 } },
+  aurora: {
+    light: { ink: "#9C97EE", strength: 0.12, lights: ["#B9B4FB", "#A8D3FA", "#DDB9F6"] },
+    dark: { ink: "#6A6DE0", strength: 0.12, lights: ["#3A3D9E", "#1A5C76", "#5A348E"] },
+  },
+  elements3d: { dark: { ink: "#4B74C9", strength: 0.15, lights: ["#23508F", "#4B3088"] } },
+  biophilic: { light: { ink: "#8CAF78", strength: 0.24 } },
+  clay: { light: { ink: "#CBB2EC", strength: 0.3 } },
+  fabric: { light: { ink: "#B79F70", strength: 0.2 } },
+  gradient: { light: { ink: "#D8C6F6", strength: 0.1, lights: ["#D3C0FA", "#FBC9B4", "#BFD2FA"] } },
+  inkWash: { light: { ink: "#6E6E68", strength: 0.1 } },
+  kawaii: { light: { ink: "#F2A3C2", strength: 0.28 } },
+  nature: { light: { ink: "#9DB08A", strength: 0.22 } },
+  papercraft: { light: { ink: "#D9A777", strength: 0.2 } },
+  scandi: { light: { ink: "#9DB3A4", strength: 0.26 } },
+  softUI: { light: { ink: "#FFFFFF", strength: 0.6 } },
+  neonGlow: { dark: { ink: "#3FA4FF", strength: 0.12, lights: ["#1D4FA8", "#8A1F74"] } },
+  holographic: { light: { ink: "#C9A8F2", strength: 0.1, lights: ["#BDEAF6", "#F9C6E2", "#DCCBFA"] } },
+  foil: { dark: { ink: "#D8B36A", strength: 0.1 } },
+};
+/** 光最亮的地方多浓。 */
+export const LIGHT = 0.38;
+export const textureOf = (id: ThemeId, system: Scheme): Texture | undefined => TEXTURES[id]?.[schemeOf(id, system)];
+
 export type ThemeId = keyof typeof THEMES;
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 /** 面板底色的不透明度，底下是系统的玻璃。 */

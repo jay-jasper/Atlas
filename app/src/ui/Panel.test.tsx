@@ -1,11 +1,11 @@
 import { expect, open, test } from "nsh/test";
 import type { Layout, Style } from "../home";
 
-const stage = (storage: Record<string, string> = {}) =>
+const stage = (storage: Record<string, string> = {}, native: Record<string, unknown> = {}) =>
   open("./Panel.stage.tsx", {
     storage, clock: {}, host: { handlers: {} },
     platform: "macos", locale: "zh-CN", width: 800, height: 640,
-    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
+    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.selectedText": async () => null, ...native, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
   });
 type App = Awaited<ReturnType<typeof stage>>;
 type Node = NonNullable<ReturnType<App["accessibility"]>>;
@@ -161,7 +161,7 @@ test("⌘K 打开时没有选中项，能筛选，Esc 只关菜单", async () =>
   await app.waitFor("text:左半边.txt");
   await app.keyboard.press("down");
   await app.keyboard.press("mod+k");
-  expect(inMenu(app)).toEqual(["打开", "在访达中显示", "复制路径", "复制文件"]);
+  expect(inMenu(app)).toEqual(["打开", "在访达中显示", "复制路径", "快速查看 ⌘Y", "复制文件"]);
   await app.type("id:menu-search", "路径");
   expect(inMenu(app)).toEqual(["*复制路径"]);
   await app.keyboard.press("escape");
@@ -404,4 +404,46 @@ test("工具只有在用户刚用过它时才能弹出问题", async () => {
   await app.keyboard.press("enter");
   await fromTool(app, "question", question);
   expect(app.texts("id:log").join("")).toContain("弹出小窗");
+});
+
+test("选中文字再打开：先列答案，没有选中项；点一条交给工具；Esc 回首页", async () => {
+  const app = await stage({}, { "Shell.selectedText": async () => "#ff8800", "Tools.matching": ["clips"] });
+  app.host.send("panel", "shown");
+  await app.waitFor("id:log");
+  await app.wait(50);
+  expect(app.texts("id:log")[0]).toContain('clips<result {"n":1,"text":"#ff8800"}');
+  expect(app.shows("全部工具")).toBe(true); // 还没算出来，先是首页
+  app.host.send("tool", { tool: "clips", name: "results", data: { n: 0, rows: [{ title: "上一次的" }] } });
+  app.host.send("tool", { tool: "clips", name: "results", data: { n: 1, rows: [{ title: "rgb(255, 136, 0)", note: "RGB", color: "#ff8800" }] } });
+  await app.waitFor("label:rgb(255, 136, 0)");
+  expect(app.shows("上一次的")).toBe(false);
+  expect(chosen(app)).toEqual([]);
+  await app.keyboard.press("escape");
+  expect(app.shows("全部工具")).toBe(true);
+  app.host.send("panel", "shown");
+  await app.wait(50);
+  app.host.send("tool", { tool: "clips", name: "results", data: { n: 3, rows: [{ title: "rgb(255, 136, 0)" }] } });
+  await app.waitFor("label:rgb(255, 136, 0)");
+  await app.press("label:rgb(255, 136, 0)");
+  expect(app.texts("id:log")[0]).toContain('clips<pick {"n":3,"index":0}');
+});
+
+test("“文件”那一页：空着列最近打开的，打字只找文件；预览没有就用图标", async () => {
+  const app = await stage({}, {
+    "Search.recentFiles": async () => [{ id: "/a/昨天.pdf", kind: "file", title: "昨天.pdf", path: "/a/昨天.pdf" }],
+    "Shell.thumbnail": async () => null,
+  });
+  await app.press("label:全部工具");
+  await app.press("label:文件");
+  await app.waitFor("text:昨天.pdf");
+  expect(chosen(app)).toEqual([]);
+  await app.type("id:search", "左半");
+  await app.waitFor("text:左半边.txt");
+  expect(app.shows("左半屏")).toBe(false);
+});
+test("货币：没有汇率时先不显示答案，也不会一打字就下载", async () => {
+  const app = await stage({}, { "Search.answer": (text: string) => (text === "1+1" ? { text: "2", value: "2", rates: null } : { text: "", value: "", rates: "" }) });
+  await app.type("id:search", "100 美元");
+  await app.wait(30);
+  expect(app.shows("回车复制")).toBe(false);
 });

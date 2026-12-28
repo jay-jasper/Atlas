@@ -9,17 +9,14 @@ use std::{
     time::Duration,
 };
 
-use block2::RcBlock;
-use dispatch2::DispatchQueue;
-use objc2::{rc::Retained, runtime::AnyObject};
-use objc2_app_kit::{NSEvent, NSEventMask, NSWorkspace};
-use objc2_foundation::MainThreadMarker;
 use serde::{Deserialize, Serialize};
+
+use crate::tools::runner::{Main, aside, on_main};
 
 use super::{
     ax,
     geometry::{Rect, screen_of},
-    snap::pointer,
+    mouse::{Watch, pointer, pressed, watch},
 };
 
 /// 露在外面多宽。
@@ -61,7 +58,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 }
 
 thread_local! {
-    static MONITOR: std::cell::RefCell<Option<Retained<AnyObject>>> = const { std::cell::RefCell::new(None) };
+    static MONITOR: std::cell::RefCell<Option<Watch>> = const { std::cell::RefCell::new(None) };
 }
 
 fn save(state: &State) {
@@ -72,13 +69,12 @@ fn save(state: &State) {
         eprintln!("记不下收起的窗口：{error}");
     }
     let wanted = !state.all.is_empty();
-    DispatchQueue::main().exec_async(move || {
+    on_main(move |_| {
         MONITOR.with_borrow_mut(|monitor| {
             if !wanted {
-                _ = monitor.take().map(|m| unsafe { NSEvent::removeMonitor(&m) });
+                *monitor = None;
             } else if monitor.is_none() {
-                let handler = RcBlock::new(|_: std::ptr::NonNull<NSEvent>| moved());
-                *monitor = NSEvent::addGlobalMonitorForEventsMatchingMask_handler(NSEventMask::MouseMoved, &handler);
+                *monitor = watch(false, |main, _| moved(main));
             }
         });
     });
@@ -151,7 +147,7 @@ pub fn is_stashed(id: u32) -> bool {
 
 fn slide(id: u32, from: Rect, to: Rect) -> Result<(), String> {
     let window = ax::handle(id)?;
-    let steps = if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() { 1 } else { 8 };
+    let steps = if ax::still() { 1 } else { 8 };
     for step in 1..=steps {
         let t = f64::from(step) / f64::from(steps);
         let eased = 1.0 - (1.0 - t).powi(3);
@@ -164,9 +160,8 @@ fn slide(id: u32, from: Rect, to: Rect) -> Result<(), String> {
 }
 
 /// 指针动了：该滑出来的滑出来，该收回的收回。
-fn moved() {
-    let Some(mtm) = MainThreadMarker::new() else { return };
-    let (_, x, y) = pointer(mtm);
+fn moved(main: Main) {
+    let (_, x, y) = pointer(main);
     let next = with(|state| {
         if state.busy {
             return None;
@@ -182,8 +177,8 @@ fn moved() {
         found
     });
     let Some((id, hidden)) = next else { return };
-    let pressed = NSEvent::pressedMouseButtons() != 0;
-    DispatchQueue::global_queue(dispatch2::GlobalQueueIdentifier::QualityOfService(dispatch2::DispatchQoS::UserInteractive)).exec_async(move || {
+    let pressed = pressed();
+    aside(move || {
         let expected = if hidden.out { hidden.shown() } else { hidden.away() };
         let still = ax::listed_one(id).is_some_and(|w| (w.bounds.x - expected.x).abs() <= 3.0);
         let done = still && !pressed && slide(id, expected, if hidden.out { hidden.away() } else { hidden.shown() }).is_ok();
