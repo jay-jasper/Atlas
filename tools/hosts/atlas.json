@@ -1,0 +1,70 @@
+{
+  "id": "atlas.hosts",
+  "name": {
+    "zh": "Hosts",
+    "en": "Hosts"
+  },
+  "summary": {
+    "zh": "几套方案随开随关，改之前自动备份",
+    "en": "Turn sets of host entries on and off, with a backup before each change"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "Hosts 方案",
+        "en": "Hosts sets"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "hosts",
+        "dns",
+        "domain",
+        "域名"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新建 Hosts 方案",
+        "en": "New hosts set"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "hosts",
+        "new"
+      ]
+    },
+    {
+      "id": "backups",
+      "title": {
+        "zh": "恢复 Hosts 备份",
+        "en": "Restore a hosts backup"
+      },
+      "mode": "view",
+      "icon": "assets/backups.svg",
+      "keywords": [
+        "hosts",
+        "backup",
+        "restore",
+        "备份"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "改 /etc/hosts，每次系统会要管理员密码",
+      "en": "Changes /etc/hosts. macOS asks for an admin password each time"
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "id": "atlas.voicerec",
+  "name": {
+    "zh": "录音",
+    "en": "Audio recorder"
+  },
+  "summary": {
+    "zh": "录电脑的声音、单个应用或麦克风，可以分开存；边录边写进硬盘",
+    "en": "Record system audio, one app or a microphone, on separate tracks. Written to disk as it goes"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "录音",
+        "en": "Record audio"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "record",
+        "audio",
+        "sound",
+        "voice",
+        "memo",
+        "录音",
+        "声音",
+        "内录"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "开始或停止录音",
+        "en": "Start or stop recording"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "record",
+        "audio",
+        "start",
+        "stop",
+        "开始",
+        "停止",
+        "录音"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续录音",
+        "en": "Pause or resume recording"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "record",
+        "audio",
+        "pause",
+        "暂停",
+        "录音"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "听你选的声音，录成文件存到“音乐/Atlas”",
+      "en": "Listens to the sources you pick and saves recordings to Music/Atlas"
+    },
+    "notifications": {
+      "zh": "录音自己停了时告诉你",
+      "en": "Tells you if a recording stops by itself"
+    },
+    "tools.open": {
+      "zh": "把录好的交给去噪、转文字",
+      "en": "Hands recordings to noise removal or transcription"
+    }
+  }
+}

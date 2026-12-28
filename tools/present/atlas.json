@@ -1,0 +1,95 @@
+{
+  "id": "atlas.present",
+  "name": {
+    "zh": "演示模式",
+    "en": "Presentation mode"
+  },
+  "summary": {
+    "zh": "屏幕不黑、桌面干净、不弹通知，结束都恢复原样",
+    "en": "Screen on, desktop clean, no interruptions. Everything goes back when you’re done"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "开始或结束演示",
+        "en": "Start or end presenting"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "present",
+        "presentation",
+        "meeting",
+        "演示",
+        "会议",
+        "勿扰"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "设好演示时自动开勿扰",
+        "en": "Set up Focus for presenting"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "focus",
+        "do",
+        "not",
+        "disturb",
+        "勿扰",
+        "专注"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "awake",
+      "type": "switch",
+      "title": {
+        "zh": "屏幕不变黑",
+        "en": "Keep the screen on"
+      },
+      "default": true
+    },
+    {
+      "id": "icons",
+      "type": "switch",
+      "title": {
+        "zh": "藏起桌面图标",
+        "en": "Hide desktop icons"
+      },
+      "default": true
+    },
+    {
+      "id": "focus",
+      "type": "switch",
+      "title": {
+        "zh": "打开勿扰",
+        "en": "Turn on Do Not Disturb"
+      },
+      "default": false,
+      "note": {
+        "zh": "要先运行一次“设好演示时自动开勿扰”",
+        "en": "Run “Set up Focus for presenting” first"
+      }
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "让屏幕保持亮着，藏起桌面图标，运行你设好的快捷指令",
+      "en": "Keeps the screen on, hides desktop icons and runs the shortcuts you set up"
+    }
+  }
+}

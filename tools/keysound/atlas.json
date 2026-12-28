@@ -1,0 +1,63 @@
+{
+  "id": "atlas.keysound",
+  "name": {
+    "zh": "键盘音效",
+    "en": "Key sounds"
+  },
+  "summary": {
+    "zh": "打字时有机械键盘的声音，按下和抬起不一样",
+    "en": "Mechanical keyboard sounds while you type, different for press and release"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "yellow",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "键盘音效",
+        "en": "Key sounds"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "keyboard",
+        "sound",
+        "typing",
+        "mechanical",
+        "键盘",
+        "声音",
+        "机械",
+        "打字"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关闭键盘音效",
+        "en": "Turn key sounds on or off"
+      },
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "keyboard",
+        "sound",
+        "toggle",
+        "键盘",
+        "声音",
+        "开关"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "知道你按了键就放声音，不记按了什么；要系统的“输入监控”",
+      "en": "Plays a sound when you press a key and doesn’t record which. Needs Input Monitoring"
+    }
+  }
+}

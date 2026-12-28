@@ -1,5 +1,5 @@
 // 自己窗口里的三种样子：光标旁一行一条，底边和侧边一张卡片一条。选中以后旁边出预览。
-import { clipboard, colors, Floating, type Frame, frame, type PickProps, say, usePick } from "atlas-sdk";
+import { clipboard, colors, Floating, type Frame, frame, type PickProps, say, usePick, words } from "atlas-sdk";
 import { accentColor, computed, Image, List, type ListRef, resource, Scroll, signal, Text, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import downIcon from "./assets/down.svg";
@@ -146,7 +146,7 @@ interface OneProps {
   n: number;
   press: () => void;
 }
-const digit = (n: number) => (n < 9 ? `⌘${n + 1}` : "");
+const digit = (n: number) => (n < 9 ? words(`⌘${n + 1}`) : "");
 
 function Row(props: OneProps) {
   const item = () => props.item;

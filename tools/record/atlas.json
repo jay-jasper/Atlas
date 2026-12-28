@@ -1,0 +1,119 @@
+{
+  "id": "atlas.record",
+  "name": {
+    "zh": "录屏",
+    "en": "Screen recorder"
+  },
+  "summary": {
+    "zh": "录一块或整屏，能暂停，断电也留着前半段",
+    "en": "Record an area or the whole screen. Pause anytime, and keep what’s recorded even after a crash"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "area",
+      "title": {
+        "zh": "录一块",
+        "en": "Record an area"
+      },
+      "hotkey": "cmd+shift+6",
+      "icon": "assets/area.svg",
+      "keywords": [
+        "record",
+        "screen",
+        "video",
+        "录像",
+        "录屏"
+      ]
+    },
+    {
+      "id": "screen",
+      "title": {
+        "zh": "录整块屏幕",
+        "en": "Record the whole screen"
+      },
+      "icon": "assets/screen.svg",
+      "keywords": [
+        "record",
+        "full",
+        "screen",
+        "录像",
+        "全屏"
+      ]
+    },
+    {
+      "id": "stop",
+      "title": {
+        "zh": "停止录屏",
+        "en": "Stop recording"
+      },
+      "icon": "assets/stop.svg",
+      "keywords": [
+        "record",
+        "stop",
+        "停止"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续录屏",
+        "en": "Pause or resume recording"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "record",
+        "pause",
+        "暂停"
+      ]
+    },
+    {
+      "id": "mark",
+      "title": {
+        "zh": "录屏时记一个章节",
+        "en": "Add a chapter while recording"
+      },
+      "icon": "assets/mark.svg",
+      "keywords": [
+        "chapter",
+        "marker",
+        "章节",
+        "打点"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "录屏设置",
+        "en": "Recording settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "record",
+        "settings",
+        "microphone",
+        "camera",
+        "麦克风",
+        "摄像头"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "录屏幕、声音，你选了才录麦克风和摄像头",
+      "en": "Records the screen and sound, plus the microphone and camera if you choose them"
+    },
+    "tools.open": {
+      "zh": "把截图交给你装了的其他工具，例如贴图",
+      "en": "Hands the capture to your other tools, such as pinning"
+    }
+  }
+}

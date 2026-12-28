@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Focus dimmer",
+  "id": "atlas.dimmer",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

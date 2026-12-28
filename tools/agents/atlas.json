@@ -1,0 +1,104 @@
+{
+  "id": "atlas.agents",
+  "name": {
+    "zh": "AI 会话状态",
+    "en": "AI session status"
+  },
+  "summary": {
+    "zh": "Claude Code、Codex 在等你或做完了，马上看见，一点就回到那个终端",
+    "en": "See when Claude Code or Codex needs you or is done, and jump back to its terminal"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "ai",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "background": true,
+  "leave": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "AI 会话",
+        "en": "AI sessions"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "claude",
+        "code",
+        "codex",
+        "agent",
+        "session",
+        "ai",
+        "会话",
+        "终端"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "连接 Claude Code 和 Codex",
+        "en": "Connect Claude Code and Codex"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "claude",
+        "code",
+        "codex",
+        "hooks",
+        "connect",
+        "连接"
+      ]
+    },
+    {
+      "id": "go",
+      "title": {
+        "zh": "回到等我的 AI 会话",
+        "en": "Go to the waiting AI session"
+      },
+      "icon": "assets/list.svg",
+      "keywords": [
+        "claude",
+        "codex",
+        "jump",
+        "terminal"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "waiting",
+      "type": "switch",
+      "title": {
+        "zh": "在等我时提醒",
+        "en": "Alert when waiting for me"
+      },
+      "default": true
+    },
+    {
+      "id": "done",
+      "type": "switch",
+      "title": {
+        "zh": "做完时提醒",
+        "en": "Alert when done"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在它们的设置里加几行，看会话的状态，把那个终端叫到前面",
+      "en": "Adds a few lines to their settings, watches session state and brings the terminal forward"
+    },
+    "notifications": {
+      "zh": "在等你、做完了时告诉你",
+      "en": "Tells you when a session waits or finishes"
+    }
+  }
+}

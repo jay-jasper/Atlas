@@ -1,0 +1,55 @@
+{
+  "id": "atlas.ports",
+  "name": {
+    "zh": "端口与进程",
+    "en": "Ports"
+  },
+  "summary": {
+    "zh": "哪个程序占着端口，一下就能关掉",
+    "en": "See what’s using a port and stop it"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "results": "(?:^|[^\\d.]):(\\d{2,5})\\b|^\\s*\\d{4,5}\\s*$|(?i)EADDRINUSE",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "端口与进程",
+        "en": "Ports and processes"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/list.svg",
+      "keywords": [
+        "port",
+        "localhost",
+        "3000",
+        "占用",
+        "lsof",
+        "kill"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "列出监听的端口，结束你选的进程",
+      "en": "Lists listening ports and ends the process you pick"
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "id": "atlas.contextmenu",
+  "name": {
+    "zh": "右键菜单",
+    "en": "Right-click menu"
+  },
+  "summary": {
+    "zh": "在访达右键就能新建文件、复制路径、打开终端",
+    "en": "New file, copy path and open Terminal from Finder’s right-click menu"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "items",
+      "title": {
+        "zh": "右键菜单里放什么",
+        "en": "Choose menu items"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/items.svg",
+      "keywords": [
+        "finder",
+        "context",
+        "menu",
+        "service",
+        "右键",
+        "新建文件",
+        "终端",
+        "路径"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "terminal",
+      "type": "select",
+      "title": {
+        "zh": "用哪个终端",
+        "en": "Terminal app"
+      },
+      "default": "com.apple.Terminal",
+      "options": [
+        {
+          "value": "com.apple.Terminal",
+          "title": {
+            "zh": "终端",
+            "en": "Terminal"
+          }
+        },
+        {
+          "value": "com.googlecode.iterm2",
+          "title": {
+            "zh": "iTerm",
+            "en": "iTerm"
+          }
+        },
+        {
+          "value": "com.mitchellh.ghostty",
+          "title": {
+            "zh": "Ghostty",
+            "en": "Ghostty"
+          }
+        },
+        {
+          "value": "dev.warp.Warp-Stable",
+          "title": {
+            "zh": "Warp",
+            "en": "Warp"
+          }
+        },
+        {
+          "value": "com.microsoft.VSCode",
+          "title": {
+            "zh": "VS Code",
+            "en": "VS Code"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在“服务”文件夹里放你打开的菜单项，关掉就删",
+      "en": "Puts the menu items you turn on in your Services folder and removes them when you turn them off"
+    }
+  },
+  "leave": true
+}

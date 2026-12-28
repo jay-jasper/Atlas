@@ -1,0 +1,91 @@
+{
+  "id": "atlas.nowplaying",
+  "name": {
+    "zh": "正在播放",
+    "en": "Now playing"
+  },
+  "summary": {
+    "zh": "看封面和进度，暂停、换歌、拖进度，写明是哪个应用在放",
+    "en": "Cover, position and controls for whatever is playing, and which app it comes from"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "正在播放",
+        "en": "Now playing"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "now",
+        "playing",
+        "music",
+        "song",
+        "spotify",
+        "正在播放",
+        "音乐",
+        "歌"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "播放或暂停",
+        "en": "Play or pause"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "play",
+        "pause",
+        "music",
+        "播放",
+        "暂停"
+      ]
+    },
+    {
+      "id": "next",
+      "title": {
+        "zh": "下一首",
+        "en": "Next track"
+      },
+      "icon": "assets/next.svg",
+      "keywords": [
+        "next",
+        "skip",
+        "music",
+        "下一首"
+      ]
+    },
+    {
+      "id": "previous",
+      "title": {
+        "zh": "上一首",
+        "en": "Previous track"
+      },
+      "icon": "assets/previous.svg",
+      "keywords": [
+        "previous",
+        "back",
+        "music",
+        "上一首"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "问系统现在在放什么，发出播放、暂停、换歌的指令",
+      "en": "Asks macOS what is playing and sends play, pause and skip"
+    }
+  }
+}

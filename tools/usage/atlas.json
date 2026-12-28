@@ -1,0 +1,49 @@
+{
+  "id": "atlas.usage",
+  "name": {
+    "zh": "AI 用量",
+    "en": "AI usage"
+  },
+  "summary": {
+    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱、额度还剩多少",
+    "en": "What Claude Code and Codex used each day, what it would cost and what’s left"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "ai",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "看 AI 用量",
+        "en": "See AI usage"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "ai",
+        "usage",
+        "token",
+        "cost",
+        "claude",
+        "codex",
+        "用量",
+        "费用",
+        "额度"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读 Claude Code 和 Codex 记录里的用量数字，不读对话；从 GitHub 下载公开的价格表",
+      "en": "Reads the usage numbers in Claude Code and Codex logs, not your conversations, and downloads a public price list from GitHub"
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "atlas.pdf",
+  "name": {
+    "zh": "PDF 工具",
+    "en": "PDF tools"
+  },
+  "summary": {
+    "zh": "合并、拆分、压缩，不用传给网站",
+    "en": "Merge, split and compress without uploading"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "edit",
+      "title": {
+        "zh": "PDF 工具",
+        "en": "PDF tools"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "pdf",
+        "merge",
+        "split",
+        "compress",
+        "rotate",
+        "password",
+        "合并",
+        "拆分",
+        "加密",
+        "解密"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的 PDF，写出处理后的",
+      "en": "Reads the PDFs you give it and writes new ones"
+    }
+  }
+}

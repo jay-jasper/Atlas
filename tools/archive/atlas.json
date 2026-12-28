@@ -1,0 +1,78 @@
+{
+  "id": "atlas.archive",
+  "name": {
+    "zh": "压缩包",
+    "en": "Archives"
+  },
+  "summary": {
+    "zh": "解开、打包、不解压先看里面",
+    "en": "Open, make and look inside archives"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "brown",
+  "commands": [
+    {
+      "id": "look",
+      "title": {
+        "zh": "看压缩包里面",
+        "en": "Look inside an archive"
+      },
+      "mode": "view",
+      "icon": "assets/look.svg",
+      "keywords": [
+        "zip",
+        "rar",
+        "7z",
+        "tar",
+        "unzip",
+        "解压",
+        "压缩包"
+      ]
+    },
+    {
+      "id": "extract",
+      "title": {
+        "zh": "解压选中的",
+        "en": "Extract the selected archives"
+      },
+      "icon": "assets/extract.svg",
+      "keywords": [
+        "unzip",
+        "extract",
+        "解压"
+      ]
+    },
+    {
+      "id": "pack",
+      "title": {
+        "zh": "打包",
+        "en": "Make an archive"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/pack.svg",
+      "keywords": [
+        "zip",
+        "compress",
+        "压缩",
+        "打包",
+        "加密"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的压缩包和文件，写出解开的或打好的",
+      "en": "Reads the archives and files you give it, and writes what it extracts or packs"
+    }
+  }
+}

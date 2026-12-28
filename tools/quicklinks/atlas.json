@@ -1,0 +1,81 @@
+{
+  "id": "atlas.quicklinks",
+  "name": {
+    "zh": "快捷链接",
+    "en": "Quick links"
+  },
+  "summary": {
+    "zh": "带参数的网址，一个词就能搜",
+    "en": "Turn any URL into a search command"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "launcher",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "all",
+      "title": {
+        "zh": "快捷链接",
+        "en": "Quick links"
+      },
+      "mode": "view",
+      "icon": "assets/all.svg",
+      "keywords": [
+        "link",
+        "url",
+        "网址",
+        "搜索引擎"
+      ]
+    },
+    {
+      "id": "new",
+      "title": {
+        "zh": "新建快捷链接",
+        "en": "New quick link"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/new.svg",
+      "keywords": [
+        "add",
+        "link"
+      ]
+    },
+    {
+      "id": "go",
+      "title": {
+        "zh": "打开快捷链接",
+        "en": "Open a quick link"
+      },
+      "mode": "view",
+      "icon": "assets/all.svg",
+      "hidden": true
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "clipboard.read": {
+      "zh": "填进 {剪贴板}",
+      "en": "Fills in {clipboard}"
+    },
+    "selection.read": {
+      "zh": "填进 {选中内容}",
+      "en": "Fills in {selection}"
+    },
+    "program": {
+      "zh": "打开网址、文件夹和应用",
+      "en": "Opens links, folders and apps"
+    }
+  }
+}

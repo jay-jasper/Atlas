@@ -1,0 +1,50 @@
+{
+  "id": "atlas.soundfx",
+  "name": {
+    "zh": "声音反馈",
+    "en": "Sound feedback"
+  },
+  "summary": {
+    "zh": "工具做完或没做成时响一声",
+    "en": "A sound when a tool finishes or fails"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "声音反馈",
+        "en": "Sound feedback"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "sound",
+        "feedback",
+        "alert",
+        "done",
+        "声音",
+        "提示音",
+        "反馈"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "放系统自带的提示音",
+      "en": "Plays the sounds that come with macOS"
+    },
+    "activity.read": {
+      "zh": "知道别的工具做完没有，不知道是什么事",
+      "en": "Learns whether another tool succeeded or failed, not what it did"
+    }
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "id": "atlas.emoji",
+  "name": {
+    "zh": "表情",
+    "en": "Emoji"
+  },
+  "summary": {
+    "zh": "中文英文都能搜，直接放到光标处",
+    "en": "Search by name and insert at the cursor"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "launcher",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "commands": [
+    {
+      "id": "pick",
+      "title": {
+        "zh": "表情",
+        "en": "Emoji"
+      },
+      "mode": "view",
+      "icon": "assets/pick.svg",
+      "keywords": [
+        "emoji",
+        "颜文字",
+        "符号",
+        "biaoqing"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "tone",
+      "type": "select",
+      "title": {
+        "zh": "肤色",
+        "en": "Skin tone"
+      },
+      "default": "",
+      "options": [
+        {
+          "value": "",
+          "title": {
+            "zh": "黄色",
+            "en": "Yellow"
+          }
+        },
+        {
+          "value": "🏻",
+          "title": {
+            "zh": "浅",
+            "en": "Light"
+          }
+        },
+        {
+          "value": "🏼",
+          "title": {
+            "zh": "中浅",
+            "en": "Medium light"
+          }
+        },
+        {
+          "value": "🏽",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "🏾",
+          "title": {
+            "zh": "中深",
+            "en": "Medium dark"
+          }
+        },
+        {
+          "value": "🏿",
+          "title": {
+            "zh": "深",
+            "en": "Dark"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "text.insert": {
+      "zh": "把表情放到光标处",
+      "en": "Inserts the emoji at the cursor"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "读系统自带的表情名字",
+      "en": "Reads the emoji names that come with macOS"
+    }
+  }
+}

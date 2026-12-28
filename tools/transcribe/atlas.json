@@ -1,0 +1,54 @@
+{
+  "id": "atlas.transcribe",
+  "name": {
+    "zh": "音频转写",
+    "en": "Transcribe"
+  },
+  "summary": {
+    "zh": "录音和视频转成文字或字幕，不用上传",
+    "en": "Turn recordings and videos into text or subtitles, without uploading them"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "把录音转成文字",
+        "en": "Turn a recording into text"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/make.svg",
+      "keywords": [
+        "transcribe",
+        "audio",
+        "speech",
+        "text",
+        "subtitles",
+        "srt",
+        "转写",
+        "字幕",
+        "听写"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你选的录音，把文字存在旁边。声音不离开这台电脑",
+      "en": "Reads the recording you pick and saves the text next to it. The audio stays on this Mac"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

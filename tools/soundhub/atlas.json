@@ -1,0 +1,65 @@
+{
+  "id": "atlas.soundhub",
+  "name": {
+    "zh": "声音中心",
+    "en": "Sound control"
+  },
+  "summary": {
+    "zh": "每台设备的音量，谁优先用，耳机连上不抢麦克风，一键静音",
+    "en": "Volume for every device, which one wins, a microphone that stays put, and one-key mute"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "pink",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "声音设备",
+        "en": "Sound devices"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "sound",
+        "audio",
+        "volume",
+        "output",
+        "input",
+        "device",
+        "声音",
+        "音量",
+        "设备",
+        "耳机"
+      ]
+    },
+    {
+      "id": "mic",
+      "title": {
+        "zh": "静音或打开麦克风",
+        "en": "Mute or unmute the microphone"
+      },
+      "icon": "assets/mic.svg",
+      "keywords": [
+        "microphone",
+        "mute",
+        "mic",
+        "麦克风",
+        "静音"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看有哪些声音设备，调音量、静音、换默认设备",
+      "en": "Sees your sound devices, sets volume, mutes and switches the default device"
+    }
+  }
+}

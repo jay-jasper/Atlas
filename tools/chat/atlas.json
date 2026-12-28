@@ -1,0 +1,207 @@
+{
+  "id": "atlas.chat",
+  "name": {
+    "zh": "AI 对话",
+    "en": "AI chat"
+  },
+  "summary": {
+    "zh": "用你自己的 Claude、Codex、密钥或本地模型，聊天和改文字",
+    "en": "Chat and rewrite text with your own Claude, Codex, API key or local model"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "ai",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "chat",
+      "title": {
+        "zh": "问 AI",
+        "en": "Ask AI"
+      },
+      "mode": "view",
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/chat.svg",
+      "keywords": [
+        "ai",
+        "chat",
+        "ask",
+        "claude",
+        "gpt",
+        "llm",
+        "ollama",
+        "聊天",
+        "对话",
+        "问"
+      ]
+    },
+    {
+      "id": "selected",
+      "title": {
+        "zh": "拿选中的内容问 AI",
+        "en": "Ask AI about the selection"
+      },
+      "icon": "assets/selected.svg",
+      "keywords": [
+        "ai",
+        "selection",
+        "ask",
+        "选中"
+      ]
+    },
+    {
+      "id": "skills",
+      "title": {
+        "zh": "AI 技能",
+        "en": "AI skills"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/skills.svg",
+      "keywords": [
+        "ai",
+        "skill",
+        "rewrite",
+        "改写",
+        "润色",
+        "技能"
+      ]
+    },
+    {
+      "id": "fix",
+      "title": {
+        "zh": "改错别字和语病",
+        "en": "Fix spelling and grammar"
+      },
+      "icon": "assets/fix.svg",
+      "keywords": [
+        "ai",
+        "grammar",
+        "spelling",
+        "proofread",
+        "错别字",
+        "语病",
+        "纠错"
+      ]
+    },
+    {
+      "id": "polish",
+      "title": {
+        "zh": "润色选中的文字",
+        "en": "Improve the selected text"
+      },
+      "icon": "assets/polish.svg",
+      "keywords": [
+        "ai",
+        "improve",
+        "polish",
+        "rewrite",
+        "润色"
+      ]
+    },
+    {
+      "id": "history",
+      "title": {
+        "zh": "以前的 AI 对话",
+        "en": "Past AI chats"
+      },
+      "mode": "view",
+      "icon": "assets/history.svg",
+      "keywords": [
+        "ai",
+        "history",
+        "chat",
+        "历史",
+        "对话"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "AI 设置",
+        "en": "AI settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "ai",
+        "settings",
+        "model",
+        "api",
+        "key",
+        "模型",
+        "密钥"
+      ]
+    },
+    {
+      "id": "models",
+      "title": {
+        "zh": "选模型",
+        "en": "Pick a model"
+      },
+      "mode": "view",
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "ai",
+        "model",
+        "模型"
+      ]
+    },
+    {
+      "id": "skill",
+      "title": {
+        "zh": "加一个 AI 技能",
+        "en": "Add an AI skill"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/skill.svg",
+      "keywords": [
+        "ai",
+        "skill",
+        "add"
+      ]
+    },
+    {
+      "id": "change",
+      "title": {
+        "zh": "看改了哪里",
+        "en": "See the changes"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/polish.svg",
+      "keywords": [
+        "ai",
+        "changes"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "连接你选的 AI，或运行你装好的 claude、codex 命令；你要时截一张图",
+      "en": "Connects to the AI you pick, or runs your installed claude or codex command, and takes a screenshot when you ask"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "selection.read": {
+      "zh": "带上你选中的内容",
+      "en": "Takes the text you selected"
+    },
+    "text.insert": {
+      "zh": "替换选中的内容，或放到光标处",
+      "en": "Replace the selection or insert at the cursor"
+    }
+  }
+}

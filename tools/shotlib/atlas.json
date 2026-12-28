@@ -1,0 +1,92 @@
+{
+  "id": "atlas.shotlib",
+  "name": {
+    "zh": "截图库",
+    "en": "Capture library"
+  },
+  "summary": {
+    "zh": "截过的都在这里，能搜图上的字",
+    "en": "Every capture in one place, searchable by the text in it"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "background": true,
+  "commands": [
+    {
+      "id": "browse",
+      "title": {
+        "zh": "截图库",
+        "en": "Capture library"
+      },
+      "mode": "view",
+      "icon": "assets/browse.svg",
+      "keywords": [
+        "library",
+        "screenshots",
+        "history",
+        "截图",
+        "历史"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "days",
+      "type": "select",
+      "title": {
+        "zh": "截图留多久",
+        "en": "Keep captures for"
+      },
+      "note": {
+        "zh": "过期的进废纸篓，收藏的一直留着",
+        "en": "Older ones go to the Trash. Starred ones stay"
+      },
+      "default": "30",
+      "options": [
+        {
+          "value": "7",
+          "title": {
+            "zh": "7 天",
+            "en": "7 days"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "30 天",
+            "en": "30 days"
+          }
+        },
+        {
+          "value": "90",
+          "title": {
+            "zh": "90 天",
+            "en": "90 days"
+          }
+        },
+        {
+          "value": "never",
+          "title": {
+            "zh": "一直留着",
+            "en": "Forever"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读“图片/Atlas”文件夹，在本机认图上的字",
+      "en": "Reads the Pictures/Atlas folder and the text in it on this Mac"
+    },
+    "tools.open": {
+      "zh": "把截图交给你装了的其他工具，例如贴图",
+      "en": "Hands the capture to your other tools, such as pinning"
+    }
+  }
+}

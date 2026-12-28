@@ -1,0 +1,49 @@
+{
+  "id": "atlas.gif",
+  "name": {
+    "zh": "GIF 处理",
+    "en": "GIF maker"
+  },
+  "summary": {
+    "zh": "视频转 GIF，先告诉你大约多大",
+    "en": "Turns video into GIF and tells you the size first"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "视频转 GIF",
+        "en": "Video to GIF"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/make.svg",
+      "keywords": [
+        "gif",
+        "video",
+        "convert",
+        "动图"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你选的视频，把 GIF 存在旁边",
+      "en": "Reads the video you pick and saves the GIF next to it"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

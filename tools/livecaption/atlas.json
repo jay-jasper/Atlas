@@ -1,0 +1,72 @@
+{
+  "id": "atlas.livecaption",
+  "name": {
+    "zh": "实时字幕",
+    "en": "Live captions"
+  },
+  "summary": {
+    "zh": "电脑里放什么，屏幕上就出字幕，能带译文",
+    "en": "Captions for anything your Mac plays, with a translation if you like"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关掉实时字幕",
+        "en": "Turn live captions on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "caption",
+        "subtitles",
+        "live",
+        "translate",
+        "字幕",
+        "同传"
+      ]
+    },
+    {
+      "id": "through",
+      "title": {
+        "zh": "鼠标穿过字幕",
+        "en": "Let clicks pass through captions"
+      },
+      "icon": "assets/through.svg",
+      "keywords": [
+        "caption",
+        "click",
+        "through",
+        "穿透"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "实时字幕设置",
+        "en": "Live caption settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "caption",
+        "settings",
+        "language",
+        "语言"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "听电脑正在播放的声音或麦克风，在屏幕上显示字幕，不保存，不上传",
+      "en": "Listens to what your Mac plays or to the microphone and shows captions. Nothing is saved or uploaded"
+    }
+  }
+}

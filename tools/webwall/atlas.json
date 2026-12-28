@@ -1,0 +1,45 @@
+{
+  "id": "atlas.webwall",
+  "name": {
+    "zh": "网页壁纸",
+    "en": "Web wallpaper"
+  },
+  "summary": {
+    "zh": "把网页或视频放在桌面最底层",
+    "en": "Put a web page or video behind your desktop"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "网页壁纸",
+        "en": "Web wallpaper"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "wallpaper",
+        "web",
+        "video",
+        "desktop",
+        "壁纸",
+        "动态"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在桌面最底层显示你填的网页或你选的视频",
+      "en": "Shows the page or video you choose behind your desktop"
+    }
+  }
+}

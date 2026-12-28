@@ -1,0 +1,46 @@
+{
+  "id": "atlas.levels",
+  "name": {
+    "zh": "电平表",
+    "en": "Level meter"
+  },
+  "summary": {
+    "zh": "声音有多响，会不会破音",
+    "en": "See how loud it is and whether it will clip"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "电平表",
+        "en": "Level meter"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "audio",
+        "level",
+        "meter",
+        "peak",
+        "db",
+        "电平",
+        "音量",
+        "分贝"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "听麦克风或电脑的声音来算响度，不录下来",
+      "en": "Listens to a microphone or system audio to measure it. Nothing is recorded"
+    }
+  }
+}

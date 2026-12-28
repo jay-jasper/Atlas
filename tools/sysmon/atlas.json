@@ -1,0 +1,98 @@
+{
+  "id": "atlas.sysmon",
+  "name": {
+    "zh": "系统监控",
+    "en": "System monitor"
+  },
+  "summary": {
+    "zh": "处理器、内存、网速、磁盘和风扇，一眼看清",
+    "en": "CPU, memory, network, disk and fans at a glance"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "overview",
+      "title": {
+        "zh": "系统监控",
+        "en": "System monitor"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/overview.svg",
+      "keywords": [
+        "cpu",
+        "memory",
+        "gpu",
+        "内存",
+        "处理器",
+        "风扇",
+        "网速",
+        "性能"
+      ]
+    },
+    {
+      "id": "processes",
+      "title": {
+        "zh": "最忙的进程",
+        "en": "Busiest processes"
+      },
+      "mode": "view",
+      "icon": "assets/processes.svg",
+      "keywords": [
+        "process",
+        "top",
+        "kill",
+        "进程",
+        "占用",
+        "活动监视器"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "cpu",
+      "type": "number",
+      "title": {
+        "zh": "处理器一直高过多少就提醒，0 是不提醒",
+        "en": "Alert when CPU stays above this percentage. 0 turns it off"
+      },
+      "default": 0
+    },
+    {
+      "id": "memory",
+      "type": "switch",
+      "title": {
+        "zh": "内存吃紧时提醒",
+        "en": "Alert when memory pressure is critical"
+      },
+      "default": false
+    },
+    {
+      "id": "minutes",
+      "type": "number",
+      "title": {
+        "zh": "持续几分钟才算",
+        "en": "For how many minutes"
+      },
+      "default": 5
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读处理器、内存、磁盘和网络的用量，结束你选的进程",
+      "en": "Reads CPU, memory, disk and network use, and ends the process you pick"
+    },
+    "notifications": {
+      "zh": "一直超过你设的上限时提醒",
+      "en": "Tells you when use stays above your limit"
+    }
+  }
+}

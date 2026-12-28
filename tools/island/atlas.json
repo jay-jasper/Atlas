@@ -1,0 +1,57 @@
+{
+  "id": "atlas.island",
+  "name": {
+    "zh": "刘海岛",
+    "en": "Notch island"
+  },
+  "summary": {
+    "zh": "平时看不见，计时、录制、有谁等你时才出现",
+    "en": "Hidden until something’s running or waiting for you"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "background": true,
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关闭刘海岛",
+        "en": "Turn the notch island on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "notch",
+        "dynamic",
+        "island",
+        "刘海",
+        "灵动岛"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "on",
+      "type": "switch",
+      "title": {
+        "zh": "开着",
+        "en": "On"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "activity.read": {
+      "zh": "显示别的工具正在忙的事",
+      "en": "Shows what other tools are doing"
+    },
+    "program": {
+      "zh": "在刘海旁边画一个小窗口",
+      "en": "Draws a small window around the notch"
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "id": "atlas.rss",
+  "name": {
+    "zh": "RSS 阅读",
+    "en": "RSS reader"
+  },
+  "summary": {
+    "zh": "贴网址就能订阅，在这里看正文，断网也能看",
+    "en": "Paste an address to subscribe and read articles here, even offline"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "没读的文章",
+        "en": "Unread articles"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "rss",
+        "feed",
+        "news",
+        "reader",
+        "订阅",
+        "文章",
+        "阅读"
+      ]
+    },
+    {
+      "id": "feeds",
+      "title": {
+        "zh": "管理订阅",
+        "en": "Manage feeds"
+      },
+      "mode": "view",
+      "icon": "assets/feeds.svg",
+      "keywords": [
+        "rss",
+        "feeds",
+        "opml",
+        "订阅"
+      ]
+    },
+    {
+      "id": "stars",
+      "title": {
+        "zh": "收藏的文章",
+        "en": "Starred articles"
+      },
+      "mode": "view",
+      "icon": "assets/stars.svg",
+      "keywords": [
+        "rss",
+        "starred",
+        "收藏"
+      ]
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "订阅这个网址",
+        "en": "Subscribe to this address"
+      },
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/add.svg",
+      "keywords": [
+        "rss",
+        "subscribe",
+        "add",
+        "订阅"
+      ]
+    },
+    {
+      "id": "one",
+      "title": {
+        "zh": "一个源的文章",
+        "en": "Articles from one feed"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/list.svg"
+    },
+    {
+      "id": "read",
+      "title": {
+        "zh": "看正文",
+        "en": "Read"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/list.svg"
+    }
+  ],
+  "settings": [
+    {
+      "id": "every",
+      "type": "number",
+      "title": {
+        "zh": "每隔多少分钟更新",
+        "en": "Refresh every this many minutes"
+      },
+      "default": 30
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你订阅的网站，取文章正文，在浏览器里打开链接",
+      "en": "Reads the sites you subscribe to, gets articles and opens links in your browser"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

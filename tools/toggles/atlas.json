@@ -1,0 +1,83 @@
+{
+  "id": "atlas.toggles",
+  "name": {
+    "zh": "快捷开关",
+    "en": "Quick toggles"
+  },
+  "summary": {
+    "zh": "深色模式、麦克风、Wi-Fi、夜览，一处开关",
+    "en": "Dark mode, microphone, Wi-Fi and Night Shift in one place"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "home": [
+    "all"
+  ],
+  "commands": [
+    {
+      "id": "all",
+      "title": {
+        "zh": "快捷开关",
+        "en": "Quick toggles"
+      },
+      "mode": "view",
+      "icon": "assets/all.svg",
+      "keywords": [
+        "switch",
+        "toggle",
+        "控制中心"
+      ]
+    },
+    {
+      "id": "dark",
+      "title": {
+        "zh": "切换深色模式",
+        "en": "Toggle dark mode"
+      },
+      "icon": "assets/dark.svg",
+      "keywords": [
+        "dark",
+        "light",
+        "暗色",
+        "夜间"
+      ]
+    },
+    {
+      "id": "mic",
+      "title": {
+        "zh": "静音或打开麦克风",
+        "en": "Mute or unmute microphone"
+      },
+      "icon": "assets/mic.svg",
+      "keywords": [
+        "mute",
+        "mic",
+        "闭麦"
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": {
+        "zh": "显示或隐藏桌面图标",
+        "en": "Show or hide desktop icons"
+      },
+      "icon": "assets/desktop.svg",
+      "keywords": [
+        "desktop",
+        "icons",
+        "桌面"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读取和改变这些开关",
+      "en": "Reads and changes these switches"
+    }
+  }
+}

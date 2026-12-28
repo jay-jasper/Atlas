@@ -1,0 +1,90 @@
+{
+  "id": "atlas.btbattery",
+  "name": {
+    "zh": "蓝牙设备电量",
+    "en": "Bluetooth batteries"
+  },
+  "summary": {
+    "zh": "耳机、鼠标、键盘还剩多少电，低了提醒",
+    "en": "Charge left in your headphones, mouse and keyboard, with a low battery alert"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "蓝牙设备电量",
+        "en": "Bluetooth batteries"
+      },
+      "mode": "view",
+      "icon": "assets/show.svg",
+      "keywords": [
+        "bluetooth",
+        "battery",
+        "airpods",
+        "mouse",
+        "耳机",
+        "电量"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "low",
+      "type": "select",
+      "title": {
+        "zh": "低于多少提醒",
+        "en": "Alert below"
+      },
+      "default": "20",
+      "options": [
+        {
+          "value": "0",
+          "title": {
+            "zh": "不提醒",
+            "en": "Never"
+          }
+        },
+        {
+          "value": "10",
+          "title": {
+            "zh": "10%",
+            "en": "10%"
+          }
+        },
+        {
+          "value": "20",
+          "title": {
+            "zh": "20%",
+            "en": "20%"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "30%",
+            "en": "30%"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "用蓝牙问连着的设备还剩多少电",
+      "en": "Asks connected devices over Bluetooth how much charge is left"
+    },
+    "notifications": {
+      "zh": "电量低时提醒",
+      "en": "Tells you when a battery is low"
+    }
+  }
+}

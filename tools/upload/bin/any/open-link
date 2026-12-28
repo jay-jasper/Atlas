@@ -1,0 +1,4 @@
+#!/bin/sh
+# 只打开网址，别的都不开
+case "$1" in http://*|https://*|HTTP*://*) exec /usr/bin/open "$1" ;; esac
+exit 1

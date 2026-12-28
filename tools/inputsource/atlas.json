@@ -1,0 +1,61 @@
+{
+  "id": "atlas.inputsource",
+  "name": {
+    "zh": "输入法自动切换",
+    "en": "Input source switcher"
+  },
+  "summary": {
+    "zh": "切到终端自动变英文，切到微信自动变中文",
+    "en": "English in Terminal, your language in chats, without thinking"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "input",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "输入法自动切换",
+        "en": "Input source switcher"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "input",
+        "source",
+        "keyboard",
+        "ime",
+        "输入法",
+        "中英文",
+        "切换"
+      ]
+    },
+    {
+      "id": "log",
+      "title": {
+        "zh": "最近 24 小时的切换",
+        "en": "Switches in the last 24 hours"
+      },
+      "mode": "view",
+      "icon": "assets/log.svg",
+      "keywords": [
+        "input",
+        "log",
+        "输入法",
+        "记录"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看你在用哪个应用，换输入法",
+      "en": "Sees which app you’re using and changes the input source"
+    }
+  }
+}

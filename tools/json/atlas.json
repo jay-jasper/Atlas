@@ -1,0 +1,47 @@
+{
+  "id": "atlas.json",
+  "name": {
+    "zh": "JSON",
+    "en": "JSON"
+  },
+  "summary": {
+    "zh": "排版、压缩、找错，数字和顺序原样保留",
+    "en": "Format, minify and check, keeping numbers and key order as written"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.1",
+  "category": "developer",
+  "color": "indigo",
+  "results": "^\\s*[\\[{][\\s\\S]*[\\]}]\\s*$",
+  "commands": [
+    {
+      "id": "open",
+      "title": {
+        "zh": "整理 JSON",
+        "en": "Format JSON"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/braces.svg",
+      "keywords": [
+        "格式化",
+        "format",
+        "minify",
+        "压缩"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

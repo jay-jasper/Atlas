@@ -1,0 +1,215 @@
+import { type Action, ask, colors, copyText, db, files as dialogs, List, openCommand, program, say, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
+import { effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { TextView } from "nsh/base";
+
+interface Feed {
+  url: string;
+  title: string;
+  site: string;
+  etag: string;
+  modified: string;
+  failed: string | null;
+}
+interface Entry {
+  id: string;
+  feed: string;
+  title: string;
+  link: string;
+  body: string;
+  /** 从原网页取回来的正文。 */
+  full: string | null;
+  at: number;
+  read: number;
+  star: number;
+  source: string;
+}
+interface Loaded { of?: string; url: string; title: string; site: string; etag: string; modified: string; same?: boolean; failed?: string; over?: boolean; entries: { id: string; title: string; link: string; body: string; at: number }[] }
+const ready = db.run([
+  { sql: "CREATE TABLE IF NOT EXISTS feeds (url TEXT PRIMARY KEY, title TEXT NOT NULL, site TEXT NOT NULL, etag TEXT NOT NULL, modified TEXT NOT NULL, failed TEXT)" },
+  { sql: "CREATE TABLE IF NOT EXISTS entries (id TEXT NOT NULL, feed TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL, body TEXT NOT NULL, full TEXT, at INTEGER NOT NULL, seen INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0, star INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (feed, id))" },
+]);
+/** 读过、没收藏、源里也没有了的，留这么多天。 */
+const KEPT = 60;
+const round = signal(0);
+const loading = signal(false);
+const rows = async <T,>(sql: string, params: (string | number)[] = []) => { await ready; return (await db.query<Record<string, unknown>>(sql, params)) as unknown as T[]; };
+const feeds = () => rows<Feed>("SELECT * FROM feeds ORDER BY title COLLATE NOCASE");
+async function change(all: { sql: string; params: (string | number | null)[] }[]): Promise<void> { await ready; await db.run(all); round.update((n) => n + 1); await show(); }
+async function put(got: Loaded, url: string, fresh = false): Promise<void> {
+  const now = Date.now();
+  await ready;
+  await db.run([
+    fresh ? { sql: "INSERT OR IGNORE INTO feeds (url, title, site, etag, modified) VALUES (?, ?, ?, ?, ?)", params: [url, got.title, got.site, got.etag, got.modified] } : { sql: "UPDATE feeds SET site = ?, etag = ?, modified = ?, failed = NULL WHERE url = ?", params: [got.site, got.etag, got.modified, url] },
+    // 改过内容的更新，读没读、收没收藏不动；刚订阅时只有最新的 20 篇算没读
+    ...got.entries.map((e, n) => ({ sql: "INSERT INTO entries (id, feed, title, link, body, at, seen, read) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(feed, id) DO UPDATE SET title = excluded.title, link = excluded.link, body = excluded.body, seen = excluded.seen", params: [e.id, url, e.title, e.link, e.body, e.at || now - n, now, fresh && n >= 20 ? 1 : 0] })),
+  ]);
+}
+async function refresh(): Promise<void> {
+  if (loading()) return;
+  const all = await feeds();
+  if (!all.length) return show();
+  loading.set(true);
+  await new Promise<void>((resolve) => {
+    let left = Promise.resolve();
+    void program.start<Loaded>("rss", ["load"], {
+      message(m) {
+        if (m.over) return;
+        left = left.then(async () => { if (m.failed) await db.run([{ sql: "UPDATE feeds SET failed = ? WHERE url = ?", params: [m.failed, m.of!] }]); else if (!m.same) await put(m, m.of!); else await db.run([{ sql: "UPDATE feeds SET failed = NULL WHERE url = ?", params: [m.of!] }]); }).catch((error: Error) => console.warn(error.message));
+      },
+      end: () => void left.then(resolve),
+    }).then((job) => job.send(all.map(({ url, etag, modified }) => ({ url, etag, modified }))).then(() => {}), () => resolve());
+  });
+  await db.run([{ sql: "DELETE FROM entries WHERE read = 1 AND star = 0 AND seen < ?", params: [Date.now() - KEPT * 86_400_000] }]);
+  loading.set(false);
+  round.update((n) => n + 1);
+  await show();
+}
+async function show(): Promise<void> {
+  const fresh = await rows<Entry>("SELECT e.*, f.title AS source FROM entries e JOIN feeds f ON f.url = e.feed WHERE read = 0 ORDER BY at DESC LIMIT 5");
+  const [count] = await rows<{ n: number }>("SELECT COUNT(*) AS n FROM entries WHERE read = 0");
+  widget.set({ rows: fresh.map((e) => ({ id: key(e), title: e.title, note: e.source })), note: count?.n ? String(count.n) : "", empty: say("都看完了", "All caught up") });
+}
+const key = (e: Pick<Entry, "feed" | "id">) => JSON.stringify([e.feed, e.id]);
+const mark = (e: Entry, column: "read" | "star", on: boolean) => change([{ sql: `UPDATE entries SET ${column} = ? WHERE feed = ? AND id = ?`, params: [on ? 1 : 0, e.feed, e.id] }]);
+const out = (link: string) => program.json("rss", ["open", link]);
+async function subscribe(typed: string): Promise<void> {
+  const got = await working(say("正在找订阅源", "Looking for a feed"), program.json<Loaded>("rss", ["find", typed], { seconds: 90 }));
+  const have = (await feeds()).some((f) => f.url === got.url);
+  if (have) return toast(say("已经订阅了", "Already subscribed"));
+  await put(got, got.url, true);
+  round.update((n) => n + 1);
+  await show();
+  setSearchText("");
+  toast(say(`订阅了“${got.title}”`, `Subscribed to ${got.title}`));
+}
+async function bring(): Promise<void> {
+  const file = await dialogs.open(["opml", "xml"]);
+  if (!file) return;
+  const all = await program.json<{ url: string; title: string }[]>("rss", ["opml"], { input: file.text });
+  await change(all.map((f) => ({ sql: "INSERT OR IGNORE INTO feeds (url, title, site, etag, modified) VALUES (?, ?, '', '', '')", params: [f.url, f.title || f.url] })));
+  toast(say(`导入了 ${all.length} 个源，正在更新`, `Imported ${all.length} feeds. Updating`));
+  void refresh();
+}
+async function carry(): Promise<void> {
+  const safe = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const lines = (await feeds()).map((f) => `    <outline type="rss" text="${safe(f.title)}" title="${safe(f.title)}" xmlUrl="${safe(f.url)}" htmlUrl="${safe(f.site)}"/>`);
+  await dialogs.save("feeds.opml", `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Feeds</title></head>\n  <body>\n${lines.join("\n")}\n  </body>\n</opml>\n`);
+}
+const looksLikeLink = (t: string) => /^(https?:\/\/|feed:)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
+function Entries(props: { only?: "star"; feed?: string }) {
+  const found = resource(async () => {
+    round();
+    const typed = searchText().trim();
+    const where = [props.only === "star" ? "star = 1" : typed || props.feed ? "1" : "read = 0", ...(props.feed ? ["feed = ?"] : []), ...(typed && !looksLikeLink(typed) ? ["(e.title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"] : [])];
+    const like = `%${typed.replace(/[\\%_]/g, "\\$&")}%`;
+    return await rows<Entry>(`SELECT e.*, f.title AS source FROM entries e LEFT JOIN feeds f ON f.url = e.feed WHERE ${where.join(" AND ")} ORDER BY at DESC LIMIT 300`, [...(props.feed ? [props.feed] : []), ...(typed && !looksLikeLink(typed) ? [like, like] : [])]);
+  });
+  const actions = (e: Entry): Action[] => [
+    { title: say("看正文", "Read"), run: () => openCommand("read", { id: key(e) }) },
+    { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: async () => { await mark(e, "read", true); await out(e.link); } },
+    { title: e.star ? say("不收藏了", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: () => mark(e, "star", !e.star) },
+    { title: e.read ? say("标成没读", "Mark unread") : say("标成读过", "Mark read"), shortcut: "mod+u", run: () => mark(e, "read", !e.read) },
+  ];
+  return (
+    <List
+      items={found() ?? []}
+      loading={(found.loading() && !found()) || (loading() && !(found() ?? []).length)}
+      id={key}
+      title={(e) => e.title}
+      detail={(e) => `${e.source ?? ""}  ${new Date(Number(e.at)).toLocaleDateString()}${e.star ? say("  收藏", "  Starred") : ""}`}
+      preview={(e) => <Scroll style={{ flex: 1 }}><Text style={{ padding: 16, fontSize: 13, lineHeight: 20, color: colors().text }}>{(e.full ?? e.body).slice(0, 1500)}</Text></Scroll>}
+      selectFirst={searchText() !== "" && !looksLikeLink(searchText())}
+      placeholder={say("搜文章，或者贴网址来订阅", "Search, or paste an address to subscribe")}
+      status={loading() ? say("正在更新", "Updating") : ""}
+      empty={found.error() ? (found.error() as Error).message : looksLikeLink(searchText()) ? say("按 ⌘N 订阅这个网址", "Press ⌘N to subscribe to this address") : searchText() ? say("没有找到", "Nothing found") : props.only ? say("还没有收藏", "Nothing starred yet") : say("都看完了。贴一个网址来订阅", "All caught up. Paste an address to subscribe")}
+      actions={actions}
+      always={[
+        ...(looksLikeLink(searchText()) ? [{ title: say("订阅这个网址", "Subscribe to this address"), shortcut: "mod+n", run: () => subscribe(searchText()) }] : []),
+        { title: say("更新", "Refresh"), shortcut: "mod+r", run: refresh },
+        ...(props.only ? [] : [{ title: say("全部标成读过", "Mark all read"), run: () => change([props.feed ? { sql: "UPDATE entries SET read = 1 WHERE feed = ?", params: [props.feed] } : { sql: "UPDATE entries SET read = 1", params: [] }]) }]),
+        { title: say("收藏的", "Starred"), run: () => openCommand("stars") },
+        { title: say("管理订阅", "Manage feeds"), run: () => openCommand("feeds") },
+      ]}
+    />
+  );
+}
+function Feeds() {
+  const found = resource(async () => (round(), feeds()));
+  return (
+    <List
+      items={(found() ?? []).filter((f) => `${f.title} ${f.url}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
+      loading={found.loading() && !found()}
+      id={(f) => f.url}
+      title={(f) => f.title}
+      detail={(f) => (f.failed ? say(`更新失败：${f.failed}`, `Failed: ${f.failed}`) : f.url.replace(/^https?:\/\//, ""))}
+      selectFirst={searchText() !== ""}
+      placeholder={say("找订阅，或者贴网址来订阅", "Find a feed, or paste an address")}
+      empty={searchText() ? say("没有找到。是网址的话按 ⌘N 订阅", "Nothing found. If it’s an address, press ⌘N to subscribe") : say("还没有订阅。贴一个网址，按 ⌘N", "No feeds yet. Paste an address and press ⌘N")}
+      actions={(f) => [
+        { title: say("看它的文章", "See its articles"), run: () => openCommand("one", { id: f.url }) },
+        { title: say("复制源的网址", "Copy feed address"), shortcut: "mod+shift+c", run: () => copyText(f.url) },
+        { title: say("退订", "Unsubscribe"), shortcut: "mod+backspace", run: async () => { if ((await ask(say(`退订“${f.title}”？收藏的文章会留着`, `Unsubscribe from “${f.title}”? Starred articles stay`), [say("退订", "Unsubscribe"), say("取消", "Cancel")])) === 0) await change([{ sql: "DELETE FROM entries WHERE feed = ? AND star = 0", params: [f.url] }, { sql: "DELETE FROM feeds WHERE url = ?", params: [f.url] }]); } },
+      ]}
+      always={[...(looksLikeLink(searchText()) ? [{ title: say("订阅这个网址", "Subscribe to this address"), shortcut: "mod+n", run: () => subscribe(searchText()) }] : []), { title: say("导入 OPML", "Import OPML"), run: bring }, { title: say("导出 OPML", "Export OPML"), run: carry }]}
+    />
+  );
+}
+function Read(props: { id: string }) {
+  const [feed, id] = JSON.parse(props.id) as [string, string];
+  const entry = signal<Entry | null>(null);
+  const busy = signal(false);
+  const full = async () => {
+    const e = entry();
+    if (!e || busy()) return;
+    busy.set(true);
+    try {
+      const text = await program.json<string>("rss", ["full", e.link], { seconds: 60 });
+      await db.run([{ sql: "UPDATE entries SET full = ? WHERE feed = ? AND id = ?", params: [text, feed, id] }]);
+      entry.set({ ...e, full: text });
+    } catch (error) { toast((error as Error).message, true); }
+    busy.set(false);
+  };
+  untracked(() => void rows<Entry>("SELECT e.*, f.title AS source FROM entries e LEFT JOIN feeds f ON f.url = e.feed WHERE e.feed = ? AND e.id = ?", [feed, id]).then(async ([e]) => {
+    if (!e) return;
+    entry.set(e);
+    await mark(e, "read", true);
+    // 源里只给了几句，就去原网页取正文
+    if (e.full === null && e.body.length < 600 && e.link) await full();
+  }));
+  effect(() => {
+    const e = entry();
+    setChrome({ search: false, title: e?.title ?? "", status: busy() ? say("正在取全文", "Getting the full article") : e?.source ?? "", actions: e ? [
+      { title: say("在浏览器里打开", "Open in browser"), run: () => out(e.link) },
+      { title: e.star ? say("不收藏了", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: async () => { await mark(e, "star", !e.star); entry.set({ ...e, star: e.star ? 0 : 1 }); } },
+      ...(e.full === null ? [{ title: say("从原网页取全文", "Get the full article"), shortcut: "mod+f", run: full }] : []),
+      { title: say("复制网址", "Copy link"), shortcut: "mod+shift+c", run: () => copyText(e.link) },
+    ] : [] });
+  });
+  return (
+    <Scroll style={{ flex: 1 }}>
+      <If when={entry()}>
+        {(e) => (
+          <View style={{ paddingHorizontal: 48, paddingVertical: 24, gap: 12, maxWidth: 760, alignSelf: "center", width: "100%" }}>
+            <Text role="header" style={{ fontSize: 24, lineHeight: 32, fontWeight: 700, color: colors().text }}>{e().title}</Text>
+            <Text style={{ fontSize: 12, color: colors().sub }}>{`${e().source ?? ""}  ${new Date(Number(e().at)).toLocaleString()}`}</Text>
+            <TextView markdown={e().full ?? e().body} options={{ html: false }} selectable onLinkPress={({ url }) => void out(url)} styles={{ root: { fontSize: 16, lineHeight: 27, color: colors().text }, link: { color: colors().text, textDecorationLine: "underline" }, codeBlock: { backgroundColor: colors().land, borderRadius: 8, padding: 12, fontSize: 13 }, code: { fontFamily: "Menlo", fontSize: 14 } }} />
+          </View>
+        )}
+      </If>
+    </Scroll>
+  );
+}
+let timer: ReturnType<typeof setInterval> | undefined;
+widget.onPick((id) => openCommand("read", { id }));
+tool({
+  list: { view: () => <Entries /> },
+  stars: { view: () => <Entries only="star" /> },
+  one: { view: (input) => <Entries feed={input.id} /> },
+  feeds: { view: () => <Feeds /> },
+  read: { view: (input) => <Read id={input.id ?? "[]"} /> },
+  add: { run: async (input) => { if (input.text) { await subscribe(input.text); await openCommand("list"); } else await openCommand("feeds"); } },
+}, () => {
+  void show();
+  void refresh();
+  effect(() => { const minutes = Math.max(5, Number(setting("every") ?? 30)); clearInterval(timer); timer = setInterval(() => void refresh(), minutes * 60_000); });
+});

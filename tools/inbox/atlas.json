@@ -1,0 +1,86 @@
+{
+  "id": "atlas.inbox",
+  "name": {
+    "zh": "收件箱",
+    "en": "Inbox"
+  },
+  "summary": {
+    "zh": "选中的文件、网址、文字，一步放进来，处理完打勾",
+    "en": "Put selected files, links and text in one place, then tick them off"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "收件箱",
+        "en": "Inbox"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "inbox",
+        "todo",
+        "later",
+        "收件箱",
+        "待办",
+        "稍后"
+      ]
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "把选中的放进收件箱",
+        "en": "Add the selection to the inbox"
+      },
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/add.svg",
+      "keywords": [
+        "inbox",
+        "add",
+        "later",
+        "收件箱",
+        "稍后"
+      ]
+    },
+    {
+      "id": "done",
+      "title": {
+        "zh": "处理完的",
+        "en": "Finished items"
+      },
+      "mode": "view",
+      "icon": "assets/done.svg",
+      "keywords": [
+        "inbox",
+        "done",
+        "完成"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "打开你放进来的文件和网址",
+      "en": "Opens the files and links you added"
+    },
+    "selection.read": {
+      "zh": "把你选中的内容放进来",
+      "en": "Adds what you selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

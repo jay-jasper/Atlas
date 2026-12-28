@@ -1,0 +1,51 @@
+{
+  "id": "atlas.imgsmall",
+  "name": {
+    "zh": "图片压缩",
+    "en": "Image compressor"
+  },
+  "summary": {
+    "zh": "图片变小，看不出差别",
+    "en": "Smaller images that look the same"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "commands": [
+    {
+      "id": "shrink",
+      "title": {
+        "zh": "压缩图片",
+        "en": "Compress images"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/shrink.svg",
+      "keywords": [
+        "compress",
+        "image",
+        "png",
+        "jpg",
+        "heic",
+        "tinypng",
+        "压缩",
+        "图片",
+        "变小"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的图片，写出压缩后的",
+      "en": "Reads the images you give it and writes smaller ones"
+    }
+  }
+}

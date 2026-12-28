@@ -1,0 +1,45 @@
+{
+  "id": "atlas.diff",
+  "name": {
+    "zh": "文本对比",
+    "en": "Compare text"
+  },
+  "summary": {
+    "zh": "两段文字哪里不同，改动的字标出来",
+    "en": "See what changed between two pieces of text"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "developer",
+  "color": "red",
+  "commands": [
+    {
+      "id": "compare",
+      "title": {
+        "zh": "对比两段文字",
+        "en": "Compare two texts"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/diff.svg",
+      "keywords": [
+        "diff",
+        "差异",
+        "比较"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "clipboard.read": {
+      "zh": "按“用剪贴板”时，读现在复制着的文字",
+      "en": "Reads what you last copied when you press Use clipboard"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "id": "atlas.scenes",
+  "name": {
+    "zh": "场景",
+    "en": "Scenes"
+  },
+  "summary": {
+    "zh": "按接的显示器、网络、时间、应用自动换一套设置，离开时自动复原",
+    "en": "Switches your setup by display, network, time or app, and puts it back afterwards"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "automation",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "background": true,
+  "leave": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "场景",
+        "en": "Scenes"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "scene",
+        "mode",
+        "profile",
+        "context",
+        "场景",
+        "模式",
+        "情景"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新建场景",
+        "en": "New scene"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "scene",
+        "new",
+        "新建",
+        "场景"
+      ]
+    },
+    {
+      "id": "auto",
+      "title": {
+        "zh": "场景回到自动",
+        "en": "Back to automatic scenes"
+      },
+      "icon": "assets/auto.svg",
+      "keywords": [
+        "scene",
+        "auto",
+        "自动"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看电脑现在的情形，改深色、音量、墙纸这些设置，打开你选的应用",
+      "en": "Watches your setup, changes settings like appearance, volume and wallpaper, and opens the apps you pick"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+import { expect, test } from "nsh/test";
+import { sizeText } from "../shared/units";
+import { alarm, averager, DAY, type Sample, slots } from "./history";
+
+const sample = (cpu: number): Sample => ({ cpu, cores: [], gpu: null, memory: { used: 5, all: 10, compressed: 0, swap: 0, pressure: 1 }, read: 0, write: 0, down: cpu * 2, up: 0, free: 0, size: 0, fans: [] });
+
+test("合成每分钟", () => {
+  const add = averager();
+  expect(add(sample(10), 60_000)).toBe(null);
+  expect(add(sample(30), 90_000)).toBe(null);
+  expect(add(sample(50), 120_000)).toEqual({ at: 1, cpu: 20, memory: 50, down: 40, up: 0 });
+});
+test("没记录的不当成 0", () => {
+  const now = 10_000 * 60_000;
+  const all = slots([{ at: 10_000, cpu: 7, memory: 0, down: 0, up: 0 }, { at: 10_000 - DAY + 1, cpu: 3, memory: 0, down: 0, up: 0 }, { at: 1, cpu: 99, memory: 0, down: 0, up: 0 }], (m) => m.cpu, now, 24);
+  expect([all[0], all[1], all.at(-1), all.length]).toEqual([3, null, 7, 24]);
+});
+test("一直超过才提醒，只提醒一次", () => {
+  const check = alarm();
+  expect([0, 4, 5, 6].map((m) => check(true, 5, m * 60_000))).toEqual([false, false, true, false]);
+  check(false, 5, 7 * 60_000);
+  expect([8, 13].map((m) => check(true, 5, m * 60_000))).toEqual([false, true]);
+});
+test("大小", () => {
+  expect([0, 999, 1000, 1500, 112_626_192_384, 5_600_000_000].map((n) => sizeText(n))).toEqual(["0 B", "999 B", "1 KB", "1.5 KB", "113 GB", "5.60 GB"]);
+  expect(sizeText(38654705664, 1024)).toBe("36 GB");
+});

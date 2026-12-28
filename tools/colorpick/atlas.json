@@ -1,0 +1,122 @@
+{
+  "id": "atlas.colorpick",
+  "name": {
+    "zh": "屏幕取色",
+    "en": "Color picker"
+  },
+  "summary": {
+    "zh": "取屏幕上任意一点的颜色，取完就复制",
+    "en": "Pick any color on screen and copy it"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "color",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "pick",
+      "title": {
+        "zh": "取一个颜色",
+        "en": "Pick a color"
+      },
+      "icon": "assets/pick.svg",
+      "keywords": [
+        "color",
+        "picker",
+        "eyedropper",
+        "吸管",
+        "颜色",
+        "色号"
+      ]
+    },
+    {
+      "id": "recent",
+      "title": {
+        "zh": "取过的颜色",
+        "en": "Recent colors"
+      },
+      "mode": "view",
+      "icon": "assets/recent.svg",
+      "keywords": [
+        "color",
+        "history",
+        "调色板"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "format",
+      "type": "select",
+      "title": {
+        "zh": "复制成什么写法",
+        "en": "Copy as"
+      },
+      "default": "HEX",
+      "options": [
+        {
+          "value": "HEX",
+          "title": {
+            "zh": "HEX",
+            "en": "HEX"
+          }
+        },
+        {
+          "value": "RGB",
+          "title": {
+            "zh": "RGB",
+            "en": "RGB"
+          }
+        },
+        {
+          "value": "HSL",
+          "title": {
+            "zh": "HSL",
+            "en": "HSL"
+          }
+        },
+        {
+          "value": "OKLCH",
+          "title": {
+            "zh": "OKLCH",
+            "en": "OKLCH"
+          }
+        },
+        {
+          "value": "Display P3",
+          "title": {
+            "zh": "Display P3",
+            "en": "Display P3"
+          }
+        },
+        {
+          "value": "SwiftUI",
+          "title": {
+            "zh": "SwiftUI",
+            "en": "SwiftUI"
+          }
+        },
+        {
+          "value": "UIKit",
+          "title": {
+            "zh": "UIKit",
+            "en": "UIKit"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "看清屏幕上的像素",
+      "en": "Reads the pixels on screen"
+    }
+  }
+}

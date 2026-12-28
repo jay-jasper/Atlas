@@ -1,0 +1,61 @@
+{
+  "id": "atlas.mouse",
+  "name": {
+    "zh": "鼠标增强",
+    "en": "Mouse"
+  },
+  "summary": {
+    "zh": "普通鼠标的侧键、手势、加速度随你定",
+    "en": "Side buttons, gestures and acceleration your way"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "input",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "鼠标增强",
+        "en": "Mouse"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "mouse",
+        "button",
+        "back",
+        "forward",
+        "acceleration",
+        "gesture",
+        "侧键",
+        "加速度",
+        "手势"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "暂停或继续鼠标增强",
+        "en": "Pause or resume Mouse"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "mouse",
+        "pause",
+        "暂停"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "听鼠标按键，替你按快捷键，改指针加速度",
+      "en": "Listens to mouse buttons, presses shortcuts for you and changes pointer acceleration"
+    }
+  }
+}

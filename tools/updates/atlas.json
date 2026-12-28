@@ -1,0 +1,49 @@
+{
+  "id": "atlas.updates",
+  "name": {
+    "zh": "应用更新",
+    "en": "App updates"
+  },
+  "summary": {
+    "zh": "一张表看哪些应用有新版本，写明从哪查到的",
+    "en": "One list of apps with newer versions, and where each answer came from"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "看应用更新",
+        "en": "See app updates"
+      },
+      "mode": "view",
+      "icon": "assets/show.svg",
+      "keywords": [
+        "update",
+        "upgrade",
+        "app",
+        "version",
+        "homebrew",
+        "更新",
+        "升级",
+        "版本"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "向 App Store、应用自己的更新地址、Homebrew 和 GitHub 问版本号。只查，不替你装",
+      "en": "Asks the App Store, each app’s own update address, Homebrew and GitHub for version numbers. It only checks, never installs"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

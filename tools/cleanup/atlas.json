@@ -1,0 +1,46 @@
+{
+  "id": "atlas.cleanup",
+  "name": {
+    "zh": "空间清理",
+    "en": "Free up space"
+  },
+  "summary": {
+    "zh": "清掉能自动重建的缓存，每项写明删了会怎样",
+    "en": "Clear caches that rebuild themselves, with a plain note on what each one means"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "清理空间",
+        "en": "Free up space"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "cleanup",
+        "clean",
+        "cache",
+        "space",
+        "disk",
+        "清理",
+        "缓存",
+        "空间"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "量缓存有多大，把你选的移到废纸篓",
+      "en": "Measures caches and moves the ones you pick to the Trash"
+    }
+  }
+}

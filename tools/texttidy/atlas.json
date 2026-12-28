@@ -1,0 +1,52 @@
+{
+  "id": "atlas.texttidy",
+  "name": {
+    "zh": "文本整理",
+    "en": "Tidy text"
+  },
+  "summary": {
+    "zh": "换大小写和命名风格，排序、去重、数字数",
+    "en": "Change case, sort, remove duplicates and count"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.1",
+  "category": "clipboard-text",
+  "color": "orange",
+  "results": "[\\s\\S]{2,}",
+  "commands": [
+    {
+      "id": "tidy",
+      "title": {
+        "zh": "整理选中的文字",
+        "en": "Tidy the selected text"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/lines.svg",
+      "keywords": [
+        "大小写",
+        "去重",
+        "排序",
+        "字数",
+        "case",
+        "sort"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "text.insert": {
+      "zh": "用整理好的替换你选中的文字",
+      "en": "Replace your selection with the tidied text"
+    }
+  }
+}

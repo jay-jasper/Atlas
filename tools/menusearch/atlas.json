@@ -1,0 +1,59 @@
+{
+  "id": "atlas.menusearch",
+  "name": {
+    "zh": "菜单栏项目搜索",
+    "en": "Menu item search"
+  },
+  "summary": {
+    "zh": "打几个字，点开当前应用菜单里的任何一条",
+    "en": "Type a few letters to click any menu item"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "launcher",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "menus",
+      "title": {
+        "zh": "搜当前应用的菜单",
+        "en": "Search menu items"
+      },
+      "mode": "view",
+      "icon": "assets/menus.svg",
+      "keywords": [
+        "menu",
+        "item",
+        "search",
+        "菜单",
+        "搜索"
+      ]
+    },
+    {
+      "id": "icons",
+      "title": {
+        "zh": "打开菜单栏右边的图标",
+        "en": "Open a menu bar icon"
+      },
+      "mode": "view",
+      "icon": "assets/icons.svg",
+      "keywords": [
+        "menu",
+        "bar",
+        "icon",
+        "status",
+        "图标",
+        "状态栏"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读当前应用的菜单和菜单栏图标，替你点你选的那一条",
+      "en": "Reads the current app’s menus and menu bar icons and clicks the one you pick"
+    }
+  }
+}

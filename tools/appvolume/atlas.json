@@ -1,0 +1,47 @@
+{
+  "id": "atlas.appvolume",
+  "name": {
+    "zh": "应用音量",
+    "en": "App volume"
+  },
+  "summary": {
+    "zh": "每个应用单独调音量、静音、选从哪里放",
+    "en": "Set the volume, mute or output of each app on its own"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "调应用的音量",
+        "en": "Adjust app volume"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "app",
+        "volume",
+        "mixer",
+        "sound",
+        "应用",
+        "音量",
+        "混音"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "接过你调过的应用的声音，改好音量再放出来；不录下来",
+      "en": "Takes the audio of apps you adjust, changes the volume and plays it. Nothing is recorded"
+    }
+  }
+}

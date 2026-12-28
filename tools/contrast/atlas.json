@@ -1,0 +1,41 @@
+{
+  "id": "atlas.contrast",
+  "name": {
+    "zh": "对比度检查",
+    "en": "Contrast checker"
+  },
+  "summary": {
+    "zh": "两个颜色放一起，字看不看得清",
+    "en": "Check whether text is readable on a background"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "color",
+  "color": "gray",
+  "commands": [
+    {
+      "id": "check",
+      "title": {
+        "zh": "检查颜色对比度",
+        "en": "Check color contrast"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/half.svg",
+      "keywords": [
+        "wcag",
+        "无障碍",
+        "accessibility"
+      ],
+      "search": false
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

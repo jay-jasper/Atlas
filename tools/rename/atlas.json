@@ -1,0 +1,61 @@
+{
+  "id": "atlas.rename",
+  "name": {
+    "zh": "批量改名",
+    "en": "Batch rename"
+  },
+  "summary": {
+    "zh": "一次改很多文件名，先看结果再改",
+    "en": "Rename many files at once and preview the result"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "commands": [
+    {
+      "id": "names",
+      "title": {
+        "zh": "批量改名",
+        "en": "Rename files"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/names.svg",
+      "keywords": [
+        "rename",
+        "batch",
+        "regex",
+        "改名",
+        "重命名",
+        "编号"
+      ]
+    },
+    {
+      "id": "undo",
+      "title": {
+        "zh": "撤销上次批量改名",
+        "en": "Undo the last rename"
+      },
+      "icon": "assets/undo.svg",
+      "keywords": [
+        "undo",
+        "rename",
+        "撤销"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "改你给的文件的名字",
+      "en": "Renames the files you give it"
+    }
+  }
+}

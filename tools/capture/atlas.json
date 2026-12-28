@@ -1,0 +1,122 @@
+{
+  "id": "atlas.capture",
+  "name": {
+    "zh": "截图与标注",
+    "en": "Capture and annotate"
+  },
+  "summary": {
+    "zh": "框一块，就地画，再按一个字母决定去向",
+    "en": "Pick an area, mark it up, then press one letter to send it on"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "area",
+      "title": {
+        "zh": "截图",
+        "en": "Capture an area"
+      },
+      "hotkey": "cmd+shift+2",
+      "icon": "assets/area.svg",
+      "keywords": [
+        "screenshot",
+        "capture",
+        "snip",
+        "jt",
+        "截屏"
+      ]
+    },
+    {
+      "id": "again",
+      "title": {
+        "zh": "再截上次的区域",
+        "en": "Capture the last area again"
+      },
+      "icon": "assets/again.svg",
+      "keywords": [
+        "screenshot",
+        "repeat",
+        "重复"
+      ]
+    },
+    {
+      "id": "screen",
+      "title": {
+        "zh": "截整块屏幕",
+        "en": "Capture the whole screen"
+      },
+      "icon": "assets/screen.svg",
+      "keywords": [
+        "screenshot",
+        "full",
+        "全屏"
+      ]
+    },
+    {
+      "id": "timer",
+      "title": {
+        "zh": "三秒后截图",
+        "en": "Capture in three seconds"
+      },
+      "icon": "assets/timer.svg",
+      "keywords": [
+        "screenshot",
+        "delay",
+        "timer",
+        "延时"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "标注一张图片",
+        "en": "Annotate an image"
+      },
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "annotate",
+        "markup",
+        "image",
+        "标注"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "keep",
+      "type": "switch",
+      "title": {
+        "zh": "每张都留一份",
+        "en": "Keep a copy of every capture"
+      },
+      "note": {
+        "zh": "存在“图片”里的 Atlas 文件夹",
+        "en": "Saved in the Atlas folder in Pictures"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "拍下屏幕，让你在上面框和画",
+      "en": "Captures the screen so you can select and draw on it"
+    },
+    "tools.open": {
+      "zh": "把截图交给你装了的其他工具，例如贴图",
+      "en": "Hands the capture to your other tools, such as pinning"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "atlas.denoise",
+  "name": {
+    "zh": "去噪",
+    "en": "Noise removal"
+  },
+  "summary": {
+    "zh": "录音和视频里只留人声，做之前能试听对比",
+    "en": "Keeps only the voice in recordings and videos. Compare before you save"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "audio",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "clean",
+      "title": {
+        "zh": "去掉噪声",
+        "en": "Remove noise"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/clean.svg",
+      "keywords": [
+        "noise",
+        "denoise",
+        "clean",
+        "voice",
+        "isolate",
+        "去噪",
+        "降噪",
+        "人声"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你选的文件，在这台电脑上去噪，写一个新文件",
+      "en": "Reads the files you pick, cleans them on this Mac and writes a new file"
+    },
+    "selection.read": {
+      "zh": "处理访达里选中的录音和视频",
+      "en": "Works on the recordings and videos selected in Finder"
+    }
+  }
+}

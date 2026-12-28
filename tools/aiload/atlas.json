@@ -1,0 +1,43 @@
+{
+  "id": "atlas.aiload",
+  "name": {
+    "zh": "本地 AI 负载",
+    "en": "Local AI load"
+  },
+  "summary": {
+    "zh": "本机加载了哪些模型，占多少内存，一键卸载",
+    "en": "See which local models are loaded and unload them"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "models",
+      "title": {
+        "zh": "本地 AI 负载",
+        "en": "Local AI load"
+      },
+      "mode": "view",
+      "icon": "assets/models.svg",
+      "keywords": [
+        "ollama",
+        "lm",
+        "studio",
+        "模型",
+        "显存",
+        "llm"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读 Ollama、LM Studio 加载了哪些模型，卸载你选的",
+      "en": "Reads which models Ollama and LM Studio have loaded and unloads the one you pick"
+    }
+  }
+}

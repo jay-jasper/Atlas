@@ -1,0 +1,111 @@
+{
+  "id": "atlas.scripts",
+  "name": {
+    "zh": "脚本",
+    "en": "Scripts"
+  },
+  "summary": {
+    "zh": "脚本放进文件夹就成了命令，能处理选中的内容；认得 Raycast 的写法",
+    "en": "Scripts in a folder become commands and can work on your selection. Reads Raycast’s format"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "automation",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "脚本",
+        "en": "Scripts"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "script",
+        "shell",
+        "command",
+        "raycast",
+        "bash",
+        "python",
+        "脚本",
+        "命令"
+      ]
+    },
+    {
+      "id": "new",
+      "title": {
+        "zh": "新建脚本",
+        "en": "New script"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/new.svg",
+      "keywords": [
+        "script",
+        "new",
+        "新建",
+        "脚本"
+      ]
+    },
+    {
+      "id": "result",
+      "title": {
+        "zh": "上次脚本的结果",
+        "en": "Last script output"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/result.svg",
+      "keywords": [
+        "script",
+        "output",
+        "result",
+        "结果"
+      ]
+    },
+    {
+      "id": "review",
+      "title": {
+        "zh": "看脚本内容",
+        "en": "Script contents"
+      },
+      "mode": "view",
+      "search": false,
+      "hidden": true,
+      "icon": "assets/result.svg"
+    },
+    {
+      "id": "fill",
+      "title": {
+        "zh": "填脚本的参数",
+        "en": "Script values"
+      },
+      "mode": "view",
+      "search": false,
+      "hidden": true,
+      "icon": "assets/result.svg"
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "运行你放进文件夹、看过内容的脚本",
+      "en": "Runs the scripts you put in the folder, after you’ve read them"
+    },
+    "selection.read": {
+      "zh": "把选中的内容交给脚本",
+      "en": "Gives your selection to the script"
+    },
+    "text.insert": {
+      "zh": "脚本要求时，用结果替换选中的文字",
+      "en": "Replaces the selected text with the output when a script asks for it"
+    },
+    "clipboard.write": {
+      "zh": "脚本要求时，复制结果",
+      "en": "Copies the output when a script asks for it"
+    }
+  }
+}

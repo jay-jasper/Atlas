@@ -1,0 +1,156 @@
+{
+  "id": "atlas.calendar",
+  "name": {
+    "zh": "日历",
+    "en": "Calendar"
+  },
+  "summary": {
+    "zh": "下一场还有多久、一键入会；农历、节气、放假调休；写一句话就能新建",
+    "en": "Countdown to your next event with one-click join, and add events by typing a sentence"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "month",
+      "title": {
+        "zh": "日历",
+        "en": "Calendar"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/month.svg",
+      "keywords": [
+        "calendar",
+        "month",
+        "event",
+        "日历",
+        "农历",
+        "节气",
+        "日程",
+        "新建"
+      ]
+    },
+    {
+      "id": "soon",
+      "title": {
+        "zh": "接下来的日程",
+        "en": "Upcoming events"
+      },
+      "mode": "view",
+      "icon": "assets/soon.svg",
+      "keywords": [
+        "calendar",
+        "upcoming",
+        "schedule",
+        "日程",
+        "接下来"
+      ]
+    },
+    {
+      "id": "join",
+      "title": {
+        "zh": "加入下一场会",
+        "en": "Join the next meeting"
+      },
+      "icon": "assets/join.svg",
+      "keywords": [
+        "meeting",
+        "join",
+        "zoom",
+        "meet",
+        "teams",
+        "会议",
+        "腾讯会议",
+        "飞书",
+        "入会"
+      ]
+    },
+    {
+      "id": "calendars",
+      "title": {
+        "zh": "选要看的日历",
+        "en": "Choose calendars"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/calendars.svg",
+      "keywords": [
+        "calendar",
+        "choose",
+        "日历"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "lead",
+      "type": "number",
+      "title": {
+        "zh": "提前几分钟提醒，0 是不提醒",
+        "en": "Minutes before an event to remind you, 0 for never"
+      },
+      "default": 5
+    },
+    {
+      "id": "bar",
+      "type": "switch",
+      "title": {
+        "zh": "一小时内有日程时，在菜单栏倒计时",
+        "en": "Count down in the menu bar within an hour of an event"
+      },
+      "default": true
+    },
+    {
+      "id": "china",
+      "type": "select",
+      "title": {
+        "zh": "农历、节气和中国放假安排",
+        "en": "Chinese lunar dates and holidays"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "title": {
+            "zh": "跟着语言",
+            "en": "Follow language"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "zh": "显示",
+            "en": "Show"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "zh": "不显示",
+            "en": "Hide"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读写你的日历，打开会议链接，从 GitHub 下载放假安排",
+      "en": "Reads and adds to your calendars, opens meeting links and downloads public holidays from GitHub"
+    },
+    "notifications": {
+      "zh": "日程快开始时提醒你",
+      "en": "Reminds you before an event starts"
+    }
+  }
+}

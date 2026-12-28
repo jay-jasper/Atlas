@@ -1,0 +1,47 @@
+{
+  "id": "atlas.battery",
+  "name": {
+    "zh": "电池健康",
+    "en": "Battery health"
+  },
+  "summary": {
+    "zh": "还剩多少容量、多少次循环、现在用多少电",
+    "en": "Capacity left, cycles and what it’s drawing now"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "电池健康",
+        "en": "Battery health"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "battery",
+        "health",
+        "cycle",
+        "capacity",
+        "电池",
+        "循环",
+        "容量"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读电池的容量、温度和功率，每天记一次",
+      "en": "Reads battery capacity, temperature and power, and notes capacity once a day"
+    }
+  }
+}

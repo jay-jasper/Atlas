@@ -1,0 +1,164 @@
+{
+  "id": "atlas.syscmd",
+  "name": {
+    "zh": "系统命令",
+    "en": "System commands"
+  },
+  "summary": {
+    "zh": "锁屏、睡眠、清空废纸篓、退出全部应用",
+    "en": "Lock, sleep, empty the Trash, quit all apps"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "launcher",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "lock",
+      "title": {
+        "zh": "锁定屏幕",
+        "en": "Lock screen"
+      },
+      "icon": "assets/lock.svg",
+      "keywords": [
+        "lock",
+        "锁屏"
+      ]
+    },
+    {
+      "id": "sleep",
+      "title": {
+        "zh": "让电脑睡眠",
+        "en": "Sleep"
+      },
+      "icon": "assets/sleep.svg",
+      "keywords": [
+        "sleep",
+        "休眠",
+        "待机"
+      ]
+    },
+    {
+      "id": "display-off",
+      "title": {
+        "zh": "关闭显示器",
+        "en": "Turn off displays"
+      },
+      "icon": "assets/display-off.svg",
+      "keywords": [
+        "display",
+        "黑屏",
+        "息屏"
+      ]
+    },
+    {
+      "id": "screensaver",
+      "title": {
+        "zh": "启动屏幕保护程序",
+        "en": "Start screen saver"
+      },
+      "icon": "assets/screensaver.svg",
+      "keywords": [
+        "screensaver",
+        "屏保"
+      ]
+    },
+    {
+      "id": "empty-trash",
+      "title": {
+        "zh": "清空废纸篓",
+        "en": "Empty Trash"
+      },
+      "icon": "assets/empty-trash.svg",
+      "keywords": [
+        "trash",
+        "垃圾桶",
+        "回收站"
+      ]
+    },
+    {
+      "id": "eject",
+      "title": {
+        "zh": "推出全部磁盘",
+        "en": "Eject all disks"
+      },
+      "icon": "assets/eject.svg",
+      "keywords": [
+        "eject",
+        "弹出",
+        "U盘",
+        "移动硬盘"
+      ]
+    },
+    {
+      "id": "quit-all",
+      "title": {
+        "zh": "退出全部应用",
+        "en": "Quit all apps"
+      },
+      "icon": "assets/quit-all.svg",
+      "keywords": [
+        "quit",
+        "close",
+        "关闭全部"
+      ]
+    },
+    {
+      "id": "hide-others",
+      "title": {
+        "zh": "隐藏其他应用",
+        "en": "Hide other apps"
+      },
+      "icon": "assets/hide-others.svg",
+      "keywords": [
+        "hide"
+      ]
+    },
+    {
+      "id": "log-out",
+      "title": {
+        "zh": "退出登录",
+        "en": "Log out"
+      },
+      "icon": "assets/log-out.svg",
+      "keywords": [
+        "logout",
+        "注销"
+      ]
+    },
+    {
+      "id": "restart",
+      "title": {
+        "zh": "重新启动电脑",
+        "en": "Restart"
+      },
+      "icon": "assets/restart.svg",
+      "keywords": [
+        "reboot",
+        "重启"
+      ]
+    },
+    {
+      "id": "shut-down",
+      "title": {
+        "zh": "关机",
+        "en": "Shut down"
+      },
+      "icon": "assets/shut-down.svg",
+      "keywords": [
+        "shutdown",
+        "power",
+        "off"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "锁屏、睡眠、退出应用",
+      "en": "Locks, sleeps and quits apps"
+    }
+  }
+}

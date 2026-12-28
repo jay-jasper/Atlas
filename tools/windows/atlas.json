@@ -12,7 +12,8 @@
   "atlasApi": "1.0",
   "category": "desktop",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "background": true,
   "home": [
@@ -710,8 +711,8 @@
         "en": "Place windows when dragged to a screen edge"
       },
       "note": {
-        "zh": "macOS 自己的平铺开着时，以系统的为准",
-        "en": "When macOS tiling is on, the system’s is used"
+        "zh": "系统自己的贴靠开着时，以系统的为准",
+        "en": "When the system’s own tiling is on, it is used instead"
       },
       "default": true
     },
@@ -723,8 +724,8 @@
         "en": "Hold ⌃⌥ and flick to place a window"
       },
       "note": {
-        "zh": "朝左、右、上、下或四角移动指针再松开。旁白开着时不启用",
-        "en": "Move the pointer left, right, up, down or to a corner, then let go. Off while VoiceOver is on"
+        "zh": "朝左、右、上、下或四角移动指针再松开。读屏软件开着时不启用",
+        "en": "Move the pointer left, right, up, down or to a corner, then let go. Off while a screen reader is on"
       },
       "default": true
     },

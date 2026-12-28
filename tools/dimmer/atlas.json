@@ -1,0 +1,85 @@
+{
+  "id": "atlas.dimmer",
+  "name": {
+    "zh": "专注压暗",
+    "en": "Focus dimmer"
+  },
+  "summary": {
+    "zh": "只有当前窗口是亮的",
+    "en": "Only the window you’re using stays bright"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "background": true,
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关闭专注压暗",
+        "en": "Turn the focus dimmer on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "dim",
+        "focus",
+        "hazeover",
+        "压暗",
+        "专注"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "dark",
+      "type": "select",
+      "title": {
+        "zh": "多暗",
+        "en": "How dark"
+      },
+      "default": "0.45",
+      "options": [
+        {
+          "value": "0.25",
+          "title": {
+            "zh": "淡",
+            "en": "Light"
+          }
+        },
+        {
+          "value": "0.45",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "0.7",
+          "title": {
+            "zh": "深",
+            "en": "Dark"
+          }
+        }
+      ]
+    },
+    {
+      "id": "on",
+      "type": "switch",
+      "title": {
+        "zh": "Atlas 打开时就压暗",
+        "en": "Dim when Atlas starts"
+      },
+      "default": false
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看哪个窗口在最前面，在它后面铺一层暗色",
+      "en": "Sees which window is in front and puts a dark layer behind it"
+    }
+  }
+}

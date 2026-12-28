@@ -1,0 +1,98 @@
+{
+  "id": "atlas.shelf",
+  "name": {
+    "zh": "暂存架",
+    "en": "Shelf"
+  },
+  "summary": {
+    "zh": "拖着东西晃一晃，架子就出现；先放着，换个地方再拖出去",
+    "en": "Shake while dragging to open a shelf. Drop things there, then drag them out somewhere else"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "打开或收起暂存架",
+        "en": "Show or hide the shelf"
+      },
+      "icon": "assets/show.svg",
+      "keywords": [
+        "shelf",
+        "drag",
+        "drop",
+        "暂存",
+        "拖拽",
+        "架子"
+      ]
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "把选中的放到暂存架",
+        "en": "Put the selection on the shelf"
+      },
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/add.svg",
+      "keywords": [
+        "shelf",
+        "add",
+        "暂存"
+      ]
+    },
+    {
+      "id": "clear",
+      "title": {
+        "zh": "清空暂存架",
+        "en": "Clear the shelf"
+      },
+      "icon": "assets/clear.svg",
+      "keywords": [
+        "shelf",
+        "clear",
+        "清空"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "shake",
+      "type": "switch",
+      "title": {
+        "zh": "拖着东西晃一晃就打开",
+        "en": "Open when I shake while dragging"
+      },
+      "default": true
+    },
+    {
+      "id": "keep",
+      "type": "switch",
+      "title": {
+        "zh": "拖出去以后还留在架子上",
+        "en": "Keep items after dragging them out"
+      },
+      "default": false
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "显示能拖进拖出的架子，看你是不是拖着东西在晃鼠标",
+      "en": "Shows the shelf and notices when you shake the mouse while dragging"
+    },
+    "selection.read": {
+      "zh": "把你选中的文件或文字放上去",
+      "en": "Puts the files or text you selected on the shelf"
+    }
+  }
+}

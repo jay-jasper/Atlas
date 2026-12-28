@@ -1,0 +1,215 @@
+{
+  "id": "atlas.shotlate",
+  "name": {
+    "zh": "截图翻译",
+    "en": "Translate a capture"
+  },
+  "summary": {
+    "zh": "框一块，译文盖在原来的位置上",
+    "en": "Pick an area and see the translation in place"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "area",
+      "title": {
+        "zh": "翻译屏幕上的一块",
+        "en": "Translate part of the screen"
+      },
+      "icon": "assets/area.svg",
+      "keywords": [
+        "translate",
+        "screenshot",
+        "翻译",
+        "截图"
+      ]
+    },
+    {
+      "id": "file",
+      "title": {
+        "zh": "翻译图片里的字",
+        "en": "Translate text in an image"
+      },
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/file.svg",
+      "keywords": [
+        "translate",
+        "image",
+        "翻译",
+        "图片"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "mine",
+      "type": "select",
+      "title": {
+        "zh": "翻译成",
+        "en": "Translate into"
+      },
+      "default": "zh-Hans",
+      "options": [
+        {
+          "value": "zh-Hans",
+          "title": {
+            "zh": "简体中文",
+            "en": "简体中文"
+          }
+        },
+        {
+          "value": "zh-Hant",
+          "title": {
+            "zh": "繁體中文",
+            "en": "繁體中文"
+          }
+        },
+        {
+          "value": "en",
+          "title": {
+            "zh": "English",
+            "en": "English"
+          }
+        },
+        {
+          "value": "ja",
+          "title": {
+            "zh": "日本語",
+            "en": "日本語"
+          }
+        },
+        {
+          "value": "ko",
+          "title": {
+            "zh": "한국어",
+            "en": "한국어"
+          }
+        },
+        {
+          "value": "fr",
+          "title": {
+            "zh": "Français",
+            "en": "Français"
+          }
+        },
+        {
+          "value": "de",
+          "title": {
+            "zh": "Deutsch",
+            "en": "Deutsch"
+          }
+        },
+        {
+          "value": "es",
+          "title": {
+            "zh": "Español",
+            "en": "Español"
+          }
+        },
+        {
+          "value": "ru",
+          "title": {
+            "zh": "Русский",
+            "en": "Русский"
+          }
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "type": "select",
+      "title": {
+        "zh": "本来就是这种语言时，翻译成",
+        "en": "If it’s already in that language, translate into"
+      },
+      "default": "en",
+      "options": [
+        {
+          "value": "zh-Hans",
+          "title": {
+            "zh": "简体中文",
+            "en": "简体中文"
+          }
+        },
+        {
+          "value": "zh-Hant",
+          "title": {
+            "zh": "繁體中文",
+            "en": "繁體中文"
+          }
+        },
+        {
+          "value": "en",
+          "title": {
+            "zh": "English",
+            "en": "English"
+          }
+        },
+        {
+          "value": "ja",
+          "title": {
+            "zh": "日本語",
+            "en": "日本語"
+          }
+        },
+        {
+          "value": "ko",
+          "title": {
+            "zh": "한국어",
+            "en": "한국어"
+          }
+        },
+        {
+          "value": "fr",
+          "title": {
+            "zh": "Français",
+            "en": "Français"
+          }
+        },
+        {
+          "value": "de",
+          "title": {
+            "zh": "Deutsch",
+            "en": "Deutsch"
+          }
+        },
+        {
+          "value": "es",
+          "title": {
+            "zh": "Español",
+            "en": "Español"
+          }
+        },
+        {
+          "value": "ru",
+          "title": {
+            "zh": "Русский",
+            "en": "Русский"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "拍下你框的地方，在本机认字和翻译",
+      "en": "Captures the area you pick, then reads and translates it on this Mac"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "atlas.packets",
+  "name": {
+    "zh": "数据包监控",
+    "en": "Packet monitor"
+  },
+  "summary": {
+    "zh": "这台电脑在和谁通信，哪个应用在传，传了多少",
+    "en": "Who your Mac talks to, which app does it, and how much"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "看网络数据包",
+        "en": "Watch network packets"
+      },
+      "mode": "view",
+      "icon": "assets/show.svg",
+      "keywords": [
+        "packet",
+        "tcpdump",
+        "network",
+        "wireshark",
+        "capture",
+        "抓包",
+        "网络"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "用系统自带的 tcpdump 看数据包，开始时系统会要管理员密码",
+      "en": "Uses the built-in tcpdump. macOS asks for an admin password when you start"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

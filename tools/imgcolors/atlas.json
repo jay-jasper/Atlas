@@ -1,0 +1,50 @@
+{
+  "id": "atlas.imgcolors",
+  "name": {
+    "zh": "图片取色",
+    "en": "Image colors"
+  },
+  "summary": {
+    "zh": "从图片里取主要的颜色",
+    "en": "Pull the main colors out of an image"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "color",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "palette",
+      "title": {
+        "zh": "图片取色",
+        "en": "Colors from an image"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/palette.svg",
+      "keywords": [
+        "palette",
+        "image",
+        "主色",
+        "配色"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "selection.read": {
+      "zh": "读你在访达里选中的图片",
+      "en": "Reads the image you selected in Finder"
+    },
+    "program": {
+      "zh": "读图片里的颜色",
+      "en": "Reads the colors in the image"
+    }
+  }
+}

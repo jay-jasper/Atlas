@@ -1,0 +1,73 @@
+{
+  "id": "atlas.workspace",
+  "name": {
+    "zh": "工作区",
+    "en": "Workspaces"
+  },
+  "summary": {
+    "zh": "记住整套窗口，一下全部还原",
+    "en": "Remember a whole set of windows and bring it back at once"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "background": true,
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "工作区",
+        "en": "Workspaces"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "workspace",
+        "layout",
+        "restore",
+        "windows",
+        "布局",
+        "还原"
+      ]
+    },
+    {
+      "id": "save",
+      "title": {
+        "zh": "记住现在的窗口",
+        "en": "Save the current windows"
+      },
+      "icon": "assets/save.svg",
+      "keywords": [
+        "workspace",
+        "save",
+        "保存",
+        "布局"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "auto",
+      "type": "switch",
+      "title": {
+        "zh": "插拔显示器时自动还原",
+        "en": "Restore when displays change"
+      },
+      "note": {
+        "zh": "每种显示器组合各记一套，拔掉再插回来，窗口回到原来的地方",
+        "en": "Each set of displays has its own layout, so windows return when you plug back in"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读和移动窗口，打开你存过的应用",
+      "en": "Reads and moves windows, and opens the apps you saved"
+    }
+  }
+}

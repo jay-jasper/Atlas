@@ -1,0 +1,59 @@
+{
+  "id": "atlas.scroll",
+  "name": {
+    "zh": "平滑滚动",
+    "en": "Smooth scrolling"
+  },
+  "summary": {
+    "zh": "普通鼠标的滚轮也像触控板一样顺",
+    "en": "Makes an ordinary wheel feel like a trackpad"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "input",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "平滑滚动",
+        "en": "Smooth scrolling"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "scroll",
+        "wheel",
+        "natural",
+        "reverse",
+        "滚轮",
+        "方向",
+        "反向"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "暂停或继续平滑滚动",
+        "en": "Pause or resume smooth scrolling"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "scroll",
+        "pause",
+        "暂停"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "接管鼠标滚轮",
+      "en": "Takes over the mouse wheel"
+    }
+  }
+}

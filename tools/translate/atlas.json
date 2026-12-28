@@ -1,0 +1,92 @@
+{
+  "id": "atlas.translate",
+  "name": {
+    "zh": "翻译",
+    "en": "Translate"
+  },
+  "summary": {
+    "zh": "选中就翻，自己判断方向，默认不联网",
+    "en": "Select and translate. It picks the direction and works offline by default"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "translate",
+      "title": {
+        "zh": "翻译",
+        "en": "Translate"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/translate.svg",
+      "keywords": [
+        "translate",
+        "translation",
+        "翻译",
+        "英文",
+        "中文"
+      ]
+    },
+    {
+      "id": "replace",
+      "title": {
+        "zh": "翻译并替换选中的文字",
+        "en": "Translate and replace the selection"
+      },
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/replace.svg",
+      "keywords": [
+        "translate",
+        "replace",
+        "selection",
+        "替换"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "翻译设置",
+        "en": "Translation settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "translate",
+        "settings",
+        "deepl",
+        "openai",
+        "ollama"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "text.insert": {
+      "zh": "替换选中的内容，或放到光标处",
+      "en": "Replace the selection or insert at the cursor"
+    },
+    "program": {
+      "zh": "用系统的离线翻译。你打开了 DeepL 或自己的接口时，文字会发给它们",
+      "en": "Uses the offline macOS translator. If you turn on DeepL or your own service, your text is sent there"
+    }
+  }
+}

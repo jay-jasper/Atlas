@@ -1,0 +1,80 @@
+{
+  "id": "atlas.awake",
+  "name": {
+    "zh": "保持唤醒",
+    "en": "Stay awake"
+  },
+  "summary": {
+    "zh": "让电脑别睡，到点自己停",
+    "en": "Keep your Mac awake until you say so"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "brown",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "start",
+      "title": {
+        "zh": "保持唤醒",
+        "en": "Keep awake"
+      },
+      "mode": "view",
+      "icon": "assets/start.svg",
+      "keywords": [
+        "awake",
+        "caffeine",
+        "不睡眠",
+        "防休眠",
+        "咖啡因"
+      ]
+    },
+    {
+      "id": "stop",
+      "title": {
+        "zh": "停止保持唤醒",
+        "en": "Stop keeping awake"
+      },
+      "icon": "assets/stop.svg",
+      "keywords": [
+        "awake",
+        "sleep"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "screen",
+      "type": "switch",
+      "title": {
+        "zh": "屏幕也一直亮着",
+        "en": "Keep the display on too"
+      },
+      "note": {
+        "zh": "关掉以后屏幕照常变黑，电脑不睡",
+        "en": "When off, the display can sleep while your Mac stays awake"
+      },
+      "default": true
+    },
+    {
+      "id": "battery",
+      "type": "number",
+      "title": {
+        "zh": "没插电时，电量低于多少就停",
+        "en": "Stop on battery below this percentage"
+      },
+      "default": 20
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "让系统先别睡眠",
+      "en": "Asks macOS not to sleep"
+    }
+  }
+}

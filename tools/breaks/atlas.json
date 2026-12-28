@@ -1,0 +1,77 @@
+{
+  "id": "atlas.breaks",
+  "name": {
+    "zh": "休息提醒",
+    "en": "Break reminders"
+  },
+  "summary": {
+    "zh": "坐久了提醒你抬头；开会、录屏、全屏时不打断",
+    "en": "Reminds you to look up after a while, but never during calls, recordings or full screen"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "now",
+      "title": {
+        "zh": "现在休息一下",
+        "en": "Take a break now"
+      },
+      "icon": "assets/now.svg",
+      "keywords": [
+        "break",
+        "rest",
+        "eyes",
+        "休息",
+        "护眼"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "开关休息提醒",
+        "en": "Turn break reminders on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "break",
+        "reminder",
+        "休息",
+        "提醒"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "every",
+      "type": "number",
+      "title": {
+        "zh": "连着用多少分钟以后提醒",
+        "en": "Remind me after this many minutes"
+      },
+      "default": 25
+    },
+    {
+      "id": "length",
+      "type": "number",
+      "title": {
+        "zh": "每次休息多少秒",
+        "en": "Break length in seconds"
+      },
+      "default": 20
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看你多久没动、是不是在开会或全屏，到时间盖住屏幕提醒你",
+      "en": "Checks how long you’ve been active and whether you’re in a call or full screen, then covers the screen for your break"
+    }
+  }
+}

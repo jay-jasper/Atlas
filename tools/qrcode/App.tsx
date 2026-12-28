@@ -1,0 +1,72 @@
+import { colors, copyText, List, openCommand, program, say, searchText, setChrome, setSearchText, toast, tool } from "atlas-sdk";
+import { effect, Image, signal, Text, View } from "nsh";
+
+const MOST = 1200;
+const qr = <T,>(what: string, text = "") => program.json<T>("qrcode", [what], { input: text, seconds: 120 });
+const codes = signal<string[]>([]);
+const isLink = (text: string) => /^https?:\/\/[^\s]+$/i.test(text);
+
+function Make(props: { text?: string }) {
+  const image = signal<string | null>(null);
+  const problem = signal("");
+  if (props.text) setSearchText(props.text.trim());
+  const text = () => searchText() || props.text?.trim() || "";
+  let round = 0;
+  effect(() => {
+    const now = text();
+    const mine = ++round;
+    if (!now) return image.set(null);
+    if (new TextEncoder().encode(now).length > MOST) return problem.set(say("太长了，扫码会很难。换成网址试试", "Too long to scan well. Try a link instead"));
+    qr<string>("show", now).then(
+      (made) => mine === round && (image.set(made), problem.set("")),
+      (error: Error) => mine === round && problem.set(error.message),
+    );
+  });
+  effect(() =>
+    setChrome({
+      placeholder: say("网址或一段文字", "A link or some text"),
+      actions: image() && text() && !problem() ? [
+        { title: say("复制图片", "Copy image"), run: async () => (await qr("copy", text()), toast(say("已复制", "Copied"))) },
+        { title: say("存到下载文件夹", "Save to Downloads"), shortcut: "mod+s", run: () => qr("save", text()) },
+      ] : [],
+    }),
+  );
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
+      <If when={!problem() && image() && text()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{problem() || say("打字就会出现二维码", "Type and the code appears")}</Text>}>
+        <Image src={image()!} accessibilityLabel={say("二维码", "QR code")} style={{ width: 240, height: 240, borderRadius: 8 }} />
+      </If>
+    </View>
+  );
+}
+
+function Codes() {
+  return (
+    <List
+      items={codes().map((text, i) => ({ text, id: `${i}` }))}
+      id={(code) => code.id}
+      title={(code) => code.text}
+      text={(code) => code.text}
+      selectFirst={false}
+      empty=""
+      actions={(code) => [
+        { title: say("复制", "Copy"), run: () => copyText(code.text) },
+        // 网址先看清楚，用户自己决定开不开
+        ...(isLink(code.text) ? [{ title: say("打开网址", "Open link"), shortcut: "mod+enter", run: () => program.run("open-link", [code.text]) }] : []),
+      ]}
+    />
+  );
+}
+
+tool({
+  make: { view: (input) => (input.id === "codes" ? <Codes /> : <Make text={input.text} />) },
+  scan: {
+    async run() {
+      const found = await qr<string[] | null>("scan");
+      if (found === null) return;
+      if (!found.length) return toast(say("这块地方没有认出二维码", "No code found there"), true);
+      codes.set(found);
+      openCommand("make", { id: "codes" });
+    },
+  },
+});

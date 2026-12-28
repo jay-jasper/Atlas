@@ -1,0 +1,44 @@
+{
+  "id": "atlas.dockpeek",
+  "name": {
+    "zh": "程序坞预览",
+    "en": "Dock previews"
+  },
+  "summary": {
+    "zh": "鼠标停在程序坞图标上，看到它的所有窗口",
+    "en": "Hover a Dock icon to see all its windows"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "程序坞预览",
+        "en": "Dock previews"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "dock",
+        "preview",
+        "window",
+        "程序坞",
+        "预览"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看鼠标停在程序坞的哪个图标上，读那个应用的窗口",
+      "en": "Sees which Dock icon you’re pointing at and reads that app’s windows"
+    }
+  }
+}

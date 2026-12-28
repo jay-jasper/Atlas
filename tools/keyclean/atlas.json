@@ -1,0 +1,53 @@
+{
+  "id": "atlas.keyclean",
+  "name": {
+    "zh": "键盘清洁锁",
+    "en": "Cleaning lock"
+  },
+  "summary": {
+    "zh": "锁住键盘和触控板，屏幕变黑，放心擦",
+    "en": "Lock the keyboard and trackpad and black out the screen to wipe them"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "input",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "lock",
+      "title": {
+        "zh": "锁住键盘来擦",
+        "en": "Lock the keyboard for cleaning"
+      },
+      "icon": "assets/lock.svg",
+      "keywords": [
+        "clean",
+        "keyboard",
+        "lock",
+        "清洁",
+        "擦键盘",
+        "锁键盘"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "seconds",
+      "type": "number",
+      "title": {
+        "zh": "最多锁几秒，到点自动解开",
+        "en": "Unlock by itself after this many seconds"
+      },
+      "default": 60
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在擦的时候吃掉键盘和触控板的输入",
+      "en": "Swallows keyboard and trackpad input while you clean"
+    }
+  }
+}

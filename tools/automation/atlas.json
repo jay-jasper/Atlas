@@ -1,0 +1,117 @@
+{
+  "id": "atlas.automation",
+  "name": {
+    "zh": "自动化",
+    "en": "Automations"
+  },
+  "summary": {
+    "zh": "当什么发生，就自动做什么；能试跑，有运行记录",
+    "en": "When something happens, do something. Dry runs and a history included"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "automation",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "background": true,
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "自动化",
+        "en": "Automations"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "automation",
+        "rule",
+        "trigger",
+        "when",
+        "then",
+        "workflow",
+        "自动化",
+        "规则",
+        "触发"
+      ]
+    },
+    {
+      "id": "templates",
+      "title": {
+        "zh": "现成的自动化",
+        "en": "Automation templates"
+      },
+      "mode": "view",
+      "icon": "assets/templates.svg",
+      "keywords": [
+        "automation",
+        "template",
+        "auto",
+        "quit",
+        "downloads",
+        "模板",
+        "自动退出",
+        "整理下载"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新建自动化",
+        "en": "New automation"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "automation",
+        "new",
+        "新建"
+      ]
+    },
+    {
+      "id": "log",
+      "title": {
+        "zh": "自动化运行记录",
+        "en": "Automation history"
+      },
+      "mode": "view",
+      "icon": "assets/log.svg",
+      "keywords": [
+        "automation",
+        "history",
+        "log",
+        "记录"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "全部停用或启用自动化",
+        "en": "Turn all automations off or on"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "automation",
+        "pause",
+        "停用"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本",
+      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts"
+    },
+    "tools.run": {
+      "zh": "运行你选的命令，例如锁屏、保持唤醒",
+      "en": "Runs the commands you pick, such as lock screen or keep awake"
+    },
+    "notifications": {
+      "zh": "你要的提醒，和没做成时告诉你",
+      "en": "Reminders you set, and tells you when one fails"
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "id": "atlas.prompter",
+  "name": {
+    "zh": "提词器",
+    "en": "Teleprompter"
+  },
+  "summary": {
+    "zh": "稿子贴着摄像头滚，眼睛不用往别处看",
+    "en": "Your script scrolls next to the camera, so your eyes stay on it"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "commands": [
+    {
+      "id": "scripts",
+      "title": {
+        "zh": "提词稿",
+        "en": "Scripts"
+      },
+      "mode": "view",
+      "icon": "assets/scripts.svg",
+      "keywords": [
+        "teleprompter",
+        "script",
+        "稿子",
+        "提词"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新写一份提词稿",
+        "en": "Write a new script"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "teleprompter",
+        "script",
+        "new"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "提词暂停或继续",
+        "en": "Pause or resume the teleprompter"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "teleprompter",
+        "pause"
+      ]
+    },
+    {
+      "id": "faster",
+      "title": {
+        "zh": "提词快一点",
+        "en": "Speed up the teleprompter"
+      },
+      "icon": "assets/faster.svg",
+      "keywords": [
+        "teleprompter",
+        "faster"
+      ]
+    },
+    {
+      "id": "slower",
+      "title": {
+        "zh": "提词慢一点",
+        "en": "Slow down the teleprompter"
+      },
+      "icon": "assets/slower.svg",
+      "keywords": [
+        "teleprompter",
+        "slower"
+      ]
+    },
+    {
+      "id": "back",
+      "title": {
+        "zh": "提词退回几行",
+        "en": "Go back a few lines"
+      },
+      "icon": "assets/back.svg",
+      "keywords": [
+        "teleprompter",
+        "back"
+      ]
+    },
+    {
+      "id": "close",
+      "title": {
+        "zh": "关掉提词器",
+        "en": "Close the teleprompter"
+      },
+      "icon": "assets/close.svg",
+      "keywords": [
+        "teleprompter",
+        "close"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "size",
+      "type": "select",
+      "title": {
+        "zh": "字多大",
+        "en": "Text size"
+      },
+      "default": "28",
+      "options": [
+        {
+          "value": "22",
+          "title": {
+            "zh": "小",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "28",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "36",
+          "title": {
+            "zh": "大",
+            "en": "Large"
+          }
+        },
+        {
+          "value": "48",
+          "title": {
+            "zh": "很大",
+            "en": "Largest"
+          }
+        }
+      ]
+    },
+    {
+      "id": "width",
+      "type": "select",
+      "title": {
+        "zh": "多宽",
+        "en": "Width"
+      },
+      "default": "560",
+      "options": [
+        {
+          "value": "420",
+          "title": {
+            "zh": "窄",
+            "en": "Narrow"
+          }
+        },
+        {
+          "value": "560",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "760",
+          "title": {
+            "zh": "宽",
+            "en": "Wide"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在屏幕上放一小块字。Atlas 录屏时录不进去，别的录屏软件可能会录到",
+      "en": "Shows a small text window. Atlas leaves it out of recordings, other recorders may not"
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "atlas.bookmarks",
+  "name": {
+    "zh": "书签",
+    "en": "Bookmarks"
+  },
+  "summary": {
+    "zh": "各个浏览器的书签和浏览历史一起搜",
+    "en": "Search bookmarks and history from every browser"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "launcher",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "find",
+      "title": {
+        "zh": "书签",
+        "en": "Bookmarks"
+      },
+      "mode": "view",
+      "icon": "assets/find.svg",
+      "keywords": [
+        "bookmark",
+        "chrome",
+        "safari",
+        "firefox",
+        "edge",
+        "arc",
+        "shuqian"
+      ]
+    },
+    {
+      "id": "history",
+      "title": {
+        "zh": "浏览历史",
+        "en": "Browsing history"
+      },
+      "mode": "view",
+      "icon": "assets/history.svg",
+      "keywords": [
+        "history",
+        "历史记录",
+        "lishi"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "读浏览器的书签和历史，只在本机看",
+      "en": "Reads browser bookmarks and history, only on this Mac"
+    }
+  }
+}

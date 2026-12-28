@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Presentation mode",
+  "id": "atlas.present",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

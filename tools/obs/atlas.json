@@ -1,0 +1,86 @@
+{
+  "id": "atlas.obs",
+  "name": {
+    "zh": "OBS 控制",
+    "en": "OBS remote"
+  },
+  "summary": {
+    "zh": "不切过去就能换场景、开录、开播",
+    "en": "Switch scenes, record and stream without leaving your app"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "open",
+      "title": {
+        "zh": "OBS 场景",
+        "en": "OBS scenes"
+      },
+      "mode": "view",
+      "icon": "assets/open.svg",
+      "keywords": [
+        "obs",
+        "scene",
+        "studio",
+        "场景",
+        "直播"
+      ]
+    },
+    {
+      "id": "record",
+      "title": {
+        "zh": "OBS 开始或停止录制",
+        "en": "Start or stop OBS recording"
+      },
+      "icon": "assets/record.svg",
+      "keywords": [
+        "obs",
+        "record",
+        "录制"
+      ]
+    },
+    {
+      "id": "stream",
+      "title": {
+        "zh": "OBS 开始或停止直播",
+        "en": "Start or stop OBS streaming"
+      },
+      "icon": "assets/stream.svg",
+      "keywords": [
+        "obs",
+        "stream",
+        "live",
+        "直播"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "连接 OBS",
+        "en": "Connect to OBS"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "obs",
+        "websocket",
+        "password",
+        "settings",
+        "密码"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "连你填的那台电脑上的 OBS",
+      "en": "Connects to OBS on the computer you enter"
+    }
+  }
+}

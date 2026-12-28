@@ -1,0 +1,47 @@
+{
+  "id": "atlas.diskuse",
+  "name": {
+    "zh": "磁盘占用",
+    "en": "Disk usage"
+  },
+  "summary": {
+    "zh": "什么东西占了地方，一层层点进去看",
+    "en": "See what takes up space, and drill in"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "看磁盘占用",
+        "en": "See disk usage"
+      },
+      "mode": "view",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/show.svg",
+      "keywords": [
+        "disk",
+        "space",
+        "storage",
+        "size",
+        "磁盘",
+        "空间",
+        "存储"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读每个文件夹有多大，把你选的移到废纸篓",
+      "en": "Reads folder sizes and moves what you pick to the Trash"
+    }
+  }
+}

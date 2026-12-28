@@ -1,0 +1,61 @@
+{
+  "id": "atlas.displays",
+  "name": {
+    "zh": "显示器控制",
+    "en": "Display control"
+  },
+  "summary": {
+    "zh": "外接显示器的亮度、对比度、音量，不用按它的按钮",
+    "en": "Brightness, contrast and volume for external displays, without their buttons"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "yellow",
+  "background": true,
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "调显示器",
+        "en": "Adjust displays"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "display",
+        "monitor",
+        "brightness",
+        "contrast",
+        "ddc",
+        "显示器",
+        "亮度"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "keys",
+      "type": "switch",
+      "title": {
+        "zh": "亮度键调鼠标所在的那块屏",
+        "en": "Brightness keys control the display under the mouse"
+      },
+      "default": false,
+      "note": {
+        "zh": "要“辅助功能”权限",
+        "en": "Needs Accessibility access"
+      }
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "和显示器说话来调亮度，按键打开时会看亮度键",
+      "en": "Talks to your displays to set brightness, and watches the brightness keys if you turn that on"
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "id": "atlas.cursorhl",
+  "name": {
+    "zh": "光标高亮",
+    "en": "Pointer highlight"
+  },
+  "summary": {
+    "zh": "让看的人一直找得到你的鼠标",
+    "en": "So viewers never lose your pointer"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "yellow",
+  "commands": [
+    {
+      "id": "halo",
+      "title": {
+        "zh": "打开或关掉光标高亮",
+        "en": "Turn pointer highlight on or off"
+      },
+      "icon": "assets/halo.svg",
+      "keywords": [
+        "cursor",
+        "pointer",
+        "highlight",
+        "mouse",
+        "鼠标",
+        "光圈"
+      ]
+    },
+    {
+      "id": "spot",
+      "title": {
+        "zh": "打开或关掉聚光灯",
+        "en": "Turn the spotlight on or off"
+      },
+      "icon": "assets/spot.svg",
+      "keywords": [
+        "spotlight",
+        "dim",
+        "cursor",
+        "聚光灯"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "color",
+      "type": "select",
+      "title": {
+        "zh": "颜色",
+        "en": "Color"
+      },
+      "default": "yellow",
+      "options": [
+        {
+          "value": "yellow",
+          "title": {
+            "zh": "黄",
+            "en": "Yellow"
+          }
+        },
+        {
+          "value": "red",
+          "title": {
+            "zh": "红",
+            "en": "Red"
+          }
+        },
+        {
+          "value": "blue",
+          "title": {
+            "zh": "蓝",
+            "en": "Blue"
+          }
+        },
+        {
+          "value": "white",
+          "title": {
+            "zh": "白",
+            "en": "White"
+          }
+        }
+      ]
+    },
+    {
+      "id": "size",
+      "type": "select",
+      "title": {
+        "zh": "大小",
+        "en": "Size"
+      },
+      "default": "24",
+      "options": [
+        {
+          "value": "16",
+          "title": {
+            "zh": "小",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "24",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "36",
+          "title": {
+            "zh": "大",
+            "en": "Large"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ripple",
+      "type": "switch",
+      "title": {
+        "zh": "点击时荡开一圈",
+        "en": "Show a ripple on click"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在屏幕上画光圈，要知道鼠标在哪、有没有点",
+      "en": "Draws a ring on screen, so it follows where the pointer is and when you click"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "atlas.colorconvert",
+  "name": {
+    "zh": "颜色格式",
+    "en": "Color formats"
+  },
+  "summary": {
+    "zh": "色号换成其他写法，每行带色块",
+    "en": "Turn a color into every other notation"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.1",
+  "category": "color",
+  "color": "pink",
+  "results": "(?i)^\\s*(#?[0-9a-f]{3,8}|(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\\(.{3,80}\\)|[a-z]{3,20})\\s*;?\\s*$",
+  "commands": [
+    {
+      "id": "convert",
+      "title": {
+        "zh": "换颜色写法",
+        "en": "Convert a color"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/drop.svg",
+      "keywords": [
+        "hex",
+        "rgb",
+        "hsl",
+        "oklch",
+        "色号"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

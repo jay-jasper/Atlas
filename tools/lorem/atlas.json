@@ -1,0 +1,37 @@
+{
+  "id": "atlas.lorem",
+  "name": {
+    "zh": "占位文本",
+    "en": "Placeholder text"
+  },
+  "summary": {
+    "zh": "中文和英文的假文，按字数或段数要",
+    "en": "Filler text in Chinese and English, by length or paragraphs"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.0",
+  "category": "developer",
+  "color": "brown",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "生成占位文本",
+        "en": "Generate placeholder text"
+      },
+      "mode": "view",
+      "icon": "assets/text.svg",
+      "keywords": [
+        "lorem",
+        "假文",
+        "乱数"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

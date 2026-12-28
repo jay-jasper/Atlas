@@ -1,0 +1,49 @@
+{
+  "id": "atlas.vidsmall",
+  "name": {
+    "zh": "视频压缩",
+    "en": "Video compressor"
+  },
+  "summary": {
+    "zh": "把视频压到能发出去的大小",
+    "en": "Get a video small enough to send"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "shrink",
+      "title": {
+        "zh": "压缩视频",
+        "en": "Compress videos"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/shrink.svg",
+      "keywords": [
+        "video",
+        "compress",
+        "mp4",
+        "mov",
+        "视频",
+        "压缩",
+        "声音"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的视频，写出压缩后的",
+      "en": "Reads the videos you give it and writes smaller ones"
+    }
+  }
+}

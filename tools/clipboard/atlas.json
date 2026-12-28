@@ -12,7 +12,8 @@
   "atlasApi": "1.0",
   "category": "clipboard-text",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "background": true,
   "home": [
@@ -254,7 +255,7 @@
       },
       "note": {
         "zh": "在本机做，只在没人用电脑时做，之后能用文字搜到图片",
-        "en": "Done on this Mac while it’s idle, so you can find images by their text"
+        "en": "Done on this computer while it’s idle, so you can find images by their text"
       },
       "default": true
     },

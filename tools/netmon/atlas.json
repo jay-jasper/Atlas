@@ -1,0 +1,56 @@
+{
+  "id": "atlas.netmon",
+  "name": {
+    "zh": "网络监控",
+    "en": "Network monitor"
+  },
+  "summary": {
+    "zh": "哪个应用在用网，今天用了多少",
+    "en": "Which apps use the network, and how much today"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "apps",
+      "title": {
+        "zh": "网络监控",
+        "en": "Network by app"
+      },
+      "mode": "view",
+      "icon": "assets/apps.svg",
+      "keywords": [
+        "network",
+        "traffic",
+        "流量",
+        "网速",
+        "上传",
+        "下载"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "day",
+      "type": "number",
+      "title": {
+        "zh": "每月从几号开始算",
+        "en": "Day the month starts"
+      },
+      "default": 1
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读每个应用的网络用量",
+      "en": "Reads how much network each app uses"
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "id": "atlas.browser",
+  "name": {
+    "zh": "浏览器分流",
+    "en": "Browser routing"
+  },
+  "summary": {
+    "zh": "点链接时按网址、按从哪个应用点的，自动选浏览器和用户配置",
+    "en": "Opens links in the right browser and profile, by address or by the app you clicked in"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "leave": true,
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "浏览器分流规则",
+        "en": "Browser rules"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "browser",
+        "default",
+        "router",
+        "link",
+        "rule",
+        "浏览器",
+        "默认",
+        "分流",
+        "链接"
+      ]
+    },
+    {
+      "id": "rule",
+      "title": {
+        "zh": "加一条分流规则",
+        "en": "Add a rule"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/rule.svg",
+      "keywords": [
+        "browser",
+        "rule",
+        "规则"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "没有规则时用哪个浏览器",
+        "en": "Default browser and key"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "browser",
+        "default",
+        "默认浏览器"
+      ]
+    },
+    {
+      "id": "on",
+      "title": {
+        "zh": "开始分流链接",
+        "en": "Start routing links"
+      },
+      "icon": "assets/list.svg",
+      "keywords": [
+        "browser",
+        "router",
+        "on",
+        "开始"
+      ]
+    },
+    {
+      "id": "off",
+      "title": {
+        "zh": "换回原来的默认浏览器",
+        "en": "Restore my browser"
+      },
+      "icon": "assets/off.svg",
+      "keywords": [
+        "browser",
+        "restore",
+        "default",
+        "还原",
+        "默认浏览器"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "登记成默认浏览器来接链接，再交给你选的浏览器；不联网，不记录你打开了什么",
+      "en": "Registers as the default browser to receive links and passes them to the browser you chose. No network, no history"
+    }
+  }
+}

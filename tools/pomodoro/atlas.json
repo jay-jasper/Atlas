@@ -1,0 +1,133 @@
+{
+  "id": "atlas.pomodoro",
+  "name": {
+    "zh": "番茄钟",
+    "en": "Pomodoro"
+  },
+  "summary": {
+    "zh": "专注一段、歇一段，到点提醒，电脑睡着的时间不算",
+    "en": "Focus, then rest. Tells you when time’s up and ignores time the computer was asleep"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "red",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "开始或暂停番茄钟",
+        "en": "Start or pause the Pomodoro"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "pomodoro",
+        "focus",
+        "timer",
+        "番茄",
+        "专注",
+        "计时"
+      ]
+    },
+    {
+      "id": "show",
+      "title": {
+        "zh": "番茄钟",
+        "en": "Pomodoro"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "pomodoro",
+        "timer",
+        "番茄"
+      ]
+    },
+    {
+      "id": "more",
+      "title": {
+        "zh": "番茄钟延长 5 分钟",
+        "en": "Add 5 minutes to the Pomodoro"
+      },
+      "icon": "assets/more.svg",
+      "keywords": [
+        "pomodoro",
+        "extend",
+        "延长"
+      ]
+    },
+    {
+      "id": "stop",
+      "title": {
+        "zh": "停掉番茄钟",
+        "en": "Stop the Pomodoro"
+      },
+      "icon": "assets/stop.svg",
+      "keywords": [
+        "pomodoro",
+        "stop",
+        "停"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "work",
+      "type": "number",
+      "title": {
+        "zh": "专注几分钟",
+        "en": "Focus minutes"
+      },
+      "default": 25
+    },
+    {
+      "id": "short",
+      "type": "number",
+      "title": {
+        "zh": "休息几分钟",
+        "en": "Break minutes"
+      },
+      "default": 5
+    },
+    {
+      "id": "long",
+      "type": "number",
+      "title": {
+        "zh": "长休息几分钟",
+        "en": "Long break minutes"
+      },
+      "default": 15
+    },
+    {
+      "id": "every",
+      "type": "number",
+      "title": {
+        "zh": "做几个以后长休息",
+        "en": "Long break after this many"
+      },
+      "default": 4
+    },
+    {
+      "id": "auto",
+      "type": "switch",
+      "title": {
+        "zh": "到点自动开始下一段",
+        "en": "Start the next one automatically"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "notifications": {
+      "zh": "到点时告诉你",
+      "en": "Tells you when time’s up"
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "atlas.notes",
+  "name": {
+    "zh": "速记板",
+    "en": "Quick notes"
+  },
+  "summary": {
+    "zh": "按快捷键就能写，自动保存，删错了能找回",
+    "en": "Press a key and type. Saves by itself, and deleted notes can be restored"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "yellow",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "write",
+      "title": {
+        "zh": "写笔记",
+        "en": "Write a note"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/write.svg",
+      "keywords": [
+        "note",
+        "write",
+        "memo",
+        "笔记",
+        "速记",
+        "便签"
+      ]
+    },
+    {
+      "id": "list",
+      "title": {
+        "zh": "全部笔记",
+        "en": "All notes"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "notes",
+        "list",
+        "笔记"
+      ]
+    },
+    {
+      "id": "gone",
+      "title": {
+        "zh": "删掉的笔记",
+        "en": "Deleted notes"
+      },
+      "mode": "view",
+      "icon": "assets/gone.svg",
+      "keywords": [
+        "notes",
+        "deleted",
+        "trash",
+        "笔记",
+        "回收"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

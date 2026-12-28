@@ -1,0 +1,112 @@
+{
+  "id": "atlas.codenotify",
+  "name": {
+    "zh": "代码通知",
+    "en": "Code notifications"
+  },
+  "summary": {
+    "zh": "等你评审的、挂掉的构建、提到你的，GitHub 和 GitLab 都行",
+    "en": "Reviews waiting for you, failed builds and mentions, from GitHub and GitLab"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "developer",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "等我处理的代码",
+        "en": "Code that needs me"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "github",
+        "gitlab",
+        "pull",
+        "request",
+        "review",
+        "ci",
+        "build",
+        "评审",
+        "构建"
+      ]
+    },
+    {
+      "id": "account",
+      "title": {
+        "zh": "加一个代码账号",
+        "en": "Add a code account"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/account.svg",
+      "keywords": [
+        "github",
+        "gitlab",
+        "account",
+        "token",
+        "账号",
+        "令牌"
+      ]
+    },
+    {
+      "id": "go",
+      "title": {
+        "zh": "打开最近的代码通知",
+        "en": "Open the latest code notification"
+      },
+      "icon": "assets/list.svg",
+      "keywords": [
+        "github",
+        "gitlab",
+        "open"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "review",
+      "type": "switch",
+      "title": {
+        "zh": "等你评审时提醒",
+        "en": "Alert for reviews"
+      },
+      "default": true
+    },
+    {
+      "id": "failed",
+      "type": "switch",
+      "title": {
+        "zh": "构建挂了时提醒",
+        "en": "Alert for failed builds"
+      },
+      "default": true
+    },
+    {
+      "id": "mention",
+      "type": "switch",
+      "title": {
+        "zh": "提到你时提醒",
+        "en": "Alert for mentions"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "用你的令牌问 GitHub 和 GitLab，在浏览器里打开链接",
+      "en": "Asks GitHub and GitLab with your token and opens links in your browser"
+    },
+    "notifications": {
+      "zh": "有新的要你处理时告诉你",
+      "en": "Tells you when something new needs you"
+    }
+  }
+}

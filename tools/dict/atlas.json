@@ -1,0 +1,53 @@
+{
+  "id": "atlas.dict",
+  "name": {
+    "zh": "词典",
+    "en": "Dictionary"
+  },
+  "summary": {
+    "zh": "选中一个词，第一行就是释义，不联网",
+    "en": "Select a word and see what it means, offline"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "results": "^\\s*[\\p{L}][\\p{L}'’ -]{0,39}\\s*$",
+  "commands": [
+    {
+      "id": "look",
+      "title": {
+        "zh": "查词典",
+        "en": "Look up a word"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/look.svg",
+      "keywords": [
+        "dictionary",
+        "define",
+        "释义",
+        "单词"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "查系统词典",
+      "en": "Reads the macOS dictionaries"
+    }
+  }
+}

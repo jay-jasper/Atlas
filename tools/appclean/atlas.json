@@ -1,0 +1,71 @@
+{
+  "id": "atlas.appclean",
+  "name": {
+    "zh": "应用清理",
+    "en": "App uninstaller"
+  },
+  "summary": {
+    "zh": "卸载应用，连它留下的数据、登录项一起，能撤销",
+    "en": "Uninstall apps with the data and login items they leave behind, and undo it"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "apps",
+      "title": {
+        "zh": "卸载应用",
+        "en": "Uninstall an app"
+      },
+      "mode": "view",
+      "icon": "assets/apps.svg",
+      "keywords": [
+        "uninstall",
+        "remove",
+        "delete",
+        "app",
+        "卸载",
+        "删除",
+        "应用"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": {
+        "zh": "选要卸掉的内容",
+        "en": "Choose what to remove"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/apps.svg",
+      "keywords": [
+        "uninstall"
+      ]
+    },
+    {
+      "id": "undo",
+      "title": {
+        "zh": "撤销上次卸载",
+        "en": "Undo the last uninstall"
+      },
+      "icon": "assets/undo.svg",
+      "keywords": [
+        "undo",
+        "uninstall",
+        "restore",
+        "撤销"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "退出应用，把它和它留下的文件移到废纸篓。有些要管理员密码",
+      "en": "Quits the app and moves it and its files to the Trash. Some need an admin password"
+    }
+  }
+}

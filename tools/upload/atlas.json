@@ -1,0 +1,85 @@
+{
+  "id": "atlas.upload",
+  "name": {
+    "zh": "云上传",
+    "en": "Cloud upload"
+  },
+  "summary": {
+    "zh": "传到你自己的存储，链接直接复制好",
+    "en": "Uploads to your own storage and copies the link"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "send",
+      "title": {
+        "zh": "上传文件",
+        "en": "Upload files"
+      },
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/send.svg",
+      "keywords": [
+        "upload",
+        "cloud",
+        "s3",
+        "r2",
+        "oss",
+        "上传",
+        "图床"
+      ]
+    },
+    {
+      "id": "sent",
+      "title": {
+        "zh": "传过的文件",
+        "en": "Past uploads"
+      },
+      "mode": "view",
+      "icon": "assets/sent.svg",
+      "keywords": [
+        "upload",
+        "history",
+        "上传",
+        "记录"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "上传到哪",
+        "en": "Upload settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "upload",
+        "settings",
+        "s3",
+        "设置"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "把你选的文件传到你填的服务地址",
+      "en": "Sends the files you pick to the address you enter"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

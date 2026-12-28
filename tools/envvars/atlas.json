@@ -1,0 +1,92 @@
+{
+  "id": "atlas.envvars",
+  "name": {
+    "zh": "环境变量",
+    "en": "Environment variables"
+  },
+  "summary": {
+    "zh": "看终端里有哪些变量，PATH 一条一条改",
+    "en": "See your shell’s variables and edit PATH one folder at a time"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "vars",
+      "title": {
+        "zh": "环境变量",
+        "en": "Environment variables"
+      },
+      "mode": "view",
+      "icon": "assets/vars.svg",
+      "keywords": [
+        "environment",
+        "variable",
+        "export",
+        "shell",
+        "zsh",
+        "变量"
+      ]
+    },
+    {
+      "id": "path",
+      "title": {
+        "zh": "改 PATH",
+        "en": "Edit PATH"
+      },
+      "mode": "view",
+      "icon": "assets/path.svg",
+      "keywords": [
+        "path",
+        "shell",
+        "folder",
+        "zshrc"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新加一个环境变量",
+        "en": "Add an environment variable"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "environment",
+        "variable",
+        "add"
+      ]
+    },
+    {
+      "id": "folder",
+      "title": {
+        "zh": "往 PATH 里加文件夹",
+        "en": "Add a folder to PATH"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/folder.svg",
+      "keywords": [
+        "path",
+        "add",
+        "folder"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "运行一次你的终端启动文件来读变量，改动只写在自己那一段里",
+      "en": "Runs your shell’s startup files once to read variables, and writes only to its own section"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "atlas.ontop",
+  "name": {
+    "zh": "窗口置顶",
+    "en": "Always on Top"
+  },
+  "summary": {
+    "zh": "让正在用的窗口一直浮在别的窗口上面，再按一次取消",
+    "en": "Keep the window you’re using above all others. Run it again to undo"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "windows"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "窗口置顶或取消",
+        "en": "Keep window on top, or stop"
+      },
+      "icon": "assets/pin.svg",
+      "hotkey": "ctrl+alt+t",
+      "keywords": [
+        "pin",
+        "always on top",
+        "topmost",
+        "置顶",
+        "图钉"
+      ]
+    },
+    {
+      "id": "clear",
+      "title": {
+        "zh": "取消所有置顶",
+        "en": "Stop keeping windows on top"
+      },
+      "icon": "assets/clear.svg",
+      "keywords": [
+        "unpin",
+        "topmost",
+        "取消置顶"
+      ]
+    }
+  ],
+  "permissions": {
+    "windows.control": {
+      "zh": "让窗口浮在最上面",
+      "en": "Keeps windows above others"
+    }
+  }
+}

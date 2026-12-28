@@ -1,0 +1,14 @@
+{
+  "name": "Atlas RSS reader",
+  "id": "atlas.rss",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

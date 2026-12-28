@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Display control",
+  "id": "atlas.displays",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

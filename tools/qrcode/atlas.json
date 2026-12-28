@@ -1,0 +1,62 @@
+{
+  "id": "atlas.qrcode",
+  "name": {
+    "zh": "二维码",
+    "en": "QR code"
+  },
+  "summary": {
+    "zh": "网址变二维码，屏幕上的二维码读成字",
+    "en": "Turn links into QR codes and read codes on screen"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "clipboard-text",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "生成二维码",
+        "en": "Make a QR code"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/make.svg",
+      "keywords": [
+        "qr",
+        "code",
+        "扫码"
+      ]
+    },
+    {
+      "id": "scan",
+      "title": {
+        "zh": "读屏幕上的二维码",
+        "en": "Read a QR code on screen"
+      },
+      "icon": "assets/scan.svg",
+      "keywords": [
+        "scan",
+        "qr",
+        "扫描",
+        "识别",
+        "条码"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "画二维码，截取屏幕上的二维码",
+      "en": "Draws codes and captures the one on your screen"
+    }
+  }
+}

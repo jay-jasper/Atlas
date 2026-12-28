@@ -1,0 +1,86 @@
+{
+  "id": "atlas.privacy",
+  "name": {
+    "zh": "隐私脉冲",
+    "en": "Privacy pulse"
+  },
+  "summary": {
+    "zh": "哪个应用在用麦克风、摄像头、录屏，都记下来",
+    "en": "Which app is using your microphone, camera or screen, with a history"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "谁用过麦克风和摄像头",
+        "en": "Who used the microphone and camera"
+      },
+      "mode": "view",
+      "icon": "assets/show.svg",
+      "keywords": [
+        "privacy",
+        "microphone",
+        "camera",
+        "screen",
+        "recording",
+        "隐私",
+        "麦克风",
+        "摄像头",
+        "录屏"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "tell",
+      "type": "select",
+      "title": {
+        "zh": "什么时候告诉我",
+        "en": "Tell me about"
+      },
+      "default": "both",
+      "options": [
+        {
+          "value": "both",
+          "title": {
+            "zh": "麦克风和摄像头",
+            "en": "Microphone and camera"
+          }
+        },
+        {
+          "value": "all",
+          "title": {
+            "zh": "录屏和定位也算",
+            "en": "Screen and location too"
+          }
+        },
+        {
+          "value": "none",
+          "title": {
+            "zh": "不用，只记下来",
+            "en": "Nothing, just keep a log"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读系统日志里亮橙点、绿点的记录",
+      "en": "Reads the system log entries behind the orange and green dots"
+    },
+    "notifications": {
+      "zh": "有应用开始用时告诉你",
+      "en": "Tells you when an app starts using them"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "atlas.encode",
+  "name": {
+    "zh": "编码转换",
+    "en": "Encoders"
+  },
+  "summary": {
+    "zh": "Base64、网址编码、JWT、网址参数",
+    "en": "Base64, URL encoding, JWT and query strings"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.1",
+  "category": "developer",
+  "color": "teal",
+  "results": "(^\\s*eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]*\\s*$|%[0-9A-Fa-f]{2}|^\\s*https?://\\S+\\?\\S+=|&(#\\d+|#x[0-9a-fA-F]+|[a-z]+);|\\\\u[0-9a-fA-F]{4}|^\\s*[A-Za-z0-9+/_-]{12,}={0,2}\\s*$)",
+  "commands": [
+    {
+      "id": "convert",
+      "title": {
+        "zh": "编码和解码",
+        "en": "Encode or decode"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/brackets.svg",
+      "keywords": [
+        "base64",
+        "url",
+        "jwt",
+        "html",
+        "unicode",
+        "十六进制"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

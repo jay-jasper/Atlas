@@ -1,0 +1,70 @@
+{
+  "id": "atlas.password",
+  "name": {
+    "zh": "密码生成",
+    "en": "Password generator"
+  },
+  "summary": {
+    "zh": "强密码和好记的口令，不进剪贴板历史",
+    "en": "Strong passwords and easy passphrases, kept out of clipboard history"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "developer",
+  "color": "green",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "生成密码",
+        "en": "Generate a password"
+      },
+      "mode": "view",
+      "icon": "assets/key.svg",
+      "keywords": [
+        "password",
+        "口令",
+        "随机"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "length",
+      "type": "number",
+      "title": {
+        "zh": "多长",
+        "en": "Length"
+      },
+      "default": 20
+    },
+    {
+      "id": "symbols",
+      "type": "switch",
+      "title": {
+        "zh": "带符号",
+        "en": "Include symbols"
+      },
+      "default": true
+    },
+    {
+      "id": "clear",
+      "type": "switch",
+      "title": {
+        "zh": "去掉容易看错的字符",
+        "en": "Leave out look-alike characters"
+      },
+      "note": {
+        "zh": "例如 0 和 O、1 和 l",
+        "en": "Such as 0 and O, or 1 and l"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的密码，标成敏感内容",
+      "en": "Copy the password you pick, marked as sensitive"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "atlas.mirror",
+  "name": {
+    "zh": "手镜",
+    "en": "Mirror"
+  },
+  "summary": {
+    "zh": "开会前按一下，看看自己",
+    "en": "See yourself in one keystroke before a call"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "pink",
+  "commands": [
+    {
+      "id": "open",
+      "title": {
+        "zh": "打开或关掉手镜",
+        "en": "Open or close the mirror"
+      },
+      "icon": "assets/open.svg",
+      "keywords": [
+        "camera",
+        "mirror",
+        "webcam",
+        "摄像头",
+        "镜子"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "手镜设置",
+        "en": "Mirror settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "camera",
+        "mirror",
+        "settings",
+        "摄像头"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "打开摄像头，画面只在你的屏幕上，不保存",
+      "en": "Turns on the camera. The picture stays on your screen and isn’t saved"
+    }
+  }
+}

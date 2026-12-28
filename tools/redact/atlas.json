@@ -1,0 +1,73 @@
+{
+  "id": "atlas.redact",
+  "name": {
+    "zh": "自动打码",
+    "en": "Auto redact"
+  },
+  "summary": {
+    "zh": "找出邮箱、电话、卡号、密钥和脸，实心遮住",
+    "en": "Finds emails, phone numbers, cards, keys and faces, and covers them"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "gray",
+  "commands": [
+    {
+      "id": "area",
+      "title": {
+        "zh": "打码屏幕上的一块",
+        "en": "Redact part of the screen"
+      },
+      "icon": "assets/area.svg",
+      "keywords": [
+        "redact",
+        "censor",
+        "blur",
+        "马赛克",
+        "打码"
+      ]
+    },
+    {
+      "id": "file",
+      "title": {
+        "zh": "给图片打码",
+        "en": "Redact an image"
+      },
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/file.svg",
+      "keywords": [
+        "redact",
+        "image",
+        "马赛克",
+        "打码"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "faces",
+      "type": "switch",
+      "title": {
+        "zh": "人脸也遮",
+        "en": "Cover faces too"
+      },
+      "default": true
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "拍下你框的地方，在本机找出要遮的内容",
+      "en": "Captures the area you pick and finds sensitive content on this Mac"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

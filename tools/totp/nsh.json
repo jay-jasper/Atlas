@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Verification codes",
+  "id": "atlas.totp",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

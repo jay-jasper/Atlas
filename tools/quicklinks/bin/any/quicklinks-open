@@ -1,0 +1,7 @@
+#!/bin/sh
+# 打开网址、文件夹、文件或应用。`~` 换成家目录。
+case "$1" in
+  "~") set -- "$HOME" ;;
+  "~/"*) set -- "$HOME/${1#"~/"}" ;;
+esac
+exec /usr/bin/open -- "$1"

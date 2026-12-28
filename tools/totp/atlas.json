@@ -1,0 +1,132 @@
+{
+  "id": "atlas.totp",
+  "name": {
+    "zh": "验证码",
+    "en": "Verification codes"
+  },
+  "summary": {
+    "zh": "两步验证的六位数，扫屏幕上的二维码就能加，不用拿手机",
+    "en": "Two-step codes on your Mac. Add one by scanning the QR code on your screen"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "验证码",
+        "en": "Verification codes"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "totp",
+        "2fa",
+        "otp",
+        "authenticator",
+        "code",
+        "验证码",
+        "两步验证"
+      ]
+    },
+    {
+      "id": "scan",
+      "title": {
+        "zh": "扫二维码加验证码",
+        "en": "Add a code by scanning"
+      },
+      "icon": "assets/scan.svg",
+      "keywords": [
+        "totp",
+        "2fa",
+        "scan",
+        "qr",
+        "扫码",
+        "验证码"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "手动加一个验证码",
+        "en": "Enter a key"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "totp",
+        "secret",
+        "key",
+        "密钥"
+      ]
+    },
+    {
+      "id": "qr",
+      "title": {
+        "zh": "二维码",
+        "en": "QR code"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/scan.svg"
+    },
+    {
+      "id": "backup",
+      "title": {
+        "zh": "加密备份验证码",
+        "en": "Back up verification codes"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/backup.svg",
+      "keywords": [
+        "totp",
+        "backup",
+        "export",
+        "备份"
+      ]
+    },
+    {
+      "id": "unlock",
+      "title": {
+        "zh": "解开备份",
+        "en": "Unlock backup"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/list.svg"
+    },
+    {
+      "id": "picture",
+      "title": {
+        "zh": "从图片里读验证码",
+        "en": "Read codes from an image"
+      },
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/scan.svg"
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "你要扫码时截一小块屏幕，在本机认二维码",
+      "en": "Takes a picture of the area you select and reads the QR code on this Mac"
+    },
+    "clipboard.write": {
+      "zh": "复制验证码，标成敏感的",
+      "en": "Copies codes, marked as sensitive"
+    },
+    "text.insert": {
+      "zh": "把验证码放到光标处",
+      "en": "Inserts a code at the cursor"
+    }
+  }
+}

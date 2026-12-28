@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Level meter",
+  "id": "atlas.levels",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

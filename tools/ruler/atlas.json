@@ -1,0 +1,77 @@
+{
+  "id": "atlas.ruler",
+  "name": {
+    "zh": "屏幕标尺",
+    "en": "Screen ruler"
+  },
+  "summary": {
+    "zh": "把鼠标放在两个东西中间，直接读出间距",
+    "en": "Hover between two things to read the gap"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "color",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "commands": [
+    {
+      "id": "measure",
+      "title": {
+        "zh": "量一量",
+        "en": "Measure"
+      },
+      "icon": "assets/measure.svg",
+      "keywords": [
+        "ruler",
+        "measure",
+        "pixel",
+        "间距",
+        "尺子",
+        "像素"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "unit",
+      "type": "select",
+      "title": {
+        "zh": "先用哪种单位",
+        "en": "Start with"
+      },
+      "note": {
+        "zh": "量的时候按 P 随时换",
+        "en": "Press P while measuring to switch"
+      },
+      "default": "points",
+      "options": [
+        {
+          "value": "points",
+          "title": {
+            "zh": "点",
+            "en": "Points"
+          }
+        },
+        {
+          "value": "pixels",
+          "title": {
+            "zh": "像素",
+            "en": "Pixels"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "看清屏幕上的像素",
+      "en": "Reads the pixels on screen"
+    }
+  }
+}

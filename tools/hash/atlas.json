@@ -1,0 +1,50 @@
+{
+  "id": "atlas.hash",
+  "name": {
+    "zh": "哈希",
+    "en": "Hashes"
+  },
+  "summary": {
+    "zh": "算文字和文件的 MD5、SHA，粘贴期望值直接说对不对",
+    "en": "Hash text or files and compare with the value you expect"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "developer",
+  "color": "brown",
+  "commands": [
+    {
+      "id": "text",
+      "title": {
+        "zh": "计算哈希",
+        "en": "Compute a hash"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/hash.svg",
+      "keywords": [
+        "md5",
+        "sha1",
+        "sha256",
+        "校验",
+        "checksum"
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "读你给的文件，算它的哈希",
+      "en": "Reads the file you give it to hash it"
+    }
+  },
+  "platforms": [
+    "macos"
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "id": "atlas.proxy",
+  "name": {
+    "zh": "代理切换",
+    "en": "Proxy switcher"
+  },
+  "summary": {
+    "zh": "一下打开、关掉或换一个代理，改完读回来确认",
+    "en": "Turn a proxy on, off or swap it, then confirm it really changed"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关掉代理",
+        "en": "Turn the proxy on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "proxy",
+        "vpn",
+        "http",
+        "socks",
+        "代理",
+        "翻墙"
+      ]
+    },
+    {
+      "id": "list",
+      "title": {
+        "zh": "换代理",
+        "en": "Switch proxy"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "proxy",
+        "list",
+        "switch",
+        "代理"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": {
+        "zh": "新加一个代理",
+        "en": "Add a proxy"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "proxy",
+        "add",
+        "new"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读和改当前网络的代理设置",
+      "en": "Reads and changes the proxy of your current network"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

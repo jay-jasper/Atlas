@@ -1,0 +1,78 @@
+{
+  "id": "atlas.dictation",
+  "name": {
+    "zh": "语音输入",
+    "en": "Dictation"
+  },
+  "summary": {
+    "zh": "按住说话，松开就是打好的字，不联网",
+    "en": "Hold to talk, let go and it’s typed. Works offline"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "commands": [
+    {
+      "id": "talk",
+      "title": {
+        "zh": "开始或结束语音输入",
+        "en": "Start or stop dictation"
+      },
+      "icon": "assets/talk.svg",
+      "keywords": [
+        "dictation",
+        "voice",
+        "speech",
+        "type",
+        "听写",
+        "说话",
+        "口述"
+      ]
+    },
+    {
+      "id": "history",
+      "title": {
+        "zh": "说过的话",
+        "en": "Dictation history"
+      },
+      "mode": "view",
+      "icon": "assets/history.svg",
+      "keywords": [
+        "dictation",
+        "history",
+        "记录"
+      ]
+    },
+    {
+      "id": "setup",
+      "title": {
+        "zh": "语音输入设置",
+        "en": "Dictation settings"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "dictation",
+        "settings",
+        "hotkey",
+        "microphone"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "用麦克风听你说话，把字打到光标处。没有“辅助功能”权限时，字会放进剪贴板。声音不离开这台电脑",
+      "en": "Listens to the microphone and types at the cursor. Without Accessibility it copies the text instead. Audio stays on this Mac"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

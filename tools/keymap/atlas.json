@@ -1,0 +1,60 @@
+{
+  "id": "atlas.keymap",
+  "name": {
+    "zh": "按键映射",
+    "en": "Key remapper"
+  },
+  "summary": {
+    "zh": "大写锁定变成能用的键，不装驱动",
+    "en": "Make Caps Lock useful, with no driver"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "input",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "按键映射",
+        "en": "Key remapper"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "caps",
+        "lock",
+        "hyper",
+        "key",
+        "remap",
+        "大写锁定",
+        "超级键",
+        "改键"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "暂停或继续按键映射",
+        "en": "Pause or resume the key remapper"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "hyper",
+        "pause",
+        "暂停"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "改大写锁定键，听键盘，打开你选的应用",
+      "en": "Changes Caps Lock, listens to the keyboard and opens the apps you pick"
+    }
+  }
+}

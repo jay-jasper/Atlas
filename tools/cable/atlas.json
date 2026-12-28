@@ -1,0 +1,46 @@
+{
+  "id": "atlas.cable",
+  "name": {
+    "zh": "线缆诊断",
+    "en": "Cable check"
+  },
+  "summary": {
+    "zh": "用大白话说这根线能跑多快、能充多少瓦",
+    "en": "Plain answers on how fast a cable is and how much it can charge"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "monitor",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "commands": [
+    {
+      "id": "show",
+      "title": {
+        "zh": "看看插着的线",
+        "en": "Check the cables plugged in"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/show.svg",
+      "keywords": [
+        "cable",
+        "usb-c",
+        "charger",
+        "watt",
+        "speed",
+        "充电",
+        "数据线",
+        "接口"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读接口和充电器报的信息",
+      "en": "Reads what the ports and charger report"
+    }
+  }
+}

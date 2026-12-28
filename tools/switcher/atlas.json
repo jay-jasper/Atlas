@@ -1,0 +1,60 @@
+{
+  "id": "atlas.switcher",
+  "name": {
+    "zh": "窗口切换器",
+    "en": "Window switcher"
+  },
+  "summary": {
+    "zh": "按住 ⌥ 按 Tab，准确切到某一个窗口",
+    "en": "Hold ⌥ and press Tab to reach the exact window"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "commands": [
+    {
+      "id": "setup",
+      "title": {
+        "zh": "窗口切换器",
+        "en": "Window switcher"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "window",
+        "switcher",
+        "alt",
+        "tab",
+        "切换",
+        "窗口"
+      ]
+    },
+    {
+      "id": "windows",
+      "title": {
+        "zh": "找一个窗口",
+        "en": "Find a window"
+      },
+      "mode": "view",
+      "icon": "assets/windows.svg",
+      "keywords": [
+        "window",
+        "switch",
+        "窗口",
+        "切换"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读有哪些窗口，把你选的叫到前面",
+      "en": "Reads which windows are open and brings the one you pick forward"
+    }
+  }
+}

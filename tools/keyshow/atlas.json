@@ -1,0 +1,94 @@
+{
+  "id": "atlas.keyshow",
+  "name": {
+    "zh": "按键显示",
+    "en": "Key display"
+  },
+  "summary": {
+    "zh": "把你按的快捷键显示在屏幕上，输密码时不显示",
+    "en": "Shows the shortcuts you press on screen, never while you type a password"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "recording",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "commands": [
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关掉按键显示",
+        "en": "Turn key display on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "keystroke",
+        "keycast",
+        "show",
+        "keys",
+        "键盘",
+        "快捷键"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "which",
+      "type": "select",
+      "title": {
+        "zh": "显示哪些",
+        "en": "What to show"
+      },
+      "default": "combo",
+      "options": [
+        {
+          "value": "combo",
+          "title": {
+            "zh": "只有快捷键",
+            "en": "Shortcuts only"
+          }
+        },
+        {
+          "value": "all",
+          "title": {
+            "zh": "打的字也显示",
+            "en": "Everything you type"
+          }
+        }
+      ]
+    },
+    {
+      "id": "place",
+      "type": "select",
+      "title": {
+        "zh": "在哪",
+        "en": "Position"
+      },
+      "default": "bottom",
+      "options": [
+        {
+          "value": "bottom",
+          "title": {
+            "zh": "屏幕下边",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "title": {
+            "zh": "屏幕上边",
+            "en": "Top"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看你按了哪些快捷键，只显示，不保存",
+      "en": "Watches the shortcuts you press to show them. Nothing is saved"
+    }
+  }
+}

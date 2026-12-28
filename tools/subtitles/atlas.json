@@ -1,0 +1,53 @@
+{
+  "id": "atlas.subtitles",
+  "name": {
+    "zh": "字幕工具",
+    "en": "Subtitles"
+  },
+  "summary": {
+    "zh": "调时间、转格式、修乱码、加译文",
+    "en": "Shift, convert, fix encoding and add translations"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "orange",
+  "commands": [
+    {
+      "id": "make",
+      "title": {
+        "zh": "改字幕文件",
+        "en": "Edit subtitle files"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/make.svg",
+      "keywords": [
+        "subtitles",
+        "srt",
+        "ass",
+        "vtt",
+        "shift",
+        "convert",
+        "字幕",
+        "时间轴"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你选的字幕，把新的存在旁边。译文由系统翻译，不联网",
+      "en": "Reads the subtitles you pick and saves new ones next to them. macOS translates them offline"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}

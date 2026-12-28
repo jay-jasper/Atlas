@@ -1,0 +1,122 @@
+{
+  "id": "atlas.lan",
+  "name": {
+    "zh": "局域网传输",
+    "en": "Local transfer"
+  },
+  "summary": {
+    "zh": "同一个网络里传文件、文件夹、文字，手机和别的电脑装 LocalSend 就能互传",
+    "en": "Send files, folders and text on your network. Works with LocalSend on phones and other computers"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "局域网传输",
+        "en": "Local transfer"
+      },
+      "mode": "view",
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/list.svg",
+      "keywords": [
+        "lan",
+        "airdrop",
+        "localsend",
+        "transfer",
+        "send",
+        "局域网",
+        "传输",
+        "发送",
+        "手机"
+      ]
+    },
+    {
+      "id": "send",
+      "title": {
+        "zh": "把选中的发到别的设备",
+        "en": "Send the selection to a device"
+      },
+      "icon": "assets/send.svg",
+      "keywords": [
+        "lan",
+        "send",
+        "localsend",
+        "发送"
+      ]
+    },
+    {
+      "id": "answer",
+      "title": {
+        "zh": "要不要接收",
+        "en": "Accept or decline"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/list.svg"
+    },
+    {
+      "id": "got",
+      "title": {
+        "zh": "收到过的文件",
+        "en": "Received files"
+      },
+      "mode": "view",
+      "icon": "assets/got.svg",
+      "keywords": [
+        "lan",
+        "received",
+        "收到"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "receive",
+      "type": "switch",
+      "title": {
+        "zh": "打开 Atlas 就能收",
+        "en": "Receive whenever Atlas is open"
+      },
+      "default": true
+    },
+    {
+      "id": "alias",
+      "type": "text",
+      "title": {
+        "zh": "别人看到的名字，空着就用电脑名",
+        "en": "Name others see. Leave empty for your computer name"
+      },
+      "default": ""
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "在局域网里找设备、收发文件，存到“下载”",
+      "en": "Finds devices on your network, sends and receives files, and saves to Downloads"
+    },
+    "notifications": {
+      "zh": "有人发东西给你、传完了时告诉你",
+      "en": "Tells you when someone sends something and when it’s done"
+    },
+    "selection.read": {
+      "zh": "发你选中的文件或文字",
+      "en": "Sends the files or text you selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    }
+  }
+}

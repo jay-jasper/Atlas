@@ -12,7 +12,8 @@
   "atlasApi": "1.0",
   "category": "clipboard-text",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "background": true,
   "home": [

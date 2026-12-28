@@ -1,0 +1,65 @@
+{
+  "id": "atlas.cutout",
+  "name": {
+    "zh": "抠图",
+    "en": "Cut out the subject"
+  },
+  "summary": {
+    "zh": "把主体从背景里抠出来",
+    "en": "Lift the subject off its background"
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "capture",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "commands": [
+    {
+      "id": "area",
+      "title": {
+        "zh": "抠出屏幕上的主体",
+        "en": "Cut out from the screen"
+      },
+      "icon": "assets/area.svg",
+      "keywords": [
+        "cutout",
+        "background",
+        "remove",
+        "抠图",
+        "去背景"
+      ]
+    },
+    {
+      "id": "file",
+      "title": {
+        "zh": "抠图片里的主体",
+        "en": "Cut out from images"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/file.svg",
+      "keywords": [
+        "cutout",
+        "background",
+        "remove",
+        "抠图",
+        "去背景"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读你选的图片或屏幕上的一块，在本机抠图",
+      "en": "Reads the image or area you pick and cuts it out on this Mac"
+    },
+    "selection.read": {
+      "zh": "处理你在访达里选中的图片",
+      "en": "Works on the images you selected in Finder"
+    }
+  }
+}
