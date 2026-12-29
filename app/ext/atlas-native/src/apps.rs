@@ -10,7 +10,7 @@ use std::{
 
 use objc2::{rc::autoreleasepool, runtime::{AnyObject, ProtocolObject}};
 use objc2_app_kit::{
-    NSApplicationActivationPolicy, NSPasteboard, NSRunningApplication, NSWorkspace,
+    NSApplicationActivationPolicy, NSPasteboard, NSRunningApplication, NSWorkspace, NSWorkspaceOpenConfiguration,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
 
@@ -46,6 +46,20 @@ pub fn by_id(id: &str, cache: &Path) -> Vec<String> {
     let name = objc2_foundation::NSFileManager::defaultManager().displayNameAtPath(&NSString::from_str(&path.to_string_lossy()));
     let icon = icon(&path, cache).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     vec![name.to_string().trim_end_matches(".app").to_owned(), icon]
+}
+
+/// 在后台打开，不抢到前面。已经开着就什么都不做。没装返回 `false`。
+pub fn open_quietly(id: &str) -> bool {
+    let id = NSString::from_str(id);
+    if NSRunningApplication::runningApplicationsWithBundleIdentifier(&id).firstObject().is_some() {
+        return true;
+    }
+    let desk = NSWorkspace::sharedWorkspace();
+    let Some(url) = desk.URLForApplicationWithBundleIdentifier(&id) else { return false };
+    let quiet = NSWorkspaceOpenConfiguration::configuration();
+    quiet.setActivates(false);
+    desk.openApplicationAtURL_configuration_completionHandler(&url, &quiet, None);
+    true
 }
 
 pub fn id_of(path: &Path) -> Option<String> {

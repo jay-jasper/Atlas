@@ -545,6 +545,27 @@ pub fn screens() -> Vec<Screen> {
     found
 }
 
+#[link(name = "ColorSync", kind = "framework")]
+unsafe extern "C" {
+    fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> Option<std::ptr::NonNull<objc2_core_foundation::CFUUID>>;
+}
+
+/// 每块屏一个拔了再插也不变的编号，顺序和 `screens` 一样。
+pub fn screen_ids() -> Vec<String> {
+    let Some(mtm) = MainThreadMarker::new() else {
+        let mut found = vec![];
+        dispatch2::DispatchQueue::main().exec_sync(|| found = screen_ids());
+        return found;
+    };
+    let number = |s: &NSScreen| s.deviceDescription().objectForKey(&NSString::from_str("NSScreenNumber")).and_then(|n| n.downcast::<objc2_foundation::NSNumber>().ok()).map_or(0, |n| n.as_u32());
+    let name = |display: u32| {
+        // SAFETY: 名字里有 Create，拿到的归我们放
+        let uuid = unsafe { CFRetained::from_raw(CGDisplayCreateUUIDFromDisplayID(display)?) };
+        objc2_core_foundation::CFUUID::new_string(None, Some(&uuid)).map(|s| s.to_string())
+    };
+    NSScreen::screens(mtm).iter().map(|s| { let n = number(&s); name(n).unwrap_or_else(|| n.to_string()) }).collect()
+}
+
 /// 用户正在打字的那块屏是第几块。
 pub fn typing_screen() -> i32 {
     let Some(mtm) = MainThreadMarker::new() else {

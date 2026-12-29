@@ -181,6 +181,9 @@ pub struct Command {
     /// 只由工具自己打开，搜索和设置里不列。
     #[serde(default)]
     pub hidden: bool,
+    /// 只在这些系统上有这条命令，写法和清单的 `platforms` 一样；不写就是都有。
+    #[serde(default)]
+    pub platforms: Vec<String>,
     /// 能接收用户从别的工具转交来的什么：`text`、`files`。
     #[serde(default)]
     pub accepts: Vec<String>,
@@ -484,7 +487,6 @@ fn global_keys(keys: &str) -> Option<String> {
 pub fn parse(json: &str) -> Result<Manifest, Problem> {
     #[cfg(windows)]
     let json = &plain_keys(json);
-    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut m: Manifest = serde_json::from_str(json).or_else(|e| problem("manifest.unreadable", e.to_string()))?;
     // 建议的键里，`mod` 在 Mac 上是 ⌘。Windows 上的 Ctrl 组合各个应用自己都在用，所以换成 Windows 键
     #[cfg(windows)]
@@ -514,6 +516,7 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     if !m.platforms.is_empty() && !m.platforms.iter().any(|p| p == std::env::consts::OS) {
         return problem("manifest.platform", m.platforms.join(", "));
     }
+    m.commands.retain(|c| c.platforms.is_empty() || c.platforms.iter().any(|p| p == std::env::consts::OS));
     let mut seen = std::collections::HashSet::new();
     for command in &m.commands {
         if !is_name(&command.id) || !seen.insert(&command.id) || command.title.is_empty() || !arguments_fit(&command.arguments) {
@@ -615,6 +618,29 @@ pub mod tests {
         let mut all = sample();
         *all.pointer_mut(path).unwrap_or_else(|| panic!("没有 {path}")) = value;
         parse(&all.to_string())
+    }
+
+    #[test]
+    fn every_official_manifest_is_accepted() {
+        let tools = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools");
+        let mut seen = 0;
+        let mut wrong = vec![];
+        for entry in std::fs::read_dir(tools).unwrap().flatten() {
+            let Ok(text) = std::fs::read_to_string(entry.path().join("atlas.json")) else { continue };
+            seen += 1;
+            match parse(&text) {
+                Err(bad) if bad.key != "manifest.platform" => wrong.push(format!("{:?}: {} {:?}", entry.file_name(), bad.key, bad.detail)),
+                Ok(m) if m.id != format!("atlas.{}", entry.file_name().to_string_lossy()) => wrong.push(m.id),
+                _ => {}
+            }
+        }
+        assert!(seen > 0 && wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn commands_for_other_systems_are_left_out() {
+        let commands = |only: &str| with("/commands", json!([{ "id": "left", "title": "左半屏" }, { "id": "top", "title": "置顶", "platforms": [only] }])).unwrap().commands.len();
+        assert_eq!((commands(std::env::consts::OS), commands("other")), (2, 1));
     }
 
     fn key(result: Result<Manifest, Problem>) -> &'static str {

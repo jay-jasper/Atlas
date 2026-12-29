@@ -66,7 +66,7 @@ export const PREFS = {
   side: flag(true),
   preview: flag(true),
   // 没搜到时去哪
-  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.dict/look", "files", "market"]),
+  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.translate/look", "files", "market"]),
   engine: one("auto", "google", "bing", "baidu", "duckduckgo", "custom"),
   engineUrl: text(),
   // 按键

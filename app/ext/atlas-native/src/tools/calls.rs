@@ -229,13 +229,22 @@ fn apps_in(tool: &str, id: &str) -> Result<Vec<String>, String> {
     serde_json::from_value(found.ok_or_else(|| format!("setting:{id}"))?).map_err(|e| e.to_string())
 }
 
+fn picture(file: &str) -> Option<String> {
+    std::fs::read(file).ok().map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png)))
+}
+
+/// 一个应用的图标，能直接当图片地址。
+pub fn icon_of(app: &str, cache: &std::path::Path) -> Option<String> {
+    picture(crate::apps::by_id(app, cache).get(1)?)
+}
+
 /// 用户在这项设置里选过的应用叫什么、什么图标。没选过的不告诉工具。
 fn chosen_apps(tool: &str, id: &str) -> Result<Value, String> {
     let ids = apps_in(tool, id)?;
     let cache = with_store(|store| store.data_dir(tool))?.join("icons");
     Ok(ids.iter().map(|id| {
         let found = crate::apps::by_id(id, &cache);
-        let icon = found.get(1).and_then(|icon| std::fs::read(icon).ok()).map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png)));
+        let icon = found.get(1).and_then(|icon| picture(icon));
         json!({ "id": id, "name": found.first().unwrap_or(id), "icon": icon })
     }).collect())
 }

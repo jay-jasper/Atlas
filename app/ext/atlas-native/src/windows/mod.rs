@@ -10,6 +10,7 @@ mod mouse;
 #[cfg_attr(windows, path = "../win/overlay.rs")]
 mod overlay;
 pub mod pick;
+mod screens;
 pub mod snap;
 mod stash;
 
@@ -77,7 +78,7 @@ fn describe(w: &ax::Listed, screens: &[geometry::Screen], icons: Option<&Path>) 
 
 /// 在工作线程上调用。`folder` 是工具存数据的文件夹。
 pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value, String> {
-    if ax::allowed() == Allowed::None && !matches!(name, "windows.snap" | "windows.status" | "windows.openTiling") {
+    if ax::allowed() == Allowed::None && !matches!(name, "windows.snap" | "windows.status" | "windows.openTiling" | "windows.screens" | "windows.icons" | "windows.open") {
         return Err("system:accessibility".into());
     }
     let id = data["id"].as_u64().unwrap_or_default() as u32;
@@ -114,6 +115,16 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         "windows.list" => {
             let screens = ax::screens();
             Ok(ax::listed().iter().filter_map(|w| describe(w, &screens, None)).collect())
+        }
+        "windows.screens" => {
+            screens::follow(tool);
+            Ok(ax::screens().iter().zip(ax::screen_ids()).map(|(s, id)| json!({ "id": id, "frame": s.frame, "area": s.area })).collect())
+        }
+        "windows.open" => Ok(json!(crate::apps::open_quietly(data["app"].as_str().unwrap_or_default()))),
+        "windows.icons" => {
+            let cache = folder.join("icons");
+            let apps = data["apps"].as_array().into_iter().flatten().filter_map(Value::as_str).take(100);
+            Ok(apps.filter_map(|app| Some((app.to_owned(), json!(crate::tools::calls::icon_of(app, &cache)?)))).collect::<serde_json::Map<_, _>>().into())
         }
         "windows.fullScreen" => ax::handle(id).map(|w| w.toggle_full_screen()).map(Value::from),
         // 只有 Windows 有：别人的窗口浮在最上面
@@ -200,6 +211,7 @@ fn set_snap(tool: &str, rules: Option<snap::Rules>) {
 
 /// 工具停了，它登记的也停，收起的窗口放回来。
 pub fn forget(tool: &str) {
+    screens::forget(tool);
     if SNAPPING.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(tool) {
         set_snap(tool, None);
         // 可能在主线程上，移动窗口又要问主线程屏幕多大，所以另开一条线

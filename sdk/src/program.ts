@@ -82,10 +82,15 @@ export const program = {
     if (code !== 0) throw new Error(err.trim() || `code ${code}`);
     return JSON.parse(out) as T;
   },
-  /** 一直开着，每行一个 JSON。`keep` 是意外退出就重新启动，一分钟内最多三次。 */
-  async start<T>(name: string, args: string[], on: { message: (message: T) => void; end?: (ended: Ended) => void; keep?: boolean }): Promise<Running> {
+  /** 一直开着，每行一个 JSON。`keep` 是意外退出就重新启动，一分钟内最多三次。重启后的程序什么都不记得：`first` 是每次启动先对它说的，例如现在的设置。 */
+  async start<T>(name: string, args: string[], on: { message: (message: T) => void; end?: (ended: Ended) => void; keep?: boolean; first?: () => object | undefined }): Promise<Running> {
     let recent: number[] = [];
     let id = 0;
+    const send = (message: unknown) => call<boolean>("program.write", { id, text: `${typeof message === "string" ? message : JSON.stringify(message)}\n` });
+    const greet = async () => {
+      const words = on.first?.();
+      if (words) await send(words);
+    };
     const one: Live = {
       onLine(line) {
         if (!line.trim()) return;
@@ -103,13 +108,14 @@ export const program = {
       onEnd(ended) {
         if (ended.err.trim() === "access") needAccess();
         recent = [...recent.filter((at) => Date.now() - at < 60_000), Date.now()];
-        if (on.keep && recent.length <= 3) void open(name, args, one).then((next) => (id = next), () => on.end?.(ended));
+        if (on.keep && recent.length <= 3) void open(name, args, one).then((next) => { id = next; return greet(); }).catch(() => on.end?.(ended));
         else on.end?.(ended);
       },
     };
     id = await open(name, args, one);
+    await greet();
     return {
-      send: (message) => call<boolean>("program.write", { id, text: `${typeof message === "string" ? message : JSON.stringify(message)}\n` }),
+      send,
       async stop() {
         live.delete(id);
         await call("program.stop", { id });

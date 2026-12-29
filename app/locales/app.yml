@@ -349,8 +349,8 @@ permission.text.triggers:
   zh: 认出你打的缩写
   en: Notice abbreviations you type
 permission.windows.control:
-  zh: 移动别的应用的窗口
-  en: Move other apps’ windows
+  zh: 移动别的应用的窗口，需要时在后台打开应用
+  en: Move other apps’ windows, and open apps in the background when needed
 permission.network:
   zh: '连接 %{host}'
   en: 'Connect to %{host}'

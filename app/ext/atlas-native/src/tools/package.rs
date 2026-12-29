@@ -98,6 +98,12 @@ pub fn programs(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// 带了程序，但全是给别的系统的。同一个系统、芯片不对的不算。
+pub fn only_elsewhere(folder: &Path) -> bool {
+    let places: Vec<_> = fs::read_dir(folder.join("bin")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    !places.is_empty() && !places.iter().any(|place| place == "any" || place.starts_with(&format!("{}-", std::env::consts::OS)))
+}
+
 /// 这台电脑在包里叫什么，例如 `macos-aarch64`。
 pub fn platform() -> String {
     format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)

@@ -115,6 +115,11 @@ pub fn by_id(id: &str, cache: &Path) -> Vec<String> {
     vec![app.name, icon]
 }
 
+/// shortcut: Windows 上不能不抢到前面就打开，先不做；有人要时用 `SW_SHOWNOACTIVATE` 试。
+pub fn open_quietly(_: &str) -> bool {
+    false
+}
+
 pub fn id_of(path: &Path) -> Option<String> {
     let file = || path.extension().filter(|e| e.eq_ignore_ascii_case("exe")).and(path.file_name()).map(|f| f.to_string_lossy().to_lowercase());
     known(|k| k.path == path).map(|k| k.id).or_else(file)

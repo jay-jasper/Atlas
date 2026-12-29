@@ -166,22 +166,34 @@ pub fn front() -> Option<Program> {
     program(front_one()?.pid)
 }
 
-/// 所有屏幕和每点几个像素。主屏第一个，别的从左到右、从上到下，和界面框架排得一样。
-fn monitors() -> Vec<(Screen, f64)> {
+/// 所有屏幕、每点几个像素、叫什么。主屏第一个，别的从左到右、从上到下，和界面框架排得一样。
+fn named() -> Vec<(Screen, f64, String)> {
     unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, all: LPARAM) -> BOOL {
         // SAFETY: 只在 `EnumDisplayMonitors` 期间叫，`all` 一直在
-        let all = unsafe { &mut *(all.0 as *mut Vec<(bool, Screen, f64)>) };
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        let all = unsafe { &mut *(all.0 as *mut Vec<(bool, (Screen, f64, String))>) };
+        let mut whole = MONITORINFOEXW::default();
+        whole.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        if unsafe { GetMonitorInfoW(monitor, (&raw mut whole).cast()) }.as_bool() {
+            let info = whole.monitorInfo;
+            let name = String::from_utf16_lossy(&whole.szDevice).trim_end_matches('\0').to_owned();
             let screen = Screen { frame: rect(info.rcMonitor), area: rect(info.rcWork) };
-            all.push((info.dwFlags & MONITORINFOF_PRIMARY != 0, screen, scale(monitor)));
+            all.push((info.dwFlags & MONITORINFOF_PRIMARY != 0, (screen, scale(monitor), name)));
         }
         true.into()
     }
-    let mut all: Vec<(bool, Screen, f64)> = vec![];
+    let mut all: Vec<(bool, (Screen, f64, String))> = vec![];
     _ = unsafe { EnumDisplayMonitors(None, None, Some(add), LPARAM(&raw mut all as isize)) };
-    all.sort_by_key(|(primary, s, _)| (!primary, s.frame.x as i64, s.frame.y as i64));
-    all.into_iter().map(|(_, screen, scale)| (screen, scale)).collect()
+    all.sort_by_key(|(primary, (s, ..))| (!primary, s.frame.x as i64, s.frame.y as i64));
+    all.into_iter().map(|(_, one)| one).collect()
+}
+
+fn monitors() -> Vec<(Screen, f64)> {
+    named().into_iter().map(|(screen, scale, _)| (screen, scale)).collect()
+}
+
+/// 每块屏叫什么，顺序和 `screens` 一样。
+pub fn screen_ids() -> Vec<String> {
+    named().into_iter().map(|(.., name)| name).collect()
 }
 
 fn scale(monitor: HMONITOR) -> f64 {

@@ -224,10 +224,13 @@ impl Store {
     /// 看看文件夹里是什么，不安装。
     pub fn inspect(folder: &Path) -> Result<Manifest, Problem> {
         let read = |name: &str| fs::read_to_string(folder.join(name)).or_else(|_| problem("manifest.missing", name));
-        let manifest = parse(&read("atlas.json")?)?;
+        let mut manifest = parse(&read("atlas.json")?)?;
         read("bundle.js")?;
         let programs = package::programs(folder);
-        if programs.is_empty() != !manifest.permissions.contains_key("program") {
+        if programs.is_empty() && package::only_elsewhere(folder) {
+            // 程序只给别的系统用：这里照样能装，也不用问这项权限
+            manifest.permissions.remove("program");
+        } else if programs.is_empty() == manifest.permissions.contains_key("program") {
             return problem("manifest.program", manifest.id);
         }
         // 系统弹窗里只写程序的文件名，不能让人看不出是谁的
@@ -542,6 +545,28 @@ mod tests {
     }
 
     const ID: &str = "alice.window-tool";
+
+    #[test]
+    fn a_program_for_another_system_does_not_stop_the_install() {
+        let temp = Temp::new("elsewhere");
+        let mut manifest = sample();
+        manifest["permissions"]["program"] = json!("算哈希");
+        temp.write(&manifest);
+        let key = || Store::inspect(&temp.tool()).unwrap_err().key;
+        assert_eq!(key(), "manifest.program"); // 一个程序都没带
+        let put = |place: &str| {
+            fs::create_dir_all(temp.tool().join("bin").join(place)).unwrap();
+            fs::write(temp.tool().join("bin").join(place).join("window-tool"), "").unwrap();
+        };
+        put("plan9-mips");
+        assert!(!Store::inspect(&temp.tool()).unwrap().permissions.contains_key("program"));
+        put(&format!("{}-mips", std::env::consts::OS));
+        assert_eq!(key(), "manifest.program"); // 这个系统有，只是芯片不对
+        put(&package::platform());
+        assert!(Store::inspect(&temp.tool()).unwrap().permissions.contains_key("program"));
+        temp.write(&sample());
+        assert_eq!(key(), "manifest.program"); // 带了程序却没写
+    }
 
     #[test]
     fn a_suggested_shortcut_waits_for_the_user() {

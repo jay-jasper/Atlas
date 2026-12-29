@@ -17,7 +17,7 @@
       "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
       "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
       "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
-      "NSRemindersFullAccessUsageDescription": "Adds items to Reminders.",
+      "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, checks them off and adds new ones.",
       "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
       "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
     },
@@ -30,7 +30,7 @@
         "NSSpeechRecognitionUsageDescription": "把说的话变成文字，在本机做。",
         "NSBluetoothAlwaysUsageDescription": "读蓝牙设备的电量。",
         "NSCalendarsFullAccessUsageDescription": "显示下一场日程，新建日程。",
-        "NSRemindersFullAccessUsageDescription": "把事情加进提醒事项。",
+        "NSRemindersFullAccessUsageDescription": "在待办里列出提醒事项、打勾，也能往里加。",
         "NSLocalNetworkUsageDescription": "在局域网里收发文件。",
         "NSLocationWhenInUseUsageDescription": "macOS 要有定位权限才给出 Wi-Fi 的名字，用来切换场景。"
       },
@@ -42,7 +42,7 @@
         "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
         "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
         "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
-        "NSRemindersFullAccessUsageDescription": "Adds items to Reminders.",
+        "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, checks them off and adds new ones.",
         "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
         "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
       }

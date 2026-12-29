@@ -28,7 +28,7 @@ const mine = [
     settings: [{ id: "days", type: "select", title: "保留多久", options: [{ value: "30", title: "30 天" }], value: "30" }, { id: "sound", type: "switch", title: "复制时有声音", options: [], value: true }],
     permissions: [{ name: "clipboard.read", why: "记下你复制的内容", sensitive: true, decision: "allowed" }],
   }),
-  tool("shot", "截图与标注", "capture", "框一块，就地画，再按一个字母决定去向", [make("shot/go", "区域截图", "ctrl+alt+a")]),
+  tool("shot", "截图", "capture", "框一块，就地画，再按一个字母决定去向", [make("shot/go", "区域截图", "ctrl+alt+a")]),
   tool("timer", "计时器", "productivity", "打“25 分钟 泡面”就开始，能同时开几个", [make("timer/new", "新计时器")]),
   tool("pick", "屏幕取色", "color", "取屏幕上任意一点的颜色，取完就复制", [make("pick/go", "取色")]),
   tool("off", "翻译", "speech", "选中就翻，自己判断方向，默认不联网", [make("off/go", "翻译选中的文字")], { enabled: false }),

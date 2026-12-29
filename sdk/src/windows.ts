@@ -75,6 +75,14 @@ export const windows = {
   move: (id: number, to: Place) => call<Moved>("windows.move", { id, ...to }),
   /** 所有屏幕上能看到的普通窗口。 */
   list: () => call<OpenWindow[]>("windows.list"),
+  /** 接着的屏幕，顺序和 `front().screens` 一样。`id` 拔了再插也不变。 */
+  screens: () => call<{ id: string; frame: Rect; area: Rect }[]>("windows.screens"),
+  /** 屏幕插拔、换了排列，停下来 2 秒以后说一次。先叫过一次 `screens` 才会来。 */
+  onScreens: (done: () => void) => host.on("windows.screens", () => done()),
+  /** 按应用的编号在后台打开，不抢到前面；已经开着就什么都不做。没装返回 `false`。Windows 上总是 `false`。 */
+  open: (app: string) => call<boolean>("windows.open", { app }),
+  /** 应用的图标，能直接当图片地址用。没找到的不在里面。 */
+  icons: (apps: string[]) => call<Record<string, string>>("windows.icons", { apps }),
   /** 进入或退出全屏。 */
   fullScreen: (id: number) => call("windows.fullScreen", { id }),
   /** 放到最前面。 */
