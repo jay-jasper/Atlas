@@ -1,6 +1,6 @@
 import { Shell } from "atlas-native";
 import type { Bounds, Point } from "nsh";
-import { type Display, displays } from "nsh/desktop";
+import { type Display, displays, Window } from "nsh/desktop";
 import { pref } from "../prefs";
 
 /** 从第 `screen` 块屏的左上角算的点，换成窗口用的坐标。`-1` 是已经换好了。 */
@@ -45,6 +45,24 @@ export function panelOrigin(area: Bounds, width: number, spot: { x: number; y: n
 export function spotOf(area: Bounds, width: number, at: Point): { x: number; y: number } {
   const part = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000;
   return { x: part((at.x + width / 2 - area.origin.x) / area.size.width), y: part((at.y - area.origin.y) / area.size.height) };
+}
+
+/**
+ * 小窗放在屏幕中间偏上，`size` 是估计的大小，内容变长时往下长。
+ * 不用 NSH 的 `"center"`：它照藏着的搜索面板在哪块屏算，会跑到用户没在看的那块。
+ */
+export function middleOf(area: Bounds, size: { width: number; height: number }): Point {
+  const room = (all: number, own: number, part: number) => Math.round(Math.max(0, all - own) * part);
+  return { x: area.origin.x + room(area.size.width, size.width, 0.5), y: area.origin.y + room(area.size.height, size.height, 0.36) };
+}
+
+/** 新开的窗口放哪：主界面正用着，就在它那块屏；不然跟搜索面板一样，看用户选的。 */
+export function opensAt(size: { width: number; height: number }): Point {
+  const main = Window.get("atlas")?.state();
+  const area = main?.visible && !main.minimized && (main.focused || Shell.inFront())
+    ? displayAt({ x: main.bounds.origin.x + main.bounds.size.width / 2, y: main.bounds.origin.y + main.bounds.size.height / 2 })?.visibleBounds
+    : homeArea();
+  return area ? middleOf(area, size) : { x: 0, y: 0 };
 }
 
 /** 贴着一个窗口放：先放下面，放不下就右边、左边，都不行就压在它的下半截上。 */

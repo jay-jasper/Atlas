@@ -8,6 +8,7 @@ use std::{
     },
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use super::{
@@ -145,6 +146,16 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
         let (tool, call) = (tool.to_owned(), call.to_owned());
         return if_welcome(&tool, reply, move |reply| crate::dialogs::call(&call, data, reply));
     }
+    if call == "settings.apps" {
+        let (tool, id) = (tool.to_owned(), data["id"].as_str().unwrap_or_default().to_owned());
+        return work(&tool.clone(), move || reply(chosen_apps(&tool, &id)));
+    }
+    if call == "settings.addApps" {
+        let (tool, id) = (tool.to_owned(), data["id"].as_str().unwrap_or_default().to_owned());
+        return if_welcome(&tool.clone(), reply, move |reply| {
+            crate::dialogs::apps(Box::new(move |picked| reply(picked.and_then(|picked| add_apps(&tool, &id, &picked)))));
+        });
+    }
     if call.starts_with("program.") {
         let found = with_store(|store| Some((store.get(tool)?.folder.clone(), store.data_dir(tool))));
         let Ok(Some((folder, home))) = found else { return reply(Err("off".into())) };
@@ -197,6 +208,48 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
     reply(quick(tool, call, data));
 }
 
+/// 一项选应用的设置现在有哪些，按编号。
+fn apps_in(tool: &str, id: &str) -> Result<Vec<String>, String> {
+    let found = with_store(|store| {
+        let tool = store.get(tool)?;
+        let is_apps = tool.manifest.as_ref()?.settings.iter().any(|s| s.id == id && s.takes(&json!([])));
+        is_apps.then(|| tool.setting_values().remove(id))?
+    })?;
+    serde_json::from_value(found.ok_or_else(|| format!("setting:{id}"))?).map_err(|e| e.to_string())
+}
+
+/// 用户在这项设置里选过的应用叫什么、什么图标。没选过的不告诉工具。
+fn chosen_apps(tool: &str, id: &str) -> Result<Value, String> {
+    let ids = apps_in(tool, id)?;
+    let cache = with_store(|store| store.data_dir(tool))?.join("icons");
+    Ok(ids.iter().map(|id| {
+        let found = crate::apps::by_id(id, &cache);
+        let icon = found.get(1).and_then(|icon| std::fs::read(icon).ok()).map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png)));
+        json!({ "id": id, "name": found.first().unwrap_or(id), "icon": icon })
+    }).collect())
+}
+
+/// 加上用户刚在系统对话框里选的。
+fn add_apps(tool: &str, id: &str, picked: &Value) -> Result<Value, String> {
+    let mut ids = apps_in(tool, id)?;
+    for path in picked.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if let Some(app) = crate::apps::id_of(std::path::Path::new(path)).filter(|app| !ids.contains(app)) {
+            ids.push(app);
+        }
+    }
+    set(tool, id.to_owned(), json!(ids))
+}
+
+fn set(tool: &str, id: String, value: Value) -> Result<Value, String> {
+    let fits = with_store(|store| store.get(tool).and_then(|t| t.manifest.as_ref()).is_some_and(|m| m.settings.iter().any(|s| s.id == id && s.takes(&value))))?;
+    if !fits {
+        return Err(format!("setting:{id}"));
+    }
+    super::change(tool, |t| _ = t.settings.insert(id, value))?;
+    super::runner::settings_changed(tool.to_owned());
+    Ok(emit(tool, "settings", Value::Null).into())
+}
+
 fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
     match call {
         "settings.all" => with_store(|store| json!(store.get(tool).map(|t| t.setting_values()).unwrap_or_default())),
@@ -204,16 +257,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             let wanted = super::runner::languages();
             with_store(|store| store.get(tool).map(|t| super::describe(tool, t, &wanted)["settings"].take()).unwrap_or_default())
         }
-        "settings.set" => {
-            let (id, value) = (data["id"].as_str().unwrap_or_default().to_owned(), data["value"].clone());
-            let fits = with_store(|store| store.get(tool).and_then(|t| t.manifest.as_ref()).is_some_and(|m| m.settings.iter().any(|s| s.id == id && s.takes(&value))))?;
-            if !fits {
-                return Err(format!("setting:{id}"));
-            }
-            super::change(tool, |t| _ = t.settings.insert(id, value))?;
-            super::runner::settings_changed(tool.to_owned());
-            Ok(emit(tool, "settings", Value::Null).into())
-        }
+        "settings.set" => set(tool, data["id"].as_str().unwrap_or_default().to_owned(), data["value"].clone()),
         "widget.set" => {
             let content = with_store(|store| store.get(tool).map(|t| super::widget(t, &data)))?.ok_or("off")??;
             Ok(emit(tool, "widget", content).into())

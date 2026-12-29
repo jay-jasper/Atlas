@@ -262,6 +262,17 @@ export function run(id: string, input: Given | null = null): void {
   expectAnswer(tool.id);
 }
 
+/** 打开工具自己的设置。 */
+export function configure(id: string): void {
+  const tool = toolOf(id);
+  if (!tool?.enabled || tool.problem) return screen.openCard(id);
+  invite(id, 1);
+  screen.close();
+  lastUsed.set(id, Date.now());
+  send(id, "configure", null);
+  expectAnswer(id);
+}
+
 /** 打开命令时带过去的。 */
 export interface Given {
   text?: string;

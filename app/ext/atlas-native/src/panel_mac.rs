@@ -5,7 +5,7 @@ use std::{cell::Cell, path::PathBuf};
 use block2::RcBlock;
 use objc2::{msg_send, rc::Retained};
 use objc2_app_kit::{NSApplication, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel};
-use objc2_foundation::{NSArray, NSString};
+use objc2_foundation::{NSArray, NSString, NSURL};
 
 use super::{Wanted, done};
 use crate::tools::{calls::Reply, runner::on_main};
@@ -25,6 +25,9 @@ pub fn ask(wanted: Wanted, reply: Reply) {
             let types: Vec<_> = wanted.types.iter().map(|t| NSString::from_str(t)).collect();
             // 换成新的写法要多一个库，这个写法系统仍然支持
             let _: () = unsafe { msg_send![&panel, setAllowedFileTypes: &*NSArray::from_retained_slice(&types)] };
+        }
+        if let Some(from) = wanted.from.as_ref().and_then(|from| from.to_str()) {
+            panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(from))));
         }
         // Atlas 平时不在最前面，不先激活，对话框会被别的窗口盖住
         #[allow(deprecated)]

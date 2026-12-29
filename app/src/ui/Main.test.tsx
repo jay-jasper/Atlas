@@ -23,10 +23,13 @@ test("概览：点常用命令就执行，没装的点安装", async () => {
 });
 
 test("工具：左边挑一个，右边换成它；停用的不给打开", async () => {
-  const app = await stage();
+  const sent: string[] = [];
+  const app = await stage({ "Tools.send": (tool: string, name: string) => void sent.push(`${tool} ${name}`) });
   await app.press("role:tab[工具]");
   await app.press("role:option[剪贴板历史]");
-  expect(app.shows("保留多久")).toBe(true);
+  expect(app.shows("保留多久")).toBe(false); // 设置在工具自己的窗口里
+  await app.press("role:button[样子和设置]");
+  expect(sent).toContain("clips configure");
   await app.press("role:button[剪贴板历史]");
   expect(app.shows("执行 clips/list")).toBe(true);
   await app.press("role:option[翻译，已停用]");
@@ -108,6 +111,34 @@ test("安装页：建议的键先给用户看，被占的先空着，改过的�
   expect(saved).toEqual([]);
   await app.press("role:button[安装看板]");
   expect(saved).toEqual([["board", "go", ""], ["board", "open", "ctrl+alt+k"]]);
+});
+
+test("装好页：权限就在这里定，另一个小窗不再问；定完能直接用", async () => {
+  const granted: unknown[] = [];
+  const app = await stage({ "Tools.install": "board", "Tools.market": { time: 0, tools: [] }, "Tools.setHotkey": null, "Tools.send": null, "Tools.grant": (...one: unknown[]) => void granted.push(one) });
+  await app.host.send("needy", null as never);
+  await app.press("role:button[安装看板]");
+  expect(app.shows("看板装好了")).toBe(true);
+  await app.host.send("ask", "clipboard.read" as never);
+  expect(app.window("ask").state()).toBeNull(); // 没有再开授权小窗
+  expect(app.count("role:button[允许，读剪贴板]")).toBe(1); // 首页也不再列一遍
+  await app.press("role:button[允许，读剪贴板]");
+  await app.press("role:button[不允许，在别的应用里输入文字]");
+  expect(granted).toEqual([["board", "clipboard.read", true], ["board", "text.insert", false]]);
+  for (const text of ["已允许", "没允许"]) expect(app.shows(text)).toBe(true); // 行还在，写着结果
+  await app.press("role:button[打开看板] >> nth=1"); // 上面一条是同名的命令
+  expect(app.texts("id:log")[0]).toBe("装完");
+});
+
+test("授权小窗：一个工具要几项就一起列，答完自己关", async () => {
+  const app = await stage({ "Tools.list": [] });
+  await app.host.send("needyIn", null as never);
+  await app.host.send("ask", "clipboard.read" as never);
+  await app.host.send("ask", "text.insert" as never);
+  expect(app.window("ask").state()).not.toBeNull();
+  expect(app.shows("“看板”要用 2 项权限")).toBe(true);
+  await app.host.send("ask", "windows.control" as never);
+  expect(app.shows("“看板”要用 3 项权限")).toBe(true);
 });
 
 test("概览：快捷键就在首页改；新的建议要点了才用", async () => {

@@ -1,4 +1,5 @@
 // 测试用的舞台：主界面和菜单栏面板，放几个假工具。
+import { Tools } from "atlas-native";
 import { host, mount, signal, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
@@ -9,6 +10,7 @@ import { loadHome, setTools, type Tool } from "../tools";
 import type { ThemeId } from "../theme";
 import { goPage, Main, type Page } from "./Main";
 import { Install } from "./Install";
+import { openAsk } from "./AskWindow";
 import { MenuBar } from "./MenuBar";
 import { loadLauncher } from "../launcher";
 import { bindHotkeys } from "../hotkeys";
@@ -16,7 +18,7 @@ import { bindHotkeys } from "../hotkeys";
 const said = signal("");
 const log = (line: string) => said.set(line);
 const none = () => {};
-attach({ showTool: none, openCard: none, close: none, back: none, showing: () => null, setQuery: none, key: none, notify: none, guide: none, grid: none, assist: none, queue: none, ask: none, refused: none, progress: none } as unknown as Parameters<typeof attach>[0], none);
+attach({ showTool: none, openCard: none, close: none, back: none, showing: () => null, setQuery: none, key: none, notify: none, guide: none, grid: none, assist: none, queue: none, ask: none, refused: none, progress: none } as unknown as Parameters<typeof attach>[0]);
 
 const make = (id: string, title: string, hotkey?: string) => ({ id, title, icon: command.url, keywords: [], mode: "view" as const, hotkey });
 const tool = (id: string, name: string, category: Tool["category"], summary: string, commands: Tool["commands"], more: Partial<Tool> = {}): Tool => ({ id, name, category, summary, commands, enabled: true, version: "1.0.0", source: "official", home: [commands[0]!.id], ...more });
@@ -52,6 +54,24 @@ host.on("empty", () => setTools([]));
 host.on("speak", () => setTools([...mine, speak]));
 host.on("menu", () => menu.set(true));
 host.on("install", () => installing.set(true));
+/** 装一个后台工具：装好页自己问权限。`ask` 是它同时来要的。 */
+const needy = { ...fresh, background: true, permissions: ["clipboard.read", "text.insert"].map((name) => ({ name, why: `要${name}`, sensitive: true, decision: null })) } satisfies Tool;
+const candidate = signal(fresh);
+host.on("needy", () => {
+  // 装好以后重读的列表：授过权的要写着结果，假模块的函数回答是异步的，只好在这里换
+  const decided = new Map<string, "allowed" | "denied">();
+  const native = Tools as unknown as { list: () => unknown; grant: (tool: string, name: string, on: boolean) => void };
+  const { grant } = native;
+  native.list = () => [{ ...needy, home: undefined, commands: needy.commands.map((one) => ({ ...one, id: one.id.split("/")[1] })), permissions: needy.permissions.map((one) => ({ ...one, decision: decided.get(one.name) ?? null })) }];
+  native.grant = (tool, name, on) => {
+    decided.set(name, on ? "allowed" : "denied");
+    grant(tool, name, on);
+  };
+  candidate.set(needy);
+  installing.set(true);
+});
+host.on("needyIn", () => setTools([...mine, needy]));
+host.on("ask", (permission) => { receive({ tool: "board", name: "ask", data: { permission } } as unknown as Parameters<typeof receive>[0]); openAsk(); });
 host.on("suggest", () => setTools([...mine, fresh]));
 host.on("tool", (event) => receive(event as unknown as Parameters<typeof receive>[0]));
 
@@ -59,7 +79,7 @@ mount(() => {
   bindHotkeys(() => {});
   return (
   <Window id="main">
-    <If when={installing()}><View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 9 }}><Install tools={[fresh]} done={() => { installing.set(false); log("装完"); }} /></View></If>
+    <If when={installing()}><View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 9 }}><Install tools={[candidate()]} done={() => { installing.set(false); log("装完"); }} /></View></If>
     <If when={menu()} else={<Main run={(id) => log(`执行 ${id}`)} search={() => log("搜索")} welcome={() => log("教程")} />}>
       <MenuBar search={() => log("搜索")} run={(id) => log(`执行 ${id}`)} main={(page, id) => log(`主界面 ${page}${id ? ` ${id}` : ""}`)} quit={() => log("退出")} close={() => log("关闭")} />
     </If>

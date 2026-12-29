@@ -384,15 +384,9 @@ card.enabled:
 card.reload:
   zh: 重新读取
   en: Reload
-card.commands:
-  zh: 命令
-  en: Commands
 card.hotkey:
   zh: '%{name}的快捷键'
   en: 'Shortcut for %{name}'
-card.settings:
-  zh: 设置
-  en: Settings
 card.permissions:
   zh: 权限
   en: Permissions
@@ -429,9 +423,6 @@ hotkey.used:
 install.title:
   zh: 安装工具
   en: Install tools
-install.done:
-  zh: 装好了
-  en: Installed
 install.close:
   zh: 完成
   en: Done
@@ -450,12 +441,6 @@ install.background:
 install.leak:
   zh: 它既能看到隐私内容，也能联网发出去。
   en: It can see private content and also send it over the network.
-install.agrees:
-  zh: 安装就是同意
-  en: Agreed by installing
-install.asksLater:
-  zh: 会另外问你
-  en: Asks you separately
 developer.mode:
   zh: 开发者模式
   en: Developer mode
@@ -744,9 +729,6 @@ manifest.look:
 manifest.color:
   zh: '没有这种图标底色：%{detail}'
   en: 'Unknown icon color: %{detail}'
-install.category:
-  zh: '类别是“%{name}”'
-  en: 'category: “%{name}”'
 theme.title:
   zh: '颜色'
   en: 'Colors'
@@ -939,9 +921,6 @@ card.github:
 card.file:
   zh: 未收录，来自安装包
   en: Not listed, from a package
-install.size:
-  zh: '占 %{size}'
-  en: '%{size}'
 update.check:
   zh: 检查更新
   en: Check for updates
@@ -1020,6 +999,9 @@ market.byOfficial:
 market.byAdded:
   zh: 新上架
   en: Newest
+market.bySize:
+  zh: 小的在前
+  en: Smallest first
 market.byPublished:
   zh: 最近更新
   en: Recently updated
@@ -1164,9 +1146,24 @@ store.mine:
 store.updates:
   zh: '可更新'
   en: 'Updates'
-store.results:
-  zh: '找到 %{count} 个'
-  en: '%{count} found'
+store.search:
+  zh: '找到的'
+  en: 'Results'
+store.total:
+  zh: '%{count} 个，一共 %{size}'
+  en: '%{count} tools, %{size} in total'
+store.commands:
+  zh: '%{count} 条命令'
+  en: 'Commands: %{count}'
+store.permissions:
+  zh: '%{count} 项权限'
+  en: 'Permissions: %{count}'
+store.noPermissions:
+  zh: '不要权限'
+  en: 'No permissions'
+store.online:
+  zh: '会联网'
+  en: 'Goes online'
 store.today:
   zh: '今天推荐'
   en: 'Today’s pick'
@@ -2481,3 +2478,69 @@ go.translate:
 go.dict:
   zh: '查词典'
   en: 'Look up in Dictionary'
+install.doneOne:
+  zh: '%{name}装好了'
+  en: '%{name} is installed'
+install.doneMany:
+  zh: '%{count} 个工具装好了'
+  en: '%{count} tools are installed'
+install.find:
+  zh: '以后按 %{keys}，打它的名字就能找到'
+  en: 'Press %{keys} and type its name to find it later'
+install.needs:
+  zh: '还要你决定一下，允许了才能用全。以后可以在“工具”页改'
+  en: 'Decide on these so everything works. You can change them later in Tools'
+install.open:
+  zh: '打开%{name}'
+  en: 'Open %{name}'
+install.wants:
+  zh: '它要用到'
+  en: 'What it uses'
+install.asksToo:
+  zh: '。用到时会先问你'
+  en: '. It asks you first'
+install.several:
+  zh: '安装 %{count} 个工具'
+  en: 'Install %{count} tools'
+install.severalNote:
+  zh: '点一行，看看它要用到什么'
+  en: 'Select one to see what it uses'
+ask.several:
+  zh: '“%{tool}”要用 %{count} 项权限'
+  en: '%{tool} needs %{count} permissions'
+ask.severalNote:
+  zh: '一项一项决定，不允许的那部分功能就不能用'
+  en: 'Decide on each one. What you don’t allow won’t work'
+ask.later:
+  zh: '以后再说'
+  en: 'Not now'
+ask.change:
+  zh: '以后可以在“工具”页改'
+  en: 'You can change this later in Tools'
+install.agrees:
+  zh: 安装就是同意
+  en: Agreed by installing
+install.asksLater:
+  zh: 会另外问你
+  en: Asks you separately
+card.open:
+  zh: '样子和设置'
+  en: 'Look and settings'
+card.openNote:
+  zh: '在它自己的窗口里改'
+  en: 'Change them in its own window'
+card.offNote:
+  zh: '已停用，启用以后才能打开'
+  en: 'It’s off. Turn it on to open it'
+card.keys:
+  zh: '快捷键'
+  en: 'Shortcuts'
+card.noKeys:
+  zh: '还没有设过，%{count} 条命令都能设'
+  en: 'None yet. All %{count} commands can have one'
+card.changeKeys:
+  zh: '改快捷键'
+  en: 'Change shortcuts'
+card.takes:
+  zh: '程序占 %{size}'
+  en: 'uses %{size}'

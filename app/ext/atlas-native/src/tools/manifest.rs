@@ -291,12 +291,13 @@ pub struct Setting {
 }
 
 impl Setting {
-    /// 工具自己能改成这个值吗。选应用要系统的应用列表，只在 Atlas 里改。
+    /// 工具自己能改成这个值吗。加应用走 `settings.addApps`，由用户在系统对话框里选。
     pub fn takes(&self, value: &Value) -> bool {
         match self.kind.as_str() {
             "switch" => value.is_boolean(),
             "number" => value.is_number(),
             "text" => value.is_string(),
+            "apps" => value.as_array().is_some_and(|ids| ids.iter().all(Value::is_string)),
             "select" => self.options.iter().any(|one| match one {
                 Choice::Named { value: own, .. } | Choice::Plain(own) => value.as_str() == Some(own),
             }),
@@ -648,8 +649,8 @@ pub mod tests {
         assert_eq!(key(with("/color", json!("#ff0000"))), "manifest.color");
         assert_eq!(key(with("/commands/1/id", json!("left"))), "manifest.command");
         let setting = |kind: &str| Setting { id: "a".into(), kind: kind.into(), title: Text::default(), note: None, options: vec![Choice::Plain("x".into())], default: Value::Null };
-        assert!(setting("switch").takes(&json!(true)) && setting("number").takes(&json!(3)) && setting("text").takes(&json!("")) && setting("select").takes(&json!("x")));
-        assert!(!setting("switch").takes(&json!("on")) && !setting("select").takes(&json!("y")) && !setting("apps").takes(&json!([])));
+        assert!(setting("switch").takes(&json!(true)) && setting("number").takes(&json!(3)) && setting("text").takes(&json!("")) && setting("select").takes(&json!("x")) && setting("apps").takes(&json!(["com.apple.Notes"])));
+        assert!(!setting("switch").takes(&json!("on")) && !setting("select").takes(&json!("y")) && !setting("apps").takes(&json!([1])));
         let looks = |looks: Value| {
             let mut all = sample();
             all["looks"] = looks;

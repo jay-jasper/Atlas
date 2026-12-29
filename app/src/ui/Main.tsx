@@ -23,6 +23,7 @@ import { Chains } from "./Chains";
 import { Keyboard } from "./KeyboardPage";
 import { Notices } from "./Notices";
 import { SYMBOLS } from "./pages";
+import { opensAt } from "./place";
 import { Shortcuts } from "./Shortcuts";
 import { Store } from "./Store";
 import { Texture } from "./Texture";
@@ -105,7 +106,7 @@ export function openMain(next: Page = "overview", tool?: string, key?: string): 
   onDock("atlas", true);
   mainWindow = Window.open(() => <Main {...does} />, {
     id: "atlas", title: "Atlas", defaultSize: { width: 1040, height: 700 }, minSize: { width: 860, height: 540 }, restoreBounds: true,
-    defaultPosition: "center", // 红绿灯直径 14：左边和下面那列图标对齐，上下在顶栏正中
+    defaultPosition: opensAt({ width: 1040, height: 700 }), // 红绿灯直径 14：左边和下面那列图标对齐，上下在顶栏正中
     titleBar: { style: "hidden", height: BAR, controlsOffset: { x: 19, y: (BAR - 14) / 2 } }, backdrop: "sidebar",
   });
   mainWindow.on("close", () => onDock("atlas", false));

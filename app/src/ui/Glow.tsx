@@ -1,6 +1,7 @@
 // 有事等用户时，屏幕四边亮两下。默认关；亮完窗口就没了，平时不占东西，也不挡点击。
 import { effect, reduceMotion, signal, untracked, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
+import { Shell } from "atlas-native";
 import { hushed } from "../prefs";
 import { working } from "../runner";
 import { glows } from "../settings";
@@ -24,9 +25,11 @@ export function glow(): void {
   window = Window.open(() => (
     <View accessible={false} style={{ flex: 1, opacity: still ? 0.8 : lit(), boxShadow: `inset 0 0 46px 6px ${accent()}`, transitionProperty: "opacity", transitionDuration: FADE, transitionTimingFunction: "ease-in-out" }} />
   ), {
-    id: "glow", kind: "popup", level: "aboveDock", workspaces: "all", activate: false, pointerEvents: "none", closeOnBlur: false, closeOnEscape: false, transparent: true, shadow: false, resizable: false,
+    id: "glow", title: "glow", kind: "popup", level: "aboveDock", workspaces: "all", activate: false, closeOnBlur: false, closeOnEscape: false, transparent: true, shadow: false, resizable: false,
     defaultPosition: screen.bounds.origin, defaultSize: screen.bounds.size,
   });
+  // 不挡点击。写成窗口的 `pointerEvents` 要声明能力，一声明别的能力就都得逐项列
+  setTimeout(() => Shell.clickThrough("glow"), 0);
   const steps = still ? [] : [1, 0.25, 1, 0];
   steps.forEach((value, i) => setTimeout(() => lit.set(value), 30 + i * FADE));
   setTimeout(() => window?.close(), still ? 1800 : 80 + (steps.length + 1) * FADE);

@@ -92,8 +92,12 @@ host.on("look", (next) => current.set(wear(next as Partial<Look>)));
 
 const values = signal<Record<string, unknown>>({});
 host.on("settings", (next) => values.set(next as Record<string, unknown>));
-/** 一项设置现在的值。用户在工具卡里改，这里跟着变。 */
+/** 全部设置现在的值。 */
+export const settingValues = () => values();
+/** 一项设置现在的值。用户改了，这里跟着变。 */
 export const setting = <T,>(id: string): T => values()[id] as T;
+/** 改一项设置，和用户自己改一样。只在用户点了开关之类的时候用；设置页里用 `saveSetting`，没存上会说。 */
+export const changeSetting = (id: string, value: unknown) => call("settings.set", { id, value });
 export const loadSettings = async () => values.set(await call<Record<string, unknown>>("settings.all"));
 
 const wrong = signal<string | null>(null);

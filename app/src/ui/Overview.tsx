@@ -16,6 +16,7 @@ import { PageBar } from "./Main";
 import { Busy } from "./MenuBar";
 import { accent, Button, edge, Empty, Group, Keys, Pill, Symbol } from "./parts";
 import { KeyBoard, withKeys } from "./KeyBoard";
+import { installing } from "./Install";
 import { AskAll } from "./Permissions";
 import { Badge } from "./RowIcon";
 import { unfold } from "./Shortcuts";
@@ -163,6 +164,7 @@ function Attention(props: Go) {
   const clashes = () => [...commands().keys()].filter(hotkeyProblem).length + Number(shortcutTaken());
   const broken = () => tools().filter((tool) => tool.enabled && (tool.problem || brokenReason(tool.id) || troubleOf(tool.id)));
   const locked = () => tools().some((tool) => tool.enabled && tool.permissions?.some((p) => NEEDS.includes(p.name) && p.decision === "allowed")) && Shell.accessibility() === "none";
+  const asked = () => asks().some((ask) => !installing(ask.tool));
   const rows = () => [
     ...(updateState() === "ready" ? [{ id: "atlas", symbol: "arrow.down.circle.fill", title: t("overview.atlasReady"), note: "", button: t("update.restart"), run: () => void restartToUpdate() }] : []),
     ...(locked() ? [{ id: "access", symbol: "hand.raised.fill", title: t("overview.locked"), note: t("overview.lockedNote"), button: t("tool.allow"), run: openGuide }] : []),
@@ -172,9 +174,9 @@ function Attention(props: Go) {
     ...broken().map((tool) => ({ id: tool.id, symbol: "exclamationmark.triangle.fill", title: tool.name, note: tool.problem ? t(tool.problem.key, { detail: tool.problem.detail }) : (troubleOf(tool.id) ?? t("tool.silent", { tool: tool.name })), button: t("overview.look"), run: () => props.go("tools", tool.id) })),
   ];
   return (
-    <If when={rows().length || asks().length}>
+    <If when={rows().length || asked()}>
       <Part title={t("overview.attention")}>
-        <If when={asks().length}><Group colors={c()}><AskAll colors={c()} /></Group></If>
+        <If when={asked()}><Group colors={c()}><AskAll colors={c()} except={installing} /></Group></If>
         <If when={rows().length}>
           <Group colors={c()}>
             <Each of={rows()} key={(row) => row.id}>

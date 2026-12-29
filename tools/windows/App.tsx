@@ -1,4 +1,5 @@
-import { ask, AtlasError, files, commands as own, type FrontWindow, type Moved, type OpenWindow, say, setting, type Snapped, toast, tool, windows } from "atlas-sdk";
+import { ask, AtlasError, files, commands as own, type FrontWindow, type Moved, type OpenWindow, say, setting, type Snapped, toast, tool, windows, openWindow,
+} from "atlas-sdk";
 import { effect, Storage } from "nsh";
 import { Custom, loadSaved, savedById } from "./Custom";
 import { FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, THROWS, tiles, ZONES } from "./moves";
@@ -191,7 +192,7 @@ tool({
   stash: { run: () => withFront((front) => windows.stash(front.id)) },
   unstash: { run: unstash },
   studio: {
-    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: () => <Studio look={around} place={placeBehind} /> },
+    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: (input) => <Studio feel={input.id === "settings"} look={around} place={placeBehind} /> },
   },
   custom: { view: () => <Custom place={(saved) => withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))))} /> },
   "import-rectangle": { run: importRectangle },
@@ -211,4 +212,4 @@ tool({
     if (setting("assist")) fillOther(result).catch((error: unknown) => console.warn(String(error)));
   });
   void askWhoseEdges().catch((error: unknown) => console.warn(String(error)));
-}, useSaved);
+}, useSaved, () => openWindow("studio", { id: "settings" }));

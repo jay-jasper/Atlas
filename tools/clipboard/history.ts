@@ -169,6 +169,8 @@ export interface Totals {
   kinds: Partial<Record<Filter, number>>;
   sources: { source: string; name: string; n: number }[];
   size: number;
+  /** 每类占多大。 */
+  sizes: Partial<Record<Kind, number>>;
 }
 /** 每类有几条，最常从哪些应用复制，一共占多大。 */
 export async function totals(): Promise<Totals> {
@@ -178,7 +180,7 @@ export async function totals(): Promise<Totals> {
     db.query<{ source: string; name: string; n: number }>("SELECT source, max(source_name) AS name, count(*) AS n FROM items GROUP BY source ORDER BY n DESC LIMIT 8"),
   ]);
   const sum = (key: "n" | "pinned" | "size") => kinds.reduce((all, one) => all + one[key], 0);
-  return { kinds: { ...Object.fromEntries(kinds.map((one) => [one.kind, one.n])), all: sum("n"), pinned: sum("pinned") }, sources, size: sum("size") };
+  return { kinds: { ...Object.fromEntries(kinds.map((one) => [one.kind, one.n])), all: sum("n"), pinned: sum("pinned") }, sources, size: sum("size"), sizes: Object.fromEntries(kinds.map((one) => [one.kind, one.size])) };
 }
 
 /** 最近复制的几条，不管置顶。 */

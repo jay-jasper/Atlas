@@ -1,13 +1,13 @@
-// 装着的工具：左边挑一个，右边是它的全部：开关、快捷键、设置、权限、卸载。
+// 装着的工具：左边挑一个，右边是 Atlas 替它管的。样子和设置在工具自己的窗口里。
 import { computed, Scroll, type ScrollRef, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { CATEGORIES, type CategoryId, shadesOf } from "../categories";
 import { updates } from "../market";
-import { brokenReason, troubleOf } from "../runner";
+import { brokenReason, configure, troubleOf } from "../runner";
 import { pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
-import { seen, type Tool, toolOf, tools } from "../tools";
+import { hasSettings, mainOf, type Tool, toolOf, tools } from "../tools";
 import { sourceName } from "./Install";
 import { BAR } from "./Main";
 import { Choice, Empty, fieldStyle, Pill, Toggle } from "./parts";
@@ -126,12 +126,6 @@ function Row(props: { tool: Tool; on: boolean }) {
 
 function Detail(props: { tool: Tool; run: (command: string) => void }) {
   const c = pageColors;
-  /** 最主要的一条。移动窗口的不算，在这里点只会移动主界面自己。 */
-  const main = () => {
-    if (!props.tool.enabled || props.tool.problem) return undefined;
-    const all = seen(props.tool).filter((one) => !one.preview);
-    return all.find((one) => one.mode === "window") ?? all.find((one) => one.mode === "view") ?? all[0];
-  };
   const facts = () => [t(`category.${props.tool.category}`), sourceName(props.tool), props.tool.version && t("card.version", { version: props.tool.version })].filter(Boolean).join("，");
   return (
     <Scroll style={{ flex: 1 }}>
@@ -144,13 +138,16 @@ function Detail(props: { tool: Tool; run: (command: string) => void }) {
             <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: c().text }}>{props.tool.name}</Text>
             <Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{props.tool.summary ?? ""}</Text>
             <Text style={{ fontSize: 12, color: c().sub }}>{facts()}</Text>
-          </View>
-          <View style={{ alignItems: "flex-end", gap: 12 }}>
-            <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(props.tool, on)} />
-            <If when={main()}>
-              {(command) => <Pill colors={c()} strong title={command().mode !== "action" ? t("action.open") : command().title} label={command().title} onPress={() => props.run(command().id)} />}
+            <If when={props.tool.enabled && !props.tool.problem}>
+              <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+                <If when={mainOf(props.tool)}>
+                  {(command) => <Pill colors={c()} strong title={command().mode !== "action" ? t("action.open") : command().title} label={command().title} onPress={() => props.run(command().id)} />}
+                </If>
+                <If when={hasSettings(props.tool)}><Pill colors={c()} title={t("card.open")} onPress={() => configure(props.tool.id)} /></If>
+              </View>
             </If>
           </View>
+          <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(props.tool, on)} />
         </View>
       </View>
       <View style={{ paddingHorizontal: 8, paddingBottom: 24 }}><Card tool={props.tool} bare gone={() => picked.set(null)} /></View>

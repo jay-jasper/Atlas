@@ -5,7 +5,7 @@ async function studio(more: Record<string, unknown> = {}) {
   const said: [string, any][] = [];
   const note = (name: string, answer: unknown) => async (data: unknown) => (said.push([name, data]), answer);
   const handlers = {
-    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "settings.all": { gap: 0, margin: 0, ignore: ["skip.me"] }, "windows.snap": null,
+    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "settings.all": { gap: 0, margin: 0, ignore: ["skip.me"] }, "windows.snap": null, "settings.set": null, "settings.apps": [], "commands.hotkeyList": [["left", "左半屏"], ["top-left", "左上"]].map(([id, title]) => ({ id, title, keys: "", problem: null })),
     "windows.status": { allowed: "all", systemSnap: false },
     "windows.front": { id: 1, app: "dev.atlas.app", name: "Atlas", bounds: [100, 100, 900, 600], screen: 0, screens: [{ frame: [0, 0, 1440, 900], area }] },
     "windows.list": [["dev.atlas.app", "Atlas"], ["skip.me", "不管的"], ["a.notes", "备忘录"], ["b.mail", "邮件"]].map(([app, name], i) => ({ id: i + 1, app, name, title: "", bounds: [0, 25, 800, 600], screen: 0 })),
@@ -73,4 +73,18 @@ test("没有权限也能画，只是没有放过去的按钮", async () => {
   const { app, pull } = await studio({ "windows.status": { allowed: "none", systemSnap: false } });
   await pull([0.02, 0.05], [0.4, 0.95]);
   expect([app.shows("id:area"), app.shows("label:把“备忘录”放过来")]).toEqual([true, false]);
+});
+
+test("手感：开关和间距都存；只列常用的键；能回去画位置", async () => {
+  const { app } = await studio();
+  const saved = () => app.host.calls().filter((one) => one.name === "settings.set").map((one) => one.data);
+  await app.host.send("configure", null as never);
+  await app.waitFor("label:窗口之间");
+  await app.press("role:switch[一起调大小]");
+  await app.press("role:radio[⌥⌘]");
+  expect(saved()).toEqual([{ id: "link", value: true }, { id: "drag", value: "cmd+alt" }]);
+  expect(app.shows("左半屏")).toBe(true);
+  expect(app.shows("左上")).toBe(false);
+  await app.press("role:radio[位置]");
+  expect(app.shows("id:board")).toBe(true);
 });

@@ -97,10 +97,10 @@ export async function loadBundled(): Promise<void> {
   setBundled(await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, languages())))));
 }
 
-/** 市场怎么排：官方在前、新上架、最近更新。 */
-export type Order = "official" | "added" | "published";
+/** 市场怎么排：官方在前、新上架、最近更新、小的在前。 */
+export type Order = "official" | "added" | "published" | "size";
 export const sortOffers = (list: Offer[], order: Order): Offer[] =>
-  [...list].sort((a, b) => (order === "official" ? Number(b.official) - Number(a.official) : b[order] - a[order]) || a.name.localeCompare(b.name));
+  [...list].sort((a, b) => (order === "official" ? Number(b.official) - Number(a.official) : order === "size" ? a.size - b.size : b[order] - a[order]) || a.name.localeCompare(b.name));
 
 /** 市场里找。 */
 export function findOffers(text: string, category: CategoryId | "all", order: Order): Offer[] {

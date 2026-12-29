@@ -7,9 +7,9 @@ import { t } from "../text";
 import { pageColors } from "../state";
 import { alpha } from "../theme";
 import { type Tool, tools } from "../tools";
-import { Act, BARE, Close, Dialog } from "./Dialog";
+import { Act, Acts, BARE, Close, Dialog } from "./Dialog";
 import { accent, onAccent, Symbol } from "./parts";
-import { besides, displayAt } from "./place";
+import { besides, displayAt, opensAt } from "./place";
 import { Badge } from "./RowIcon";
 
 /** 要先让 Atlas 控制其他应用的权限。 */
@@ -28,7 +28,7 @@ export function openGuide(): void {
   if (guideWindow?.state()) return void guideWindow.focus();
   const opened = Window.open(() => <Guide close={() => guideWindow?.close()} follow={follow} />, {
     id: "accessibility", kind: "panel", title: t("guide.title"), level: "floating", sizeToContent: true, ...BARE,
-    defaultSize: { width: ASK, height: 420 }, defaultPosition: "center", closeOnBlur: false,
+    defaultSize: { width: ASK, height: 420 }, defaultPosition: opensAt({ width: ASK, height: 420 }), closeOnBlur: false,
   });
   guideWindow = opened;
 }
@@ -114,10 +114,10 @@ function Why(props: { go: () => void; later: () => void }) {
           <Text style={{ fontSize: 13, lineHeight: 19, color: pageColors().sub }}>{t("guide.promise")}</Text>
         </View>
         <If when={wanting().length}><Who /></If>
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <Acts>
           <Act colors={pageColors()} title={t("guide.later")} onPress={props.later} />
           <Act colors={pageColors()} title={t("guide.open")} strong onPress={props.go} />
-        </View>
+        </Acts>
       </View>
     </Dialog>
   );
@@ -248,7 +248,7 @@ function Allowed(props: { close: () => void }) {
             <If when={wanting().length}><Text style={{ fontSize: 13, lineHeight: 19, color: pageColors().sub }}>{t("guide.ready", { tools: names() })}</Text></If>
           </View>
         </View>
-        <View style={{ flexDirection: "row" }}><Act colors={pageColors()} title={t("install.close")} onPress={props.close} /></View>
+        <Acts><Act colors={pageColors()} title={t("install.close")} onPress={props.close} /></Acts>
       </View>
     </Dialog>
   );

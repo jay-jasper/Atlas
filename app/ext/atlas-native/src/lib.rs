@@ -582,6 +582,19 @@ impl Shell {
         Ok(())
     }
 
+    /// 让鼠标穿过这个窗口，点到它下面去。只有 Mac 上有。
+    pub fn click_through(sys: System, title: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(move |mtm| {
+            let all = objc2_app_kit::NSApplication::sharedApplication(mtm).windows();
+            all.iter().filter(|window| window.title().to_string() == title).for_each(|window| window.setIgnoresMouseEvents(true));
+        });
+        #[cfg(windows)]
+        let _ = title;
+        Ok(())
+    }
+
     /// 能选的输入法：编号和名字。
     pub async fn keyboards(sys: System) -> Result<Vec<Vec<String>>, String> {
         atlas_only(&sys)?;

@@ -126,6 +126,16 @@ export const tools = () => installed();
 /** 给用户看的命令。 */
 export const seen = (tool: Tool) => tool.commands.filter((c) => !c.hidden);
 
+/** 有没有东西可以在它自己的窗口里改。 */
+export const hasSettings = (tool: Tool) => Boolean(!tool.problem && (tool.settings?.length || tool.looks?.length));
+
+/** 点“打开”时执行哪条。移动窗口的不算，在 Atlas 的窗口里点只会移动这个窗口自己。 */
+export function mainOf(tool: Tool): Command | undefined {
+  if (!tool.enabled || tool.problem) return undefined;
+  const all = seen(tool).filter((c) => !c.preview);
+  return all.find((c) => c.mode === "window") ?? all.find((c) => c.mode === "view") ?? all[0];
+}
+
 /** 按编号找命令。 */
 export const commands = computed(
   () => new Map(installed().flatMap((tool) => tool.commands.map((c): [string, KnownCommand] => [c.id, { ...c, tool }]))),

@@ -117,7 +117,7 @@ export function Choices<T extends string>(props: { label: string; value: T; opti
   );
 }
 
-export function Toggle(props: { label: string; note?: string; value: boolean; onChange: (on: boolean) => void }) {
+export function Toggle(props: { label: string; note?: string; /** 只要开关，字已经写在旁边了。 */ bare?: boolean; value: boolean; onChange: (on: boolean) => void }) {
   let control: NativeComponentRef | undefined;
   const change = async (on: boolean) => {
     await props.onChange(on);
@@ -125,10 +125,12 @@ export function Toggle(props: { label: string; note?: string; value: boolean; on
   };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 13, color: colors().text }}>{props.label}</Text>
-        <If when={props.note}>{(note) => <Text style={{ fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
-      </View>
+      <If when={!props.bare}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 13, color: colors().text }}>{props.label}</Text>
+          <If when={props.note}>{(note) => <Text style={{ fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
+        </View>
+      </If>
       <If when={native()} else={
         <Switch
           checked={props.value}

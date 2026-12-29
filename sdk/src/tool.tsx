@@ -2,7 +2,8 @@
 import { effect, host, keymap, mount, type JSX, type Signal, signal, untracked, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { frame } from "./frame";
-import { AtlasError, call, colors, loadSettings, look, post } from "./host";
+import { AtlasError, call, colors, loadSettings, look, post, say } from "./host";
+import { openSettings, setOpener, SettingsPage } from "./Settings";
 
 /** 一件能做的事。第一件是按回车做的。 */
 export interface Action {
@@ -91,6 +92,16 @@ function openDesk(id: string, desk: DeskWindow, input: Input): void {
   ref.focus();
 }
 
+let known: Record<string, Command> = {};
+/**
+ * 打开自己的一个大窗口。用户点了工具自己的小窗（例如一直开着的桌面小条）时用它：
+ * 那时 Atlas 不知道用户刚用过这个工具，`openCommand` 会被挡下。只在用户点了以后用，不要自己弹出来。
+ */
+export const openWindow = (command: string, input: Input = {}) => {
+  const desk = known[command]?.window;
+  if (desk) openDesk(command, desk, input);
+};
+
 const query = signal("");
 /** 用户在 Atlas 输入框里打的字。 */
 export const searchText = () => query();
@@ -146,8 +157,11 @@ export async function perform(run: () => unknown): Promise<void> {
  * 登记全部命令。每个工具只调用一次。
  * `custom` 执行用户自己做的命令，见 `commands.save`；有 `arguments` 的，填的在 `input.args` 里。
  * `start` 在读到设置以后执行一次，后台工具在这里开始工作；里面可以用 `effect` 跟着设置变。
+ * `own` 打开工具自己做的设置界面，例如 `() => openWindow("library", { id: "settings" })`；没写就用 `SettingsPage`。
  */
-export function tool(commands: Record<string, Command>, start?: () => void, custom?: (id: string, input: Input) => unknown): void {
+export function tool(commands: Record<string, Command>, start?: () => void, custom?: (id: string, input: Input) => unknown, own?: () => unknown): void {
+  known = commands;
+  setOpener(own ?? (() => openDesk("settings", { title: () => say("样子和设置", "Look and settings"), width: 580, height: 640, minWidth: 480, minHeight: 420, view: () => <SettingsPage /> }, {})));
   const loaded = signal(false);
   const settings = loadSettings().catch((error: unknown) => console.warn(String(error))).then(() => loaded.set(true));
   const showing = signal<{ id: string; input: Input; n: number } | null>(null);
@@ -165,6 +179,10 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     early = [];
     onBack = undefined;
     showing.set({ id: command, input: input ?? {}, n: ++n });
+  });
+  host.on("configure", async () => {
+    await settings;
+    await perform(openSettings);
   });
   host.on("query", (event) => query.set((event as { text: string }).text));
   host.on("key", (event) => {

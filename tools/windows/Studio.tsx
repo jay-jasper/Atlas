@@ -5,6 +5,7 @@ import { Input } from "nsh/base";
 import { windowState } from "nsh/desktop";
 import { parseKeys, showKeys } from "../shared/keys";
 import manifest from "./atlas.json";
+import { Feel } from "./Feel";
 import { type Cells, drag, grab, type Group, groupOf, type Hold, same } from "./board";
 import { allSaved, forget, keep, loadSaved } from "./Custom";
 import { FRAMES, previewOf, type Saved } from "./moves";
@@ -46,8 +47,9 @@ const keyText = (keys: string) => {
 };
 const percent = (n: number) => `${+(n * 100).toFixed(1)}%`;
 
-export function Studio(props: { look: () => Promise<Around | null>; place: (saved: Saved, screen: number) => Promise<void> }) {
+export function Studio(props: { /** 一打开就到“手感”。 */ feel?: boolean; look: () => Promise<Around | null>; place: (saved: Saved, screen: number) => Promise<void> }) {
   void loadSaved();
+  const feel = signal(props.feel === true);
   // 切回来时，后面的窗口可能换了。工作台不在最前面时看不出谁在它后面，留着上次的
   const around = resource(() => (windowState()?.focused ? "front" : "away"), async (where): Promise<Around | null> => {
     const before = untracked(() => around()?.behind) ?? null;
@@ -145,13 +147,17 @@ export function Studio(props: { look: () => Promise<Around | null>; place: (save
 
   return (
     <Desk>
-      <DeskBar clear title={say("布局工作台", "Layout studio")} note={around() === null ? say("屏幕先按 16:10 画。在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，才能照真的画、才能放窗口", "Drawn at 16:10 for now. Allow Atlas in System Settings › Privacy & Security › Accessibility to use your real display") : ""}>
+      <DeskBar clear title={say("布局工作台", "Layout studio")} note={feel() ? "" : around() === null ? say("屏幕先按 16:10 画。在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，才能照真的画、才能放窗口", "Drawn at 16:10 for now. Allow Atlas in System Settings › Privacy & Security › Accessibility to use your real display") : ""}>
         <If when={screens().length > 1}>
           <Segments label={say("哪块屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosenScreen.set(Number(i))} />
         </If>
+        <If when={!feel()}>
         <Stepper unit={[say("列", "columns"), say("一列", "one column")]} value={cells()[0]} onChange={(n) => cells.set([n, cells()[1]])} />
         <Stepper unit={[say("行", "rows"), say("一行", "one row")]} value={cells()[1]} onChange={(n) => cells.set([cells()[0], n])} />
+        </If>
+        <Segments label={say("看哪一页", "Page")} value={feel() ? "feel" : "draw"} options={[{ value: "draw", title: say("位置", "Positions") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={(next) => feel.set(next === "feel")} />
       </DeskBar>
+      <If when={!feel()} else={<Feel screen={screen()} />}>
       <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
         <Board screen={screen()} cells={cells()} frame={frame()} title={entry()?.title ?? name()} onChange={redraw} onClear={() => show(null)} />
         <View style={{ width: DRAWER, borderLeftWidth: 1, borderColor: page().shore }}>
@@ -219,6 +225,7 @@ export function Studio(props: { look: () => Promise<Around | null>; place: (save
           )}
         </If>
       </View>
+      </If>
     </Desk>
   );
 }

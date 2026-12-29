@@ -3,6 +3,7 @@ import { accent, Act, AtlasError, BAR, Desk, fade, files, look, Nothing, page, p
 import { cleanup, computed, effect, type InputRef, keymap, List, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input, Switch, TextView, TitleBar } from "nsh/base";
 import { strangers } from "./fill";
+import { Habits } from "./Habits";
 import { readFile, TYPES } from "./imports";
 import { preview } from "./preview";
 import { allTags, alive, belongs, bring, byId, byName, type Draft, erase, everything, KEPT_DAYS, LONGEST, matching, pin, recover, remove, save, settle, type Snippet, sort, tagsOf } from "./store";
@@ -39,8 +40,8 @@ const write = (id: string, draft: Draft) => {
   return done;
 };
 
-export function Library(props: { copy: (draft: Draft) => Promise<void>; exportAll: () => Promise<void> }) {
-  const shelf = signal("all");
+export function Library(props: { /** 一打开就到设置。 */ habits?: boolean; copy: (draft: Draft) => Promise<void>; exportAll: () => Promise<void> }) {
+  const shelf = signal(props.habits ? "settings" : "all");
   const text = signal("");
   const picked = signal<string | null>(null);
   const offer = signal<Offer | null>(null);
@@ -66,7 +67,7 @@ export function Library(props: { copy: (draft: Draft) => Promise<void>; exportAl
     offer.set(null);
   };
   const create = () => {
-    if (shelf() === "deleted") shelf.set("all");
+    if (shelf() === "deleted" || shelf() === "settings") shelf.set("all");
     text.set("");
     picked.set(crypto.randomUUID());
   };
@@ -132,6 +133,7 @@ export function Library(props: { copy: (draft: Draft) => Promise<void>; exportAl
           </If>
           <View style={{ height: 14 }} />
           <SideItem title={nameOf("deleted")} symbol={SYMBOLS.deleted} count={count("deleted")} on={shelf() === "deleted"} onPress={() => go("deleted")} />
+          <SideItem title={say("打字习惯", "Typing habits")} symbol="slider.horizontal.3" on={shelf() === "settings"} onPress={() => go("settings")} />
           <View style={{ marginTop: 14, paddingHorizontal: 8, flexDirection: "row", gap: 6 }}>
             <Act title={say("导入", "Import")} onPress={() => withFiles(say("导入文字片段", "Import snippets"), load)} />
             <Act title={say("导出", "Export")} disabled={!alive().length} onPress={() => withFiles(say("导出文字片段", "Export snippets"), props.exportAll)} />
@@ -139,6 +141,7 @@ export function Library(props: { copy: (draft: Draft) => Promise<void>; exportAl
         </>
       }
     >
+      <If when={shelf() !== "settings"} else={<Habits />}>
       <View style={{ flex: 1, flexDirection: "row" }}>
         <View style={{ width: 272, borderRightWidth: 1, borderColor: page().shore }}>
           <TitleBar style={{ height: BAR, paddingLeft: 14, paddingRight: 10, gap: 6, alignItems: "center" }}>
@@ -193,6 +196,7 @@ export function Library(props: { copy: (draft: Draft) => Promise<void>; exportAl
           )}
         </If>
       </View>
+      </If>
     </Desk>
   );
 }

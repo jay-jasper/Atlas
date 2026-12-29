@@ -67,6 +67,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("settings.all", ""),
     ("settings.list", ""),
     ("settings.set", ""),
+    ("settings.apps", ""),
+    ("settings.addApps", ""),
     ("ui.look", ""),
     ("ui.card", ""),
     ("widget.set", ""),

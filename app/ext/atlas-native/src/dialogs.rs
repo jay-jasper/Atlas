@@ -67,6 +67,8 @@ struct Wanted {
     files: bool,
     /// 只能选这些扩展名；空的是都行。
     types: Vec<String>,
+    /// 从哪个文件夹开始选；没有就是上次的。
+    from: Option<PathBuf>,
 }
 
 /// 用户选好了；空的是取消。
@@ -88,15 +90,21 @@ pub fn call(name: &str, data: Value, reply: Reply) {
         Wanted {
             name: text("name"), save: (name == "files.save").then(|| text("text").into_bytes()), pick: name == "files.pick",
             many: data["many"] == json!(true), folders: data["folders"] == json!(true), files: data["files"] != json!(false),
-            types: serde_json::from_value(data["types"].clone()).unwrap_or_default(),
+            types: serde_json::from_value(data["types"].clone()).unwrap_or_default(), from: None,
         },
         reply,
     );
 }
 
+/// 选几个应用，回答是它们的位置。
+pub fn apps(reply: Reply) {
+    let (from, end) = if cfg!(windows) { (None, "exe") } else { (Some("/Applications".into()), "app") };
+    panel::ask(Wanted { name: String::new(), save: None, pick: true, many: true, folders: false, files: true, types: vec![end.into()], from }, reply);
+}
+
 /// 选个位置，把 `bytes` 存进去。
 pub fn save(name: String, bytes: Vec<u8>, reply: Reply) {
-    panel::ask(Wanted { name, save: Some(bytes), pick: false, many: false, folders: false, files: true, types: vec![] }, reply);
+    panel::ask(Wanted { name, save: Some(bytes), pick: false, many: false, folders: false, files: true, types: vec![], from: None }, reply);
 }
 
 #[cfg(all(test, target_os = "macos"))]

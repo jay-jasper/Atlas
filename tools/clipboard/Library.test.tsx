@@ -10,7 +10,8 @@ async function shown() {
   let left = items;
   const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "widget.set", "clipboard.keepOnly", "clipboard.image", "sync.follow", "sync.put", "sync.pull", "sync.forget", "sync.applied"].map((name) => [name, null]));
   const handlers = {
-    ...nothing, "settings.all": { look: "caret", keep: "90", limit: 1024, ocr: false }, "clipboard.watch": { access: "ok" },
+    ...nothing, "settings.all": { look: "caret", keep: "90", limit: 1024, ocr: false, ignore: ["pw"] }, "clipboard.watch": { access: "ok" }, "settings.set": null, "settings.addApps": null, "commands.hotkeyList": [],
+    "settings.apps": async (data: unknown) => ((data as { id: string }).id === "ignore" ? [{ id: "pw", name: "密码", icon: null }] : []),
     "clipboard.write": async (data: unknown) => void did.push(JSON.stringify(data)),
     "clipboard.forget": async (data: unknown) => void did.push(`忘掉 ${JSON.stringify(data)}`),
     "db.run": async (data: unknown) =>
@@ -55,4 +56,20 @@ test("⌘ 点多选，合并复制按从旧到新", async () => {
   await app.keyboard.down("mod");
   await app.press("role:option[第一条]");
   expect(chosen()).toEqual(["第四条"]);
+});
+
+test("设置：Atlas 叫它打开就到这一页；点了就存，去掉应用只去掉那一个", async () => {
+  const { app } = await shown();
+  const saved = () => app.host.calls().filter((one) => one.name === "settings.set").map((one) => one.data);
+  await app.host.send("configure", null as never);
+  await app.waitFor("text:密码");
+  await app.press("role:radio[侧边竖条]");
+  await app.press("role:radio[1 周]");
+  await app.press("role:radio[512 MB]");
+  await app.press("role:button[去掉 密码]");
+  expect(saved()).toEqual([{ id: "look", value: "side" }, { id: "keep", value: "7" }, { id: "limit", value: 512 }, { id: "ignore", value: [] }]);
+  await app.press("role:button[加应用，从这些应用复制的]");
+  expect(app.host.calls().filter((one) => one.name === "settings.addApps").map((one) => one.data)).toEqual([{ id: "plainFrom" }]);
+  await app.press("role:tab[全部]");
+  await app.waitFor("role:option[第一条]");
 });

@@ -19,7 +19,7 @@ async function shown() {
   const nothing = Object.fromEntries(["tool.ready", "tool.problem", "tool.alive", "ui.set", "ui.toast", "ui.window", "sync.follow", "sync.put", "text.watch", "text.triggers", "triggers.set"].map((name) => [name, null]));
   const app = await open("./App.tsx", {
     platform: "macos", locale: "zh-CN", width: 1120, height: 720,
-    host: { handlers: { ...nothing, "settings.all": {}, "db.run": async (steps: unknown) => run(steps as never) } },
+    host: { handlers: { ...nothing, "settings.all": {}, "settings.set": null, "settings.apps": [], "commands.hotkeyList": [], "db.run": async (steps: unknown) => run(steps as never) } },
   });
   await app.host.send("run", { command: "library", input: null });
   await app.waitFor("role:option[地址]");
@@ -69,4 +69,17 @@ test("新建：什么都没写就不留下；写了名字用第一行。删掉�
   expect(by("1").deleted === null).toBe(false);
   await app.press("role:button[撤销]");
   expect([by("1").deleted, by("1").keyword]).toEqual([null, ";dz"]);
+});
+
+test("打字习惯：拿用户自己的片段演；正写着的不丢", async () => {
+  const { app, by } = await shown();
+  const saved = () => app.host.calls().filter((one) => one.name === "settings.set").map((one) => one.data);
+  await app.press("role:option[签名]");
+  await app.type("id:body", "！");
+  await app.host.send("configure", null as never);
+  await app.waitFor("role:radio[打完马上]");
+  expect(by("2").body).toBe("祝好！");
+  expect(app.count("text:;dz")).toBeGreaterThan(2);
+  await app.press("role:radio[按空格后，去掉空格]");
+  expect(saved()).toEqual([{ id: "when", value: "drop" }]);
 });

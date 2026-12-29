@@ -143,7 +143,7 @@ const openSettings: PanelProps["openSettings"] = (page = "general", key) => open
 
 function openCard(tool: string) {
   toolWindow.drop();
-  if (!open) show();
+  if (!open) return openMain("tools", tool);
   panel?.openCard(tool);
 }
 

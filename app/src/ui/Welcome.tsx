@@ -16,6 +16,7 @@ import { NEEDS, openGuide } from "./AccessibilityGuide";
 import { Act, BARE, Close } from "./Dialog";
 import { accent, Group, Heading, KeyField, Keys, Line, Look, Symbol, Toggle } from "./parts";
 import { permissionName } from "./Permissions";
+import { opensAt } from "./place";
 import { Badge } from "./RowIcon";
 import { ThemeCard } from "./Settings";
 import { Texture } from "./Texture";
@@ -33,7 +34,7 @@ export function openWelcome(): void {
   goTo("hello");
   void loadLoginItem();
   welcomeWindow = Window.open(() => <Welcome close={() => welcomeWindow?.close()} />, {
-    id: "welcome", title: t("welcome.title"), ...BARE, defaultSize: SIZE, minSize: SIZE, maxSize: SIZE, defaultPosition: "center",
+    id: "welcome", title: t("welcome.title"), ...BARE, defaultSize: SIZE, minSize: SIZE, maxSize: SIZE, defaultPosition: opensAt(SIZE),
   });
   welcomeWindow.on("close", () => goTo("over"));
   welcomeWindow.focus();
@@ -75,9 +76,9 @@ function Page(props: { title: string; note: string; next?: string; skip?: string
         <View accessible accessibilityLabel={t("welcome.step", { at: STEPS.indexOf(welcomeStep() as never) + 1, of: STEPS.length })} style={{ flex: 1, flexDirection: "row", gap: 6 }}>
           <Each of={STEPS}>{(step) => <View style={{ width: step() === welcomeStep() ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: step() === welcomeStep() ? accent() : alpha(c().text, 0.2) }} />}</Each>
         </View>
-        <If when={welcomeStep() !== "hello"}><View style={{ width: 88 }}><Act colors={c()} title={t("welcome.back")} onPress={lastStep} /></View></If>
-        <If when={props.skip}>{(skip) => <View style={{ width: 96 }}><Act colors={c()} title={skip()} onPress={props.onSkip ?? nextStep} /></View>}</If>
-        <If when={props.next}>{(next) => <View style={{ width: 128 }}><Act colors={c()} title={next()} strong onPress={props.onNext ?? nextStep} /></View>}</If>
+        <If when={welcomeStep() !== "hello"}><Act colors={c()} title={t("welcome.back")} onPress={lastStep} /></If>
+        <If when={props.skip}>{(skip) => <Act colors={c()} title={skip()} onPress={props.onSkip ?? nextStep} />}</If>
+        <If when={props.next}>{(next) => <Act colors={c()} title={next()} strong onPress={props.onNext ?? nextStep} />}</If>
       </View>
     </View>
   );
@@ -261,7 +262,7 @@ function Decide(props: { tools: string[] }) {
             <Group colors={c()}>
               <Line colors={c()} title={t("permission.system")} note={t("permission.systemNote")} icon={<Image src={icon} style={{ width: 34, height: 34 }} />}>
                 <If when={access() !== "all"} else={<Text style={{ fontSize: 13, color: c().sub }}>{t("permission.is.allowed")}</Text>}>
-                  <View style={{ width: 84 }}><Act colors={c()} title={t("tool.allow")} strong onPress={openGuide} /></View>
+                  <Act colors={c()} title={t("tool.allow")} strong onPress={openGuide} />
                 </If>
               </Line>
             </Group>

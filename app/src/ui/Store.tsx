@@ -73,7 +73,7 @@ export function Store(props: Goes & { offer?: string }) {
               colors={c()}
               label={t("market.order")}
               value={order()}
-              options={[{ value: "official", title: t("market.byOfficial") }, { value: "added", title: t("market.byAdded") }, { value: "published", title: t("market.byPublished") }]}
+              options={[{ value: "official", title: t("market.byOfficial") }, { value: "added", title: t("market.byAdded") }, { value: "published", title: t("market.byPublished") }, { value: "size", title: t("market.bySize") }]}
               onChange={(next) => order.set(next as Order)}
             />
           </If>
@@ -115,7 +115,7 @@ export function Store(props: Goes & { offer?: string }) {
                 }>
                   <If when={id() === "discover"} else={
                     <View style={{ gap: 10 }}>
-                      <Head title={id() === "search" ? t("store.results", { count: found().length }) : nameOf(id() as Shelf)}>
+                      <Head title={id() === "search" ? t("store.search") : nameOf(id() as Shelf)} note={found().length ? t("store.total", { count: found().length, size: sizeText(found().reduce((sum, offer) => sum + offer.size, 0)) }) : ""}>
                         <If when={id() === "updates" && updates().some((offer) => !offer.extra.length)}>
                           <Pill colors={c()} strong title={t("market.updateAll")} onPress={() => void updateAll().catch((error) => notify(reasonOf(error), true))} />
                         </If>
@@ -161,17 +161,18 @@ function Side(props: { id: Shelf; on: boolean; count?: number; press: () => void
   );
 }
 
-function Head(props: { title: string; children?: JSX.Element }) {
+function Head(props: { title: string; note?: string; children?: JSX.Element }) {
   return (
     <View style={{ minHeight: 28, gap: 12, flexDirection: "row", alignItems: "center" }}>
-      <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: pageColors().text }}>{props.title}</Text>
+      <Text role="header" style={{ fontSize: 17, fontWeight: 700, color: pageColors().text }}>{props.title}</Text>
+      <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: pageColors().sub }}>{props.note ?? ""}</Text>
       {props.children}
     </View>
   );
 }
 
 const Rows = (props: Goes & { list: Offer[] }) => (
-  <View style={{ marginHorizontal: -10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", columnGap: 16, rowGap: 2 }}>
+  <View style={{ marginHorizontal: -10, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", columnGap: 16, rowGap: 2 }}>
     <Each of={props.list} key={(offer) => offer.id}>{(offer) => <OfferRow offer={offer()} look={props.look} open={props.open} />}</Each>
   </View>
 );
@@ -222,6 +223,7 @@ function Pick(props: Goes & { offer: Offer }) {
         <View style={{ marginTop: 10, gap: 8, flexDirection: "row" }}>
           <Plain title={t(isBusy(props.offer.id) ? "market.loading" : "store.install")} label={`${t("store.install")}，${props.offer.name}`} ink={deep()} press={() => void install([props.offer])} />
           <Plain title={t("store.more")} label={`${t("store.more")}，${props.offer.name}`} press={() => props.look(props.offer.id)} />
+          <If when={props.offer.size}><Text style={{ marginLeft: 4, alignSelf: "center", fontSize: 12, color: "#FFFFFF" }}>{sizeText(props.offer.size)}</Text></If>
         </View>
       </View>
       <View accessible={false} style={{ width: "46%", justifyContent: "center", paddingRight: 24, pointerEvents: "none" }}><Finds offer={props.offer} rows={3} /></View>
@@ -276,6 +278,18 @@ function Get(props: { offer: Offer; open: (tool: string) => void; strong?: boole
   );
 }
 
+/** 装以前想知道的几样：能做几件事，要几项权限，联不联网，一直开着吗。 */
+function factsOf(offer: Offer): { symbol: string; text: string }[] {
+  const wants = offer.permissions;
+  return [
+    ...(offer.update ? [{ symbol: "arrow.up.circle", text: t("market.newVersion", { version: offer.version }) }] : []),
+    ...(offer.actions?.length ? [{ symbol: "command", text: t("store.commands", { count: offer.actions.length }) }] : []),
+    ...(wants ? [{ symbol: "hand.raised", text: wants.length ? t("store.permissions", { count: wants.length }) : t("store.noPermissions") }] : []),
+    ...(wants?.some((one) => one.name.startsWith("network")) ? [{ symbol: "globe", text: t("store.online") }] : []),
+    ...(offer.background ? [{ symbol: "clock", text: t("store.always") }] : []),
+  ];
+}
+
 /** 一行一个工具。点名字看它自己的页，右边直接装。 */
 export function OfferRow(props: Goes & { offer: Offer }) {
   const c = pageColors;
@@ -287,9 +301,22 @@ export function OfferRow(props: Goes & { offer: Offer }) {
           <Text style={{ fontSize: 14, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.offer.name}</Text>
           <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 2, color: c().sub }}>{props.offer.summary}</Text>
           <If when={!props.offer.official}><Text style={{ fontSize: 11, numberOfLines: 1, color: c().sub }}>{props.offer.repo}</Text></If>
+          <View style={{ marginTop: 4, flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 3 }}>
+            <Each of={factsOf(props.offer)} key={(one) => one.symbol}>
+              {(one) => (
+                <View style={{ gap: 4, flexDirection: "row", alignItems: "center" }}>
+                  <Symbol name={one().symbol} size={9} color={c().sub} />
+                  <Text style={{ fontSize: 11, color: c().sub }}>{one().text}</Text>
+                </View>
+              )}
+            </Each>
+          </View>
         </View>
       </View>
-      <Get offer={props.offer} open={props.open} />
+      <View style={{ alignItems: "center", gap: 5 }}>
+        <Get offer={props.offer} open={props.open} />
+        <If when={props.offer.size}><Text style={{ fontSize: 11, fontVariant: ["tabular-nums"], color: c().sub }}>{sizeText(props.offer.size)}</Text></If>
+      </View>
     </View>
   );
 }

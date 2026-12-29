@@ -1,6 +1,6 @@
 import {
   type Access, type Action, AtlasError, Choices, clipboard, type Content, files, Form, frame, handleBack, insert, List, queue, say, searchText, setChrome, setProblem,
-  setting, TextField, toast, tool, widget, type WidgetRow,
+  setting, TextField, toast, tool, widget, type WidgetRow, openWindow
 } from "atlas-sdk";
 import { effect, resource, signal, Storage, View } from "nsh";
 import { dropEmptyLines, joinLines, linesOf, tidyJson, toMarkdown } from "./convert";
@@ -325,7 +325,7 @@ tool(
     library: {
       window: {
         title: () => say("剪贴板库", "Clipboard library"), width: 1120, height: 720,
-        view: () => <Library copy={copy} together={async (items) => { await clipboard.write({ ids: inOrder(items).map((x) => x.id) }); toast(say("已复制", "Copied")); }} />,
+        view: (input) => <Library rules={input.id === "settings"} copy={copy} together={async (items) => { await clipboard.write({ ids: inOrder(items).map((x) => x.id) }); toast(say("已复制", "Copied")); }} />,
       },
     },
     clear: { view: () => <Clear /> },
@@ -341,4 +341,6 @@ tool(
     broken.set(say(`历史打不开，新复制的也没有记：${why}`, `Couldn’t open the history, so new copies aren’t saved: ${why}`));
     setProblem(broken());
   }),
+  undefined,
+  () => openWindow("library", { id: "settings" }),
 );

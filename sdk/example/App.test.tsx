@@ -62,3 +62,21 @@ test("只执行的命令能读到设置，问它还在不在会回答", async ()
   await app.host.send("ping", null);
   expect(calls(app, "tool.alive").length).toBe(1);
 });
+
+test("没写设置界面的，也有一个现成的设置窗口", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos", width: 580, height: 640,
+    host: {
+      params: { chinese: true },
+      handlers: {
+        "tool.ready": null, "ui.set": null, "ui.window": null, "ui.toast": null, "settings.all": { loud: true }, "settings.set": null,
+        "settings.list": [{ id: "loud", type: "switch", title: "大声", options: [], value: true }], "commands.hotkeyList": [{ id: "fruit", title: "水果", keys: "", problem: null }],
+      },
+    },
+  });
+  await app.host.send("configure", null as never);
+  await app.waitFor("role:switch[大声]");
+  expect(app.shows("label:水果的快捷键")).toBe(true);
+  await app.press("role:switch[大声]");
+  expect(calls(app, "settings.set")).toEqual([{ id: "loud", value: false }]);
+});

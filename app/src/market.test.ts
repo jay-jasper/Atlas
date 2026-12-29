@@ -1,11 +1,11 @@
 import { expect, test } from "nsh/test";
 import { featured, type Offer, pickAsset, repoOf, sortOffers } from "./market";
 
-test("市场按官方、新上架、最近更新排", () => {
-  const offer = (name: string, official: boolean, added: number, published: number) => ({ name, official, added, published }) as Offer;
-  const all = [offer("b", false, 3, 3), offer("a", true, 1, 9), offer("c", true, 2, 2)];
+test("市场按官方、新上架、最近更新、大小排", () => {
+  const offer = (name: string, official: boolean, added: number, published: number, size: number) => ({ name, official, added, published, size }) as Offer;
+  const all = [offer("b", false, 3, 3, 5), offer("a", true, 1, 9, 9), offer("c", true, 2, 2, 1)];
   const names = (order: Parameters<typeof sortOffers>[1]) => sortOffers(all, order).map((one) => one.name).join("");
-  expect([names("official"), names("added"), names("published")]).toEqual(["acb", "bca", "abc"]);
+  expect([names("official"), names("added"), names("published"), names("size")]).toEqual(["acb", "bca", "abc", "cba"]);
 });
 
 test("认出 GitHub 仓库", () => {

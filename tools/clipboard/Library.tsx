@@ -4,14 +4,16 @@ import { computed, Image, type InputRef, keymap, List, type PressEvent, resource
 import { Input } from "nsh/base";
 import { ago, bytes, dayOf, type Filter, FILTERS, find, fullText, type Item, pin, remove, rename, totals, version } from "./history";
 import { KIND_NAMES, thumbnail, titleOf } from "./look";
+import { Rules } from "./Rules";
 
 const SYMBOLS: Record<Filter, string> = { all: "tray.full", pinned: "pin", text: "text.alignleft", link: "link", color: "paintpalette", image: "photo", file: "doc" };
 const CARD = { least: 190, height: 148, gap: 14 };
 const EDGE = 22;
 const SIDE = 300;
 
-export function Library(props: { copy: (item: Item) => Promise<void>; together: (items: Item[]) => Promise<void> }) {
+export function Library(props: { /** 一打开就到设置。 */ rules?: boolean; copy: (item: Item) => Promise<void>; together: (items: Item[]) => Promise<void> }) {
   const filter = signal<Filter>("all");
+  const rules = signal(props.rules === true);
   const source = signal<string | undefined>(undefined);
   const text = signal("");
   const width = signal(800);
@@ -50,6 +52,7 @@ export function Library(props: { copy: (item: Item) => Promise<void>; together: 
     await remove(ids);
   };
   const go = (kind: Filter, from?: string) => {
+    rules.set(false);
     filter.set(kind);
     source.set(from);
     picked.set([]);
@@ -65,18 +68,21 @@ export function Library(props: { copy: (item: Item) => Promise<void>; together: 
         <>
           <View role="tablist" style={{ gap: 2 }}>
             <Each of={FILTERS}>
-              {(kind) => <SideItem title={KIND_NAMES[kind()]()} symbol={SYMBOLS[kind()]} count={sums()?.kinds[kind()] ?? 0} on={source() === undefined && filter() === kind()} onPress={() => go(kind())} />}
+              {(kind) => <SideItem title={KIND_NAMES[kind()]()} symbol={SYMBOLS[kind()]} count={sums()?.kinds[kind()] ?? 0} on={!rules() && source() === undefined && filter() === kind()} onPress={() => go(kind())} />}
             </Each>
           </View>
           <If when={sums()?.sources.length}>
             <SideHead>{say("从哪里复制的", "Copied from")}</SideHead>
             <Each of={sums()?.sources ?? []} key={(one) => one.source}>
-              {(one) => <SideItem title={one().name || say("不知道", "Unknown")} symbol="app" count={one().n} on={source() === one().source} onPress={() => go("all", one().source)} />}
+              {(one) => <SideItem title={one().name || say("不知道", "Unknown")} symbol="app" count={one().n} on={!rules() && source() === one().source} onPress={() => go("all", one().source)} />}
             </Each>
           </If>
+          <View style={{ height: 14 }} />
+          <SideItem title={say("设置", "Settings")} symbol="slider.horizontal.3" on={rules()} onPress={() => rules.set(true)} />
         </>
       }
     >
+      <If when={!rules()} else={<Rules sums={sums()} />}>
       <View style={{ flex: 1, flexDirection: "row" }}>
         <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
           <DeskBar title={title()} note={sums() ? say(`${items()?.length ?? 0} 条，一共占 ${bytes(sums()!.size)}`, `${items()?.length ?? 0} items, ${bytes(sums()!.size)} in total`) : ""}>
@@ -120,6 +126,7 @@ export function Library(props: { copy: (item: Item) => Promise<void>; together: 
           <Each of={[chosen()[0]!]} key={(item) => item.id}>{(item) => <Inspector item={item()} copy={() => perform(() => props.copy(item()))} drop={() => perform(drop)} />}</Each>
         </If>
       </View>
+      </If>
     </Desk>
   );
 }

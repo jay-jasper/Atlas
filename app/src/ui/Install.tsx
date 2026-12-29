@@ -4,27 +4,36 @@ import { keymap, Scroll, screenReaderEnabled, signal, Text, untracked, View } fr
 import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "../text";
 import { agreeKeys, firstKeys, globalKeys, takenBy } from "../hotkeys";
-import { invite, start } from "../runner";
-import { languages } from "../settings";
+import { invite, run, start } from "../runner";
+import { languages, shortcut } from "../settings";
 import { pageColors } from "../state";
-import { alpha } from "../theme";
 import { reasonOf, refreshMarket } from "../market";
-import { fromNative, refreshTools, seen, type Tool, toolOf } from "../tools";
-import { Act, BARE } from "./Dialog";
-import { Group, Heading, KeyField, Line, Symbol } from "./parts";
+import { type Command, fromNative, mainOf, refreshTools, seen, type Tool, toolOf } from "../tools";
+import { Act, Acts, BARE, Dialog } from "./Dialog";
+import { edge, Group, Heading, KeyField, Keys, Line, Symbol } from "./parts";
+import { opensAt } from "./place";
 import { Badge } from "./RowIcon";
-import { AskCard, permissionName } from "./Permissions";
+import { AskRow, PermissionIcon, permissionName } from "./Permissions";
 
 let installWindow: WindowRef | undefined;
+const WIDE = 480;
+/** 内容最多多高，再多就滚。 */
+const TALL = 540;
+
+/** 装好以后的那一页正替它问权限的工具，授权小窗就不再问一遍。 */
+const asking = signal<string[]>([]);
+export const installing = (tool: string) => asking().includes(tool);
 
 export async function openInstall(folders: string[]): Promise<void> {
   const found = await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, languages()))));
   installWindow?.close();
-  installWindow = Window.open(() => <Install tools={found} done={() => installWindow?.close()} />, {
-    id: "install", title: t("install.title"), ...BARE, defaultSize: { width: 560, height: 560 }, minSize: { width: 460, height: 360 },
-    defaultPosition: "center",
+  const opened = Window.open(() => <Install tools={found} done={() => opened.close()} />, {
+    id: "install", title: t("install.title"), ...BARE, defaultSize: { width: WIDE, height: 420 }, sizeToContent: "height", resizable: false,
+    defaultPosition: opensAt({ width: WIDE, height: 420 }),
   });
-  installWindow.focus();
+  installWindow = opened;
+  opened.on("close", () => asking.set([]));
+  opened.focus();
 }
 
 /** 既看得到隐私内容，又能联网。 */
@@ -35,62 +44,163 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
   const installed = signal<string[]>([]);
   const failed = signal("");
   const good = () => props.tools.filter((tool) => !tool.problem);
+  const only = () => (props.tools.length === 1 ? props.tools[0]! : undefined);
   const keys = signal(firstKeys(untracked(good)));
-  const questions = () =>
-    installed().flatMap((id) => {
-      const tool = toolOf(id);
-      const open = tool?.background ? (tool.permissions ?? []).filter((p) => p.sensitive && !p.decision) : [];
-      return open.map((p) => ({ tool: id, permission: p.name }));
-    });
   const install = () => {
     try {
       const ids = good().map((tool) => Tools.install(tool.folder!));
       agreeKeys(keys());
       refreshTools();
-      for (const id of ids) {
-        if (!toolOf(id)?.background) continue;
+      // 先占住，工具一启动就会来问
+      asking.set(ids.filter((id) => toolOf(id)?.background));
+      for (const id of asking()) {
         invite(id, 10);
         start(id);
       }
       refreshMarket();
       installed.set(ids);
-      if (!questions().length) props.done();
     } catch (error) {
       failed.set(reasonOf(error));
     }
   };
   return (
-    <View desktop={{ windowDrag: true }} style={{ flex: 1, paddingTop: 10, backgroundColor: pageColors().panel }}>
-      <If
-        when={installed().length === 0}
-        else={
-          <Scroll style={{ flex: 1 }}>
-            <Each of={questions()} key={(q) => `${q.tool} ${q.permission}`}>{(ask) => <AskCard ask={ask()} colors={pageColors()} />}</Each>
-            <If when={questions().length === 0}>
-              <View style={{ padding: 20, gap: 12, alignItems: "flex-start" }}>
-                <Text style={{ fontSize: 17, fontWeight: 600, color: pageColors().text }}>{t("install.done")}</Text>
-                <View style={{ width: 120, flexDirection: "row" }}><Act colors={pageColors()} title={t("install.close")} onPress={props.done} /></View>
+    <Dialog width={WIDE} tint={only()}>
+      <If when={installed().length === 0} else={<Installed ids={installed()} done={props.done} />}>
+        <Scroll style={{ maxHeight: TALL }}>
+          <If when={only()} else={<Several tools={props.tools} keys={keys()} choose={(id, next) => keys.update((all) => ({ ...all, [id]: next }))} />}>
+            {(tool) => (
+              <View style={{ padding: 24, gap: 18 }}>
+                <Head tool={tool()} />
+                <About tool={tool()} keys={keys()} choose={(id, next) => keys.update((all) => ({ ...all, [id]: next }))} />
               </View>
-            </If>
-          </Scroll>
-        }
-      >
-        <Scroll style={{ flex: 1 }}>
-          <Each of={props.tools} key={(tool) => tool.folder ?? tool.id}>{(tool) => <About tool={tool()} keys={keys()} choose={(id, next) => keys.update((all) => ({ ...all, [id]: next }))} />}</Each>
-        </Scroll>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderColor: alpha(pageColors().text, 0.1) }}>
-          <If when={failed()}><Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 13, color: pageColors().text }}>{t("install.failed", { reason: failed() })}</Text></If>
-          <Act colors={pageColors()} title={t("card.cancel")} onPress={props.done} />
-          <If when={good().length}>
-            <Act
-              colors={pageColors()}
-              title={good().length === 1 ? t("install.one", { name: good()[0]!.name }) : t("install.many", { count: good().length })}
-              strong
-              onPress={install}
-            />
+            )}
           </If>
+        </Scroll>
+        <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20, gap: 12 }}>
+          <If when={failed()}><Text accessibilityLiveRegion="polite" style={{ fontSize: 13, lineHeight: 19, color: pageColors().text }}>{t("install.failed", { reason: failed() })}</Text></If>
+          <Acts>
+            <Act colors={pageColors()} title={t("card.cancel")} onPress={props.done} />
+            <If when={good().length}>
+              <Act colors={pageColors()} title={good().length === 1 ? t("install.one", { name: good()[0]!.name }) : t("install.many", { count: good().length })} strong onPress={install} />
+            </If>
+          </Acts>
         </View>
       </If>
+    </Dialog>
+  );
+}
+
+/** 装好了：还差哪项权限，现在能做什么。 */
+function Installed(props: { ids: string[]; done: () => void }) {
+  const c = pageColors;
+  const all = () => props.ids.flatMap((id) => toolOf(id) ?? []);
+  const only = () => (all().length === 1 ? all()[0]! : undefined);
+  /** 后台工具一装好就要用的那几项，定了也留在原处。 */
+  const wanted = untracked(() => all().flatMap((tool) => (tool.background ? (tool.permissions ?? []).filter((p) => p.sensitive && !p.decision).map((p) => ({ tool: tool.id, permission: p.name })) : [])));
+  const doable = (tool: Tool) => {
+    const first = mainOf(tool);
+    return first ? [first, ...seen(tool).filter((one) => one.id !== first.id && !one.preview)].slice(0, CAN) : [];
+  };
+  const go = (command: string) => {
+    props.done();
+    run(command);
+  };
+  return (
+    <View style={{ paddingTop: 30, paddingBottom: 20, gap: 20 }}>
+      <View style={{ paddingHorizontal: 24, gap: 14, alignItems: "center" }}>
+        <If when={only()} else={
+          <View style={{ height: 56, flexDirection: "row" }}>
+            <Each of={all().slice(0, 5)} key={(tool) => tool.id}>{(tool, i) => <View style={{ marginLeft: i() ? -14 : 0 }}><Badge size={56} color={tool()} icon={tool().commands[0]?.icon} /></View>}</Each>
+          </View>
+        }>
+          {(tool) => (
+            <View style={{ width: 72, height: 72 }}>
+              <Badge size={72} color={tool()} icon={tool().commands[0]?.icon} />
+              <View style={{ position: "absolute", right: -6, bottom: -6, width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: c().panel, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D" }}><Symbol name="checkmark" size={10} color="#FFFFFF" or="✓" /></View>
+            </View>
+          )}
+        </If>
+        <View style={{ gap: 5, alignItems: "center" }}>
+          <Text role="header" accessibilityLiveRegion="polite" style={{ fontSize: 19, fontWeight: 700, textAlign: "center", color: c().text }}>{only() ? t("install.doneOne", { name: only()!.name }) : t("install.doneMany", { count: all().length })}</Text>
+          <Text style={{ maxWidth: 360, fontSize: 13, lineHeight: 19, textAlign: "center", color: c().sub }}>{t(wanted.length ? "install.needs" : "install.find", { keys: keymap.label(shortcut()) })}</Text>
+        </View>
+      </View>
+      <Scroll style={{ maxHeight: 320 }}>
+        <View style={{ paddingHorizontal: 24, gap: 18 }}>
+          <If when={wanted.length}>
+            <View style={{ padding: 14, gap: 16, borderRadius: 14, backgroundColor: c().water, boxShadow: edge() }}>
+              <Each of={wanted} key={(ask) => `${ask.tool} ${ask.permission}`}>{(ask) => <AskRow ask={ask()} colors={c()} />}</Each>
+            </View>
+          </If>
+          <View style={{ marginHorizontal: -8 }}>
+            <If when={only()} else={<Each of={all()} key={(tool) => tool.id}>{(tool) => <Can tool={tool()} title={tool().name} command={mainOf(tool())} go={go} />}</Each>}>
+              {(tool) => <Each of={doable(tool())} key={(one) => one.id}>{(one) => <Can tool={tool()} title={one().title} command={one()} go={go} />}</Each>}
+            </If>
+          </View>
+        </View>
+      </Scroll>
+      <View style={{ paddingHorizontal: 24 }}>
+        <Acts>
+          <Act colors={c()} title={t("install.close")} onPress={props.done} />
+          <If when={only() && mainOf(only()!)}>{(command) => <Act colors={c()} title={t("install.open", { name: only()!.name })} strong onPress={() => go(command().id)} />}</If>
+        </Acts>
+      </View>
+    </View>
+  );
+}
+/** 装好以后列几条能做的。 */
+const CAN = 4;
+
+/** 一条能做的事，点了就做，右边是它的键。 */
+function Can(props: { tool: Tool; title: string; command?: Command; go: (command: string) => void }) {
+  const c = pageColors;
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.title}
+      disabled={!props.command}
+      onPress={() => props.command && props.go(props.command.id)}
+      hoverStyle={{ backgroundColor: c().selected }}
+      style={{ minHeight: 40, paddingHorizontal: 8, gap: 12, borderRadius: 10, flexDirection: "row", alignItems: "center" }}
+    >
+      <Badge size={26} color={props.tool} icon={props.command?.icon ?? props.tool.commands[0]?.icon} />
+      <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: c().text }}>{props.title}</Text>
+      <If when={props.command?.hotkey}>{(keys) => <Keys keys={keys()} colors={c()} />}</If>
+      <Symbol name="chevron.right" size={10} color={c().sub} />
+    </View>
+  );
+}
+
+/** 一次装好几个：一行一个，点开看它要什么。 */
+function Several(props: { tools: Tool[]; keys: Record<string, string>; choose: (command: string, keys: string) => void }) {
+  const c = pageColors;
+  const open = signal("");
+  return (
+    <View style={{ padding: 24, gap: 14 }}>
+      <View style={{ gap: 4 }}>
+        <Text role="header" style={{ fontSize: 19, fontWeight: 700, color: c().text }}>{t("install.several", { count: props.tools.length })}</Text>
+        <Text style={{ fontSize: 13, color: c().sub }}>{t("install.severalNote")}</Text>
+      </View>
+      <View style={{ marginHorizontal: -8 }}>
+        <Each of={props.tools} key={(tool) => tool.folder ?? tool.id}>
+          {(tool) => {
+            const on = () => open() === tool().id;
+            return (
+              <View>
+                <View role="button" accessibilityLabel={tool().name} accessibilityState={{ expanded: on() }} onPress={() => open.set(on() ? "" : tool().id)} hoverStyle={{ backgroundColor: c().selected }} style={{ padding: 8, gap: 12, borderRadius: 10, flexDirection: "row", alignItems: "center" }}>
+                  <Badge size={34} color={tool()} icon={tool().commands[0]?.icon} off={Boolean(tool().problem)} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{tool().name}</Text>
+                    <Text style={{ fontSize: 12, numberOfLines: 1, color: c().sub }}>{tool().summary ?? ""}</Text>
+                  </View>
+                  <Symbol name={on() ? "chevron.down" : "chevron.right"} size={10} color={c().sub} />
+                </View>
+                <If when={on() || tool().problem}><View style={{ paddingLeft: 54, paddingRight: 8, paddingTop: 6, paddingBottom: 14, gap: 14 }}><About tool={tool()} keys={props.keys} choose={props.choose} /></View></If>
+              </View>
+            );
+          }}
+        </Each>
+      </View>
     </View>
   );
 }
@@ -152,53 +262,47 @@ function SuggestedKeys(props: { tool: Tool; keys: Record<string, string>; choose
 /** 语言的名字用那种语言自己的写法。 */
 export const languageName = (tag: string) => ({ zh: "简体中文", "zh-Hans": "简体中文", "zh-CN": "简体中文", "zh-Hant": "繁體中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어", fr: "Français", de: "Deutsch", es: "Español", "pt-BR": "Português (Brasil)", ru: "Русский", it: "Italiano" })[tag] ?? tag;
 
-function About(props: { tool: Tool; keys: Record<string, string>; choose: (command: string, keys: string) => void }) {
-  const facts = () => [
-    sourceName(props.tool),
-    t("card.version", { version: props.tool.version ?? "" }),
-    t("install.size", { size: sizeText(props.tool.size ?? 0) }),
-    t("install.category", { name: t(`category.${props.tool.category}`) }),
-  ];
+/** 图标、名字、谁做的。 */
+function Head(props: { tool: Tool }) {
+  const facts = () => [t(`category.${props.tool.category}`), t("card.version", { version: props.tool.version ?? "" }), sizeText(props.tool.size ?? 0)];
   return (
-    <View style={{ paddingHorizontal: 20, paddingVertical: 16, gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingBottom: 6 }}>
-        <Badge size={52} color={props.tool} icon={props.tool.commands[0]?.icon} />
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text role="header" style={{ fontSize: 20, fontWeight: 700, color: pageColors().text }}>{props.tool.name}</Text>
-          <Text style={{ fontSize: 12, color: pageColors().sub }}>{facts().join("，")}</Text>
-        </View>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+      <Badge size={68} color={props.tool} icon={props.tool.commands[0]?.icon} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text role="header" style={{ fontSize: 21, fontWeight: 700, color: pageColors().text }}>{props.tool.name}</Text>
+        <Text style={{ fontSize: 13, color: pageColors().text }}>{sourceName(props.tool)}</Text>
+        <Text style={{ fontSize: 12, color: pageColors().sub }}>{facts().join("，")}</Text>
       </View>
-      <If
-        when={!props.tool.problem}
-        else={
-          <Text style={{ fontSize: 13, color: pageColors().text }}>
-            {props.tool.problem ? t(props.tool.problem.key, { detail: props.tool.problem.detail }) : ""}
-          </Text>
-        }
-      >
-        <Text style={{ fontSize: 13, color: pageColors().text }}>{props.tool.summary ?? ""}</Text>
-        <If when={props.tool.languages?.length}>
-          <Text style={{ fontSize: 12, color: pageColors().sub }}>{t("install.languages", { names: props.tool.languages!.map(languageName).join(t("install.and")) })}</Text>
-        </If>
-        <If when={props.tool.background}>
-          <Text style={{ fontSize: 13, color: pageColors().text }}>{t("install.background")}</Text>
-        </If>
-        <If when={canLeak(props.tool)}>
-          <Text style={{ fontSize: 13, fontWeight: 600, color: pageColors().text }}>{t("install.leak")}</Text>
-        </If>
-        <If when={props.tool.permissions?.length}>
-        <Group colors={pageColors()}>
-        <Each of={props.tool.permissions!} key={(p) => p.name}>
-          {(permission) => (
-            <Line colors={pageColors()} title={permissionName(permission().name)} note={permission().why}>
-              <Text style={{ fontSize: 13, color: pageColors().sub }}>{t(permission().sensitive ? "install.asksLater" : "install.agrees")}</Text>
-            </Line>
-          )}
-        </Each>
-        </Group>
-        </If>
-        <SuggestedKeys tool={props.tool} keys={props.keys} choose={props.choose} />
-      </If>
     </View>
+  );
+}
+
+/** 它做什么、要什么、想用哪些键。 */
+function About(props: { tool: Tool; keys: Record<string, string>; choose: (command: string, keys: string) => void }) {
+  const c = pageColors;
+  const small = () => [props.tool.background && t("install.background"), props.tool.languages?.length && t("install.languages", { names: props.tool.languages.map(languageName).join(t("install.and")) })].filter((one) => typeof one === "string");
+  return (
+    <If when={!props.tool.problem} else={<Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{props.tool.problem ? t(props.tool.problem.key, { detail: props.tool.problem.detail }) : ""}</Text>}>
+      <If when={props.tool.summary}>{(summary) => <Text style={{ fontSize: 14, lineHeight: 21, color: c().text }}>{summary()}</Text>}</If>
+      <If when={props.tool.permissions?.length}>
+        <View style={{ gap: 12 }}>
+          <Heading colors={c()}>{t("install.wants")}</Heading>
+          <Each of={props.tool.permissions!} key={(p) => p.name}>
+            {(permission) => (
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <PermissionIcon name={permission().name} colors={c()} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{permissionName(permission().name)}</Text>
+                  <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{permission().sensitive ? `${permission().why}${t("install.asksToo")}` : permission().why}</Text>
+                </View>
+              </View>
+            )}
+          </Each>
+          <If when={canLeak(props.tool)}><Text style={{ fontSize: 13, lineHeight: 19, fontWeight: 600, color: c().text }}>{t("install.leak")}</Text></If>
+        </View>
+      </If>
+      <SuggestedKeys tool={props.tool} keys={props.keys} choose={props.choose} />
+      <If when={small().length}><Text style={{ fontSize: 12, lineHeight: 18, color: c().sub }}>{small().join("\n")}</Text></If>
+    </If>
   );
 }

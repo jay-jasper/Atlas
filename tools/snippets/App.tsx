@@ -1,6 +1,6 @@
 import {
   AtlasError, Button, Choices, clipboard, colors, Field, files, Form, handleBack, insert, List, look, openCommand, say, searchText, setChrome, setProblem,
-  setting, TextField, toast, Toggle, tool, triggers, type TriggerState, working,
+  setting, TextField, toast, Toggle, tool, triggers, type TriggerState, openWindow, working,
 } from "atlas-sdk";
 import { effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
 import { type Argument, argumentsOf, fill, format, nest, placeCursor, strangers } from "./fill";
@@ -312,7 +312,7 @@ tool(
     library: {
       window: {
         title: () => say("片段库", "Snippet library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
-        view: () => <Library exportAll={exportAll} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich) }, {})); toast(say("已复制", "Copied")); }} />,
+        view: (input) => <Library habits={input.id === "settings"} exportAll={exportAll} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich) }, {})); toast(say("已复制", "Copied")); }} />,
       },
     },
     new: { view: (input) => <Edit text={input.text} done={() => openCommand("search")} /> },
@@ -320,4 +320,6 @@ tool(
     export: { run: exportAll },
   },
   () => void begin().catch((error: unknown) => setProblem(say(`片段打不开：${String(error)}`, `Couldn’t open your snippets: ${String(error)}`))),
+  undefined,
+  () => openWindow("library", { id: "settings" }),
 );

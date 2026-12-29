@@ -4,17 +4,23 @@ import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "../text";
 import { asks, choose, questions } from "../runner";
 import { toolOf } from "../tools";
-import { Act, BARE, Dialog } from "./Dialog";
+import { Act, Acts, BARE, Dialog } from "./Dialog";
+import { installing } from "./Install";
+import { opensAt } from "./place";
 import { pageColors } from "../state";
 import { Asking, AskAll } from "./Permissions";
 
+const WIDE = 440;
 let askWindow: WindowRef | undefined;
 
+/** 安装窗口里正问着的，这里不再问一遍。 */
+const waiting = () => questions().length > 0 || asks().some((ask) => !installing(ask.tool));
+
 export function openAsk(): void {
-  if (askWindow?.state()) return;
+  if (askWindow?.state() || !waiting()) return;
   askWindow = Window.open(() => <AskWindow />, {
-    id: "ask", kind: "panel", title: t("ask.window"), ...BARE, defaultSize: { width: 460, height: 200 }, sizeToContent: "height",
-    defaultPosition: "center",
+    id: "ask", kind: "panel", title: t("ask.window"), ...BARE, defaultSize: { width: WIDE, height: 200 }, sizeToContent: "height",
+    defaultPosition: opensAt({ width: WIDE, height: 200 }),
   });
   // 直接关掉小窗，等于没选
   askWindow.on("close", () => questions().forEach((question) => choose(question, null)));
@@ -22,11 +28,11 @@ export function openAsk(): void {
 
 function AskWindow() {
   effect(() => {
-    if (asks().length === 0 && questions().length === 0) askWindow?.close();
+    if (!waiting()) askWindow?.close();
   });
   return (
-    <Dialog width={460}>
-      <AskAll colors={pageColors()} />
+    <Dialog width={WIDE} tint={toolOf(asks().find((ask) => !installing(ask.tool))?.tool ?? questions()[0]?.tool ?? "")}>
+      <AskAll colors={pageColors()} except={installing} later={() => askWindow?.close()} />
       <Each of={questions()} key={(q) => `${q.tool} ${q.id}`}>
         {(question) => (
           <View role="group" style={{ padding: 22, gap: 18 }}>
@@ -38,11 +44,9 @@ function AskWindow() {
               </View>
             </View>
             {/* 选项多的竖着排，字才放得下 */}
-            <View style={{ flexDirection: question().options.length > 2 ? "column" : "row", gap: 8 }}>
-              <Each of={question().options} key="index">
-                {(option, index) => <View style={question().options.length > 2 ? { flexDirection: "row" } : { flex: 1, flexDirection: "row" }}><Act colors={pageColors()} title={option()} onPress={() => choose(question(), index())} /></View>}
-              </Each>
-            </View>
+            <If when={question().options.length > 2} else={<Acts><Each of={question().options} key="index">{(option, index) => <Act colors={pageColors()} title={option()} onPress={() => choose(question(), index())} />}</Each></Acts>}>
+              <View style={{ gap: 8 }}><Each of={question().options} key="index">{(option, index) => <Act colors={pageColors()} title={option()} onPress={() => choose(question(), index())} />}</Each></View>
+            </If>
           </View>
         )}
       </Each>
