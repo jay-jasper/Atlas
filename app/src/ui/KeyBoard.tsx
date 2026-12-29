@@ -39,7 +39,7 @@ function ToolKeys(props: { tool: Tool; all: () => void }) {
   return (
     <View style={{ marginLeft: 14, paddingRight: 14, paddingVertical: 10, gap: 12, flexDirection: "row", borderBottomWidth: 1, borderColor: alpha(c().text, 0.08) }}>
       <View style={{ width: 168, height: 26, gap: 10, flexDirection: "row", alignItems: "center" }}>
-        <Badge size={24} color={props.tool} icon={props.tool.commands[0]?.icon} />
+        <Badge size={24} color={props.tool} />
         <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.tool.name}</Text>
       </View>
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 8 }}>

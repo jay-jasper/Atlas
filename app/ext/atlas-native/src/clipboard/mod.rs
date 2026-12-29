@@ -257,7 +257,7 @@ fn changed(count: isize, last_try: bool) -> bool {
     }
     let Some(kind) = content.kind() else { return last_try };
     let id = content.id();
-    let (bytes, text) = (content.to_bytes(), content.plain());
+    let (bytes, text) = (content.to_bytes(), content.plain().filter(|_| kind != "image"));
     let pixels = (kind == "image").then(|| content.image().and_then(board::pixels)).flatten();
     let event = json!({
         "id": id, "kind": kind, "text": text, "files": content.files(), "rich": content.is_rich(), "size": bytes.len(),

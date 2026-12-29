@@ -269,7 +269,7 @@ export function Placed(props: { tool?: Tool; icon?: string; /** 不是工具的�
       <If when={props.tool} else={
         <View style={{ width: 24, height: 24, borderRadius: 6.5, alignItems: "center", justifyContent: "center", backgroundColor: alpha(c().text, 0.09) }}><Symbol name={props.symbol ?? "circle"} size={11} color={c().text} /></View>
       }>
-        {(tool) => <Badge size={24} color={tool()} icon={props.icon ?? tool().commands[0]?.icon} />}
+        {(tool) => <Badge size={24} color={tool()} icon={props.icon} />}
       </If>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 13, numberOfLines: 1, color: c().text }}>{props.title}</Text>

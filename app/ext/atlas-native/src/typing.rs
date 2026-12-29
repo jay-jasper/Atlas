@@ -29,6 +29,7 @@ pub fn paste() {
 
 /// 放进用户正在用的应用，再把光标往回退 `back` 个字。`restore` 是借用剪贴板，用完放回原来的内容。
 pub fn insert(content: &Snapshot, restore: bool, back: usize) {
+    step_back();
     wait_until_away();
     if let Some(text) = restore.then(|| short(content)).flatten() {
         write(&text);

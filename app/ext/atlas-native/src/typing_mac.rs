@@ -4,7 +4,7 @@ use std::{ffi::c_void, ptr::NonNull, thread::sleep, time::{Duration, Instant}};
 
 use dispatch2::DispatchQueue;
 use objc2::runtime::AnyObject;
-use objc2_app_kit::{NSApplication, NSRunningApplication};
+use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication, NSWorkspace};
 use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGSessionCopyCurrentDictionary};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSNumber, NSString};
@@ -28,6 +28,23 @@ fn press(code: u16, flags: CGEventFlags) {
 }
 
 /// 等 Atlas 自己的窗口都让出键盘。面板收起要一点时间。
+/// 从 Atlas 的普通窗口里粘贴时，回到它下面的那个应用。面板不抢焦点，不用管。
+pub fn step_back() {
+    let ours = std::process::id() as i32;
+    let workspace = NSWorkspace::sharedWorkspace();
+    if workspace.frontmostApplication().is_none_or(|app| app.processIdentifier() != ours) {
+        return;
+    }
+    let Some(pid) = crate::windows::ax::listed().into_iter().map(|w| w.pid).find(|pid| *pid != ours) else { return };
+    let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) else { return };
+    app.activateWithOptions(NSApplicationActivationOptions::empty());
+    // 等它真的到前面，不然会贴回自己
+    let start = Instant::now();
+    while !app.isActive() && start.elapsed() < Duration::from_millis(800) {
+        sleep(Duration::from_millis(15));
+    }
+}
+
 pub fn wait_until_away() {
     let start = Instant::now();
     loop {

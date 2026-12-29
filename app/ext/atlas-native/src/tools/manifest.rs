@@ -11,6 +11,7 @@ use super::permissions;
 /// Atlas 提供的接口版本：主版本、次版本。
 pub const API: (u32, u32) = (1, 4);
 const MAX_ON_HOME: usize = 3;
+pub const MAX_PICTURES: usize = 6;
 /// 卡片里最多几条命令，几行内容。
 const MAX_IN_WIDGET: usize = 8;
 pub const WIDGET_ROWS: usize = 5;
@@ -350,6 +351,15 @@ pub struct Manifest {
     /// 图标底色，不写就按类别。
     #[serde(default)]
     pub color: Option<String>,
+    /// 工具自己的彩色图标，包里的一张方图，自己带圆角。不写就用第一条命令的线条图标加底色。
+    #[serde(default)]
+    pub logo: Option<String>,
+    /// 应用市场里给人看的截图，包里的 PNG 或 JPEG，宽一点的，最多 6 张。
+    #[serde(default)]
+    pub pictures: Vec<String>,
+    /// 能在菜单栏里有自己的图标。放不放由用户定。
+    #[serde(default)]
+    pub menu_bar: Option<MenuBar>,
     /// 自己配的几套样子，第一套是默认的。用户在工具自己的界面里换；不写就跟 Atlas 一样。
     #[serde(default)]
     pub looks: Vec<Look>,
@@ -360,6 +370,23 @@ pub struct Manifest {
     /// 权限和用途。
     #[serde(default)]
     pub permissions: BTreeMap<String, Text>,
+}
+
+/// 工具在菜单栏里的图标。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MenuBar {
+    /// 包里的线条图标，不写就用第一条命令的。
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// 左键打开哪条命令。不写就打开工具用 `menuBar.panel` 登记的小窗。
+    #[serde(default)]
+    pub command: Option<String>,
+    /// 有什么用，给用户看。
+    #[serde(default)]
+    pub note: Text,
+    /// 建议装的时候就放上。用户在安装页能看到、能关。
+    #[serde(default)]
+    pub suggested: bool,
 }
 
 /// 首页卡片里放什么：几条命令，或者写 `"list"`，由工具用 `widget.set` 给内容。
@@ -415,6 +442,19 @@ impl Manifest {
     /// 名字写了哪几种语言，就是支持哪几种。只写了一种没说是哪种的，是空的。
     pub fn languages(&self) -> Vec<&str> {
         self.name.tags()
+    }
+    /// 除了命令还能用在哪，装以前给人看：自己的窗口、菜单栏、首页卡片、选中文字的结果、同步。
+    pub fn has(&self) -> Vec<&'static str> {
+        [
+            ("window", self.commands.iter().any(|c| c.mode == Mode::Window)),
+            ("menuBar", self.menu_bar.is_some()),
+            ("widget", self.widget.is_some()),
+            ("results", self.results.is_some()),
+            ("sync", self.sync.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(name, on)| on.then_some(name))
+        .collect()
     }
     /// 给这个用户看哪种。没说支持哪几种的，就是用户最想看的那种。
     pub fn language(&self, wanted: &[String]) -> String {
@@ -496,7 +536,16 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
         Some(Widget::Commands(ids)) => ids.as_slice(),
         _ => &[],
     };
-    if let Some(id) = m.home.iter().chain(in_widget).find(|id| !seen.contains(id)) {
+    let bar = m.menu_bar.as_ref();
+    if let Some(path) = [m.logo.as_ref(), bar.and_then(|b| b.icon.as_ref())].into_iter().flatten().find(|path| !is_inside(path)) {
+        return problem("manifest.path", path.clone());
+    }
+    let shows = |path: &String| is_inside(path) && [".png", ".jpg", ".jpeg"].iter().any(|end| path.ends_with(end));
+    if m.pictures.len() > MAX_PICTURES || !m.pictures.iter().all(shows) {
+        return problem("manifest.pictures", MAX_PICTURES.to_string());
+    }
+    let opens = bar.and_then(|b| b.command.as_ref());
+    if let Some(id) = m.home.iter().chain(in_widget).chain(opens).find(|id| !seen.contains(id)) {
         return problem("manifest.command", id.clone());
     }
     if m.home.len() > MAX_ON_HOME {
@@ -570,6 +619,22 @@ pub mod tests {
 
     fn key(result: Result<Manifest, Problem>) -> &'static str {
         result.expect_err("应该报错").key
+    }
+
+    #[test]
+    fn its_own_icons_stay_in_the_package() {
+        let with = |name: &str, value: Value| {
+            let mut all = sample();
+            all[name] = value;
+            parse(&all.to_string())
+        };
+        assert_eq!(with("logo", json!("assets/logo.svg")).unwrap().logo.as_deref(), Some("assets/logo.svg"));
+        assert_eq!(with("logo", json!("../logo.svg")).unwrap_err().key, "manifest.path");
+        assert_eq!(with("menuBar", json!({ "icon": "/etc/a.svg" })).unwrap_err().key, "manifest.path");
+        assert_eq!(with("pictures", json!(["shots/a.svg"])).unwrap_err().key, "manifest.pictures");
+        assert_eq!(with("menuBar", json!({ "command": "nope" })).unwrap_err().key, "manifest.command");
+        assert!(with("menuBar", json!({ "command": "list", "suggested": true })).unwrap().menu_bar.unwrap().suggested);
+        assert_eq!(with("menuBar", json!({})).unwrap().has(), ["menuBar", "widget"]);
     }
 
     #[test]

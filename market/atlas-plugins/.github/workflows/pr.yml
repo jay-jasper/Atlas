@@ -2,7 +2,7 @@
 name: PR
 on:
   pull_request:
-    paths: ["plugins/**", "blocked.json", "bot.py", "test_bot.py", "check/**"]
+    paths: ["plugins/**", "blocked.json", "picks.json", "bot.py", "test_bot.py", "check/**"]
 permissions:
   contents: read
   attestations: read

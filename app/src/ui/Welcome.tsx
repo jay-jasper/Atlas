@@ -104,7 +104,7 @@ function Art() {
       <If when={welcomeStep() === "shortcut"}><Keys keys={shortcut()} colors={{ ...ink(), land: system() ? pageColors().land : colors().panel }} big /></If>
       <If when={welcomeStep() === "tools"}>
         <View style={{ gap: 14 }}>
-          <Each of={badges()} key={(tool) => tool.id}>{(tool, i) => <View style={{ alignSelf: "flex-start", marginLeft: (i() % 2) * 72, borderRadius: 22, boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)" }}><Badge size={84} color={tool()} icon={tool().commands[0]?.icon} /></View>}</Each>
+          <Each of={badges()} key={(tool) => tool.id}>{(tool, i) => <View style={{ alignSelf: "flex-start", marginLeft: (i() % 2) * 72, borderRadius: 22, boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)" }}><Badge size={84} color={tool()} /></View>}</Each>
         </View>
       </If>
       <If when={welcomeStep() === "permissions"}>
@@ -228,7 +228,7 @@ function Recommend(props: { install: (ids: string[]) => void }) {
       <Group colors={c()}>
         <Each of={all()} key={(tool) => tool.id}>
           {(tool) => (
-            <Line colors={c()} title={tool().name} note={[tool().summary, keysOf(tool())].filter(Boolean).join("\n")} icon={<Badge size={34} color={tool()} icon={tool().commands[0]?.icon} />}>
+            <Line colors={c()} title={tool().name} note={[tool().summary, keysOf(tool())].filter(Boolean).join("\n")} icon={<Badge size={34} color={tool()} />}>
               <If when={!has(tool().id)} else={<Text style={{ fontSize: 13, color: c().sub }}>{t("market.installed")}</Text>}>
                 <Toggle label={tool().name} on={!off().includes(tool().id)} onChange={(on) => off.update((ids) => (on ? ids.filter((id) => id !== tool().id) : [...ids, tool().id]))} />
               </If>

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    manifest::{API, CATEGORIES, Text, is_id},
+    manifest::{API, CATEGORIES, Look, MAX_PICTURES, Text, is_id},
     package::platform,
     permissions::level,
     store::{Installed, Source},
@@ -22,6 +22,19 @@ pub struct Index {
     pub tools: Vec<Listed>,
     #[serde(default)]
     pub blocked: Vec<Block>,
+    /// 官方挑的几组常用工具。空的用 Atlas 自己带的那几组。
+    #[serde(default)]
+    pub picks: Vec<Pick>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pick {
+    pub title: Text,
+    #[serde(default)]
+    pub note: Text,
+    #[serde(default)]
+    pub symbol: String,
+    pub tools: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +49,17 @@ pub struct Listed {
     /// 第一条命令的图标，`data:image/svg+xml;base64,…`。
     #[serde(default)]
     pub icon: Option<String>,
+    /// 工具自己的彩色图标，`data:image/…;base64,…`。
+    #[serde(default)]
+    pub logo: Option<String>,
+    /// 截图，在作者仓库里的地址。
+    #[serde(default)]
+    pub pictures: Vec<String>,
+    #[serde(default)]
+    pub looks: Vec<Look>,
+    /// 见 `Manifest::has`。
+    #[serde(default)]
+    pub has: Vec<String>,
     /// 有哪些命令，装之前先给人看。
     #[serde(default)]
     pub commands: Vec<Listing>,
@@ -78,6 +102,9 @@ pub struct Release {
     pub files: BTreeMap<String, Asset>,
     #[serde(default)]
     pub published: i64,
+    /// 作者写的这一版改了什么。
+    #[serde(default)]
+    pub notes: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -114,6 +141,13 @@ impl Release {
         [platform().as_str(), std::env::consts::OS, "any"].iter().find_map(|name| self.files.get(*name))
     }
 
+    /// 哪几个系统有包；`any` 是都行，不列。
+    pub fn platforms(&self) -> Vec<&str> {
+        let mut all: Vec<_> = self.files.keys().filter_map(|name| name.split('-').next()).filter(|name| *name != "any").collect();
+        all.dedup();
+        all
+    }
+
     /// 这个 Atlas 能不能运行它。
     fn fits(&self) -> bool {
         let api = order(&self.atlas_api);
@@ -130,6 +164,12 @@ impl Index {
         index.tools.retain(|tool| tool.official == tool.id.starts_with("atlas."));
         for tool in &mut index.tools {
             tool.icon = tool.icon.take().filter(|icon| icon.starts_with("data:image/svg+xml;base64,") && icon.len() < 40_000);
+            let drawn = |logo: &String| ["svg+xml", "png"].iter().any(|kind| logo.starts_with(&format!("data:image/{kind};base64,"))) && logo.len() < 90_000;
+            tool.logo = tool.logo.take().filter(drawn);
+            // 只从作者自己的仓库里拿图
+            let own = format!("https://raw.githubusercontent.com/{}/", tool.repo);
+            tool.pictures.retain(|url| url.starts_with(&own));
+            tool.pictures.truncate(MAX_PICTURES);
         }
         Ok(index)
     }
@@ -209,6 +249,18 @@ mod tests {
         let mut index = index();
         index.blocked.push(Block { id: Some("alice.window-tool".into()), version: Some("1.10.0".into()), ..Block::default() });
         assert_eq!(index.best("alice.window-tool").unwrap().version, "1.9.0");
+    }
+
+    #[test]
+    fn pictures_come_from_its_own_repository() {
+        let text = json!({ "time": 1, "tools": [{
+            "id": "alice.a", "name": "a", "category": "desktop", "repo": "alice/a", "logo": "https://track.example/x.png",
+            "pictures": ["https://raw.githubusercontent.com/alice/a/v1/1.png", "https://raw.githubusercontent.com/bob/a/v1/1.png", "https://track.example/2.png"],
+        }] });
+        let index = Index::read(&text.to_string()).unwrap();
+        let tool = index.get("alice.a").unwrap();
+        assert_eq!(tool.pictures, ["https://raw.githubusercontent.com/alice/a/v1/1.png"]);
+        assert_eq!(tool.logo, None);
     }
 
     #[test]

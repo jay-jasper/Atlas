@@ -54,6 +54,17 @@ class Packages(unittest.TestCase):
         self.assertEqual(shown["commands"], [{"title": "走", "hotkey": "ctrl+alt+a"}])
         self.assertEqual((shown["about"], shown["icon"]), ({"en": "Long"}, "data:image/svg+xml;base64,PHN2Zy8+"))
 
+    def test_pictures_and_looks(self):
+        manifest = {**MANIFEST, "logo": "assets/l.svg", "pictures": ["assets/a 1.png"], "menuBar": {}, "commands": [{"id": "go", "title": "走", "mode": "window"}]}
+        package = zipfile.ZipFile(io.BytesIO(pack(manifest, **{"assets/l.svg": "<svg/>", "assets/a 1.png": "x"})))
+        shown = bot.listing(manifest, package)
+        self.assertTrue(shown["logo"].startswith("data:image/svg+xml"))
+        self.assertEqual([one for one in shown["has"] if one in ("window", "menuBar")], ["window", "menuBar"])
+        self.assertEqual(bot.pictures(manifest, package, "https://x/"), ["https://x/assets/a%201.png"])
+        for bad in (["assets/gone.png"], ["assets/l.svg"], ["assets/a 1.png"] * 7):
+            with self.assertRaises(bot.Refused):
+                bot.pictures({**manifest, "pictures": bad}, package, "https://x/")
+
     def test_programs(self):
         wants = {**MANIFEST, "permissions": {"program": "录音"}}
         self.assertEqual(len(bot.open_package(pack(wants, **{"bin/macos-aarch64/tool-helper": "x"}), "alice.tool")[1]), 1)

@@ -1,7 +1,7 @@
 //! 粘贴队列：一条一条地粘。排队期间接管 `⌘V`，别的按键一概不看。
 
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     path::PathBuf,
     sync::{
         Mutex, MutexGuard,
@@ -28,12 +28,18 @@ mod paste_key;
 /// 这么久没动静就停。
 const QUIET: Duration = Duration::from_secs(5 * 60);
 const MOST: usize = 1000;
+/// 展开的列表里最多列几条。
+const LISTED: usize = 30;
 
 struct Queue {
     tool: String,
     folder: PathBuf,
     /// 还没粘的，写法和 `text.insert` 的一样，用到时才读内容。
     pieces: VecDeque<Value>,
+    /// 粘过的，最近的在最后，可以退回来再粘。
+    done: Vec<Value>,
+    /// 列表里写的每条开头，读过的不再读。
+    known: HashMap<String, String>,
     /// 新复制的也排进来。
     collect: bool,
     /// 排队前剪贴板里的。
@@ -65,10 +71,11 @@ fn queue() -> MutexGuard<'static, Option<Queue>> {
     QUEUE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// 提示条里写的一小段。
+/// 提示条里写的一小段。留长一点，界面才认得出密钥；放不下的界面自己截。
 fn brief(content: &Snapshot) -> String {
-    let text = content.plain().unwrap_or_default();
-    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect()
+    // 图片可能带着自己的文件地址，不写出来
+    let text = content.plain().filter(|_| content.kind() != Some("image")).unwrap_or_default();
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect()
 }
 
 impl Queue {
@@ -91,7 +98,7 @@ impl Queue {
     fn tell(&self) {
         LEFT.store(self.pieces.len().saturating_sub(usize::from(self.pasting) + self.waiting), Ordering::Release);
         BUSY.store(self.pasting, Ordering::Release);
-        emit(&self.tool, "queue", json!({ "left": self.pieces.len(), "next": self.next, "secure": self.secure }));
+        emit(&self.tool, "queue", json!({ "left": self.pieces.len(), "next": self.next, "secure": self.secure, "back": !self.done.is_empty() }));
     }
 }
 
@@ -142,7 +149,7 @@ pub fn call(tool: &str, folder: &std::path::Path, name: &str, data: Value) -> Re
             let mut queue = queue();
             finish(&mut queue);
             let mut next = Queue {
-                tool: tool.into(), folder: folder.into(), pieces, collect, before: board::read().ok().filter(|b| !b.0.is_empty()), loaded: None, touched: Instant::now(),
+                tool: tool.into(), folder: folder.into(), pieces, done: vec![], known: HashMap::new(), collect, before: board::read().ok().filter(|b| !b.0.is_empty()), loaded: None, touched: Instant::now(),
                 pasting: false, waiting: 0, next: String::new(), secure: typing::secure(),
             };
             next.load();
@@ -181,6 +188,41 @@ impl Queue {
     }
 }
 
+/// 接下来的一些，每条写开头几个字；不是文字的是空的。
+pub fn list() -> Vec<String> {
+    let mut queue = queue();
+    let Some(q) = queue.as_mut() else { return vec![] };
+    let Queue { tool, folder, pieces, known, .. } = q;
+    pieces.iter().take(LISTED).map(|piece| {
+        known.entry(piece.to_string()).or_insert_with(|| clipboard::content(tool, folder, piece.clone()).map(|(content, _)| brief(&content)).unwrap_or_default()).clone()
+    }).collect()
+}
+
+/// 用户在列表里改：`first` 先粘第 `at` 条，`remove` 去掉它，`back` 把刚粘过的退回来。
+pub fn edit(what: &str, at: usize) -> Result<(), String> {
+    let mut queue = queue();
+    let q = queue.as_mut().ok_or("queue:none")?;
+    if q.pasting {
+        return Err("queue:busy".into());
+    }
+    match what {
+        "first" => {
+            let piece = q.pieces.remove(at).ok_or("queue:none")?;
+            q.pieces.push_front(piece);
+        }
+        "remove" => _ = q.pieces.remove(at).ok_or("queue:none")?,
+        "back" => q.pieces.push_front(q.done.pop().ok_or("queue:none")?),
+        _ => return Err(format!("unknown:{what}")),
+    }
+    q.touched = Instant::now();
+    if q.pieces.is_empty() && !q.collect {
+        finish(&mut queue);
+    } else {
+        q.load();
+    }
+    Ok(())
+}
+
 fn paste() {
     typing::wait_until_away();
     loop {
@@ -195,7 +237,7 @@ fn paste() {
         typing::paste();
         let mut queue = queue();
         let Some(q) = queue.as_mut() else { return };
-        q.pieces.pop_front();
+        q.done.extend(q.pieces.pop_front());
         if q.pieces.is_empty() {
             return finish(&mut queue);
         }
@@ -241,6 +283,10 @@ fn listen() {
 
 /// 用户按了粘贴；`again` 是按着不放。返回 `true` 就不交给别的应用。
 fn caught(again: bool) -> bool {
+    // 粘进 Atlas 自己的搜索框不算
+    if paste_key::ours() {
+        return false;
+    }
     // 按着不放只算一次
     if again {
         return LEFT.load(Ordering::Acquire) > 0 || BUSY.load(Ordering::Acquire);

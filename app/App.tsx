@@ -2,6 +2,7 @@ import { Search, Shell, Tools } from "atlas-native";
 import { effect, keymap, mount, setFontScale, untracked, UrlScheme } from "nsh";
 import * as parts from "nsh/base";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
+import { inBar, loadBars, startBars } from "./src/bar";
 import { t } from "./src/text";
 import tray from "./assets/tray.svg";
 import trayBusy from "./assets/tray-busy.svg";
@@ -222,6 +223,7 @@ function Atlas() {
   setTimeout(() => void startBackups(), 15_000);
   void loadLauncher();
   void loadMenuBar();
+  void loadBars().then(startBars);
   void loadUsage();
   void loadPast();
   void loadLoginItem();
@@ -274,7 +276,7 @@ function Atlas() {
   effect(() => setFontScale(pref("size") === 1 ? "system" : pref("size")));
   effect(() => Shell.watchTwice(pref("twice")));
   effect(() => {
-    Tools.setLook({ languages: languages(), language: languages()[0] ?? "en", chinese: chinese(), ...lookOf(skin()) }, Object.fromEntries(tools().map((tool) => [tool.id, lookOf(skinOf(tool.id), tool)])));
+    Tools.setLook({ languages: languages(), language: languages()[0] ?? "en", chinese: chinese(), ...lookOf(skin()) }, Object.fromEntries(tools().map((tool) => [tool.id, { ...lookOf(skinOf(tool.id), tool), bar: inBar(tool.id) }])));
   });
   void startShortcut(pressed).then((ok) => {
     if (!ok && !welcoming()) notify(t("hotkey.taken", { keys: keymap.label(shortcut()) }), true);

@@ -6,8 +6,19 @@ import { t } from "./text";
 import type { CategoryId, PaletteColor } from "./categories";
 import { start, stopTool } from "./runner";
 import { languages } from "./settings";
+import type { ToolLook } from "./state";
 import { fromNative, refreshTools, type Tool, toolOf } from "./tools";
 import { lookForUpdate } from "./update";
+
+/** 工具能用在哪，和 Rust 那边 `Manifest::has` 对应。 */
+export type Place = "window" | "menuBar" | "widget" | "results" | "sync";
+/** 官方挑的一组常用工具。 */
+export interface Picked {
+  title: string;
+  note: string;
+  symbol: string;
+  tools: string[];
+}
 
 /** 市场里的一个工具，和 Rust 那边 `tools::market` 对应。 */
 export interface Offer {
@@ -40,6 +51,18 @@ export interface Offer {
   foreign?: string | null;
   languages?: string[];
   background?: boolean;
+  /** 工具自己的彩色图标，和截图。 */
+  logo?: string | null;
+  pictures?: string[];
+  /** 作者配的几套样子。 */
+  looks?: ToolLook[];
+  /** 除了命令还能用在哪。 */
+  has?: Place[];
+  /** 哪几个系统有包，空的是都行。 */
+  platforms?: string[];
+  /** 这一版改了什么，和最近几版。 */
+  notes?: string;
+  history?: { version: string; published: number; notes: string }[];
   /** 有哪些命令，和建议的快捷键。 */
   actions?: { title: string; icon?: string; keys?: string | null }[];
   permissions?: { name: string; why: string; sensitive: boolean }[];
@@ -52,7 +75,8 @@ const MAX_BYTES = 100 << 20;
 const AUTO_KEY = "autoUpdate";
 const SEEN_KEY = "marketSeen";
 
-const found = signal<{ time: number; tools: Offer[] }>({ time: 0, tools: [] });
+const found = signal<Found>({ time: 0, tools: [] });
+interface Found { time: number; tools: Offer[]; picks?: Picked[] }
 /** 随应用一起来的工具，没联网也能装。 */
 const bundled = signal<Tool[]>([]);
 export const setBundled = (list: Tool[]) => bundled.set(list.filter((tool) => !tool.problem));
@@ -63,11 +87,13 @@ export const offers = computed(() => {
   return [...listed, ...extra.map((tool): Offer => ({
     id: tool.id, name: tool.name, summary: tool.summary ?? "", names: [tool.name, ...tool.commands.map((c) => c.title)], category: tool.category, color: tool.color,
     repo: tool.repo ?? "", official: true, version: tool.version ?? "", url: "", sha256: "", size: tool.size ?? 0, installed: !!toolOf(tool.id), update: false,
-    added: 0, published: 0, extra: [], folder: tool.folder, icon: tool.commands[0]?.icon,
+    added: 0, published: 0, extra: [], folder: tool.folder, icon: tool.commands[0]?.icon, logo: tool.logo, pictures: tool.pictures, looks: tool.looks, has: tool.has,
     about: tool.about, foreign: tool.foreign, languages: tool.languages, background: tool.background, permissions: tool.permissions,
     actions: tool.commands.filter((c) => !c.hidden).map((c) => ({ title: c.title, icon: c.icon, keys: c.suggested ?? c.hotkey })),
   }))];
 });
+/** 总表里官方新挑的几组。 */
+export const listedPicks = () => found().picks;
 /** 今天推荐哪个：写了长介绍、还没装的官方工具，每天换一个。 */
 export function featured(list: Offer[], now: number): Offer | undefined {
   const able = list.filter((offer) => offer.official && offer.about && !offer.installed).sort((a, b) => a.id.localeCompare(b.id));
@@ -91,7 +117,7 @@ export function setAutoUpdate(on: boolean): void {
 }
 
 /** 重新算哪些装了、哪些有新版。装、卸、换语言以后都要调。 */
-export const refreshMarket = () => found.set(Tools.market(languages()) as unknown as { time: number; tools: Offer[] });
+export const refreshMarket = () => found.set(Tools.market(languages()) as unknown as Found);
 export async function loadBundled(): Promise<void> {
   const folders = (await Tools.official()) ?? [];
   setBundled(await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, languages())))));

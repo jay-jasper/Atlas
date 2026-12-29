@@ -1,4 +1,4 @@
-//! 打完缩写就换成片段。只看光标前面的字，不记按键，读到的字也不交给工具。
+//! 打完缩写就换成片段。只看光标前面的字，不记按键，读到的字也不交给工具，只说缩写是大写还是小写打的。
 
 use std::{
     sync::{
@@ -25,15 +25,22 @@ const SECOND_LOOK: Duration = Duration::from_millis(80);
 /// 工具最晚多久给出内容，超过就算了。
 const ANSWER: Duration = Duration::from_secs(3);
 /// 多久看一次安全输入和授权。
+/// 展开以后多久还能按退格换回去。
+const REGRET: Duration = Duration::from_secs(10);
+/// 比这长的不换回去，要一个字一个字地删。
+const REGRET_MOST: usize = 300;
 const CHECK: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Trigger {
     id: String,
     text: String,
+    /// 只在这些应用里展开；空的是哪里都行。
+    #[serde(default)]
+    apps: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Rules {
     triggers: Vec<Trigger>,
@@ -45,6 +52,16 @@ pub struct Rules {
     inside: bool,
     /// 不展开的应用。
     ignore: Vec<String>,
+    /// 用户停掉了。
+    paused: bool,
+    /// 刚展开完按一次退格，换回缩写。
+    undo: bool,
+}
+
+impl Default for Rules {
+    fn default() -> Self {
+        Rules { triggers: vec![], wait: false, keep: false, inside: false, ignore: vec![], paused: false, undo: true }
+    }
 }
 
 struct Active {
@@ -63,6 +80,18 @@ struct Pending {
     held: bool,
 }
 
+/// 刚做完的一次展开，按退格能换回去。
+struct Done {
+    app: i32,
+    /// 用户原来打的。
+    typed: String,
+    /// 换上去的。
+    text: String,
+    keys: u64,
+    at: Instant,
+}
+
+static DONE: Mutex<Option<Done>> = Mutex::new(None);
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
 static WATCHING: Mutex<bool> = Mutex::new(false);
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
@@ -99,14 +128,31 @@ struct Hit {
     delete: usize,
     /// 删掉以后要补回来的字。
     tail: Option<char>,
+    /// 用户打的缩写，大小写和全角都是原样。
+    typed: String,
+    /// 和登记的比，大小写是哪种。
+    manner: &'static str,
 }
 
-/// 光标前面的字 `before` 对上了哪个缩写。都能对上时取长的。
-fn hit(before: &str, rules: &Rules) -> Option<Hit> {
+/// 打的是 `Alh` 还是 `ALH`。和登记的一样就不算。
+fn manner(typed: &str, wanted: &str) -> &'static str {
+    let letters: Vec<char> = typed.chars().filter(|c| c.is_lowercase() || c.is_uppercase()).collect();
+    match letters.first() {
+        _ if typed == wanted => "as",
+        Some(_) if letters.len() > 1 && letters.iter().all(|c| c.is_uppercase()) => "upper",
+        Some(first) if first.is_uppercase() => "title",
+        _ => "as",
+    }
+}
+
+/// 在应用 `app` 里，光标前面的字 `before` 对上了哪个缩写。都能对上时取长的，一样长取写明了这个应用的。
+fn hit(before: &str, app: &str, rules: &Rules) -> Option<Hit> {
     let text: Vec<char> = before.chars().collect();
     let same: Vec<char> = text.iter().copied().map(plain).collect();
     let mut found: Option<Hit> = None;
-    for trigger in &rules.triggers {
+    let here = |t: &&Trigger| t.apps.is_empty() || t.apps.iter().any(|one| one == app);
+    let (named, anywhere): (Vec<_>, Vec<_>) = rules.triggers.iter().filter(here).partition(|t| !t.apps.is_empty());
+    for trigger in named.into_iter().chain(anywhere) {
         let wanted: Vec<char> = trigger.text.chars().map(plain).collect();
         let Some(&first) = wanted.first() else { continue };
         // 字母开头的不能马上展开，不然 `js` 会在打 `json` 时触发
@@ -122,7 +168,8 @@ fn hit(before: &str, rules: &Rules) -> Option<Hit> {
         let delete = same.len() - start;
         if found.as_ref().is_none_or(|f| f.delete < delete) {
             let tail = wait.then(|| text[end]).filter(|_| rules.keep || !rules.wait);
-            found = Some(Hit { id: trigger.id.clone(), delete, tail });
+            let typed: String = text[start..end].iter().collect();
+            found = Some(Hit { id: trigger.id.clone(), delete, tail, manner: manner(&typed, &trigger.text), typed });
         }
     }
     found
@@ -141,12 +188,12 @@ fn look_at() -> Option<(i32, Hit)> {
     }
     let keyboard = typing::keyboard();
     let app = ax::front()?;
-    if keyboard.ours || rules.ignore.contains(&app.id) {
+    if keyboard.ours || rules.paused || rules.ignore.contains(&app.id) {
         return None;
     }
     let longest = rules.triggers.iter().map(|t| t.text.encode_utf16().count()).max()?;
     let caret = ax::caret(app.pid, longest + 2)?;
-    let hit = hit(&caret.text, &rules)?;
+    let hit = hit(&caret.text, &app.id, &rules)?;
     let composing = caret.composing || (!keyboard.layout && ax::choosing(app.pid, &keyboard.input_method));
     (!composing).then_some((app.pid, hit))
 }
@@ -163,8 +210,29 @@ fn pressed(keys: u64) {
             let Some(tool) = lock(&ACTIVE).as_ref().map(|a| a.tool.clone()) else { return };
             *lock(&PENDING) = Some(Pending { id: hit.id.clone(), app, keys, at: Instant::now(), held: false });
             emit(&tool, "invited", Value::Null);
-            runner::send(tool, "text.triggered".into(), json!({ "id": hit.id }));
+            runner::send(tool, "text.triggered".into(), json!({ "id": hit.id, "manner": hit.manner }));
         });
+    });
+}
+
+/// 展开完紧接着按了退格：剩下的也删掉，放回用户原来打的。
+fn regret(keys: u64) {
+    let Some(done) = lock(&DONE).take().filter(|d| d.keys + 1 == keys && d.at.elapsed() < REGRET) else { return };
+    keys::later(FIRST_LOOK, move || {
+        // 又按了别的键，或者光标前面不正好是少了最后一个字的那段，就不动
+        let rest: Vec<&str> = done.text.graphemes(true).collect();
+        let Some((_, rest)) = rest.split_last() else { return };
+        let left = rest.concat();
+        let front = ax::front().is_some_and(|app| app.pid == done.app);
+        if KEYS.load(Ordering::Relaxed) != keys || !front || typing::secure() || typing::keyboard().ours {
+            return;
+        }
+        if !ax::caret(done.app, left.encode_utf16().count()).is_some_and(|c| !c.composing && c.text == left) {
+            return;
+        }
+        typing::delete(rest.len());
+        typing::insert(&Snapshot::text(&done.typed), true, 0);
+        TYPED.store(0, Ordering::Relaxed);
     });
 }
 
@@ -181,7 +249,10 @@ fn heard(key: Key) {
     let keys = KEYS.fetch_add(1, Ordering::Relaxed) + 1;
     match key {
         Key::Away => TYPED.store(0, Ordering::Relaxed),
-        Key::Back => _ = TYPED.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| Some((n - 1).max(0))),
+        Key::Back => {
+            _ = TYPED.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| Some((n - 1).max(0)));
+            regret(keys);
+        }
         Key::Letter => {
             TYPED.fetch_add(1, Ordering::Relaxed);
             pressed(keys);
@@ -194,7 +265,7 @@ fn watch() {
     let mut told = None;
     let mut blocker = None;
     loop {
-        let tool = {
+        let (tool, paused) = {
             // 和 `call` 里先后一样，不然会互相等
             let mut watching = lock(&WATCHING);
             let active = lock(&ACTIVE);
@@ -203,17 +274,17 @@ fn watch() {
                 *watching = false;
                 return;
             };
-            active.tool.clone()
+            (active.tool.clone(), active.rules.paused)
         };
         let listening = keys::listen();
         // 点一下密码框也会打开安全输入，连着两次都是同一个应用才算占着
         let now = typing::secure_holder();
         let secure = now.clone().filter(|_| now == blocker);
         blocker = now;
-        let state = Some((tool.clone(), listening, secure));
+        let state = Some((tool.clone(), listening, secure, paused));
         if state != told {
             let secure = state.as_ref().and_then(|s| s.2.clone());
-            emit(&tool, "paused", json!(secure.is_some()));
+            emit(&tool, "paused", json!(paused || secure.is_some()));
             runner::send(tool, "text.state".into(), json!({ "listening": listening, "secure": secure }));
             told = state;
         }
@@ -226,6 +297,11 @@ pub fn call(tool: &str, name: &str, data: Value) -> Result<Value, String> {
         "text.triggers" => {
             let rules: Rules = serde_json::from_value(data).map_err(|e| e.to_string())?;
             let mut watching = lock(&WATCHING);
+            // 用户刚按了暂停或继续，Atlas 的图标马上跟着变
+            let changed = lock(&ACTIVE).as_ref().is_some_and(|a| a.rules.paused != rules.paused);
+            if changed || rules.paused {
+                emit(tool, "paused", json!(rules.paused));
+            }
             *lock(&ACTIVE) = Some(Active { tool: tool.into(), rules });
             if !std::mem::replace(&mut *watching, true) {
                 _ = std::thread::Builder::new().name("expand".into()).spawn(watch);
@@ -268,6 +344,11 @@ pub fn call(tool: &str, name: &str, data: Value) -> Result<Value, String> {
                 content.0[0].push(("public.html".into(), html.into_bytes()));
             }
             typing::insert(&content, true, back);
+            let undo = lock(&ACTIVE).as_ref().is_some_and(|a| a.rules.undo);
+            if undo && back == 0 && text.graphemes(true).count() <= REGRET_MOST {
+                let typed = hit.typed + &hit.tail.map(String::from).unwrap_or_default();
+                *lock(&DONE) = Some(Done { app: pending.app, typed, text, keys: KEYS.load(Ordering::Relaxed), at: Instant::now() });
+            }
             Ok(Value::Null)
         }
         _ => Err(format!("unknown:{name}")),
@@ -295,10 +376,10 @@ mod tests {
     use super::*;
 
     fn rules(texts: &[&str]) -> Rules {
-        Rules { triggers: texts.iter().map(|t| Trigger { id: t.to_string(), text: t.to_string() }).collect(), ..Rules::default() }
+        Rules { triggers: texts.iter().map(|t| Trigger { id: t.to_string(), text: t.to_string(), apps: vec![] }).collect(), ..Rules::default() }
     }
     fn found(before: &str, rules: &Rules) -> Option<(String, usize, Option<char>)> {
-        hit(before, rules).map(|h| (h.id, h.delete, h.tail))
+        hit(before, "", rules).map(|h| (h.id, h.delete, h.tail))
     }
 
     #[test]
@@ -342,6 +423,28 @@ mod tests {
         assert_eq!(after_cursor("你好👨‍👩‍👧ab", Some(2)), 3);
         assert_eq!(after_cursor("你好", Some(9)), 0);
         assert_eq!(after_cursor("你好", None), 0);
+    }
+
+    #[test]
+    fn some_only_work_in_their_apps() {
+        let one = |id: &str, apps: &[&str]| Trigger { id: id.into(), text: ";q".into(), apps: apps.iter().map(|a| a.to_string()).collect() };
+        let r = Rules { triggers: vec![one("all", &[]), one("mail", &["m"]), one("code", &["c"])], ..Rules::default() };
+        let id = |app| hit("x ;q", app, &r).map(|h| h.id);
+        assert_eq!((id("m"), id("c"), id("z")), (Some("mail".into()), Some("code".into()), Some("all".into())));
+        assert_eq!(hit(";q", "z", &Rules { triggers: vec![one("mail", &["m"])], ..Rules::default() }), None);
+    }
+
+    #[test]
+    fn tells_how_the_keyword_was_typed() {
+        assert_eq!(manner("alh", "alh"), "as");
+        assert_eq!(manner("Alh", "alh"), "title");
+        assert_eq!(manner("ALH", "alh"), "upper");
+        assert_eq!(manner(";DZ", ";dz"), "upper");
+        assert_eq!(manner(";D", ";d"), "title");
+        assert_eq!(manner("ALH", "ALH"), "as");
+        assert_eq!(manner("alh", "ALH"), "as");
+        assert_eq!(manner("；地址", ";地址"), "as");
+        assert_eq!(hit("用 Js。", "", &rules(&["js"])).unwrap().typed, "Js");
     }
 
     #[test]

@@ -158,7 +158,8 @@ pub fn settings_changed(id: String) {
 
 /// 停掉。没在运行就什么都不做。
 pub fn stop(id: String) {
-    on_main(move |_| {
+    #[cfg_attr(windows, allow(unused_variables))]
+    on_main(move |mtm| {
         if let Some(engine) = ENGINES.with_borrow_mut(|all| all.remove(&id)) {
             engine.stop();
             slot::detach(&engine);
@@ -168,6 +169,8 @@ pub fn stop(id: String) {
             crate::expand::forget(&id);
             crate::queue::forget(&id);
             crate::program::forget(&id);
+            #[cfg(target_os = "macos")]
+            crate::bar::set(mtm, &id, None);
             remember_running();
         }
     });

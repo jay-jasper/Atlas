@@ -20,7 +20,7 @@ for part in "$@"; do
   esac
   git clone -q $owner/$repo $work/$repo
   cd $work/$repo
-  # 清单仓库里的 plugins/、state/、blocked.json 以那边为准，不删也不盖
+  # 清单仓库里的 plugins/、state/、blocked.json、picks.json 以那边为准，不删也不盖
   [ $part = plugins ] || git rm -rq --ignore-unmatch .
   case $part in
     sdk)
@@ -44,8 +44,10 @@ P
       ;;
     plugins)
       [ ! -f blocked.json ] || cp blocked.json $work/blocked.json
+      [ ! -f picks.json ] || cp picks.json $work/picks.json
       copy market/atlas-plugins .
       [ ! -f $work/blocked.json ] || mv $work/blocked.json blocked.json
+      [ ! -f $work/picks.json ] || mv $work/picks.json picks.json
       ;;
   esac
   git add -A

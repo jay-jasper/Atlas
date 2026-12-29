@@ -1,7 +1,10 @@
 //! 接管 `⌘V`，别的按键一概不看。
 
-use std::{cell::RefCell, ffi::c_void, ptr::{NonNull, null_mut}, time::Duration};
+use std::{cell::RefCell, ffi::c_void, ptr::{NonNull, null_mut}, sync::{Once, atomic::{AtomicBool, Ordering}}, time::Duration};
 
+use block2::RcBlock;
+use objc2_app_kit::{NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification};
+use objc2_foundation::{NSNotification, NSNotificationCenter};
 use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopDefaultMode};
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags as Flags, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType,
@@ -33,6 +36,7 @@ pub fn listen() -> bool {
     if TAP.with_borrow(Option::is_some) {
         return true;
     }
+    follow();
     let tap = unsafe {
         CGEvent::tap_create(
             CGEventTapLocation::SessionEventTap, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default,
@@ -44,6 +48,26 @@ pub fn listen() -> bool {
     _ = CFRunLoop::current().map(|r| r.add_source(source.as_deref(), unsafe { kCFRunLoopDefaultMode }));
     TAP.set(Some(tap));
     true
+}
+
+/// Atlas 自己有窗口收着键盘。收按键的那条线不能等主线程，所以跟着通知记下来。
+static OURS: AtomicBool = AtomicBool::new(false);
+
+/// 按键会不会进 Atlas 自己的窗口。
+pub fn ours() -> bool {
+    OURS.load(Ordering::Relaxed)
+}
+
+fn follow() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        OURS.store(typing::keyboard().ours, Ordering::Relaxed);
+        for (name, on) in [(unsafe { NSWindowDidBecomeKeyNotification }, true), (unsafe { NSWindowDidResignKeyNotification }, false)] {
+            let note = RcBlock::new(move |_: NonNull<NSNotification>| OURS.store(on, Ordering::Relaxed));
+            // 一直听着，不用取消
+            std::mem::forget(unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(name), None, None, &note) });
+        }
+    });
 }
 
 pub fn stop() {

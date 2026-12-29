@@ -91,7 +91,7 @@ function Who() {
       <Each of={wanting().slice(0, SHOWN)} key={(tool) => tool.id}>
         {(tool) => (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Badge size={32} color={tool()} icon={tool().commands[0]?.icon} />
+            <Badge size={32} color={tool()} />
             <View style={{ flex: 1, gap: 1 }}>
               <Text style={{ fontSize: 13, fontWeight: 600, color: pageColors().text }}>{tool().name}</Text>
               <Text style={{ fontSize: 12, numberOfLines: 2, color: pageColors().sub }}>{reason(tool())}</Text>

@@ -3,6 +3,7 @@ import { Shell, Tools } from "atlas-native";
 import { Input } from "nsh/base";
 import { appInfo, cleanup, colorScheme, Image, type JSX, keymap, openUrl, platform, resource, signal, Text, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
+import { barTools, inBar, showInBar } from "../bar";
 import icon from "../../assets/icon.svg";
 import { t } from "../text";
 import { changeShortcut, chinese, chooseLanguage, inMenuBar, type Language, language, openAtLogin, opensAtLogin, shortcut, shortcutTaken, showInMenuBar } from "../settings";
@@ -80,6 +81,14 @@ export function General() {
         <PrefChoice name="screen" options={[["mouse", t("screen.mouse")], ["window", t("screen.window")], ["primary", t("screen.primary")]]} />
         <Line colors={pageColors()} find="pref.spot" title={t("pref.spot")} note={t(changed("spot") ? "spot.moved" : "spot.note")}><Reset name="spot" /></Line>
       </Section>
+      <If when={barTools().length && platform.os === "macos"}>
+        <Section title={t("bar.tools")}>
+          <Text style={{ paddingHorizontal: 14, paddingVertical: 10, fontSize: 12, lineHeight: 17, color: pageColors().sub }}>{t("bar.toolsNote")}</Text>
+          <Each of={barTools().filter((tool) => tool.enabled)} key={(tool) => tool.id}>
+            {(tool) => <Line colors={pageColors()} icon={<Badge size={24} color={tool()} />} title={tool().name}><Toggle label={tool().name} on={inBar(tool().id)} onChange={(on) => showInBar(tool().id, on)} /></Line>}
+          </Each>
+        </Section>
+      </If>
       <Section title={t("general.picks")}><PickSetting /></Section>
       <More has={["pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "market.auto"]}>
       <Section title={t("general.toast")}>
@@ -110,7 +119,7 @@ const moneyName = (code: string) => t(`money.${code}` as "money.CNY");
 export function ToolHead(props: { tool: Tool }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Badge size={22} color={props.tool} icon={props.tool.commands[0]?.icon} />
+      <Badge size={22} color={props.tool} />
       <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: pageColors().text }}>{props.tool.name}</Text>
     </View>
   );
@@ -413,7 +422,7 @@ function Usage() {
       <Section title={t("advanced.usage")}>
         <Each of={shown()} key={(tool) => tool.id}>
           {(tool) => (
-            <Line colors={c()} icon={<Badge size={24} color={tool()} icon={tool().commands[0]?.icon} />} title={tool().name} note={note(tool())}>
+            <Line colors={c()} icon={<Badge size={24} color={tool()} />} title={tool().name} note={note(tool())}>
               <If when={brokenReason(tool().id)}><Button colors={c()} title={t("usage.restart")} label={`${t("usage.restart")}，${tool().name}`} onPress={() => restart(tool().id)} /></If>
             </Line>
           )}

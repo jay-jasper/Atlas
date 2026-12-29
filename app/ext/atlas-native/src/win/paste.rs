@@ -17,6 +17,11 @@ pub fn listen() -> bool {
     true
 }
 
+/// 按键会不会进 Atlas 自己的窗口。
+pub fn ours() -> bool {
+    crate::windows::ax::ours_in_front()
+}
+
 pub fn stop() {
     hooks::forget(NAME);
 }

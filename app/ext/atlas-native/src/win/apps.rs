@@ -183,6 +183,12 @@ fn act(window: HWND, pid: i32, what: &str) {
 }
 
 /// 在文件管理器里选中它。
+/// 用默认的浏览器或邮件打开。
+pub fn open_link(link: &str) -> bool {
+    com();
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(link), None, None, SW_SHOWNORMAL) }.0 as usize > 32
+}
+
 pub fn reveal(path: &Path) -> bool {
     use std::os::windows::process::CommandExt;
     let target = known(|k| k.path == path).and_then(|k| k.target);

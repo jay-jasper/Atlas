@@ -68,7 +68,7 @@ export interface Permission {
 }
 
 /** 和 Rust 那边 `Problem::key` 对应。 */
-export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "summary" | "version" | "newer" | "api" | "category" | "platform" | "command" | "hotkey" | "path" | "home" | "widget" | "window" | "color" | "look" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
+export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "summary" | "version" | "newer" | "api" | "category" | "platform" | "command" | "hotkey" | "path" | "home" | "pictures" | "widget" | "window" | "color" | "look" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
 
 export interface Tool {
   id: string;
@@ -82,6 +82,13 @@ export interface Tool {
   widget?: "list" | string[] | null;
   /** 图标底色，没写就按类别。 */
   color?: PaletteColor | null;
+  /** 工具自己的彩色图标，文件在哪。 */
+  logo?: string | null;
+  /** 截图，和除了命令还能用在哪。 */
+  pictures?: string[];
+  has?: ("window" | "menuBar" | "widget" | "results" | "sync")[];
+  /** 能在菜单栏里有自己的图标。 */
+  menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean } | null;
   /** 支持哪几种语言，和现在用的是哪种。没说的是空的。 */
   languages?: string[];
   language?: string;
@@ -130,6 +137,8 @@ export const seen = (tool: Tool) => tool.commands.filter((c) => !c.hidden);
 export const hasSettings = (tool: Tool) => Boolean(!tool.problem && (tool.settings?.length || tool.looks?.length));
 
 /** 点“打开”时执行哪条。移动窗口的不算，在 Atlas 的窗口里点只会移动这个窗口自己。 */
+/** 一条命令画什么图标：工具的主命令就是它自己，有彩色图标就用那张，返回 `undefined`；别的命令各有各的。 */
+export const iconOf = (command: Command & { tool: Tool }) => (command.tool.logo && mainOf(command.tool)?.id === command.id ? undefined : command.icon);
 export function mainOf(tool: Tool): Command | undefined {
   if (!tool.enabled || tool.problem) return undefined;
   const all = seen(tool).filter((c) => !c.preview);

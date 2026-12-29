@@ -1,7 +1,8 @@
 // 安装页。所有来源都先到这里：先看清楚它是什么、要什么，再装；后台工具装好接着问权限。
 import { Tools } from "atlas-native";
-import { keymap, Scroll, screenReaderEnabled, signal, Text, untracked, View } from "nsh";
+import { keymap, platform, Scroll, screenReaderEnabled, signal, Text, untracked, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
+import { canBar, inBar, showInBar } from "../bar";
 import { t } from "../text";
 import { agreeKeys, firstKeys, globalKeys, takenBy } from "../hotkeys";
 import { invite, run, start } from "../runner";
@@ -10,7 +11,7 @@ import { pageColors } from "../state";
 import { reasonOf, refreshMarket } from "../market";
 import { type Command, fromNative, mainOf, refreshTools, seen, type Tool, toolOf } from "../tools";
 import { Act, Acts, BARE, Dialog } from "./Dialog";
-import { edge, Group, Heading, KeyField, Keys, Line, Symbol } from "./parts";
+import { edge, Group, Heading, KeyField, Keys, Line, Symbol, Toggle } from "./parts";
 import { opensAt } from "./place";
 import { Badge } from "./RowIcon";
 import { AskRow, PermissionIcon, permissionName } from "./Permissions";
@@ -51,6 +52,8 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
       const ids = good().map((tool) => Tools.install(tool.folder!));
       agreeKeys(keys());
       refreshTools();
+      for (const tool of good()) if (canBar(tool) && wantsBar(tool) !== inBar(tool.id)) showInBar(tool.id, wantsBar(tool));
+      barChoice.set({});
       // 先占住，工具一启动就会来问
       asking.set(ids.filter((id) => toolOf(id)?.background));
       for (const id of asking()) {
@@ -110,12 +113,12 @@ function Installed(props: { ids: string[]; done: () => void }) {
       <View style={{ paddingHorizontal: 24, gap: 14, alignItems: "center" }}>
         <If when={only()} else={
           <View style={{ height: 56, flexDirection: "row" }}>
-            <Each of={all().slice(0, 5)} key={(tool) => tool.id}>{(tool, i) => <View style={{ marginLeft: i() ? -14 : 0 }}><Badge size={56} color={tool()} icon={tool().commands[0]?.icon} /></View>}</Each>
+            <Each of={all().slice(0, 5)} key={(tool) => tool.id}>{(tool, i) => <View style={{ marginLeft: i() ? -14 : 0 }}><Badge size={56} color={tool()} /></View>}</Each>
           </View>
         }>
           {(tool) => (
             <View style={{ width: 72, height: 72 }}>
-              <Badge size={72} color={tool()} icon={tool().commands[0]?.icon} />
+              <Badge size={72} color={tool()} />
               <View style={{ position: "absolute", right: -6, bottom: -6, width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: c().panel, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D" }}><Symbol name="checkmark" size={10} color="#FFFFFF" or="✓" /></View>
             </View>
           )}
@@ -163,7 +166,7 @@ function Can(props: { tool: Tool; title: string; command?: Command; go: (command
       hoverStyle={{ backgroundColor: c().selected }}
       style={{ minHeight: 40, paddingHorizontal: 8, gap: 12, borderRadius: 10, flexDirection: "row", alignItems: "center" }}
     >
-      <Badge size={26} color={props.tool} icon={props.command?.icon ?? props.tool.commands[0]?.icon} />
+      <Badge size={26} color={props.tool} icon={props.command?.icon} />
       <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: c().text }}>{props.title}</Text>
       <If when={props.command?.hotkey}>{(keys) => <Keys keys={keys()} colors={c()} />}</If>
       <Symbol name="chevron.right" size={10} color={c().sub} />
@@ -188,7 +191,7 @@ function Several(props: { tools: Tool[]; keys: Record<string, string>; choose: (
             return (
               <View>
                 <View role="button" accessibilityLabel={tool().name} accessibilityState={{ expanded: on() }} onPress={() => open.set(on() ? "" : tool().id)} hoverStyle={{ backgroundColor: c().selected }} style={{ padding: 8, gap: 12, borderRadius: 10, flexDirection: "row", alignItems: "center" }}>
-                  <Badge size={34} color={tool()} icon={tool().commands[0]?.icon} off={Boolean(tool().problem)} />
+                  <Badge size={34} color={tool()} off={Boolean(tool().problem)} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{tool().name}</Text>
                     <Text style={{ fontSize: 12, numberOfLines: 1, color: c().sub }}>{tool().summary ?? ""}</Text>
@@ -267,7 +270,7 @@ function Head(props: { tool: Tool }) {
   const facts = () => [t(`category.${props.tool.category}`), t("card.version", { version: props.tool.version ?? "" }), sizeText(props.tool.size ?? 0)];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
-      <Badge size={68} color={props.tool} icon={props.tool.commands[0]?.icon} />
+      <Badge size={68} color={props.tool} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text role="header" style={{ fontSize: 21, fontWeight: 700, color: pageColors().text }}>{props.tool.name}</Text>
         <Text style={{ fontSize: 13, color: pageColors().text }}>{sourceName(props.tool)}</Text>
@@ -277,6 +280,9 @@ function Head(props: { tool: Tool }) {
   );
 }
 
+/** 用户在这页选的要不要放菜单栏；没动过的按作者的建议，装着的按现在的。 */
+const barChoice = signal<Record<string, boolean>>({});
+const wantsBar = (tool: Tool) => barChoice()[tool.id] ?? (toolOf(tool.id) ? inBar(tool.id) : tool.menuBar?.suggested === true);
 /** 它做什么、要什么、想用哪些键。 */
 function About(props: { tool: Tool; keys: Record<string, string>; choose: (command: string, keys: string) => void }) {
   const c = pageColors;
@@ -302,6 +308,13 @@ function About(props: { tool: Tool; keys: Record<string, string>; choose: (comma
         </View>
       </If>
       <SuggestedKeys tool={props.tool} keys={props.keys} choose={props.choose} />
+      <If when={canBar(props.tool) && platform.os === "macos"}>
+        <Group colors={c()}>
+          <Line colors={c()} title={t("bar.title")} note={props.tool.menuBar?.note || t("bar.note")}>
+            <Toggle label={t("bar.title")} on={wantsBar(props.tool)} onChange={(on) => barChoice.update((all) => ({ ...all, [props.tool.id]: on }))} />
+          </Line>
+        </Group>
+      </If>
       <If when={small().length}><Text style={{ fontSize: 12, lineHeight: 18, color: c().sub }}>{small().join("\n")}</Text></If>
     </If>
   );

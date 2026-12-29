@@ -9,20 +9,20 @@ import { accent, Line, Symbol, Toggle } from "./parts";
 import { Badge } from "./RowIcon";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
-type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "tools.run" | "program";
+type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "tools.run" | "program";
 
 export const permissionName = (name: string) =>
   name.startsWith("network:") ? t("permission.network", { host: name.slice(8) }) : t(`permission.${name as Fixed}`);
 
 const SYMBOLS: Record<Fixed, string> = {
   notifications: "bell.fill", "clipboard.write": "doc.on.clipboard", "clipboard.read": "doc.on.clipboard", "text.insert": "character.cursor.ibeam", "text.triggers": "keyboard",
-  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "tools.run": "play.fill", program: "terminal.fill",
+  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "tools.run": "play.fill", program: "terminal.fill",
 };
 /** 工具的图标，右下角是它要的那项权限。 */
 export function Asking(props: { tool?: Tool; permission?: string; colors: Colors }) {
   return (
     <View style={{ width: 52, height: 48 }}>
-      <Badge size={48} color={props.tool ?? "gray"} icon={props.tool?.commands[0]?.icon} />
+      <Badge size={48} color={props.tool ?? "gray"} />
       <If when={props.permission}>
         {(name) => (
           <View style={{ position: "absolute", right: -2, bottom: -4, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: props.colors.panel, boxShadow: "0 1px 4px rgba(0, 0, 0, 0.25)" }}>

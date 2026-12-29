@@ -14,6 +14,8 @@ export interface Look {
   /** 大窗口用的，都不透明：`panel` 是底，`water` 是卡片，`land` 是输入框。 */
   page: { panel: string; text: string; sub: string; selected: string; water: string; shore: string; land: string };
   accent: string;
+  /** 用户把这个工具的图标放在菜单栏里了。 */
+  bar: boolean;
   /** `own` 是用着工具自己配的；跟 Atlas 一样时是 Atlas 那套主题的编号，`system` 是跟系统。 */
   theme: string;
   /** 工具在清单 `looks` 里配的几套，和现在用的是哪套；`follow` 是跟 Atlas 一样。 */
@@ -30,6 +32,7 @@ const plain: Look = {
   colors: { panel: "#ffffff", text: "#1d1d1f", sub: "#5c5c61", selected: "#e3e3e8", shore: "#f2f2f5", land: "#ffffff", fill: "#ffffff" },
   page: { panel: "#f4f4f6", text: "#1d1d1f", sub: "#5e5e65", selected: "#0000000f", water: "#ffffff", shore: "#e9e9ed", land: "#ffffff" },
   accent: "#0a66d0",
+  bar: false,
   theme: "system",
   look: "follow",
   looks: [],

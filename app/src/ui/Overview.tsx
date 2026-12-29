@@ -2,13 +2,13 @@
 import { Shell } from "atlas-native";
 import { type JSX, Scroll, Text, View } from "nsh";
 import { hotkeyProblem } from "../hotkeys";
-import { type Offer, offerIcon, offers, updates } from "../market";
+import { type Offer, offers, updates } from "../market";
 import { asks, brokenReason, pausedTools, resume, troubleOf, working } from "../runner";
 import { shortcut, shortcutTaken } from "../settings";
 import { colors, isPlain, pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
-import { commands, quickCommands, toolOf, tools } from "../tools";
+import { commands, iconOf, quickCommands, toolOf, tools } from "../tools";
 import { restartToUpdate, updateState } from "../update";
 import { NEEDS, openGuide } from "./AccessibilityGuide";
 import type { MainProps, Page } from "./Main";
@@ -62,7 +62,7 @@ export function Overview(props: MainProps & Go) {
                       activeStyle={{ opacity: 0.7 }}
                       style={{ height: 60, paddingHorizontal: 12, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: pageColors().water, boxShadow: edge() }}
                     >
-                      <Badge size={36} color={command().tool} icon={command().icon} />
+                      <Badge size={36} color={command().tool} icon={iconOf(command())} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: pageColors().text }}>{command().title}</Text>
                         <Text style={{ fontSize: 12, numberOfLines: 1, color: pageColors().sub }}>{command().title === command().tool.name ? (command().tool.summary ?? "") : command().tool.name}</Text>
@@ -116,8 +116,8 @@ function Hero(props: MainProps & Go) {
   const ink = () => (plain() ? pageColors() : colors());
   /** 装得少的时候，用能装的补满。 */
   const tiles = () => [
-    ...quickCommands().map((c) => ({ id: c.id, color: c.tool as Pick<Offer, "color" | "category">, icon: c.icon })),
-    ...offers().filter((offer) => !offer.installed).map((offer) => ({ id: offer.id, color: offer as Pick<Offer, "color" | "category">, icon: offerIcon(offer) })),
+    ...quickCommands().map((c) => ({ id: c.id, color: c.tool as Pick<Offer, "color" | "category">, icon: iconOf(c) })),
+    ...offers().filter((offer) => !offer.installed).map((offer) => ({ id: offer.id, color: offer as Pick<Offer, "color" | "category">, icon: undefined })),
   ].slice(0, 12);
   return (
     <View

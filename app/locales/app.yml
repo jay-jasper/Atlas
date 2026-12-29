@@ -309,6 +309,24 @@ queue.secure:
 queue.picture:
   zh: 图片
   en: Image
+queue.show:
+  zh: 看看排了什么
+  en: Show the queue
+queue.hide:
+  zh: 收起
+  en: Hide the queue
+queue.back:
+  zh: 退回一条
+  en: Go back one
+queue.first:
+  zh: 先粘这条
+  en: Paste this next
+queue.remove:
+  zh: 不粘这条
+  en: Remove from the queue
+queue.more:
+  zh: 后面还有 %{count} 条
+  en: '%{count} more after these'
 queue.stop:
   zh: 结束
   en: Stop
@@ -963,6 +981,9 @@ permission.selection.read:
 permission.tools.open:
   zh: '把结果交给别的工具'
   en: 'Hand results to other tools'
+permission.links.open:
+  zh: '用浏览器打开网址'
+  en: 'Open links in your browser'
 permission.tools.run:
   zh: '替你运行别的工具的命令'
   en: 'Run other tools’ commands for you'
@@ -2544,3 +2565,141 @@ card.changeKeys:
 card.takes:
   zh: '程序占 %{size}'
   en: 'uses %{size}'
+bar.manage:
+  zh: '在 Atlas 里管理…'
+  en: 'Manage in Atlas…'
+bar.remove:
+  zh: '从菜单栏移除'
+  en: 'Remove from Menu Bar'
+bar.title:
+  zh: '菜单栏图标'
+  en: 'Menu bar icon'
+bar.note:
+  zh: '在菜单栏里放一个它自己的图标，右键有它的命令和设置。'
+  en: 'Give it an icon of its own in the menu bar. Right-click for its commands and settings.'
+bar.tools:
+  zh: '工具的菜单栏图标'
+  en: 'Tools in the menu bar'
+bar.toolsNote:
+  zh: '每个工具一个图标，要用哪个放哪个。装着但没放的，在 Atlas 里照样能用。'
+  en: 'One icon per tool; show only the ones you want. The rest still work from Atlas.'
+tools.bar:
+  zh: '能放菜单栏的'
+  en: 'Menu bar'
+manifest.pictures:
+  zh: '截图最多 %{detail} 张，要是包里的 PNG 或 JPEG'
+  en: 'At most %{detail} pictures, PNG or JPEG files inside the package'
+store.sets:
+  zh: '按要做的事装一组'
+  en: 'Sets for a job'
+store.setInstall:
+  zh: '装这 %{count} 个，%{size}'
+  en: 'Install %{count}, %{size}'
+store.setDone:
+  zh: '都装好了'
+  en: 'All installed'
+store.has:
+  zh: '已安装'
+  en: 'installed'
+store.where:
+  zh: '能用在哪'
+  en: 'Where it works'
+store.place.window:
+  zh: '自己的窗口'
+  en: 'A window of its own'
+store.placeNote.window:
+  zh: '像独立应用一样打开，大小和位置会记住。'
+  en: 'Opens like an app of its own and remembers its size and place.'
+store.place.menuBar:
+  zh: '菜单栏图标'
+  en: 'Menu bar icon'
+store.placeNote.menuBar:
+  zh: '可以在菜单栏放一个它自己的图标，不想要随时拿掉。'
+  en: 'Can have its own icon in the menu bar, which you can remove at any time.'
+store.place.widget:
+  zh: '首页卡片'
+  en: 'Card on Home'
+store.placeNote.widget:
+  zh: '能在 Atlas 首页直接看到、点到。'
+  en: 'See it and use it right from Atlas Home.'
+store.place.results:
+  zh: '选中文字的结果'
+  en: 'Results for selected text'
+store.placeNote.results:
+  zh: '在别的应用里选中文字，它能直接给出结果。'
+  en: 'Select text in any app and it can show a result.'
+store.place.sync:
+  zh: '同步'
+  en: 'Sync'
+store.placeNote.sync:
+  zh: '用你自己的同步文件夹，在几台电脑之间保持一样。'
+  en: 'Keeps your computers in step through a sync folder of your own.'
+store.does:
+  zh: '能做什么'
+  en: 'What it does'
+store.fewer:
+  zh: '收起'
+  en: 'Show less'
+store.looks:
+  zh: '自带的样子'
+  en: 'Looks it comes with'
+store.looksNote:
+  zh: '装好以后在它自己的窗口里换'
+  en: 'Switch in its own window after installing'
+store.changes:
+  zh: '这一版改了什么'
+  en: 'What’s new'
+store.past:
+  zh: '以前的版本'
+  en: 'Earlier versions'
+store.noNotes:
+  zh: '作者没有写。'
+  en: 'The author didn’t say.'
+store.picture:
+  zh: '%{name}的截图 %{count}'
+  en: 'Picture %{count} of %{name}'
+store.fact.added:
+  zh: '上架时间'
+  en: 'Added'
+store.fact.systems:
+  zh: '系统'
+  en: 'Systems'
+store.fact.data:
+  zh: '存了多少数据'
+  en: 'Stored data'
+store.fact.memory:
+  zh: '现在占的内存'
+  en: 'Memory in use'
+store.report:
+  zh: '报告问题'
+  en: 'Report a problem'
+picks.everyday:
+  zh: '常用工具'
+  en: 'Everyday tools'
+picks.everydayNote:
+  zh: '多数人每天都用得上，每个都能顶一个独立应用'
+  en: 'Useful almost every day, each as complete as an app of its own'
+picks.smooth:
+  zh: '让 Mac 更顺手'
+  en: 'Make the Mac smoother'
+picks.smoothNote:
+  zh: '滚动、切换窗口、输入法，装上就忘了它们'
+  en: 'Scrolling, window switching and input, then forget about them'
+picks.images:
+  zh: '做图、做文档'
+  en: 'Images and documents'
+picks.imagesNote:
+  zh: '取色、压缩、认字、转格式'
+  en: 'Pick colors, shrink, read text, convert'
+picks.meeting:
+  zh: '开会、录课'
+  en: 'Meetings and lessons'
+picks.meetingNote:
+  zh: '录屏、字幕、提词、会后整理'
+  en: 'Record, caption, prompt and tidy up afterwards'
+picks.code:
+  zh: '写代码'
+  en: 'Writing code'
+picks.codeNote:
+  zh: '看接口、查端口、改 Hosts、盯着 AI 干活'
+  en: 'Read APIs, check ports, edit hosts, watch your agents'

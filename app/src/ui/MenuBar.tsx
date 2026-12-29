@@ -84,7 +84,7 @@ export function Busy(props: { one: Activity & { tool: string; name: string }; pr
       style={{ padding: 10, gap: 8, borderRadius: 12, backgroundColor: cardColors().water }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Badge size={26} color={tool() ?? "gray"} icon={tool()?.commands[0]?.icon} />
+        <Badge size={26} color={tool() ?? "gray"} />
         <Text style={{ flex: 1, numberOfLines: 1, fontSize: 13, fontWeight: 500, color: cardColors().text }}>{props.one.title}</Text>
         <Text style={{ fontSize: 13, fontWeight: 500, fontVariant: ["tabular-nums"], color: props.one.waiting ? accent() : cardColors().sub }}>
           {props.one.waiting ? t("menubar.waiting") : timeOf(props.one, now())}

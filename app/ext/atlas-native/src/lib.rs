@@ -3,6 +3,9 @@
 
 #[cfg_attr(windows, path = "win/apps.rs")]
 mod apps;
+#[cfg(target_os = "macos")]
+#[path = "bar_mac.rs"]
+mod bar;
 mod calc;
 #[cfg(target_os = "macos")]
 #[path = "carry_mac.rs"]
@@ -949,6 +952,16 @@ impl Tools {
         std::thread::spawn(queue::stop);
         Ok(())
     }
+    /// 粘贴队列里接下来的，每条写开头几个字。
+    pub async fn queue_list(sys: System) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(queue::list).await)
+    }
+    /// 改粘贴队列，见 `queue::edit`。
+    pub async fn edit_queue(sys: System, what: String, at: u32) -> Result<(), String> {
+        atlas_only(&sys)?;
+        off_thread(move || Some(queue::edit(&what, at as usize))).await.unwrap_or(Ok(()))
+    }
 
     /// Atlas 退出前要收拾的。
     pub async fn leave(sys: System) -> Result<(), String> {
@@ -1015,6 +1028,19 @@ impl Tools {
     pub fn set_look(sys: System, look: HashMap<String, JsonValue>, styles: HashMap<String, JsonValue>) -> Result<(), String> {
         atlas_only(&sys)?;
         tools::runner::set_look(look.into_iter().collect(), styles.into_iter().collect());
+        Ok(())
+    }
+
+    /// 菜单栏里放哪些工具的图标，和右键菜单里的几项。只有 Mac 上有。
+    pub fn bars(sys: System, wanted: JsonValue) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        {
+            let wanted = serde_json::from_value(wanted).map_err(|e| e.to_string())?;
+            tools::runner::on_main(move |mtm| bar::set_all(mtm, wanted));
+        }
+        #[cfg(windows)]
+        drop(wanted);
         Ok(())
     }
 

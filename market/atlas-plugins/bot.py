@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -32,7 +33,7 @@ CATEGORIES = set(
     "launcher capture recording clipboard-text monitor desktop input files system audio speech ai productivity color developer automation".split()
 )
 SENSITIVE = {"clipboard.read", "text.insert", "text.triggers", "windows.control", "selection.read", "screen.capture", "program"}
-NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open"}
+NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open", "links.open"}
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
@@ -82,15 +83,34 @@ def texts(text):
 
 
 def listing(manifest, package):
-    """应用市场里先给人看的：有哪些命令，第一条的图标。"""
+    """应用市场里先给人看的：有哪些命令，图标，几套样子，能用在哪。"""
     commands = [c for c in manifest.get("commands", []) if not c.get("hidden")]
     icon = commands[0].get("icon") if commands else None
     drawing = package.read(icon) if icon and icon.endswith(".svg") and icon in package.namelist() else b""
+    logo = manifest.get("logo") or ""
+    kind = {".svg": "svg+xml", ".png": "png"}.get(pathlib.PurePosixPath(logo).suffix)
+    art = package.read(logo) if kind and logo in package.namelist() else b""
+    need(not logo or 0 < len(art) < 64_000, "logo 要是包里的 SVG 或 PNG，小于 64 KB")
+    has = {
+        "window": any(c.get("mode") == "window" for c in manifest.get("commands", [])), "menuBar": "menuBar" in manifest, "widget": "widget" in manifest,
+        "results": "results" in manifest, "sync": "sync" in manifest,
+    }
     return {
+        "logo": f"data:image/{kind};base64,{base64.b64encode(art).decode()}" if art else None,
+        "looks": manifest.get("looks", []),
+        "has": [name for name, on in has.items() if on],
         "about": manifest.get("about", ""),
         "commands": [{"title": c["title"], "hotkey": c.get("hotkey")} for c in commands[:60]],
         "icon": f"data:image/svg+xml;base64,{base64.b64encode(drawing).decode()}" if 0 < len(drawing) < 28_000 else None,
     }
+
+
+def pictures(manifest, package, base):
+    """截图不放进总表，写它在作者仓库里的地址。"""
+    paths = manifest.get("pictures", [])
+    need(len(paths) <= 6 and all(re.search(r"\.(png|jpe?g)$", path) and path in package.namelist() for path in paths), "pictures 最多 6 张，要是包里的 PNG 或 JPEG")
+    need(all(package.getinfo(path).file_size < 2 << 20 for path in paths), "截图每张要小于 2 MB")
+    return [base + urllib.parse.quote(path) for path in paths]
 
 
 def check_manifest(manifest, tool_id):
@@ -210,7 +230,8 @@ def inspect(tool_id, author=None):
     # 一个仓库放几个工具时，只看名字对得上的包
     assets = [a for a in release["assets"] if a["name"].startswith(f"{tool_id}-") and a["name"].endswith(".atlasplugin")]
     need(assets, f"Release {tag} 里没有 {tool_id}-<版本>.atlasplugin")
-    source = json.loads(request(f"https://raw.githubusercontent.com/{repo}/{tag}/{path + '/' if path else ''}atlas.json"))
+    base = f"https://raw.githubusercontent.com/{about['full_name']}/{tag}/{path + '/' if path else ''}"
+    source = json.loads(request(base + "atlas.json"))
     if old and old["versions"] and order(str(source.get("version"))) <= order(old["versions"][0]["version"]):
         return None
     if not old and author:
@@ -223,7 +244,8 @@ def inspect(tool_id, author=None):
         manifest, programs = open_package(data, tool_id)
         need(manifest == source, f"包里的 atlas.json 和标签 {tag} 的源码不一样")
         need(asset["name"].startswith(f"{tool_id}-{manifest['version']}"), f"文件名里的版本不对：{asset['name']}")
-        shown = listing(manifest, zipfile.ZipFile(io.BytesIO(data)))
+        package = zipfile.ZipFile(io.BytesIO(data))
+        shown = {**listing(manifest, package), "pictures": pictures(manifest, package, base)}
         signed(data, programs)
         starts(data)
         match = FILE.search(asset["name"])
@@ -232,7 +254,7 @@ def inspect(tool_id, author=None):
     version = {
         "version": manifest["version"], "atlasApi": manifest["atlasApi"], "background": bool(manifest.get("background")),
         "permissions": manifest.get("permissions", {}), "program": "program" in manifest.get("permissions", {}),
-        "files": files, "published": int(time.time() * 1000),
+        "files": files, "published": int(time.time() * 1000), "notes": (release.get("body") or "").strip()[:2000],
     }
     return {
         "id": tool_id, "repo": about["full_name"], "repoId": about["id"], "ownerId": about["owner"]["id"], "official": official,
@@ -292,7 +314,7 @@ def index():
         kept = state(file.stem)
         if kept:
             tools.append({k: v for k, v in kept.items() if k not in ("repoId", "ownerId")})
-    return {"time": int(time.time() * 1000), "tools": tools, "blocked": json.loads((ROOT / "blocked.json").read_text())}
+    return {"time": int(time.time() * 1000), "tools": tools, "blocked": json.loads((ROOT / "blocked.json").read_text()), "picks": json.loads((ROOT / "picks.json").read_text())}
 
 
 def main(args):

@@ -207,6 +207,11 @@ pub fn control(path: &Path, what: &str) -> bool {
 }
 
 /// 在访达中选中它。
+/// 用默认的浏览器或邮件打开。
+pub fn open_link(link: &str) -> bool {
+    NSURL::URLWithString(&NSString::from_str(link)).is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url))
+}
+
 pub fn reveal(path: &Path) -> bool {
     let Some(url) = file_url(path).filter(|_| path.exists()) else { return false };
     NSWorkspace::sharedWorkspace().activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[url]));

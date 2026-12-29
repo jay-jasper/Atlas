@@ -1,6 +1,7 @@
 // Atlas 替每个工具管的：开关、快捷键一览、权限、更新、卸载。样子和设置在工具自己的窗口里。
 import { Tools } from "atlas-native";
-import { Scroll, signal, Text, View } from "nsh";
+import { platform, Scroll, signal, Text, View } from "nsh";
+import { canBar, inBar, showInBar } from "../bar";
 import { t } from "../text";
 import { brokenReason, configure, farewell, restart, start, stopTool, troubleOf } from "../runner";
 import { type Offer, fetchOffer, isBusy, during, reasonOf, refreshMarket, update, updates } from "../market";
@@ -105,6 +106,11 @@ export function Card(props: { tool: Tool; gone: () => void; bare?: boolean }) {
               </Each>
             </View>
           </If>
+        </If>
+        <If when={canBar(props.tool) && props.tool.enabled && platform.os === "macos"}>
+          <Line colors={colors()} title={t("bar.title")} note={props.tool.menuBar?.note || t("bar.note")}>
+            <Toggle label={t("bar.title")} on={inBar(id())} onChange={(on) => showInBar(id(), on)} />
+          </Line>
         </If>
         <If when={props.tool.widget && props.tool.enabled}>
           <Line colors={colors()} title={t("home.widget")} note={t("home.widgetNote")}>

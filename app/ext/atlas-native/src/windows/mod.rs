@@ -120,6 +120,7 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         #[cfg(windows)]
         "windows.onTop" => ax::on_top(id, data["on"].as_bool()).map(|on| json!({ "on": on })),
         "windows.minimize" => ax::handle(id).map(|w| w.minimize()).map(Value::from),
+        "windows.raise" => ax::handle(id).map(|w| w.raise()).map(Value::from),
         "windows.stash" => {
             stash::recover(folder);
             // 再按一次就放回来

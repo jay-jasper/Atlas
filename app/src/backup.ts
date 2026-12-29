@@ -5,7 +5,7 @@ import { Application } from "nsh/desktop";
 import { commands, tools } from "./tools";
 
 /** 有哪些设置。汇率、市场缓存、搜过什么这些不算。 */
-const KEYS = ["language", "shortcut", "menuBar", "glow", "prefs", "launcher", "folders", "theme", "looks", "home", "aliases", "picks", "desktop", "autoUpdate"];
+const KEYS = ["language", "shortcut", "menuBar", "bars", "glow", "prefs", "launcher", "folders", "theme", "looks", "home", "aliases", "picks", "desktop", "autoUpdate"];
 const KEPT_KEY = "backups";
 const MOST = 7;
 const DAY_MS = 86_400_000;

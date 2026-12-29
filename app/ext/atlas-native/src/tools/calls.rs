@@ -142,6 +142,17 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
     if let Some((_, event)) = ON_SCREEN.iter().find(|(name, _)| *name == call) {
         return on_screen(tool, event, data, reply);
     }
+    if call == "files.reveal" || call == "links.open" {
+        let (call, data) = (call.to_owned(), data);
+        return if_welcome(tool, reply, move |reply| {
+            let done = match (call.as_str(), data["path"].as_str(), data["url"].as_str()) {
+                ("files.reveal", Some(path), _) => crate::apps::reveal(std::path::Path::new(path)),
+                ("links.open", _, Some(url)) => super::permissions::is_link(url) && crate::apps::open_link(url),
+                _ => false,
+            };
+            reply(Ok(json!(done)));
+        });
+    }
     if call.starts_with("files.") {
         let (tool, call) = (tool.to_owned(), call.to_owned());
         return if_welcome(&tool, reply, move |reply| crate::dialogs::call(&call, data, reply));
@@ -261,6 +272,14 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "widget.set" => {
             let content = with_store(|store| store.get(tool).map(|t| super::widget(t, &data)))?.ok_or("off")??;
             Ok(emit(tool, "widget", content).into())
+        }
+        "menuBar.set" => {
+            #[cfg(target_os = "macos")]
+            {
+                let (tool, shown) = (tool.to_owned(), crate::bar::tidy(serde_json::from_value(data).map_err(|e| e.to_string())?));
+                super::runner::on_main(move |mtm| crate::bar::set(mtm, &tool, Some(shown)));
+            }
+            Ok(Value::Null)
         }
         "results.set" => Ok(emit(tool, "results", super::results(&data)?).into()),
         "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),

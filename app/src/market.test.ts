@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
 import { featured, type Offer, pickAsset, repoOf, sortOffers } from "./market";
+import { shelves } from "./picks";
 
 test("市场按官方、新上架、最近更新、大小排", () => {
   const offer = (name: string, official: boolean, added: number, published: number, size: number) => ({ name, official, added, published, size }) as Offer;
@@ -27,4 +28,12 @@ test("今天推荐：只推写了介绍、没装的官方工具，每天换一�
   const list = [one("b"), one("a"), one("c", { installed: true }), one("d", { official: false }), one("e", { about: "" })];
   expect([0, 1, 2].map((day) => featured(list, day * 86_400_000)?.id)).toEqual(["a", "b", "a"]);
   expect(featured([], 5)).toBe(undefined);
+});
+
+test("常用工具：总表里有就用官方新挑的，市场上没有的不摆，剩一个的整组不摆", () => {
+  const all = ["atlas.clipboard", "atlas.windows", "atlas.json"].map((id) => ({ id }) as Offer);
+  const own = shelves(undefined, all);
+  expect(own.map((one) => one.offers.map((offer) => offer.id))).toEqual([["atlas.clipboard", "atlas.windows"]]);
+  const given = [{ title: "新的", note: "", symbol: "", tools: ["atlas.json", "gone.tool", "atlas.windows"] }];
+  expect(shelves(given, all)[0]!.offers.map((offer) => offer.id)).toEqual(["atlas.json", "atlas.windows"]);
 });

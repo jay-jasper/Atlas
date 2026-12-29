@@ -1,8 +1,10 @@
 // 应用市场：左边挑类别，右边看工具；点开一个是它自己的一页。安装前都要经过安装页。
-import { computed, type JSX, openUrl, Scroll, signal, Text, View } from "nsh";
+import { Tools } from "atlas-native";
+import { computed, Image, type JSX, openUrl, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { CATEGORIES, type CategoryId, shadesOf } from "../categories";
-import { checkMarket, during, featured, fetchOffer, findOffers, isBusy, marketTime, type Offer, offerIcon, offers, offline, type Order, reasonOf, sortOffers, updateAll, updates } from "../market";
+import { checkMarket, during, featured, fetchOffer, findOffers, isBusy, listedPicks, marketTime, type Offer, offerIcon, offers, offline, type Order, type Place, reasonOf, sortOffers, updateAll, updates } from "../market";
+import { shelves } from "../picks";
 import { colors, pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
@@ -177,16 +179,35 @@ const Rows = (props: Goes & { list: Offer[] }) => (
   </View>
 );
 
-/** 发现：今天推荐一个，新上架的，再按类别每类几个。 */
+/** 发现：今天推荐一个，常用的，搭好的几组，新上架的，再按类别每类几个。 */
 function Discover(props: Goes & { kinds: CategoryId[]; choose: (id: Shelf) => void }) {
   const today = Date.now();
   const pick = () => featured(offers(), today);
+  const sets = computed(() => shelves(listedPicks(), offers()));
   const fresh = () => sortOffers(offers().filter((offer) => offer.added > today - 30 * 86_400_000), "added").slice(0, FEW);
   /** 没装的在前面。 */
   const few = (id: CategoryId) => findOffers("", id, "official").sort((a, b) => Number(a.installed) - Number(b.installed)).slice(0, FEW);
   return (
     <>
       <If when={pick()}>{(offer) => <Pick offer={offer()} look={props.look} open={props.open} />}</If>
+      <If when={sets()[0]}>
+        {(set) => (
+          <View style={{ gap: 12 }}>
+            <Head title={set().title} note={set().note}><SetGet offers={set().offers} name={set().title} /></Head>
+            <View style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", columnGap: 12, rowGap: 12 }}>
+              <Each of={set().offers} key={(offer) => offer.id}>{(offer) => <Everyday offer={offer()} look={props.look} open={props.open} />}</Each>
+            </View>
+          </View>
+        )}
+      </If>
+      <If when={sets().length > 1}>
+        <View style={{ gap: 12 }}>
+          <Head title={t("store.sets")} />
+          <View style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", columnGap: 12, rowGap: 12 }}>
+            <Each of={sets().slice(1)} key={(set) => set.title}>{(set) => <Together set={set()} look={props.look} />}</Each>
+          </View>
+        </View>
+      </If>
       <If when={fresh().length}>
         <View style={{ gap: 8 }}><Head title={t("store.fresh")} /><Rows list={fresh()} look={props.look} open={props.open} /></View>
       </If>
@@ -208,6 +229,70 @@ function Discover(props: Goes & { kinds: CategoryId[]; choose: (id: Shelf) => vo
         }}
       </Each>
     </>
+  );
+}
+
+/** 一组里还没装的，一次全装。 */
+function SetGet(props: { offers: Offer[]; name: string }) {
+  const left = () => props.offers.filter((offer) => !offer.installed);
+  const size = () => sizeText(left().reduce((sum, offer) => sum + offer.size, 0));
+  return (
+    <If when={left().length} else={<Text style={{ fontSize: 12, color: pageColors().sub }}>{t("store.setDone")}</Text>}>
+      <Pill
+        colors={pageColors()}
+        disabled={left().some((offer) => isBusy(offer.id))}
+        title={t("store.setInstall", { count: left().length, size: size() })}
+        label={`${props.name}，${t("store.setInstall", { count: left().length, size: size() })}`}
+        onPress={() => void install(left())}
+      />
+    </If>
+  );
+}
+
+/** 常用的一个：图标大一点，一眼认出来。 */
+function Everyday(props: Goes & { offer: Offer }) {
+  const c = pageColors;
+  return (
+    <View role="group" accessibilityLabel={props.offer.name} style={{ height: 196, borderRadius: 16, backgroundColor: c().water, boxShadow: edge() }}>
+      <View role="button" accessibilityLabel={`${t("store.more")}，${props.offer.name}`} onPress={() => props.look(props.offer.id)} hoverStyle={{ opacity: 0.8 }} style={{ flex: 1, paddingHorizontal: 14, paddingTop: 16, gap: 10 }}>
+        <Badge size={52} color={props.offer} />
+        <View style={{ gap: 3 }}>
+          <Text style={{ fontSize: 14, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.offer.name}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 3, color: c().sub }}>{props.offer.summary}</Text>
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12, flexDirection: "row", alignItems: "center" }}>
+        <Text style={{ flex: 1, fontSize: 11, fontVariant: ["tabular-nums"], color: c().sub }}>{props.offer.size ? sizeText(props.offer.size) : ""}</Text>
+        <Get offer={props.offer} open={props.open} />
+      </View>
+    </View>
+  );
+}
+
+/** 为一件事搭好的一组。 */
+function Together(props: { set: ReturnType<typeof shelves>[number]; look: (offer: string) => void }) {
+  const c = pageColors;
+  return (
+    <View role="group" accessibilityLabel={props.set.title} style={{ padding: 16, gap: 14, borderRadius: 16, backgroundColor: c().water, boxShadow: edge() }}>
+      <View style={{ gap: 10, flexDirection: "row", alignItems: "flex-start" }}>
+        <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}><Symbol name={props.set.symbol || "square.stack"} size={15} color={accent()} /></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text role="header" style={{ fontSize: 14, fontWeight: 600, color: c().text }}>{props.set.title}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{props.set.note}</Text>
+        </View>
+      </View>
+      <View style={{ gap: 4, flexDirection: "row" }}>
+        <Each of={props.set.offers} key={(offer) => offer.id}>
+          {(offer) => (
+            <View role="button" accessibilityLabel={offer().installed ? `${offer().name}，${t("store.has")}` : offer().name} onPress={() => props.look(offer().id)} hoverStyle={{ backgroundColor: c().selected }} style={{ flex: 1, minWidth: 0, paddingVertical: 7, gap: 6, borderRadius: 10, alignItems: "center" }}>
+              <Badge size={36} color={offer()} />
+              <Text style={{ fontSize: 11, numberOfLines: 1, color: c().sub }}>{offer().name}</Text>
+            </View>
+          )}
+        </Each>
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}><SetGet offers={props.set.offers} name={props.set.title} /></View>
+    </View>
   );
 }
 
@@ -296,7 +381,7 @@ export function OfferRow(props: Goes & { offer: Offer }) {
   return (
     <View role="group" accessibilityLabel={props.offer.name} hoverStyle={{ backgroundColor: c().water }} style={{ minHeight: 72, paddingRight: 10, borderRadius: 14, flexDirection: "row", alignItems: "center" }}>
       <View role="button" accessibilityLabel={`${t("store.more")}，${props.offer.name}`} onPress={() => props.look(props.offer.id)} style={{ flex: 1, paddingLeft: 10, paddingVertical: 10, gap: 12, flexDirection: "row", alignItems: "center" }}>
-        <Badge size={44} color={props.offer} icon={offerIcon(props.offer)} />
+        <Badge size={44} color={props.offer} />
         <View style={{ flex: 1, paddingRight: 14, gap: 2 }}>
           <Text style={{ fontSize: 14, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.offer.name}</Text>
           <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 2, color: c().sub }}>{props.offer.summary}</Text>
@@ -321,30 +406,118 @@ export function OfferRow(props: Goes & { offer: Offer }) {
   );
 }
 
+const PLACES: Record<Place, string> = { window: "macwindow", menuBar: "menubar.rectangle", widget: "square.grid.2x2", results: "text.cursor", sync: "arrow.triangle.2.circlepath" };
+
+/** 命令先列几条，点了全列出来。 */
+const SOME = 8;
+function Commands(props: { offer: Offer }) {
+  const c = pageColors;
+  const all = () => props.offer.actions ?? [];
+  const open = signal(false);
+  return (
+    <View style={{ gap: 10 }}>
+      <Head title={t("store.does")} note={t("store.commands", { count: all().length })}>
+        <If when={all().length > SOME}><Pill colors={c()} title={open() ? t("store.fewer") : t("store.all", { count: all().length })} onPress={() => open.set(!open())} /></If>
+      </Head>
+      <View style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", columnGap: 16, rowGap: 2 }}>
+        <Each of={open() ? all() : all().slice(0, SOME)} key="index">
+          {(one) => (
+            <View style={{ minHeight: 34, gap: 10, flexDirection: "row", alignItems: "center" }}>
+              <Badge size={22} color={props.offer} icon={one().icon} />
+              <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: c().text }}>{one().title}</Text>
+              <If when={one().keys}>{(keys) => <Keys keys={keys()} colors={c()} />}</If>
+            </View>
+          )}
+        </Each>
+      </View>
+    </View>
+  );
+}
+
+/** 一套样子：拿它自己的颜色画一小块。 */
+function Swatch(props: { look: NonNullable<Offer["looks"]>[number] }) {
+  const paint = () => props.look.light ?? props.look.dark!;
+  return (
+    <View accessible accessibilityLabel={props.look.name} style={{ width: 108, gap: 6 }}>
+      <View style={{ height: 62, borderRadius: 11, padding: 10, gap: 6, backgroundColor: paint().panel, boxShadow: edge() }}>
+        <View style={{ width: 34, height: 6, borderRadius: 3, backgroundColor: paint().text }} />
+        <View style={{ height: 14, borderRadius: 5, backgroundColor: paint().selected, justifyContent: "center", paddingHorizontal: 5 }}><View style={{ width: 26, height: 4, borderRadius: 2, backgroundColor: paint().sub }} /></View>
+        <View style={{ width: 18, height: 6, borderRadius: 3, backgroundColor: paint().accent }} />
+      </View>
+      <Text style={{ fontSize: 12, textAlign: "center", numberOfLines: 1, color: pageColors().sub }}>{props.look.name}</Text>
+    </View>
+  );
+}
+
+const Link = (props: { title: string; to: string }) => (
+  <View role="link" accessibilityLabel={props.title} onPress={() => void openUrl(props.to)} hoverStyle={{ opacity: 0.7 }} style={{ height: 32, justifyContent: "center" }}>
+    <Text style={{ fontSize: 12, fontWeight: 500, color: accent() }}>{props.title}</Text>
+  </View>
+);
+const day = (at: number) => new Date(at).toLocaleDateString();
+/** 这一版改了什么，点开看以前的。 */
+function Changes(props: { offer: Offer }) {
+  const c = pageColors;
+  const past = () => (props.offer.history ?? []).filter((one) => one.version !== props.offer.version);
+  const open = signal(false);
+  return (
+    <View style={{ gap: 10 }}>
+      <Head title={t("store.changes")} note={`${props.offer.version}，${day(props.offer.published)}`}>
+        <If when={past().length}><Pill colors={c()} title={t(open() ? "store.fewer" : "store.past")} onPress={() => open.set(!open())} /></If>
+      </Head>
+      <Text style={{ maxWidth: 560, fontSize: 13, lineHeight: 20, color: props.offer.notes ? c().text : c().sub }}>{props.offer.notes || t("store.noNotes")}</Text>
+      <Each of={open() ? past() : []} key={(one) => one.version}>
+        {(one) => (
+          <View style={{ gap: 4 }}>
+            <Text style={{ fontSize: 12, fontWeight: 600, color: c().text }}>{`${one().version}，${day(one().published)}`}</Text>
+            <Text style={{ maxWidth: 560, fontSize: 12, lineHeight: 18, color: c().sub }}>{one().notes || t("store.noNotes")}</Text>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
 /** 一个工具自己的页。 */
 function Page(props: Goes & { offer: Offer }) {
   const c = pageColors;
   const shade = () => shadesOf(props.offer)[0];
   const similar = () => findOffers("", props.offer.category, "official").filter((offer) => offer.id !== props.offer.id).sort((a, b) => Number(a.installed) - Number(b.installed)).slice(0, FEW);
+  const system = (id: string) => ({ macos: "macOS", windows: "Windows", linux: "Linux" })[id] ?? id;
+  /** 装着的，现在占多少。 */
+  const used = resource(() => (props.offer.installed ? props.offer.id : ""), (id) => (id ? Tools.footprint().then((all) => (all as Record<string, { data: number; memory: number }>)[id]).catch(() => undefined) : undefined));
   const facts = () => [
     [t("store.fact.maker"), props.offer.official ? t("card.official") : props.offer.repo],
     [t("store.fact.category"), t(`category.${props.offer.category}`)],
     [t("store.fact.version"), props.offer.version],
     [t("store.fact.size"), props.offer.size ? sizeText(props.offer.size) : ""],
-    [t("store.fact.updated"), props.offer.published ? new Date(props.offer.published).toLocaleDateString() : ""],
+    [t("store.fact.updated"), props.offer.published ? day(props.offer.published) : ""],
+    [t("store.fact.added"), props.offer.added ? day(props.offer.added) : ""],
+    [t("store.fact.systems"), (props.offer.platforms ?? []).map(system).join(t("install.and"))],
     [t("store.fact.languages"), (props.offer.languages ?? []).map(languageName).join(t("install.and"))],
     [t("store.fact.running"), t(props.offer.background ? "store.always" : "store.never")],
+    [t("store.fact.data"), used() ? sizeText(used()!.data) : ""],
+    [t("store.fact.memory"), used()?.memory ? sizeText(used()!.memory) : ""],
   ].filter(([, value]) => value) as [string, string][];
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 28, paddingTop: 12, paddingBottom: 24, gap: 20, flexDirection: "row", alignItems: "center", backgroundImage: `linear-gradient(${alpha(shade(), 0)}, ${alpha(shade(), 0.18)} 50%, ${alpha(shade(), 0)})` }}>
-        <Badge size={88} color={props.offer} icon={offerIcon(props.offer)} />
+        <Badge size={88} color={props.offer} />
         <View style={{ flex: 1, gap: 5 }}>
           <Text role="header" style={{ fontSize: 26, fontWeight: 700, color: c().text }}>{props.offer.name}</Text>
           <Text style={{ fontSize: 14, lineHeight: 20, color: c().text }}>{props.offer.summary}</Text>
         </View>
         <Get offer={props.offer} open={props.open} strong />
       </View>
+      <If when={props.offer.pictures?.length}>
+        <Scroll horizontal style={{ marginTop: 12 }}>
+          <View style={{ paddingHorizontal: 28, gap: 14, flexDirection: "row" }}>
+            <Each of={props.offer.pictures!} key={(src) => src}>
+              {(src, i) => <Image src={src()} accessibilityLabel={t("store.picture", { name: props.offer.name, count: i() + 1 })} style={{ width: 440, height: 286, borderRadius: 14, objectFit: "cover", backgroundColor: c().water, boxShadow: edge() }} />}
+            </Each>
+          </View>
+        </Scroll>
+      </If>
       <View style={{ paddingHorizontal: 28, paddingTop: 24, paddingBottom: 36, gap: 28 }}>
         <View style={{ gap: 32, flexDirection: "row", alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 28 }}>
@@ -355,6 +528,32 @@ function Page(props: Goes & { offer: Offer }) {
                 <Each of={(props.offer.about ?? "").split(/\n\s*\n/).filter(Boolean)} key="index">{(part) => <Text style={{ maxWidth: 560, fontSize: 14, lineHeight: 22, color: c().text }}>{part()}</Text>}</Each>
               </View>
             </If>
+            <If when={props.offer.has?.length}>
+              <View style={{ gap: 10 }}>
+                <Head title={t("store.where")} />
+                <View style={{ gap: 12 }}>
+                  <Each of={props.offer.has!} key={(one) => one}>
+                    {(one) => (
+                      <View style={{ gap: 12, flexDirection: "row", alignItems: "flex-start" }}>
+                        <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: c().selected }}><Symbol name={PLACES[one()]} size={13} color={accent()} /></View>
+                        <View style={{ flex: 1, gap: 1 }}>
+                          <Text style={{ fontSize: 13, fontWeight: 500, color: c().text }}>{t(`store.place.${one()}`)}</Text>
+                          <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{t(`store.placeNote.${one()}`)}</Text>
+                        </View>
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              </View>
+            </If>
+            <If when={props.offer.actions?.length}><Commands offer={props.offer} /></If>
+            <If when={props.offer.looks?.length}>
+              <View style={{ gap: 10 }}>
+                <Head title={t("store.looks")} note={t("store.looksNote")} />
+                <View style={{ gap: 14, flexDirection: "row", flexWrap: "wrap" }}><Each of={props.offer.looks!} key={(one) => one.id}>{(one) => <Swatch look={one()} />}</Each></View>
+              </View>
+            </If>
+            <If when={props.offer.published}><Changes offer={props.offer} /></If>
             <If when={props.offer.permissions}>
               {(permissions) => (
                 <View style={{ gap: 10 }}>
@@ -392,8 +591,9 @@ function Page(props: Goes & { offer: Offer }) {
               </Each>
               <If when={props.offer.repo}>
                 {(repo) => (
-                  <View role="link" accessibilityLabel={t("store.source")} onPress={() => void openUrl(`https://github.com/${repo()}`)} hoverStyle={{ opacity: 0.7 }} style={{ height: 32, justifyContent: "center" }}>
-                    <Text style={{ fontSize: 12, fontWeight: 500, color: accent() }}>{t("store.source")}</Text>
+                  <View style={{ gap: 18, flexDirection: "row" }}>
+                    <Link title={t("store.source")} to={`https://github.com/${repo()}`} />
+                    <Link title={t("store.report")} to={`https://github.com/${repo()}/issues`} />
                   </View>
                 )}
               </If>

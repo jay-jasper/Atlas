@@ -70,7 +70,7 @@ export function Shortcuts() {
               {(group) => (
                 <Group colors={pageColors()}>
                   <If when={!alone(group().tool)} else={
-                    <HotkeyLine command={group().lines[0]!} title={group().tool.name} icon={<Badge size={24} color={group().tool} icon={group().tool.commands[0]?.icon} />} colors={pageColors()} />
+                    <HotkeyLine command={group().lines[0]!} title={group().tool.name} icon={<Badge size={24} color={group().tool} />} colors={pageColors()} />
                   }>
                   <ToolRow tool={group().tool} lines={group().lines} open={shown(group().tool.id)} press={() => toggle(group().tool.id)} />
                   <If when={shown(group().tool.id)}>
@@ -117,7 +117,7 @@ function ToolRow(props: { tool: Tool; lines: Command[]; open: boolean; press: ()
       style={{ height: 46, paddingHorizontal: 14, gap: 10, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: alpha(c().text, 0.1) }}
     >
       <View style={{ width: 10, alignItems: "center" }}><Symbol name={props.open ? "chevron.down" : "chevron.right"} size={9} color={c().sub} or={props.open ? "⌄" : "›"} /></View>
-      <Badge size={24} color={props.tool} icon={props.tool.commands[0]?.icon} />
+      <Badge size={24} color={props.tool} />
       <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.tool.name}</Text>
       <If when={wrong()}><Text style={{ fontSize: 12, fontWeight: 600, color: c().text }}>{t("tools.wrong")}</Text></If>
       <Each of={keys()} key="index">{(one) => <Keys colors={c()} keys={one()} />}</Each>

@@ -142,9 +142,16 @@ impl Snapshot {
         Snapshot::text(&all.iter().filter_map(Snapshot::plain).collect::<Vec<_>>().join("\n"))
     }
 
+    /// 截图工具给的：一件东西，又是图又是那张图的文件。访达复制文件时也带图标，不过是 TIFF，不是 PNG。
+    fn is_shot(&self) -> bool {
+        self.0.len() == 1 && self.all("public.png").next().is_some() && self.files().first().is_some_and(|path| path.to_lowercase().ends_with(".png"))
+    }
+
     /// 是哪一类。复制表格时也会带一张图，所以有文字就算文字。
     pub fn kind(&self) -> Option<&'static str> {
-        if self.all(FILE).next().is_some() {
+        if self.is_shot() {
+            Some("image")
+        } else if self.all(FILE).next().is_some() {
             Some("file")
         } else if self.plain().is_some_and(|t| !t.trim().is_empty()) {
             Some("text")
@@ -287,6 +294,8 @@ pub mod tests {
         assert_eq!(kind(&[(TEXT, "甲"), ("public.tiff", "x")]), Some("text"));
         assert_eq!(kind(&[("public.html", "<img>"), ("public.tiff", "x")]), Some("image"));
         assert_eq!(kind(&[(FILE, "file:///tmp/%E7%94%B2.txt"), (TEXT, "甲.txt")]), Some("file"));
+        assert_eq!(kind(&[(FILE, "file:///tmp/a.png"), ("public.png", "x")]), Some("image"));
+        assert_eq!(kind(&[(FILE, "file:///tmp/a.png"), ("public.tiff", "x")]), Some("file"));
         assert_eq!(kind(&[(TEXT, "  \n")]), None);
         assert_eq!(Snapshot(vec![]).kind(), None);
         let files = Snapshot(vec![item(&[(FILE, "file:///tmp/%E7%94%B2.txt")]), item(&[(FILE, "file:///tmp/b")])]);

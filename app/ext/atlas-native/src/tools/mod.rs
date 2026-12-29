@@ -108,7 +108,8 @@ pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
     });
     let rest = json!({
         "language": language, "languages": m.languages(), "name": m.name.pick(mine), "summary": m.summary.pick(mine), "about": m.about.pick(mine), "foreign": introduction(&m.summary, &m.about).foreign(wanted), "version": m.version, "category": m.category,
-        "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
+        "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "logo": m.logo.as_deref().map(file), "pictures": m.pictures.iter().map(|path| file(path)).collect::<Vec<_>>(), "has": m.has(),
+        "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested })), "commands": commands.collect::<Vec<_>>(),
         "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
     });
@@ -188,7 +189,10 @@ pub fn market(wanted: &[String]) -> Result<Value, String> {
             Some(json!({
                 "id": tool.id, "name": tool.name.pick(wanted), "summary": tool.summary.pick(wanted), "about": tool.about.pick(wanted), "foreign": introduction(&tool.summary, &tool.about).foreign(wanted),
                 "names": tool.name.known(wanted).into_iter().chain(tool.commands.iter().flat_map(|c| c.title.known(wanted))).collect::<Vec<_>>(),
-                "icon": tool.icon, "languages": tool.name.tags(), "background": best.background,
+                "icon": tool.icon, "logo": tool.logo, "pictures": tool.pictures, "has": tool.has, "platforms": best.platforms(),
+                "looks": tool.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(wanted), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
+                "notes": best.notes, "history": tool.versions.iter().map(|v| json!({ "version": v.version, "published": v.published, "notes": v.notes })).collect::<Vec<_>>(),
+                "languages": tool.name.tags(), "background": best.background,
                 "actions": tool.commands.iter().map(|c| json!({ "title": c.title.pick(wanted), "keys": c.hotkey })).collect::<Vec<_>>(),
                 "permissions": best.permissions.iter().map(|(name, why)| json!({ "name": name, "why": why.pick(wanted), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive) })).collect::<Vec<_>>(),
                 "category": tool.category, "color": tool.color, "repo": tool.repo, "official": tool.official,
@@ -197,7 +201,8 @@ pub fn market(wanted: &[String]) -> Result<Value, String> {
                 "extra": mine.zip(next).map(|(m, n)| market::extra(m, n)).unwrap_or_default(),
             }))
         });
-        json!({ "time": index.time, "tools": tools.collect::<Vec<_>>() })
+        let picks = index.picks.iter().map(|p| json!({ "title": p.title.pick(wanted), "note": p.note.pick(wanted), "symbol": p.symbol, "tools": p.tools }));
+        json!({ "time": index.time, "tools": tools.collect::<Vec<_>>(), "picks": picks.collect::<Vec<_>>() })
     })
 }
 

@@ -188,7 +188,7 @@ export function Main(props: MainProps) {
                       style={{ height: 34, paddingHorizontal: 8, gap: 9, borderRadius: 9, flexDirection: "row", alignItems: "center" }}
                     >
                       <If when={one().tool} else={<PageIcon name={SYMBOLS[one().page]} />}>
-                        {(tool) => <Badge size={22} color={tool()} icon={tool().commands[0]?.icon} off={!tool().enabled} />}
+                        {(tool) => <Badge size={22} color={tool()} off={!tool().enabled} />}
                       </If>
                       <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: pageColors().text }}>{one().title}</Text>
                     </View>

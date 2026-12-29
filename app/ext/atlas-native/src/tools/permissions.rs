@@ -29,7 +29,7 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" => Some(Level::Normal),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" => Some(Level::Normal),
         "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" => Some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
     }
@@ -53,6 +53,12 @@ fn is_host(host: &str) -> bool {
     host.contains('.') && host.split('.').all(label)
 }
 
+/// 能交给浏览器和邮件的网址。别的开头会打开任意应用，不收。
+pub fn is_link(link: &str) -> bool {
+    let rest = ["https://", "http://", "mailto:"].iter().find_map(|start| link.strip_prefix(start));
+    rest.is_some_and(|rest| !rest.is_empty() && link.len() <= 8000 && !link.contains(|c: char| c.is_whitespace() || c.is_control()))
+}
+
 /// 工具能找 Atlas 做的事，和要什么权限。空的是不用权限。
 pub const CALLS: &[(&str, &str)] = &[
     ("tool.ready", ""),
@@ -72,12 +78,16 @@ pub const CALLS: &[(&str, &str)] = &[
     ("ui.look", ""),
     ("ui.card", ""),
     ("widget.set", ""),
+    ("menuBar.set", ""),
     ("ui.ask", ""),
     ("ui.progress", ""),
     ("db.run", ""),
     ("files.open", ""),
     ("files.pick", ""),
     ("files.save", ""),
+    ("files.reveal", ""),
+    // 网址里能夹带数据，所以要写进清单
+    ("links.open", "links.open"),
     ("ui.open", ""),
     ("selection.current", "selection.read"),
     ("results.set", "selection.read"),
@@ -126,6 +136,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("windows.onTop", "windows.control"),
     ("windows.move", "windows.control"),
     ("windows.openTiling", "windows.control"),
+    ("windows.raise", "windows.control"),
     ("windows.snap", "windows.control"),
     ("windows.stash", "windows.control"),
     ("windows.status", "windows.control"),
@@ -242,6 +253,16 @@ mod tests {
         assert_eq!(some["network"]["hosts"], json!(["api.example.com"]));
         for never in ["clipboard", "process", "application", "homeDir", "webview", "fs", "openUrl", "picker"] {
             assert!(some.get(never).is_none(), "{never}");
+        }
+    }
+
+    #[test]
+    fn only_web_links_open() {
+        for good in ["https://example.com/a?b=1", "http://localhost:3000", "mailto:a@example.com"] {
+            assert!(is_link(good), "{good}");
+        }
+        for bad in ["file:///etc/passwd", "javascript:alert(1)", "x-apple.systempreferences:", "https://", "example.com", "https://a b"] {
+            assert!(!is_link(bad), "{bad}");
         }
     }
 

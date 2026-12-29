@@ -1,6 +1,7 @@
 // 运行工具：发消息给它，收它发来的事，没回应就重启，闲久了就停。
 import { Shell, Tools } from "atlas-native";
 import { computed, signal } from "nsh";
+import { showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
 import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
@@ -63,6 +64,8 @@ export interface QueueState {
   next: string;
   /** 有应用收走了按键，`⌘V` 粘不了下一条。 */
   secure: boolean;
+  /** 有粘过的，可以退回来再粘。 */
+  back: boolean;
 }
 
 /** 面板、提示条这些由界面提供。 */
@@ -494,6 +497,27 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       Tools.choose(tool, request, yes);
       if (yes) run(command, { text: input?.text, files: input?.files });
       return;
+    }
+    case "bar": {
+      const command = toolOf(tool)?.menuBar?.command;
+      if (command) return run(`${tool}/${command}`);
+      invite(tool, 1);
+      lastUsed.set(tool, Date.now());
+      return send(tool, "bar", data as never);
+    }
+    case "barDrag": {
+      invite(tool, 1);
+      lastUsed.set(tool, Date.now());
+      return send(tool, "barDrag", data as never);
+    }
+    case "barItem": {
+      const { id } = data as { id: string };
+      if (id === "settings") return configure(tool);
+      if (id === "atlas") return screen.openCard(tool);
+      if (id === "hide") return showInBar(tool, false);
+      if (id.startsWith("run:")) return run(id.slice(4));
+      invite(tool, 1);
+      return send(tool, "barItem", { id: id.slice(4) });
     }
     case "commandList": {
       // 要打开界面的不算：自动运行时没有人在看

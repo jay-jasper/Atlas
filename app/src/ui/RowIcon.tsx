@@ -6,24 +6,30 @@ import { type PaletteColor, shadesOf } from "../categories";
 import files from "../../assets/files.svg";
 import command from "../../assets/command.svg";
 import { settingAt } from "../find";
-import { offerIcon, offers } from "../market";
+import { offers } from "../market";
 import { goOf } from "../elsewhere";
 import { answers } from "../runner";
 import type { Row } from "../search";
 import { colors } from "../state";
 import { alpha } from "../theme";
-import { commands, type Tool, toolOf } from "../tools";
+import { commands, iconOf, type Tool, toolOf } from "../tools";
 import { SYMBOLS } from "./pages";
 import { Symbol } from "./parts";
 
 /** 取过的图标留着，再搜到时马上显示。 */
 const loaded = new Map<string, string>();
 
-/** 工具的图标：白色线条，底色从浅到深，像系统的应用图标。 */
-export function Badge(props: { size: number; color: Pick<Tool, "color" | "category"> | PaletteColor; icon?: string; off?: boolean; all?: boolean }) {
+/** 一个工具，或者市场里还没装的那个。 */
+type Whole = Pick<Tool, "color" | "category" | "logo"> & { icon?: string | null; commands?: { icon?: string }[] };
+/** 工具的图标：白色线条，底色从浅到深，像系统的应用图标。`color` 给了整个工具、又没写 `icon` 的，有自己的彩色图标就用那张。 */
+export function Badge(props: { size: number; color: Whole | PaletteColor; icon?: string; off?: boolean; all?: boolean }) {
   const shades = () => shadesOf(props.color);
+  const whole = () => (typeof props.color === "object" ? props.color : undefined);
+  const logo = () => (props.icon === undefined ? whole()?.logo : undefined);
+  const glyph = () => props.icon ?? whole()?.icon ?? whole()?.commands?.[0]?.icon ?? (whole() ? command.url : answer);
   const inner = () => Math.round(props.size * 0.6);
   return (
+    <If when={logo()} else={
     <View
       style={{
         width: props.size, height: props.size, borderRadius: props.size * 0.26, alignItems: "center", justifyContent: "center",
@@ -31,8 +37,11 @@ export function Badge(props: { size: number; color: Pick<Tool, "color" | "catego
         backgroundImage: props.off ? undefined : `linear-gradient(${shades()[0]}, ${shades()[1]})`,
       }}
     >
-      <Image src={props.all ? all : (props.icon ?? answer)} style={{ width: inner(), height: inner() }} />
+      <Image src={props.all ? all : glyph()} style={{ width: inner(), height: inner() }} />
     </View>
+    }>
+      {(src) => <Image src={src()} style={{ width: props.size, height: props.size, borderRadius: props.size * 0.225, opacity: props.off ? 0.45 : 1 }} />}
+    </If>
   );
 }
 
@@ -61,16 +70,17 @@ export function RowIcon(props: { row: Row }) {
   if (kind === "result") {
     const { tool, color } = answers()[Number(id)] ?? { tool: "", color: null };
     if (color) return <View style={{ width: 28, height: 28, borderRadius: 7, borderWidth: 1, borderColor: alpha(colors().text, 0.15), backgroundColor: color }} />;
-    return <Badge size={28} color={toolOf(tool) ?? "gray"} icon={toolOf(tool)?.commands[0]?.icon ?? command.url} />;
+    return <Badge size={28} color={toolOf(tool) ?? "gray"} icon={toolOf(tool) ? undefined : command.url} />;
   }
   if (kind === "offer") {
     const offer = offers().find((one) => one.id === id);
-    return <Badge size={28} color={offer ?? "indigo"} icon={offer ? offerIcon(offer) : command.url} />;
+    return <Badge size={28} color={offer ?? "indigo"} icon={offer ? undefined : command.url} />;
   }
   if (kind === "command" || kind === "tool") {
     const tool = kind === "tool" ? toolOf(id) : commands().get(id)?.tool;
-    const icon = kind === "tool" ? tool?.commands[0]?.icon : commands().get(id)?.icon;
-    return <Badge size={28} color={tool ?? "indigo"} icon={icon ?? ""} off={tool?.enabled === false} />;
+    const own = commands().get(id);
+    const icon = kind === "tool" || !own ? undefined : iconOf(own);
+    return <Badge size={28} color={tool ?? "indigo"} icon={tool ? icon : ""} off={tool?.enabled === false} />;
   }
   const src = signal(loaded.get(value) ?? "");
   if (!src()) {

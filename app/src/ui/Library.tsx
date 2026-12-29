@@ -1,6 +1,7 @@
 // 装着的工具：左边挑一个，右边是 Atlas 替它管的。样子和设置在工具自己的窗口里。
 import { computed, Scroll, type ScrollRef, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
+import { barTools, canBar } from "../bar";
 import { CATEGORIES, type CategoryId, shadesOf } from "../categories";
 import { updates } from "../market";
 import { brokenReason, configure, troubleOf } from "../runner";
@@ -18,7 +19,7 @@ const LIST = 288;
 /** 一行、一个类别名多高。 */
 const ROW = 41;
 const HEAD = 30;
-type Show = "all" | "on" | "off" | CategoryId;
+type Show = "all" | "on" | "off" | "bar" | CategoryId;
 
 const picked = signal<string | null>(null);
 export const pick = (tool: string) => picked.set(tool);
@@ -31,7 +32,7 @@ export function Library(props: { run: (command: string) => void; store: () => vo
     const wanted = text().trim().toLowerCase();
     const at = show();
     return tools().filter((tool) =>
-      (at === "all" || (at === "on" ? tool.enabled : at === "off" ? !tool.enabled : tool.category === at)) &&
+      (at === "all" || (at === "on" ? tool.enabled : at === "off" ? !tool.enabled : at === "bar" ? canBar(tool) : tool.category === at)) &&
       (!wanted || [tool.name, tool.summary ?? "", ...tool.commands.map((one) => one.title)].some((word) => word.toLowerCase().includes(wanted))));
   });
   /** 按类别排好，每类第一个上面写类别。 */
@@ -50,6 +51,7 @@ export function Library(props: { run: (command: string) => void; store: () => vo
   const current = () => toolOf(picked() ?? "") ?? rows()[0]?.tool;
   const shows = () => [
     { value: "all" as Show, title: t("tools.all") }, { value: "on" as Show, title: t("tools.on") }, { value: "off" as Show, title: t("tool.off") },
+    ...(barTools().length ? [{ value: "bar" as Show, title: t("tools.bar") }] : []),
     ...(Object.keys(CATEGORIES) as CategoryId[]).filter((id) => tools().some((tool) => tool.category === id)).map((id) => ({ value: id as Show, title: t(`category.${id}`) })),
   ];
   return (
@@ -117,7 +119,7 @@ function Row(props: { tool: Tool; on: boolean }) {
       hoverStyle={props.on ? undefined : { backgroundColor: c().selected }}
       style={{ height: 40, paddingHorizontal: 10, gap: 10, borderRadius: 10, flexDirection: "row", alignItems: "center", backgroundColor: props.on ? c().water : "transparent", boxShadow: props.on ? "0 1px 3px rgba(0, 0, 0, 0.10)" : "none" }}
     >
-      <Badge size={26} color={props.tool} icon={props.tool.commands[0]?.icon} off={!props.tool.enabled} />
+      <Badge size={26} color={props.tool} off={!props.tool.enabled} />
       <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, fontWeight: props.on ? 600 : 400, color: props.tool.enabled ? c().text : c().sub }}>{props.tool.name}</Text>
       <Text style={{ fontSize: 11, color: wrong() ? "#D1600A" : c().sub }}>{says()}</Text>
     </View>
@@ -133,7 +135,7 @@ function Detail(props: { tool: Tool; run: (command: string) => void }) {
       <View style={{ backgroundImage: `linear-gradient(${alpha(shadesOf(props.tool)[0], 0.22)}, ${alpha(shadesOf(props.tool)[0], 0)})` }}>
         <TitleBar style={{ height: BAR - 20 }} />
         <View style={{ paddingHorizontal: 28, paddingBottom: 20, gap: 18, flexDirection: "row", alignItems: "center" }}>
-          <Badge size={72} color={props.tool} icon={props.tool.commands[0]?.icon} off={!props.tool.enabled} />
+          <Badge size={72} color={props.tool} off={!props.tool.enabled} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: c().text }}>{props.tool.name}</Text>
             <Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{props.tool.summary ?? ""}</Text>

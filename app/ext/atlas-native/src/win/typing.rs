@@ -49,6 +49,15 @@ fn send(inputs: &[INPUT], control: bool) {
 }
 
 /// 等 Atlas 自己的窗口都让出键盘。面板收起要一点时间。
+/// 从 Atlas 的普通窗口里粘贴时，回到它下面的那个应用。
+pub fn step_back() {
+    if ax::ours_in_front()
+        && let Some(under) = ax::front_window().ok()
+    {
+        _ = ax::handle(under.id).map(|window| window.raise());
+    }
+}
+
 pub fn wait_until_away() {
     let start = Instant::now();
     while ax::ours_in_front() && start.elapsed() < Duration::from_millis(800) {

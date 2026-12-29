@@ -42,7 +42,7 @@ export function Notices() {
       <Section title={t("notices.tools")}>
         <Each of={tools().filter(speaks)} key={(tool) => tool.id}>
           {(tool) => (
-            <Line colors={c()} icon={<Badge size={24} color={tool()} icon={tool().commands[0]?.icon} />} title={tool().name}>
+            <Line colors={c()} icon={<Badge size={24} color={tool()} />} title={tool().name}>
               <Choice colors={c()} label={t("notices.of", { name: tool().name })} value={pref("notices")[tool().id] ?? "system"} options={ways()} onChange={(next) => set(tool().id, next)} />
             </Line>
           )}

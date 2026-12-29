@@ -6,7 +6,7 @@ import { t } from "./text";
 
 export const FINDABLE = {
   overview: [], tools: [], store: [],
-  general: ["settings.login", "settings.menuBar", "settings.language", "shortcut.open", "pref.screen", "pref.spot", "pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "picks.title", "market.auto"],
+  general: ["settings.login", "settings.menuBar", "bar.tools", "settings.language", "shortcut.open", "pref.screen", "pref.spot", "pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "picks.title", "market.auto"],
   launcher: ["launcher.shows", "launcher.height", "launcher.width", "launcher.cards", "launcher.commands", "launcher.sources", "pref.order", "pref.hidden", "files.folders", "launcher.elsewhere", "pref.engine", "pref.care", "pref.pinyin", "pref.learn", "pref.history", "pref.selection", "pref.rows", "pref.density", "pref.side", "pref.preview"],
   keyboard: ["pref.escape", "pref.home", "pref.moves", "pref.keyboard", "pref.twice"],
   shortcuts: ["shortcut.tools", "alias.title"],
