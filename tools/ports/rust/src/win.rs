@@ -1,5 +1,5 @@
 use crate::{About, Listening};
-use std::{collections::BTreeMap, ffi::c_void, ptr::null_mut};
+use std::{collections::{BTreeMap, BTreeSet}, ffi::c_void, ptr::null_mut};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind, Users};
 use tool::{Problem, Result, run};
 use windows_sys::Win32::{
@@ -48,8 +48,10 @@ pub fn listening() -> Result<Vec<Listening>> {
     Ok(all.into_values().collect())
 }
 fn look(pids: &[u32], what: ProcessRefreshKind) -> System {
+    // 同一个编号写两次，sysinfo 会当它已经退出，从结果里拿掉
+    let once: BTreeSet<Pid> = pids.iter().map(|pid| Pid::from_u32(*pid)).collect();
     let mut system = System::new();
-    system.refresh_processes_specifics(ProcessesToUpdate::Some(&pids.iter().map(|pid| Pid::from_u32(*pid)).collect::<Vec<_>>()), true, what);
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&once.into_iter().collect::<Vec<_>>()), true, what);
     system
 }
 pub fn started(pid: u32) -> String {
