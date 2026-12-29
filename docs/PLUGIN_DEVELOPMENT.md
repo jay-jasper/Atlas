@@ -1,5 +1,15 @@
 # 写一个工具
 
+给第三方作者看的。只想用 Atlas，看[使用说明](USER_GUIDE.md)。
+
+- [从头到尾](#从头到尾)
+- [一个完整的小工具](#一个完整的小工具)
+- [清单](#清单)：[语言](#语言)、[介绍](#介绍)、[快捷键](#快捷键)、[样子](#样子)、[设置](#设置)、[权限](#权限)
+- [开发包](#开发包)：[图标和菜单栏](#自己的图标和菜单栏图标)
+- [自带本地程序](#自带本地程序)
+- [试](#试)：[写测试](#写测试)、[装不上时](#装不上时)
+- [发布](#发布)、[进市场](#进市场)
+
 ## 从头到尾
 
 | 步 | 做什么 | 结果 |
@@ -24,24 +34,101 @@
 
 工具在自己的引擎里运行，读不到文件和别的工具的数据，只能访问清单里写明的网站，只能调用 `atlas-sdk` 里的函数。需要权限的函数会先问用户。
 
+## 一个完整的小工具
+
+打几个字，变成大写，回车复制。要写的只有两个文件，其余的模板里都有。
+
+`atlas.json`：
+
+```json
+{
+  "id": "alice.shout",
+  "name": { "zh-Hans": "大写一下", "en": "Shout" },
+  "summary": { "zh-Hans": "把选中的字变成大写，再复制", "en": "Turns the text you pass in into capitals and copies it" },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "clipboard-text",
+  "commands": [
+    { "id": "shout", "title": { "zh-Hans": "变成大写", "en": "Make it loud" }, "mode": "view", "accepts": ["text"] }
+  ],
+  "settings": [
+    { "id": "mark", "type": "switch", "title": { "zh-Hans": "末尾加感叹号", "en": "Add an exclamation mark" }, "default": true }
+  ],
+  "permissions": {
+    "clipboard.write": { "zh-Hans": "复制变好的字", "en": "Copies the result" }
+  }
+}
+```
+
+`App.tsx`：
+
+```tsx
+import { copyText, type Input, List, say, searchText, setting, tool } from "atlas-sdk";
+
+const shout = (text: string) => text.toUpperCase() + (setting<boolean>("mark") ? "!" : "");
+
+function Shout(props: { input: Input }) {
+  const text = () => searchText() || props.input.text || "";
+  return (
+    <List
+      items={text() ? [shout(text())] : []}
+      id={(line) => line}
+      title={(line) => line}
+      selectFirst={text() !== ""}
+      placeholder={say("打几个字", "Type something")}
+      empty={say("打几个字试试", "Type something to start")}
+      actions={(line) => [{ title: say("复制", "Copy"), run: () => copyText(line) }]}
+    />
+  );
+}
+
+tool({ shout: { view: (input) => <Shout input={input} /> } });
+```
+
+- `tool({ … })` 里的键就是清单里命令的 `id`。`view` 画界面，`run` 只执行，`window` 打开大窗口。
+- 搜索框、返回、底部一行和 `⌘K` 菜单由 Atlas 画。`List` 只管列表：用户打的字从 `searchText()` 拿，`actions` 的第一件事就是回车。
+- `setting("mark")` 读清单里那项设置，用户改了界面马上跟着变。设置窗口不用自己写，见下面“设置”。
+- `accepts` 写了 `text`，别的工具就能把文字交过来，在 `input.text` 里。
+
+一步步更全的例子：`sdk/example/`（多选、预览、多个动作），[模板](https://github.com/jay-jasper/atlas-tool-template)（多种语言、打包和发布）。
+
 ## 清单
 
-编号、名字和一句话介绍 `summary` 一定要写。其余的：
+一定要写的：
 
 | 写法 | 意思 |
 |---|---|
+| `id` | `主人.名字`，只用小写字母、数字和短横线。进市场时，前半必须是仓库主人 |
+| `name` | 名字，见下面“语言” |
+| `summary` | 一句话介绍，见下面“介绍” |
+| `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
+| `atlasApi` | 用的是哪版接口，现在是 `1.4`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4` |
+| `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
+
+其余的按需要写：
+
+| 写法 | 意思 |
+|---|---|
+| `commands` | 命令。每条要有 `id` 和 `title`，编号在同一个工具里不能重复 |
+| `settings` | 设置，见下面“设置” |
+| `permissions` | 权限和理由，见下面“权限” |
+| `platforms` | 只能在哪些系统上用：`["macos"]`、`["windows"]`。不写就是都能用 |
+| `home` | 建议放到首页的命令编号，最多 3 条 |
+| `color` | 没有彩色图标时的底色：`pink`、`red`、`orange`、`brown`、`green`、`teal`、`blue`、`indigo`、`purple`、`gray`、`yellow`。不写用类别的颜色 |
+| `commands[].icon` | 单色线条图标，放在 `assets/` 里的 SVG |
 | `about` | 长一点的介绍，在应用市场的详情页里看，见下面“介绍” |
-| `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行 |
+| `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。不写就是 `action`，进市场要写明 |
+| `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶” |
 | `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files` |
 | `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
 | `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
 | `commands[].keywords` | 名字以外能搜到它的词。写成一列，或者按语言写：`{ "en": ["agent"], "ja": ["会話"] }` |
 | `commands[].hidden` | 只由工具自己打开，搜索和设置里不列 |
-| `commands[].window` | 界面有自己的窗口，值是一项设置的编号 |
-| `results` | 选中文字后打开 Atlas 时，工具能先给答案，见 `results` |
-| `widget` | 首页卡片：`"list"` 由工具填内容，或者列几条命令。用户能把卡片放到桌面上 |
+| `commands[].window` | `view` 命令的界面放在哪，由用户选。值是一项 `select` 设置的编号，那项设置的选项只能是 `caret`（光标旁）、`bottom`（屏幕底边）、`side`（侧边）、`panel`（搜索面板里） |
+| `results` | 一条正则。用户选中的文字对得上，打开 Atlas 时就叫工具先给答案，最多 6 条，用 `results(找答案的函数)` 登记。要 `selection.read`，不要在里面联网 |
+| `widget` | 首页卡片：`"list"` 由工具用 `widget.set` 填内容，最多 5 行，要是后台工具；或者列 1 到 8 条命令的编号。用户能把卡片放到桌面上 |
 | `looks` | 工具自己配的几套样子，见下面“样子” |
-| `background` | 一直运行。不写的，不用时会停掉 |
+| `background` | 一直运行。不写的，5 分钟没用就停掉，下次用时再启动。安装页会写明 |
 | `leave` | 停用或删除前要先把系统还原。配合 `beforeLeaving` |
 
 ### 语言
@@ -113,6 +200,16 @@
 
 Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览、权限、更新、卸载。工具自己的设置在工具自己的窗口里，用户在那一页点“样子和设置”，或者点你窗口右上角的按钮，就会打开。
 
+`settings` 是一列，每项要有 `id`、`type`、`title`，可以加 `note`（一句说明）和 `default`：
+
+| `type` | 是什么 | `default` |
+|---|---|---|
+| `switch` | 开关 | `true`、`false` |
+| `select` | 几个里选一个，用 `options` 写有哪些：`["a", "b"]`，或者 `[{ "value": "a", "title": { "zh": "甲", "en": "A" } }]` | 其中一个的值 |
+| `text` | 一行字 | 文字 |
+| `number` | 数字 | 数字 |
+| `apps` | 几个应用，由用户挑 | 一列应用编号 |
+
 - 什么都不写，就有一个现成的设置窗口：样子、清单里的 `settings`、快捷键。
 - 想要自己的样子，在 `tool(commands, start, custom, settings)` 的最后一项写怎么打开，例如 `() => openWindow("library", { id: "settings" })`，再照 `input.id` 画那一页。
 - 自己画时用 `setting("编号")` 读、`saveSetting("编号", 值)` 存。现成的零件有 `Looks`（换样子）、`Shortcuts`（命令和键）、`AppsSetting`（选应用）、`SettingGroup` 和 `SettingRow`（一块、一行）、`openInAtlas`（去 Atlas 管权限和卸载）。
@@ -135,7 +232,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 | `selection.read` | 读用户选中的内容 | 第一次用时问 |
 | `text.insert` | 往用户正在用的应用里放文字 | 第一次用时问 |
 | `text.triggers` | 用户打缩写时换成内容 | 第一次用时问 |
-| `windows.control` | 移动窗口 | 第一次用时问 |
+| `windows.control` | 移动窗口、看接了几块屏、在后台打开应用 | 第一次用时问 |
 | `tools.run` | 替用户运行别的工具的命令 | 第一次用时问 |
 | `program` | 运行包里自带的本地程序 | 第一次用时问 |
 
@@ -147,6 +244,8 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 - **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 会先回到窗口下面的那个应用，再放进去。
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
+- **正在做、要告诉用户的：** `setProblem("原因")` 写在工具页最上面和大窗口底边，好了传 `null`。
+- **剪贴板：** `clipboard` 读写和跟着变化，`queue` 排队粘贴。`isSecret` 认出像密钥的内容，`mask` 把它打码。
 - **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，`activity.outcomes` 知道别的工具做成没有。
 - **缩写和窗口：** `triggers.set` 登记缩写，可以只在某些应用里展开（`apps`）、暂停（`paused`）、按一次退格换回来（`undo`）；`onTriggered` 的第二个参数是用户打的大小写。`windows` 移动窗口、放到最前（`raise`）。
 - **别的工具：** `tools.can` 看装没装，`tools.open` 把文字或文件交过去，`tools.list` 和 `tools.run` 运行用户挑好的命令。
@@ -184,7 +283,7 @@ menuBar.onItem((id) => …);                                 // 右键里自己�
 
 ## 自带本地程序
 
-开发包做不到的，可以在包里带自己的程序：放在 `bin/<系统>-<架构>/`，例如 `bin/macos-aarch64/`；脚本放 `bin/any/`。要 `program` 权限。
+开发包做不到的，可以在包里带自己的程序：放在 `bin/<系统>-<架构>/`，例如 `bin/macos-aarch64/`；脚本放 `bin/any/`。要 `program` 权限。只带了别的系统的程序也能装，这台电脑上就不会问这项权限；依赖它的命令要写 `platforms`，免得点了没反应。
 
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
@@ -193,7 +292,7 @@ menuBar.onItem((id) => …);                                 // 右键里自己�
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
 - Windows 的程序放 `bin/windows-x86_64/名字.exe`，脚本放 `bin/any/名字.cmd`，调用时不写后缀。
 
-- `program.run`、`program.json` 跑一次；`program.start` 一直开着，双方每行一个 JSON，`keep` 是意外退出就重新启动。
+- `program.run`、`program.json` 跑一次；`program.start` 一直开着，双方每行一个 JSON，`keep` 是意外退出就重新启动。重启后的程序什么都不记得，要告诉它的（例如设置）写在 `first` 里，每次启动都会先说。
 - 程序在工具的数据文件夹里运行，位置也在环境变量 `ATLAS_DATA` 里；界面语言在 `ATLAS_LANGUAGE` 里。
 - 程序开着，工具就不算空闲，不会被停掉。
 - 停止时先发 `SIGTERM`，3 秒后还没退出就强制结束。**标准输入关了也要退出**，不然 Atlas 崩了以后它还在。
@@ -201,13 +300,62 @@ menuBar.onItem((id) => …);                                 // 右键里自己�
 
 用模板的：把 Rust 程序放 `rust/`，包名写成编号的后半（`alice.board` 就叫 `board`），`build.sh` 会编译、签名、按系统命名。发布时把 `release.yml` 的 `runs-on` 改成 `macos-latest`；也支持 Windows 的，两个系统各跑一次。
 
-官方工具的 `tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。有 `rust/` 的用 Cargo 编译，程序名和文件夹名一样，见 `tools/Cargo.toml`。两个都有时，Mac 用 `native/`，Windows 用 `rust/`。这是官方工具的做法，你可以用任何语言。
+官方工具的 `tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。一个工具要好几个 Swift 程序时，别的放 `native/<名>/`，各有自己的 `main.swift` 和 `flags`，程序名就是那个文件夹名。有 `rust/` 的用 Cargo 编译，程序名和文件夹名一样，见 `tools/Cargo.toml`。两个都有时，Mac 用 `native/`，Windows 用 `rust/`。这是官方工具的做法，你可以用任何语言。
 
 ## 试
 
 `./build.sh` 构建到 `dist/`。打开 Atlas 设置里的开发者模式，选 `dist` 文件夹。之后每次构建，Atlas 都会重新加载。
 
 开发者模式还能装 `.atlasplugin` 安装包，或者贴一个 GitHub 仓库的链接，从它最新的 Release 里下载。Atlas 不替用户构建源码。
+
+### 写测试
+
+界面测试不用打开 Atlas。`handlers` 是假的 Atlas：工具会调用哪些函数，就给哪些写好回答；`app.host.calls()` 是工具真的调用了什么。上面那个小工具的测试，放在 `App.test.tsx`：
+
+```tsx
+import { expect, open, test } from "nsh/test";
+
+test("打字以后回车，复制大写的", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos", width: 800, height: 440,
+    host: {
+      params: { chinese: true },
+      handlers: { "tool.ready": null, "ui.set": null, "ui.toast": null, "clipboard.write": null, "settings.all": { mark: true } },
+    },
+  });
+  await app.host.send("run", { command: "shout", input: null });
+  await app.host.send("query", { text: "hi" });
+  await app.host.send("key", { key: "enter" });
+  const copied = app.host.calls().find((call) => call.name === "clipboard.write")?.data;
+  expect(copied).toEqual({ text: "HI!" });
+});
+```
+
+```bash
+nsh check                 # 类型检查
+nsh test App.test.tsx     # 只能传文件，不能传文件夹
+```
+
+`run`、`query`、`key` 就是 Atlas 平时发给工具的：运行命令、用户打字、按键。更多写法看 `sdk/example/App.test.tsx`。
+
+### 装不上时
+
+Atlas 会写明原因。常见的：
+
+| 看到的 | 怎么改 |
+|---|---|
+| 文件夹里没有 `atlas.json` 或 `bundle.js` | 先运行 `./build.sh`，再选 `dist` 文件夹，不是选源码文件夹 |
+| 编号要写成“主人.名字” | 有大写字母、下划线，或者少了点 |
+| “…”以 `atlas.` 开头 | 这是留给官方工具的，换一个编号 |
+| 它要更新的 Atlas | `atlasApi` 比这台电脑上的 Atlas 新 |
+| 没有这项权限 | 名字写错了，或者 Atlas 太旧 |
+| 没写这项权限拿来做什么 | `permissions` 里每一项都要写理由 |
+| 建议的快捷键不能用 | 要带两个修饰键，或者是 F 键，同一个工具里不能重复 |
+| 样子写得不对，或者颜色看不清 | `looks` 里文字和底色对比不够，或者颜色没写成 `#RRGGBB` |
+| 自带本地程序要申请 `program` 权限，没带就不要申请 | 两边要对得上：有 `bin/` 就写，没有就删 |
+| 本地程序的文件名要含有工具的名字，不能含有 atlas | `alice.board` 的程序文件名里要有 `board` |
+
+开发包里找不到这里写的函数，是公开的 `atlas-sdk` 还没同步到最新。先克隆[主仓库](https://github.com/jay-jasper/Atlas)，把 `nsh.json` 里的依赖写成它的位置：`"atlas-sdk": { "path": "../Atlas/sdk" }`。这样的只能自己试，发布前要换回来。
 
 ## 发布
 
@@ -217,6 +365,14 @@ menuBar.onItem((id) => …);                                 // 右键里自己�
 
 ## 进市场
 
-到 `atlas-plugins` 仓库开 PR，加一个 `plugins/<编号>.json`，写明在哪个仓库。规则和检查项在 `market/atlas-plugins/README.md`。以后发新版不用再来。
+到 `atlas-plugins` 仓库开 PR，加一个 `plugins/<编号>.json`，写明在哪个仓库。以后发新版不用再来，机器人每小时查一次。完整的规则在 [atlas-plugins](../market/atlas-plugins/README.md)。
+
+提之前先对一遍：
+
+- 仓库公开，有开源许可证；编号的前半就是仓库主人。
+- `name` 有英文，`summary` 至少写了一种语言，不超过 200 个字。
+- 每条命令都写了 `mode`，每项权限都写了理由，用不到的权限删掉。
+- 安装包由模板里的 Actions 构建，带构建证明；标签和 `atlas.json` 的版本一样。
+- 新版多要权限、新增本地程序，或者仓库换了主人，会先等官方决定，用户那边先留在旧版。
 
 规则的来由见 [平台设计稿](superpowers/specs/2026-12-24-atlas-plugin-platform-design.md)。

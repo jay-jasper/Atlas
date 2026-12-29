@@ -18,6 +18,7 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权 |
 | `tools/` | 官方工具，一个文件夹一个；`clipboard`、`snippets`、`windows` 随应用自带，`shared/` 是公用代码 |
 | `market/` | 市场的清单机器人、工具模板、同步到四个公开仓库的 `publish.sh` |
+| `docs/` | `USER_GUIDE.md` 给用户看，`PLUGIN_DEVELOPMENT.md` 给第三方作者看，功能变了要一起改；`TOOLS.md` 是生成的 |
 | `docs/superpowers/specs/` | 设计稿。`2026-12-24-*` 是现行的，更早的只作历史 |
 
 ## 命令
@@ -32,6 +33,7 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
 (cd ../tools && cargo test)                 # 工具自带的 Rust 程序
 ../tools/build.sh                           # 构建官方工具到各自的 dist/
+../tools/list.py                            # 加了、删了、改名了工具以后，重新生成 docs/TOOLS.md
 ```
 
 改了 `sdk/` 或 `tools/` 以后要重跑 `tools/build.sh`，Atlas 装的是 `dist/`。
@@ -40,7 +42,9 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 
 - 主程序是手和眼，工具是脑子：要系统权限的事在 `atlas-native` 里做，怎么用由工具决定。
 - 每个工具在自己的引擎里运行，只能通过 `atlas-sdk` 调用 Atlas。新的调用要写进 `app/ext/atlas-native/src/tools/permissions.rs` 的 `CALLS`，并写明需要哪项权限。
-- 工具自带的本地程序默认用 Rust，放 `tools/<名>/rust/`，公用的在 `tools/shared/rust/`，两边共用。只有靠苹果自带能力的（录屏、认字、日历、朗读等）才用 Swift，放 `native/`。
+- 工具自带的本地程序默认用 Rust，放 `tools/<名>/rust/`，公用的在 `tools/shared/rust/`，两边共用。只有靠苹果自带能力的（录屏、认字、日历、朗读等）才用 Swift，放 `native/`；一个工具要好几个 Swift 程序，别的放 `native/<名>/`。
+- 一直开着的本地程序会意外重启，重启后什么都不记得：设置写在 `program.start` 的 `first` 里，不要只在启动后发一次。
+- 加新工具以前，先看能不能放进现有的。合并要让只用其中一样的人不多给权限、不多跑后台、不丢掉另一个系统，见 `docs/superpowers/specs/2026-12-29-atlas-core-tools-design.md` 第 7.1 节。
 - 工具要的权限写在自己的 `atlas.json` 里。`atlas.` 开头的编号只给官方工具。
 - 主程序的偏好都在 `app/src/prefs.ts`，一项一行；能搜到的设置登记在 `app/src/find.ts`，对应的 `Line` 写上 `find`。设置行用 `ui/Pref.tsx` 的零件，不常改的放 `More`。新的偏好要不要进备份，看 `backup.ts` 的 `KEYS`。
 - Mac 的文件名不分大小写，加文件前先 `ls` 看有没有只差大小写的。
