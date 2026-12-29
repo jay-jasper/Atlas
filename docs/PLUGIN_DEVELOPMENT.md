@@ -116,7 +116,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 - 什么都不写，就有一个现成的设置窗口：样子、清单里的 `settings`、快捷键。
 - 想要自己的样子，在 `tool(commands, start, custom, settings)` 的最后一项写怎么打开，例如 `() => openWindow("library", { id: "settings" })`，再照 `input.id` 画那一页。
 - 自己画时用 `setting("编号")` 读、`saveSetting("编号", 值)` 存。现成的零件有 `Looks`（换样子）、`Shortcuts`（命令和键）、`AppsSetting`（选应用）、`SettingGroup` 和 `SettingRow`（一块、一行）、`openInAtlas`（去 Atlas 管权限和卸载）。
-- 能画出来的就画出来，别只排一列开关。照着写：`tools/clipboard/Rules.tsx`、`tools/snippets/Habits.tsx`、`tools/windows/Feel.tsx`，三个布局都不一样。
+- 能画出来的就画出来，别只排一列开关。照着写：`tools/windows/Feel.tsx`、`tools/calendar/Prefs.tsx`、`tools/todo/Habits.tsx`、`tools/dictation/Booth.tsx`，布局都不一样。
 
 ### 权限
 
@@ -129,6 +129,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 | `network:主机名` | 连这一个网站 | 不问，安装时列出 |
 | `network.custom` | 连用户自己填的地址，用 `addAddress` 登记，会再问一次 | 不问 |
 | `tools.open` | 把结果交给别的工具 | 不问 |
+| `links.open` | 用浏览器打开网址 | 不问 |
 | `activity.read` | 看别的工具正在忙什么、做成没有 | 不问 |
 | `clipboard.read` | 读剪贴板 | 第一次用时问 |
 | `selection.read` | 读用户选中的内容 | 第一次用时问 |
@@ -143,14 +144,37 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 函数的说明都写在 `sdk/src/` 的注释里。常用的：
 
 - **界面：** `List`、`Grid`（一格一张图，方向键上下左右都能走）、`Form` 和里面的 `TextField`（`secret` 是密码）、`Choices`、`Toggle`、`Button`，看图用 `Floating`。`List` 要写 `selectFirst`：只有用户在搜索时才预选第一条。
-- **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 没有意义，这时用户正在用的应用就是 Atlas。
+- **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 会先回到窗口下面的那个应用，再放进去。
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
-- **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件。
+- **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
 - **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，`activity.outcomes` 知道别的工具做成没有。
+- **缩写和窗口：** `triggers.set` 登记缩写，可以只在某些应用里展开（`apps`）、暂停（`paused`）、按一次退格换回来（`undo`）；`onTriggered` 的第二个参数是用户打的大小写。`windows` 移动窗口、放到最前（`raise`）。
 - **别的工具：** `tools.can` 看装没装，`tools.open` 把文字或文件交过去，`tools.list` 和 `tools.run` 运行用户挑好的命令。
 - **自己的命令：** `commands.save` 把用户建的东西变成命令，能搜到、能设快捷键。`tool(commands, start, custom)` 的第三个参数执行它们。
 - **存东西：** `db` 是加密的数据库，`sync` 跟着用户选的文件夹同步。
+- **菜单栏图标：** 见下面一节。
 - **停用和删除：** 改了系统设置的，在清单里写 `leave`，用 `beforeLeaving(async () => { … })` 还原。最多等 60 秒。
+
+### 自己的图标和菜单栏图标
+
+- `"logo": "assets/logo.svg"` 是工具的彩色图标，SVG 或 PNG，不到 90 KB，自己画好圆角和底色。市场、工具页、搜索里都用它；没写就用类别的颜色配主命令的线条图标。
+- `"pictures": ["assets/shot-1.png"]` 是市场里的截图，最多 6 张，PNG 或 JPEG，要提交在自己的仓库里。
+- `"menuBar": { "note": {…}, "suggested": true }` 说明这个工具能在菜单栏放一个图标。放不放由用户定，`suggested` 只是安装页上先打开。加 `"command": "命令编号"` 时左键直接运行它，不写就开小窗。`icon` 不写用主命令的图标。
+
+```tsx
+menuBar.panel(() => <Glance />, { width: 320 });          // 左键点开的小窗，高度跟着内容走
+effect(() => {
+  if (!menuBar.on()) return;                               // 用户没放，就不用算
+  menuBar.set({
+    parts: [{ meter: 0.37 }, { text: "37%", wide: "100%", alert: hot() }, { lines: ["↑ 12 K", "↓ 3.4 M"], wide: "↓ 88.8 M" }],
+    tip: say("处理器 37%", "CPU 37%"),
+    items: [{ id: "pick", title: say("菜单栏显示什么", "Choose what to show") }],
+  });
+});
+menuBar.onItem((id) => …);                                 // 右键里自己放的几项
+```
+
+会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。右键里的命令、设置、移除由 Atlas 给。目前只有 Mac 有，Windows 上 `menuBar.on()` 一直是 `false`。
 
 网页能用 `atlas://run/<工具编号>/<命令编号>?text=…` 打开工具的界面。只能打开，不能替用户执行。
 
