@@ -1,0 +1,128 @@
+{
+  "id": "atlas.spaces",
+  "name": {
+    "zh": "快速切换桌面",
+    "en": "Fast desktops"
+  },
+  "summary": {
+    "zh": "在几个桌面之间马上切换，不等动画，还能起名字",
+    "en": "Jump between desktops without the slide, and give them names"
+  },
+  "about": {
+    "zh": "开了几个桌面，用系统的方式要一个一个滑过去等动画。这里打名字或编号就到，也能左右切、回到刚才那个。\n\n给桌面起名字，例如“写代码”“开会”，菜单栏可以显示现在在哪个，默认不显示。\n\n苹果没有给切换桌面留公开的接口，这个工具用的是系统内部的办法，系统大更新以后可能要等工具更新。切不过去时会退回系统自己的快捷键。几块屏时，切的是鼠标所在的那块。",
+    "en": "With several desktops open, macOS makes you slide through them one at a time. Here you type a name or number and you’re there. You can also step left and right, or go back to the last one.\n\nGive desktops names such as “Code” or “Meetings”. The menu bar can show where you are; that’s off by default.\n\nApple has no public way to switch desktops, so this relies on how macOS works inside. After a big macOS update it may need an update too. If a switch doesn’t work, it falls back to the system’s own shortcut. With several displays, it switches the one your pointer is on."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "desktop",
+  "platforms": [
+    "macos"
+  ],
+  "color": "indigo",
+  "background": true,
+  "commands": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "去哪个桌面",
+        "en": "Go to a desktop"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "space",
+        "desktop",
+        "mission control",
+        "桌面",
+        "空间",
+        "zhuomian"
+      ]
+    },
+    {
+      "id": "left",
+      "title": {
+        "zh": "左边的桌面",
+        "en": "Desktop on the left"
+      },
+      "icon": "assets/left.svg",
+      "keywords": [
+        "space",
+        "desktop",
+        "mission control",
+        "桌面",
+        "空间",
+        "zhuomian"
+      ]
+    },
+    {
+      "id": "right",
+      "title": {
+        "zh": "右边的桌面",
+        "en": "Desktop on the right"
+      },
+      "icon": "assets/right.svg",
+      "keywords": [
+        "space",
+        "desktop",
+        "mission control",
+        "桌面",
+        "空间",
+        "zhuomian"
+      ]
+    },
+    {
+      "id": "back",
+      "title": {
+        "zh": "回到刚才的桌面",
+        "en": "Back to the last desktop"
+      },
+      "icon": "assets/back.svg",
+      "keywords": [
+        "space",
+        "desktop",
+        "mission control",
+        "桌面",
+        "空间",
+        "zhuomian"
+      ]
+    },
+    {
+      "id": "name",
+      "title": {
+        "zh": "给这个桌面起名字",
+        "en": "Name this desktop"
+      },
+      "mode": "view",
+      "icon": "assets/name.svg",
+      "keywords": [
+        "space",
+        "desktop",
+        "mission control",
+        "桌面",
+        "空间",
+        "zhuomian"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "bar",
+      "type": "switch",
+      "default": false,
+      "title": {
+        "zh": "在菜单栏显示现在的桌面",
+        "en": "Show the current desktop in the menu bar"
+      },
+      "note": {
+        "zh": "点它也能切",
+        "en": "Click it to switch"
+      }
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看有哪几个桌面，替你做切换的手势，要“辅助功能”权限",
+      "en": "Sees which desktops exist and makes the switching gesture for you. Needs Accessibility access"
+    }
+  }
+}

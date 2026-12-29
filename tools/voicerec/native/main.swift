@@ -133,30 +133,11 @@ final class Recorder {
     private(set) var tracks: [Track] = []
     private var (began, skipped, held): (Double, Double, Double?) = (0, 0, nil)
     private var timer: Timer?
-    private var again: [() -> Void] = []
     private var ended = false
     func at(_ host: Double) -> Double? { held == nil ? host - began - skipped : nil }
     private func feed(_ track: Track, _ buffer: AVAudioPCMBuffer, _ host: Double) {
         guard let mine = copied(buffer) else { return }
         line.async { [self] in if !ended, let at = at(host) { track.put(mine, at: at) } }
-    }
-    /// 听系统或一个应用。应用新开了出声的进程、换了耳机，都要重新接。
-    @available(macOS 14.2, *)
-    private func listen(_ track: Track, _ app: String?) throws {
-        var tap: SoundTap?
-        var now = Set<AudioObjectID>()
-        let open = { [weak self] in
-            tap?.stop()
-            tap = nil
-            if app != nil, now.isEmpty { return }
-            tap = try SoundTap(only: app == nil ? nil : Array(now)) { [weak self] buffer, _, time in self?.feed(track, buffer, AVAudioTime.seconds(forHostTime: time.pointee.mHostTime)) }
-        }
-        let mine = { app == nil ? [] : Set(soundings().filter { owner(of: $0)?.bundleIdentifier == app }.map(\.object)) }
-        now = mine()
-        try open()
-        again.append { try? open() }
-        if app != nil { again.append { let next = mine(); if next != now { now = next; try? open() } } }
-        track.stop = { tap?.stop(); tap = nil }
     }
     func start(_ sources: [[String: String]], split: Bool) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -174,12 +155,10 @@ final class Recorder {
                 track.stop = mic.stop
             } else {
                 guard #available(macOS 14.2, *) else { throw Problem("录电脑的声音要 macOS 14.2 或更新", "Recording system audio needs macOS 14.2 or later") }
-                try listen(track, one["kind"] == "app" ? one["id"] : nil)
+                let ear = try Following(one["kind"] == "app" ? one["id"] : nil) { [weak self] buffer, at in self?.feed(track, buffer, at) }
+                track.stop = ear.stop
             }
         }
-        let soon = { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.again.forEach { $0() } } }
-        Property(audioSystem, kAudioHardwarePropertyDefaultOutputDevice).watch(soon)
-        Property(audioSystem, kAudioHardwarePropertyProcessObjectList).watch { [weak self] in self?.again.enumerated().filter { $0.offset % 2 == 1 }.forEach { $0.element() } }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
             let (levels, at) = line.sync { (self.tracks.map { $0.level() }, (self.held ?? clock()) - self.began - self.skipped) }

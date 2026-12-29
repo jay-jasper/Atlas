@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, env, fs, path::{Path, PathBuf}};
 
 use rusqlite::{Connection, types::ValueRef};
 use serde_json::{Value, json};
-use tool::{Problem, Result, clean, once, pictures, temporary};
+use tool::{Problem, Result, once, pictures, temporary};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -60,7 +60,7 @@ fn rows(path: &Path, sql: &str) -> Result<Vec<Page>> {
         let found = ask.query_map([], |row| Ok([text(row.get_ref(0)?), text(row.get_ref(1)?), text(row.get_ref(2)?)])).map_err(broken)?.map_while(rusqlite::Result::ok).collect();
         Ok(found)
     })();
-    clean();
+    let _ = fs::remove_dir_all(&copy); // 只删自己的，别的线程可能也在读
     found
 }
 fn chromium(place: &Path) -> Result<Vec<Page>> {

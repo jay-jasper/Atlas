@@ -1,0 +1,15 @@
+{
+  "name": "Atlas SMS Codes",
+  "id": "atlas.smscode",
+  "version": "1.0.0",
+  "build": 1,
+  "locales": ["zh-CN"],
+  "capabilities": {
+    "host": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

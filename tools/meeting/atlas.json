@@ -1,0 +1,173 @@
+{
+  "id": "atlas.meeting",
+  "name": {
+    "zh": "会议记录",
+    "en": "Meeting notes"
+  },
+  "summary": {
+    "zh": "开会时把两边说的话变成字，分清谁说的；不上传，不留录音",
+    "en": "Turns both sides of a meeting into text and keeps track of who spoke. Nothing is uploaded and no audio is kept"
+  },
+  "about": {
+    "zh": "开会时按一下，边说边出字。话筒里是你，电脑里的声音是对方，分开写。右边可以自己记笔记，和文字存在一起。\n\n听写全在这台电脑上，不上传；声音听完就没了，不留录音。只有你按了才会开始，记的时候一直有提示，20 分钟没人说话会自己停。开始前要先征得在场的人同意。\n\n记完可以改名字、搜以前说过的话、存成文件，或者交给“AI 对话”写成纪要，发之前你能先看到内容。\n\n外放时话筒会把对方的话再听一遍，大多能自动去掉；戴耳机最准。对方有好几个人时不分是谁。要 macOS 26 或更新。",
+    "en": "Press once and the words appear as people speak. Your microphone is you and the computer’s sound is everyone else, written separately. Take your own notes alongside and they’re kept together.\n\nIt’s all transcribed on this Mac and nothing is uploaded. Audio is discarded as soon as it’s heard. It starts only when you press the button, always shows that it’s on, and stops by itself after 20 minutes of silence. Get everyone’s consent before you start.\n\nAfterwards you can rename it, search what was said, save it as a file, or hand it to AI chat to write up. You see the text before it’s sent.\n\nOn speakers, the microphone hears the others a second time. Most of that is removed automatically, but headphones work best. It doesn’t tell the other people apart. Needs macOS 26 or later."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "speech",
+  "platforms": [
+    "macos"
+  ],
+  "color": "red",
+  "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "会议记录",
+        "en": "Meeting notes"
+      },
+      "mode": "window",
+      "icon": "assets/meeting.svg",
+      "keywords": [
+        "meeting",
+        "notes",
+        "transcript",
+        "minutes",
+        "zoom",
+        "teams",
+        "会议",
+        "纪要",
+        "记录",
+        "听写",
+        "huiyi"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "开始或结束会议记录",
+        "en": "Start or end meeting notes"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "meeting",
+        "notes",
+        "transcript",
+        "minutes",
+        "zoom",
+        "teams",
+        "会议",
+        "纪要",
+        "记录",
+        "听写",
+        "huiyi"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续会议记录",
+        "en": "Pause or resume meeting notes"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "meeting",
+        "notes",
+        "transcript",
+        "minutes",
+        "zoom",
+        "teams",
+        "会议",
+        "纪要",
+        "记录",
+        "听写",
+        "huiyi"
+      ]
+    }
+  ],
+  "looks": [
+    {
+      "id": "minutes",
+      "name": {
+        "zh": "纪要纸",
+        "en": "Minutes"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#faf9f7",
+        "text": "#292622",
+        "sub": "#615c55",
+        "selected": "#e8e3db",
+        "accent": "#b3402f"
+      },
+      "dark": {
+        "panel": "#191715",
+        "text": "#f4f1ee",
+        "sub": "#afaaa3",
+        "selected": "#35312c",
+        "accent": "#f0806b"
+      }
+    },
+    {
+      "id": "glasswall",
+      "name": {
+        "zh": "玻璃会议室",
+        "en": "Glass room"
+      },
+      "light": {
+        "panel": "#f4faff",
+        "text": "#1b2830",
+        "sub": "#4f606b",
+        "selected": "#d5e7f3",
+        "accent": "#0a6fae"
+      },
+      "dark": {
+        "panel": "#10181d",
+        "text": "#ecf3f7",
+        "sub": "#a0adb5",
+        "selected": "#24343e",
+        "accent": "#4fb0ee"
+      }
+    },
+    {
+      "id": "tea",
+      "name": {
+        "zh": "茶歇",
+        "en": "Tea break"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#f8fbf0",
+        "text": "#252916",
+        "sub": "#5b614a",
+        "selected": "#e1e8cd",
+        "accent": "#5f7a1f"
+      },
+      "dark": {
+        "panel": "#16190d",
+        "text": "#f1f3ea",
+        "sub": "#a9ad9c",
+        "selected": "#30341f",
+        "accent": "#93b25a"
+      }
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "只在你按了开始以后听话筒和电脑里的声音，在本机变成字，声音不保存、不上传",
+      "en": "Listens to the microphone and computer audio only after you press Start, and turns it into text on this Mac. Audio is never saved or uploaded"
+    },
+    "clipboard.write": {
+      "zh": "复制会议的文字",
+      "en": "Copies the meeting text"
+    },
+    "notifications": {
+      "zh": "记录自己停了时告诉你",
+      "en": "Tells you if it stops by itself"
+    },
+    "tools.open": {
+      "zh": "你要写纪要时，把文字交给“AI 对话”",
+      "en": "Hands the text to AI chat when you ask for a write-up"
+    }
+  }
+}

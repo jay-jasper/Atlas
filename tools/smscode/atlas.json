@@ -1,0 +1,91 @@
+{
+  "id": "atlas.smscode",
+  "name": {
+    "zh": "短信验证码",
+    "en": "SMS codes"
+  },
+  "summary": {
+    "zh": "iPhone 收到的短信验证码，按一下就填好",
+    "en": "Fill in the code your iPhone just received"
+  },
+  "about": {
+    "zh": "登录时要短信验证码，不用再看手机、记数字、敲一遍。运行“填入最新的短信验证码”，它就填到光标那里。\n\n也能让它一收到就复制好，这个默认关。\n\n短信只在这台电脑上读，没有验证码的不离开自带的程序，什么都不上传。要先在 iPhone 的“设置 › App › 信息 › 短信转发”里打开这台 Mac，再在系统设置里给 Atlas“完全磁盘访问权限”。",
+    "en": "When a site texts you a code, you don’t have to pick up the phone and type it. Run “Fill in the latest SMS code” and it goes in at the cursor.\n\nIt can also copy each code as it arrives. That’s off by default.\n\nMessages are read only on this Mac. Ones without a code never leave the bundled program, and nothing is uploaded. First turn on this Mac under Settings › Apps › Messages › Text Message Forwarding on your iPhone, then give Atlas Full Disk Access in System Settings."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": [
+    "macos"
+  ],
+  "color": "green",
+  "background": true,
+  "commands": [
+    {
+      "id": "paste",
+      "title": {
+        "zh": "填入最新的短信验证码",
+        "en": "Fill in the latest SMS code"
+      },
+      "icon": "assets/paste.svg",
+      "keywords": [
+        "sms",
+        "otp",
+        "code",
+        "短信",
+        "验证码",
+        "yanzhengma"
+      ]
+    },
+    {
+      "id": "list",
+      "title": {
+        "zh": "最近的短信验证码",
+        "en": "Recent SMS codes"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "sms",
+        "otp",
+        "code",
+        "短信",
+        "验证码",
+        "yanzhengma"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "auto",
+      "type": "switch",
+      "default": false,
+      "title": {
+        "zh": "一收到就复制好",
+        "en": "Copy codes as they arrive"
+      },
+      "note": {
+        "zh": "复制的不进剪贴板历史，会发一条通知告诉你",
+        "en": "Copied codes stay out of clipboard history, and a notification tells you"
+      }
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读“信息”里最近的短信找验证码，只在本机看",
+      "en": "Reads recent messages to find codes, only on this Mac"
+    },
+    "text.insert": {
+      "zh": "把验证码填到光标那里",
+      "en": "Put the code in at the cursor"
+    },
+    "clipboard.write": {
+      "zh": "复制验证码",
+      "en": "Copy the code"
+    },
+    "notifications": {
+      "zh": "验证码复制好了时告诉你",
+      "en": "Tell you when a code has been copied"
+    }
+  }
+}

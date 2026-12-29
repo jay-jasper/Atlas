@@ -96,6 +96,37 @@ private extension Property {
         return AudioObjectGetPropertyData(id, &a, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object) == noErr && object != 0 ? object : nil
     }
 }
+/// 一直听着系统或一个应用。应用新开了出声的进程、换了耳机，都会重新接。
+@available(macOS 14.2, *)
+final class Following {
+    private let app: String?
+    private let got: (AVAudioPCMBuffer, Double) -> Void
+    private var tap: SoundTap?
+    private var now = Set<AudioObjectID>()
+    private var ended = false
+    /// `app` 不写就是整个系统。`got` 在声音线程上叫：声音、第几秒（和 `CMClock` 同一个钟）。
+    init(_ app: String?, _ got: @escaping (AVAudioPCMBuffer, Double) -> Void) throws {
+        (self.app, self.got) = (app, got)
+        now = mine()
+        try open()
+        Property(audioSystem, kAudioHardwarePropertyDefaultOutputDevice).watch { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { try? self?.open() } }
+        guard app != nil else { return }
+        Property(audioSystem, kAudioHardwarePropertyProcessObjectList).watch { [weak self] in
+            guard let self else { return }
+            let next = mine()
+            if next != now { now = next; try? open() }
+        }
+    }
+    private func mine() -> Set<AudioObjectID> { app == nil ? [] : Set(soundings().filter { owner(of: $0)?.bundleIdentifier == app }.map(\.object)) }
+    private func open() throws {
+        tap?.stop()
+        tap = nil
+        // 那个应用还没出声就等着
+        if ended || app != nil && now.isEmpty { return }
+        tap = try SoundTap(only: app == nil ? nil : Array(now)) { [got] buffer, _, time in got(buffer, AVAudioTime.seconds(forHostTime: time.pointee.mHostTime)) }
+    }
+    func stop() { ended = true; tap?.stop(); tap = nil }
+}
 /// 声音有多响，分贝。
 func loudness(_ buffer: AVAudioPCMBuffer) -> Float {
     let all = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
