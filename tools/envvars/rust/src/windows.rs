@@ -61,7 +61,12 @@ fn same(a: &str, b: &str) -> bool {
 /// `%SystemRoot%` 这类换成真的位置，只用来看文件夹在不在。
 fn expanded(text: &str) -> String {
     let parts: Vec<&str> = text.split('%').collect();
-    parts.iter().enumerate().map(|(n, part)| if n % 2 == 1 && n + 1 < parts.len() { std::env::var(part).unwrap_or_else(|_| format!("%{part}%")) } else { (*part).into() }).collect()
+    parts.iter().enumerate().map(|(n, part)| match n % 2 {
+        0 => (*part).into(),
+        // 最后一个 `%` 没有配对，原样留着
+        _ if n + 1 == parts.len() => format!("%{part}"),
+        _ => std::env::var(part).unwrap_or_else(|_| format!("%{part}%")),
+    }).collect()
 }
 pub fn read() -> Result<Value> {
     let (mine, theirs, before) = (user(KEY_READ)?, machine()?, before()?);
