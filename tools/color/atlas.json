@@ -1,0 +1,278 @@
+{
+  "id": "atlas.color",
+  "name": {
+    "zh": "颜色",
+    "en": "Color"
+  },
+  "summary": {
+    "zh": "从屏幕或图片里取颜色，换成任何写法，看放在一起清不清楚",
+    "en": "Pick colors from the screen or an image, write them any way, and check they read well together"
+  },
+  "about": {
+    "zh": "点屏幕上任意一处，颜色就复制好了，写成哪种格式可以先设好。取过的都留着，之后还能找回来，也能一组组存成色板。\n\n选一个颜色，马上看到它的全部写法，每一种点一下就复制。再放一个底色，就知道字看不看得清；不够清楚时，会给出最接近的合格颜色。\n\n喜欢的照片、海报，也能取出主要的几种颜色，变成一组色号。取色和读图片只有 Mac 能用，其他的在 Windows 上也能用，都不联网。",
+    "en": "Click anywhere on the screen and the color is copied, in the format you chose. Colors you’ve picked are kept, and you can sort them into palettes.\n\nChoose a color to see every way of writing it, and click one to copy it. Put it on a background to find out whether text is readable. If it isn’t, you get the closest color that is.\n\nAny photo or poster you like can become a set of color codes too. Picking from the screen and reading images work on Mac only. Everything else works on Windows as well, and nothing goes online."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "color",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "pink",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "graycard",
+      "name": {
+        "zh": "灰卡",
+        "en": "Gray card"
+      },
+      "light": {
+        "panel": "#f7f7f7",
+        "text": "#262626",
+        "sub": "#5c5c5c",
+        "selected": "#e4e4e4",
+        "accent": "#3d3d3d"
+      },
+      "dark": {
+        "panel": "#1a1a1a",
+        "text": "#f1f1f1",
+        "sub": "#ababab",
+        "selected": "#343434",
+        "accent": "#e6e6e6"
+      }
+    },
+    {
+      "id": "swatchbook",
+      "name": {
+        "zh": "色卡本",
+        "en": "Swatch book"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#fbf7f0",
+        "text": "#2b2519",
+        "sub": "#635a48",
+        "selected": "#ece2d0",
+        "accent": "#a3491f"
+      },
+      "dark": {
+        "panel": "#1b1711",
+        "text": "#f5f0e7",
+        "sub": "#b1a794",
+        "selected": "#38301f",
+        "accent": "#ec9460"
+      }
+    },
+    {
+      "id": "night",
+      "name": {
+        "zh": "夜间画室",
+        "en": "Night studio"
+      },
+      "dark": {
+        "panel": "#101216",
+        "text": "#eef0f4",
+        "sub": "#a3a8b3",
+        "selected": "#272b35",
+        "accent": "#7fb2ff"
+      }
+    }
+  ],
+  "results": "(?i)^\\s*(#?[0-9a-f]{3,8}|(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\\(.{3,80}\\)|[a-z]{3,20})\\s*;?\\s*$",
+  "commands": [
+    {
+      "id": "pick",
+      "title": {
+        "zh": "取一个颜色",
+        "en": "Pick a color"
+      },
+      "platforms": [
+        "macos"
+      ],
+      "icon": "assets/pick.svg",
+      "keywords": [
+        "color",
+        "picker",
+        "eyedropper",
+        "屏幕取色",
+        "取色",
+        "吸管",
+        "颜色",
+        "色号"
+      ]
+    },
+    {
+      "id": "desk",
+      "title": {
+        "zh": "颜色和色板",
+        "en": "Colors and palettes"
+      },
+      "mode": "window",
+      "icon": "assets/recent.svg",
+      "keywords": [
+        "color",
+        "palette",
+        "swatch",
+        "颜色",
+        "色板",
+        "调色板",
+        "配色"
+      ]
+    },
+    {
+      "id": "recent",
+      "title": {
+        "zh": "取过的颜色",
+        "en": "Recent colors"
+      },
+      "mode": "view",
+      "icon": "assets/recent.svg",
+      "keywords": [
+        "color",
+        "history",
+        "颜色",
+        "调色板"
+      ]
+    },
+    {
+      "id": "convert",
+      "title": {
+        "zh": "换颜色写法",
+        "en": "Convert a color"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/drop.svg",
+      "keywords": [
+        "color",
+        "format",
+        "hex",
+        "rgb",
+        "hsl",
+        "oklch",
+        "颜色格式",
+        "色号"
+      ]
+    },
+    {
+      "id": "contrast",
+      "title": {
+        "zh": "检查颜色对比度",
+        "en": "Check color contrast"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/half.svg",
+      "keywords": [
+        "contrast",
+        "wcag",
+        "对比度检查",
+        "无障碍",
+        "accessibility"
+      ]
+    },
+    {
+      "id": "palette",
+      "title": {
+        "zh": "从图片取色",
+        "en": "Colors from an image"
+      },
+      "mode": "view",
+      "search": false,
+      "platforms": [
+        "macos"
+      ],
+      "icon": "assets/palette.svg",
+      "keywords": [
+        "palette",
+        "image",
+        "图片取色",
+        "主色",
+        "配色"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "format",
+      "type": "select",
+      "title": {
+        "zh": "复制成什么写法",
+        "en": "Copy as"
+      },
+      "default": "HEX",
+      "options": [
+        {
+          "value": "HEX",
+          "title": {
+            "zh": "HEX",
+            "en": "HEX"
+          }
+        },
+        {
+          "value": "RGB",
+          "title": {
+            "zh": "RGB",
+            "en": "RGB"
+          }
+        },
+        {
+          "value": "HSL",
+          "title": {
+            "zh": "HSL",
+            "en": "HSL"
+          }
+        },
+        {
+          "value": "OKLCH",
+          "title": {
+            "zh": "OKLCH",
+            "en": "OKLCH"
+          }
+        },
+        {
+          "value": "Display P3",
+          "title": {
+            "zh": "Display P3",
+            "en": "Display P3"
+          }
+        },
+        {
+          "value": "SwiftUI",
+          "title": {
+            "zh": "SwiftUI",
+            "en": "SwiftUI"
+          }
+        },
+        {
+          "value": "UIKit",
+          "title": {
+            "zh": "UIKit",
+            "en": "UIKit"
+          }
+        }
+      ]
+    }
+  ],
+  "permissions": {
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "selection.read": {
+      "zh": "选中色号或图片再打开，直接拿来用",
+      "en": "Uses the color code or image you have selected right away"
+    },
+    "program": {
+      "zh": "看清屏幕上的像素，读图片里的颜色",
+      "en": "Reads the pixels on screen and the colors in an image"
+    }
+  }
+}

@@ -46,6 +46,7 @@ const write = (id: string, draft: Draft) => {
 };
 
 export function Library(props: { /** 一打开就到设置。 */ habits?: boolean; /** 放进大窗口下面的那个应用。 */ insert: (id: string) => Promise<void>; copy: (draft: Draft) => Promise<void>; exportAll: () => Promise<void> }) {
+  watchApps();
   const shelf = signal(props.habits ? "settings" : "all");
   const text = signal("");
   /** 选中的几条；正好一条就在右边打开。 */
@@ -316,24 +317,42 @@ function Row(props: { snippet: Snippet; on: boolean; press: (event: PressEvent) 
 
 const PAUSE = 500;
 /**
- * 只在哪些应用里展开。选应用的零件只认清单里的一项设置，所以借 `editing` 那一项：先放进这条的，等它到了再跟着变。
- * shortcut: SDK 有了能直接给值的选应用零件，就换掉。
+ * 只在哪些应用里展开。选应用的零件只认清单里的一项设置，所以借一项来用：先放进这条的，等它到了再跟着变。
+ * 系统的选择窗口开着时能切到别的片段，所以两项轮着借，选好的记到借它的那一条，不是现在开着的那条。
+ * shortcut: 选择窗口开着时连着打开另外两条的这一格，还是会记错；SDK 有了能直接给值的选应用零件，就换掉。
  */
-function OnlyIn(props: { apps: string; change: (apps: string) => void }) {
-  const wanted = untracked(() => props.apps);
-  const now = () => (setting<string[] | undefined>("editing") ?? []).join("\n");
-  let ready = false;
-  if (now() !== wanted) void saveSetting("editing", appsOf({ apps: wanted }));
-  effect(() => {
-    const next = now();
+const SLOTS = ["editing", "editing-2"];
+const lent = new Map<string, { owner: string; value: string; here: boolean }>();
+/** 开着的那条自己收，好和没存的字一起存。 */
+const takers = new Map<string, (apps: string) => void>();
+let turn = 0;
+const listed = (slot: string) => (setting<string[] | undefined>(slot) ?? []).join("\n");
+/** 在 `Library` 里跑，片段切走了它还在。 */
+function watchApps(): void {
+  for (const slot of SLOTS) effect(() => {
+    const next = listed(slot);
     untracked(() => {
-      if (!ready) return void (ready = next === wanted);
-      if (next !== props.apps) props.change(next);
+      const one = lent.get(slot);
+      if (!one) return;
+      if (!one.here) return void (one.here = next === one.value);
+      if (next === one.value) return;
+      one.value = next;
+      const take = takers.get(one.owner);
+      if (take) return take(next);
+      const old = byId(one.owner);
+      if (old) void perform(() => write(one.owner, { ...from(old), apps: next }));
     });
   });
+}
+function OnlyIn(props: { id: string; apps: string }) {
+  const [owner, wanted] = untracked(() => [props.id, props.apps] as const);
+  const slot = SLOTS[turn++ % SLOTS.length]!;
+  const here = untracked(() => listed(slot)) === wanted;
+  lent.set(slot, { owner, value: wanted, here });
+  if (!here) void saveSetting(slot, appsOf({ apps: wanted }));
   return (
     <View style={{ marginTop: 6, gap: 7 }}>
-      <AppsSetting id="editing" label={say("只在这些应用里展开", "Expand only in these apps")} />
+      <AppsSetting id={slot} label={say("只在这些应用里展开", "Expand only in these apps")} />
       <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("空着就在哪都展开。同一个缩写，写了应用的优先", "Leave it empty to expand everywhere. With the same keyword, the one with apps wins")}</Text>
     </View>
   );
@@ -366,7 +385,11 @@ function Editor(props: { id: string; insert: (id: string) => Promise<void>; copy
     clearTimeout(timer);
     timer = setTimeout(() => void perform(flush), PAUSE);
   };
-  cleanup(() => void untracked(() => perform(flush)));
+  takers.set(id, (apps) => set({ apps }));
+  cleanup(() => {
+    takers.delete(id);
+    void untracked(() => perform(flush));
+  });
   effect(() => {
     const now = stored();
     untracked(() => {
@@ -457,7 +480,7 @@ function Editor(props: { id: string; insert: (id: string) => Promise<void>; copy
               <Act title={say("跟着打的大小写变", "Match the case I type")} symbol="textformat" on={draft().cased} onPress={() => set({ cased: !draft().cased })} />
             </If>
           </View>
-          <If when={choosing()}><OnlyIn apps={draft().apps} change={(apps) => set({ apps })} /></If>
+          <If when={choosing()}><OnlyIn id={id} apps={draft().apps} /></If>
         </If>
       </View>
       <View style={{ height: 1, marginTop: 12, marginHorizontal: 32, backgroundColor: page().shore }} />

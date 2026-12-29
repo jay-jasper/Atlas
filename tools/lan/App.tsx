@@ -37,6 +37,8 @@ const connect = () =>
     },
     end({ err }) { helper = undefined; if (err.trim()) setProblem(err.trim()); },
     keep: true,
+    // 用过一次、又没关掉接收的，重启以后接着收
+    first: () => (used() && setting<boolean>("receive") !== false ? { alias: String(setting("alias") ?? "") } : undefined),
   }));
 const send = async (message: object) => (await connect()).send(message);
 async function begin(): Promise<void> { await used.ready; if (!used()) await used.set(true); await send({ scan: true, alias: String(setting("alias") ?? "") }); }
@@ -134,5 +136,5 @@ tool({
   got: { view: () => <Got /> },
 }, () => {
   void last.ready.then(show);
-  void used.ready.then(() => { if (used() && setting<boolean>("receive") !== false) void send({ alias: String(setting("alias") ?? "") }); });
+  void used.ready.then(() => { if (used() && setting<boolean>("receive") !== false) void connect(); });
 });

@@ -5,12 +5,12 @@
     "en": "Screen recorder"
   },
   "summary": {
-    "zh": "录一块或整屏，能暂停，断电也留着前半段",
-    "en": "Record an area or the whole screen. Pause anytime, and keep what’s recorded even after a crash"
+    "zh": "录一块或整屏，录完就能剪，点过的地方自动放大",
+    "en": "Record an area or the whole screen, then edit it with automatic zooms"
   },
   "about": {
-    "zh": "框一块或者录整块屏幕，能带上电脑的声音、麦克风和摄像头。中途可以暂停，随手记下章节。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n录完进录像库，再从那里交给剪辑、转 GIF 这些工具。",
-    "en": "Record an area or a whole screen, with system sound, microphone and camera if you want them. Pause any time and drop chapter marks as you go.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nRecordings land in a library, ready to hand to other tools for trimming or turning into a GIF."
+    "zh": "框一块或者录整块屏幕，能带上电脑的声音、麦克风和摄像头。中途可以暂停，随手记下章节。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n录完直接进剪辑台：剪掉头尾，点过的地方自动放大，光标画大一点，再换个背景。原来的录像不动，成片存在旁边。\n\n录过的都在录像库里，随时回去再剪。",
+    "en": "Record an area or a whole screen, with system sound, microphone and camera if you want them. Pause any time and drop chapter marks as you go.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nWhen you finish, the editor opens: trim the ends, zoom in automatically where you clicked, enlarge the pointer and change the backdrop. The original stays untouched and the finished video is saved next to it.\n\nEverything you’ve recorded is in the library, ready to edit again."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -131,6 +131,31 @@
       ]
     },
     {
+      "id": "edit",
+      "title": {
+        "zh": "剪辑录像",
+        "en": "Edit a recording"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "edit",
+        "trim",
+        "zoom",
+        "cut",
+        "screen studio",
+        "编辑",
+        "剪辑",
+        "剪辑台",
+        "放大",
+        "背景",
+        "成片"
+      ]
+    },
+    {
       "id": "stop",
       "title": {
         "zh": "停止录屏",
@@ -173,12 +198,16 @@
   ],
   "permissions": {
     "program": {
-      "zh": "录屏幕、声音，你选了才录麦克风和摄像头；列出“图片/Atlas”里的录像",
-      "en": "Records the screen and sound, plus the microphone and camera if you choose them. Lists the videos in Pictures/Atlas"
+      "zh": "录屏幕、声音，你选了才录麦克风和摄像头；列出“图片/Atlas”里的录像，把剪好的存在旁边",
+      "en": "Records the screen and sound, plus the microphone and camera if you choose them. Lists the videos in Pictures/Atlas and saves edited ones next to them"
     },
     "tools.open": {
-      "zh": "把录像交给你装了的其他工具，例如编辑、转 GIF",
-      "en": "Hands the recording to your other tools, such as the editor or GIF maker"
+      "zh": "把录像交给视频处理，转 GIF 或者压小",
+      "en": "Hands a recording to Video tools to make a GIF or shrink it"
+    },
+    "selection.read": {
+      "zh": "剪你在访达里选中的录像",
+      "en": "Edits the recording you selected in Finder"
     }
   }
 }

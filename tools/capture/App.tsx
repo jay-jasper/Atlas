@@ -1,54 +1,32 @@
-import { activity, closePanel, files, openWindow, program, say, selection, setting, toast, tool } from "atlas-sdk";
-import { type Goal, hand, open } from "../shared/hand";
-import { helper } from "../shared/helper";
+import { closePanel, files, type Input, openWindow, say, selection, setting, tool } from "atlas-sdk";
+import { Browse } from "./Browse";
+import { Dress } from "./Dress";
+import { card, edit, pin, readText, redact, shoot, showPins, tellPins } from "./flow";
+import { Gallery } from "./Gallery";
 import { Hello } from "./Hello";
-import { Setup } from "./Setup";
+import { ask, stars } from "./shots";
 
-interface Done {
-  to: "c" | "s" | Goal;
-  file: string;
-  /** 留在库里了，不是临时图。 */
-  kept: boolean;
-  /** 用户选的文件夹写不进去，存到了平常的地方。 */
-  astray: boolean;
-  /** 屏幕上的位置，左上角起，点。 */
-  frame: number[];
-  /** 没框，只取了颜色。 */
-  color?: string;
-  /** 还缺录屏权限。 */
-  need?: string;
-}
-/** 标注久了 Atlas 会忘记这是用户开的头，不让接着打开别的工具；过了这么久就说一声还在忙。 */
-const LONG_MS = 40_000;
-const saving = () => ({ name: setting<string>("name") ?? "", type: setting<string>("type") ?? "png", folder: setting<string>("folder") ?? "" });
+const TYPES = ["png", "jpg", "jpeg", "heic", "tiff", "gif", "webp"];
+/** 交过来的，或者访达里选中的；都没有就让用户挑。 */
+const pictures = async (input: Input, many = false): Promise<string[]> => input.files ?? (await selection.read().catch(() => null))?.files ?? (await files.pick({ types: TYPES, many }));
+/** 交来的第四个位置是它在屏幕上原来的地方。 */
+const placeOf = (text?: string): number[] | undefined => {
+  try {
+    const at: unknown = JSON.parse(text ?? "");
+    return Array.isArray(at) && at.length === 4 ? (at as number[]) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const pinned = (what: string) => ({ run: () => (closePanel(), tellPins(what)) });
 
-/** 角上的卡片，由一直开着的那份程序画。上面的标注、贴住、上传回到这里做。 */
-const cards = helper<{ act?: "a" | "p" | "u"; file: string; frame: number[] }>("capture", ({ act, file, frame }) => {
-  if (act === "a") void shoot("edit", file).catch((error: Error) => toast(error.message, true));
-  else if (act) void hand(act, [file], JSON.stringify(frame)).then((opened) => (opened ? undefined : card({ back: true }))).catch((error: unknown) => console.warn(String(error)));
-});
-async function card(what: { add: string; kept: boolean; said: string; frame: number[] } | { back: true }): Promise<void> {
-  const goals = await open();
-  const buttons = [...(setting<string>("buttons") ?? "csapud")].filter((key) => "csad".includes(key) || goals.includes(key as Goal)).join("");
-  await cards.send({ ...what, ...saving(), buttons, corner: setting("corner") ?? "br", seconds: Number(setting("hold")) || 5 });
+/** 每天清一次过期的。收藏没读出来就不清。 */
+async function tidy(): Promise<void> {
+  const keep = await stars.ready;
+  await ask<number>("old", setting<string>("days") ?? "30", ...keep);
 }
+const DAY_MS = 86_400_000;
 
-async function shoot(mode: string, file?: string): Promise<void> {
-  closePanel();
-  const goals = await open();
-  const long = setTimeout(() => activity.set({ id: "marking", title: say("正在标注截图", "Annotating a capture") }), LONG_MS);
-  const options = { ...saving(), file, goals: ["c", "s", ...goals].join(""), keep: setting("keep") !== false, delay: Number(setting("delay")) || 3, pointer: setting("pointer") === true, clear: setting("clear") !== false };
-  const done = await program.json<Done | null>("capture", [mode, JSON.stringify(options)], { seconds: 3600 }).finally(() => {
-    clearTimeout(long);
-    activity.end("marking");
-  });
-  if (!done) return;
-  if (done.need) return openWindow("hello");
-  if (done.color) return toast(say(`已复制 ${done.color}`, `Copied ${done.color}`));
-  if (done.astray) toast(say("你选的文件夹写不进去，这张存到了 图片/Atlas", "Couldn’t write to your folder, so this one is in Pictures/Atlas"), true);
-  if (done.to === "c" || done.to === "s") return card({ add: done.file, kept: done.kept, said: done.to === "c" ? say("已复制", "Copied") : say("已存好", "Saved"), frame: done.frame });
-  await hand(done.to, done.to === "w" ? [] : [done.file], JSON.stringify(done.frame));
-}
 tool(
   {
     area: { run: () => shoot("area") },
@@ -57,17 +35,35 @@ tool(
     screen: { run: () => shoot("screen") },
     timer: { run: () => shoot("timer") },
     recall: { run: () => (closePanel(), card({ back: true })) },
-    edit: {
+    edit: { run: async (input) => { const [file] = await pictures(input); if (file) await edit(file); } },
+    scroll: { run: () => shoot("area", { goal: "w" }) },
+    text: { run: () => shoot("area", { goal: "t" }) },
+    "text-file": { run: async (input) => { const all = await pictures(input, true); if (all.length) await readText(all); } },
+    redact: { run: () => shoot("area", { goal: "x" }) },
+    "redact-file": { run: async (input) => { const [file] = await pictures(input); if (file) await redact(file); } },
+    pin: pinned("clipboard"),
+    "pin-file": {
       async run(input) {
-        const file = input.files?.[0] ?? (await selection.read().catch(() => null))?.files?.[0] ?? (await files.pick({ types: ["png", "jpg", "jpeg", "heic", "tiff", "gif", "webp"] }))[0];
-        if (file) await shoot("edit", file);
+        closePanel();
+        const all = (await pictures(input, true)).slice(0, 10);
+        for (const file of all) await pin(file, all.length === 1 ? placeOf(input.text) : undefined);
       },
     },
-    // 这两个窗口不是命令，只由工具自己打开
-    settings: { window: { title: () => say("截图设置", "Capture settings"), width: 1060, height: 700, minWidth: 880, minHeight: 560, view: () => <Setup /> } },
+    "pin-back": pinned("back"),
+    "pin-click": pinned("click"),
+    "pin-hide": pinned("hide"),
+    beautify: { window: { title: () => say("美化截图", "Beautify a capture"), width: 940, height: 620, minWidth: 720, minHeight: 460, view: (input) => <Dress file={input.files?.[0]} /> } },
+    browse: { view: () => <Browse /> },
+    wall: { window: { title: () => say("截图", "Capture"), width: 1140, height: 740, minWidth: 780, view: (input) => <Gallery settings={input.id === "settings"} /> } },
+    // 不是命令，只由工具自己打开
     hello: { window: { title: () => say("开始截图", "Before your first capture"), width: 760, height: 440, minWidth: 700, minHeight: 420, view: () => <Hello start={() => shoot("area")} /> } },
   },
+  () => {
+    const go = () => void tidy().catch((error: unknown) => console.warn(String(error)));
+    go();
+    setInterval(go, DAY_MS);
+    showPins().catch((error: unknown) => console.warn(String(error)));
+  },
   undefined,
-  undefined,
-  () => openWindow("settings"),
+  () => openWindow("wall", { id: "settings" }),
 );

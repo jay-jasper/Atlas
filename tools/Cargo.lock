@@ -493,6 +493,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "devtools"
+version = "1.0.0"
+dependencies = [
+ "md-5",
+ "sha1",
+ "sha2",
+ "tool",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -834,16 +844,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hash"
-version = "1.0.0"
-dependencies = [
- "md-5",
- "sha1",
- "sha2",
- "tool",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1172,14 +1172,6 @@ checksum = "7c8d2831f3eb9706eeac62164959a288f12c047a3c53b353c6c00d5d60eb5c7f"
 dependencies = [
  "byteorder-lite",
  "quick-error",
-]
-
-[[package]]
-name = "inbox"
-version = "1.0.0"
-dependencies = [
- "serde_json",
- "tool",
 ]
 
 [[package]]
@@ -2659,6 +2651,14 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "todo"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+ "tool",
+]
 
 [[package]]
 name = "tokio"

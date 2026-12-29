@@ -81,6 +81,8 @@ final class RestView: NSView {
     override func keyDown(with event: NSEvent) { if event.keyCode == 53 { finish() } }
 }
 var (every, length, enabled) = (1500.0, 20.0, true)
+/// 计时工具里正在专注。
+var focusing = false
 /// 连着用了多少秒；离开够久就归零。
 var worked = 0.0
 var warned: Date?
@@ -133,11 +135,11 @@ func tick() {
     if idle() < 60 { worked += step }
     if let from = warned {
         // 预告的时候开始开会了，也不打断
-        if busy() != nil { warned = nil; bar.orderOut(nil); worked = every - 60; return }
+        if (focusing || busy() != nil) { warned = nil; bar.orderOut(nil); worked = every - 60; return }
         let left = 20 - Int(now.timeIntervalSince(from))
         left > 0 ? bar.show(left) : bar.go()
     } else if worked >= every {
-        if busy() != nil { worked = every - 60 } else { warned = now }
+        if (focusing || busy() != nil) { worked = every - 60 } else { warned = now }
     }
     report()
 }
@@ -146,6 +148,7 @@ listen { d in
     if let n = d["every"] as? Double, n > 0 { every = n * 60 }
     if let n = d["length"] as? Double, n > 0 { length = n }
     if let on = d["on"] as? Bool { enabled = on; if !on { warned = nil; bar.orderOut(nil) } else { worked = 0 } }
+    if let on = d["focus"] as? Bool { focusing = on }
     if d["now"] != nil, resting == nil { bar.orderOut(nil); rest() }
     said = ""
     report()

@@ -1,59 +1,208 @@
 {
   "id": "atlas.present",
   "name": {
-    "zh": "演示模式",
-    "en": "Presentation mode"
+    "zh": "演示",
+    "en": "Presenting"
   },
   "summary": {
-    "zh": "屏幕不黑、桌面干净、不弹通知，结束都恢复原样",
-    "en": "Screen on, desktop clean, no interruptions. Everything goes back when you’re done"
+    "zh": "讲给别人看时用得上的：屏幕不黑、按键显示、光标高亮、在屏幕上画",
+    "en": "Everything for showing your screen: stay awake, show keys, highlight the pointer and draw"
   },
   "about": {
-    "zh": "演示前按一下：屏幕不会变黑，桌面图标藏起来，通知不弹。\n\n结束时再按一下，全部恢复原样。自动开勿扰要先设好一次。",
-    "en": "One press before you present: the screen stays on, the desktop icons disappear and notifications stay quiet.\n\nPress again and everything goes back to how it was. Do Not Disturb needs setting up once."
+    "zh": "演示前按一下“演示模式”：屏幕不会变黑，桌面图标藏起来，也可以打开勿扰。结束时再按一下，全部恢复原样。\n\n讲的时候还有几样能单独用：把按的快捷键显示在屏幕上，给光标加一圈光，用聚光灯把别处压暗，直接在屏幕上画，或者定住屏幕放大了讲。每样一条命令，都能设快捷键。\n\n也能选好几样，进演示模式时一起打开。只用其中一样，不会动桌面图标和勿扰。输密码时不显示按键，按过什么也不保存。",
+    "en": "Turn on presentation mode before you start: the screen stays on, desktop icons disappear, and Do Not Disturb can come on too. Turn it off and everything goes back to how it was.\n\nThe rest work on their own as well. Show the shortcuts you press, put a ring around your pointer, dim everything but a spotlight, draw right on the screen, or freeze it and zoom in. Each is one command and can have its own shortcut.\n\nYou can also pick a few to come on with presentation mode. Using just one never touches your desktop icons or Focus. Keys are hidden while you type a password, and nothing is saved."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
-  "category": "system",
+  "atlasApi": "1.4",
+  "category": "recording",
   "platforms": [
     "macos"
   ],
   "color": "orange",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "stage",
+      "name": {
+        "zh": "舞台",
+        "en": "Stage"
+      },
+      "dark": {
+        "panel": "#171218",
+        "text": "#f5eff5",
+        "sub": "#b2a7b3",
+        "selected": "#352a37",
+        "accent": "#ffb23e"
+      }
+    },
+    {
+      "id": "lecture",
+      "name": {
+        "zh": "讲堂",
+        "en": "Lecture hall"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#fbf6ee",
+        "text": "#2f2517",
+        "sub": "#685a45",
+        "selected": "#eee1cb",
+        "accent": "#a3501a"
+      },
+      "dark": {
+        "panel": "#1c160d",
+        "text": "#f6f0e6",
+        "sub": "#b4a996",
+        "selected": "#3b301f",
+        "accent": "#f09a55"
+      }
+    },
+    {
+      "id": "whiteboard",
+      "name": {
+        "zh": "白板",
+        "en": "Whiteboard"
+      },
+      "light": {
+        "panel": "#f7f9fa",
+        "text": "#21282c",
+        "sub": "#566067",
+        "selected": "#dfe6ea",
+        "accent": "#d23c2e"
+      },
+      "dark": {
+        "panel": "#13181a",
+        "text": "#eef2f4",
+        "sub": "#a4adb1",
+        "selected": "#2a3337",
+        "accent": "#ff8070"
+      }
+    }
+  ],
   "background": true,
+  "leave": true,
   "widget": "list",
   "commands": [
     {
       "id": "toggle",
       "title": {
-        "zh": "开始或结束演示",
-        "en": "Start or end presenting"
+        "zh": "开始或结束演示模式",
+        "en": "Start or end presentation mode"
       },
       "icon": "assets/toggle.svg",
       "keywords": [
         "present",
         "presentation",
         "meeting",
+        "awake",
         "演示",
         "会议",
-        "勿扰"
+        "勿扰",
+        "演示模式"
       ]
     },
     {
       "id": "setup",
       "title": {
-        "zh": "设好演示时自动开勿扰",
-        "en": "Set up Focus for presenting"
+        "zh": "演示",
+        "en": "Presenting"
       },
-      "mode": "view",
-      "search": false,
+      "mode": "window",
       "icon": "assets/setup.svg",
       "keywords": [
+        "present",
+        "presentation",
         "focus",
         "do",
         "not",
         "disturb",
+        "setup",
+        "演示模式",
         "勿扰",
-        "专注"
+        "专注",
+        "设置"
+      ]
+    },
+    {
+      "id": "keys",
+      "title": {
+        "zh": "打开或关掉按键显示",
+        "en": "Turn key display on or off"
+      },
+      "icon": "assets/keys.svg",
+      "keywords": [
+        "keystroke",
+        "keycast",
+        "show",
+        "keys",
+        "键盘",
+        "快捷键",
+        "按键显示"
+      ]
+    },
+    {
+      "id": "halo",
+      "title": {
+        "zh": "打开或关掉光标高亮",
+        "en": "Turn pointer highlight on or off"
+      },
+      "icon": "assets/halo.svg",
+      "keywords": [
+        "cursor",
+        "pointer",
+        "highlight",
+        "mouse",
+        "鼠标",
+        "光圈",
+        "光标高亮"
+      ]
+    },
+    {
+      "id": "spot",
+      "title": {
+        "zh": "打开或关掉聚光灯",
+        "en": "Turn the spotlight on or off"
+      },
+      "icon": "assets/spot.svg",
+      "keywords": [
+        "spotlight",
+        "dim",
+        "cursor",
+        "聚光灯"
+      ]
+    },
+    {
+      "id": "draw",
+      "title": {
+        "zh": "在屏幕上画",
+        "en": "Draw on the screen"
+      },
+      "icon": "assets/draw.svg",
+      "keywords": [
+        "draw",
+        "annotate",
+        "presentation",
+        "pen",
+        "画",
+        "标注",
+        "讲解",
+        "屏幕画笔"
+      ]
+    },
+    {
+      "id": "zoom",
+      "title": {
+        "zh": "定住屏幕并放大",
+        "en": "Freeze and zoom"
+      },
+      "icon": "assets/zoom.svg",
+      "keywords": [
+        "zoom",
+        "magnify",
+        "freeze",
+        "presentation",
+        "放大",
+        "屏幕画笔"
       ]
     }
   ],
@@ -85,15 +234,172 @@
       },
       "default": false,
       "note": {
-        "zh": "要先运行一次“设好演示时自动开勿扰”",
-        "en": "Run “Set up Focus for presenting” first"
+        "zh": "要先在快捷指令里设一次",
+        "en": "Needs setting up once in Shortcuts"
       }
+    },
+    {
+      "id": "withKeys",
+      "type": "switch",
+      "title": {
+        "zh": "进演示模式时打开按键显示",
+        "en": "Show keys in presentation mode"
+      },
+      "default": false
+    },
+    {
+      "id": "withHalo",
+      "type": "switch",
+      "title": {
+        "zh": "进演示模式时打开光标高亮",
+        "en": "Highlight the pointer in presentation mode"
+      },
+      "default": false
+    },
+    {
+      "id": "withSpot",
+      "type": "switch",
+      "title": {
+        "zh": "进演示模式时打开聚光灯",
+        "en": "Use the spotlight in presentation mode"
+      },
+      "default": false
+    },
+    {
+      "id": "which",
+      "type": "select",
+      "title": {
+        "zh": "按键显示，显示哪些",
+        "en": "Key display, what to show"
+      },
+      "default": "combo",
+      "options": [
+        {
+          "value": "combo",
+          "title": {
+            "zh": "只有快捷键",
+            "en": "Shortcuts only"
+          }
+        },
+        {
+          "value": "all",
+          "title": {
+            "zh": "打的字也显示",
+            "en": "Everything you type"
+          }
+        }
+      ]
+    },
+    {
+      "id": "place",
+      "type": "select",
+      "title": {
+        "zh": "按键显示，在哪",
+        "en": "Key display, position"
+      },
+      "default": "bottom",
+      "options": [
+        {
+          "value": "bottom",
+          "title": {
+            "zh": "屏幕下边",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "title": {
+            "zh": "屏幕上边",
+            "en": "Top"
+          }
+        }
+      ]
+    },
+    {
+      "id": "color",
+      "type": "select",
+      "title": {
+        "zh": "光标高亮的颜色",
+        "en": "Pointer highlight color"
+      },
+      "default": "yellow",
+      "options": [
+        {
+          "value": "yellow",
+          "title": {
+            "zh": "黄",
+            "en": "Yellow"
+          }
+        },
+        {
+          "value": "red",
+          "title": {
+            "zh": "红",
+            "en": "Red"
+          }
+        },
+        {
+          "value": "blue",
+          "title": {
+            "zh": "蓝",
+            "en": "Blue"
+          }
+        },
+        {
+          "value": "white",
+          "title": {
+            "zh": "白",
+            "en": "White"
+          }
+        }
+      ]
+    },
+    {
+      "id": "size",
+      "type": "select",
+      "title": {
+        "zh": "光标高亮的大小",
+        "en": "Pointer highlight size"
+      },
+      "default": "24",
+      "options": [
+        {
+          "value": "16",
+          "title": {
+            "zh": "小",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "24",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "36",
+          "title": {
+            "zh": "大",
+            "en": "Large"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ripple",
+      "type": "switch",
+      "title": {
+        "zh": "点击时荡开一圈",
+        "en": "Show a ripple on click"
+      },
+      "default": true
     }
   ],
   "permissions": {
     "program": {
-      "zh": "让屏幕保持亮着，藏起桌面图标，运行你设好的快捷指令",
-      "en": "Keeps the screen on, hides desktop icons and runs the shortcuts you set up"
+      "zh": "让屏幕保持亮着，藏起桌面图标，运行你设好的快捷指令；看你按了哪些快捷键、鼠标在哪，画在屏幕上，不保存；放大时先拍一张屏幕。打开哪样才做哪样",
+      "en": "Keeps the screen on, hides desktop icons and runs the shortcuts you set up. Watches the keys you press and where the pointer is to draw them on screen, and saves nothing. Zooming takes a picture of the screen first. Each part only runs while it’s on"
     }
   }
 }

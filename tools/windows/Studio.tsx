@@ -1,14 +1,16 @@
 // 布局工作台：像在制图桌上画图。中间是按真实比例画的屏幕，拖一块就是一个新位置；右边是全部位置的小图。
 import { accent, Act, Desk, DeskBar, fade, type FrontWindow, inkOn, page, perform, type Rect, say, Segments, SideHead, toast } from "atlas-sdk";
-import { Canvas, computed, keymap, PanResponder, resource, Scroll, signal, Text, untracked, View, type ViewStyle } from "nsh";
-import { Input } from "nsh/base";
+import { Canvas, cleanup, computed, effect, keymap, PanResponder, resource, Scroll, signal, Storage, Text, untracked, View, type ViewStyle } from "nsh";
 import { windowState } from "nsh/desktop";
 import { parseKeys, showKeys } from "../shared/keys";
 import manifest from "./atlas.json";
 import { Feel } from "./Feel";
 import { type Cells, drag, grab, type Group, groupOf, type Hold, same } from "./board";
 import { allSaved, forget, keep, loadSaved } from "./Custom";
+import { Layouts } from "./Layouts";
 import { FRAMES, previewOf, type Saved } from "./moves";
+import { Box, NameBox } from "./parts";
+import { Start, type StartProps } from "./Start";
 
 /** 屏幕有多大，和大窗口后面那个窗口。 */
 export interface Around {
@@ -47,14 +49,22 @@ const keyText = (keys: string) => {
 };
 const percent = (n: number) => `${+(n * 100).toFixed(1)}%`;
 
-export function Studio(props: { /** 一打开就到“手感”。 */ feel?: boolean; look: () => Promise<Around | null>; place: (saved: Saved, screen: number) => Promise<void> }) {
+export type Page = "draw" | "layouts" | "feel";
+export function Studio(props: { /** 一打开就到哪一页，不写是“位置”。 */ open?: Page; ignored: string[]; look: () => Promise<Around | null>; place: (saved: Saved, screen: number) => Promise<void> } & Omit<StartProps, "look">) {
   void loadSaved();
-  const feel = signal(props.feel === true);
+  const where = signal<Page>(props.open ?? "draw");
+  /** 第一次打开。还没查到是 `null`；指明要去哪一页的不拦。 */
+  const fresh = signal<boolean | null>(props.open ? false : null);
+  if (!props.open) void Storage.getItem("started").then((seen) => fresh.set(!seen), () => fresh.set(false));
+  const started = () => {
+    fresh.set(false);
+    void Storage.setItem("started", "yes").catch((error: unknown) => console.warn(String(error)));
+  };
   // 切回来时，后面的窗口可能换了。工作台不在最前面时看不出谁在它后面，留着上次的
-  const around = resource(() => (windowState()?.focused ? "front" : "away"), async (where): Promise<Around | null> => {
+  const around = resource(() => (windowState()?.focused ? "front" : "away"), async (focus): Promise<Around | null> => {
     const before = untracked(() => around()?.behind) ?? null;
     const now = await props.look().catch(() => null);
-    return now && where === "away" ? { ...now, behind: before } : now;
+    return now && focus === "away" ? { ...now, behind: before } : now;
   });
   const chosenScreen = signal<number | null>(null);
   const screens = () => (around()?.screens.length ? around()!.screens : [PLAIN]);
@@ -135,29 +145,39 @@ export function Studio(props: { /** 一打开就到“手感”。 */ feel?: boo
     redraw(now ? drag(resize ? [dx ? 1 : 0, dy ? 1 : 0] : [0, 0], now, [0, 0], [dx / columns, dy / rows], cells()) : [0, 0, 1 / columns, 1 / rows]);
   };
   const steps = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
-  for (const [key, [dx, dy]] of Object.entries(steps)) {
-    // 在名字框里，方向键还是移光标
-    keymap.bind(key, nudge(dx, dy, false), { scope: "window", repeat: true });
-    keymap.bind(`shift+${key}`, nudge(dx, dy, true), { scope: "window", repeat: true });
-  }
   const here = { when: "always", scope: "window" } as const;
-  keymap.bind("mod+s", () => void perform(save), here);
-  keymap.bind("mod+enter", () => void perform(place), here);
-  keymap.bind("escape", () => show(null), here);
+  // 只在这一页用，别的页有自己的
+  effect(() => {
+    if (where() !== "draw" || fresh() !== false) return;
+    const off = [
+      keymap.bind("mod+s", () => void perform(save), here),
+      keymap.bind("mod+enter", () => void perform(place), here),
+      keymap.bind("escape", () => show(null), here),
+    ];
+    for (const [key, [dx, dy]] of Object.entries(steps)) {
+      // 在名字框里，方向键还是移光标
+      off.push(keymap.bind(key, nudge(dx, dy, false), { scope: "window", repeat: true }), keymap.bind(`shift+${key}`, nudge(dx, dy, true), { scope: "window", repeat: true }));
+    }
+    cleanup(() => off.forEach((stop) => stop()));
+  });
 
   return (
     <Desk>
-      <DeskBar clear title={say("布局工作台", "Layout studio")} note={feel() ? "" : around() === null ? say("屏幕先按 16:10 画。在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，才能照真的画、才能放窗口", "Drawn at 16:10 for now. Allow Atlas in System Settings › Privacy & Security › Accessibility to use your real display") : ""}>
-        <If when={screens().length > 1}>
+      <If when={fresh()}><Start look={props.look} place={props.place} back={props.back} rectangle={props.rectangle} done={started} /></If>
+      <If when={fresh() === false}>
+      <DeskBar clear title={say("布局工作台", "Layout studio")} note={where() === "feel" ? "" : around() === null ? say("屏幕先按 16:10 画。在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，才能照真的画、才能放窗口", "Drawn at 16:10 for now. Allow Atlas in System Settings › Privacy & Security › Accessibility to use your real display") : ""}>
+        <If when={where() !== "layouts" && screens().length > 1}>
           <Segments label={say("哪块屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosenScreen.set(Number(i))} />
         </If>
-        <If when={!feel()}>
+        <If when={where() === "draw"}>
         <Stepper unit={[say("列", "columns"), say("一列", "one column")]} value={cells()[0]} onChange={(n) => cells.set([n, cells()[1]])} />
         <Stepper unit={[say("行", "rows"), say("一行", "one row")]} value={cells()[1]} onChange={(n) => cells.set([cells()[0], n])} />
         </If>
-        <Segments label={say("看哪一页", "Page")} value={feel() ? "feel" : "draw"} options={[{ value: "draw", title: say("位置", "Positions") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={(next) => feel.set(next === "feel")} />
+        <Segments label={say("看哪一页", "Page")} value={where()} options={[{ value: "draw", title: say("位置", "Positions") }, { value: "layouts", title: say("布局", "Layouts") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={where.set} />
       </DeskBar>
-      <If when={!feel()} else={<Feel screen={screen()} />}>
+      <If when={where() === "layouts"}><Layouts ignored={props.ignored} /></If>
+      <If when={where() === "feel"}><Feel screen={screen()} /></If>
+      <If when={where() === "draw"}>
       <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
         <Board screen={screen()} cells={cells()} frame={frame()} title={entry()?.title ?? name()} onChange={redraw} onClear={() => show(null)} />
         <View style={{ width: DRAWER, borderLeftWidth: 1, borderColor: page().shore }}>
@@ -195,7 +215,7 @@ export function Studio(props: { /** 一打开就到“手感”。 */ feel?: boo
             <>
               <Box flex caption={draft() ? say("新位置的名字", "New position") : mine() ? say("名字", "Name") : say("Atlas 自带的位置", "Built-in position")}>
                 <If when={draft() || mine()} else={<Text style={{ height: 28, lineHeight: 28, fontSize: 15, fontWeight: 600, numberOfLines: 1, color: page().text }}>{entry()?.title ?? ""}</Text>}>
-                  <NameBox value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
+                  <NameBox hint={say("起个名字，例如“左边窄条”", "Name it, for example “Narrow left”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
                 </If>
               </Box>
               <Box width={176} caption={say("宽和高", "Size")}>
@@ -226,40 +246,13 @@ export function Studio(props: { /** 一打开就到“手感”。 */ feel?: boo
         </If>
       </View>
       </If>
+      </If>
     </Desk>
   );
 }
 const titleIn = (one: Omit<Entry, "title"> & { title?: string }) => one.title ?? titleOf(one.id);
 /** 应用的名字太长时，按钮不能撑开。 */
 const short = (name: string) => (name.length > 12 ? `${name.slice(0, 11)}…` : name);
-
-/** 图纸右下角那种标题栏的一格。 */
-function Box(props: { caption: string; width?: number; flex?: boolean; children?: unknown }) {
-  return (
-    <View style={{ flex: props.flex ? 1 : undefined, minWidth: 0, width: props.width, paddingHorizontal: 16, gap: 3, justifyContent: "center", borderRightWidth: 1, borderColor: page().shore }}>
-      <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{props.caption}</Text>
-      {props.children as never}
-    </View>
-  );
-}
-
-function NameBox(props: { value: string; onChange: (value: string) => void; onSubmit: () => void }) {
-  const focused = signal(false);
-  return (
-    <Input
-      autoCorrect={false}
-      accessibilityLabel={say("名字", "Name")}
-      placeholder={say("起个名字，例如“左边窄条”", "Name it, for example “Narrow left”")}
-      maxLength={100}
-      value={props.value}
-      onChange={({ value }) => props.onChange(value)}
-      onSubmit={props.onSubmit}
-      onFocus={() => focused.set(true)}
-      onBlur={() => focused.set(false)}
-      style={{ height: 28, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 7, fontSize: 15, fontWeight: 600, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected, boxShadow: focused() ? `0 0 0 2px ${fade(accent(), 0.55)}` : "none" }}
-    />
-  );
-}
 
 function Stepper(props: { unit: [many: string, one: string]; value: number; onChange: (value: number) => void }) {
   const button = (sign: string, label: string, by: number) => {

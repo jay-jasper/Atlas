@@ -84,8 +84,8 @@ tool(
       },
       end: ({ err }) => { if (err.trim()) toast(err.trim(), true); },
       keep: true,
+      first: () => ({ names: names(), bar: setting<boolean>("bar") === true }),
     });
-    await helper.send({ names: names() });
     effect(() => void helper?.send({ bar: setting<boolean>("bar") === true }));
   },
 );

@@ -21,6 +21,8 @@ func kind(_ id: AudioObjectID) -> String {
     case kAudioDeviceTransportTypeUSB: return "usb"
     case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: return "display"
     case kAudioDeviceTransportTypeAirPlay: return "airplay"
+    // 几台拼成的，不能再拿来单独放一个应用的声音
+    case kAudioDeviceTransportTypeAggregate: return "aggregate"
     default: return "other"
     }
 }
@@ -89,7 +91,11 @@ Property(audioSystem, kAudioHardwarePropertyDevices).watch {
     for wait in [0.6, 2.0] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { hold(); refresh() } }
 }
 for way in ways.values { Property(audioSystem, way.usual).watch { if way.name == "in" { hold() }; refresh() } }
+startMixer()
 listen { d in
+    mixer(d)
+    // 只说应用的事，设备没变
+    if d["wants"] != nil && d.count == 1 { return }
     if let o = d["order"] as? [String: [String]] { order = o; if present.isEmpty { for way in ways.values { present[way.name] = Set(devices(way).map(uid)) } } }
     if let id = d["lock"] as? String { lock = id; hold() }
     if let name = d["way"] as? String, let way = ways[name], let id = find(d["id"] as? String ?? "", way) {
@@ -108,4 +114,6 @@ listen { d in
     }
     refresh()
 }
+// 意外退出、重新启动以后什么都不知道，让工具把设置再说一遍
+tell(["ready": true])
 stay()

@@ -1,5 +1,5 @@
 // 录像库，一间小放映室：上面是银幕和控制台，按一下就开始录；下面是一条胶片，一格一段录过的。
-import { accent, Act, Desk, DeskBar, fade, inkOn, look, Nothing, page, perform, say, Segments, Symbol, toast, Toggle, tools } from "atlas-sdk";
+import { accent, Act, Desk, DeskBar, fade, inkOn, look, Nothing, openWindow, page, perform, say, Segments, Symbol, toast, Toggle, tools } from "atlas-sdk";
 import { cleanup, computed, effect, Image, keymap, List, type ListRef, type PressEvent, resource, signal, Text, untracked, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { currentWindow, Menu } from "nsh/desktop";
@@ -26,7 +26,7 @@ export function Studio() {
   const picked = signal<string | null>(null);
   const naming = signal<string | null>(null);
   const failed = signal("");
-  const can = resource(() => tools.can(["atlas.recedit/open", "atlas.gif/make", "atlas.vidsmall/shrink"]).catch((): string[] => []));
+  const can = resource(() => tools.can(["atlas.video/gif", "atlas.video/shrink"]).catch((): string[] => []));
   let list: ListRef | undefined;
 
   const window = currentWindow();
@@ -59,9 +59,9 @@ export function Studio() {
     const other = (id: string, title: string, symbol: string) => (can()?.includes(id) ? [{ id, title, symbol, run: () => hand(id, clip) }] : []);
     return [
       { id: "play", title: say("播放", "Play"), symbol: "play.fill", run: () => play(clip.path) },
-      ...other("atlas.recedit/open", say("编辑", "Edit"), "slider.horizontal.below.rectangle"),
-      ...other("atlas.gif/make", say("转 GIF", "Make GIF"), "square.stack.3d.down.right"),
-      ...other("atlas.vidsmall/shrink", say("压小", "Shrink"), "arrow.down.right.and.arrow.up.left"),
+      { id: "edit", title: say("剪辑", "Edit"), symbol: "slider.horizontal.below.rectangle", run: () => openWindow("edit", { files: [clip.path] }) },
+      ...other("atlas.video/gif", say("转 GIF", "Make GIF"), "square.stack.3d.down.right"),
+      ...other("atlas.video/shrink", say("压小", "Shrink"), "arrow.down.right.and.arrow.up.left"),
       { id: "rename", title: say("改名", "Rename"), symbol: "pencil", run: () => naming.set(clip.path) },
       { id: "reveal", title: say("在访达里显示", "Show in Finder"), symbol: "folder", run: () => reveal(clip.path) },
       { id: "trash", title: say("移到废纸篓", "Move to Trash"), symbol: "trash", run: () => drop(clip) },
@@ -95,7 +95,7 @@ export function Studio() {
   keymap.bind("escape", () => (naming() ? naming.set(null) : picked.set(null)), { scope: "window", when: "always" });
   keymap.bind("up", () => step(-1), { ...quiet, repeat: true });
   keymap.bind("down", () => step(1), { ...quiet, repeat: true });
-  for (const [key, id] of [["space", "play"], ["enter", "play"], ["mod+r", "rename"], ["mod+shift+f", "reveal"], ["mod+backspace", "trash"]] as const) {
+  for (const [key, id] of [["space", "play"], ["enter", "play"], ["mod+e", "edit"], ["mod+r", "rename"], ["mod+shift+f", "reveal"], ["mod+backspace", "trash"]] as const) {
     keymap.bind(key, () => {
       const clip = chosen();
       if (clip) void perform(deeds(clip).find((d) => d.id === id)!.run);
@@ -233,7 +233,7 @@ function Console() {
         <Segments label={say("开始前数几秒", "Countdown")} value={String(options().wait)} options={[{ value: "0", title: say("不数", "None") }, { value: "3", title: "3" }, { value: "5", title: "5" }]} onChange={(wait) => change({ wait: Number(wait) })} />
       </Line>
       <Line label={say("录完以后", "When finished")}>
-        <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("进编辑器", "Edit") }, { value: "file", title: say("直接存好", "Just save") }]} onChange={(after) => change({ after })} />
+        <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("去剪辑", "Edit it") }, { value: "file", title: say("直接存好", "Just save") }]} onChange={(after) => change({ after })} />
       </Line>
     </View>
   );

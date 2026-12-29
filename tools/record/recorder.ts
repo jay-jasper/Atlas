@@ -1,5 +1,5 @@
 // 录屏本身：同一份设置、同一个正在录的程序。命令和录像库都从这里走。
-import { activity, closePanel, program, type Running, say, toast, tools } from "atlas-sdk";
+import { activity, closePanel, openWindow, program, type Running, say, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import { saved } from "../shared/saved";
 
@@ -24,8 +24,9 @@ export async function start(what: "area" | "screen"): Promise<void> {
   closePanel();
   try {
     const o = await options.ready;
-    // 装了编辑器，光标就单独存，到那里再画；没装就直接画进去
-    const edit = o.after === "edit" && (await tools.can(["atlas.recedit/open"])).length > 0;
+    // 要剪的，光标单独存，到剪辑台再画；不剪就直接画进去
+    const edit = o.after === "edit";
+    let next = "";
     helper = await program.start<{ began?: boolean; path?: string; paused?: boolean; at?: number; said?: string; problem?: string; file?: string; because?: string } | null>("record", ["record"], {
       message(m) {
         if (!m) return;
@@ -40,13 +41,14 @@ export async function start(what: "area" | "screen"): Promise<void> {
         }
         if (m.said) toast(m.said);
         if (m.problem) toast(m.problem, true);
-        if (m.file) void done(m.file, m.because ?? "", edit);
+        if (m.file) { if (edit) next = m.file; void done(m.file, m.because ?? "", edit); }
       },
       end({ err }) {
         helper = undefined;
         live.set(null);
         activity.end("record");
         studio.window?.show();
+        if (next) openWindow("edit", { files: [next] }); // 录像库回来以后再开，才在最前面
         if (err.trim()) toast(err.trim(), true);
       },
     });
@@ -58,10 +60,10 @@ export async function start(what: "area" | "screen"): Promise<void> {
 }
 async function done(file: string, because: string, edit: boolean): Promise<void> {
   live.set(null);
-  activity.end("record"); // 先说做完了，Atlas 才让打开编辑器
+  activity.end("record");
   made.update((n) => n + 1);
   if (because) toast(say(`录屏停了：${because}。前面的已经存好`, `Recording stopped: ${because}. What was recorded is saved`), true);
-  if (edit && (await tools.open("atlas.recedit/open", { files: [file] }))) return;
+  if (edit) return;
   if (!because) toast(say("已存好", "Saved"));
   // 录像库开着，新的一段就在最上面，不用再打开访达
   if (!studio.window) await program.json("record", ["reveal", file]);

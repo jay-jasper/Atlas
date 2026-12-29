@@ -1,0 +1,61 @@
+import { expect, open, test } from "nsh/test";
+
+/** 假的 Atlas：存的东西放在内存里，记下说过的话。 */
+async function shown(settings: object = {}) {
+  const kept = new Map<string, string>();
+  const did: Record<string, any[]> = {};
+  const note = (name: string) => (data: unknown) => { (did[name] ??= []).push(data); return null; };
+  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.window", "ui.open", "ui.toast", "ui.key", "notify.close", "widget.set", "notify.show", "activity.set", "menuBar.set"].map((name) => [name, note(name)]));
+  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 900, height: 700, host: { handlers: {
+    ...quiet, "settings.all": { seconds: true, work: 25, short: 5, long: 15, every: 4, auto: true, ...settings }, "settings.list": [], "commands.hotkeyList": [],
+    "db.run": (steps: unknown) => (steps as { sql: string; params?: any[] }[]).map(({ sql, params = [] }) => {
+      if (sql.startsWith("INSERT OR REPLACE INTO saved")) kept.set(params[0], params[1]);
+      if (sql.startsWith("INSERT OR REPLACE INTO sessions")) note("session")(params);
+      return sql.startsWith("SELECT value") && kept.has(params[0]) ? [{ value: kept.get(params[0]) }] : [];
+    }),
+  } as never } } as never);
+  await app.host.send("look", { chinese: true, bar: true } as never);
+  await app.wait(80);
+  const run = async (command: string, args?: object) => { await app.host.send("run", { command, input: args ? { args } : null } as never); await app.wait(40); };
+  const last = (name: string) => did[name]?.at(-1);
+  return { app, did, run, last, bar: () => (last("menuBar.set") as { parts: Record<string, unknown>[] }).parts };
+}
+
+test("专注：写目标、菜单栏先说它、告诉别的工具是哪一段；停掉记下时长", async () => {
+  const { run, last, bar } = await shown();
+  expect(bar()).toEqual([{ symbol: "timer" }]);
+  await run("new", { time: "3 分钟 泡面" });
+  expect(bar()[0]).toEqual({ symbol: "timer" });
+  await run("focus", { goal: "写周报" });
+  expect([Object.keys(bar()[0]!), bar()[1]!.text]).toEqual([["meter"], "25:00"]);
+  const said = last("activity.set");
+  expect([said.id, said.title, said.note, said.until > Date.now()]).toEqual(["clock", "专注", "写周报", true]);
+  expect(last("widget.set").rows.map((r: { title: string }) => r.title)).toEqual(["写周报", "泡面"]);
+  await run("focus");
+  expect([bar()[0], "until" in last("activity.set")]).toEqual([{ symbol: "pause" }, false]);
+  await run("focus-stop");
+  expect([last("session"), last("activity.set"), bar()[0]]).toEqual([undefined, { id: "clock", title: "" }, { symbol: "timer" }]); // 不到一分钟的不记
+});
+test("大窗口：写目标按回车就开始，跳到休息；窗口里也能开计时器", async () => {
+  const { app, run, last } = await shown();
+  await run("desk");
+  await app.type("label:这次要做什么", "看书");
+  await app.submit("label:这次要做什么");
+  await app.wait(40);
+  expect([last("activity.set").note, app.shows("role:button[暂停]")]).toEqual(["看书", true]);
+  await app.press("role:button[下一段]");
+  await app.wait(40);
+  expect([last("activity.set").title, "note" in last("activity.set"), app.shows("05:00") || app.shows("5:00")]).toEqual(["休息", false, true]);
+  await app.type("id:say", "10 分钟 煮蛋");
+  await app.submit("id:say");
+  await app.wait(40);
+  expect(app.shows("煮蛋")).toBe(true);
+});
+test("小窗打开时没有选中的，也没有焦点", async () => {
+  const { app } = await shown();
+  await app.host.send("bar", { icon: { x: 900, y: 0, width: 60, height: 24 }, screen: { x: 0, y: 0, width: 1440, height: 900 } });
+  await app.wait(50);
+  type Node = NonNullable<ReturnType<typeof app.accessibility>>;
+  const flat = (node: Node | null): Node[] => (node ? [node, ...(node.children ?? []).flatMap(flat)] : []);
+  expect([app.shows("role:button[开始秒表]"), flat(app.accessibility()).filter((n) => n.selected).length]).toEqual([true, 0]);
+});

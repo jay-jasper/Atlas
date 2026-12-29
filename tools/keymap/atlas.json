@@ -1,34 +1,93 @@
 {
   "id": "atlas.keymap",
   "name": {
-    "zh": "按键映射",
-    "en": "Key remapper"
+    "zh": "键盘",
+    "en": "Keyboard"
   },
   "summary": {
-    "zh": "大写锁定变成能用的键，不装驱动",
-    "en": "Make Caps Lock useful, with no driver"
+    "zh": "大写锁定变成能用的键，快捷键换成顺手的，F1、F2 一下切换",
+    "en": "Make Caps Lock useful, swap shortcuts, and switch what F1 and F2 do"
   },
   "about": {
-    "zh": "大写锁定平时几乎用不到，把它变成有用的键，再配上别的键打开应用。\n\n不装驱动，随时能暂停，恢复成原来的样子。",
-    "en": "You hardly ever need Caps Lock. Turn it into a useful key and combine it with others to open apps.\n\nThere’s no driver to install, and you can pause it at any time."
+    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\n写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
+    "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nUse F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "input",
   "platforms": [
     "macos"
   ],
   "color": "purple",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "keycaps",
+      "name": {
+        "zh": "键帽",
+        "en": "Keycaps"
+      },
+      "light": {
+        "panel": "#f7f6f3",
+        "text": "#292723",
+        "sub": "#5f5b53",
+        "selected": "#e5e2da",
+        "accent": "#6b4fc4"
+      },
+      "dark": {
+        "panel": "#171614",
+        "text": "#f2f0ec",
+        "sub": "#aca89f",
+        "selected": "#322f2a",
+        "accent": "#ab95ff"
+      }
+    },
+    {
+      "id": "terminal",
+      "name": {
+        "zh": "终端",
+        "en": "Terminal"
+      },
+      "font": "mono",
+      "dark": {
+        "panel": "#0c1512",
+        "text": "#e8f3ee",
+        "sub": "#9bb0a7",
+        "selected": "#1d322b",
+        "accent": "#4fd6a0"
+      }
+    },
+    {
+      "id": "beige",
+      "name": {
+        "zh": "老电脑",
+        "en": "Old computer"
+      },
+      "light": {
+        "panel": "#f6f0e1",
+        "text": "#2f2818",
+        "sub": "#665b43",
+        "selected": "#e6dbc0",
+        "accent": "#a34a1e"
+      },
+      "dark": {
+        "panel": "#1c1810",
+        "text": "#f5f0e4",
+        "sub": "#b3aa95",
+        "selected": "#3a3222",
+        "accent": "#ef9560"
+      }
+    }
+  ],
   "background": true,
   "commands": [
     {
       "id": "setup",
       "title": {
-        "zh": "按键映射",
-        "en": "Key remapper"
+        "zh": "键盘",
+        "en": "Keyboard"
       },
-      "mode": "view",
-      "search": false,
+      "mode": "window",
       "icon": "assets/setup.svg",
       "keywords": [
         "caps",
@@ -36,29 +95,143 @@
         "hyper",
         "key",
         "remap",
+        "remapper",
+        "keyboard",
+        "shortcut",
+        "按键映射",
         "大写锁定",
         "超级键",
-        "改键"
+        "改键",
+        "设置"
       ]
     },
     {
       "id": "toggle",
       "title": {
-        "zh": "暂停或继续按键映射",
-        "en": "Pause or resume the key remapper"
+        "zh": "打开或关掉按键映射",
+        "en": "Turn key remapping on or off"
       },
       "icon": "assets/toggle.svg",
       "keywords": [
         "hyper",
+        "caps",
+        "remap",
         "pause",
-        "暂停"
+        "resume",
+        "按键映射",
+        "改键",
+        "暂停",
+        "继续"
+      ]
+    },
+    {
+      "id": "fn",
+      "title": {
+        "zh": "切换 F1、F2 键的作用",
+        "en": "Switch what F1, F2 keys do"
+      },
+      "icon": "assets/fn.svg",
+      "keywords": [
+        "fn",
+        "function",
+        "key",
+        "brightness",
+        "volume",
+        "Fn 键",
+        "功能键",
+        "亮度",
+        "音量"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "on",
+      "type": "switch",
+      "title": {
+        "zh": "按键映射",
+        "en": "Key remapping"
+      },
+      "default": false
+    },
+    {
+      "id": "caps",
+      "type": "switch",
+      "title": {
+        "zh": "改大写锁定键",
+        "en": "Change Caps Lock"
+      },
+      "default": true
+    },
+    {
+      "id": "tap",
+      "type": "select",
+      "title": {
+        "zh": "单独按一下",
+        "en": "Tapped alone"
+      },
+      "default": "caps",
+      "options": [
+        {
+          "value": "caps",
+          "title": {
+            "zh": "大写锁定",
+            "en": "Caps Lock"
+          }
+        },
+        {
+          "value": "source",
+          "title": {
+            "zh": "换输入法",
+            "en": "Next input source"
+          }
+        },
+        {
+          "value": "esc",
+          "title": {
+            "zh": "Esc",
+            "en": "Esc"
+          }
+        },
+        {
+          "value": "none",
+          "title": {
+            "zh": "什么都不做",
+            "en": "Nothing"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "type": "select",
+      "title": {
+        "zh": "按住时当作",
+        "en": "While held"
+      },
+      "default": "hyper",
+      "options": [
+        {
+          "value": "hyper",
+          "title": {
+            "zh": "超级键（⌃⌥⇧⌘）",
+            "en": "Hyper (⌃⌥⇧⌘)"
+          }
+        },
+        {
+          "value": "control",
+          "title": {
+            "zh": "⌃ Control",
+            "en": "⌃ Control"
+          }
+        }
       ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "改大写锁定键，听键盘，打开你选的应用",
-      "en": "Changes Caps Lock, listens to the keyboard and opens the apps you pick"
+      "zh": "改大写锁定键，听键盘，打开你选的应用，切换系统的功能键设置。按键映射关着时不听键盘",
+      "en": "Changes Caps Lock, listens to the keyboard, opens the apps you pick and switches the system’s function key setting. It doesn’t listen while key remapping is off"
     }
   }
 }

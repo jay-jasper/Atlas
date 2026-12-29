@@ -246,6 +246,15 @@
       "default": []
     },
     {
+      "id": "editing-2",
+      "type": "apps",
+      "title": {
+        "zh": "正在编辑的片段只在哪些应用里展开",
+        "en": "Apps for the snippet being edited"
+      },
+      "default": []
+    },
+    {
       "id": "ignore",
       "type": "apps",
       "title": {

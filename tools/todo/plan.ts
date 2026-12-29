@@ -1,5 +1,5 @@
 // 时间轴怎么排、重复的事轮到哪天。不碰数据库，也不碰界面。
-import { dateOf, next, type Repeat } from "../shared/when";
+import { dateOf, keyOf, next, plus, type Repeat } from "../shared/when";
 
 export interface Todo {
   id: string;
@@ -19,6 +19,40 @@ export interface Todo {
   changed: number;
   /** 本机提醒过的是哪天几点。不同步。 */
   told: string | null;
+  /** 放在哪个清单里，写的是清单的名字；没放是空的。 */
+  list: string;
+  memo: string;
+  /** 小步骤，`Small[]` 写成的 JSON；没有是空的。 */
+  steps: string;
+  /** 从哪收来的：网址、文件在哪，或者 `app:` 加应用编号。 */
+  source: string;
+  sourceName: string;
+}
+export interface Small { title: string; done: boolean }
+export const smallOf = (todo: Pick<Todo, "steps">): Small[] => (todo.steps ? (JSON.parse(todo.steps) as Small[]) : []);
+export const smallText = (all: Small[]) => (all.length ? JSON.stringify(all) : "");
+/** 后来加的几项。别的电脑上是旧版本时，同步来的内容里没有它们。 */
+export const LATER = { list: "", memo: "", steps: "", source: "", sourceName: "" };
+/** 收件箱里的：没定日子，也没放进哪个清单。 */
+export const inInbox = (t: Todo) => t.day === null && !t.list;
+/** 清单照用户排的顺序，别的电脑上建的接在后面。 */
+export const listsOf = (order: string[], todos: Todo[]) => [...new Set([...order, ...todos.map((t) => t.list).filter(Boolean).sort((a, b) => a.localeCompare(b))])];
+/** 推迟。重复的只挪这一次，后面的照旧。 */
+export function postpone(todo: Todo, day: string, time: number | null): Todo[] {
+  if (!todo.repeat || !todo.day) return [{ ...todo, day, time, first: day }];
+  return [{ ...todo, day: next(todo.day, todo.repeat, todo.first ?? todo.day), steps: again(todo) }, { ...todo, id: `${todo.id}@${todo.day}`, repeat: "", first: day, day, time }];
+}
+/** 下一次从头做，小步骤都还没打勾。 */
+const again = (todo: Todo) => smallText(smallOf(todo).map((s) => ({ ...s, done: false })));
+const EVENING = 20 * 60;
+/** 能推迟到什么时候。晚上八点以后就没有“今晚”了。 */
+export function delays(todo: Todo, now: number): { id: "soon" | "tonight" | "tomorrow"; day: string; time: number | null }[] {
+  const [today, soon] = [keyOf(new Date(now)), new Date(now + 600_000)];
+  return [
+    { id: "soon", day: keyOf(soon), time: soon.getHours() * 60 + soon.getMinutes() },
+    ...(now < momentOf(today, EVENING) ? [{ id: "tonight" as const, day: today, time: EVENING }] : []),
+    { id: "tomorrow", day: plus(today, 1), time: todo.time },
+  ];
 }
 export type Group = "late" | "today" | "tomorrow" | "later" | "none" | "done";
 export type Row =
@@ -42,7 +76,7 @@ export function current(todo: Todo, today: string): Todo {
 export function finish(todo: Todo, now: number): Todo[] {
   if (!todo.repeat || !todo.day) return [{ ...todo, done: now }];
   return [
-    { ...todo, day: next(todo.day, todo.repeat, todo.first ?? todo.day) },
+    { ...todo, day: next(todo.day, todo.repeat, todo.first ?? todo.day), steps: again(todo) },
     { ...todo, id: `${todo.id}@${todo.day}`, repeat: "", first: null, done: now, made: now },
   ];
 }

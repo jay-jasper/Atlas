@@ -4,6 +4,8 @@ import { type InputRef, type JSX, keymap, List, resource, Scroll, signal, Text, 
 import { Input, TitleBar } from "nsh/base";
 import { LANGUAGES } from "../shared/languages";
 import { type Answers, type Engine, following, languageOf, listed, type Made, nameOf, now } from "./engine";
+import { meaning, Meaning, speak, speaking } from "./dict";
+import { isWord } from "./entry";
 import { Setup } from "./Setup";
 import { clear, type Entry, find, forget, keep, star, version } from "./history";
 
@@ -59,6 +61,8 @@ export function TranslateDesk(props: { settings?: boolean }) {
   const engine = () => (only() && now().engines.includes(only()!) ? only()! : now().engines[0]);
   /** 开了几个引擎时，译文上面多一行挑着看，刚好占一行半，横线还和左页对齐。 */
   const many = () => now().engines.length > 1;
+  /** 写的只是一个词，译文下面附上释义。 */
+  const entry = meaning(() => (isWord(text()) ? text() : ""));
   const shown = () => (engine() ? made()[engine()!] : undefined);
   const ready = (): Made | undefined => {
     const one = shown();
@@ -215,6 +219,7 @@ export function TranslateDesk(props: { settings?: boolean }) {
             </View>
             <Foot>
               <Act title={say("另起一页", "New page")} disabled={!text()} onPress={fresh} />
+              <If when={text().trim()}><Act bare symbol={speaking() === text().trim() ? "stop.fill" : "speaker.wave.2"} title={speaking() === text().trim() ? say("别念了", "Stop reading") : say("念原文", "Read the original")} onPress={() => perform(() => speak(text().trim(), best()?.from ?? ""))} /></If>
               <View style={{ flex: 1 }} />
               <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{text() ? say(`${text().length} 个字`, `${text().length} characters`) : ""}</Text>
             </Foot>
@@ -243,11 +248,13 @@ export function TranslateDesk(props: { settings?: boolean }) {
                         : !text().trim() ? say("译文写在这一页", "The translation goes on this page")
                         : (ready()?.text ?? failed() ?? say("正在翻", "Translating"))}
                     </Text>
+                    <If when={entry()}>{(found) => <View style={{ marginTop: LINE }}><Meaning entry={found()} color={page().text} sub={page().sub} line={LINE} /></View>}</If>
                     <If when={failed() || !engine()}><View style={{ marginTop: LINE / 2, alignSelf: "flex-start", borderRadius: 14, backgroundColor: page().water }}><Act title={say("翻译设置", "Translation settings")} onPress={() => side.set("settings")} /></View></If>
                   </View>
                 </Scroll>
                 <Foot>
                   <Act strong title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!ready()} onPress={copy} />
+                  <Act bare symbol={ready() && speaking() === ready()!.text ? "stop.fill" : "speaker.wave.2"} title={ready() && speaking() === ready()!.text ? say("别念了", "Stop reading") : say("念译文", "Read the translation")} disabled={!ready()} onPress={() => perform(() => speak(ready()!.text, ready()!.to))} />
                   <View style={{ flex: 1 }} />
                   <Act bare symbol={current()?.starred ? "star.fill" : "star"} title={current()?.starred ? say("取消收藏", "Unstar") : say("收藏", "Star")} on={current()?.starred === 1} disabled={!ready()} onPress={() => perform(save)} />
                 </Foot>

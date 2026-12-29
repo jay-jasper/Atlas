@@ -5,20 +5,86 @@
     "en": "Window switcher"
   },
   "summary": {
-    "zh": "按住 ⌥ 按 Tab，准确切到某一个窗口",
-    "en": "Hold ⌥ and press Tab to reach the exact window"
+    "zh": "按住 ⌥ 按 Tab，准确切到某一个窗口；鼠标停在程序坞图标上，看它的所有窗口",
+    "en": "Hold ⌥ and press Tab to reach the exact window, or rest the pointer on a Dock icon to see its windows"
   },
   "about": {
-    "zh": "⌘Tab 只能切到应用，这个能准确切到某一个窗口：按住 ⌥ 按 Tab，或者打几个字找。\n\n同一个应用开了好几个窗口时最省事。",
-    "en": "⌘Tab only gets you to an app. Hold ⌥ and press Tab to reach the exact window, or type a few letters to find it.\n\nIt helps most when one app has several windows open."
+    "zh": "⌘Tab 只能切到应用，这个能准确切到某一个窗口：按住 ⌥ 按 Tab，松手就到。不松手接着打字，马上只剩对得上的，中文名打拼音也行。\n\n看到不要的窗口，按 W 关掉，M 最小化，H 隐藏，Q 按两下退出那个应用。\n\n还能打开程序坞预览：鼠标停在图标上，那个应用的窗口全列出来，点哪个去哪个，不要的直接关掉。",
+    "en": "⌘Tab only gets you to an app. Hold ⌥, press Tab, and let go on the exact window. Keep holding and type to narrow the list.\n\nPress W to close a window you don’t need, M to minimize, H to hide, or Q twice to quit the app.\n\nTurn on Dock previews to see all of an app’s windows when you rest the pointer on its Dock icon. Click one to switch, or close it right there."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "desktop",
   "platforms": [
     "macos"
   ],
-  "color": "blue",
+  "color": "teal",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "window",
+      "name": {
+        "zh": "橱窗",
+        "en": "Shopfront"
+      },
+      "light": {
+        "panel": "#f3fafb",
+        "text": "#14292d",
+        "sub": "#4a6369",
+        "selected": "#cfe8ec",
+        "accent": "#0b7c87"
+      },
+      "dark": {
+        "panel": "#0b1a1d",
+        "text": "#e8f4f6",
+        "sub": "#9ab1b6",
+        "selected": "#1b373d",
+        "accent": "#4cc3cf"
+      }
+    },
+    {
+      "id": "theatre",
+      "name": {
+        "zh": "剧场",
+        "en": "Theatre"
+      },
+      "light": {
+        "panel": "#fff7f6",
+        "text": "#33201e",
+        "sub": "#6d5653",
+        "selected": "#f8dcd8",
+        "accent": "#b8403a"
+      },
+      "dark": {
+        "panel": "#1e1312",
+        "text": "#f8efed",
+        "sub": "#b8a5a2",
+        "selected": "#3f2826",
+        "accent": "#f2786f"
+      }
+    },
+    {
+      "id": "moss",
+      "name": {
+        "zh": "苔原",
+        "en": "Moss"
+      },
+      "light": {
+        "panel": "#f6faf2",
+        "text": "#232a1c",
+        "sub": "#59624f",
+        "selected": "#dde8d2",
+        "accent": "#4c7a1f"
+      },
+      "dark": {
+        "panel": "#151a10",
+        "text": "#f0f4ec",
+        "sub": "#a7b09e",
+        "selected": "#2c3623",
+        "accent": "#93c65a"
+      }
+    }
+  ],
   "background": true,
   "commands": [
     {
@@ -27,8 +93,7 @@
         "zh": "窗口切换器",
         "en": "Window switcher"
       },
-      "mode": "view",
-      "search": false,
+      "mode": "window",
       "icon": "assets/setup.svg",
       "keywords": [
         "window",
@@ -36,7 +101,8 @@
         "alt",
         "tab",
         "切换",
-        "窗口"
+        "窗口",
+        "设置"
       ]
     },
     {
@@ -53,12 +119,83 @@
         "窗口",
         "切换"
       ]
+    },
+    {
+      "id": "dock",
+      "title": {
+        "zh": "打开或关掉程序坞预览",
+        "en": "Turn Dock previews on or off"
+      },
+      "icon": "assets/dock.svg",
+      "keywords": [
+        "dock",
+        "preview",
+        "previews",
+        "window",
+        "程序坞",
+        "程序坞预览",
+        "预览"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "on",
+      "type": "switch",
+      "title": {
+        "zh": "按住键换窗口",
+        "en": "Switch windows with a key"
+      },
+      "default": true
+    },
+    {
+      "id": "key",
+      "type": "select",
+      "title": {
+        "zh": "用哪个键",
+        "en": "Shortcut"
+      },
+      "default": "alt",
+      "options": [
+        {
+          "value": "alt",
+          "title": {
+            "zh": "⌥ Tab",
+            "en": "⌥ Tab"
+          }
+        },
+        {
+          "value": "cmd",
+          "title": {
+            "zh": "⌘ Tab，代替系统的",
+            "en": "⌘ Tab, replacing the system’s"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dock",
+      "type": "switch",
+      "title": {
+        "zh": "程序坞预览",
+        "en": "Dock previews"
+      },
+      "default": false
+    },
+    {
+      "id": "ignore",
+      "type": "apps",
+      "title": {
+        "zh": "不出现的应用",
+        "en": "Apps to leave out"
+      },
+      "default": []
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读有哪些窗口，把你选的叫到前面",
-      "en": "Reads which windows are open and brings the one you pick forward"
+      "zh": "读有哪些窗口，把你选的叫到前面、关掉或收起来；打开程序坞预览以后，还看鼠标停在哪个图标上",
+      "en": "Reads which windows are open and brings forward, closes or hides the one you pick. With Dock previews on, it also sees which icon you point at"
     }
   }
 }

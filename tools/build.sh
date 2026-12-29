@@ -10,22 +10,28 @@ for tool in "$@"; do
     cp .nsh/out/bundle.js atlas.json dist.new/
     [ -d assets ] && cp -R assets dist.new/
     [ -d bin ] && cp -R bin dist.new/
-    # 自带的本地程序：native/ 里的 Swift，和 shared/native/ 一起编译，文件名就是文件夹名
+    # 自带的本地程序：native/ 里的 Swift，和 shared/native/ 一起编译，文件名就是工具文件夹名。
+    # 一个工具要好几个程序时，别的放 native/<名>/，各有自己的 main.swift 和 flags，文件名是那个文件夹名
     if [ -d native ] && [ $(uname -s) = Darwin ]; then
       place=dist.new/bin/macos-${$(uname -m)/arm64/aarch64}
       mkdir -p $place
-      # 源文件没改过就用上次编译的
-      old=$PWD/dist/bin/${place#dist.new/bin/}/${PWD:t}
-      sources=(native/* ../shared/native/*.swift ${(M)$(cat native/flags 2> /dev/null || true):#*.swift})
-      if [ -x $old ] && [ -z "$(find $sources -newer $old)" ]; then
-        cp -p $old $place/
-      else
-      swiftc -O -swift-version 5 -target $(uname -m)-apple-macos14.0 -module-name Tool $([ -f native/flags ] && cat native/flags) -o $place/${PWD:t} ../shared/native/*.swift native/*.swift
-      strip -x $place/${PWD:t} && codesign -f -s - $place/${PWD:t} 2> /dev/null
-      fi
+      for main in native/main.swift(N) native/*/main.swift(N); do
+        from=${main:h} name=${${from#native}#/}
+        name=${name:-${PWD:t}}
+        # 源文件没改过就用上次编译的
+        old=$PWD/dist/bin/${place#dist.new/bin/}/$name
+        flags=(${=$(cat $from/flags 2> /dev/null || true)})
+        sources=($from/*(.) ../shared/native/*.swift ${(M)flags:#*.swift})
+        if [ -x $old ] && [ -z "$(find $sources -newer $old)" ]; then
+          cp -p $old $place/
+        else
+          swiftc -O -swift-version 5 -target $(uname -m)-apple-macos14.0 -module-name Tool $flags -o $place/$name ../shared/native/*.swift $from/*.swift
+          strip -x $place/$name && codesign -f -s - $place/$name 2> /dev/null
+        fi
+      done
     fi
-    # 用 Rust 写的：两边共用，见 Cargo.toml。两样都有的，Mac 用上面的 Swift
-    if [ -d rust ] && ! [ -d native -a $(uname -s) = Darwin ]; then
+    # 用 Rust 写的：两边共用，见 Cargo.toml。同名的两样都有时，Mac 用上面的 Swift
+    if [ -d rust ] && ! [ -f native/main.swift -a $(uname -s) = Darwin ]; then
       system=$(uname -s)
       case $system in
         Darwin) place=dist.new/bin/macos-${$(uname -m)/arm64/aarch64} end= ;;

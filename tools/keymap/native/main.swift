@@ -102,4 +102,6 @@ listen { message in
     stopped = false
     allowed(apply)
 }
+// 刚启动、意外退出又启动，都要工具再说一遍设置
+tell(["ready": true])
 stay()

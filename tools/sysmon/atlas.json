@@ -5,12 +5,12 @@
     "en": "System monitor"
   },
   "summary": {
-    "zh": "处理器、内存、网速、温度，菜单栏里一眼看清",
-    "en": "CPU, memory, network and temperature at a glance in the menu bar"
+    "zh": "处理器、内存、网络、电池和蓝牙设备电量，菜单栏里一眼看清",
+    "en": "CPU, memory, network, battery and Bluetooth device levels at a glance"
   },
   "about": {
-    "zh": "把处理器和网速放进菜单栏，要看什么、画成什么样自己挑。点开是一张小窗，每样一行，点一行就看它的细节和最忙的应用。想看曲线，打开监控台的大窗口。\n\n一个应用的进程合成一行，能展开，也能把整个应用一起结束。\n\n处理器一直很高、内存吃紧、太热、磁盘快满时能提醒你。线画在哪、持续多久由你定，不设就不提醒。",
-    "en": "Put CPU and network speed in the menu bar, and choose what else to show and how. Click it for a small window with one row per item; click a row for its details and the busiest apps. Open the monitor desk for graphs.\n\nEach app’s processes are grouped into one row. Expand it, or quit the whole app at once.\n\nGet told when the CPU stays high, memory runs short, it gets too hot or the disk is nearly full. You draw the lines; nothing alerts until you do."
+    "zh": "把处理器和网速放进菜单栏，要看什么、画成什么样自己挑。点开是一张小窗，每样一行，点一行就看它的细节和最忙的应用。想看曲线，打开监控台的大窗口。\n\n一个应用的进程合成一行，能展开，也能把整个应用一起结束。\n\n网络那一页能按应用记用量：今天、这个月各用了多少，现在连着谁。要一直开着一个小程序，所以平时是关着的，要看再打开。流量按月算的，可以设每月从几号开始。\n\n电源那一页看电池还剩多少容量、充过多少次、正在充还是用、多少瓦，容量每天记一次。下面是耳机、鼠标、键盘还剩多少电，打开它时系统才会问蓝牙权限。没有电池的电脑不出现电池那几块。\n\n处理器一直很高、内存吃紧、太热、磁盘快满、设备快没电时能提醒你。线画在哪由你定。",
+    "en": "Put CPU and network speed in the menu bar, and choose what else to show and how. Click it for a small window with one row per item; click a row for its details and the busiest apps. Open the monitor desk for graphs.\n\nEach app’s processes are grouped into one row. Expand it, or quit the whole app at once.\n\nThe Network page can record usage by app: today, this month and what each app is connected to. It needs a small program running all the time, so it’s off until you turn it on. If your data plan resets on a certain day, set the month to start then.\n\nThe Power page shows battery health, cycles, and how many watts are going in or out, and notes capacity once a day. Below it are your headphones, mouse and keyboard; macOS asks for Bluetooth access only when you turn that on. Macs without a battery don’t show the battery parts.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low. You draw the lines."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -112,6 +112,67 @@
       ]
     },
     {
+      "id": "network",
+      "title": {
+        "zh": "网络用量",
+        "en": "Network usage"
+      },
+      "mode": "action",
+      "icon": "assets/network.svg",
+      "keywords": [
+        "网络监控",
+        "netmon",
+        "network",
+        "traffic",
+        "network by app",
+        "流量",
+        "网速",
+        "上传",
+        "下载"
+      ]
+    },
+    {
+      "id": "power",
+      "title": {
+        "zh": "电池和电源",
+        "en": "Battery and power"
+      },
+      "mode": "action",
+      "icon": "assets/power.svg",
+      "keywords": [
+        "电池健康",
+        "battery health",
+        "battery",
+        "cycle",
+        "capacity",
+        "power",
+        "电池",
+        "循环",
+        "容量",
+        "功率"
+      ]
+    },
+    {
+      "id": "devices",
+      "title": {
+        "zh": "蓝牙设备电量",
+        "en": "Bluetooth batteries"
+      },
+      "mode": "action",
+      "icon": "assets/devices.svg",
+      "keywords": [
+        "bluetooth",
+        "battery",
+        "airpods",
+        "mouse",
+        "keyboard",
+        "耳机",
+        "鼠标",
+        "键盘",
+        "电量"
+      ]
+    },
+    {
       "id": "processes",
       "title": {
         "zh": "最忙的程序",
@@ -201,16 +262,52 @@
         "en": "Alert when free disk space drops below this many GB. 0 turns it off"
       },
       "default": 0
+    },
+    {
+      "id": "deviceLow",
+      "type": "number",
+      "title": {
+        "zh": "蓝牙设备的电量低过多少就提醒，0 是不提醒",
+        "en": "Alert when a Bluetooth device drops below this percentage. 0 turns it off"
+      },
+      "default": 20
+    },
+    {
+      "id": "usage",
+      "type": "switch",
+      "title": {
+        "zh": "按应用记网络用量，要一直开着系统自带的 nettop",
+        "en": "Record network use by app. Keeps the system’s nettop running"
+      },
+      "default": false
+    },
+    {
+      "id": "day",
+      "type": "number",
+      "title": {
+        "zh": "网络用量每月从几号开始算",
+        "en": "Day the month starts for network usage"
+      },
+      "default": 1
+    },
+    {
+      "id": "devices",
+      "type": "switch",
+      "title": {
+        "zh": "看蓝牙设备的电量，第一次打开时系统会问蓝牙权限",
+        "en": "Show Bluetooth device batteries. macOS asks for access the first time"
+      },
+      "default": false
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读处理器、内存、磁盘、网络、温度和功率，结束你选的应用或进程",
-      "en": "Reads CPU, memory, disk, network, temperature and power, and ends the app or process you pick"
+      "zh": "读处理器、内存、磁盘、网络、温度、功率和电池，结束你选的应用或进程。你打开以后，才按应用记网络用量、用蓝牙问设备电量",
+      "en": "Reads CPU, memory, disk, network, temperature, power and battery, and ends the app or process you pick. Records network use by app and asks devices for their battery over Bluetooth only after you turn those on"
     },
     "notifications": {
-      "zh": "越过你设的线时提醒",
-      "en": "Tells you when something crosses the line you set"
+      "zh": "越过你设的线、设备快没电时提醒",
+      "en": "Tells you when something crosses the line you set or a device is running low"
     }
   },
   "menuBar": {

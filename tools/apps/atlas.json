@@ -1,0 +1,187 @@
+{
+  "id": "atlas.apps",
+  "name": {
+    "zh": "应用管理",
+    "en": "App manager"
+  },
+  "summary": {
+    "zh": "一张表看每个应用占多大、多久没用、有没有新版本，卸载连留下的东西一起清，能撤销",
+    "en": "See how big each app is, when you last used it and whether it has an update. Uninstall cleanly, and undo it"
+  },
+  "about": {
+    "zh": "装了的应用排成一张表：占多大，上次什么时候用，有没有新版本。点一个，就能更新或者卸载。\n\n把应用拖进废纸篓，它的数据和登录项往往还留着。在这里卸载，会先列出跟它有关的东西，你勾哪些就清哪些，确认以前什么都不动。全部移到废纸篓，后悔了可以撤销上次卸载。有些文件系统会要管理员密码。\n\n新版本会问 App Store、应用自己的更新地址、Homebrew 和 GitHub，写明是从哪里查到的。你点了才查，也可以设成一打开就查。它不替你装，会带你到能更新的地方。",
+    "en": "Every app you’ve installed in one table: how big it is, when you last used it, and whether there’s a newer version. Click one to update or uninstall it.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app and choose what goes. Nothing is touched until you confirm. It all moves to the Trash, and you can undo the last uninstall. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself, it takes you to where you can."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "system",
+  "platforms": [
+    "macos"
+  ],
+  "color": "teal",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "cabinet",
+      "name": {
+        "zh": "档案柜",
+        "en": "Filing cabinet"
+      },
+      "light": {
+        "panel": "#f6fafd",
+        "text": "#20272e",
+        "sub": "#555d65",
+        "selected": "#dbe5ef",
+        "accent": "#036bb9"
+      },
+      "dark": {
+        "panel": "#12171b",
+        "text": "#eff2f5",
+        "sub": "#a7adb3",
+        "selected": "#2a333a",
+        "accent": "#61b0fe"
+      }
+    },
+    {
+      "id": "crate",
+      "name": {
+        "zh": "木箱",
+        "en": "Crate"
+      },
+      "light": {
+        "panel": "#fef8f2",
+        "text": "#302415",
+        "sub": "#68594a",
+        "selected": "#f2e1ce",
+        "accent": "#a84811"
+      },
+      "dark": {
+        "panel": "#1d140b",
+        "text": "#f6f1ec",
+        "sub": "#b5aa9f",
+        "selected": "#3c2f1f",
+        "accent": "#f28c5c"
+      }
+    },
+    {
+      "id": "fresh",
+      "name": {
+        "zh": "清爽",
+        "en": "Fresh"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#f2fcf9",
+        "text": "#152b26",
+        "sub": "#4a625b",
+        "selected": "#d0ebe3",
+        "accent": "#04755b"
+      },
+      "dark": {
+        "panel": "#0b1915",
+        "text": "#ecf4f1",
+        "sub": "#a0b1ac",
+        "selected": "#1f3731",
+        "accent": "#4bc39f"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "应用管理",
+        "en": "App manager"
+      },
+      "mode": "window",
+      "icon": "assets/desk.svg",
+      "keywords": [
+        "apps",
+        "applications",
+        "installed",
+        "size",
+        "应用",
+        "软件",
+        "程序",
+        "占用",
+        "大小"
+      ]
+    },
+    {
+      "id": "clean",
+      "title": {
+        "zh": "卸载应用",
+        "en": "Uninstall an app"
+      },
+      "mode": "view",
+      "icon": "assets/clean.svg",
+      "keywords": [
+        "uninstall",
+        "remove",
+        "delete",
+        "app",
+        "app uninstaller",
+        "应用清理",
+        "卸载",
+        "删除",
+        "清理",
+        "应用"
+      ]
+    },
+    {
+      "id": "updates",
+      "title": {
+        "zh": "看哪些应用有新版本",
+        "en": "See app updates"
+      },
+      "mode": "action",
+      "icon": "assets/updates.svg",
+      "keywords": [
+        "update",
+        "upgrade",
+        "app updates",
+        "version",
+        "homebrew",
+        "应用更新",
+        "更新",
+        "升级",
+        "版本"
+      ]
+    },
+    {
+      "id": "undo",
+      "title": {
+        "zh": "撤销上次卸载",
+        "en": "Undo the last uninstall"
+      },
+      "icon": "assets/undo.svg",
+      "keywords": [
+        "undo",
+        "uninstall",
+        "restore",
+        "撤销"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "check",
+      "type": "switch",
+      "title": {
+        "zh": "打开应用管理时就查新版本",
+        "en": "Check for updates when the window opens"
+      },
+      "default": false
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "看装了哪些应用、各占多大；退出你要卸载的应用，把它和它留下的文件移到废纸篓，有些要管理员密码；查新版本时，向 App Store、应用自己的更新地址、Homebrew 和 GitHub 问版本号",
+      "en": "Sees which apps are installed and their size. Quits the app you uninstall and moves it and its files to the Trash; some need an admin password. When checking for updates, asks the App Store, each app’s update address, Homebrew and GitHub for version numbers"
+    },
+    "clipboard.write": {
+      "zh": "复制更新用的命令",
+      "en": "Copies the update command"
+    }
+  }
+}

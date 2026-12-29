@@ -1,16 +1,16 @@
 {
   "id": "atlas.timers",
   "name": {
-    "zh": "计时器",
+    "zh": "计时",
     "en": "Timers"
   },
   "summary": {
-    "zh": "打“25 分钟 泡面”就开始，能同时开几个；另有秒表。也能从菜单栏往下拖着定时间",
-    "en": "Type “25 min tea” to start. Run several at once, use the stopwatch, or drag down from the menu bar to set one"
+    "zh": "打“25 分钟 泡面”就开始，能同时开几个；也能专注一段、歇一段，看每周专注了多久",
+    "en": "Type “25 min tea” to start, several at once. Or focus and rest in turns, and see how long you focused each week"
   },
   "about": {
-    "zh": "打“25 分钟 泡面”就开始，能同时开好几个，各有名字。也有秒表。\n\n在 Mac 上还能放在菜单栏：按住图标往下拖，拖得越远时间越长，松手起个名字就开始。",
-    "en": "Type “25 minutes noodles” and it starts. Run several at once, each with its own name. There’s a stopwatch as well.\n\nOn a Mac you can keep it in the menu bar: drag down from the icon, further for longer, then let go and give it a name."
+    "zh": "打“25 分钟 泡面”就开始，能同时开好几个，各有名字，也认得“到 18:30”。还有秒表，每一圈都记着。\n\n番茄钟也在这里：写一句要做什么，专注一段、歇一段，做几个以后歇长一点。电脑睡着的时间不算，正顺手就再延长 5 分钟。每天专注了多久，一周画成一张图。\n\n在 Mac 上还能放在菜单栏：图标旁写着最要紧的那个还剩多久；按住往下拖，拖得越远时间越长，松手起个名字就开始。",
+    "en": "Type “25 min tea” and it starts. Run several at once, each with its own name, or say “until 18:30”. There’s a stopwatch that keeps every lap.\n\nIt’s a Pomodoro timer too: write down what you’re working on, focus for a while, then rest, with a longer break after a few. Time asleep doesn’t count, and you can add five minutes when you’re on a roll. A weekly chart shows how long you focused each day.\n\nOn a Mac you can keep it in the menu bar. It shows what matters most right now. Hold the icon and drag down, further for longer, then let go and give it a name."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -20,9 +20,97 @@
     "windows"
   ],
   "color": "orange",
+  "looks": [
+    {
+      "id": "egg",
+      "name": {
+        "zh": "煮蛋",
+        "en": "Egg timer"
+      },
+      "light": {
+        "panel": "#fffaf0",
+        "text": "#2f2410",
+        "sub": "#695a3e",
+        "selected": "#f5e5c6",
+        "accent": "#b45a09"
+      },
+      "dark": {
+        "panel": "#1c160b",
+        "text": "#f7f1e6",
+        "sub": "#b5a990",
+        "selected": "#3b2f18",
+        "accent": "#f0a03c"
+      }
+    },
+    {
+      "id": "tomato",
+      "name": {
+        "zh": "番茄",
+        "en": "Tomato"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fff7f5",
+        "text": "#371d18",
+        "sub": "#74534c",
+        "selected": "#ffdbd4",
+        "accent": "#cf3f2c"
+      },
+      "dark": {
+        "panel": "#22110e",
+        "text": "#fbeeeb",
+        "sub": "#bca49f",
+        "selected": "#462721",
+        "accent": "#ff7a66"
+      }
+    },
+    {
+      "id": "night",
+      "name": {
+        "zh": "夜读",
+        "en": "Night study"
+      },
+      "light": {
+        "panel": "#f5f9fb",
+        "text": "#1d282e",
+        "sub": "#53616a",
+        "selected": "#d8e6ed",
+        "accent": "#17718f"
+      },
+      "dark": {
+        "panel": "#10181c",
+        "text": "#edf3f5",
+        "sub": "#a1adb3",
+        "selected": "#25353d",
+        "accent": "#5bb8d6"
+      }
+    }
+  ],
   "background": true,
   "widget": "list",
   "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "计时和专注",
+        "en": "Timers and focus"
+      },
+      "mode": "window",
+      "icon": "assets/new.svg",
+      "keywords": [
+        "timer",
+        "pomodoro",
+        "focus",
+        "stopwatch",
+        "week",
+        "计时",
+        "番茄钟",
+        "番茄",
+        "专注",
+        "倒计时",
+        "统计"
+      ]
+    },
     {
       "id": "new",
       "title": {
@@ -68,6 +156,62 @@
       ]
     },
     {
+      "id": "focus",
+      "title": {
+        "zh": "开始或暂停专注",
+        "en": "Start or pause focus"
+      },
+      "arguments": [
+        {
+          "id": "goal",
+          "title": {
+            "zh": "做什么，可以不写",
+            "en": "What for? Optional"
+          }
+        }
+      ],
+      "icon": "assets/focus.svg",
+      "keywords": [
+        "pomodoro",
+        "focus",
+        "timer",
+        "番茄钟",
+        "番茄",
+        "专注",
+        "计时"
+      ]
+    },
+    {
+      "id": "focus-more",
+      "title": {
+        "zh": "专注延长 5 分钟",
+        "en": "Add 5 minutes of focus"
+      },
+      "icon": "assets/focus-more.svg",
+      "keywords": [
+        "pomodoro",
+        "extend",
+        "番茄钟",
+        "番茄",
+        "延长"
+      ]
+    },
+    {
+      "id": "focus-stop",
+      "title": {
+        "zh": "停掉专注",
+        "en": "Stop focusing"
+      },
+      "icon": "assets/focus-stop.svg",
+      "keywords": [
+        "pomodoro",
+        "stop",
+        "番茄钟",
+        "番茄",
+        "停"
+      ]
+    },
+    {
       "id": "watch",
       "title": {
         "zh": "秒表：开始或停下",
@@ -90,8 +234,8 @@
   "logo": "assets/logo.svg",
   "menuBar": {
     "note": {
-      "zh": "写着最快到的那个还剩多久；按住图标往下拖，松手就定好时间",
-      "en": "Shows how long the next one has left. Hold the icon and drag down to set a timer"
+      "zh": "写着最要紧的那个还剩多久：到了的、专注、最快到的计时器；按住图标往下拖，松手就定好时间",
+      "en": "Shows what matters most: a timer that’s up, your focus session, or the next one due. Hold the icon and drag down to set a timer"
     },
     "suggested": true
   },
@@ -106,6 +250,51 @@
       "note": {
         "zh": "关掉就只写分钟，不会一直跳",
         "en": "Off shows minutes only, so it doesn’t keep ticking"
+      },
+      "default": true
+    },
+    {
+      "id": "work",
+      "type": "number",
+      "title": {
+        "zh": "专注几分钟",
+        "en": "Focus minutes"
+      },
+      "default": 25
+    },
+    {
+      "id": "short",
+      "type": "number",
+      "title": {
+        "zh": "休息几分钟",
+        "en": "Break minutes"
+      },
+      "default": 5
+    },
+    {
+      "id": "long",
+      "type": "number",
+      "title": {
+        "zh": "长休息几分钟",
+        "en": "Long break minutes"
+      },
+      "default": 15
+    },
+    {
+      "id": "every",
+      "type": "number",
+      "title": {
+        "zh": "做几个以后长休息",
+        "en": "Long break after this many"
+      },
+      "default": 4
+    },
+    {
+      "id": "auto",
+      "type": "switch",
+      "title": {
+        "zh": "到点自动开始下一段",
+        "en": "Start the next one automatically"
       },
       "default": true
     }

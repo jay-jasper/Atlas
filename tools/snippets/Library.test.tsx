@@ -153,3 +153,33 @@ test("一条片段都没有：放几条、当场试一次；可以跳过，只�
   await app.press("role:button[跳过]");
   expect(app.count("role:header[打几个字，换成一整段]")).toBe(0);
 });
+
+test("选应用时切到别的片段：选好的记在原来那条上", async () => {
+  let values: Record<string, unknown> = {};
+  const { app, by } = await shown(undefined, {
+    "settings.set": ({ id, value }: { id: string; value: unknown }) => void (values = { ...values, [id]: value }),
+  });
+  const push = () => app.host.send("settings", values as never);
+  const expand = async () => {
+    await app.press("label:在哪都展开");
+    await push();
+  };
+  /** 系统窗口里选好了：加在打开它的那一项上。 */
+  const chosen = async (slot: string, id: string) => {
+    values = { ...values, [slot]: [...((values[slot] as string[]) ?? []), id] };
+    await push();
+    await app.wait(700);
+  };
+  await app.press("role:option[签名]");
+  await app.type("id:keyword", ";qm");
+  await app.press("role:option[地址]");
+  await expand();
+  await app.press("role:option[签名]");
+  await chosen("editing", "a.mail");
+  expect([by("1").apps, by("2").apps]).toEqual(["a.mail", ""]);
+  // 那条也展开了这一格，还是各记各的
+  await expand();
+  await chosen("editing", "b.notes");
+  await chosen("editing-2", "c.web");
+  expect([by("1").apps, by("2").apps]).toEqual(["a.mail\nb.notes", "c.web"]);
+});

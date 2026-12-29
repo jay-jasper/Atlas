@@ -1,16 +1,16 @@
 {
   "id": "atlas.todo",
   "name": {
-    "zh": "待办清单",
+    "zh": "待办",
     "en": "To-do"
   },
   "summary": {
-    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴，到点提醒，能重复，能关联笔记",
-    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Reminders, repeats and linked notes"
+    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴；看到的文字、网址、文件也能一步收进来",
+    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Selected text, links and files go in with one step"
   },
   "about": {
-    "zh": "打一句“明天下午三点 交周报”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，过期的不会丢。到点提醒，能每天、每周重复，还能关联速记板里的笔记。\n\n开了同步，几台电脑上是同一份。",
-    "en": "Type “send the weekly report tomorrow at 3pm” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and overdue ones still in sight. Get reminders, repeat daily or weekly, and link a note from the scratchpad.\n\nTurn on sync to keep the same list on all your computers."
+    "zh": "打一句“明天下午三点 交周报”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，过期的不会丢。到点提醒，来不及就推迟到 10 分钟后、今晚或明天。能每天、每周重复，能分清单、写备注、拆成小步骤，还能关联速记板里的笔记。\n\n看到想晚点处理的文字、网址、文件，选中，一步放进收件箱，不打断手上的事。它记着从哪来的，点一下就回去。\n\n在 Mac 上可以把系统“提醒事项”里没做完的也列进来，一起打勾。开了同步，几台电脑上是同一份。",
+    "en": "Type “send the weekly report tomorrow at 3pm” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and overdue ones still in sight. Get reminders, and put them off for ten minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and small steps, and link a note from the scratchpad.\n\nWhen some text, a link or a file can wait, select it and drop it in the inbox with one step. It remembers where it came from, so one click takes you back.\n\nOn a Mac you can also list what’s left in Apple Reminders and tick it off here. Turn on sync to keep the same list on all your computers."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -143,7 +143,52 @@
         "task",
         "list",
         "待办",
-        "任务"
+        "任务",
+        "done",
+        "finished",
+        "处理完的",
+        "做完的",
+        "清单"
+      ]
+    },
+    {
+      "id": "inbox",
+      "title": {
+        "zh": "把选中的收进待办",
+        "en": "Add the selection to To-do"
+      },
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/inbox.svg",
+      "keywords": [
+        "inbox",
+        "add",
+        "later",
+        "collect",
+        "todo",
+        "收件箱",
+        "稍后",
+        "收集",
+        "待办"
+      ]
+    },
+    {
+      "id": "inbox-list",
+      "title": {
+        "zh": "收件箱",
+        "en": "Inbox"
+      },
+      "mode": "view",
+      "icon": "assets/inbox-list.svg",
+      "keywords": [
+        "inbox",
+        "later",
+        "todo",
+        "收件箱",
+        "稍后",
+        "待办"
       ]
     },
     {
@@ -167,6 +212,18 @@
     "tools.open": {
       "zh": "在速记板里选一条笔记关联，或打开关联的那条",
       "en": "Picks a note to link in Quick notes, or opens the linked one"
+    },
+    "program": {
+      "zh": "打开收进来的文件和网页，记下它从哪个应用来；你打开时，也读系统的提醒事项",
+      "en": "Opens the files and pages you collected and remembers which app they came from. If you turn it on, reads Apple Reminders too"
+    },
+    "selection.read": {
+      "zh": "把你选中的内容收进来",
+      "en": "Adds what you selected"
+    },
+    "clipboard.write": {
+      "zh": "复制收进来的内容",
+      "en": "Copies what you collected"
     }
   },
   "sync": {
@@ -287,6 +344,47 @@
           }
         }
       ]
+    },
+    {
+      "id": "source",
+      "type": "select",
+      "title": {
+        "zh": "收进来的记下从哪来",
+        "en": "Remember where collected items came from"
+      },
+      "default": "app",
+      "options": [
+        {
+          "value": "app",
+          "title": {
+            "zh": "应用",
+            "en": "App"
+          }
+        },
+        {
+          "value": "page",
+          "title": {
+            "zh": "应用和网页",
+            "en": "App and page"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "zh": "不记",
+            "en": "Off"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reminders",
+      "type": "switch",
+      "title": {
+        "zh": "列出系统的提醒事项",
+        "en": "Show Apple Reminders"
+      },
+      "default": false
     }
   ]
 }

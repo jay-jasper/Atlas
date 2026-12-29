@@ -5,15 +5,15 @@
     "en": "Automations"
   },
   "summary": {
-    "zh": "当什么发生，就自动做什么；能试跑，有运行记录",
-    "en": "When something happens, do something. Dry runs and a history included"
+    "zh": "当什么发生就做什么，到哪换哪套设置，离开自动复原",
+    "en": "When something happens, do something. Switch whole setups by place, time or app"
   },
   "about": {
-    "zh": "定好“当什么发生，就做什么”，以后不用自己动手：打开或退出应用、挪文件、跑你写的脚本。\n\n有现成的可以直接用。启用前能先试跑一次，每次运行都有记录，出了问题查得到。也能一下全部停掉。",
-    "en": "Decide what should happen when something else happens: open or quit an app, move files, or run a script you wrote.\n\nStart from a ready-made one if you like. Try it before turning it on, check the history when something looks off, and stop everything at once if you need to."
+    "zh": "两件事，都能交给它：\n\n自动化：当什么发生，就依次做什么。打开或退出应用、挪文件、跑脚本、运行别的工具。有十几条现成的，能先试跑，每次运行都有记录。\n\n场景：到公司接上显示器，自动换一套设置；拔掉回家，自动换回来。按显示器、网络、时间或者开着的应用来判断，能改深色、音量、墙纸，也能打开应用。\n\n只用其中一样也行，没用到的不会在后台跑。",
+    "en": "Two things you can hand over.\n\nAutomations: when something happens, do a few steps in order. Open or quit apps, move files, run scripts or other tools. Start from a ready-made one, try it first, and check the history later.\n\nScenes: plug in at work and your settings change; unplug and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nUse only one if you like. What you don’t use never runs in the background."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "automation",
   "platforms": [
     "macos"
@@ -22,12 +22,12 @@
   "background": true,
   "commands": [
     {
-      "id": "list",
+      "id": "desk",
       "title": {
         "zh": "自动化",
         "en": "Automations"
       },
-      "mode": "view",
+      "mode": "window",
       "icon": "assets/list.svg",
       "keywords": [
         "automation",
@@ -42,12 +42,56 @@
       ]
     },
     {
+      "id": "scenes",
+      "title": {
+        "zh": "切换场景",
+        "en": "Switch scene"
+      },
+      "mode": "view",
+      "icon": "assets/scene-list.svg",
+      "keywords": [
+        "scene",
+        "mode",
+        "profile",
+        "context",
+        "场景",
+        "模式",
+        "情景"
+      ]
+    },
+    {
+      "id": "new",
+      "title": {
+        "zh": "新建自动化",
+        "en": "New automation"
+      },
+      "icon": "assets/edit.svg",
+      "keywords": [
+        "automation",
+        "new",
+        "新建"
+      ]
+    },
+    {
+      "id": "new-scene",
+      "title": {
+        "zh": "新建场景",
+        "en": "New scene"
+      },
+      "icon": "assets/scene-edit.svg",
+      "keywords": [
+        "scene",
+        "new",
+        "新建",
+        "场景"
+      ]
+    },
+    {
       "id": "templates",
       "title": {
         "zh": "现成的自动化",
         "en": "Automation templates"
       },
-      "mode": "view",
       "icon": "assets/templates.svg",
       "keywords": [
         "automation",
@@ -61,33 +105,30 @@
       ]
     },
     {
-      "id": "edit",
-      "title": {
-        "zh": "新建自动化",
-        "en": "New automation"
-      },
-      "mode": "view",
-      "search": false,
-      "icon": "assets/edit.svg",
-      "keywords": [
-        "automation",
-        "new",
-        "新建"
-      ]
-    },
-    {
       "id": "log",
       "title": {
         "zh": "自动化运行记录",
         "en": "Automation history"
       },
-      "mode": "view",
       "icon": "assets/log.svg",
       "keywords": [
         "automation",
         "history",
         "log",
         "记录"
+      ]
+    },
+    {
+      "id": "auto",
+      "title": {
+        "zh": "场景回到自动",
+        "en": "Back to automatic scenes"
+      },
+      "icon": "assets/scene-auto.svg",
+      "keywords": [
+        "scene",
+        "auto",
+        "自动"
       ]
     },
     {
@@ -106,8 +147,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本",
-      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts"
+      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本；换场景时改深色、音量、墙纸",
+      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts. Scenes change appearance, volume and wallpaper"
     },
     "tools.run": {
       "zh": "运行你选的命令，例如锁屏、保持唤醒",
@@ -117,5 +158,74 @@
       "zh": "你要的提醒，和没做成时告诉你",
       "en": "Reminders you set, and tells you when one fails"
     }
-  }
+  },
+  "logo": "assets/logo.svg",
+  "leave": true,
+  "widget": "list",
+  "looks": [
+    {
+      "id": "circuit",
+      "name": {
+        "zh": "线路",
+        "en": "Circuit"
+      },
+      "light": {
+        "panel": "#f6f8ff",
+        "text": "#212638",
+        "sub": "#565d74",
+        "selected": "#dce3fa",
+        "accent": "#4659d6"
+      },
+      "dark": {
+        "panel": "#131622",
+        "text": "#eff1fa",
+        "sub": "#a5aabd",
+        "selected": "#292f47",
+        "accent": "#8c9bff"
+      }
+    },
+    {
+      "id": "signal",
+      "name": {
+        "zh": "信号灯",
+        "en": "Signal"
+      },
+      "light": {
+        "panel": "#f9faf6",
+        "text": "#26291f",
+        "sub": "#5d6153",
+        "selected": "#e4e8da",
+        "accent": "#2f7d3b"
+      },
+      "dark": {
+        "panel": "#171912",
+        "text": "#f2f3ee",
+        "sub": "#abaea2",
+        "selected": "#32362a",
+        "accent": "#74c17e"
+      }
+    },
+    {
+      "id": "clay",
+      "name": {
+        "zh": "陶土",
+        "en": "Clay"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fff8f3",
+        "text": "#33231a",
+        "sub": "#6e584c",
+        "selected": "#f7dfd0",
+        "accent": "#b3502a"
+      },
+      "dark": {
+        "panel": "#1f150f",
+        "text": "#f8f0eb",
+        "sub": "#b8a69c",
+        "selected": "#402c21",
+        "accent": "#ef8a62"
+      }
+    }
+  ]
 }

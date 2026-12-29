@@ -66,13 +66,18 @@ func check(_ out: String?) throws -> [String] {
     same(Set(Kind.allCases.map(\.key) + goals.map(\.key) + ["r", "o", "a"]).count, Kind.allCases.count + goals.count + 3, "键重了")
 
     // 去哪里、留几张。去打码的原图、滚动截图、改已有的图，库里都不该多一张
-    for (to, mode, keeping, want) in [("x", "area", true, 0), ("w", "area", true, 0), ("c", "edit", true, 0), ("p", "edit", true, 0), ("s", "edit", true, 1), ("c", "area", true, 1), ("p", "area", true, 1), ("c", "area", false, 0), ("s", "area", false, 1)] {
+    for (to, mode, keeping, want) in [("x", "area", true, 0), ("x", "edit", true, 0), ("t", "area", true, 1), ("t", "area", false, 0), ("l", "area", false, 0), ("b", "area", false, 0), ("w", "area", true, 0), ("c", "edit", true, 0), ("p", "edit", true, 0), ("s", "edit", true, 1), ("c", "area", true, 1), ("p", "area", true, 1), ("c", "area", false, 0), ("s", "area", false, 1)] {
         try? files.removeItem(at: shotFolder)
         let made = try settle(to, red, 2, mode: mode, keeping: keeping)
         same((try? files.contentsOfDirectory(atPath: shotFolder.path))?.count ?? 0, want, "\(mode) 按 \(to)，留一份=\(keeping)，库里")
         if let made, made.kept, isAstray(made.url) { wrong.append("存对了地方却说没存对：\(made.url.path)") }
-        if to != "w", !files.fileExists(atPath: made?.url.path ?? "") { wrong.append("\(mode) \(to)：没有文件可交") }
+        // 打码、滚动、只认字的，哪里都不写；别的要有文件可交
+        let none = to == "w" || to == "x" || to == "t" && !keeping
+        same(made == nil, none, "\(mode) 按 \(to)，留一份=\(keeping)，没有文件")
+        if !none, !files.fileExists(atPath: made?.url.path ?? "") { wrong.append("\(mode) \(to)：没有文件可交") }
     }
+    wrong += try secrets(room)
+
     // 格式、倍率、名字；写不进去的文件夹退回平常的地方
     shotName = "a/b:c"
     for type in ["png", "jpg", "heic"] {
@@ -149,6 +154,37 @@ func check(_ out: String?) throws -> [String] {
     pull(CGPoint(x: 330, y: 390), CGPoint(x: 470, y: 330))
     editor.pressed("0")
     try shown("marks")
+    // 标过的图再打开：箭头还在原处，还能挪；去向先定好的，框完就走
+    var layers: Layers?
+    var made: CGImage?
+    Editor.done = { _, image, _, _, more in (made, layers) = (image, more) }
+    editor.pressed("c")
+    if let made, let layers {
+        let url = try keepShot(made, scale: 2)
+        try layers.keep(for: url)
+        same(layers.marks.map(\.kind), [.oval, .oval, .spot, .arrow], "马赛克画死了，别的还能挪")
+        if let old = Layers.open(url, scale: 2) {
+            let again = Editor(old.base, place: CGRect(x: 0, y: 0, width: 500, height: 300), scale: 2, size: all.size, whole: true)
+            again.marks = old.marks
+            let arrow = again.marks[3]
+            same(arrow.points.map(\.x), [130, 270], "箭头的位置跟着图走")
+            arrow.move(0, -200)
+            if let out { try writePNG(render(old.base, scale: 2, crop: CGRect(x: 0, y: 0, width: 500, height: 300), marks: again.marks), URL(fileURLWithPath: out).appendingPathComponent("capture-again.png"), scale: 2) }
+        } else { wrong.append("标过的图打不开成能改的") }
+    } else { wrong.append("没有交出能再改的标注") }
+    editor.reset()
+    var gone: [String] = []
+    Editor.done = { to, _, _, _, _ in gone.append(to) }
+    Editor.preset = goals.first { $0.key == "t" }
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 105, y: 104))
+    same([gone.count, editor.chosen == nil ? 0 : 1], [0, 0], "手滑的不算")
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 200))
+    same(gone, ["t"], "框完直接去认字")
+    editor.reset()
+    Editor.preset = goals.first { $0.key == "w" }
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 130))
+    same(gone, ["t"], "太扁的滚不了")
+    Editor.preset = nil
     // 换以前的地方
     editor.reset()
     editor.origin = CGPoint(x: 1000, y: 0)
@@ -164,7 +200,7 @@ func check(_ out: String?) throws -> [String] {
     var give: ((CGImage?) -> Void)?
     var sent: (String, CGImage, CGFloat, CGRect)?
     Editor.grab = { _, then in give = then }
-    Editor.done = { sent = ($0, $1, $2, $3) }
+    Editor.done = { to, image, scale, frame, _ in sent = (to, image, scale, frame) }
     Editor.single = true
     mouse(.mouseMoved, 300, 300); mouse(.leftMouseDown, 300, 300); mouse(.leftMouseUp, 300, 300)
     editor.pressed("c")
@@ -194,3 +230,97 @@ func check(_ out: String?) throws -> [String] {
     }
     return wrong
 }
+
+/// 盖住的东西，从哪份文件里都不能找回来。
+private func secrets(_ room: URL) throws -> [String] {
+    var wrong: [String] = []
+    let files = FileManager.default
+    let passing = files.temporaryDirectory.appendingPathComponent("atlas-shots")
+    func all() -> Set<String> {
+        Set([room, passing, dataFolder].flatMap { root in (files.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { !$0.hasDirectoryPath }.map(\.path) })
+    }
+    // 一张写着编的号码的图
+    let mail = "someone.made.up@example.com"
+    let sheet = canvas(1200, 400) { c in
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+        NSColor.white.setFill()
+        CGRect(x: 0, y: 0, width: 1200, height: 400).fill()
+        NSAttributedString(string: mail, attributes: [.font: NSFont.systemFont(ofSize: 48), .foregroundColor: NSColor.black]).draw(at: CGPoint(x: 60, y: 260))
+        NSAttributedString(string: "Meeting at noon", attributes: [.font: NSFont.systemFont(ofSize: 48), .foregroundColor: NSColor.black]).draw(at: CGPoint(x: 60, y: 80))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+    let code = try qr("https://example.com/made-up", side: 300)
+    let both = canvas(1200, 800) { c in c.setFillColor(.white); c.fill(CGRect(x: 0, y: 0, width: 1200, height: 800)); c.draw(sheet, in: CGRect(x: 0, y: 400, width: 1200, height: 400)); c.draw(code, in: CGRect(x: 60, y: 60, width: 300, height: 300)) }
+    let read = try textOn(both)
+    for want in ["example.com", "Meeting", "https://example.com/made-up"] where !read.contains(want) { wrong.append("没认出 \(want)：\(read)") }
+    func leaks(_ image: CGImage) throws -> Bool { try see(image, codes: false).lines.contains { $0.text.contains("made") || $0.text.contains("example") } }
+    if try !leaks(sheet) { wrong.append("自检的图本来就认不出，下面的都不算数") }
+
+    // 打码：从框好到存好，新写出来的每一个文件都不能有那行字
+    for to in ["c", "s"] {
+        let before = all()
+        if try settle("x", sheet, 2, mode: "area", keeping: true, layers: Layers(base: sheet, marks: [Mark(.box, .zero, .red, 3)], scale: 2, corner: .zero)) != nil { wrong.append("去打码的原图写成了文件") }
+        same(all().subtracting(before).count, 0, "交给打码时写出的文件", &wrong)
+        let board = NSPasteboard(name: .init("dev.atlas.check.\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        let made = try put(try covered(sheet, try find(sheet, faces: true)), 2, to)
+        try copyShot(Picture(made.url).image(), scale: 2, file: made.url, to: board)
+        let new = all().subtracting(before)
+        if new.isEmpty { wrong.append("打码后的图没有写出来") }
+        for path in new { if let picture = try? Picture(URL(fileURLWithPath: path)), try leaks(picture.image()) { wrong.append("打码以后还读得出来：\(path)") } }
+        if let data = board.data(forType: .png), try leaks(bitmap(data)) { wrong.append("剪贴板里还读得出来") }
+        same(made.kept, to == "s", "打码后按 \(to) 进不进库", &wrong)
+    }
+
+    // 标注能再改，盖住的不能：先写了字，再连着图上的一起遮住；另一处打马赛克；还有一句有一半在框外
+    func mark(_ kind: Kind, _ box: CGRect, _ text: String = "") -> Mark {
+        let m = Mark(kind, box.origin, .systemRed, 3)
+        (m.points[1], m.text) = (CGPoint(x: box.maxX, y: box.maxY), text)
+        return m
+    }
+    let crop = CGRect(x: 10, y: 0, width: 580, height: 190)
+    let marks = [mark(.text, CGRect(x: 40, y: 20, width: 0, height: 0), "UNDERNEATH"), mark(.arrow, CGRect(x: 400, y: 130, width: 100, height: 30)), mark(.text, CGRect(x: 560, y: 130, width: 0, height: 0), "HALFOUTSIDE"),
+                 mark(.hide, CGRect(x: 20, y: 10, width: 540, height: 70)), mark(.mosaic, CGRect(x: 20, y: 120, width: 220, height: 60)), mark(.text, CGRect(x: 300, y: 110, width: 0, height: 0), "VISIBLE")]
+    let whole = try render(sheet, scale: 2, crop: crop, marks: marks)
+    let (baked, loose) = settled(marks, in: crop)
+    same(loose.map(\.kind), [.arrow, .text], "还能挪的", &wrong)
+    let layers = Layers(base: try render(sheet, scale: 2, crop: crop, marks: baked), marks: loose, scale: 2, corner: crop.origin)
+    let kept = try keepShot(whole, scale: 2)
+    try layers.keep(for: kept)
+    let saved = (try? files.contentsOfDirectory(at: Layers.folder, includingPropertiesForKeys: nil)) ?? []
+    let words = try saved.filter { $0.pathExtension == "json" }.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+    for secret in ["UNDERNEATH", "HALFOUTSIDE"] where words.contains(secret) { wrong.append("记录里还写着 \(secret)") }
+    if !words.contains("VISIBLE") { wrong.append("看得见的字没有记下来") }
+    for file in saved where file.pathExtension == "png" { if try leaks(Picture(file).image()) { wrong.append("底图里还读得出被遮住的") } }
+    /// 每一千个点里有几个明显不同。
+    func far(_ a: CGImage, _ b: CGImage) throws -> Int {
+        let (x, y) = (try Shot(a, scale: 1), try Shot(b, scale: 1))
+        guard x.width == y.width, x.height == y.height else { return 1000 }
+        var (off, count) = (0, 0)
+        for v in stride(from: 0, to: x.height, by: 3) { for u in stride(from: 0, to: x.width, by: 3) { let (p, q) = (x.pixel(u, v), y.pixel(u, v)); count += 1; if max(abs(p.r - q.r), abs(p.g - q.g), abs(p.b - q.b)) > 40 { off += 1 } } }
+        return off * 1000 / count
+    }
+    // 底图加上标注，和当时存下的一样；一点对的像素不同（屏幕放不下时）也一样
+    for scale in [CGFloat(2), 3.2] {
+        guard let old = Layers.open(kept, scale: scale) else { wrong.append("能再改的那份打不开"); continue }
+        let made = try render(old.base, scale: scale, crop: CGRect(x: 0, y: 0, width: CGFloat(old.base.width) / scale, height: CGFloat(old.base.height) / scale), marks: old.marks)
+        let off = try far(made, whole)
+        if off > (scale == 2 ? 0 : 3) { wrong.append("再打开时和存下的不一样，一点 \(scale) 像素，每千点差 \(off)") }
+    }
+    // 图被别的应用改过，旧底图就不能再用；图删了，底图也跟着走
+    try writePNG(sheet, kept, scale: 2)
+    if Layers.open(kept, scale: 2) != nil { wrong.append("改过的图还用旧底图") }
+    let two = try keepShot(whole, scale: 2)
+    try layers.keep(for: two)
+    try files.removeItem(at: two)
+    Layers.sweep()
+    same((try? files.contentsOfDirectory(atPath: Layers.folder.path))?.count ?? 0, 0, "图没了以后还留着的底图", &wrong)
+    // 用户不让留的，能改的那份也不留
+    _ = try settle("c", whole, 2, mode: "area", keeping: false, layers: layers)
+    same((try? files.contentsOfDirectory(atPath: Layers.folder.path))?.count ?? 0, 0, "不留一份时留下的底图", &wrong)
+    // 找号码的规则
+    same(kinds("a@b.co 4111 1111 1111 1111 4111 1111 1111 1112 192.168.1.20 password: hunter2").map(\.0).sorted(), ["card", "email", "ip", "secret"], "找到的号码", &wrong)
+    return wrong
+}
+private func same<T: Equatable>(_ got: T, _ want: T, _ what: String, _ wrong: inout [String]) { if got != want { wrong.append("\(what)：是 \(got)，该是 \(want)") } }

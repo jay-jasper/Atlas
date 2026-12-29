@@ -1,6 +1,6 @@
 import type { FrontWindow, Rect } from "atlas-sdk";
 import { expect, test } from "nsh/test";
-import { type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles, underneath } from "./moves";
+import { leftover, type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles, underneath } from "./moves";
 import { fromRectangle } from "./rectangle";
 
 const main: Rect = [0, 34, 2056, 1218];
@@ -117,4 +117,28 @@ test("一个个翻过叠着的窗口", () => {
   }
   expect(seen).toEqual([3, 2, 1]);
   expect(underneath(all.find((w) => w.id === 9)!, all)).toBe(undefined);
+});
+
+test("旁边放着三分之一宽的窗口：右半屏填满剩下的，再按才是半屏", () => {
+  const me = front([600, 200, 800, 600]);
+  // 间距 12、离边 16：三分之一放好以后的真实位置
+  const third = { id: 2, bounds: [16, 50, 669, 1186] as Rect };
+  const rest = leftover("right", me, [third], 12, 16)!;
+  expect(rest.map((n) => Math.round(n * 100) / 100)).toEqual([0.33, 0, 0.67, 1]);
+  const first = plan("right", me, undefined, 12, 16, "size", rest)!;
+  expect(first.to).toEqual({ frame: rest, gap: 12, margin: 16 });
+  const landed: Rect = [697, 50, 1343, 1186];
+  const seen = remember(undefined, { before: me.bounds, bounds: landed, target: landed }, first);
+  expect(plan("right", front(landed), seen, 12, 16, "size", rest)!.frame).toEqual([0.5, 0, 0.5, 1]);
+  expect(plan("right", front(landed), seen, 12, 16, "same", rest)!.frame).toEqual(rest);
+});
+test("旁边剩多少：上下也算；被盖住的、没贴满的、正好一半的不算", () => {
+  const me = front([600, 200, 800, 600]);
+  expect(leftover("top", me, [{ id: 2, bounds: [0, 34 + 812, 2056, 406] }], 0, 0)!.map((n) => Math.round(n * 100) / 100)).toEqual([0, 0, 1, 0.67]);
+  const third = { id: 2, bounds: [0, 34, 685, 1218] as Rect };
+  expect(leftover("right", me, [{ id: 3, bounds: [40, 300, 900, 700] }, third], 0, 0)).toBe(null);
+  expect(leftover("right", me, [{ id: 2, bounds: [0, 34, 685, 700] }], 0, 0)).toBe(null);
+  expect(leftover("right", me, [{ id: 2, bounds: [0, 34, 1028, 1218] }], 0, 0)).toBe(null);
+  expect(leftover("left", me, [third], 0, 0)).toBe(null);
+  expect(leftover("right", { ...me, id: 2 }, [third], 0, 0)).toBe(null);
 });

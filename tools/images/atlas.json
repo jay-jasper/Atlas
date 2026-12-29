@@ -1,0 +1,171 @@
+{
+  "id": "atlas.images",
+  "name": {
+    "zh": "图片处理",
+    "en": "Image tools"
+  },
+  "summary": {
+    "zh": "转格式、改尺寸、压缩、加水印，做之前先看到效果",
+    "en": "Convert, resize, shrink and watermark, and see the result before you start"
+  },
+  "about": {
+    "zh": "图片打不开、太大发不出去、要加上名字，都在一个窗口里做。选好图，换一件事不用重新选。\n\n中间放着原图和处理后的，拖一下就能比，也能放大到原来的像素看细节。小了多少，动手之前就写着。\n\n把 HEIC 转成哪里都能打开的 JPG，改尺寸，去掉照片里的拍摄位置，或者把几张合成一个 PDF。也能给一批图一次加上文字或图标。\n\n都在这台电脑上做。除非你选了替换，原图不会动，做好的存在旁边。",
+    "en": "When a picture won’t open, is too big to send, or needs your name on it, do it all in one window. Choose your images once and switch between tasks freely.\n\nThe original and the result sit side by side. Drag to compare them, or zoom in to the actual pixels. You see how much smaller it gets before you start.\n\nTurn HEIC into JPG that opens anywhere, resize, remove the location from photos, or combine several into one PDF. You can also add text or a logo to a whole batch at once.\n\nEverything happens on your computer. Unless you choose to replace them, the originals stay as they are and the results are saved next to them."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "blue",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "lightbox",
+      "name": {
+        "zh": "灯箱",
+        "en": "Light box"
+      },
+      "light": {
+        "panel": "#f6f8fa",
+        "text": "#1f2429",
+        "sub": "#565e67",
+        "selected": "#dfe5eb",
+        "accent": "#1f63d6"
+      },
+      "dark": {
+        "panel": "#14171a",
+        "text": "#f0f2f4",
+        "sub": "#a6adb4",
+        "selected": "#2b3137",
+        "accent": "#6ea2ff"
+      }
+    },
+    {
+      "id": "negative",
+      "name": {
+        "zh": "底片",
+        "en": "Negative"
+      },
+      "dark": {
+        "panel": "#1d120b",
+        "text": "#fbefe6",
+        "sub": "#c2a693",
+        "selected": "#40291b",
+        "accent": "#ff9a4d"
+      }
+    },
+    {
+      "id": "print",
+      "name": {
+        "zh": "相纸",
+        "en": "Photo paper"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fffafb",
+        "text": "#33222a",
+        "sub": "#6e5662",
+        "selected": "#f6dfe7",
+        "accent": "#b8336a"
+      },
+      "dark": {
+        "panel": "#1f1418",
+        "text": "#f9eef2",
+        "sub": "#b9a4ad",
+        "selected": "#412b34",
+        "accent": "#f27ba6"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "id": "convert",
+      "title": {
+        "zh": "转换图片",
+        "en": "Convert images"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/convert.svg",
+      "keywords": [
+        "convert",
+        "image converter",
+        "heic",
+        "jpg",
+        "png",
+        "avif",
+        "tiff",
+        "resize",
+        "pdf",
+        "exif",
+        "location",
+        "图片转换",
+        "转换",
+        "格式",
+        "尺寸",
+        "图片处理"
+      ]
+    },
+    {
+      "id": "shrink",
+      "title": {
+        "zh": "压缩图片",
+        "en": "Compress images"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/shrink.svg",
+      "keywords": [
+        "compress",
+        "image compressor",
+        "image",
+        "png",
+        "jpg",
+        "heic",
+        "gif",
+        "tinypng",
+        "图片压缩",
+        "压缩",
+        "图片",
+        "变小",
+        "图片处理"
+      ]
+    },
+    {
+      "id": "watermark",
+      "title": {
+        "zh": "加水印",
+        "en": "Add a watermark"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/watermark.svg",
+      "keywords": [
+        "watermark",
+        "logo",
+        "image",
+        "水印",
+        "图片",
+        "图片处理"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的图片",
+      "en": "Uses the images you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的图片，把做好的存在旁边",
+      "en": "Reads the images you give it and saves the results next to them"
+    }
+  }
+}

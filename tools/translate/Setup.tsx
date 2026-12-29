@@ -1,5 +1,5 @@
 // 翻译的设置，写在右边那页稿纸上：先是一句话说清翻成什么，再是按先后排的引擎，每个都能当场试。
-import { accent, Act, fade, inkOn, page, perform, say, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
+import { accent, Act, changeSetting, fade, inkOn, page, perform, say, setting, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
 import { signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Device } from "../shared/Device";
@@ -37,7 +37,10 @@ export function Setup() {
       </SettingRow>
       <View style={{ gap: 4 }}>
         {title(say("快捷键", "Shortcuts"))}
-        <Shortcuts only={["translate", "replace", "desk"]} />
+        <Shortcuts only={["translate", "shot", "look", "replace", "desk"]} />
+        <SettingRow title={say("译文出现在", "Show it")} note={say("放在侧边的能一直开着。从 Atlas 搜索面板打开时，总是在面板里看", "The one at the side can stay open. Opened from the Atlas panel, it always shows there")}>
+          <Device label={say("译文出现在", "Show it")} value={setting<string>("look")} options={[{ value: "caret", title: say("光标旁边", "By the cursor") }, { value: "side", title: say("屏幕侧边", "At the side") }, { value: "panel", title: say("搜索面板里", "In the Atlas panel") }]} onChange={(look) => perform(() => changeSetting("look", look))} />
+        </SettingRow>
       </View>
     </View>
   );

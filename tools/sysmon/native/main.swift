@@ -1,5 +1,6 @@
 import AppKit
 import IOKit
+import IOKit.ps
 
 // MARK: 处理器和显卡
 var before: [[UInt32]] = []
@@ -213,22 +214,98 @@ final class SMC {
 }
 let smc = SMC()
 
+// MARK: 电池
+/// 没有电池的电脑是 `nil`。只读登记处，一次不到一毫秒，可以常读。
+func battery() -> [String: Any]? {
+    guard let b = Entry.all("AppleSmartBattery").first, b.bool("BatteryInstalled") || b.int("DesignCapacity") != nil else { return nil }
+    let inside = b["BatteryData"] as? [String: Any] ?? [:]
+    let number = { (key: String) in b.int(key) ?? (inside[key] as? NSNumber)?.intValue }
+    let (volts, amps) = (Double(number("Voltage") ?? 0) / 1000, Double(number("InstantAmperage") ?? number("Amperage") ?? 0) / 1000)
+    var out: [String: Any] = ["cycles": number("CycleCount") ?? 0, "watts": volts * amps, "plugged": b.bool("ExternalConnected"), "charging": b.bool("IsCharging")]
+    if let t = number("Temperature") { out["heat"] = Double(t) / 100 }
+    if let full = number("NominalChargeCapacity") ?? number("AppleRawMaxCapacity"), let first = number("DesignCapacity") { (out["full"], out["first"]) = (full, first) }
+    if let most = number("DesignCycleCount9C") { out["most"] = most }
+    if let w = (IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any])?[kIOPSPowerAdapterWattsKey] as? Int { out["adapter"] = w }
+    if let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef],
+       let one = list.compactMap({ IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] }).first(where: { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }) {
+        out["level"] = one[kIOPSCurrentCapacityKey] as? Int ?? 0
+        let left = one[b.bool("IsCharging") ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int ?? -1
+        if left > 0 { out["left"] = left }
+    }
+    return out
+}
+/// 系统设置里显示的那个百分比和状态，只能问它自己。一次要近 0.1 秒处理器时间，打开电源页时才问。
+func health() throws -> [String: Any] {
+    let text = try must("/usr/sbin/system_profiler", ["SPPowerDataType", "-json"])
+    let parts = (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["SPPowerDataType"] as? [[String: Any]] ?? []
+    guard let info = parts.compactMap({ $0["sppower_battery_health_info"] as? [String: Any] }).first else { return [:] }
+    let words = ["Good": say("正常", "Normal"), "Normal": say("正常", "Normal"), "Fair": say("建议维修", "Service recommended"), "Poor": say("建议维修", "Service recommended"), "Check Battery": say("建议维修", "Service recommended")]
+    var out: [String: Any] = [:]
+    if let most = (info["sppower_battery_health_maximum_capacity"] as? String).flatMap({ Int($0.filter(\.isNumber)) }) { out["health"] = most }
+    if let condition = info["sppower_battery_health"] as? String { out["condition"] = words[condition] ?? condition }
+    return out
+}
+
 // MARK: 程序
 /// 这个进程是替哪个应用干活的。浏览器的网页进程由系统启动，光看上一级找不到，要问系统。
 private let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
 /// 图标只在第一次见到时给，以后只说编号。
 private var shown = Set<String>()
-/// 应用的进程全给，合成一行时才加得对；别的只给最忙的。
-func programs() throws -> [String: Any] {
-    let lines = try must("/bin/ps", ["-Aceo", "pid=,pcpu=,rss=,uid=,comm="]).split(separator: "\n")
-    let running = Dictionary(NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.pathExtension == "app" }.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { one, _ in one })
-    let all = lines.compactMap { line -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, app: Int32)? in
+/// 上次列的时候每个进程一共用了多少处理器时间，两次相减就是这几秒的。
+private var spent: [Int32: Double] = [:]
+private var listed: Date?
+/// 上次问 `ps` 得到的别的用户的进程。
+private var strangers: (at: Date, all: [One]) = (.distantPast, [])
+private let tick: Double = { var base = mach_timebase_info(); mach_timebase_info(&base); return Double(base.numer) / Double(base.denom) / 1e9 }()
+/// 这台电脑上的所有进程和各是谁的。
+func everyone() -> [(pid: Int32, uid: UInt32)] {
+    var (query, size) = ([CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0], 0)
+    guard sysctl(&query, 4, nil, &size, nil, 0) == 0 else { return [] }
+    // 问大小和真的读之间可能又多了几个
+    size += 32 * MemoryLayout<kinfo_proc>.stride
+    var all = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride)
+    guard sysctl(&query, 4, &all, &size, nil, 0) == 0 else { return [] }
+    return all.prefix(size / MemoryLayout<kinfo_proc>.stride).map { ($0.kp_proc.p_pid, $0.kp_eproc.e_ucred.cr_uid) }
+}
+func usage(_ pid: Int32) -> (time: Double, memory: Double)? {
+    var usage = rusage_info_v4()
+    guard withUnsafeMutablePointer(to: &usage, { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } }) == 0 else { return nil }
+    return (Double(usage.ri_user_time + usage.ri_system_time) * tick, Double(usage.ri_phys_footprint))
+}
+typealias One = (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String)
+/// `ps` 有系统给的特权，别的用户的进程只能问它；它一次全列要几十毫秒，所以自己的进程自己算，别人的隔一次问一次，只有第一次没有上回可减时才全问它。
+func processes() throws -> [One] {
+    let (me, now, all) = (getuid(), Date(), everyone())
+    // 隔得久的是上次打开时列的，拿它减出来是这一大段的平均，不是现在
+    let seconds = listed.map { now.timeIntervalSince($0) }.flatMap { $0 < 20 ? $0 : nil }
+    let others = Set(all.map(\.uid)).subtracting([me]).map(String.init).joined(separator: ",")
+    let mine = all.filter { $0.uid == me }.compactMap { one in usage(one.pid).map { (one.pid, $0) } }
+    defer { (spent, listed) = (Dictionary(mine.map { ($0.0, $0.1.time) }, uniquingKeysWith: { one, _ in one }), now) }
+    let partly = seconds != nil && !others.isEmpty
+    let before = spent
+    func own(_ pid: Int32, _ use: (time: Double, memory: Double)) -> One {
+        var name = [CChar](repeating: 0, count: 64)
+        proc_name(pid, &name, 64)
+        return (pid, 100 * max(0, use.time - (before[pid] ?? 0)) / max(seconds ?? 0, 0.1), use.memory, me, String(cString: name))
+    }
+    if partly, now.timeIntervalSince(strangers.at) < 5 {
+        let alive = Set(all.map(\.pid))
+        return strangers.all.filter { alive.contains($0.pid) } + mine.map(own)
+    }
+    let told = try must("/bin/ps", (partly ? ["-u", others] : ["-Ae"]) + ["-co", "pid=,pcpu=,rss=,uid=,comm="]).split(separator: "\n").compactMap { line -> One? in
         let parts = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true)
         guard parts.count == 5, let pid = Int32(parts[0]), let cpu = Double(parts[1]), let rss = Double(parts[2]), let uid = UInt32(parts[3]) else { return nil }
-        var usage = rusage_info_v4()
-        let known = withUnsafeMutablePointer(to: &usage) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } } == 0
-        let app = responsible.map { $0(pid) } ?? owner(pid)?.processIdentifier ?? 0
-        return (pid, cpu, known ? Double(usage.ri_phys_footprint) : rss * 1024, uid, String(parts[4]), running[app] == nil ? 0 : app)
+        return (pid, cpu, uid == me ? usage(pid)?.memory ?? rss * 1024 : rss * 1024, uid, String(parts[4]))
+    }
+    strangers = (now, told.filter { $0.uid != me })
+    return partly ? told + mine.map(own) : told
+}
+/// 应用的进程全给，合成一行时才加得对；别的只给最忙的。
+func programs() throws -> [String: Any] {
+    let running = Dictionary(NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.pathExtension == "app" }.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { one, _ in one })
+    let all = try processes().map { one -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, app: Int32) in
+        let app = responsible.map { $0(one.pid) } ?? owner(one.pid)?.processIdentifier ?? 0
+        return (one.pid, one.cpu, one.memory, one.uid, one.name, running[app] == nil ? 0 : app)
     }
     let busy = Set(all.sorted { $0.cpu > $1.cpu }.prefix(40).map(\.pid)).union(all.sorted { $0.memory > $1.memory }.prefix(40).map(\.pid))
     var icons: [String: String] = [:]
@@ -251,7 +328,10 @@ func quit(_ args: [String]) throws -> Bool {
     return false
 }
 
-if CommandLine.arguments.count > 1 { once(["end": { try end($0) }, "quit": { try quit($0) }]) }
+if CommandLine.arguments.count > 1 { once([
+    "end": { try end($0) }, "quit": { try quit($0) }, "health": { _ in try health() },
+    "battery-settings": { _ in NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!) },
+]) }
 
 // MARK: 小窗里才要的
 /// 这台电脑在自己家网络里的地址。
@@ -281,7 +361,7 @@ func disks() -> [[String: Any]] {
 
 // MARK: 多久取一次
 /// 慢的几样：读一次要多久才值得，由工具说；没说的不读。磁盘剩余最费时间，总是一分钟一次。
-let readers: [String: () -> Any?] = ["gpu": gpu, "heat": { smc?.heat() }, "power": { smc?.power() }, "fans": { smc?.fans() }, "address": address, "disks": disks, "space": {
+let readers: [String: () -> Any?] = ["gpu": gpu, "heat": { smc?.heat() }, "power": { smc?.power() }, "fans": { smc?.fans() }, "battery": battery, "address": address, "disks": disks, "space": {
     let about = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
     return [Double(about?.volumeAvailableCapacityForImportantUsage ?? 0), Double(about?.volumeTotalCapacity ?? 0)]
 }]
@@ -313,7 +393,7 @@ func sample() {
     tell([
         "cpu": cores.reduce(0, +) / Double(max(cores.count, 1)), "cores": cores, "memory": memory(),
         "read": speed(disks.read, last.disk.read), "write": speed(disks.write, last.disk.write), "down": speed(net.down, last.network.down), "up": speed(net.up, last.network.up),
-        "free": space?[0] ?? 0, "size": space?[1] ?? 0, "gpu": read("gpu"), "heat": read("heat"), "power": read("power"), "fans": slow["fans"]?.value ?? [Int](), "address": read("address"), "disks": slow["disks"]?.value ?? [Any](),
+        "free": space?[0] ?? 0, "size": space?[1] ?? 0, "gpu": read("gpu"), "heat": read("heat"), "power": read("power"), "battery": read("battery"), "fans": slow["fans"]?.value ?? [Int](), "address": read("address"), "disks": slow["disks"]?.value ?? [Any](),
     ] as [String: Any])
 }
 /// 第一次要画几十个图标，另开一条线，别让取样等着。
@@ -346,7 +426,7 @@ for (name, off) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspac
 }
 NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { _ in pace() }
 // 这台电脑读得到哪几样，读不到的界面上完全不出现
-tell(["has": [("gpu", gpu() != nil), ("heat", smc?.heat() != nil), ("power", smc?.power() != nil), ("fans", smc?.fans().isEmpty == false)].filter(\.1).map(\.0)])
+tell(["has": [("gpu", gpu() != nil), ("heat", smc?.heat() != nil), ("power", smc?.power() != nil), ("fans", smc?.fans().isEmpty == false), ("battery", battery() != nil)].filter(\.1).map(\.0)])
 sample()
 pace()
 stay()

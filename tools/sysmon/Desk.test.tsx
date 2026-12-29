@@ -6,31 +6,34 @@ const one = (pid: number, name: string, cpu: number, memory: number, mine: boole
 const list = { programs: [one(1, "甲", 10, 3 * G, true), one(2, "乙", 90, G, false), one(3, "画图", 5, G, true, 3), one(4, "画图助手", 20, G, true, 3)], apps: [{ pid: 3, started: "1", mine: true, name: "画图板", icon: "p" }], icons: {} };
 const look = { chinese: true, language: "zh", bar: true };
 
-async function start(command: string | null, end: (args: string[]) => unknown = () => true) {
+async function start(command: string | null, end: (args: string[], name: string) => unknown = () => true, more: { settings?: object; sample?: object } = {}) {
+  const programs: string[] = [];
+  const told: string[] = [];
   const plans: { every: number; list: number; slow: Record<string, number> }[] = [];
   const bars: { parts: { text?: string; alert?: boolean }[]; tip: string }[] = [];
   const saved: { id: string; value: unknown }[] = [];
-  let settings: Record<string, unknown> = { bar: "cpu.meter cpu.text heat.text", cpu: 0, memory: false, minutes: 5, heat: 60, heatMinutes: 5, memoryMinutes: 5, free: 0 };
+  let settings: Record<string, unknown> = { bar: "cpu.meter cpu.text heat.text", cpu: 0, memory: false, minutes: 5, heat: 60, heatMinutes: 5, memoryMinutes: 5, free: 0, ...more.settings };
   const handlers = {
     "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "ui.card": null, "widget.set": null, "commands.hotkeyList": [], "settings.all": async () => settings,
+    "notify.show": async (data: unknown) => void told.push((data as { title: string }).title),
     "menuBar.set": async (data: unknown) => void bars.push(data as never),
     "settings.set": async (data: unknown) => { const { id, value } = data as { id: string; value: unknown }; saved.push({ id, value }); settings = { ...settings, [id]: value }; void app.host.send("settings", settings as never); },
-    "db.run": async (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": 1,
+    "db.run": async (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": async (data: unknown) => { const { name } = data as { name: string }; programs.push(name); return name === "sysmon" ? 1 : 2; }, "program.stop": async (data: unknown) => void programs.push(`停 ${(data as { id: number }).id}`),
     "program.write": async (data: unknown) => (plans.push(JSON.parse((data as { text: string }).text)), true),
-    "program.run": async (data: unknown) => ({ code: 0, out: JSON.stringify(end((data as { args: string[] }).args)), err: "" }),
+    "program.run": async (data: unknown) => ({ code: 0, out: JSON.stringify(end((data as { args: string[] }).args, (data as { name: string }).name)), err: "" }),
   };
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1080, height: 780, host: { handlers, params: look } } as never);
   const line = (message: unknown) => app.host.send("program.line", { id: 1, line: JSON.stringify(message) });
   await app.host.send("look", look as never);
-  await line({ has: ["heat"] });
-  await line(sample);
+  await line({ has: ["heat", ...(more.sample ? ["battery"] : [])] });
+  await line({ ...sample, ...more.sample });
   if (command) {
     await app.host.send("run", { command, input: null });
     await app.wait(50);
-    await line(sample);
+    await line({ ...sample, ...more.sample });
     await line(list);
   }
-  return { app, line, plans, bars, saved };
+  return { app, told, programs, line, plans, bars, saved };
 }
 
 test("开着大窗口时每秒取一次、三秒列一次程序，关了就慢下来", async () => {
@@ -39,7 +42,7 @@ test("开着大窗口时每秒取一次、三秒列一次程序，关了就慢�
   expect([plans.at(-1)!.every, plans.at(-1)!.list]).toEqual([1, 3]);
   await app.window("desk-desk").pressClose();
   await app.wait(100);
-  expect(plans.at(-1)).toEqual({ every: 2, slow: { gpu: 60, heat: 5 }, list: 0 });
+  expect(plans.at(-1)).toEqual({ every: 2, slow: { gpu: 60, battery: 60, heat: 5 }, list: 0 });
 });
 test("一个应用一行，点开看里面的进程；读不到的不出现", async () => {
   const { app } = await start("desk");
@@ -104,4 +107,37 @@ test("设置：点一下加减、换样子；提醒关了再开还是刚才的�
   expect(saved.at(-1)).toEqual({ id: "heat", value: 60 });
   await app.press("role:switch[处理器提醒]");
   expect(saved.at(-1)).toEqual({ id: "cpu", value: 80 });
+});
+
+const battery = { level: 82, cycles: 214, most: 1000, heat: 31, watts: -12.4, full: 5600, first: 6200, plugged: false, charging: false, left: 245 };
+test("按应用记：平时不开程序；打开才开，列出谁在用；关了就停", async () => {
+  const { app, programs, saved } = await start("network");
+  await app.waitFor("看看是哪个应用在用网");
+  expect(programs).toEqual(["sysmon"]);
+  await app.press("role:button[开始记]");
+  await app.wait(50);
+  expect([saved.at(-1), programs]).toEqual([{ id: "usage", value: true }, ["sysmon", "netmon"]]);
+  await app.host.send("program.line", { id: 2, line: JSON.stringify({ apps: [["画图板", 5_000_000, 50_000], ["读信", 5000, 0]], icons: {} }) });
+  await app.waitFor("label:画图板，下载 5 MB，上传 50 KB");
+  await app.press("role:radio[现在]");
+  expect(app.shows("label:画图板，下载 1 MB/s，上传 10 KB/s")).toBe(true);
+  await app.host.send("settings", { usage: false } as never);
+  await app.wait(50);
+  expect(programs.at(-1)).toBe("停 2");
+});
+test("电源：有电池才有电池那几块；设备打开了才问，低了提醒", async () => {
+  const asked: string[] = [];
+  const answers = (args: string[], name: string) => (asked.push(name), name === "btbattery" ? [{ name: "鼠标", parts: [{ "": 64 }], charging: false }, { name: "键盘", parts: [{ "": 18 }], charging: false }] : args[0] === "health" ? { health: 91, condition: "正常" } : true);
+  const { app, told } = await start("power", answers, { sample: { battery } });
+  await app.waitFor("91%");
+  expect([app.shows("还能用 4 小时 5 分"), app.shows("214 次，设计 1000 次"), asked]).toEqual([true, true, ["sysmon"]]);
+  await app.press("role:button[看设备电量]");
+  await app.waitFor("键盘");
+  expect(asked.filter((name) => name === "btbattery").length).toBe(1);
+  expect(told).toEqual(["键盘 电量低"]);
+});
+test("没有电池的电脑不出现电池", async () => {
+  const { app } = await start("power");
+  await app.waitFor("处理器温度");
+  expect([app.shows("电池健康"), app.shows("满电能装"), app.shows("蓝牙设备"), app.shows("看设备电量")]).toEqual([false, false, false, true]);
 });

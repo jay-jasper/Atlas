@@ -5,12 +5,12 @@
     "en": "Translate"
   },
   "summary": {
-    "zh": "选中就翻，自己判断方向，默认不联网",
-    "en": "Select and translate. It picks the direction and works offline by default"
+    "zh": "选中句子就翻，选中单词先出释义，屏幕上框一块也能翻",
+    "en": "Translate selected text, look up a word, or pick an area of the screen"
   },
   "about": {
-    "zh": "选中文字，按一下就翻，中翻英还是英翻中它自己判断。翻完可以直接换掉原文。\n\n默认用系统的离线翻译，文字不离开电脑。想用 DeepL 或自己的接口，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文。",
-    "en": "Select text and press a key. It works out the direction for you, and can put the translation right where the original was.\n\nBy default it uses the system’s offline translation, so text never leaves your computer. DeepL or your own service only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right."
+    "zh": "选中文字，按一下，译文就在光标旁边。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，翻完可以直接换掉原文。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或自己的接口，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，翻过的收在旁边。",
+    "en": "Select text, press a key, and the translation appears by your cursor. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you, and can put the translation right where the original was.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or your own service only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left, the result on the right, and your history beside them."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -86,6 +86,7 @@
       }
     }
   ],
+  "results": "^\\s*[\\p{L}][\\p{L}'’ -]{0,39}\\s*$",
   "commands": [
     {
       "id": "translate",
@@ -102,7 +103,9 @@
         "translation",
         "翻译",
         "英文",
-        "中文"
+        "中文",
+        "选中翻译",
+        "deepl"
       ],
       "hotkey": "ctrl+alt+y"
     },
@@ -115,7 +118,74 @@
       "mode": "view",
       "search": false,
       "icon": "assets/translate.svg",
-      "hidden": true
+      "hidden": true,
+      "window": "look"
+    },
+    {
+      "id": "shot",
+      "title": {
+        "zh": "翻译屏幕上的一块",
+        "en": "Translate part of the screen"
+      },
+      "icon": "assets/shot-area.svg",
+      "keywords": [
+        "translate",
+        "screenshot",
+        "ocr",
+        "截图翻译",
+        "翻译截图"
+      ]
+    },
+    {
+      "id": "shot-file",
+      "title": {
+        "zh": "翻译图片里的字",
+        "en": "Translate text in an image"
+      },
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/shot-file.svg",
+      "keywords": [
+        "translate",
+        "image",
+        "picture",
+        "图片翻译",
+        "翻译图片"
+      ]
+    },
+    {
+      "id": "look",
+      "title": {
+        "zh": "查词典",
+        "en": "Look up a word"
+      },
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/look.svg",
+      "keywords": [
+        "dictionary",
+        "define",
+        "definition",
+        "meaning",
+        "词典",
+        "字典",
+        "释义",
+        "单词",
+        "音标"
+      ]
+    },
+    {
+      "id": "word",
+      "title": {
+        "zh": "查词典",
+        "en": "Look up a word"
+      },
+      "mode": "view",
+      "icon": "assets/look.svg",
+      "hidden": true,
+      "window": "look"
     },
     {
       "id": "desk",
@@ -167,10 +237,48 @@
       ]
     }
   ],
+  "settings": [
+    {
+      "id": "look",
+      "type": "select",
+      "title": {
+        "zh": "按快捷键打开成什么样",
+        "en": "How the shortcut opens it"
+      },
+      "note": {
+        "zh": "从 Atlas 搜索面板里打开时，总是在面板里看",
+        "en": "Opened from the Atlas panel, it always shows there"
+      },
+      "default": "caret",
+      "options": [
+        {
+          "value": "caret",
+          "title": {
+            "zh": "光标旁小窗",
+            "en": "By the cursor"
+          }
+        },
+        {
+          "value": "side",
+          "title": {
+            "zh": "屏幕侧边，能一直开着",
+            "en": "At the side, can stay open"
+          }
+        },
+        {
+          "value": "panel",
+          "title": {
+            "zh": "搜索面板",
+            "en": "Atlas panel"
+          }
+        }
+      ]
+    }
+  ],
   "permissions": {
     "selection.read": {
-      "zh": "翻译你选中的文字",
-      "en": "Translates the text you select"
+      "zh": "翻译你选中的文字或图片，或者查它的意思",
+      "en": "Translates the text or images you select, or looks up what a word means"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",
@@ -181,8 +289,8 @@
       "en": "Replace the selection or insert at the cursor"
     },
     "program": {
-      "zh": "用系统的离线翻译。你打开了 DeepL 或自己的接口时，文字会发给它们",
-      "en": "Uses the offline macOS translator. If you turn on DeepL or your own service, your text is sent there"
+      "zh": "用系统的离线翻译和词典，念出声音；拍下你框的地方，在本机认字。你打开了 DeepL 或自己的接口时，文字会发给它们，图片不会",
+      "en": "Uses the offline macOS translator and dictionaries, and reads text aloud. Captures the area you pick and reads its text on this Mac. If you turn on DeepL or your own service, the text is sent there, never the picture"
     }
   }
 }

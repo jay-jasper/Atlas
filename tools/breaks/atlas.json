@@ -76,6 +76,10 @@
     "program": {
       "zh": "看你多久没动、是不是在开会或全屏，到时间盖住屏幕提醒你",
       "en": "Checks how long you’ve been active and whether you’re in a call or full screen, then covers the screen for your break"
+    },
+    "activity.read": {
+      "zh": "知道计时工具是不是正在专注，专注时不弹",
+      "en": "Knows when the timer is in a focus session, so it doesn’t interrupt"
     }
   }
 }

@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
-import { current, due, finish, lay, momentOf, stale, type Todo, untimed } from "./plan";
+import { current, delays, due, finish, inInbox, LATER, lay, listsOf, momentOf, postpone, smallOf, stale, type Todo, untimed } from "./plan";
+import { isLink, sorted } from "./source";
 import { next, read } from "../shared/when";
 
 /** 周一上午十点半。 */
@@ -59,7 +60,7 @@ test("不是时间的不动", () => all([
   ["明天", "", "2026-12-29", null, ""],
 ]));
 
-const make = (id: string, more: Partial<Todo> = {}): Todo => ({ id, title: id, day: null, time: null, repeat: "", first: more.day ?? null, note: null, noteTitle: "", done: null, made: 0, changed: 0, told: null, ...more });
+const make = (id: string, more: Partial<Todo> = {}): Todo => ({ id, title: id, day: null, time: null, repeat: "", first: more.day ?? null, note: null, noteTitle: "", done: null, made: 0, changed: 0, told: null, ...LATER, ...more });
 test("下一次：工作日跳过周末，每月 31 号遇到小月不走样", () => {
   expect(next("2027-01-01", "workday", "2027-01-01")).toBe("2027-01-04");
   expect(next("2027-01-31", "month", "2027-01-31")).toBe("2027-02-28");
@@ -107,7 +108,7 @@ test("记一件、在首页打勾、再点一下回来；中文日期不变成�
 });
 
 test("提前提醒，早上说一遍，清掉旧的", () => {
-  const make = (id: string, more: Partial<Todo>): Todo => ({ id, title: id, day: null, time: null, repeat: "", first: null, note: null, noteTitle: "", done: null, made: 0, changed: 0, told: null, ...more });
+  const make = (id: string, more: Partial<Todo>): Todo => ({ id, title: id, day: null, time: null, repeat: "", first: null, note: null, noteTitle: "", done: null, made: 0, changed: 0, told: null, ...LATER, ...more });
   const at = momentOf("2026-12-28", 600);
   const one = make("会", { day: "2026-12-28", time: 600 });
   const lates = (todo: Todo, minutes: number, ahead: number) => due([todo], at + minutes * 60_000, ahead).map((d) => d.late);
@@ -118,4 +119,109 @@ test("提前提醒，早上说一遍，清掉旧的", () => {
   const all = [one, make("买菜", { day: "2026-12-28" }), make("旧", { day: "2026-12-20", time: 5 }), make("以后", { day: "2026-12-30" }), make("没定", {}), make("做完", { day: "2026-12-28", done: at })];
   expect(untimed(all, "2026-12-28").map((t) => t.id)).toEqual(["旧", "买菜"]);
   expect([stale(all, at + 31 * 86_400_000, 30), stale(all, at + 29 * 86_400_000, 30)]).toEqual([["做完"], []]);
+});
+
+test("推迟：重复的只挪这一次，小步骤下一次从头做", () => {
+  const steps = JSON.stringify([{ title: "列数据", done: true }]);
+  const week = make("报", { day: "2026-12-28", time: 630, repeat: "week", steps });
+  expect(postpone(week, "2026-12-28", 1200).map((t) => [t.id, t.day, t.time, t.repeat, t.first, smallOf(t)[0]!.done])).toEqual([["报", "2027-01-04", 630, "week", "2026-12-28", false], ["报@2026-12-28", "2026-12-28", 1200, "", "2026-12-28", true]]);
+  expect(postpone(make("一次", { day: "2026-12-28", time: 630 }), "2026-12-29", 630).map((t) => [t.id, t.day, t.first])).toEqual([["一次", "2026-12-29", "2026-12-29"]]);
+  const one = make("会", { day: "2026-12-28", time: 630 });
+  const at = (h: number, m: number) => delays(one, new Date(2026, 11, 28, h, m).getTime()).map((d) => [d.id, d.day, d.time]);
+  expect(at(10, 31)).toEqual([["soon", "2026-12-28", 641], ["tonight", "2026-12-28", 1200], ["tomorrow", "2026-12-29", 630]]);
+  expect(at(23, 55)).toEqual([["soon", "2026-12-29", 5], ["tomorrow", "2026-12-29", 630]]);
+});
+test("收进来：文件一个一件，网址记网站，长文字第一行当标题", () => {
+  const page = { source: "https://a.com/x", name: "一篇文章" };
+  expect(sorted({ files: ["/tmp/甲.pdf", "/tmp/乙.png"] }, null).map((t) => [t.title, t.source])).toEqual([["甲.pdf", "/tmp/甲.pdf"], ["乙.png", "/tmp/乙.png"]]);
+  const [link] = sorted({ text: " https://www.b.com/y " }, page);
+  expect([link!.title, link!.sourceName, isLink(link!)]).toEqual(["https://www.b.com/y", "b.com", true]);
+  const [text] = sorted({ text: "第一行\n第二行" }, page);
+  expect([text!.title, text!.memo, text!.sourceName, isLink(text!)]).toEqual(["第一行", "第一行\n第二行", "一篇文章", false]);
+  expect(sorted({ text: "  " }, page)).toEqual([]);
+});
+test("清单照排的顺序，别处建的接在后面；有清单或日子的不在收件箱", () => {
+  const all = [make("a", { list: "工作" }), make("b", { list: "家" }), make("c"), make("d", { day: "2026-12-28" })];
+  expect([listsOf(["家", "空的"], all), all.filter(inInbox).map((t) => t.id)]).toEqual([["家", "空的", "工作"], ["c"]]);
+});
+
+/** 假的 Atlas，数据库会真的记住写进去的。 */
+async function shown(more: object = {}, settings: object = {}, first: Todo[] = []) {
+  const table = new Map<string, Record<string, unknown>>(first.map((t) => [t.id, { ...t }]));
+  const did: { name: string; data: any }[] = [];
+  const note = (name: string, back: unknown = null) => (data: unknown) => { did.push({ name, data }); return back; };
+  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 920, height: 760, host: { params: { chinese: true }, handlers: {
+    ...Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.toast", "ui.window", "ui.open", "ui.key", "sync.follow", "sync.put", "sync.done", "widget.set", "notify.show"].map((name) => [name, note(name)])),
+    "settings.all": { ahead: "0", morning: "off", keep: "all", source: "app", reminders: false, ...settings }, "settings.list": [], "commands.hotkeyList": [], "tools.can": [],
+    "db.run": (all: unknown) => (all as { sql: string; params?: any[] }[]).map(({ sql, params = [] }) => {
+      if (sql.startsWith("INSERT OR REPLACE INTO todos")) { const names = /\(([^)]+)\) VALUES/.exec(sql)![1]!.split(", "); table.set(params[0], Object.fromEntries(names.map((name, i) => [name, params[i]]))); }
+      if (sql.startsWith("DELETE FROM todos")) table.delete(params[0]);
+      return sql.startsWith("SELECT * FROM todos") ? [...table.values()] : [];
+    }) as never,
+    "program.run": note("program.run", { code: 0, out: JSON.stringify({ source: "app:com.apple.Notes", name: "备忘录" }), err: "" }), "program.start": note("program.start", 1), "program.write": note("program.write", true), "program.stop": note("program.stop"),
+    ...more,
+  } as never } } as never);
+  await app.wait(80);
+  const run = async (command: string, input: object | null = null) => { await app.host.send("run", { command, input } as never); await app.wait(60); };
+  return { app, did, table, run };
+}
+test("收件箱：选中的收进来，带着来源，不收两遍；没开提醒事项就不启动它的程序", async () => {
+  const { did, table, run } = await shown({ "selection.current": { text: "看看这个方案" } });
+  await run("inbox");
+  await run("inbox");
+  expect([...table.values()].map((t) => [t.title, t.day, t.source, t.sourceName])).toEqual([["看看这个方案", null, "app:com.apple.Notes", "备忘录"]]);
+  expect(did.some((d) => d.name === "program.start")).toBe(false);
+});
+test("旧版本同步来的没有新的几项，本机的清单和备注还在", async () => {
+  const old = make("1", { title: "交周报", list: "工作", memo: "带上图", made: 5 });
+  let waiting: object[] = [];
+  const { did, table, app } = await shown({ "sync.pull": () => waiting.splice(0), "sync.applied": null }, {}, [old]);
+  const { id: _, changed: __, told: ___, list: ____, memo: _____, steps: ______, source: _______, sourceName: ________, ...plain } = old;
+  expect(did.some((d) => d.name === "sync.follow")).toBe(true);
+  waiting = [{ key: "1", at: 9, value: { ...plain, title: "交周报给老王" } }, { key: "2", at: 9, value: { ...plain, title: "新的" } }];
+  await app.host.send("sync.changed", null as never);
+  await app.wait(60);
+  expect([...table.values()].map((t) => [t.title, t.list, t.memo])).toEqual([["交周报给老王", "工作", "带上图"], ["新的", "", ""]]);
+});
+test("大窗口：建清单、往里加、拆小步骤、推迟", async () => {
+  const day = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const { app, table, run } = await shown({}, {}, [make("会", { title: "评审", day, time: 0, repeat: "day" })]);
+  await run("desk");
+  await app.press("role:button[新建清单]");
+  await app.type("label:清单的名字", "工作");
+  await app.submit("label:清单的名字");
+  await app.wait(60);
+  await app.type("label:记一件事", "写方案");
+  await app.submit("label:记一件事");
+  await app.wait(60);
+  const plan = () => [...table.values()].find((t) => t.title === "写方案")!;
+  expect(plan().list).toBe("工作");
+  await app.press("role:button[改“写方案”]");
+  await app.type("label:加一个小步骤", "- 找数据\n2. 画图");
+  await app.submit("label:加一个小步骤");
+  await app.wait(60);
+  expect(JSON.parse(plan().steps as string)).toEqual([{ title: "找数据", done: false }, { title: "画图", done: false }]);
+  await app.press("role:tab[时间轴]");
+  await app.press("role:button[改“评审”]");
+  await app.press("role:button[明天 00:00]");
+  await app.wait(60);
+  expect([...table.values()].filter((t) => t.title === "评审").map((t) => [t.id === "会", t.repeat])).toEqual([[true, "day"], [false, ""]]);
+});
+test("提醒事项：开着才启动，列在时间轴里，打勾告诉它", async () => {
+  const { app, did, run } = await shown({}, { reminders: true });
+  expect(did.filter((d) => d.name === "program.start").map((d) => d.data.name)).toEqual(["reminders"]);
+  const tell = (m: object) => app.host.send("program.line", { id: 1, line: JSON.stringify(m) } as never);
+  await tell({ allowed: true, asked: true });
+  await tell({ items: [{ id: "x", title: "买牛奶", list: "家里", color: "#888888", notes: "", made: 1 }] });
+  await run("desk");
+  expect(app.shows("买牛奶")).toBe(true);
+  const press = app.press("role:checkbox[买牛奶]");
+  await app.wait(40);
+  const sent = JSON.parse(did.filter((d) => d.name === "program.write").at(-1)!.data.text);
+  expect([sent.tick, sent.done]).toEqual(["x", true]);
+  await tell({ ticked: sent.n });
+  await tell({ items: [] });
+  await press;
+  await app.wait(60);
+  expect(app.shows("买牛奶")).toBe(true); // 留着好反悔
 });

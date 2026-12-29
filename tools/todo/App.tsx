@@ -1,17 +1,20 @@
-import { type Action, List, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
-import { effect, Storage, untracked } from "nsh";
-import { due, stale, type Todo, untimed } from "./plan";
-import { add, byId, change, clock, follow, last, load, loaded, mark, remove, sweep, today, todos, toggle, tomorrow, undo } from "./store";
+import { type Action, colors, copyText, List, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
+import { effect, resource, Scroll, Storage, Text, untracked } from "nsh";
+import { goneOf, openSource, reveal, take } from "./inbox";
+import { due, inInbox, stale, type Todo, untimed } from "./plan";
+import { connect, everything, flip, isReminder, wanted } from "./reminders";
+import { fromText, isLink, kindOf } from "./source";
+import { add, byId, change, clock, follow, last, load, loaded, mark, remove, sweep, today, todos, tomorrow, undo } from "./store";
 import { openNote, pickNote, Timeline } from "./Timeline";
 import { read } from "../shared/when";
 import { lateDays, timeText, whenText } from "./words";
 
 const back = (): Action[] => (last() ? [{ title: say("撤销", "Undo"), shortcut: "mod+z", run: undo }] : []);
 /** 今天该做的，过期的也算。 */
-const now = () => todos().filter((t) => t.done === null && t.day !== null && t.day <= today()).sort((a, b) => a.day!.localeCompare(b.day!) || (a.time ?? -1) - (b.time ?? -1) || a.made - b.made);
+const now = () => everything().filter((t) => t.done === null && t.day !== null && t.day <= today()).sort((a, b) => a.day!.localeCompare(b.day!) || (a.time ?? -1) - (b.time ?? -1) || a.made - b.made);
 function show(): void {
   const left = now();
-  const done = todos().filter((t) => t.done !== null && t.done >= new Date(clock()).setHours(0, 0, 0, 0)).sort((a, b) => b.done! - a.done!);
+  const done = everything().filter((t) => t.done !== null && t.done >= new Date(clock()).setHours(0, 0, 0, 0)).sort((a, b) => b.done! - a.done!);
   widget.set({
     rows: [
       ...left.map((t) => ({ id: t.id, title: t.title, icon: "assets/open.svg", note: t.day! < today() ? say(`晚了 ${lateDays(t.day!)} 天`, `${lateDays(t.day!)} d late`) : t.time === null ? "" : timeText(t.time) })),
@@ -47,7 +50,10 @@ async function daily(): Promise<void> {
 }
 
 const actionsOf = (t: Todo): Action[] => [
-  { title: t.done === null ? say("做完了", "Mark as done") : say("还没做完", "Not done yet"), run: () => toggle(t.id) },
+  { title: t.done === null ? say("做完了", "Mark as done") : say("还没做完", "Not done yet"), run: () => flip(t.id) },
+  ...(isReminder(t.id) ? [{ title: say("去提醒事项里改", "Edit in Reminders"), run: () => openSource(t) }] : ownActions(t)),
+];
+const ownActions = (t: Todo): Action[] => [
   ...back(),
   ...(t.done === null ? [{ title: t.day === tomorrow() ? say("改到今天", "Move to today") : say("改到明天", "Move to tomorrow"), shortcut: "mod+e", run: () => change(t.id, { day: t.day === tomorrow() ? today() : tomorrow() }) }] : []),
   { title: say("在时间轴里改", "Edit in the timeline"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
@@ -57,8 +63,11 @@ const actionsOf = (t: Todo): Action[] => [
 
 function New(props: { text?: string }) {
   fresh.clear();
-  // 从别处转来的可能很长，一件事只要第一行
-  if (props.text) setSearchText(props.text.trim().split("\n")[0]!.slice(0, 200));
+  // 从别处转来的可能很长，第一行是要做的事，整段留在备注里
+  const whole = props.text?.trim() ?? "";
+  const first = whole.split("\n")[0]!.slice(0, 200);
+  let memo = first === whole ? "" : whole;
+  if (props.text) setSearchText(first);
   const typed = () => searchText().trim();
   const said = () => read(typed(), new Date(clock()));
   type Line = { id: string; title: string; note: string; actions: Action[] };
@@ -66,7 +75,7 @@ function New(props: { text?: string }) {
     if (!typed()) return todos().filter((t) => t.done === null && fresh.has(t.id)).sort((a, b) => b.made - a.made).map((t) => ({ id: t.id, title: t.title, note: whenText(t), actions: actionsOf(t) }));
     const one = said();
     if (!one.title) return [];
-    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("记下", "Add"), run: async () => { fresh.add((await add(one)).id); setSearchText(""); toast(say(`记下了，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
+    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("记下", "Add"), run: async () => { fresh.add((await add(one, { memo })).id); memo = ""; setSearchText(""); toast(say(`记下了，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
   };
   return (
     <List
@@ -89,7 +98,7 @@ function All() {
   const items = () => {
     const word = searchText().trim().toLowerCase();
     const rank = (t: Todo) => (t.done !== null ? "c" : t.day === null ? "b" : `a${t.day}${String((t.time ?? -1) + 1).padStart(4, "0")}`);
-    return todos().filter((t) => `${t.title}\n${t.noteTitle}`.toLowerCase().includes(word)).sort((a, b) => rank(a).localeCompare(rank(b)) || (b.done ?? 0) - (a.done ?? 0) || a.made - b.made);
+    return everything().filter((t) => `${t.title}\n${t.noteTitle}\n${t.list}\n${t.memo}`.toLowerCase().includes(word)).sort((a, b) => rank(a).localeCompare(rank(b)) || (b.done ?? 0) - (a.done ?? 0) || a.made - b.made);
   };
   return (
     <List
@@ -108,6 +117,48 @@ function All() {
   );
 }
 
+/** 收件箱：收进来还没定日子的，挨个打开、处理。 */
+function Inbox() {
+  const items = () => {
+    const word = searchText().trim().toLowerCase();
+    return todos().filter((t) => t.done === null && inInbox(t) && `${t.title}\n${t.memo}\n${t.source}\n${t.sourceName}`.toLowerCase().includes(word)).sort((a, b) => b.made - a.made);
+  };
+  const gone = resource(() => todos().filter((t) => t.done === null && inInbox(t)), goneOf);
+  const kind = (t: Todo) => (gone()?.has(t.source) ? say("文件不在了", "File is gone") : { file: say("文件", "File"), link: say("网址", "Link"), app: fromText(t), "": "" }[kindOf(t)]);
+  const actions = (t: Todo): Action[] => {
+    const own = kindOf(t);
+    const copy = { title: isLink(t) ? say("复制网址", "Copy link") : say("复制", "Copy"), shortcut: "mod+shift+c", run: () => copyText(isLink(t) ? t.source : t.memo || t.title) };
+    const open = { title: own === "app" ? say(`回到“${fromText(t)}”`, `Back to ${fromText(t)}`) : own === "link" ? say("打开网页", "Open the page") : say("打开", "Open"), run: () => openSource(t) };
+    return [
+      ...(own === "file" || isLink(t) ? [open] : [copy]),
+      { title: say("处理完了", "Done"), shortcut: "mod+d", run: () => flip(t.id) },
+      { title: say("定个日子，或放进清单", "Set a day or pick a list"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
+      ...(own === "file" ? [{ title: say("在访达里显示", "Show in Finder"), run: () => reveal(t) }] : isLink(t) ? [copy] : own ? [open] : []),
+      ...back(),
+      { title: say("删掉", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
+    ];
+  };
+  const typed = () => searchText().trim();
+  return (
+    <List
+      items={items()}
+      loading={!loaded()}
+      id={(t) => t.id}
+      title={(t) => t.title}
+      detail={(t) => [kind(t), new Date(t.made).toLocaleDateString()].filter(Boolean).join("  ")}
+      preview={(t) => <Scroll style={{ flex: 1 }}><Text style={{ padding: 16, fontSize: 13, lineHeight: 20, color: colors().text }}>{[t.memo || t.title, kindOf(t) && kindOf(t) !== "app" && t.source !== t.title ? t.source : ""].filter(Boolean).join("\n\n")}</Text></Scroll>}
+      actions={actions}
+      always={[
+        ...(typed() ? [{ title: say(`加上“${typed().slice(0, 30)}”`, `Add “${typed().slice(0, 30)}”`), shortcut: "mod+n", run: async () => { const text = typed(); setSearchText(""); await take({ text }); } }] : []),
+        { title: say("全部待办，做完的也在", "All to-dos, finished ones too"), run: () => openCommand("list") },
+      ]}
+      selectFirst={typed() !== ""}
+      placeholder={say("找，或者写一条要做的", "Find, or type something to do")}
+      empty={typed() ? say("没有找到。按 ⌘N 把它加进来", "Nothing found. Press ⌘N to add it") : say("都处理完了", "All done")}
+    />
+  );
+}
+
 /** 速记板里选好了一条，交回来的。 */
 async function link(text: string | undefined): Promise<void> {
   const { id, note, title } = JSON.parse(text ?? "{}") as { id?: unknown; note?: unknown; title?: unknown };
@@ -120,16 +171,19 @@ async function link(text: string | undefined): Promise<void> {
 }
 
 const ready = load();
-widget.onPick(async (id) => { await ready; await toggle(id); });
+widget.onPick(async (id) => { await ready; await flip(id); });
 tool({
-  desk: { window: { title: () => say("待办清单", "To-do"), width: 760, height: 760, minWidth: 560, minHeight: 440, view: (input) => <Timeline id={input.id === "settings" ? undefined : input.id} settings={input.id === "settings"} /> } },
+  desk: { window: { title: () => say("待办", "To-do"), width: 920, height: 760, minWidth: 700, minHeight: 440, view: (input) => <Timeline id={input.id === "settings" ? undefined : input.id} settings={input.id === "settings"} /> } },
   new: { view: (input) => <New text={input.text} /> },
   list: { view: () => <All /> },
+  inbox: { run: async (input) => { await ready; await take(input); } },
+  "inbox-list": { view: () => <Inbox /> },
   link: { run: (input) => link(input.text) },
 }, () => void perform(async () => {
   await ready;
-  effect(() => { todos(); today(); untracked(show); });
+  effect(() => { everything(); today(); untracked(show); });
   follow();
+  if (wanted()) void perform(connect);
   await beat();
   setInterval(() => void perform(beat), 15_000);
 }), undefined, () => openWindow("desk", { id: "settings" }));

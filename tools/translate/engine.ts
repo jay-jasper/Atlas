@@ -25,10 +25,12 @@ export const languageOf = (id: string) => known(id)?.title ?? id;
 /** 认出来的语言对应列表里的哪一个；没认出来是空的，也就是自动。 */
 export const listed = (id: string) => (id ? (known(id)?.value ?? "") : "");
 
-export function go(engine: Engine, text: string, to: string): Promise<Made> {
+/** 程序要知道的设置：哪家引擎、翻成什么、密钥。 */
+export const asked = (engine: Engine) => {
   const o = now();
-  return program.json<Made>("translate", ["go"], { input: JSON.stringify({ engine, text, to, mine: o.mine, other: o.other, base: o.base, model: o.model, key: engine === "deepl" ? o.deepl : o.key }), seconds: 300 });
-}
+  return { engine, mine: o.mine, other: o.other, base: o.base, model: o.model, key: engine === "deepl" ? o.deepl : o.key };
+};
+export const go = (engine: Engine, text: string, to: string) => program.json<Made>("translate", ["go"], { input: JSON.stringify({ ...asked(engine), text, to }), seconds: 300 });
 export async function put(text: string): Promise<void> {
   if ((await insert({ text, restore: true })).copied) toast(say("已复制，按 ⌘V 粘贴", "Copied. Press ⌘V to paste"));
 }

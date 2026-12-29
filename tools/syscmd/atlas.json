@@ -5,21 +5,161 @@
     "en": "System commands"
   },
   "summary": {
-    "zh": "锁屏、睡眠、清空废纸篓、退出全部应用",
-    "en": "Lock, sleep, empty the Trash, quit all apps"
+    "zh": "锁屏、深色模式、Wi-Fi、废纸篓、系统设置的哪一页，打几个字就到",
+    "en": "Lock, dark mode, Wi-Fi, the Trash and any page of System Settings, a few letters away"
   },
   "about": {
-    "zh": "锁屏、睡眠、清空废纸篓、推出全部磁盘、退出全部应用，打几个字就做，不用去菜单里找。\n\n常用的可以各设一个快捷键。",
-    "en": "Lock the screen, sleep, empty the Trash, eject all disks or quit every app by typing a few letters.\n\nGive the ones you use most a shortcut of their own."
+    "zh": "锁屏、睡眠、清空废纸篓、推出全部磁盘、退出全部应用，打几个字就做，不用去菜单里找。\n\n深色模式、麦克风、Wi-Fi、蓝牙、夜览、桌面图标，都在一页里开关，亮着就是开。\n\n想改一项系统设置，记不得在哪一页？搜名字，直接打开那一页。\n\n常用的可以各设一个快捷键。",
+    "en": "Lock the screen, sleep, empty the Trash, eject all disks or quit every app by typing a few letters.\n\nDark mode, microphone, Wi-Fi, Bluetooth, Night Shift and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "launcher",
   "platforms": [
     "macos"
   ],
-  "color": "gray",
+  "color": "blue",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "control",
+      "name": {
+        "zh": "控制室",
+        "en": "Control room"
+      },
+      "light": {
+        "panel": "#f8f9fd",
+        "text": "#23262d",
+        "sub": "#585c64",
+        "selected": "#dfe4ee",
+        "accent": "#2961ce"
+      },
+      "dark": {
+        "panel": "#14161b",
+        "text": "#f0f2f4",
+        "sub": "#a9acb2",
+        "selected": "#2e3239",
+        "accent": "#7caafe"
+      }
+    },
+    {
+      "id": "fuse",
+      "name": {
+        "zh": "配电箱",
+        "en": "Fuse box"
+      },
+      "font": "mono",
+      "light": {
+        "panel": "#fbf9f4",
+        "text": "#2a261b",
+        "sub": "#605c50",
+        "selected": "#e9e4d6",
+        "accent": "#995b03"
+      },
+      "dark": {
+        "panel": "#18160f",
+        "text": "#f3f2ee",
+        "sub": "#afaca4",
+        "selected": "#363125",
+        "accent": "#f8a64f"
+      }
+    },
+    {
+      "id": "nightlight",
+      "name": {
+        "zh": "夜灯",
+        "en": "Night light"
+      },
+      "dark": {
+        "panel": "#151423",
+        "text": "#f1f1fa",
+        "sub": "#aaaabd",
+        "selected": "#2f2e48",
+        "accent": "#b296ff"
+      }
+    }
+  ],
+  "home": [
+    "toggles"
+  ],
   "commands": [
+    {
+      "id": "toggles",
+      "title": {
+        "zh": "快捷开关",
+        "en": "Quick toggles"
+      },
+      "mode": "window",
+      "icon": "assets/toggles.svg",
+      "keywords": [
+        "switch",
+        "toggle",
+        "quick toggles",
+        "快捷开关",
+        "控制中心",
+        "wifi",
+        "蓝牙",
+        "夜览"
+      ]
+    },
+    {
+      "id": "pages",
+      "title": {
+        "zh": "系统设置直达",
+        "en": "Open a settings page"
+      },
+      "mode": "view",
+      "icon": "assets/pages.svg",
+      "keywords": [
+        "settings",
+        "preferences",
+        "system settings",
+        "系统设置",
+        "偏好设置",
+        "隐私",
+        "权限"
+      ]
+    },
+    {
+      "id": "dark",
+      "title": {
+        "zh": "切换深色模式",
+        "en": "Toggle dark mode"
+      },
+      "icon": "assets/dark.svg",
+      "keywords": [
+        "dark",
+        "light",
+        "暗色",
+        "夜间"
+      ]
+    },
+    {
+      "id": "mic",
+      "title": {
+        "zh": "静音或打开麦克风",
+        "en": "Mute or unmute microphone"
+      },
+      "icon": "assets/mic.svg",
+      "keywords": [
+        "mute",
+        "mic",
+        "闭麦"
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": {
+        "zh": "显示或隐藏桌面图标",
+        "en": "Show or hide desktop icons"
+      },
+      "icon": "assets/desktop.svg",
+      "keywords": [
+        "desktop",
+        "icons",
+        "桌面"
+      ]
+    },
     {
       "id": "lock",
       "title": {
@@ -161,8 +301,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "锁屏、睡眠、退出应用",
-      "en": "Locks, sleeps and quits apps"
+      "zh": "锁屏、睡眠、退出应用，读取和改变系统的开关，打开你选的那页系统设置",
+      "en": "Locks, sleeps and quits apps, reads and changes system switches, and opens the settings page you pick"
     }
   }
 }

@@ -1,4 +1,4 @@
-// 监控台：像车上的仪表盘。上面是表盘和曲线，指针停在哪张图上，所有的数就都是那一刻的；下面是最占资源的程序。
+// 监控台。概览像车上的仪表盘：上面是表盘和曲线，指针停在哪张图上，所有的数就都是那一刻的；下面是最占资源的程序。
 import { accent, Act, Desk, DeskBar, fade, Nothing, page, perform, say, Segments, Sheet, Symbol } from "atlas-sdk";
 import { Canvas, computed, Image, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
@@ -6,6 +6,8 @@ import { sizeText, speedText } from "../shared/units";
 import { percent } from "./bar";
 import { cells, curve, type Minute, nearest, pieces, type Point, roundTop, type Sample, type Timed } from "./history";
 import { busiest, type Endings, endTitle, type Process, type Row, single, sorted, type Target, useEnding } from "./processes";
+import { Network } from "./Network";
+import { Power } from "./Power";
 import { latest, live, minutes, pressure, problem, readable, watch } from "./sampler";
 
 type Range = "1" | "5" | "15" | "day";
@@ -16,12 +18,13 @@ const GAP = 25_000;
 const GAP_DAY = 25 * MINUTE;
 const clockText = (at: number, seconds: boolean) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
 /** 图里两种东西靠位置分（一上一下），颜色只是帮忙：一个用强调色，一个用文字色，哪套主题都分得开。 */
-const second = () => fade(page().text, 0.55);
+export const second = () => fade(page().text, 0.55);
 
-export function Dashboard() {
-  watch("desk");
-  const programs = busiest();
-  const ending = useEnding();
+const RANGES: { value: Range; title: () => string }[] = [
+  { value: "1", title: () => say("1 分钟", "1 min") }, { value: "5", title: () => say("5 分钟", "5 min") }, { value: "15", title: () => say("15 分钟", "15 min") }, { value: "day", title: () => say("24 小时", "24 hours") },
+];
+/** 几页的图共用：看多久、指针停在哪一刻。 */
+function useTime() {
   const range = signal<Range>("5");
   /** 指针在图的哪里，0 是最左，1 是最右。 */
   const hover = signal<number | null>(null);
@@ -35,7 +38,6 @@ export function Dashboard() {
   const dayThen = () => (day() && hover() !== null ? nearest(days(), pointed()!, GAP_DAY) : undefined);
   const line = (of: (one: Timed) => number | null, ofDay?: (one: Minute) => number): Point[] =>
     day() && ofDay ? curve(days(), ofDay, to() - span(), to()) : curve(live(), of, to() - span(!ofDay), to());
-  const used = (s: Sample) => (100 * s.memory.used) / Math.max(s.memory.all, 1);
   /** 指着一天里的某一刻时用那一分钟的，其他时候用取到的那次；没有记录就写横线。 */
   const read = <T,>(of: (s: Timed) => T, ofDay: (m: Minute) => T): T | null => {
     const minute = dayThen();
@@ -43,25 +45,31 @@ export function Dashboard() {
     const sample = then();
     return sample && of(sample);
   };
-  const text = (n: number | null, format: (n: number) => string) => (n === null ? "–" : format(n));
-  const cpu = () => read((s) => s.cpu, (m) => m.cpu);
-  const memory = () => read(used, (m) => m.memory);
   const plot = (short = false) => ({ from: to() - span(short), to: to(), gap: day() && !short ? GAP_DAY : GAP, seconds: !day() || short, hover: hover(), onHover: hover.set });
+  return { range, day, then, line, read, plot };
+}
+export type Time = ReturnType<typeof useTime>;
+/** 没有记录就写横线。 */
+export const text = (n: number | null | undefined, format: (n: number) => string) => (n === null || n === undefined ? "–" : format(n));
 
+const PAGES = ["overview", "network", "power"] as const;
+type PageName = (typeof PAGES)[number];
+/** `page` 是先看哪一页；`devices` 在电源那页的下面。 */
+export function Dashboard(props: { page?: string }) {
+  watch("desk");
+  const ending = useEnding();
+  const time = useTime();
+  const at = signal<PageName>(props.page === "devices" ? "power" : (PAGES.find((one) => one === props.page) ?? "overview"));
+  const turn = (to: PageName) => { ending.cancel(); at.set(to); };
   const here = { when: "always", scope: "window" } as const;
-  const RANGES: { value: Range; title: string }[] = [
-    { value: "1", title: say("1 分钟", "1 min") }, { value: "5", title: say("5 分钟", "5 min") }, { value: "15", title: say("15 分钟", "15 min") }, { value: "day", title: say("24 小时", "24 hours") },
-  ];
-  RANGES.forEach(({ value }, i) => keymap.bind(`mod+${i + 1}`, () => range.set(value), here));
-  const about = (s: Timed) =>
-    [
-      say(`${s.cores.length} 个核心`, `${s.cores.length} cores`), say(`${sizeText(s.memory.all, 1024)} 内存`, `${sizeText(s.memory.all, 1024)} memory`),
-    ].filter(Boolean).join(say("，", ", "));
-
+  PAGES.forEach((one, i) => keymap.bind(`mod+${i + 1}`, () => turn(one), here));
+  for (const [key, by] of [["mod+[", -1], ["mod+]", 1]] as const) keymap.bind(key, () => time.range.set((RANGES[RANGES.findIndex((one) => one.value === time.range()) + by] ?? RANGES[by < 0 ? 0 : RANGES.length - 1]!).value), here);
+  const about = (s: Timed) => [say(`${s.cores.length} 个核心`, `${s.cores.length} cores`), say(`${sizeText(s.memory.all, 1024)} 内存`, `${sizeText(s.memory.all, 1024)} memory`)].join(say("，", ", "));
   return (
     <Desk>
       <DeskBar clear title={say("监控台", "Monitor desk")} note={!latest() ? "" : problem() ? say("取数的程序停了，下面是停之前的", "The helper stopped. These are the last readings") : about(latest()!)}>
-        <Segments label={say("看多久的", "Time range")} value={range()} options={RANGES} onChange={range.set} />
+        <Segments label={say("看哪一页", "Page")} value={at()} options={[{ value: "overview", title: say("概览", "Overview") }, { value: "network", title: say("网络", "Network") }, { value: "power", title: say("电源", "Power") }]} onChange={turn} />
+        <Segments label={say("看多久的", "Time range")} value={time.range()} options={RANGES.map(({ value, title }) => ({ value, title: title() }))} onChange={time.range.set} />
       </DeskBar>
       <If when={latest()} else={
         problem()
@@ -70,68 +78,9 @@ export function Dashboard() {
       }>
         {(now) => (
           <View style={{ flex: 1 }}>
-            <Scroll style={{ flex: 1 }}>
-              <View style={{ paddingHorizontal: 20, paddingBottom: ending.now() ? 92 : 24, gap: 14 }}>
-                <View style={{ flexDirection: "row", gap: 14 }}>
-                  <Sheet style={{ flex: 1, height: 226, padding: 18, flexDirection: "row", gap: 22 }}>
-                    <Dial size={164} value={cpu()} label={say("处理器", "CPU")} />
-                    <View style={{ flex: 1, gap: 10 }}>
-                      <Plot {...plot()} label={say("处理器的走势", "CPU over time")} value={text(cpu(), percent)} lines={[{ points: line((s) => s.cpu, (m) => m.cpu) }]} most={100} top="100%" />
-                      <View style={{ marginTop: -6, flexDirection: "row", justifyContent: "space-between" }}>
-                        <Text style={{ fontSize: 11, color: page().sub }}>{ago(range())}</Text>
-                        <Text style={{ fontSize: 11, color: page().sub }}>{say("现在", "Now")}</Text>
-                      </View>
-                      <View style={{ gap: 4 }}>
-                        <Text style={{ fontSize: 11, color: page().sub }}>{say("每个核心", "Each core")}</Text>
-                        <Cores values={then()?.cores ?? now().cores} />
-                      </View>
-                    </View>
-                  </Sheet>
-                  <Body then={then(true)} live={live()} />
-                  <If when={readable("gpu")}>
-                    <Sheet style={{ width: 176, height: 226, padding: 18, gap: 10, alignItems: "center" }}>
-                      <Dial size={112} value={then(true)?.gpu ?? null} label={say("显卡", "GPU")} />
-                      <Plot {...plot(true)} label={say("显卡的走势", "GPU over time")} value={text(then(true)?.gpu ?? null, percent)} lines={[{ points: line((s) => s.gpu) }]} most={100} />
-                    </Sheet>
-                  </If>
-                </View>
-
-                <View style={{ flexDirection: "row", gap: 14 }}>
-                  <Tile title={say("内存", "Memory")} aside={pressure((then() ?? now()).memory.pressure)}>
-                    <Big>{text(memory(), percent)}</Big>
-                    <Plot {...plot()} label={say("内存的走势", "Memory over time")} value={text(memory(), percent)} lines={[{ points: line(used, (m) => m.memory) }]} most={100} />
-                    <MemoryBar memory={(then() ?? now()).memory} />
-                  </Tile>
-                  <Tile title={say("网络", "Network")}>
-                    <Pair
-                      one={[say("下载", "Down"), text(read((s) => s.down, (m) => m.down), speedText)]}
-                      two={[say("上传", "Up"), text(read((s) => s.up, (m) => m.up), speedText)]}
-                    />
-                    <Plot
-                      {...plot()} label={say("网速的走势", "Network over time")} format={speedText}
-                      value={say(`下载 ${text(read((s) => s.down, (m) => m.down), speedText)}，上传 ${text(read((s) => s.up, (m) => m.up), speedText)}`, `Down ${text(read((s) => s.down, (m) => m.down), speedText)}, up ${text(read((s) => s.up, (m) => m.up), speedText)}`)}
-                      lines={[{ points: line((s) => s.down, (m) => m.down) }, { points: line((s) => s.up, (m) => m.up) }]}
-                    />
-                  </Tile>
-                  <Tile title={say("磁盘", "Disk")} aside={day() ? say("最近 15 分钟", "Last 15 minutes") : ""}>
-                    <Pair one={[say("读", "Read"), text(then(true)?.read ?? null, speedText)]} two={[say("写", "Write"), text(then(true)?.write ?? null, speedText)]} />
-                    <Plot
-                      {...plot(true)} label={say("磁盘读写的走势", "Disk activity over time")} format={speedText}
-                      value={say(`读 ${text(then(true)?.read ?? null, speedText)}，写 ${text(then(true)?.write ?? null, speedText)}`, `Read ${text(then(true)?.read ?? null, speedText)}, write ${text(then(true)?.write ?? null, speedText)}`)}
-                      lines={[{ points: line((s) => s.read) }, { points: line((s) => s.write) }]}
-                    />
-                    <If when={now().size > 0}>
-                      <View style={{ gap: 6 }}>
-                        <Bar parts={[{ share: 1 - now().free / now().size, color: accent() }]} />
-                        <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{say(`还剩 ${sizeText(now().free)}，共 ${sizeText(now().size)}`, `${sizeText(now().free)} free of ${sizeText(now().size)}`)}</Text>
-                      </View>
-                    </If>
-                  </Tile>
-                </View>
-
-                <Programs from={programs} end={ending.ask} />
-              </View>
-            </Scroll>
+            <If when={at() === "overview"}><Front time={time} now={now()} ending={ending} /></If>
+            <If when={at() === "network"}><Network time={time} now={now()} /></If>
+            <If when={at() === "power"}><Power time={time} now={now()} below={props.page === "devices"} /></If>
             <If when={ending.now()}><EndBar ending={ending} /></If>
           </View>
         )}
@@ -139,9 +88,85 @@ export function Dashboard() {
     </Desk>
   );
 }
-const ago = (range: Range) => ({ "1": say("1 分钟前", "1 min ago"), "5": say("5 分钟前", "5 min ago"), "15": say("15 分钟前", "15 min ago"), day: say("昨天这时", "This time yesterday") })[range];
 
-function Tile(props: { title: string; aside?: string; children?: JSX.Element }) {
+/** 概览。 */
+function Front(props: { time: Time; now: Timed; ending: Endings }) {
+  const programs = busiest();
+  const { range, day, then, line, read, plot } = props.time;
+  const now = () => props.now;
+  const ending = props.ending;
+  const used = (s: Sample) => (100 * s.memory.used) / Math.max(s.memory.all, 1);
+  const cpu = () => read((s) => s.cpu, (m) => m.cpu);
+  const memory = () => read(used, (m) => m.memory);
+  return (
+    <Scroll style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 20, paddingBottom: ending.now() ? 92 : 24, gap: 14 }}>
+        <View style={{ flexDirection: "row", gap: 14 }}>
+          <Sheet style={{ flex: 1, height: 226, padding: 18, flexDirection: "row", gap: 22 }}>
+            <Dial size={164} value={cpu()} label={say("处理器", "CPU")} />
+            <View style={{ flex: 1, gap: 10 }}>
+              <Plot {...plot()} label={say("处理器的走势", "CPU over time")} value={text(cpu(), percent)} lines={[{ points: line((s) => s.cpu, (m) => m.cpu) }]} most={100} top="100%" />
+              <View style={{ marginTop: -6, flexDirection: "row", justifyContent: "space-between" }}>
+                <Text style={{ fontSize: 11, color: page().sub }}>{ago(range())}</Text>
+                <Text style={{ fontSize: 11, color: page().sub }}>{say("现在", "Now")}</Text>
+              </View>
+              <View style={{ gap: 4 }}>
+                <Text style={{ fontSize: 11, color: page().sub }}>{say("每个核心", "Each core")}</Text>
+                <Cores values={then()?.cores ?? now().cores} />
+              </View>
+            </View>
+          </Sheet>
+          <Body then={then(true)} live={live()} />
+          <If when={readable("gpu")}>
+            <Sheet style={{ width: 176, height: 226, padding: 18, gap: 10, alignItems: "center" }}>
+              <Dial size={112} value={then(true)?.gpu ?? null} label={say("显卡", "GPU")} />
+              <Plot {...plot(true)} label={say("显卡的走势", "GPU over time")} value={text(then(true)?.gpu ?? null, percent)} lines={[{ points: line((s) => s.gpu) }]} most={100} />
+            </Sheet>
+          </If>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 14 }}>
+          <Tile title={say("内存", "Memory")} aside={pressure((then() ?? now()).memory.pressure)}>
+            <Big>{text(memory(), percent)}</Big>
+            <Plot {...plot()} label={say("内存的走势", "Memory over time")} value={text(memory(), percent)} lines={[{ points: line(used, (m) => m.memory) }]} most={100} />
+            <MemoryBar memory={(then() ?? now()).memory} />
+          </Tile>
+          <Tile title={say("网络", "Network")}>
+            <Pair
+              one={[say("下载", "Down"), text(read((s) => s.down, (m) => m.down), speedText)]}
+              two={[say("上传", "Up"), text(read((s) => s.up, (m) => m.up), speedText)]}
+            />
+            <Plot
+              {...plot()} label={say("网速的走势", "Network over time")} format={speedText}
+              value={say(`下载 ${text(read((s) => s.down, (m) => m.down), speedText)}，上传 ${text(read((s) => s.up, (m) => m.up), speedText)}`, `Down ${text(read((s) => s.down, (m) => m.down), speedText)}, up ${text(read((s) => s.up, (m) => m.up), speedText)}`)}
+              lines={[{ points: line((s) => s.down, (m) => m.down) }, { points: line((s) => s.up, (m) => m.up) }]}
+            />
+          </Tile>
+          <Tile title={say("磁盘", "Disk")} aside={day() ? say("最近 15 分钟", "Last 15 minutes") : ""}>
+            <Pair one={[say("读", "Read"), text(then(true)?.read ?? null, speedText)]} two={[say("写", "Write"), text(then(true)?.write ?? null, speedText)]} />
+            <Plot
+              {...plot(true)} label={say("磁盘读写的走势", "Disk activity over time")} format={speedText}
+              value={say(`读 ${text(then(true)?.read ?? null, speedText)}，写 ${text(then(true)?.write ?? null, speedText)}`, `Read ${text(then(true)?.read ?? null, speedText)}, write ${text(then(true)?.write ?? null, speedText)}`)}
+              lines={[{ points: line((s) => s.read) }, { points: line((s) => s.write) }]}
+            />
+            <If when={now().size > 0}>
+              <View style={{ gap: 6 }}>
+                <Bar parts={[{ share: 1 - now().free / now().size, color: accent() }]} />
+                <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{say(`还剩 ${sizeText(now().free)}，共 ${sizeText(now().size)}`, `${sizeText(now().free)} free of ${sizeText(now().size)}`)}</Text>
+              </View>
+            </If>
+          </Tile>
+        </View>
+
+        <Programs from={programs} end={ending.ask} />
+      </View>
+    </Scroll>
+  );
+}
+
+export const ago = (range: Range) => ({ "1": say("1 分钟前", "1 min ago"), "5": say("5 分钟前", "5 min ago"), "15": say("15 分钟前", "15 min ago"), day: say("昨天这时", "This time yesterday") })[range];
+
+export function Tile(props: { title: string; aside?: string; children?: JSX.Element }) {
   return (
     <Sheet style={{ flex: 1, height: 214, padding: 16, gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -152,7 +177,7 @@ function Tile(props: { title: string; aside?: string; children?: JSX.Element }) 
     </Sheet>
   );
 }
-const Big = (props: { children: string }) => <Text style={{ height: 26, fontSize: 22, lineHeight: 26, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{props.children}</Text>;
+export const Big = (props: { children: string }) => <Text style={{ height: 26, fontSize: 22, lineHeight: 26, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{props.children}</Text>;
 
 /** 一上一下两条线各是什么，现在多少。 */
 export function Pair(props: { one: [string, string]; two: [string, string] }) {
@@ -287,6 +312,8 @@ interface PlotProps {
   /** 最上面是多少；不写就按里面最大的取整。 */
   most?: number;
   top?: string;
+  /** 没写 `most` 时，最上面至少是多少：几乎没有时，别把一点点抖动画成大浪。 */
+  least?: number;
   format?: (n: number) => string;
   hover: number | null;
   onHover: (at: number | null) => void;
@@ -305,8 +332,7 @@ export function Plot(props: PlotProps) {
       draw={(cx, { width, height }) => {
         const mirrored = props.lines.length > 1;
         const biggest = Math.max(0, ...props.lines.flatMap((one) => one.points.map((p) => p.value)));
-        // 几乎没有流量时，别把一点点抖动画成大浪
-        const most = props.most ?? roundTop(Math.max(10_000, biggest));
+        const most = props.most ?? roundTop(Math.max(props.least ?? 10_000, biggest));
         const base = mirrored ? height / 2 : height - 1;
         const x = (at: number) => ((at - props.from) / Math.max(props.to - props.from, 1)) * width;
         const rule = (y: number, strength: number) => {
@@ -491,7 +517,7 @@ function EndButton(props: { title: string; onPress: () => void }) {
 }
 
 /** 一小条加一个数。按哪样排，哪样用强调色。 */
-function Gauge(props: { share: number; text: string; main: boolean }) {
+export function Gauge(props: { share: number; text: string; main: boolean }) {
   return (
     <View style={{ width: 150, flexDirection: "row", alignItems: "center", gap: 8 }}>
       <View style={{ width: 70, height: 5, borderRadius: 2.5, overflow: "hidden", backgroundColor: fade(page().text, 0.08) }}>

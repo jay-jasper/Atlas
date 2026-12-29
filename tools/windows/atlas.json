@@ -5,12 +5,12 @@
     "en": "Window management"
   },
   "summary": {
-    "zh": "用快捷键、首页卡片或拖到边缘，把窗口放到想要的位置",
-    "en": "Place windows with shortcuts, its Home card, or by dragging to an edge"
+    "zh": "用快捷键、拖到边缘或点菜单栏摆窗口，整套窗口也能存下来一起放回去",
+    "en": "Place windows with shortcuts, screen edges or the menu bar, and bring back whole sets at once"
   },
   "about": {
-    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位，也可以把窗口拖到屏幕边上。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
-    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nComing from Rectangle? Import your shortcuts."
+    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位，也可以把窗口拖到屏幕边上。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n把一整套窗口存成布局，起个名字、设个快捷键，以后一下全部回到原位，没开的应用也会打开。打开开关以后，插拔显示器，窗口也会自己回去。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
+    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. It puts everything back and opens apps that aren’t running. It can also put windows back when you plug displays in or out.\n\nComing from Rectangle? Import your shortcuts."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -116,6 +116,38 @@
         "管理",
         "layout",
         "editor"
+      ]
+    },
+    {
+      "id": "layouts",
+      "title": {
+        "zh": "布局：整套窗口",
+        "en": "Layouts"
+      },
+      "icon": "assets/layouts.svg",
+      "keywords": [
+        "工作区",
+        "布局",
+        "还原",
+        "workspace",
+        "workspaces",
+        "restore",
+        "windows"
+      ]
+    },
+    {
+      "id": "layout-save",
+      "title": {
+        "zh": "把现在的窗口存成布局",
+        "en": "Save windows as a layout"
+      },
+      "icon": "assets/layout-save.svg",
+      "keywords": [
+        "记住现在的窗口",
+        "工作区",
+        "保存",
+        "workspace",
+        "save"
       ]
     },
     {
@@ -792,6 +824,41 @@
       "search": false
     },
     {
+      "id": "on-top",
+      "title": {
+        "zh": "窗口置顶或取消",
+        "en": "Keep window on top, or stop"
+      },
+      "icon": "assets/on-top.svg",
+      "platforms": [
+        "windows"
+      ],
+      "hotkey": "ctrl+alt+p",
+      "keywords": [
+        "pin",
+        "always on top",
+        "topmost",
+        "置顶",
+        "图钉"
+      ]
+    },
+    {
+      "id": "on-top-clear",
+      "title": {
+        "zh": "取消所有置顶",
+        "en": "Stop keeping windows on top"
+      },
+      "icon": "assets/on-top-clear.svg",
+      "platforms": [
+        "windows"
+      ],
+      "keywords": [
+        "unpin",
+        "topmost",
+        "取消置顶"
+      ]
+    },
+    {
       "id": "import-rectangle",
       "title": {
         "zh": "导入 Rectangle 的快捷键",
@@ -963,6 +1030,19 @@
       "default": 0
     },
     {
+      "id": "displays",
+      "type": "switch",
+      "title": {
+        "zh": "插拔显示器后放回去",
+        "en": "Put windows back when displays change"
+      },
+      "note": {
+        "zh": "每种显示器组合各记一套，每 30 秒记一次",
+        "en": "Remembers windows for each set of displays every 30 seconds"
+      },
+      "default": false
+    },
+    {
       "id": "ignore",
       "type": "apps",
       "title": {
@@ -974,8 +1054,8 @@
   ],
   "permissions": {
     "windows.control": {
-      "zh": "移动、缩放、最小化你的窗口，看到窗口的标题，并认出你用鼠标和触控板做的窗口手势",
-      "en": "Move, resize and minimize your windows, see their titles, and notice window gestures made with the mouse or trackpad"
+      "zh": "移动、缩放、最小化你的窗口，看到窗口的标题，在放回布局时打开没开的应用，并认出你用鼠标和触控板做的窗口手势",
+      "en": "Move, resize and minimize your windows, see their titles, open apps that are missing from a layout, and notice window gestures made with the mouse or trackpad"
     }
   },
   "menuBar": {

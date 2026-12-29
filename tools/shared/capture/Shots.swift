@@ -1,4 +1,4 @@
-// 截图存在哪。所有截图工具都存进同一个文件夹，带上记号，截图库只管带记号的。
+// 截图存在哪。所有截图工具都存进同一个文件夹，带上记号，截图墙只管带记号的。
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -61,9 +61,15 @@ func keepShot(_ image: CGImage, scale: CGFloat, name: String? = nil) throws -> U
         return try put(usualFolder)
     }
 }
+private let passing = FileManager.default.temporaryDirectory.appendingPathComponent("atlas-shots")
+/// 临时图用完了。不在临时文件夹里的不动。
+func dropPass(_ url: URL) {
+    let folder = url.deletingLastPathComponent()
+    if folder.deletingLastPathComponent().standardizedFileURL.path == passing.standardizedFileURL.path { try? FileManager.default.removeItem(at: folder) }
+}
 /// 不进库的，只为了交给别的工具。各放一个文件夹，拖出去、粘贴出去时名字才像样。
 func passShot(_ image: CGImage, scale: CGFloat) throws -> URL {
-    let all = FileManager.default.temporaryDirectory.appendingPathComponent("atlas-shots")
+    let all = passing
     // 昨天以前的没人要了
     for old in (try? FileManager.default.contentsOfDirectory(at: all, includingPropertiesForKeys: [.creationDateKey])) ?? [] {
         if let made = try? old.resourceValues(forKeys: [.creationDateKey]).creationDate, made < Date().addingTimeInterval(-86400) { try? FileManager.default.removeItem(at: old) }

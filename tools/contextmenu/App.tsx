@@ -10,7 +10,7 @@ const terminal = () => setting<string>("terminal") ?? "com.apple.Terminal";
 /** 交给别的工具的那几项，工具没装就用不了。 */
 const needs = (): Record<string, string> => ({
   look: say("压缩包", "Archives"), pack: say("压缩包", "Archives"), imgsmall: say("图片压缩", "Image compressor"), imgconvert: say("图片转换", "Image converter"),
-  rename: say("批量改名", "Batch rename"), pdf: say("PDF 工具", "PDF tools"), vidsmall: say("视频压缩", "Video compressor"),
+  rename: say("批量改名", "Batch rename"), pdf: say("PDF 工具", "PDF tools"), video: say("视频处理", "Video tools"),
 });
 
 function Items() {

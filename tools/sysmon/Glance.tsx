@@ -3,16 +3,21 @@ import { accent, Act, fade, inkOn, menuBar, openSettings, openWindow, page, perf
 import { keymap, type JSX, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
-import { percent, short, used } from "./bar";
+import { percent, short, state, used } from "./bar";
 import { Bar, Cores, Icon, MemoryBar, Pair, Plot } from "./Desk";
 import { cells, curve, nearest, type Timed } from "./history";
+import { asking, devices, levels, old } from "./devices";
+import { busy, recording, stopped, using } from "./net";
+import { Picture } from "./Network";
 import { busiest, type Endings, endTitle, type Row, sorted, useEnding } from "./processes";
 import { latest, live, pressure, problem, readable, watch } from "./sampler";
 
-type Line = "cpu" | "memory" | "network" | "gpu" | "disk";
+type Line = "cpu" | "memory" | "network" | "gpu" | "disk" | "power";
 /** 点过哪一行，下次打开还看它。没点过就先给处理器的，不标出来。 */
 const picked = signal<Line | null>(null);
 const FIVE = 5 * 60_000;
+/** 正看着哪一样，监控台就打开哪一页。 */
+const DESK: Partial<Record<Line, string>> = { network: "network", power: "power" };
 const TOP = 5;
 const ROW = 32;
 
@@ -20,7 +25,7 @@ export function Glance() {
   watch("glance");
   const programs = busiest();
   const ending = useEnding();
-  const lines = (): Line[] => ["cpu", "memory", "network", ...(readable("gpu") ? ["gpu" as const] : []), "disk"];
+  const lines = (): Line[] => ["cpu", "memory", "network", ...(readable("gpu") ? ["gpu" as const] : []), "disk", ...(readable("battery") || asking() ? ["power" as const] : [])];
   const view = () => picked() ?? "cpu";
   const pick = (line: Line) => { ending.cancel(); picked.set(line); };
   const step = (by: number) => { const all = lines(); pick(all[Math.min(all.length - 1, Math.max(0, picked() === null ? 0 : all.indexOf(picked()!) + by))]!); };
@@ -39,8 +44,9 @@ export function Glance() {
               <Pad><MemoryBar memory={now().memory} /></Pad>
               <Apps from={programs} ending={ending} by="memory" />
             </If>
-            <If when={view() === "network"}><Pad><Flow now={now()} up /></Pad></If>
+            <If when={view() === "network"}><Pad><Flow now={now()} up /></Pad><If when={recording()}><Users /></If></If>
             <If when={view() === "gpu"}><Pad><Flow now={now()} /></Pad></If>
+            <If when={view() === "power"}><Pad><Charge now={now()} /></Pad></If>
             <If when={view() === "disk"}>
               <Pad>
                 <Each of={now().disks.length ? now().disks : [{ name: say("磁盘", "Disk"), free: now().free, size: now().size }]} key="index">
@@ -62,7 +68,7 @@ export function Glance() {
             <Vital symbol="bolt" name={say("整机功率", "Power")} value={now().power === null ? "" : `${Math.round(now().power!)} W`} />
             <Vital symbol="fanblades" name={say("风扇", "Fan")} value={now().fans.length ? String(Math.max(...now().fans)) : ""} />
             <View style={{ flex: 1 }} />
-            <Act title={say("监控台", "Desk")} onPress={() => { menuBar.close(); openWindow("desk"); }} />
+            <Act title={say("监控台", "Desk")} onPress={() => { menuBar.close(); openWindow("desk", { id: DESK[view()] ?? "overview" }); }} />
             <Act bare symbol="gearshape" title={say("设置", "Settings")} onPress={() => { menuBar.close(); openSettings(); }} />
           </View>
         </View>
@@ -87,9 +93,9 @@ function Vital(props: { symbol: string; name: string; value: string }) {
 /** 一行仪表：名字、样子、现在多少。选着的只在左边画一条细线。 */
 function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void }) {
   const s = () => props.now;
-  const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk") })[props.line];
-  const value = () => ({ cpu: percent(s().cpu), memory: sizeText(s().memory.used, 1024), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`) })[props.line];
-  const more = () => ({ memory: pressure(s().memory.pressure), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "" })[props.line];
+  const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk"), power: s().battery ? say("电池", "Battery") : say("设备", "Devices") })[props.line];
+  const value = () => ({ cpu: percent(s().cpu), memory: sizeText(s().memory.used, 1024), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`), power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
+  const more = () => ({ memory: pressure(s().memory.pressure), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "", power: s().battery ? state(s().battery!) : say(`${devices().filter((d) => !old(d)).length} 个`, String(devices().filter((d) => !old(d)).length)) })[props.line];
   return (
     <View
       role="button" accessibilityLabel={[name(), more(), value()].filter(Boolean).join(say("，", ", "))} accessibilityState={{ selected: props.on }}
@@ -103,7 +109,7 @@ function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void
           <Spark height={20} most={100} color={accent()} values={cells(live(), (one) => (props.line === "cpu" ? one.cpu : one.gpu), 60, FIVE / 60)} label={say("最近 5 分钟", "Last 5 minutes")} />
         </If>
         <If when={props.line === "memory"}><Bar parts={[{ share: used(s()), color: accent() }]} /></If>
-        <If when={props.line === "network" || props.line === "disk"}><Text style={{ ...number, fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{more()}</Text></If>
+        <If when={props.line === "network" || props.line === "disk" || props.line === "power"}><Text style={{ ...number, fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{more()}</Text></If>
       </View>
       <If when={props.line === "memory"}><Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{more()}</Text></If>
       <Text style={{ ...number, minWidth: 58, textAlign: "right", numberOfLines: 1, fontWeight: 600, color: page().text }}>{value()}</Text>
@@ -136,6 +142,53 @@ function Flow(props: { now: Timed; up?: boolean }) {
             </View>
           )}
         </If>
+      </If>
+    </View>
+  );
+}
+
+/** 开了按应用记用量时，这会儿谁在用网。 */
+function Users() {
+  const top = () => busy(using() ?? []).slice(0, TOP);
+  return (
+    <View role="list" accessibilityLabel={say("正在用网的应用", "Apps using the network")} style={{ minHeight: TOP * ROW }}>
+      <If when={top().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{stopped() ? say(`按应用记停了：${stopped()}`, `Per-app recording stopped: ${stopped()}`) : using() ? say("现在没有应用在用网", "Nothing is using the network right now") : say("正在听是谁在用，要十来秒…", "Listening for who’s using it, about ten seconds…")}</Text>}>
+        <Each of={top()} key={(one) => one.app}>
+          {(one) => (
+            <View style={{ height: ROW, paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
+              <Picture app={one().app} />
+              <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{one().app}</Text>
+              <Text style={{ ...number, fontSize: 12, minWidth: 52, textAlign: "right", color: page().text }}>{`↓ ${short(one().down)}`}</Text>
+              <Text style={{ ...number, fontSize: 12, minWidth: 52, textAlign: "right", color: page().sub }}>{`↑ ${short(one().up)}`}</Text>
+            </View>
+          )}
+        </Each>
+      </If>
+    </View>
+  );
+}
+/** 电池充放多少、多热，和蓝牙设备还剩多少。 */
+function Charge(props: { now: Timed }) {
+  const b = () => props.now.battery;
+  const line = (name: string, value: string) => (
+    <View style={{ minHeight: 22, gap: 10, flexDirection: "row", alignItems: "center" }}>
+      <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{name}</Text>
+      <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().text }}>{value}</Text>
+    </View>
+  );
+  return (
+    <View>
+      <If when={b()}>
+        {(one) => (
+          <View>
+            {line(say("现在", "Now"), Math.abs(one().watts) < 0.1 ? say("没有进出", "No flow") : one().watts > 0 ? say(`充入 ${one().watts.toFixed(1)} W`, `${one().watts.toFixed(1)} W in`) : say(`用掉 ${(-one().watts).toFixed(1)} W`, `${(-one().watts).toFixed(1)} W out`))}
+            <If when={one().heat}>{(heat) => line(say("电池温度", "Battery temperature"), `${heat().toFixed(1)}°`)}</If>
+            {line(say("循环", "Cycles"), String(one().cycles))}
+          </View>
+        )}
+      </If>
+      <If when={asking()}>
+        <Each of={devices().filter((d) => !old(d)).slice(0, 6)} key={(d) => d.name}>{(d) => line(d().name, levels(d()))}</Each>
       </If>
     </View>
   );

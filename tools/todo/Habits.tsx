@@ -1,6 +1,7 @@
 // 待办的设置：左边一条线画出一天里什么时候会提醒，改了马上看到。
-import { accent, fade, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts } from "atlas-sdk";
+import { accent, Act, fade, page, perform, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
 import { Scroll, Text, View } from "nsh";
+import { allow, allowed, mac, turn, wanted } from "./reminders";
 
 const of = (id: string) => String(setting(id) ?? "");
 const pad = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
@@ -41,6 +42,15 @@ export function Habits() {
           <SettingRow title={say("写了几点的", "To-dos with a time")} note={say("提前这么久响一次", "Rings once, this long before")}>{choice("ahead", say("提前多久提醒", "Remind me ahead"), [["0", "到点", "On time"], ["5", "5 分钟", "5 min"], ["10", "10 分钟", "10 min"], ["30", "半小时", "30 min"]])}</SettingRow>
           <SettingRow title={say("没写几点的", "To-dos without a time")} note={say("每天早上一起说一遍，过期的也算", "Listed together each morning, late ones too")}>{choice("morning", say("早上几点说一遍", "Morning summary"), [["off", "不用", "Off"], ["480", "8 点", "8 am"], ["540", "9 点", "9 am"], ["600", "10 点", "10 am"]])}</SettingRow>
         </SettingGroup>
+        <If when={mac}>
+          <SettingGroup title={say("收进来的", "Collected items")}>
+            <SettingRow title={say("记下从哪来", "Remember where it came from")} note={of("source") === "page" ? say("第一次从浏览器收东西时，系统会问能不能让 Atlas 控制它。火狐问不到网址，只记应用", "macOS asks to let Atlas control your browser the first time. Firefox can’t share its page, so only the app is kept") : of("source") === "off" ? say("只留内容，点不回去", "Keeps only the content") : say("点一下回到那个应用", "One click takes you back to that app")}>{choice("source", say("记下从哪来", "Remember where it came from"), [["app", "应用", "App"], ["page", "应用和网页", "App and page"], ["off", "不记", "Off"]])}</SettingRow>
+          </SettingGroup>
+          <SettingGroup title={say("系统的提醒事项", "Apple Reminders")}>
+            <SettingRow title={say("把没做完的也列在这里", "Show what’s left there")} note={say("和待办排在一起，能打勾。只看不存，也不同步；到点由它自己提醒", "Listed with your to-dos so you can tick them off. Not saved or synced, and Reminders still does the reminding")}><Toggle bare label={say("列出系统的提醒事项", "Show Apple Reminders")} value={wanted()} onChange={(on) => perform(() => turn(on))} /></SettingRow>
+            <If when={wanted() && allowed() === false}><SettingRow title={say("还没有允许", "Not allowed yet")} note={say("要你允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={say("允许", "Allow")} onPress={() => perform(allow)} /></SettingRow></If>
+          </SettingGroup>
+        </If>
         <SettingGroup title={say("做完的", "Finished")}>
           <SettingRow title={say("留多久", "Keep for")} note={of("keep") === "all" ? say("一直能翻回来看", "You can always look back") : say("到期的每天清一次，找不回来", "Older ones are cleared daily and can’t be recovered")}>{choice("keep", say("做完的留多久", "Keep finished to-dos"), [["all", "一直留着", "Forever"], ["90", "三个月", "3 months"], ["30", "一个月", "1 month"]])}</SettingRow>
         </SettingGroup>

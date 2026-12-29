@@ -20,8 +20,8 @@ export function live<T extends { on: boolean }, M = Record<string, never>>(name:
         },
         end: ({ err }) => problem.set(err.trim() || say("停了", "Stopped")),
         keep: true,
+        first: () => ({ ...first, ...state() }),
       });
-      await helper.send({ ...first, ...state() });
     },
     send: (m: unknown) => helper?.send(m),
     async change(next: Partial<T>) {

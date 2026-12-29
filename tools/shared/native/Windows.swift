@@ -23,6 +23,15 @@ struct AppWindow {
         app.activate()
     }
     func close() { element.element(kAXCloseButtonAttribute)?.act(kAXPressAction) }
+    func minimize() { element.set(kAXMinimizedAttribute, kCFBooleanTrue) }
+}
+/// 用来找的字：原文、全拼、首字母，都是小写。“备忘录”能用 `beiwang` 和 `bwl` 找到。
+func searchable(_ text: String) -> String {
+    let latin = NSMutableString(string: text)
+    CFStringTransform(latin, nil, kCFStringTransformMandarinLatin, false)
+    CFStringTransform(latin, nil, kCFStringTransformStripCombiningMarks, false)
+    let words = (latin as String).lowercased().split { !$0.isLetter && !$0.isNumber }
+    return "\(text.lowercased())\n\(words.joined())\n\(words.compactMap(\.first).map(String.init).joined())"
 }
 func number(_ element: AXUIElement) -> CGWindowID {
     var id = CGWindowID(0)
@@ -78,6 +87,10 @@ final class Strip: NSView {
     var chosen: Int?
     var pick: (Int) -> Void = { _ in }
     var hover: (Int) -> Void = { _ in }
+    /// 写了它，鼠标指着的那张就有关闭按钮，中键也能关。
+    var close: ((Int) -> Void)?
+    /// 最下面一行字；空着就没有这一行。
+    var note = ""
     private let (cell, gap, pad): (CGSize, CGFloat, CGFloat) = (CGSize(width: 200, height: 158), 8, 14)
     private var columns = 1
     override var isFlipped: Bool { true }
@@ -86,10 +99,14 @@ final class Strip: NSView {
     /// 一行放不下就换行。
     func size(_ most: CGFloat) -> CGSize {
         columns = max(1, min(cards.count, Int((most - pad * 2 + gap) / (cell.width + gap))))
-        let rows = (cards.count + columns - 1) / columns
-        return CGSize(width: CGFloat(columns) * (cell.width + gap) - gap + pad * 2, height: CGFloat(rows) * (cell.height + gap) - gap + pad * 2)
+        let rows = (max(1, cards.count) + columns - 1) / columns
+        return CGSize(width: max(note.isEmpty ? 0 : 420, CGFloat(columns) * (cell.width + gap) - gap + pad * 2), height: CGFloat(rows) * (cell.height + gap) - gap + pad * 2 + (note.isEmpty ? 0 : 26))
     }
-    func box(_ n: Int) -> CGRect { CGRect(x: pad + CGFloat(n % columns) * (cell.width + gap), y: pad + CGFloat(n / columns) * (cell.height + gap), width: cell.width, height: cell.height) }
+    /// 有那一行字时窗口可能比卡片宽，卡片放中间。
+    private var left: CGFloat { max(pad, (bounds.width - CGFloat(columns) * (cell.width + gap) + gap) / 2) }
+    /// 关闭按钮在图的左上角，和系统窗口一样。
+    func cross(_ n: Int) -> CGRect { CGRect(x: box(n).minX + 4, y: box(n).minY + 4, width: 22, height: 22) }
+    func box(_ n: Int) -> CGRect { CGRect(x: left + CGFloat(n % columns) * (cell.width + gap), y: pad + CGFloat(n / columns) * (cell.height + gap), width: cell.width, height: cell.height) }
     override func draw(_: NSRect) {
         for (n, card) in cards.enumerated() {
             let box = box(n)
@@ -110,7 +127,25 @@ final class Strip: NSView {
             style.lineBreakMode = .byTruncatingTail
             let title = card.window.title.isEmpty ? card.window.app.localizedName ?? "" : card.window.title
             ((card.window.minimized ? say("（已最小化）", "(Minimized) ") : "") + title as NSString).draw(in: CGRect(x: line.minX + 23, y: line.minY, width: line.width - 23, height: 18), withAttributes: [.font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: NSColor.labelColor, .paragraphStyle: style])
+            if close != nil, n == chosen {
+                let spot = cross(n)
+                NSColor.black.withAlphaComponent(0.62).setFill()
+                NSBezierPath(ovalIn: spot).fill()
+                let mark = NSBezierPath()
+                let inner = spot.insetBy(dx: 7, dy: 7)
+                mark.move(to: CGPoint(x: inner.minX, y: inner.minY))
+                mark.line(to: CGPoint(x: inner.maxX, y: inner.maxY))
+                mark.move(to: CGPoint(x: inner.maxX, y: inner.minY))
+                mark.line(to: CGPoint(x: inner.minX, y: inner.maxY))
+                (mark.lineWidth, mark.lineCapStyle) = (1.8, .round)
+                NSColor.white.setStroke()
+                mark.stroke()
+            }
         }
+        guard !note.isEmpty else { return }
+        let center = NSMutableParagraphStyle()
+        (center.alignment, center.lineBreakMode) = (.center, .byTruncatingTail)
+        (note as NSString).draw(in: CGRect(x: pad, y: bounds.maxY - 31, width: bounds.width - pad * 2, height: 19), withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.labelColor, .paragraphStyle: center])
     }
     private func at(_ event: NSEvent) -> Int? {
         let point = convert(event.locationInWindow, from: nil)
@@ -123,7 +158,28 @@ final class Strip: NSView {
     var exited: () -> Void = {}
     override func mouseExited(with _: NSEvent) { exited() }
     override func mouseMoved(with event: NSEvent) { if let n = at(event) { hover(n) } }
-    override func mouseUp(with event: NSEvent) { if let n = at(event) { pick(n) } }
+    override func mouseUp(with event: NSEvent) {
+        guard let n = at(event) else { return }
+        if let close, cross(n).contains(convert(event.locationInWindow, from: nil)) { close(n) } else { pick(n) }
+    }
+    override func otherMouseUp(with event: NSEvent) { if event.buttonNumber == 2, let n = at(event) { close?(n) } }
+    /// 读屏软件按窗口一个个读，也能直接按。
+    override func accessibilityChildren() -> [Any]? {
+        cards.indices.map { n in
+            let one = CardElement { [weak self] in self?.pick(n) }
+            one.setAccessibilityParent(self)
+            one.setAccessibilityRole(.button)
+            one.setAccessibilityLabel("\(cards[n].window.app.localizedName ?? "") \(cards[n].window.title)")
+            let frame = box(n)
+            one.setAccessibilityFrameInParentSpace(CGRect(x: frame.minX, y: bounds.height - frame.maxY, width: frame.width, height: frame.height))
+            return one
+        }
+    }
+}
+private final class CardElement: NSAccessibilityElement {
+    private let act: () -> Void
+    init(_ act: @escaping () -> Void) { self.act = act }
+    override func accessibilityPerformPress() -> Bool { act(); return true }
 }
 /// 毛玻璃底的小窗，装着上面那一排。
 final class StripWindow {
@@ -139,20 +195,28 @@ final class StripWindow {
         (window.contentView, window.hasShadow) = (glass, true)
     }
     var shown: Bool { window.isVisible }
+    /// 这次打开以后截过的小图，过滤、关掉一个以后接着用。
+    private var taken: [CGWindowID: CGImage] = [:]
     /// `place` 按大小算出左下角放哪。
-    func show(_ windows: [AppWindow], chosen: Int?, most: CGFloat, place: (CGSize) -> CGPoint) {
-        strip.cards = windows.map { .init(window: $0) }
+    func show(_ windows: [AppWindow], chosen: Int?, note: String = "", most: CGFloat, place: (CGSize) -> CGPoint) {
+        strip.cards = windows.map { .init(window: $0, image: taken[$0.id]) }
         strip.chosen = chosen
+        strip.note = note
         let size = strip.size(most)
         window.setFrame(CGRect(origin: place(size), size: size), display: true)
         strip.frame = window.contentView!.bounds
         strip.needsDisplay = true
         window.orderFrontRegardless()
-        shots(windows.map(\.id), longest: 180) { [weak self] id, image in
-            guard let strip = self?.strip, let n = strip.cards.firstIndex(where: { $0.window.id == id }) else { return }
+        shots(windows.map(\.id).filter { taken[$0] == nil }, longest: 180) { [weak self] id, image in
+            guard let self, shown else { return }
+            taken[id] = image
+            guard let n = strip.cards.firstIndex(where: { $0.window.id == id }) else { return }
             strip.cards[n].image = image
             strip.needsDisplay = true
         }
     }
-    func hide() { window.orderOut(nil) }
+    func hide() {
+        window.orderOut(nil)
+        taken = [:]
+    }
 }

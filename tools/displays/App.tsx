@@ -55,7 +55,7 @@ tool({ show: { view: () => <Show /> } }, async () => {
     message: (m) => (m.problem ? toast(m.problem, true) : m.displays && displays.set(m.displays)),
     end: ({ err }) => { if (err.trim()) toast(err.trim(), true); },
     keep: true,
+    first: () => ({ chosen: chosen(), keys: setting<boolean>("keys") ?? false }),
   });
-  await helper.send({ chosen: chosen() });
   effect(() => void helper?.send({ keys: setting<boolean>("keys") ?? false }));
 });

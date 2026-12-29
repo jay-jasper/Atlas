@@ -58,8 +58,9 @@ function Recent() {
 }
 tool({ install: { run: (input) => install(input.files ?? []) }, list: { view: () => <Recent /> } }, () => {
   let helper: Promise<Running> | undefined;
+  let options = {};
   effect(() => {
-    const options = { bin: setting("bin") === true, open: setting("open") === true };
+    options = { bin: setting("bin") === true, open: setting("open") === true };
     const on = setting("auto") !== false;
     if (!on) {
       void helper?.then((one) => one.stop());
@@ -76,6 +77,7 @@ tool({ install: { run: (input) => install(input.files ?? []) }, list: { view: ()
         } else if (stopped) await notify({ id: "install", title: say("安装包要你看一下", "This disk image needs you"), body: stopped });
       },
       keep: true,
+      first: () => options,
     });
     void helper.then((one) => one.send(options));
   });

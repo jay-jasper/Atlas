@@ -21,8 +21,10 @@ let inks: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .
 final class Editor: NSView, NSTextViewDelegate {
     static var all: [Editor] = []
     static var allow: Set<String> = ["c", "s"]
-    /// 做完：去向、成品、一点几个像素、在屏幕上的位置（左上角起）。
-    static var done: (String, CGImage, CGFloat, CGRect) -> Void = { _, _, _, _ in }
+    /// 做完：去向、成品、一点几个像素、在屏幕上的位置（左上角起），还能再改的标注。
+    static var done: (String, CGImage, CGFloat, CGRect, Layers?) -> Void = { _, _, _, _, _ in }
+    /// 单独的命令先定好的去向：框完直接去，不出工具条。
+    static var preset: Goal?
     static var cancel: () -> Void = { exit(0) }
     /// 还没框的时候按了 ⌘C，要的是鼠标下面的颜色。
     static var color: (String) -> Void = { _ in exit(0) }
@@ -62,7 +64,7 @@ final class Editor: NSView, NSTextViewDelegate {
     var marks: [Mark] = []
     private var undone: [[Mark]] = []
     private var past: [[Mark]] = []
-    private var tool: Kind? { didSet { bar?.show(tool, ink, width); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 9", "A mosaic can be undone. For text and numbers use Cover up, press 9") : nil); window?.invalidateCursorRects(for: self) } }
+    private var tool: Kind? { didSet { bar?.show(tool, ink, width); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 9", "A mosaic can be undone. For text and numbers use Cover up, press 9") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
     private var (ink, width): (NSColor, CGFloat) = Editor.pen()
     private var active: Mark?
     private var picked: Mark? { didSet { needsDisplay = true } }
@@ -138,6 +140,7 @@ final class Editor: NSView, NSTextViewDelegate {
         let far: CGFloat = 94
         let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + 104 > bounds.maxY ? p.y - far : p.y + far)
         let box = lens(shot, x, y, center: center)
+        if let goal = Editor.preset { label(goal.name, near: CGPoint(x: box.midX - 62, y: box.maxY - 10)); return }
         label(shot.hex(x, y), near: CGPoint(x: box.midX - 62, y: box.maxY - 10), swatch: shot.color(x, y))
     }
     private func size(_ box: CGRect) {
@@ -313,6 +316,7 @@ final class Editor: NSView, NSTextViewDelegate {
         case .new:
             // 没有拖，就是要鼠标下面那个窗口；没有窗口就是整块屏幕
             if chosen == nil { take(hover) }
+            go()
         case .draw:
             if let active, !active.empty { marks.append(active) } else { past.removeLast() }
             active = nil
@@ -363,6 +367,13 @@ final class Editor: NSView, NSTextViewDelegate {
         one.looking = nil
         one.chosen = one.snap(next.offsetBy(dx: -one.origin.x, dy: -one.origin.y).intersection(one.place))
         one.focus()
+        one.go()
+    }
+    /// 去向早就定好的，框完就走。太小的是手滑，接着框。
+    private func go() {
+        guard let goal = Editor.preset, let box = chosen else { return }
+        let least: CGFloat = goal.key == "w" ? 60 : 8
+        if min(box.width, box.height) < least { reset() } else { finish(goal.key) }
     }
     /// 输入的宽高，像素。放不下就往回挪，再放不下就缩。
     func resize(_ to: CGSize) {
@@ -454,7 +465,9 @@ final class Editor: NSView, NSTextViewDelegate {
         switch event.keyCode {
         case 49: if case .new = drag { holding = true }
         case 53: escape()
-        case 36, 76: chosen == nil ? take(hover) : finish("c")
+        case 36, 76:
+            if chosen == nil { take(hover) } else if Editor.preset == nil { finish("c") }
+            go()
         case 48: if chosen != nil { sizes?.begin() }
         case 51, 117:
             guard let picked else { return }
@@ -467,7 +480,7 @@ final class Editor: NSView, NSTextViewDelegate {
         case 126: nudge(0, -step)
         default:
             guard let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty else { return }
-            if key == "a", chosen == nil { chosen = place } else if key == "r" { recall(event.modifierFlags.contains(.shift) ? -1 : 1) } else { pressed(key) }
+            if key == "a", chosen == nil { chosen = place; go() } else if key == "r" { recall(event.modifierFlags.contains(.shift) ? -1 : 1) } else { pressed(key) }
         }
     }
     override func keyUp(with event: NSEvent) { if event.keyCode == 49 { holding = false } }
@@ -502,6 +515,7 @@ final class Editor: NSView, NSTextViewDelegate {
     private func finish(_ key: String) {
         finishTyping()
         guard let chosen else { return }
+        if key == "w", min(chosen.width, chosen.height) < 60 { return note(say("滚动截图要框大一点", "Select a larger area for a scrolling capture")) }
         if waiting { after = key; return }
         do {
             // 标注的坐标跟着图走
@@ -509,8 +523,11 @@ final class Editor: NSView, NSTextViewDelegate {
             let moved = marks.map { $0.copy() }
             moved.forEach { $0.move(-ground.place.minX, -ground.place.minY) }
             let dots = CGFloat(ground.image.width) / ground.place.width
-            let made = try render(ground.image, scale: dots, crop: alone == nil ? chosen.offsetBy(dx: -place.minX, dy: -place.minY) : CGRect(origin: .zero, size: ground.place.size), marks: moved)
-            Editor.done(key, made, alone == nil ? scale : dots, chosen.offsetBy(dx: origin.x, dy: origin.y))
+            let crop = alone == nil ? chosen.offsetBy(dx: -place.minX, dy: -place.minY) : CGRect(origin: .zero, size: ground.place.size)
+            let made = try render(ground.image, scale: dots, crop: crop, marks: moved)
+            let (baked, loose) = settled(moved, in: crop)
+            let layers = loose.isEmpty ? nil : Layers(base: try render(ground.image, scale: dots, crop: crop, marks: baked), marks: loose, scale: dots, corner: crop.origin)
+            Editor.done(key, made, alone == nil ? scale : dots, chosen.offsetBy(dx: origin.x, dy: origin.y), layers)
         } catch { give(up: explain(error)) }
     }
 }

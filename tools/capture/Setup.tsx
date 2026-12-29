@@ -1,8 +1,8 @@
-// 截图自己的设置页：左边一块缩小的屏幕，拖着小图放到哪个角；下面点小图上的按钮。右边是文件和截的时候。
-import { accent, Act, Desk, DeskBar, fade, files, inkOn, page, perform, program, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+// 主窗口里的设置：一块缩小的屏幕，拖着小图放到哪个角；下面点小图上的按钮。旁边是文件、截的时候、认字和打码。窄了就上下排。
+import { accent, Act, fade, files, inkOn, page, perform, program, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
 import { PanResponder, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { type Goal, open } from "../shared/hand";
+import { open } from "../shared/hand";
 
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
 export type Corner = (typeof CORNERS)[number];
@@ -17,38 +17,49 @@ export const flip = (now: string, key: string) => [...ORDER].filter((one) => (on
 /** 松手时小图的中心离哪个角近。 */
 export const nearest = (x: number, y: number, width: number, height: number): Corner => `${y < height / 2 ? "t" : "b"}${x < width / 2 ? "l" : "r"}`;
 
+/** 够不够左右各放一栏。 */
+const WIDE = 860;
 const text = (id: string, first: string) => setting<string | undefined>(id) || first;
 
 export function Setup() {
+  const width = signal(900);
+  const wide = () => width() >= WIDE;
   return (
-    <Desk>
-      <DeskBar clear title={say("截图设置", "Capture settings")} />
-      <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
-        <View style={{ flex: 1 }}>
-          <Stage />
-          <CardButtons />
+    <View style={{ flex: 1, borderTopWidth: 1, borderColor: page().shore }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
+      <If when={wide()} else={<Scroll style={{ flex: 1 }}><View style={{ height: 300 }}><Stage /></View><CardButtons /><Options /></Scroll>}>
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          <View style={{ flex: 1 }}><Stage /><CardButtons /></View>
+          <View style={{ width: 400, borderLeftWidth: 1, borderColor: page().shore }}><Scroll style={{ flex: 1 }}><Options /></Scroll></View>
         </View>
-        <View style={{ width: 420, borderLeftWidth: 1, borderColor: page().shore }}>
-          <Scroll style={{ flex: 1 }}>
-            <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28, gap: 22 }}>
-              <Saved />
-              <SettingGroup title={say("截的时候", "While capturing")}>
-                <SettingRow title={say("延时截图等多久", "Delay before a timed capture")}>
-                  <Segments label={say("延时截图等多久", "Delay before a timed capture")} value={text("delay", "3")} options={["3", "5", "10"].map((value) => ({ value, title: say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("delay", next)} />
-                </SettingRow>
-                <SettingRow title={say("带上鼠标指针", "Include the pointer")} note={say("画面定住那一刻，指针在哪就画在哪", "Drawn where it was when the screen froze")}>
-                  <Toggle bare label={say("带上鼠标指针", "Include the pointer")} value={setting("pointer") === true} onChange={(on) => void saveSetting("pointer", on)} />
-                </SettingRow>
-                <SettingRow title={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} note={say("关掉就垫白底。JPEG 没有透明，总是白底", "When off, corners are white. JPEG has no transparency, so it’s always white")}>
-                  <Toggle bare label={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} value={setting("clear") !== false} onChange={(on) => void saveSetting("clear", on)} />
-                </SettingRow>
-              </SettingGroup>
-              <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
-            </View>
-          </Scroll>
-        </View>
-      </View>
-    </Desk>
+      </If>
+    </View>
+  );
+}
+function Options() {
+  return (
+    <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28, gap: 22 }}>
+      <Saved />
+      <SettingGroup title={say("截的时候", "While capturing")}>
+        <SettingRow title={say("延时截图等多久", "Delay before a timed capture")}>
+          <Segments label={say("延时截图等多久", "Delay before a timed capture")} value={text("delay", "3")} options={["3", "5", "10"].map((value) => ({ value, title: say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("delay", next)} />
+        </SettingRow>
+        <SettingRow title={say("带上鼠标指针", "Include the pointer")} note={say("画面定住那一刻，指针在哪就画在哪", "Drawn where it was when the screen froze")}>
+          <Toggle bare label={say("带上鼠标指针", "Include the pointer")} value={setting("pointer") === true} onChange={(on) => void saveSetting("pointer", on)} />
+        </SettingRow>
+        <SettingRow title={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} note={say("关掉就垫白底。JPEG 没有透明，总是白底", "When off, corners are white. JPEG has no transparency, so it’s always white")}>
+          <Toggle bare label={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} value={setting("clear") !== false} onChange={(on) => void saveSetting("clear", on)} />
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup title={say("认字和打码", "Text and redacting")}>
+        <SettingRow title={say("认完字以后", "After reading text")}>
+          <Segments label={say("认完字以后", "After reading text")} value={text("after", "copy")} options={[{ value: "copy", title: say("全部复制", "Copy it all") }, { value: "show", title: say("自己选", "Let me select") }]} onChange={(next) => void saveSetting("after", next)} />
+        </SettingRow>
+        <SettingRow title={say("打码时人脸也遮", "Cover faces when redacting")}>
+          <Toggle bare label={say("打码时人脸也遮", "Cover faces when redacting")} value={setting("faces") !== false} onChange={(on) => void saveSetting("faces", on)} />
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
+    </View>
   );
 }
 
@@ -111,10 +122,10 @@ function Stage() {
 
 /** 小图上放哪些按钮，多久收起。 */
 function CardButtons() {
-  const goals = signal<Goal[]>(["p", "u"]);
-  open().then((found) => goals.set(found), (error: unknown) => console.warn(String(error)));
+  const upload = signal(true);
+  open().then((found) => upload.set(found.includes("u")), (error: unknown) => console.warn(String(error)));
   const now = () => setting<string | undefined>("buttons") ?? ORDER;
-  const missing = (key: string) => (key === "p" || key === "u") && !goals().includes(key);
+  const missing = (key: string) => key === "u" && !upload();
   return (
     <View style={{ paddingHorizontal: 30, paddingBottom: 26, gap: 14 }}>
       <View style={{ gap: 4 }}>
@@ -159,7 +170,7 @@ function Saved() {
     const [picked] = await files.pick({ folders: true, files: false });
     if (picked) await move(picked);
   });
-  // 录屏、打码、截图墙也用这个文件夹，马上告诉它们
+  // 录屏也用这个文件夹，马上告诉它
   const move = async (to: string) => {
     await saveSetting("folder", to);
     await program.run("capture", ["folder", JSON.stringify({ folder: to })]);
@@ -179,12 +190,15 @@ function Saved() {
       <SettingRow title={say("格式", "Format")}>
         <Segments label={say("格式", "Format")} value={text("type", "png")} options={[["png", "PNG"], ["jpg", "JPEG"], ["heic", "HEIC"]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("type", next)} />
       </SettingRow>
-      <SettingRow title={say("存在哪", "Save to")} note={folder() ? say("录屏、打码和截图墙也用这里", "Recordings, Redact and the screenshot wall use it too") : undefined}>
+      <SettingRow title={say("存在哪", "Save to")} note={folder() ? say("录屏也存在这里", "Recordings go here too") : undefined}>
         <If when={folder()}><Act title={say("用回默认", "Use default")} onPress={() => perform(() => move(""))} /></If>
         <Act title={say("换文件夹", "Choose")} onPress={choose} />
       </SettingRow>
-      <SettingRow title={say("每张都留一份", "Keep a copy of every capture")} note={say("只复制的也留。拿去自动打码的，原图不留", "Even ones you only copy. Originals sent to Redact aren’t kept")}>
+      <SettingRow title={say("每张都留一份", "Keep a copy of every capture")} note={say("只复制的也留，标过的以后还能改。拿去打码的，原图不留", "Even ones you only copy, and marks stay editable. Originals you redact aren’t kept")}>
         <Toggle bare label={say("每张都留一份", "Keep a copy of every capture")} value={setting("keep") !== false} onChange={(on) => void saveSetting("keep", on)} />
+      </SettingRow>
+      <SettingRow title={say("留多久", "Keep them for")} note={say("过期的进废纸篓，收藏的一直留着", "Older ones go to the Trash. Starred ones stay")}>
+        <Segments label={say("留多久", "Keep them for")} value={text("days", "30")} options={[["7", say("7 天", "7 d")], ["30", say("30 天", "30 d")], ["90", say("90 天", "90 d")], ["never", say("一直", "Always")]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("days", next)} />
       </SettingRow>
     </SettingGroup>
   );

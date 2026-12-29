@@ -1,0 +1,15 @@
+{
+  "name": "Atlas Color",
+  "id": "atlas.color",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": {
+    "host": true,
+    "windows": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

@@ -5,7 +5,8 @@ import { saved } from "../shared/saved";
 
 const pins = saved<Record<string, string[]>>("pins", {});
 let helper: Running | undefined;
-const send = () => helper?.send({ hold: Number(setting("hold") ?? 1), pins: pins() });
+const wanted = () => ({ hold: Number(setting("hold") ?? 1), pins: pins() });
+const send = () => helper?.send(wanted());
 const nameOf = (item: MenuItem) => item.titles.join(" › ");
 
 function Hints(props: { clashes?: boolean }) {
@@ -43,7 +44,6 @@ function Hints(props: { clashes?: boolean }) {
 }
 tool({ list: { view: () => <Hints /> }, clashes: { view: () => <Hints clashes /> } }, () => {
   void pins.ready.then(async () => {
-    helper = await program.start("keyhints", ["stay"], { message() {}, end: ({ err }) => err.trim() && err.trim() !== "access" && toast(err.trim(), true), keep: true });
-    await send();
+    helper = await program.start("keyhints", ["stay"], { message() {}, end: ({ err }) => err.trim() && err.trim() !== "access" && toast(err.trim(), true), keep: true, first: wanted });
   });
 });

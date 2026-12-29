@@ -1,9 +1,11 @@
-import { ask, AtlasError, files, commands as own, type FrontWindow, menuBar, type Moved, type OpenWindow, say, saveSetting, setting, type Snapped, toast, tool, windows, openWindow,
+import { AtlasError, files, commands as own, type FrontWindow, menuBar, type Moved, type OpenWindow, say, saveSetting, setting, type Snapped, toast, tool, windows, openWindow, working,
 } from "atlas-sdk";
-import { effect, Storage } from "nsh";
+import { cleanup, effect } from "nsh";
 import { allSaved, Custom, loadSaved, savedById } from "./Custom";
 import { Glance } from "./Glance";
-import { type Again, FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, THROWS, tiles, underneath, untouched, ZONES } from "./moves";
+import { allLayouts, ATLAS, current, followDisplays, keepLayout, layoutById, layoutsReady, nameFor, newId, restoreLayout, sayDone } from "./sets";
+import { type Again, FRAMES, leftover, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, sideways, THROWS, tiles, underneath, untouched, ZONES } from "./moves";
+import { clearOnTop, toggleOnTop } from "./onTop";
 import { fromRectangle } from "./rectangle";
 import { type Around, Studio } from "./Studio";
 
@@ -88,7 +90,8 @@ async function restoreAll(front: FrontWindow): Promise<boolean> {
 
 const move = (command: string, find?: () => Promise<FrontWindow | null>) => withFront(async (front) => {
   if (command === "restore" && (await restoreAll(front))) return;
-  const next = plan(command, front, memories.get(front.id), size("gap"), size("margin"), setting<Again | undefined>("again"));
+  const rest = sideways(command) ? leftover(command, front, await here(front), size("gap"), size("margin")) : null;
+  const next = plan(command, front, memories.get(front.id), size("gap"), size("margin"), setting<Again | undefined>("again"), rest);
   if (!next) return toast(command === "restore" ? say("没有可还原的位置", "Nothing to restore") : say("只有一块屏幕", "There is only one display"));
   await put(front, next);
   if (command === "restore") memories.delete(front.id);
@@ -195,31 +198,48 @@ async function fillOther({ id, target }: Snapped): Promise<void> {
 const size = (id: "gap" | "margin") => Math.min(200, Math.max(0, Number(setting(id)) || 0));
 const ignored = () => setting<string[] | undefined>("ignore") ?? [];
 
-/** macOS 自己的贴靠开着时，只问一次用谁的。 */
-async function askWhoseEdges(): Promise<void> {
-  if (await Storage.getItem("asked")) return;
-  const { systemSnap } = await windows.status();
-  if (!systemSnap || !setting("edge")) return;
-  const choice = await ask(say("把窗口拖到屏幕边缘时，用谁来摆？", "When you drag a window to a screen edge, who should place it?"), [
-    say("用 Atlas 的", "Atlas"), say("用 macOS 自己的", "macOS"),
-  ]);
-  if (choice === null) return;
-  await Storage.setItem("asked", "yes");
-  if (choice === 0) {
-    await windows.openTiling();
-    toast(say("在“窗口”里关掉两个“拖移窗口…来平铺/填充”的开关", "Under “Windows”, turn off the two “Drag windows to…” switches"));
+/** 没做成就说明；缺权限时 Atlas 自己会说。 */
+async function tell(run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    const reason = explain(error);
+    if (reason) toast(reason, true);
   }
 }
+const useLayout = (id: string) => tell(async () => {
+  await layoutsReady();
+  const layout = layoutById(id);
+  if (!layout) return toast(say("这个布局已经删掉了", "This layout was deleted"), true);
+  const done = await working(say(`正在放“${layout.title}”`, `Placing “${layout.title}”`), restoreLayout(layout, ignored()));
+  toast(sayDone(done), !done.moved);
+});
+/** 不打开工作台，直接记下现在的窗口；名字先用应用的名字。 */
+const saveLayout = () => tell(async () => {
+  await layoutsReady();
+  const { slots } = await current(ignored());
+  if (!slots.length) return toast(say("现在没有打开的窗口", "No windows are open"), true);
+  const title = nameFor(slots);
+  if (!(await keepLayout({ id: newId(), title, windows: slots }))) return toast(say("没存成。位置和布局加起来最多 100 个", "Not saved. You can keep 100 positions and layouts in total"), true);
+  toast(say(`存好了 ${slots.length} 个窗口，叫“${title}”，在“布局”页里能改名、设快捷键`, `Saved ${slots.length} windows as “${title}”. Rename it or add a shortcut under Layouts`));
+});
+/** 用户自己做的命令：存的位置，或者整套布局。 */
+const useOwn = (id: string) => (id.startsWith("layout-") ? useLayout(id) : useSaved(id));
 
 /** 从菜单栏小窗里点的：小窗一般不抢最前面；真抢了，就用它后面那个。 */
 const under = async () => {
   const front = await windows.front();
-  return front.app === "dev.atlas.app" ? ((await around())?.behind ?? null) : front;
+  return front.app === ATLAS ? ((await around())?.behind ?? null) : front;
 };
+async function leaveAlone(app: { id: string; name: string }): Promise<void> {
+  const on = !ignored().includes(app.id);
+  await saveSetting("ignore", on ? [...ignored(), app.id] : ignored().filter((id) => id !== app.id));
+  toast(on ? say(`以后不动${app.name}的窗口`, `Atlas will leave ${app.name} alone`) : say(`又可以动${app.name}的窗口了`, `Atlas can move ${app.name} again`));
+}
 menuBar.panel(() => (
   <Glance
     look={async () => {
-      await loadSaved();
+      await Promise.all([loadSaved(), layoutsReady().catch(() => null)]);
       if ((await windows.status()).allowed === "none") return null;
       return under();
     }}
@@ -228,6 +248,9 @@ menuBar.panel(() => (
     draw={(frame) => { menuBar.close(); return withFront((front) => put(front, { to: { frame, gap: size("gap"), margin: size("margin") }, command: "grid", step: 0, frame }), under); }}
     use={(saved) => { menuBar.close(); return withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))), under); }}
     tile={(sideBySide) => { menuBar.close(); return arrange(sideBySide, under); }}
+    layouts={allLayouts()}
+    layout={(id) => { menuBar.close(); return useLayout(id); }}
+    leave={(app) => { menuBar.close(); return leaveAlone(app); }}
     more={() => { menuBar.close(); return openWindow("studio"); }}
   />
 ), { width: 300 });
@@ -246,11 +269,21 @@ tool({
   stash: { run: () => withFront((front) => windows.stash(front.id)) },
   unstash: { run: unstash },
   studio: {
-    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: (input) => <Studio feel={input.id === "settings"} look={around} place={placeBehind} /> },
+    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: (input) => (
+      <Studio open={input.id === "settings" ? "feel" : input.id === "layouts" ? "layouts" : undefined} ignored={ignored()} look={around} place={placeBehind} back={() => move("restore", async () => (await around())?.behind ?? null)} rectangle={importRectangle} />
+    ) },
   },
   custom: { view: () => <Custom place={(saved) => withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))))} /> },
+  layouts: { run: () => openWindow("studio", { id: "layouts" }) },
+  "layout-save": { run: saveLayout },
+  "on-top": { run: toggleOnTop },
+  "on-top-clear": { run: clearOnTop },
   "import-rectangle": { run: importRectangle },
 }, () => {
+  effect(() => {
+    if (setting("displays") !== true) return;
+    cleanup(followDisplays(ignored, (moved) => toast(say(`显示器变了，${moved} 个窗口回到原来的位置`, `Displays changed. ${moved} windows are back in place`))));
+  });
   effect(() => {
     windows.snap({
       zones: setting("edge") ? ZONES : [], throw: setting("throw") ? THROWS : {}, swipe: !!setting("swipe"), drag: setting<string | undefined>("drag") ?? "",
@@ -265,5 +298,4 @@ tool({
     keep(id, remember(seen, { before, bounds, target }, { to: { bounds }, command: "edge", step: 0 }));
     if (setting("assist")) fillOther(result).catch((error: unknown) => console.warn(String(error)));
   });
-  void askWhoseEdges().catch((error: unknown) => console.warn(String(error)));
-}, useSaved, () => openWindow("studio", { id: "settings" }));
+}, useOwn, () => openWindow("studio", { id: "settings" }));

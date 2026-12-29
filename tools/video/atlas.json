@@ -1,0 +1,76 @@
+{
+  "id": "atlas.video",
+  "name": {
+    "zh": "视频处理",
+    "en": "Video tools"
+  },
+  "summary": {
+    "zh": "把视频压到能发出去的大小，或者变成 GIF",
+    "en": "Shrink a video so you can send it, or turn it into a GIF"
+  },
+  "about": {
+    "zh": "视频太大发不出去，压到能发的大小；也能只取出声音。\n\n想发动图，就剪一段变成 GIF。做之前先告诉你大约多大，太大就先调一调。\n\n都在这台电脑上做，原来的视频不动，做好的存在旁边。",
+    "en": "When a video is too big to send, bring it down to a size that works, or keep only the sound.\n\nTo share a moment, cut a part and turn it into a GIF. You see roughly how big it’ll be before you start.\n\nEverything happens on your computer. The original stays as it is and the result is saved next to it."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "files",
+  "platforms": [
+    "macos"
+  ],
+  "color": "purple",
+  "commands": [
+    {
+      "id": "shrink",
+      "title": {
+        "zh": "压缩视频",
+        "en": "Compress videos"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/shrink.svg",
+      "keywords": [
+        "video",
+        "compress",
+        "mp4",
+        "mov",
+        "视频",
+        "压缩",
+        "声音"
+      ]
+    },
+    {
+      "id": "gif",
+      "title": {
+        "zh": "视频转 GIF",
+        "en": "Video to GIF"
+      },
+      "mode": "view",
+      "search": false,
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/gif.svg",
+      "keywords": [
+        "gif",
+        "video",
+        "convert",
+        "动图",
+        "视频转换"
+      ]
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "用你在访达里选中的文件",
+      "en": "Uses the files you selected in Finder"
+    },
+    "program": {
+      "zh": "读你给的视频，把做好的存在旁边",
+      "en": "Reads the videos you give it and saves the results next to them"
+    }
+  }
+}

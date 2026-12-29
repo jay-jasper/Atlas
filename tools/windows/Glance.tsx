@@ -1,5 +1,5 @@
 // 点菜单栏图标开的小窗：一张小屏幕，点哪放哪，拖一块就占那一块。
-import { accent, Act, fade, type FrontWindow, page, type Rect, say } from "atlas-sdk";
+import { accent, Act, fade, type FrontWindow, page, type Rect, say, setting } from "atlas-sdk";
 import { PanResponder, resource, signal, Text, View } from "nsh";
 import { type Cells, drag, type Spot } from "./board";
 import { FRAMES, previewOf, type Saved } from "./moves";
@@ -19,6 +19,10 @@ export interface GlanceProps {
   draw: (frame: Rect) => unknown;
   use: (saved: Saved) => unknown;
   tile: (sideBySide: boolean) => unknown;
+  layouts: { id: string; title: string }[];
+  layout: (id: string) => unknown;
+  /** 以后不动这个应用的窗口，或者反过来。 */
+  leave: (app: { id: string; name: string }) => unknown;
   more: () => unknown;
 }
 
@@ -26,6 +30,7 @@ export function Glance(props: GlanceProps) {
   const front = resource(() => props.look().catch(() => null));
   const area = (): Rect => front()?.screens[front()!.screen]?.area ?? [0, 0, 1440, 900];
   const height = () => Math.round(Math.min(WIDTH * 1.2, (WIDTH * area()[3]) / area()[2]));
+  const skipped = () => (setting<string[] | undefined>("ignore") ?? []).includes(front()?.app ?? "");
   const hint = signal<Rect | null>(null);
   const share = (x: number, y: number): Spot => [Math.min(0.999, Math.max(0, x / WIDTH)), Math.min(0.999, Math.max(0, y / height()))];
   let held: { from: Spot; at: Spot; moved: boolean } | null = null;
@@ -74,12 +79,18 @@ export function Glance(props: GlanceProps) {
         <Each of={ROW}>{(id) => <Thumb title={TITLES[id()]!()} frame={FRAMES[id()]!} onPress={() => props.move(id())} />}</Each>
         <Each of={props.saved.slice(0, 12)} key={(one) => one.id}>{(one) => <Thumb title={one().title} frame={previewOf(one(), area())} own onPress={() => props.use(one())} />}</Each>
       </View>
+      <If when={props.layouts.length}>
+        <View role="group" accessibilityLabel={say("整套布局", "Layouts")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Each of={props.layouts.slice(0, 6)} key={(one) => one.id}>{(one) => <View style={{ maxWidth: WIDTH }}><Act symbol="rectangle.3.group" title={one().title} onPress={() => props.layout(one().id)} /></View>}</Each>
+        </View>
+      </If>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
         <Act bare symbol="arrow.uturn.backward" title={say("还原", "Restore")} onPress={() => props.move("restore")} />
         <Act bare symbol="rectangle.center.inset.filled" title={say("居中", "Center")} onPress={() => props.move("center")} />
         <If when={(front()?.screens.length ?? 1) > 1}><Act bare symbol="display.2" title={say("去下一块屏幕", "Next display")} onPress={() => props.move("next-screen")} /></If>
         <Act bare symbol="square.grid.2x2" title={say("整理本屏", "Arrange windows on this display")} onPress={() => props.tile(false)} />
         <Act bare symbol="rectangle.split.3x1" title={say("并排本屏的窗口", "Put windows side by side")} onPress={() => props.tile(true)} />
+        <If when={front()}>{(one) => <Act bare symbol="nosign" on={skipped() || undefined} title={skipped() ? say(`又可以动“${one().name}”`, `Let Atlas move ${one().name}`) : say(`以后不动“${one().name}”`, `Leave ${one().name} alone`)} onPress={() => props.leave({ id: one().app, name: one().name })} />}</If>
         <View style={{ flex: 1 }} />
         <Act title={say("布局工作台", "Layout studio")} onPress={() => props.more()} />
       </View>

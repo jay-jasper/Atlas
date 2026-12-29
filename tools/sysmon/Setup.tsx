@@ -3,6 +3,8 @@ import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, openI
 import { type JSX, Scroll, signal, Text, View } from "nsh";
 import { type Item, itemOf, ITEMS, MOST, partOf, type Piece, readPieces, STANDARD, type Style, styleOf } from "./bar";
 import { over } from "./history";
+import { asking } from "./devices";
+import { recording } from "./net";
 import { latest, limits, live, readable, watch } from "./sampler";
 
 const RED = "#E5484D";
@@ -18,6 +20,7 @@ export function Setup() {
         <View style={{ paddingHorizontal: 24, paddingTop: 6, paddingBottom: 30, gap: 26 }}>
           <Strip />
           <Rules />
+          <Extras />
           <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
         </View>
       </Scroll>
@@ -166,21 +169,51 @@ function Rules() {
         <Rule id="cpu" first={80} title={say("处理器超过", "CPU stays above")} name={say("处理器", "CPU")} options={[50, 60, 70, 80, 90, 95]} text={(n) => `${n}%`} minutes="minutes" red={now()?.cpu} />
         <Rule id="memory" title={say("内存很紧", "Memory is critically low")} name={say("内存", "Memory")} minutes="memoryMinutes" red={now()?.memory} />
         <If when={readable("heat")}><Rule id="heat" first={95} title={say("处理器温度超过", "CPU temperature stays above")} name={say("温度", "Temperature")} options={[80, 85, 90, 95, 100, 105]} text={(n) => `${n}°`} minutes="heatMinutes" red={now()?.heat} /></If>
+        <Rule id="deviceLow" needs="devices" first={20} title={say("蓝牙设备的电量低过", "A Bluetooth device drops below")} name={say("设备电量", "Device battery")} options={[5, 10, 15, 20, 30]} text={(n) => `${n}%`} />
         <Rule id="free" first={20} title={say("磁盘剩不到", "Free disk space drops below")} name={say("磁盘剩余", "Disk space")} options={[5, 10, 20, 50, 100]} text={(n) => `${n} GB`} red={now()?.free} />
       </Sheet>
     </View>
   );
 }
-interface RuleProps { id: string; title: string; name: string; /** 第一次打开时用多少；不写就只有开和关。 */ first?: number; options?: number[]; text?: (n: number) => string; minutes?: string; red?: boolean }
+/** 平时不开的两样：一个要一直开着别的程序，一个要多给一项权限。 */
+function Extras() {
+  const day = () => Math.min(28, Math.max(1, Number(setting("day") ?? 1)));
+  const row = (title: string, note: string, id: string, on: () => boolean, more?: JSX.Element) => (
+    <View style={{ minHeight: 60, paddingVertical: 10, gap: 14, flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 13, color: page().text }}>{title}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{note}</Text>
+        <If when={on()}>{more}</If>
+      </View>
+      <Toggle bare label={title} value={on()} onChange={(next) => void saveSetting(id, next)} />
+    </View>
+  );
+  return (
+    <View style={{ gap: 8 }}>
+      <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("要看才开", "Only when you want them")}</Text>
+      <Sheet style={{ paddingHorizontal: 16, paddingVertical: 3 }}>
+        {row(say("按应用记网络用量", "Record network use by app"), say("要一直开着系统自带的 nettop，约占一个核心的 0.5%。关了就不再记，以前记的还在", "Keeps the system’s nettop running, about 0.5% of one core. Turning it off keeps what’s already recorded"), "usage", recording,
+          <View style={{ marginTop: 4, gap: 8, flexDirection: "row", alignItems: "center" }}>
+            <Text style={{ fontSize: 13, color: page().text }}>{say("每月从", "The month starts on day")}</Text>
+            <Choices label={say("每月从几号开始算", "Day the month starts")} value={String(day())} options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), title: say(`${i + 1} 号`, String(i + 1)) }))} onChange={(next) => void saveSetting("day", Number(next))} />
+            <Text style={{ fontSize: 13, color: page().text }}>{say("开始算", "")}</Text>
+          </View>)}
+        {row(say("看蓝牙设备的电量", "Show Bluetooth device batteries"), say("每 10 分钟问一次连着的设备。第一次打开时，系统会问能不能用蓝牙", "Asks connected devices every 10 minutes. macOS asks for Bluetooth access the first time"), "devices", asking)}
+      </Sheet>
+    </View>
+  );
+}
+interface RuleProps { id: string; title: string; name: string; /** 第一次打开时用多少；不写就只有开和关。 */ first?: number; options?: number[]; text?: (n: number) => string; minutes?: string; red?: boolean; /** 要先打开哪个开关；打开这一行就一起打开。 */ needs?: string }
 function Rule(props: RuleProps) {
   const value = () => setting<number | boolean | undefined>(props.id);
-  const on = () => Boolean(value());
+  const on = () => Boolean(value()) && (!props.needs || setting(props.needs) === true);
   /** 关掉以后还记得刚才的数。 */
   const last = signal(props.first ?? 0);
   const line = () => (typeof value() === "number" && value() ? (value() as number) : last());
   const turn = (next: boolean) => {
     if (props.first === undefined) return void saveSetting(props.id, next);
     last.set(line());
+    if (next && props.needs) void saveSetting(props.needs, true);
     void saveSetting(props.id, next ? last() : 0);
   };
   const choose = (all: number[], now: number, text: (n: number) => string) => [...new Set([...all, now])].sort((a, b) => a - b).map((n) => ({ value: String(n), title: text(n) }));

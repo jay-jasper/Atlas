@@ -1,33 +1,92 @@
 {
   "id": "atlas.transcribe",
   "name": {
-    "zh": "音频转写",
-    "en": "Transcribe"
+    "zh": "转写和字幕",
+    "en": "Transcribe and subtitles"
   },
   "summary": {
-    "zh": "录音和视频转成文字或字幕，不用上传",
-    "en": "Turn recordings and videos into text or subtitles, without uploading them"
+    "zh": "录音和视频转成文字或字幕，字幕对不上就接着调，不用上传",
+    "en": "Turn recordings and videos into text or subtitles, then fix the timing, without uploading anything"
   },
   "about": {
-    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。\n\n在本机转，声音不离开这台电脑。结果存在原文件旁边。",
-    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles.\n\nIt runs on your computer and the audio never leaves it. The result is saved next to the original file."
+    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。全在这台电脑上转，声音不会传出去。先写上会出现的人名和术语，认得更准。\n\n转好的字幕不用另外打开，在同一个窗口里接着调。别处来的字幕也行：对不上就整体往前往后挪，越往后越对不上就改帧率，每条变成几点马上看得到。\n\n还能换格式，修好打开是乱码的，用系统翻译给每条加上译文，不联网。\n\n新的存在旁边，原来的不动。",
+    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on your computer and the audio never leaves it. Add names and terms first for better accuracy.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix files that open as gibberish, and add a translation under each line with the offline system translator.\n\nNew files are saved next to the originals, which stay as they are."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "speech",
   "platforms": [
     "macos"
   ],
   "color": "green",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "steno",
+      "name": {
+        "zh": "速记本",
+        "en": "Steno pad"
+      },
+      "light": {
+        "panel": "#f6faee",
+        "text": "#232a19",
+        "sub": "#59624b",
+        "selected": "#dfe8cd",
+        "accent": "#3c7a34"
+      },
+      "dark": {
+        "panel": "#141a0f",
+        "text": "#eff4ea",
+        "sub": "#a6b09c",
+        "selected": "#2b3622",
+        "accent": "#82c673"
+      }
+    },
+    {
+      "id": "cassette",
+      "name": {
+        "zh": "磁带",
+        "en": "Cassette"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fdf6f2",
+        "text": "#33221a",
+        "sub": "#6d574c",
+        "selected": "#f3ddd1",
+        "accent": "#b84a1e"
+      },
+      "dark": {
+        "panel": "#1d130f",
+        "text": "#f8efea",
+        "sub": "#b8a69d",
+        "selected": "#3f2b22",
+        "accent": "#f58a5c"
+      }
+    },
+    {
+      "id": "subtitle",
+      "name": {
+        "zh": "字幕",
+        "en": "Subtitle"
+      },
+      "dark": {
+        "panel": "#111216",
+        "text": "#f3f3f6",
+        "sub": "#a9abb5",
+        "selected": "#2a2c35",
+        "accent": "#f4cf3c"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "make",
       "title": {
-        "zh": "把录音转成文字",
-        "en": "Turn a recording into text"
+        "zh": "把录音转成文字或字幕",
+        "en": "Turn a recording into text or subtitles"
       },
-      "mode": "view",
-      "search": false,
+      "mode": "window",
       "accepts": [
         "files"
       ],
@@ -35,24 +94,57 @@
       "keywords": [
         "transcribe",
         "audio",
+        "video",
         "speech",
         "text",
         "subtitles",
         "srt",
+        "音频转写",
         "转写",
         "字幕",
-        "听写"
+        "听写",
+        "录音",
+        "视频"
+      ]
+    },
+    {
+      "id": "subtitles",
+      "title": {
+        "zh": "改字幕文件",
+        "en": "Edit subtitle files"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/subtitles.svg",
+      "keywords": [
+        "subtitles",
+        "srt",
+        "ass",
+        "vtt",
+        "shift",
+        "sync",
+        "convert",
+        "translate",
+        "encoding",
+        "字幕工具",
+        "字幕",
+        "时间轴",
+        "乱码",
+        "译文",
+        "双语"
       ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读你选的录音，把文字存在旁边。声音不离开这台电脑",
-      "en": "Reads the recording you pick and saves the text next to it. The audio stays on this Mac"
+      "zh": "读你选的录音和字幕，把结果存在旁边。声音不离开这台电脑，译文由系统翻译，不联网",
+      "en": "Reads the recordings and subtitles you pick and saves the results next to them. The audio stays on this Mac, and macOS translates offline"
     },
     "selection.read": {
-      "zh": "转写你在访达里选中的录音",
-      "en": "Transcribes the recordings you selected in Finder"
+      "zh": "用你在访达里选中的录音和字幕",
+      "en": "Uses the recordings and subtitles you selected in Finder"
     }
   }
 }

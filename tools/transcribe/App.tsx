@@ -1,30 +1,10 @@
-import { Choices, Field, say, TextField, tool } from "atlas-sdk";
-import { View } from "nsh";
-import { Files } from "../shared/files";
-import { saved } from "../shared/saved";
-import { SpeechLanguage } from "../shared/speech";
+import { say, tool } from "atlas-sdk";
+import { Room } from "./Room";
+import { begin } from "./desk";
 
-const options = saved("options", { language: "", format: "txt", hints: "" });
-function Make(props: { given?: string[] }) {
-  const change = (next: Partial<ReturnType<typeof options>>) => void options.set({ ...options(), ...next });
-  return (
-    <Files
-      program="transcribe"
-      given={props.given}
-      title={say("音频转写", "Transcribe")}
-      types={["mp3", "m4a", "wav", "aac", "aiff", "caf", "flac", "mp4", "mov", "m4v"]}
-      hint={say("把录音或视频拖进来，全在这台电脑上转成文字", "Drop audio or video here. It’s transcribed on this Mac")}
-      go={(n) => (n > 1 ? say(`转写 ${n} 个`, `Transcribe ${n}`) : say("转成文字", "Transcribe"))}
-      options={() => ({ language: options().language, format: options().format, hints: options().hints.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean) })}
-    >
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
-        <SpeechLanguage program="transcribe" auto value={options().language} onChange={(language) => change({ language })} />
-        <Field label={say("存成", "Save as")}>
-          <Choices label={say("存成", "Save as")} value={options().format} options={[{ value: "txt", title: say("文字 TXT", "Text (TXT)") }, { value: "srt", title: say("字幕 SRT", "Subtitles (SRT)") }, { value: "md", title: say("带时间的 Markdown", "Markdown with times") }]} onChange={(format) => change({ format })} />
-        </Field>
-      </View>
-      <TextField testID="hints" label={say("会出现的人名、术语", "Names and terms to expect")} value={options().hints} onChange={(hints) => change({ hints })} placeholder={say("用逗号隔开，可以不填", "Separate with commas. Optional")} />
-    </Files>
-  );
-}
-tool({ make: { view: (input) => <Make given={input.files} /> } });
+// 两条命令进同一个窗口，转好的字幕就在旁边那一页
+tool({
+  make: { run: ({ files }) => begin("make", files) },
+  subtitles: { run: ({ files }) => begin("subtitles", files) },
+  desk: { window: { title: () => say("转写和字幕", "Transcribe and subtitles"), width: 980, height: 680, minWidth: 780, minHeight: 500, view: () => <Room /> } },
+});

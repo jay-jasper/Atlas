@@ -38,11 +38,11 @@ func items(_ terminal: String) -> [Item] {
         Item(id: "terminal", name: say("在终端打开", "Open in Terminal"), types: any, script: "for one in \"$@\"; do [[ -d $one ]] || one=${one:h}; open -b \(terminal) \"$one\"; done"),
         Item(id: "look", name: say("看压缩包里面", "Look Inside Archive"), types: ["public.archive"], script: atlas("atlas.archive/look")),
         Item(id: "pack", name: say("打包", "Make an Archive"), types: any, script: atlas("atlas.archive/pack")),
-        Item(id: "imgsmall", name: say("压缩图片", "Compress Images"), types: ["public.image"], script: atlas("atlas.imgsmall/shrink")),
-        Item(id: "imgconvert", name: say("转换图片", "Convert Images"), types: ["public.image"], script: atlas("atlas.imgconvert/convert")),
+        Item(id: "imgsmall", name: say("压缩图片", "Compress Images"), types: ["public.image"], script: atlas("atlas.images/shrink")),
+        Item(id: "imgconvert", name: say("转换图片", "Convert Images"), types: ["public.image"], script: atlas("atlas.images/convert")),
         Item(id: "rename", name: say("批量改名", "Rename Files"), types: any, script: atlas("atlas.rename/names")),
         Item(id: "pdf", name: say("PDF 工具", "PDF Tools"), types: ["com.adobe.pdf"], script: atlas("atlas.pdf/edit")),
-        Item(id: "vidsmall", name: say("压缩视频", "Compress Videos"), types: ["public.movie"], script: atlas("atlas.vidsmall/shrink")),
+        Item(id: "video", name: say("压缩视频", "Compress Videos"), types: ["public.movie"], script: atlas("atlas.video/shrink")),
     ]
 }
 /// 装着的，按编号找，不看文件名。

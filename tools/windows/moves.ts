@@ -74,8 +74,37 @@ function beside(front: FrontWindow, by: number): number {
 export const underneath = (front: { id: number; bounds: Rect }, all: { id: number; bounds: Rect }[]) =>
   all.filter((w) => w.id !== front.id && w.bounds.every((n, i) => Math.abs(n - front.bounds[i]!) <= 24)).at(-1);
 
-/** 该怎么动；没什么可做的（没有别的屏幕、没有可还原的）是 `null`。 */
-export function plan(command: string, front: FrontWindow, seen: Memory | undefined, gap: number, margin: number, again: Again = "size"): Plan | null {
+const OPPOSITE: Record<string, string> = { left: "right", right: "left", top: "bottom", bottom: "top" };
+/** 只有这几条看旁边占了多少。 */
+export const sideways = (command: string) => command in OPPOSITE;
+/**
+ * 对面贴边放着一个窗口时，剩下的那块。`all` 从前往后排；只看对面最上面那个，压在它下面的不算。
+ * 对面正好一半、没贴满、或者剩得太少，都是 `null`，照常放半屏。
+ */
+export function leftover(command: string, front: FrontWindow, all: { id: number; bounds: Rect }[], gap: number, margin: number): Rect | null {
+  const { area } = front.screens[front.screen]!;
+  const across = command === "left" || command === "right" ? 0 : 1;
+  const down = 1 - across;
+  const [from, size] = [area[across]! + margin, area[across + 2]! - 2 * margin];
+  const nearSide = OPPOSITE[command] === "left" || OPPOSITE[command] === "top";
+  const spot = nearSide ? from + size * 0.1 : from + size * 0.9;
+  const middle = area[down]! + area[down + 2]! / 2;
+  const inside = (b: Rect, axis: number, n: number) => n >= b[axis]! && n <= b[axis]! + b[axis + 2]!;
+  const other = all.find((w) => w.id !== front.id && inside(w.bounds, across, spot) && inside(w.bounds, down, middle))?.bounds;
+  if (!other) return null;
+  const slack = gap + 8;
+  const near = (a: number, b: number) => Math.abs(a - b) <= slack;
+  const [start, end] = [other[across]!, other[across]! + other[across + 2]!];
+  if (!near(nearSide ? start : end, nearSide ? from : from + size) || !near(other[down + 2]!, area[down + 2]! - 2 * margin)) return null;
+  // 中间留的空，两边各让一半
+  const line = ((nearSide ? end + gap / 2 : start - gap / 2) - from) / size;
+  if (line < 0.2 || line > 0.8 || Math.abs(line - 0.5) < 0.02) return null;
+  const share: [number, number] = nearSide ? [line, 1 - line] : [0, line];
+  return across === 0 ? [share[0], 0, share[1], 1] : [0, share[0], 1, share[1]];
+}
+
+/** 该怎么动；没什么可做的（没有别的屏幕、没有可还原的）是 `null`。`rest` 是 `leftover` 算的。 */
+export function plan(command: string, front: FrontWindow, seen: Memory | undefined, gap: number, margin: number, again: Again = "size", rest: Rect | null = null): Plan | null {
   const memory = untouched(seen, front.bounds);
   const [x, y, w, h] = front.bounds;
   const { area } = front.screens[front.screen]!;
@@ -116,6 +145,8 @@ export function plan(command: string, front: FrontWindow, seen: Memory | undefin
   }
   const repeated = memory?.command === command;
   if (again === "screen" && repeated && front.screens.length > 1) return { to: { frame: FRAMES[command]!, gap, margin, screen: beside(front, 1) }, command, step: 0, frame: FRAMES[command] };
+  // 第一下填满旁边剩的，接着按从半屏开始换
+  if (rest && !(repeated && again === "size")) return { to: { frame: rest, gap, margin }, command, step: -1, frame: rest };
   const step = repeated && again === "size" ? memory.step + 1 : 0;
   const frame = cycled(command, step)!;
   return { to: { frame, gap, margin }, command, step, frame };

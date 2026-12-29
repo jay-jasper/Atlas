@@ -2,9 +2,10 @@
 import { db, menuBar, notify, program, type Running, say, setting, widget } from "atlas-sdk";
 import { cleanup, computed, effect, signal, untracked } from "nsh";
 import { sizeText, speedText } from "../shared/units";
-import { type Eyes, percent, planOf, readPieces, type Slow } from "./bar";
-import { alarm, averager, DAY, type Limits, type Minute, over, type Sample, type Timed } from "./history";
+import { type Eyes, percent, planOf, readPieces, type Slow, state } from "./bar";
+import { alarm, averager, type Battery, DAY, type Limits, type Minute, over, type Sample, type Timed } from "./history";
 import type { App, Process } from "./processes";
+import { dayOf } from "./usage";
 
 /** 监控台最多看最近十五分钟的。 */
 const KEEP = 15 * 60_000;
@@ -52,6 +53,7 @@ function card(s: Timed): void {
       { id: "memory", title: say("内存", "Memory"), note: `${sizeText(s.memory.used, 1024)}，${pressure(s.memory.pressure)}` },
       { id: "network", title: say("网络", "Network"), note: `↓ ${speedText(s.down)}  ↑ ${speedText(s.up)}` },
       ...(s.gpu === null ? [] : [{ id: "gpu", title: say("显卡", "GPU"), note: percent(s.gpu) }]),
+      ...(s.battery?.level === undefined ? [] : [{ id: "battery", title: say("电池", "Battery"), note: `${percent(s.battery.level)}${say("，", ", ")}${state(s.battery)}` }]),
     ],
   });
 }
@@ -69,6 +71,14 @@ function warn(s: Timed): void {
   if (alarms.free(now.free, 0, s.at, s.free > set.free * 1.1e9)) tell("free", say(`磁盘只剩 ${sizeText(s.free)} 了`, `Only ${sizeText(s.free)} of disk space left`), "desk");
 }
 
+/** 满电能装多少，每天记一次，曲线从装上那天开始。 */
+let noted = "";
+async function note(b: Battery): Promise<void> {
+  const day = dayOf(new Date());
+  if (!b.full || !b.first || noted === day) return;
+  noted = day;
+  await db.run([{ sql: "INSERT OR REPLACE INTO days (day, full, cycles) VALUES (?, ?, ?)", params: [day, b.full, b.cycles] }]);
+}
 const average = averager();
 async function take(sample: Sample): Promise<void> {
   const s = { ...sample, at: Date.now() };
@@ -76,6 +86,7 @@ async function take(sample: Sample): Promise<void> {
   live.update((all) => [...all.filter((one) => one.at > s.at - KEEP), s]);
   card(s);
   warn(s);
+  if (s.battery) void note(s.battery);
   const done = average(s, s.at);
   if (!done) return;
   minutes.update((all) => [...all.filter((m) => m.at > done.at - DAY), done]);
@@ -103,7 +114,7 @@ export async function start(): Promise<void> {
     born();
     void helper()?.send(plan());
   });
-  await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }]);
+  await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }, { sql: "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, full INTEGER, cycles INTEGER)" }]);
   minutes.set(await db.query<Record<string, number>>("SELECT * FROM minutes ORDER BY at") as unknown as Minute[]);
   helper.set(await program.start<Message>("sysmon", [], { message: hear, end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true }));
 }

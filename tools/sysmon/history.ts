@@ -7,6 +7,25 @@ export interface Memory {
   /** 系统说的内存压力：1 正常，2 有点紧，4 很紧。 */
   pressure: number;
 }
+/** 没有电池的电脑没有这一样。 */
+export interface Battery {
+  level?: number;
+  cycles: number;
+  /** 设计能用多少次。 */
+  most?: number;
+  heat?: number;
+  /** 正的是充进去，负的是用掉。 */
+  watts: number;
+  /** 现在充满和新的时候各能装多少 mAh。 */
+  full?: number;
+  first?: number;
+  /** 充电器多少瓦。 */
+  adapter?: number;
+  plugged: boolean;
+  charging: boolean;
+  /** 还要几分钟充满或用完。 */
+  left?: number;
+}
 export interface Sample {
   cpu: number;
   cores: number[];
@@ -23,6 +42,7 @@ export interface Sample {
   heat: number | null;
   /** 整机多少瓦。 */
   power: number | null;
+  battery?: Battery | null;
   /** 内网地址和各硬盘，只有小窗开着时才读。 */
   address: string | null;
   disks: { name: string; free: number; size: number }[];

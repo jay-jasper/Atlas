@@ -7,6 +7,8 @@ import { Dashboard } from "./Desk";
 import { Glance } from "./Glance";
 import { type Minute, type Sample, slots, type Timed } from "./history";
 import { busiest, end, endTitle, type Process, type Row, single, sorted } from "./processes";
+import { follow } from "./devices";
+import { record } from "./net";
 import { has, latest, limits, live, minutes, pressure, problem, refresh, start, watch } from "./sampler";
 import { Setup } from "./Setup";
 
@@ -64,6 +66,7 @@ function Overview() {
                 s().memory.swap > 0 ? say(`换到磁盘上的内存 ${sizeText(s().memory.swap, 1024)}`, `${sizeText(s().memory.swap, 1024)} swapped to disk`) : "",
                 [s().heat === null ? "" : said("heat", s()), s().power === null ? "" : said("power", s())].filter(Boolean).join(say("，", ", ")),
                 s().fans.length ? say(`风扇 ${s().fans.map((n) => `${n} 转`).join("、")}`, `Fans ${s().fans.map((n) => `${n} rpm`).join(", ")}`) : "",
+                s().battery ? `${said("battery", s())}${say("，", ", ")}${said("left", s())}` : "",
               ].filter(Boolean).join("\n")}
             </Text>
           </View>
@@ -134,13 +137,16 @@ function paintBar(): void {
 menuBar.panel(() => <Glance />, { width: 320 });
 menuBar.onItem(() => openSettings());
 
-widget.onPick(() => openCommand("overview"));
+widget.onPick((id) => (id === "network" || id === "battery" ? openWindow("desk", { id: id === "battery" ? "power" : id }) : openCommand("overview")));
 tool({
   overview: { view: () => <Overview /> },
-  desk: { window: { title: () => say("监控台", "Monitor desk"), width: 1080, height: 780, minWidth: 860, minHeight: 520, view: () => <Dashboard /> } },
+  desk: { window: { title: () => say("监控台", "Monitor desk"), width: 1080, height: 780, minWidth: 860, minHeight: 520, view: (input) => <Dashboard page={input.id} /> } },
+  ...Object.fromEntries(["network", "power", "devices"].map((id) => [id, { run: () => openWindow("desk", { id }) }])),
   processes: { view: () => <Processes /> },
   settings: { window: { title: () => say("系统监控设置", "System monitor settings"), width: 760, height: 760, minWidth: 640, minHeight: 480, view: () => <Setup /> } },
 }, () => {
   paintBar();
+  record();
+  follow();
   void start().catch((error: unknown) => problem.set(error instanceof Error ? error.message : String(error)));
 }, undefined, () => openWindow("settings"));

@@ -1,14 +1,14 @@
 // 菜单栏图标里放哪几样、写成什么。只算内容，画由 Atlas 画。
 import { type BarPart, say } from "atlas-sdk";
 import { sizeText, speedText } from "../shared/units";
-import { cells, type Limits, over, type Timed } from "./history";
+import { type Battery, cells, type Limits, over, type Timed } from "./history";
 
-export type Item = "cpu" | "network" | "memory" | "heat" | "gpu" | "power" | "fan" | "disk" | "free";
+export type Item = "cpu" | "network" | "memory" | "heat" | "gpu" | "power" | "fan" | "disk" | "free" | "battery" | "left";
 export type Style = "meter" | "text" | "graph" | "lines";
 /** 一样东西和它的样子，例如 `cpu.meter`。 */
 export type Piece = `${Item}.${Style}`;
 /** 慢的几样，取样程序里叫什么；读不到的不列。 */
-export type Slow = "gpu" | "heat" | "power" | "fans";
+export type Slow = "gpu" | "heat" | "power" | "fans" | "battery";
 
 /** 菜单栏最多放几样，是 Atlas 定的。 */
 export const MOST = 6;
@@ -21,6 +21,8 @@ export const ITEMS: Record<Item, { name: () => string; styles: Style[]; slow?: S
   heat: { name: () => say("温度", "Temperature"), styles: ["text"], slow: "heat" },
   power: { name: () => say("整机功率", "Power"), styles: ["text"], slow: "power" },
   fan: { name: () => say("风扇", "Fan"), styles: ["text"], slow: "fans" },
+  battery: { name: () => say("电量", "Battery"), styles: ["meter", "text"], slow: "battery" },
+  left: { name: () => say("电池还能用多久", "Battery time left"), styles: ["text"], slow: "battery" },
   disk: { name: () => say("磁盘读写", "Disk activity"), styles: ["lines"] },
   free: { name: () => say("磁盘剩余", "Free space"), styles: ["text"] },
 };
@@ -43,6 +45,10 @@ const giga = (bytes: number) => {
   const n = bytes / 1024 ** 3;
   return `${n < 99.95 ? n.toFixed(1) : Math.round(n)} G`;
 };
+const two = (n: number) => String(n).padStart(2, "0");
+/** 几小时几分。 */
+export const time = (m: number) => (m < 60 ? say(`${m} 分钟`, `${m} min`) : say(`${Math.floor(m / 60)} 小时 ${m % 60} 分`, `${Math.floor(m / 60)} h ${m % 60} min`));
+export const state = (b: Battery) => (b.charging ? (b.left ? say(`${time(b.left)}后充满`, `Full in ${time(b.left)}`) : say("正在充电", "Charging")) : b.plugged ? say("插着电，没有在充", "Plugged in, not charging") : b.left ? say(`还能用 ${time(b.left)}`, `${time(b.left)} left`) : say("用电池", "On battery"));
 /** 量条在屏幕上最多能分出 28 格，差不到一格的不用重画。 */
 const step = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 28) / 28;
 /** 曲线 24 格，一共最近一分钟。 */
@@ -65,12 +71,17 @@ export function partOf(piece: Piece, live: Timed[], limits: Limits): BarPart | n
     case "heat": return text(now.heat === null ? null : `${Math.round(now.heat)}°`, "100°", line.heat);
     case "power": return text(now.power === null ? null : `${Math.round(now.power)} W`, "888 W");
     case "fan": return text(now.fans.length ? String(Math.max(...now.fans)) : null, "8888");
+    case "battery": return now.battery?.level === undefined ? null : style === "text" ? text(percent(now.battery.level), "100%") : { meter: step(now.battery.level / 100) };
+    // 插着电没在充、系统还没算出来的时候没有这个数
+    case "left": return text(now.battery?.left ? `${Math.floor(now.battery.left / 60)}:${two(now.battery.left % 60)}` : null, "88:88");
     case "free": return text(now.size > 0 ? short(now.free) : null, "888 M", line.free);
   }
 }
 /** 一样东西现在多少，写成一句。 */
 export function said(item: Item, s: Timed): string {
+  if (item === "left") return s.battery ? state(s.battery) : "";
   const value = {
+    battery: percent(s.battery?.level ?? 0),
     cpu: percent(s.cpu), gpu: percent(s.gpu ?? 0), memory: sizeText(s.memory.used, 1024), heat: `${Math.round(s.heat ?? 0)}°`, power: `${Math.round(s.power ?? 0)} W`,
     network: `↓ ${speedText(s.down)}  ↑ ${speedText(s.up)}`, fan: say(`${Math.max(0, ...s.fans)} 转`, `${Math.max(0, ...s.fans)} rpm`),
     disk: say(`读 ${speedText(s.read)}，写 ${speedText(s.write)}`, `read ${speedText(s.read)}, write ${speedText(s.write)}`), free: sizeText(s.free),
@@ -93,12 +104,13 @@ export function planOf(eyes: Eyes, bar: Piece[], heatLimit: boolean) {
   return {
     every: eyes.desk || eyes.glance ? 1 : eyes.setup || bar.length ? 2 : 10,
     slow: {
-      gpu: 60, // 首页卡片上有
+      gpu: 60, battery: 60, // 首页卡片上有
       ...(heatLimit ? { heat: 60 } : {}),
-      ...Object.fromEntries(shown.map((name) => [name, 5])),
+      ...Object.fromEntries(shown.map((name) => [name, name === "battery" ? 30 : 5])),
       ...(eyes.setup ? every(5) : {}),
       ...(eyes.glance ? { ...every(2), address: 10, disks: 60 } : {}),
       ...(eyes.desk ? every(1) : {}),
+      ...(eyes.glance || eyes.desk ? { battery: 5 } : {}),
     } as Record<string, number>,
     list: eyes.list ? 3 : 0,
   };

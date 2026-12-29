@@ -9,6 +9,7 @@ follow(options)
 if mode == "folder" { exit(0) } // 换了文件夹，记下来给别的工具看就行
 Editor.allow = Set((options["goals"] as? String ?? "cs").map(String.init))
 Editor.single = mode == "window"
+Editor.preset = goals.first { $0.key == options["goal"] as? String }
 /// 框过的地方，新的在前。
 let regionFile = dataFolder.appendingPathComponent("regions.json")
 let regions = ((try? Data(contentsOf: regionFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[Double]] } ?? []).filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
@@ -43,18 +44,31 @@ func grab(_ id: CGWindowID, clear: Bool) async -> CGImage? {
     (wanted.showsCursor, wanted.ignoreShadowsSingleWindow, wanted.shouldBeOpaque) = (false, true, !clear)
     return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: wanted)
 }
-/// 收尾：存、复制，或者交给工具转给别人。
-func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect) {
+/// 打码：图直接拿来用，不写成文件。
+func cover(_ image: CGImage, _ scale: CGFloat, _ frame: CGRect?) {
+    redact(image, scale, frame, faces: options["faces"] as? Bool ?? true) { covered, to in
+        do {
+            let made = try put(covered, scale, to)
+            if to == "c" { try copyShot(covered, scale: scale, file: made.url) }
+            report(to, made, frame ?? .zero, more: ["said": to == "c" ? say("打码后的图已复制", "Copied the redacted image") : say("打码后的图已存好", "Saved the redacted image")])
+        } catch { give(up: explain(error)) }
+    }
+}
+/// 收尾：存、复制、认字、打码，或者交给工具转给别人。
+func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect, _ layers: Layers?) {
     windows.forEach { $0.orderOut(nil) }
     do {
-        let box = [frame.minX, frame.minY, frame.width, frame.height].map(Double.init)
         if ["area", "window", "timer"].contains(mode) { try? JSONSerialization.data(withJSONObject: Array(([frame] + regions.filter { $0 != frame }).prefix(12)).map { [$0.minX, $0.minY, $0.width, $0.height] }).write(to: regionFile) }
-        let made = try settle(to, image, scale, mode: mode, keeping: options["keep"] as? Bool ?? true)
-        if to == "c" { try copyShot(image, scale: scale, file: made?.url) }
-        // 选的文件夹写不进去，存到了平常的地方，要说一声
-        let astray = made.map { $0.kept && isAstray($0.url) } ?? false
-        tell(["to": to, "file": made?.url.path ?? "", "kept": made?.kept ?? false, "astray": astray, "frame": box])
-        exit(0)
+        let made = try settle(to, image, scale, mode: mode, keeping: options["keep"] as? Bool ?? true, layers: layers)
+        switch to {
+        case "x": cover(image, scale, frame)
+        case "t":
+            let astray = made.map { isAstray($0.url) } ?? false
+            if options["after"] as? String == "show" { try pickText(image, scale, frame, astray: astray) } else { copied(try textOn(image), astray: astray) }
+        default:
+            if to == "c" { try copyShot(image, scale: scale, file: made?.url) }
+            report(to, made, frame)
+        }
     } catch { give(up: explain(error)) }
 }
 var windows: [Cover] = []
@@ -64,7 +78,7 @@ func direct(_ pick: @escaping ([(screen: NSScreen, shot: Shot)]) throws -> (Shot
     Task { @MainActor in
         do {
             let (shot, part, frame) = try pick(try await shots(pointer: options["pointer"] as? Bool ?? false, hiding: openWindows().own))
-            finish("c", try render(shot.image, scale: shot.scale, crop: part, marks: []), shot.scale, frame)
+            finish("c", try render(shot.image, scale: shot.scale, crop: part, marks: []), shot.scale, frame, nil)
         } catch { give(up: explain(error)) }
     }
     stay()
@@ -95,7 +109,7 @@ func area() {
 }
 /// 改一张已有的图片：放在屏幕中间，四周压暗。
 func edit(_ url: URL) throws {
-    let picture = try Picture(url).image()
+    var picture = try Picture(url).image()
     let screen = mouseScreen
     let most = CGSize(width: screen.visibleFrame.width * 0.86, height: screen.visibleFrame.height * 0.78)
     // 一个点对几个像素：尽量按原来的大小，放不下就缩
@@ -107,8 +121,14 @@ func edit(_ url: URL) throws {
     back.wantsLayer = true
     back.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.62).cgColor
     back.frame = CGRect(origin: .zero, size: screen.frame.size)
+    // 自己标过的：换成标注下面那张，箭头和字还能挪
+    let old = Layers.open(url, scale: scale)
+    if let old { picture = old.base }
     back.addSubview(Backdrop(picture, CGRect(x: place.minX, y: screen.frame.height - place.maxY, width: place.width, height: place.height)))
     let editor = Editor(picture, place: place, scale: scale, size: screen.frame.size, whole: true)
+    editor.marks = old?.marks ?? []
+    editor.marks.forEach { $0.move(place.minX, place.minY) }
+    Editor.allow.remove("w") // 图片滚不了
     editor.origin = flip(screen.frame).origin
     back.addSubview(editor)
     cover.contentView = back
@@ -165,6 +185,17 @@ do {
     case "edit":
         guard let file = options["file"] as? String else { throw Problem("没有选图片", "No image chosen") }
         try edit(URL(fileURLWithPath: file))
+    case "text-file":
+        let files = (options["files"] as? [String] ?? []).map { URL(fileURLWithPath: $0) }
+        guard let first = files.first else { throw Problem("没有选图片", "No image chosen") }
+        if files.count > 1 { copied(try files.map { try textOn(Picture($0).image()) }.filter { !$0.isEmpty }.joined(separator: "\n\n")) }
+        DispatchQueue.main.async { do { try pickText(Picture(first).image(), scaleOf(first), nil) } catch { give(up: explain(error)) } }
+        stay()
+    case "redact-file":
+        guard let file = (options["files"] as? [String])?.first.map({ URL(fileURLWithPath: $0) }) else { throw Problem("没有选图片", "No image chosen") }
+        let image = try Picture(file).image()
+        DispatchQueue.main.async { cover(image, scaleOf(file), nil) }
+        stay()
     case "check": tell(["wrong": try check(arguments.count > 1 ? arguments[1] : nil)]); exit(0)
     default: give(up: mode)
     }

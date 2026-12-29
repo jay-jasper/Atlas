@@ -5,31 +5,90 @@
     "en": "Sound control"
   },
   "summary": {
-    "zh": "每台设备的音量，谁优先用，耳机连上不抢麦克风，一键静音",
-    "en": "Volume for every device, which one wins, a microphone that stays put, and one-key mute"
+    "zh": "一张调音台：每个应用、每台设备的音量放在一起调，耳机连上不抢麦克风，一键静音",
+    "en": "A mixer for every app and device, a microphone that stays put, and one-key mute"
   },
   "about": {
-    "zh": "每台声音设备的音量放在一起调。几台都连着时谁优先用，排一次就记住。\n\n蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。",
-    "en": "Adjust every sound device in one place, and decide once which is used first when several are connected.\n\nBluetooth headphones no longer take over your microphone when they connect, and you can mute the mic with one key."
+    "zh": "像调音台一样，正在出声的应用一个一根推子，总音量和麦克风在旁边。开会时把音乐调小，不动会议的声音；也能让某个应用从另一台设备放出来，最大能放大到两倍。\n\n几台设备都连着时谁优先用，排一次就记住。蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。\n\n只处理你调过的应用，声音不录下来。第一次调某个应用时，系统会问要不要让 Atlas 听系统的声音；只调设备不会问。",
+    "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call, send an app to a different output, or boost it to twice its volume.\n\nDecide once which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nOnly the apps you adjust are affected, and nothing is recorded. The first time you adjust an app, macOS asks to let Atlas hear system audio. Adjusting devices never asks."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "audio",
   "platforms": [
     "macos"
   ],
   "color": "pink",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "console",
+      "name": {
+        "zh": "调音台",
+        "en": "Mixing desk"
+      },
+      "dark": {
+        "panel": "#181612",
+        "text": "#f3f1ef",
+        "sub": "#afaca7",
+        "selected": "#35312b",
+        "accent": "#5edb81"
+      }
+    },
+    {
+      "id": "vinyl",
+      "name": {
+        "zh": "唱片",
+        "en": "Vinyl"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#fef8f4",
+        "text": "#2f241b",
+        "sub": "#665a50",
+        "selected": "#f0e1d5",
+        "accent": "#b63613"
+      },
+      "dark": {
+        "panel": "#1c140f",
+        "text": "#f5f1ee",
+        "sub": "#b4aaa3",
+        "selected": "#3b2f25",
+        "accent": "#ff8162"
+      }
+    },
+    {
+      "id": "club",
+      "name": {
+        "zh": "夜场",
+        "en": "Club"
+      },
+      "light": {
+        "panel": "#fbf8fe",
+        "text": "#2d2036",
+        "sub": "#63566e",
+        "selected": "#edddf9",
+        "accent": "#b51c79"
+      },
+      "dark": {
+        "panel": "#1a1220",
+        "text": "#f4f0f8",
+        "sub": "#b2a8b9",
+        "selected": "#392b43",
+        "accent": "#ff71bb"
+      }
+    }
+  ],
   "background": true,
   "widget": "list",
   "commands": [
     {
       "id": "show",
       "title": {
-        "zh": "声音设备",
-        "en": "Sound devices"
+        "zh": "声音中心",
+        "en": "Sound control"
       },
-      "mode": "view",
-      "search": false,
+      "mode": "window",
       "icon": "assets/show.svg",
       "keywords": [
         "sound",
@@ -38,17 +97,21 @@
         "output",
         "input",
         "device",
+        "sound devices",
+        "mixer",
+        "声音设备",
         "声音",
         "音量",
         "设备",
-        "耳机"
+        "耳机",
+        "调音台"
       ]
     },
     {
       "id": "mic",
       "title": {
-        "zh": "静音或打开麦克风",
-        "en": "Mute or unmute the microphone"
+        "zh": "静音或打开全部麦克风",
+        "en": "Mute or unmute every microphone"
       },
       "icon": "assets/mic.svg",
       "keywords": [
@@ -58,12 +121,33 @@
         "麦克风",
         "静音"
       ]
+    },
+    {
+      "id": "apps",
+      "title": {
+        "zh": "调应用的音量",
+        "en": "Adjust app volume"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/apps.svg",
+      "keywords": [
+        "app",
+        "volume",
+        "app volume",
+        "mixer",
+        "sound",
+        "应用音量",
+        "应用",
+        "音量",
+        "混音"
+      ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "看有哪些声音设备，调音量、静音、换默认设备",
-      "en": "Sees your sound devices, sets volume, mutes and switches the default device"
+      "zh": "看有哪些声音设备，调音量、静音、换默认设备；接过你调过的应用的声音，改好音量再放出来，不录下来",
+      "en": "Sees your sound devices, sets volume, mutes and switches the default. Takes the audio of apps you adjust, changes the volume and plays it. Nothing is recorded"
     }
   }
 }

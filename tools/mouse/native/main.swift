@@ -1,10 +1,12 @@
 import AppKit
 
-if CommandLine.arguments.dropFirst().first != "stay" { once(["apps": { _ in appList() }, "mice": { _ in mice().map(\.name) }]) }
+if CommandLine.arguments.dropFirst().first != "stay" {
+    once(["mice": { _ in Dictionary(mice().map { ($0.key, $0.name) }, uniquingKeysWith: { a, _ in a }).sorted { $0.key < $1.key }.map { ["key": $0.key, "name": $0.value] } }])
+}
 
-var options: [String: Any] = [:]
-var on: Bool { options["on"] as? Bool ?? false }
-func action(_ button: Int64) -> String { (options["buttons"] as? [String: String])?["\(button)"] ?? "none" }
+/// 按键和滚轮各自能关，关着的是空的，那一路就不听。滚轮在 Wheel.swift。
+var buttons: [String: Any]?
+func action(_ button: Int64) -> String { (buttons?["map"] as? [String: String])?["\(button)"] ?? "none" }
 let arrow: CGEventFlags = [.maskControl, .maskSecondaryFn]
 func act(_ name: String) {
     switch name {
@@ -27,7 +29,7 @@ let far: CGFloat = 70
 let tap = Tap([.otherMouseDown, .otherMouseUp, .otherMouseDragged]) { type, event in
     let button = event.getIntegerValueField(.mouseEventButtonNumber)
     let what = action(button)
-    guard what != "none", !(options["skip"] as? [String] ?? []).contains(front.id) else { return event }
+    guard what != "none", !(buttons?["skip"] as? [String] ?? []).contains(front.id) else { return event }
     switch type {
     case .otherMouseDown:
         held = (button, .zero, false)
@@ -60,14 +62,18 @@ func pointer(_ straight: Bool) {
     }
 }
 func apply() {
-    tap.on = on
-    pointer(on && options["linear"] as? Bool ?? false)
+    tap.on = buttons != nil
+    pointer(buttons?["linear"] as? Bool ?? false)
+    rolls.on = wheeling != nil
+    if wheeling == nil { wheel.stop() }
 }
 onLeave { pointer(false) }
 // 后插上的鼠标也要改
-Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in if on, options["linear"] as? Bool == true { pointer(true) } }
+Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in if buttons?["linear"] as? Bool == true { pointer(true) } }
 listen { message in
-    options = message
+    (buttons, wheeling) = (message["buttons"] as? [String: Any], message["wheel"] as? [String: Any])
     allowed(apply)
 }
+// 刚启动、意外退出又启动，都要工具再说一遍设置
+tell(["ready": true])
 stay()

@@ -1,0 +1,221 @@
+{
+  "id": "atlas.devtools",
+  "name": {
+    "zh": "开发小工具",
+    "en": "Dev tools"
+  },
+  "summary": {
+    "zh": "编码、哈希、时间戳、UUID、占位文本，贴进来就认得",
+    "en": "Encoding, hashes, timestamps, UUIDs and filler text in one place"
+  },
+  "about": {
+    "zh": "不用先想该用哪个小工具。贴进来，它自己认：\n\n一串时间戳，告诉你是哪天；一条 cron，告诉你下几次什么时候跑；Base64、JWT、网址参数，直接解开；任何文字和文件，都算好 MD5 和 SHA，粘贴期望值就说对不对。\n\n还能生成 UUID、短编号和中英文占位文本，要多少给多少。\n\n都在这台电脑上算，令牌这类内容不用贴到网站上。",
+    "en": "No need to pick a tool first. Paste something and it works out what it is.\n\nA timestamp becomes a date. A cron line shows its next runs. Base64, JWTs and URL parameters are decoded. Any text or file gets its MD5 and SHA, and pasting the expected value tells you whether they match.\n\nIt also makes UUIDs, short IDs and filler text, as many as you need.\n\nEverything happens on your computer, so tokens never go into a website."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "developer",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "teal",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "terminal",
+      "name": {
+        "zh": "终端",
+        "en": "Terminal"
+      },
+      "font": "mono",
+      "light": {
+        "panel": "#f4f9f8",
+        "text": "#1c2927",
+        "sub": "#506260",
+        "selected": "#d8e8e5",
+        "accent": "#0b7a6c"
+      },
+      "dark": {
+        "panel": "#0f1817",
+        "text": "#ebf4f2",
+        "sub": "#9eafac",
+        "selected": "#223532",
+        "accent": "#45c2ae"
+      }
+    },
+    {
+      "id": "paper",
+      "name": {
+        "zh": "方格纸",
+        "en": "Graph paper"
+      },
+      "light": {
+        "panel": "#f7f9fd",
+        "text": "#23272f",
+        "sub": "#585e69",
+        "selected": "#dee5f1",
+        "accent": "#2f64c4"
+      },
+      "dark": {
+        "panel": "#14171c",
+        "text": "#f0f2f6",
+        "sub": "#a7abb4",
+        "selected": "#2c323d",
+        "accent": "#7ba8ff"
+      }
+    },
+    {
+      "id": "amber",
+      "name": {
+        "zh": "琥珀",
+        "en": "Amber"
+      },
+      "dark": {
+        "panel": "#1c1508",
+        "text": "#f8f0e0",
+        "sub": "#b5a98f",
+        "selected": "#3b2f14",
+        "accent": "#f0a830"
+      }
+    }
+  ],
+  "results": "^\\s*eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]*\\s*$|%[0-9A-Fa-f]{2}|^\\s*https?://\\S+\\?\\S+=|&(#\\d+|#x[0-9a-fA-F]+|[a-z]+);|\\\\u[0-9a-fA-F]{4}|^\\s*[A-Za-z0-9+/_-]{12,}={0,2}\\s*$|(?i:^\\s*\\d{9,19}\\s*$|\\d{1,2}[:：]\\d{2}|\\d{4}-\\d{1,2}-\\d{1,2}|\\b\\d{1,2}\\s*[ap]m\\b|\\d\\s*[点點]|^\\s*([\\d*/,\\-]+\\s+){4}[\\d*/,\\-a-z]+\\s*$)",
+  "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "开发工作台",
+        "en": "Dev bench"
+      },
+      "mode": "window",
+      "icon": "assets/bench.svg",
+      "keywords": [
+        "dev",
+        "devtools",
+        "开发",
+        "工作台",
+        "解码",
+        "编码"
+      ]
+    },
+    {
+      "id": "encode",
+      "title": {
+        "zh": "编码和解码",
+        "en": "Encode or decode"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/brackets.svg",
+      "keywords": [
+        "base64",
+        "url",
+        "jwt",
+        "html",
+        "unicode",
+        "十六进制"
+      ]
+    },
+    {
+      "id": "time",
+      "title": {
+        "zh": "换算时间",
+        "en": "Convert a time"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/clock.svg",
+      "keywords": [
+        "时间戳",
+        "时区",
+        "timestamp",
+        "timezone",
+        "cron"
+      ]
+    },
+    {
+      "id": "hash",
+      "title": {
+        "zh": "计算哈希",
+        "en": "Compute a hash"
+      },
+      "accepts": [
+        "text",
+        "files"
+      ],
+      "icon": "assets/hash.svg",
+      "keywords": [
+        "md5",
+        "sha1",
+        "sha256",
+        "校验",
+        "checksum"
+      ]
+    },
+    {
+      "id": "ids",
+      "title": {
+        "zh": "生成标识符",
+        "en": "Generate IDs"
+      },
+      "mode": "view",
+      "icon": "assets/id.svg",
+      "keywords": [
+        "uuid",
+        "guid",
+        "nanoid",
+        "ulid",
+        "标识符",
+        "编号"
+      ]
+    },
+    {
+      "id": "lorem",
+      "title": {
+        "zh": "生成占位文本",
+        "en": "Generate placeholder text"
+      },
+      "mode": "view",
+      "icon": "assets/text.svg",
+      "keywords": [
+        "lorem",
+        "假文",
+        "乱数"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "zones",
+      "type": "text",
+      "title": {
+        "zh": "还要列出这些时区",
+        "en": "Also show these time zones"
+      },
+      "note": {
+        "zh": "用逗号隔开，例如 纽约, 伦敦, 东京",
+        "en": "Separate with commas, such as New York, London, Tokyo"
+      },
+      "default": "纽约, 伦敦, 东京"
+    }
+  ],
+  "permissions": {
+    "selection.read": {
+      "zh": "选中内容再打开 Atlas 时，直接给出答案",
+      "en": "Answer right away when you open Atlas with something selected"
+    },
+    "clipboard.write": {
+      "zh": "复制你选的结果",
+      "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "读你给的文件，算它的哈希",
+      "en": "Reads the file you give it to hash it"
+    }
+  }
+}

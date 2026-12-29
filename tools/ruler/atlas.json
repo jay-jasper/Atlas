@@ -5,15 +5,15 @@
     "en": "Screen ruler"
   },
   "summary": {
-    "zh": "把鼠标放在两个东西中间，直接读出间距",
-    "en": "Hover between two things to read the gap"
+    "zh": "量屏幕上的间距，也能画一个 16:9 这样的框，看东西出不出界",
+    "en": "Measure gaps on screen, or draw a frame such as 16:9 to see what fits"
   },
   "about": {
-    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。\n\n核对设计稿时很快。量的时候按 P，随时换单位。",
-    "en": "Put the pointer between two things and read the gap, with no lines to drag.\n\nIt’s a fast way to check a design. Press P while measuring to change units."
+    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。拖一下能量一块的大小，按 P 随时换单位。核对设计稿时很快。\n\n录竖屏视频、做封面时，先把 16:9、9:16 这样的框画在屏幕上，知道东西会不会出界。也能自己写，例如 1200x630。框只有你看得见，录屏里没有，框里还能再画三分线、中线或安全区。",
+    "en": "Put the pointer between two things and read the gap, with no lines to drag. Drag to measure an area, and press P to change units. It’s a fast way to check a design.\n\nRecording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "color",
   "platforms": [
     "macos"
@@ -31,9 +31,44 @@
         "ruler",
         "measure",
         "pixel",
+        "屏幕标尺",
         "间距",
         "尺子",
         "像素"
+      ]
+    },
+    {
+      "id": "frame",
+      "title": {
+        "zh": "显示宽高比参考框",
+        "en": "Show an aspect ratio frame"
+      },
+      "mode": "view",
+      "icon": "assets/frame.svg",
+      "keywords": [
+        "aspect",
+        "ratio",
+        "guide",
+        "frame",
+        "宽高比参考线",
+        "比例",
+        "参考线"
+      ]
+    },
+    {
+      "id": "frame-off",
+      "title": {
+        "zh": "收起参考框",
+        "en": "Hide the frame"
+      },
+      "icon": "assets/frame-off.svg",
+      "keywords": [
+        "aspect",
+        "guide",
+        "hide",
+        "宽高比参考线",
+        "参考线",
+        "收起"
       ]
     }
   ],
@@ -66,6 +101,45 @@
           }
         }
       ]
+    },
+    {
+      "id": "lines",
+      "type": "select",
+      "title": {
+        "zh": "框里再画",
+        "en": "Inside the frame"
+      },
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "title": {
+            "zh": "不画",
+            "en": "Nothing"
+          }
+        },
+        {
+          "value": "thirds",
+          "title": {
+            "zh": "三分线",
+            "en": "Thirds"
+          }
+        },
+        {
+          "value": "center",
+          "title": {
+            "zh": "中线",
+            "en": "Center lines"
+          }
+        },
+        {
+          "value": "safe",
+          "title": {
+            "zh": "安全区",
+            "en": "Safe area"
+          }
+        }
+      ]
     }
   ],
   "permissions": {
@@ -74,8 +148,54 @@
       "en": "Copy the result you pick"
     },
     "program": {
-      "zh": "看清屏幕上的像素",
-      "en": "Reads the pixels on screen"
+      "zh": "看清屏幕上的像素，在屏幕最上层画一个框",
+      "en": "Reads the pixels on screen and draws a frame on top of it"
     }
-  }
+  },
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "steel",
+      "name": {
+        "zh": "钢尺",
+        "en": "Steel"
+      },
+      "light": {
+        "panel": "#f4f6f8",
+        "text": "#1f262c",
+        "sub": "#525d67",
+        "selected": "#dbe2e8",
+        "accent": "#b93d0c"
+      },
+      "dark": {
+        "panel": "#14181b",
+        "text": "#eef1f3",
+        "sub": "#a5adb4",
+        "selected": "#2b3238",
+        "accent": "#ff8a4c"
+      }
+    },
+    {
+      "id": "wood",
+      "name": {
+        "zh": "木尺",
+        "en": "Wood"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fdf8ee",
+        "text": "#2e2512",
+        "sub": "#635739",
+        "selected": "#f0e4c8",
+        "accent": "#8f540a"
+      },
+      "dark": {
+        "panel": "#1b160b",
+        "text": "#f6f1e6",
+        "sub": "#b3a98f",
+        "selected": "#3a3019",
+        "accent": "#e0a23f"
+      }
+    }
+  ]
 }
