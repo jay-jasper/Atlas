@@ -457,21 +457,21 @@ test("工具只有在用户刚用过它时才能弹出问题", async () => {
 
 test("选中文字再打开：先列答案，没有选中项；点一条交给工具；Esc 回首页", async () => {
   const app = await stage({}, { "Shell.selectedText": async () => "#ff8800", "Tools.matching": ["clips"] });
-  app.host.send("panel", "shown");
+  await app.host.send("panel", "shown");
   await app.waitFor("id:log");
   await app.wait(50);
   expect(app.texts("id:log")[0]).toContain('clips<result {"n":1,"text":"#ff8800"}');
   expect(app.shows("全部工具")).toBe(true); // 还没算出来，先是首页
-  app.host.send("tool", { tool: "clips", name: "results", data: { n: 0, rows: [{ title: "上一次的" }] } });
-  app.host.send("tool", { tool: "clips", name: "results", data: { n: 1, rows: [{ title: "rgb(255, 136, 0)", note: "RGB", color: "#ff8800" }] } });
+  await app.host.send("tool", { tool: "clips", name: "results", data: { n: 0, rows: [{ title: "上一次的" }] } });
+  await app.host.send("tool", { tool: "clips", name: "results", data: { n: 1, rows: [{ title: "rgb(255, 136, 0)", note: "RGB", color: "#ff8800" }] } });
   await app.waitFor("label:rgb(255, 136, 0)");
   expect(app.shows("上一次的")).toBe(false);
   expect(chosen(app)).toEqual([]);
   await app.keyboard.press("escape");
   expect(app.shows("全部工具")).toBe(true);
-  app.host.send("panel", "shown");
+  await app.host.send("panel", "shown");
   await app.wait(50);
-  app.host.send("tool", { tool: "clips", name: "results", data: { n: 3, rows: [{ title: "rgb(255, 136, 0)" }] } });
+  await app.host.send("tool", { tool: "clips", name: "results", data: { n: 3, rows: [{ title: "rgb(255, 136, 0)" }] } });
   await app.waitFor("label:rgb(255, 136, 0)");
   await app.press("label:rgb(255, 136, 0)");
   expect(app.texts("id:log")[0]).toContain('clips<pick {"n":3,"index":0}');
