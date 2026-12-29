@@ -4,12 +4,15 @@
 
 ```bash
 app/package.sh                                   # 只能在本机用
+app/package.sh --all                             # 同上，全部官方工具都带上，在市场里点安装，不联网。要先跑过 tools/build.sh
 app/package.sh "Developer ID Application: …"     # 给别人用，还要公证
 ```
 
 脚本先构建 `tools/` 里的官方工具，再打包主程序，把工具放进 `Contents/Resources/tools/`，最后签名。结果在 `app/.nsh/out/Atlas.app`。
 
-正式版把数据库密钥放在钥匙串里。本机签名每次打包都不同，所以重新打包后系统可能会再问一次密码。
+有正式签名的版本把数据库密钥放在钥匙串里。本机签名每次打包都不同，钥匙串会当成别的应用，所以没写签名身份时，密钥和开发版一样放在文件里（`tools/dev-keys/`，只有自己能读）。这种包只给自己试用。同样的原因，每次重新打包后，系统设置里“控制其他应用”的权限要重新给一次，不给时粘贴会退成只复制。
+
+想让权限一直有效，在“钥匙串访问 › 证书助理 › 创建证书”里建一张名叫 `Atlas Local Signing` 的自签名证书，类型选“代码签名”。`package.sh` 找到它就用它签。它只在这台 Mac 上有用，不能用来发布。
 
 同时会写出 `Atlas-<版本>-macos-<架构>.tar.gz`，Atlas 自己更新时下载的就是它。
 
@@ -32,7 +35,7 @@ BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu="-I$(brew --prefix mingw-w64)/too
   cargo check --tests --target x86_64-pc-windows-gnu
 ```
 
-系统部分在 `src/win/`，和 Mac 的 `*_mac.rs`、`windows/ax.rs` 等一一对应。Windows 上没有标题栏两指轻扫、快速查看和二维码识别，全屏用最大化代替，管理员身份运行的窗口动不了。自带 Swift 程序的工具只能在 Mac 上用，清单的 `platforms` 里写着。
+系统部分在 `src/win/`，和 Mac 的 `*_mac.rs`、`windows/ax.rs` 等一一对应。Windows 上没有标题栏两指轻扫、快速查看和二维码识别，全屏用最大化代替，管理员身份运行的窗口动不了。自带 Swift 程序的工具只能在 Mac 上用，清单的 `platforms` 里写着；用 Rust 写的两边都能用，`tools/build.sh` 在哪个系统上跑就编译哪个系统的。
 
 ## 发新版
 

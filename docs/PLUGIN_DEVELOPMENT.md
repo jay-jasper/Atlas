@@ -1,27 +1,113 @@
 # 写一个工具
 
-从 `market/template/` 开始，更多写法看 `sdk/example/` 和 `tools/`。一个工具是一个文件夹：
+## 从头到尾
+
+| 步 | 做什么 | 结果 |
+|---|---|---|
+| 1 | 装 NSH 0.11，在 [模板](https://github.com/jay-jasper/atlas-tool-template) 上点 **Use this template** 建自己的仓库，加开源许可证 | 能构建的空工具 |
+| 2 | 写 `atlas.json`：编号、名字、命令、快捷键、权限和理由 | Atlas 知道它是什么、要什么 |
+| 3 | 写 `App.tsx`，只用 `atlas-sdk`；文字放 `locales/app.yml` | 界面 |
+| 4 | 开发包做不到的，在 `rust/` 写一个本地程序，和界面用一行一个 JSON 说话 | 可以没有这一步 |
+| 5 | `./build.sh`；Atlas 设置的“高级”里打开开发者模式，选 `dist` 文件夹 | 之后每次构建自动重新加载 |
+| 6 | 把版本改大，推同样的标签，例如 `v1.0.0` | Actions 打包、附构建证明、放进 Release |
+| 7 | 把仓库链接给别人，在开发者模式里就能装 | 不进市场也能用 |
+| 8 | 到 [atlas-plugins](https://github.com/jay-jasper/atlas-plugins) 提一次 PR | 进市场。以后发新版不用再提 |
+
+源码、打包和发布都归你；Atlas 只管安装、权限和运行。出了错，看工具卡最上面写的原因，或者 `~/Library/Application Support/dev.atlas.app/logs/app.log`。
+
+一个工具是一个文件夹，更多写法看 `sdk/example/` 和 `tools/`：
 
 - `atlas.json`：编号、名字、命令、设置，以及要用的权限和理由。编号写成 `主人.名字`，不能以 `atlas.` 开头。
 - `App.tsx`：用 `atlas-sdk` 的 `tool({ … })` 登记命令。
+- `locales/app.yml`：界面上的字，每种语言一行。
 - `nsh.json`：依赖。
 
 工具在自己的引擎里运行，读不到文件和别的工具的数据，只能访问清单里写明的网站，只能调用 `atlas-sdk` 里的函数。需要权限的函数会先问用户。
 
 ## 清单
 
-`atlas.json` 除了编号、名字和简介，还能写：
+编号、名字和一句话介绍 `summary` 一定要写。其余的：
 
 | 写法 | 意思 |
 |---|---|
-| `commands[].mode` | `view` 在面板里显示界面，`action` 只执行 |
+| `about` | 长一点的介绍，在应用市场的详情页里看，见下面“介绍” |
+| `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行 |
 | `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files` |
+| `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
+| `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
+| `commands[].keywords` | 名字以外能搜到它的词。写成一列，或者按语言写：`{ "en": ["agent"], "ja": ["会話"] }` |
 | `commands[].hidden` | 只由工具自己打开，搜索和设置里不列 |
 | `commands[].window` | 界面有自己的窗口，值是一项设置的编号 |
 | `results` | 选中文字后打开 Atlas 时，工具能先给答案，见 `results` |
 | `widget` | 首页卡片：`"list"` 由工具填内容，或者列几条命令。用户能把卡片放到桌面上 |
+| `looks` | 工具自己配的几套样子，见下面“样子” |
 | `background` | 一直运行。不写的，不用时会停掉 |
 | `leave` | 停用或删除前要先把系统还原。配合 `beforeLeaving` |
+
+### 语言
+
+**`name` 里写了哪几种语言，工具就支持哪几种。** 清单里给人看的字都能这样写：
+
+```json
+"name": { "zh-Hans": "打个招呼", "en": "Say hello", "ja": "あいさつ" }
+```
+
+- Atlas 按用户的语言顺序挑一种，整个工具都用它；没有就用英文。所以要进市场，必须有英文。
+- 界面上的字放 `locales/app.yml`，用 `atlas-sdk` 的 `t("键")` 取，键和参数写错了构建不过。用户换语言，界面马上跟着换。只做中英文的，也可以直接写 `say("复制", "Copy")`。
+- `look().language` 是现在用的语言，自带程序从环境变量 `ATLAS_LANGUAGE` 拿，写法和 `name` 里的一样。
+- `zh`、`zh-CN` 当作 `zh-Hans`，`zh-TW`、`zh-HK` 当作 `zh-Hant`。
+- `build.sh` 会查 `locales/` 和 `name` 的语言对不对得上，哪一句漏了哪种会提醒。
+- `nsh.json` 的 `locales` 也写上这些语言，日期和数字才会按那种语言写。
+
+### 介绍
+
+应用市场里，用户装之前先看这些：
+
+| 写法 | 在哪里看到 |
+|---|---|
+| `summary` | 列表里名字下面的一句话，最多 200 个字。**至少用一种语言写**，不写装不上，也进不了市场 |
+| `about` | 详情页的介绍，每种语言最多 4000 个字，空一行就是另起一段。可以不写 |
+| `commands` | 详情页右边，画成装好以后在搜索框里的样子，带上建议的快捷键 |
+| `permissions` | 详情页的“会用到什么”，写的是你给的理由 |
+
+```json
+"summary": { "en": "One line about what it does", "ja": "何をするかを一行で" },
+"about": { "en": "What problem it solves.\n\nHow you use it." }
+```
+
+想写几种语言都行，不用和 `name` 一样多。没有用户那种语言时，先给看英文，再没有就看第一种，并写明这是哪种语言的介绍。
+
+### 快捷键
+
+`commands[].hotkey` 写你建议的全局快捷键。**它不会自己生效：** 安装页先列给用户看，能改、能去掉，点了安装才算数。用户在“概览”和“快捷键”页随时能换。
+
+- 要带两个修饰键，或者是 F 键。`cmd+c` 这类会抢走所有应用平时用的键，不收。同一个工具里不能重复。
+- 写法是 `ctrl`、`alt`、`shift`、`mod`（Mac 上是 ⌘，Windows 上是 Windows 键）加一个键，例如 `ctrl+alt+left`、`mod+shift+2`、`f5`。
+- 已经被别的工具用着的，安装时先空着，由用户决定。
+- 新版加了键或换了键，用户现在的不动，“概览”里会提一次。
+- 工具界面里的键，例如 `mod+r` 刷新，写在动作的 `shortcut` 里，不写在这里。
+
+### 样子
+
+工具的样子由工具自己定，Atlas 只借地方给它用。清单里写 `looks`，一套或几套（最多六套），第一套是默认的。不写就跟 Atlas 一样。
+
+```json
+"looks": [
+  {
+    "id": "paper",
+    "name": { "zh": "稿纸", "en": "Paper" },
+    "font": "serif",
+    "light": { "panel": "#fff7ef", "text": "#3a2415", "sub": "#7a5a44", "selected": "#f6dfcb", "accent": "#b4480f" },
+    "dark": { "panel": "#1d1511", "text": "#fbeee4", "sub": "#c3a28d", "selected": "#3a281e", "accent": "#ff9d5c" }
+  }
+]
+```
+
+- `light`、`dark` 至少写一版。只写一版的，系统换深浅时不变。
+- `font` 是 `system`、`rounded`、`serif`、`mono` 之一，可以不写。
+- 文字和底色的对比不够，Atlas 不装，会说是 `looks` 的问题。
+- 界面里的颜色从 `colors()`（面板）、`page()`（大窗口）、`accent()` 拿，用户换了马上跟着变。
+- 用户在工具自己的界面里换：`DeskBar` 右边自带一个按钮，能换样子、改快捷键和清单里的设置；自己画顶栏的，放一个 `<Tune />`。在面板里打开的，`⌘K` 里能换。
 
 ### 权限
 
@@ -48,6 +134,7 @@
 函数的说明都写在 `sdk/src/` 的注释里。常用的：
 
 - **界面：** `List`、`Grid`（一格一张图，方向键上下左右都能走）、`Form` 和里面的 `TextField`（`secret` 是密码）、`Choices`、`Toggle`、`Button`，看图用 `Floating`。`List` 要写 `selectFirst`：只有用户在搜索时才预选第一条。
+- **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 没有意义，这时用户正在用的应用就是 Atlas。
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件。
 - **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，`activity.outcomes` 知道别的工具做成没有。
@@ -58,7 +145,7 @@
 
 网页能用 `atlas://run/<工具编号>/<命令编号>?text=…` 打开工具的界面。只能打开，不能替用户执行。
 
-会弹到用户面前的事，例如 `ask`、`openCommand`，只有用户刚用过这个工具才做得成。
+会弹到用户面前的事，例如 `ask`、`openCommand`，只有用户刚用过这个工具才做得成：运行命令后一分钟内、工具的界面或大窗口正开着，或者用户开头的事（`activity.set`）刚做完。
 
 ## 自带本地程序
 
@@ -67,6 +154,7 @@
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
 - 文案按 Mac 写，`say()` 和清单里的 `⌘ ⌃ ⌥` 在 Windows 上会换成那边的叫法；不经过 `say()` 的用 `words()`。
+- 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，`Tune` 里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
 - Windows 的程序放 `bin/windows-x86_64/名字.exe`，脚本放 `bin/any/名字.cmd`，调用时不写后缀。
 
@@ -76,7 +164,9 @@
 - 停止时先发 `SIGTERM`，3 秒后还没退出就强制结束。**标准输入关了也要退出**，不然 Atlas 崩了以后它还在。
 - 缺"辅助功能"权限时，在标准错误里只写 `access` 再以非零退出，或者发 `{"access": false}`，Atlas 会带用户去开。
 
-`tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。这是官方工具的做法，你可以用任何语言。
+用模板的：把 Rust 程序放 `rust/`，包名写成编号的后半（`alice.board` 就叫 `board`），`build.sh` 会编译、签名、按系统命名。发布时把 `release.yml` 的 `runs-on` 改成 `macos-latest`；也支持 Windows 的，两个系统各跑一次。
+
+官方工具的 `tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。有 `rust/` 的用 Cargo 编译，程序名和文件夹名一样，见 `tools/Cargo.toml`。两个都有时，Mac 用 `native/`，Windows 用 `rust/`。这是官方工具的做法，你可以用任何语言。
 
 ## 试
 

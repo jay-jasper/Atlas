@@ -28,7 +28,9 @@ nsh run .                                   # 开发时运行
 nsh check                                   # 类型检查；tools/*、sdk/example 里也一样
 nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，不能传文件夹
 ./package.sh                                # 打包到 app/.nsh/out/Atlas.app
+./package.sh --all                          # 同上，把全部官方工具也带上，自己试用
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
+(cd ../tools && cargo test)                 # 工具自带的 Rust 程序
 ../tools/build.sh                           # 构建官方工具到各自的 dist/
 ```
 
@@ -38,8 +40,18 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 
 - 主程序是手和眼，工具是脑子：要系统权限的事在 `atlas-native` 里做，怎么用由工具决定。
 - 每个工具在自己的引擎里运行，只能通过 `atlas-sdk` 调用 Atlas。新的调用要写进 `app/ext/atlas-native/src/tools/permissions.rs` 的 `CALLS`，并写明需要哪项权限。
+- 工具自带的本地程序默认用 Rust，放 `tools/<名>/rust/`，公用的在 `tools/shared/rust/`，两边共用。只有靠苹果自带能力的（录屏、认字、日历、朗读等）才用 Swift，放 `native/`。
 - 工具要的权限写在自己的 `atlas.json` 里。`atlas.` 开头的编号只给官方工具。
+- 主程序的偏好都在 `app/src/prefs.ts`，一项一行；能搜到的设置登记在 `app/src/find.ts`，对应的 `Line` 写上 `find`。设置行用 `ui/Pref.tsx` 的零件，不常改的放 `More`。新的偏好要不要进备份，看 `backup.ts` 的 `KEYS`。
+- Mac 的文件名不分大小写，加文件前先 `ls` 看有没有只差大小写的。
 - 会弹到用户面前的事，只有用户刚用过那个工具才做。
 - 弹出面板不能有默认焦点环，也不能有像预选中的外观。
+- 要用户拿主意的小窗（授权、提问、安装）没有系统标题栏，零件在 `app/src/ui/Dialog.tsx`。
+- 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），也在那里改设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。
+- 工具支持哪几种语言，看清单 `name` 里写了哪几种；挑哪种只在 `manifest.rs` 的 `closest` 里决定。官方工具只做中英文，用 `say`；三种以上用 `locales/` 加 `atlas-sdk` 的 `t`。Atlas 自己只有中英文。
+- 清单里的 `hotkey` 只是建议，用户在安装页看过才生效，见 `store.rs` 的 `suggestion`。
+- 快捷键在主界面的“快捷键”页集中管，首页“概览”也能改，工具窗口的 `Tune` 里也能设，两边是同一份。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
+- 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。
+- 用得多的工具有自己的大窗口：清单里命令写 `"mode": "window"`，零件在 `sdk/src/Desk.tsx`，照 `tools/clipboard/Library.tsx` 写。每个窗口的布局由内容决定，不要都长一样。
 - 界面文字放 `locales/app.yml`，中英文都要有。按 Mac 写，Windows 的叫法由 `sdk/src/words.ts` 换；主程序从 `src/text.ts` 引 `t`，不要直接用 `nsh/i18n` 的。
-- 数据库密钥：开发时放文件，正式版放钥匙串，见 `secrets.rs`。
+- 数据库密钥：开发版和只做本机签名的试用包放文件，有正式签名的放钥匙串，见 `secrets.rs`。

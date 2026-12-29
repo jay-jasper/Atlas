@@ -13,6 +13,8 @@ tools/build.sh      # 构建官方工具
 cd app && nsh run . # 运行
 ```
 
+想把全部官方工具都带上自己试用，用 `app/package.sh --all` 打包，再到主界面的“应用市场”里挑着装。
+
 打包和发布见 [docs/BUILDING.md](docs/BUILDING.md)，写自己的工具见 [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md)，数据怎么存见 [docs/PRIVACY.md](docs/PRIVACY.md)。
 
 旧的 SwiftUI 版本存档在标签 `archive/swift-app`。
