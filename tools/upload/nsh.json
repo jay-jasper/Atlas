@@ -3,6 +3,7 @@
   "id": "atlas.upload",
   "version": "1.0.0",
   "build": 1,
+  "locales": ["zh-CN"],
   "capabilities": {
     "host": true
   },

@@ -1,0 +1,33 @@
+_version: 2
+greeting.hi:
+  zh-Hans: 你好
+  en: Hello
+  ja: こんにちは
+greeting.morning:
+  zh-Hans: 早上好
+  en: Good morning
+  ja: おはよう
+greeting.bye:
+  zh-Hans: 回头见
+  en: See you
+  ja: またね
+loud:
+  zh-Hans: '%{text}！'
+  en: '%{text}!'
+  ja: '%{text}！'
+copy:
+  zh-Hans: 复制
+  en: Copy
+  ja: コピー
+copied:
+  zh-Hans: 已复制
+  en: Copied
+  ja: コピーしました
+find:
+  zh-Hans: 找一句
+  en: Find a greeting
+  ja: あいさつを探す
+nothing:
+  zh-Hans: 没有找到
+  en: Nothing found
+  ja: 見つかりません

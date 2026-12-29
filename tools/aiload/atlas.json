@@ -8,11 +8,16 @@
     "zh": "本机加载了哪些模型，占多少内存，一键卸载",
     "en": "See which local models are loaded and unload them"
   },
+  "about": {
+    "zh": "本地模型加载以后会一直占着内存，常常忘了关。这里列出 Ollama 和 LM Studio 现在加载了哪些、各占多少，点一下就卸载。\n\n只是把模型从内存里拿出来，下载好的文件不动。",
+    "en": "Local models keep using memory after you’re done with them. See what Ollama and LM Studio have loaded and how much each one takes, then unload it with a click.\n\nThis only frees the memory. The downloaded files stay where they are."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "purple",
   "commands": [

@@ -42,7 +42,7 @@ async function accept(found: string[]): Promise<void> {
   const good: Account[] = [];
   let more = 0;
   for (const one of found) try { const got = read(one); good.push(...got.accounts); if (got.parts && got.parts > 1) more = got.parts; } catch { /* 别的二维码 */ }
-  if (!good.length) return toast(found.length ? say("这不是验证码的二维码", "That QR code isn’t for verification codes") : say("没认出二维码，框大一点再试", "No QR code found. Try a larger area"), true);
+  if (!good.length) return toast(found.length ? say("这不是验证码的二维码", "That QR code isn’t for verification codes") : say("没认出二维码。让它完整露出来，不要太小", "No QR code found. Make sure all of it is visible and not too small"), true);
   await add(good);
   if (more) toast(say(`这次导出一共 ${more} 张码，剩下的也要扫`, `This export has ${more} QR codes. Scan the rest too`));
   await openCommand("list");

@@ -8,6 +8,10 @@
     "zh": "把网页或视频放在桌面最底层",
     "en": "Put a web page or video behind your desktop"
   },
+  "about": {
+    "zh": "把网页或视频放在桌面最底层，当会动的壁纸：时钟、看板、风景都行。\n\n它在所有窗口和图标的下面，不挡你干活。",
+    "en": "Put a web page or a video at the very bottom of your desktop, whether it’s a clock, a dashboard or a view.\n\nIt sits below all your windows, so it never gets in the way."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",

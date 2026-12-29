@@ -8,11 +8,16 @@
     "zh": "贴网址就能订阅，在这里看正文，断网也能看",
     "en": "Paste an address to subscribe and read articles here, even offline"
   },
+  "about": {
+    "zh": "贴一个网址就能订阅，不用先去找订阅地址。文章直接在这里看，断网也能读。\n\n多久更新一次由你定。好的收藏起来。",
+    "en": "Paste a website address to subscribe, with no feed address to hunt for. Read articles right here, even offline.\n\nChoose how often to refresh, and save the ones you like."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "background": true,

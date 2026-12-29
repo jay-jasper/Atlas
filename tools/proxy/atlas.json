@@ -8,6 +8,10 @@
     "zh": "一下打开、关掉或换一个代理，改完读回来确认",
     "en": "Turn a proxy on, off or swap it, then confirm it really changed"
   },
+  "about": {
+    "zh": "存好几个代理，一下打开、关掉或换一个，不用进网络设置。\n\n改完会再读一遍，确认真的生效了才说好。",
+    "en": "Save several proxies and switch between them, or turn them off, without opening network settings.\n\nAfter each change it reads the setting back to make sure it really took effect."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

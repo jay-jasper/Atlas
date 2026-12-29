@@ -20,8 +20,9 @@ async function load(): Promise<Script[]> {
 async function register(list: Script[]): Promise<void> {
   const [before, now] = [await registered.ready, { } as Record<string, string>];
   for (const one of list.slice(0, 100)) {
-    now[one.id] = one.title;
-    if (before[one.id] !== one.title) await commands.save({ id: one.id, title: one.title, keywords: [one.package, one.name].filter(Boolean), icon: "assets/list.svg" });
+    const inline = one.arguments.map((a, n) => ({ id: `a${n}`, title: a.placeholder || say(`第 ${n + 1} 项`, `Value ${n + 1}`), secret: a.type === "password", options: a.options }));
+    now[one.id] = one.title + JSON.stringify(inline);
+    if (before[one.id] !== now[one.id]) await commands.save({ id: one.id, title: one.title, arguments: inline, keywords: [one.package, one.name].filter(Boolean), icon: "assets/list.svg" });
   }
   for (const id of Object.keys(before)) if (!now[id]) await commands.delete(id);
   if (JSON.stringify(before) !== JSON.stringify(now)) await registered.set(now);
@@ -193,9 +194,11 @@ function All() {
 tool(
   { list: { view: () => <All /> }, new: { view: () => <New /> }, review: { view: (input: Input) => <Review id={input.id} /> }, fill: { view: (input: Input) => <Fill id={input.id} /> }, result: { view: () => <Result /> } },
   undefined,
-  async (id) => {
+  async (id, { args }) => {
     const one = (await load()).find((script) => script.id === id);
-    if (one) await go(one);
+    const given = one?.arguments.map((_, n) => args?.[`a${n}`] ?? "") ?? [];
+    // 该填的没填全，就打开表单
+    if (one) await go(one, one.arguments.every((a, n) => a.optional || given[n]) ? given : undefined);
     else throw new Error(say("这个脚本不在了", "That script is gone"));
   },
 );

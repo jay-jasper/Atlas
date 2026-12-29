@@ -8,6 +8,10 @@
     "zh": "这台电脑在和谁通信，哪个应用在传，传了多少",
     "en": "Who your Mac talks to, which app does it, and how much"
   },
+  "about": {
+    "zh": "这台电脑在和谁通信、是哪个应用在传、传了多少，按连接列出来。\n\n用的是系统自带的 tcpdump，开始时系统会要管理员密码。",
+    "en": "See who your computer is talking to, which app is responsible and how much was sent.\n\nIt uses the tcpdump that comes with macOS, which asks for an administrator password when you start."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

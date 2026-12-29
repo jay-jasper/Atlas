@@ -7,7 +7,7 @@ import zipfile
 
 import bot
 
-MANIFEST = {"id": "alice.tool", "name": "工具", "version": "1.0.0", "atlasApi": "1.0", "category": "developer"}
+MANIFEST = {"id": "alice.tool", "name": {"zh-Hans": "工具", "en": "Tool"}, "summary": {"ja": "道具"}, "version": "1.0.0", "atlasApi": "1.0", "category": "developer"}
 
 
 def pack(manifest=MANIFEST, **files):
@@ -39,8 +39,20 @@ class Packages(unittest.TestCase):
         self.refused(pack(**{"assets/run": b"\xcf\xfa\xed\xfe1234"}), "可执行")
         self.refused(pack({**MANIFEST, "id": "bob.tool"}), "不一样")
         self.refused(pack({**MANIFEST, "category": "games"}), "类别")
+        self.refused(pack({**MANIFEST, "commands": [{"id": "go", "mode": "run"}]}), "mode")
+        self.refused(pack({**MANIFEST, "name": "工具"}), "英文")
+        self.refused(pack({**MANIFEST, "name": {"zh": "工具"}}), "英文")
+        self.refused(pack({**MANIFEST, "summary": {"zh": " ", "en": ""}}), "至少用一种语言")
+        self.refused(pack({**MANIFEST, "about": {"en": "x" * 4001}}), "4000")
         self.refused(pack({**MANIFEST, "permissions": {"fs": "读"}}), "没有这项权限")
         self.refused(pack({**MANIFEST, "permissions": {"clipboard.read": ""}}), "拿来做什么")
+
+    def test_what_the_market_shows(self):
+        commands = [{"id": "go", "title": "走", "mode": "view", "icon": "assets/a.svg", "hotkey": "ctrl+alt+a"}, {"id": "x", "title": "藏", "mode": "view", "hidden": True}]
+        manifest = {**MANIFEST, "about": {"en": "Long"}, "commands": commands}
+        shown = bot.listing(manifest, zipfile.ZipFile(io.BytesIO(pack(manifest, **{"assets/a.svg": "<svg/>"}))))
+        self.assertEqual(shown["commands"], [{"title": "走", "hotkey": "ctrl+alt+a"}])
+        self.assertEqual((shown["about"], shown["icon"]), ({"en": "Long"}, "data:image/svg+xml;base64,PHN2Zy8+"))
 
     def test_programs(self):
         wants = {**MANIFEST, "permissions": {"program": "录音"}}
@@ -61,7 +73,10 @@ class Reviews(unittest.TestCase):
     def test_keeps_five_versions(self):
         kept = None
         for n in range(7):
-            kept = bot.merged(kept, release(f"1.{n}.0"))
+            new = release(f"1.{n}.0")
+            new["version"]["published"] = 100 + n
+            kept = bot.merged(kept, new)
+        self.assertEqual(kept["added"], 100)
         self.assertEqual([v["version"] for v in kept["versions"]], ["1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0"])
 
     def test_versions_compare_as_numbers(self):

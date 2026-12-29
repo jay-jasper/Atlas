@@ -53,7 +53,7 @@ function Ports(props: { text?: string }) {
       empty={all() === null ? "" : /^\s*:?\d+\s*$/.test(searchText()) ? say("这个端口没有人用", "Nothing is using this port") : say("没有找到", "Nothing found")}
       actions={(one) => [
         { title: say("结束进程", "End process"), run: () => end(one).finally(load) },
-        { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: () => program.run("ports-open", [`http://localhost:${one.ports[0]}`]) },
+        { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: () => program.run("ports", ["open", `http://localhost:${one.ports[0]}`]) },
         { title: say("复制命令", "Copy command"), run: () => copyText(one.command) },
       ]}
       always={[{ title: say("刷新", "Refresh"), shortcut: "mod+r", run: load }]}

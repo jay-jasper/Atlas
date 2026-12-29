@@ -8,6 +8,10 @@
     "zh": "给一批图片加文字或图标，不改原图",
     "en": "Adds text or a logo to a batch of images, leaving the originals"
   },
+  "about": {
+    "zh": "给一批图片一次加上文字或图标，不用一张张来。\n\n原图不动，加好的另存在旁边。",
+    "en": "Add text or a logo to a whole batch of pictures at once.\n\nThe originals stay as they are, and the marked copies are saved next to them."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

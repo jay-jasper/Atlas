@@ -8,11 +8,16 @@
     "zh": "解开、打包、不解压先看里面",
     "en": "Open, make and look inside archives"
   },
+  "about": {
+    "zh": "选中压缩包就能解开，也可以先看看里面有什么，不用整个解压。\n\n反过来，选中几个文件就能打成一个包。",
+    "en": "Select an archive to unpack it, or look inside first without extracting anything.\n\nIt works the other way too: select some files and pack them into one."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "brown",
   "commands": [

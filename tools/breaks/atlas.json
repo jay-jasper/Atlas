@@ -8,6 +8,10 @@
     "zh": "坐久了提醒你抬头；开会、录屏、全屏时不打断",
     "en": "Reminds you to look up after a while, but never during calls, recordings or full screen"
   },
+  "about": {
+    "zh": "连着用久了，到时间提醒你抬头歇一会儿。多久提醒一次、每次歇多少秒，由你定。\n\n正在开会、录屏或者全屏时不打断你。也可以现在就歇一次。",
+    "en": "After a long stretch at the screen, it reminds you to look away for a moment. You choose how often and for how long.\n\nIt stays quiet during calls, screen recordings and full-screen apps. You can also take a break right now."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",

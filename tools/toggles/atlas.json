@@ -8,6 +8,10 @@
     "zh": "深色模式、麦克风、Wi-Fi、夜览，一处开关",
     "en": "Dark mode, microphone, Wi-Fi and Night Shift in one place"
   },
+  "about": {
+    "zh": "深色模式、麦克风、Wi-Fi、夜览、桌面图标，都在一处开关，不用一页页进设置。\n\n常用的几个有单独的命令，可以设快捷键。",
+    "en": "Dark mode, microphone, Wi-Fi, Night Shift and desktop icons, all switched from one place.\n\nThe most common ones have commands of their own, so you can give them shortcuts."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

@@ -8,6 +8,10 @@
     "zh": "打几个字，点开当前应用菜单里的任何一条",
     "en": "Type a few letters to click any menu item"
   },
+  "about": {
+    "zh": "菜单太深，想不起在哪一栏？打几个字，当前应用菜单里的任何一条都能直接点。\n\n菜单栏右边那些图标，也能这样打开。",
+    "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus.\n\nYou can open the icons on the right side of the menu bar the same way."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",

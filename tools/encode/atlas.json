@@ -8,6 +8,10 @@
     "zh": "Base64、网址编码、JWT、网址参数",
     "en": "Base64, URL encoding, JWT and query strings"
   },
+  "about": {
+    "zh": "Base64、网址编码、JWT、网址参数，贴进来就能编码或者解开。\n\n都在这台电脑上算，令牌这类内容不用贴到网站上。",
+    "en": "Paste Base64, URL encoding, a JWT or URL parameters and convert them either way.\n\nIt’s all worked out on your computer, so tokens don’t have to go into a website."
+  },
   "version": "1.0.0",
   "atlasApi": "1.1",
   "category": "developer",

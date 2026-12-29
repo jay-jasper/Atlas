@@ -8,6 +8,10 @@
     "zh": "让看的人一直找得到你的鼠标",
     "en": "So viewers never lose your pointer"
   },
+  "about": {
+    "zh": "演示和录屏时，看的人常常跟丢你的鼠标。给它加一圈光，点击时荡开一圈，或者用聚光灯把别处压暗。\n\n颜色和大小都能改，用完按一下就关。",
+    "en": "People lose track of your pointer in demos and recordings. Add a ring around it, a ripple when you click, or a spotlight that dims everything else.\n\nChange the color and size, and turn it off again with one command."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

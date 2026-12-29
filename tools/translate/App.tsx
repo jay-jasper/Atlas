@@ -1,52 +1,13 @@
-import { Button, Choices, colors, copyText, Field, Form, insert, look, openCommand, program, say, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
+import { Button, Choices, colors, copyText, Field, Form, openCommand, say, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
 import { effect, Scroll, signal, Text, View } from "nsh";
 import { LANGUAGES } from "../shared/languages";
-import { saved } from "../shared/saved";
+import { type Engine, FIRST, following, go, languageOf, type Made, nameOf, now, options, put } from "./engine";
+import { TranslateDesk } from "./TranslateDesk";
 
-type Engine = "system" | "deepl" | "ai";
-interface Made {
-  from: string;
-  to: string;
-  text: string;
-}
-/** 密钥跟着设置存在这个工具自己的加密数据库里。 */
-const FIRST = { mine: "", other: "", engines: ["system"] as Engine[], deepl: "", base: "", key: "", model: "" };
-const options = saved("options", FIRST);
-const now = () => {
-  const o = { ...FIRST, ...options() };
-  return { ...o, mine: o.mine || (look().chinese ? "zh-Hans" : "en"), other: o.other || (look().chinese ? "en" : "zh-Hans") };
-};
-const nameOf = (engine: Engine) => ({ system: say("系统翻译", "macOS"), deepl: "DeepL", ai: now().model || "AI" })[engine];
-const languageOf = (id: string) => (LANGUAGES.find((l) => l.value === id) ?? LANGUAGES.find((l) => l.value.split("-")[0] === id.split("-")[0]))?.title ?? id;
-function go(engine: Engine, text: string, to: string): Promise<Made> {
-  const o = now();
-  return program.json<Made>("translate", ["go"], { input: JSON.stringify({ engine, text, to, mine: o.mine, other: o.other, base: o.base, model: o.model, key: engine === "deepl" ? o.deepl : o.key }), seconds: 300 });
-}
-async function put(text: string): Promise<void> {
-  if ((await insert({ text, restore: true })).copied) toast(say("已复制，按 ⌘V 粘贴", "Copied. Press ⌘V to paste"));
-}
 function Translate(props: { text?: string }) {
   const text = signal(props.text ?? "");
   const to = signal("");
-  const made = signal<Partial<Record<Engine, Made | { failed: string }>>>({});
-  let round = 0;
-  effect(() => {
-    const [typed, target, engines] = [text().trim(), to(), now().engines];
-    const mine = ++round;
-    if (!typed) return made.set({});
-    // 打字停一下再翻
-    setTimeout(() => {
-      if (mine !== round) return;
-      made.set({});
-      for (const engine of engines) {
-        go(engine, typed, target).then(
-          (done) => mine === round && made.update((all) => ({ ...all, [engine]: done })),
-          (error: Error) => mine === round && made.update((all) => ({ ...all, [engine]: { failed: error.message } })),
-        );
-      }
-    }, 450);
-  });
-  const best = () => now().engines.map((e) => made()[e]).find((m): m is Made => !!m && "text" in m);
+  const { made, best } = following(text, to);
   effect(() => {
     const first = best();
     setChrome({
@@ -78,12 +39,11 @@ function Translate(props: { text?: string }) {
     </Scroll>
   );
 }
-function Setup() {
-  setChrome({ search: false, title: say("翻译设置", "Translation settings") });
+function Options() {
   const change = (next: Partial<typeof FIRST>) => void options.set({ ...FIRST, ...options(), ...next });
   const use = (engine: Engine) => (on: boolean) => change({ engines: (["system", "deepl", "ai"] as Engine[]).filter((e) => (e === engine ? on : now().engines.includes(e))) });
   return (
-    <Form>
+    <View style={{ gap: 16 }}>
       <Field label={say("平时翻成", "Usually translate to")}><Choices label={say("平时翻成", "Usually translate to")} value={now().mine} options={LANGUAGES} onChange={(mine) => change({ mine })} /></Field>
       <Field label={say("原文就是它时，翻成", "If it’s already that, translate to")}><Choices label={say("原文就是它时，翻成", "If it’s already that, translate to")} value={now().other} options={LANGUAGES} onChange={(other) => change({ other })} /></Field>
       <Toggle label={say("系统翻译，不联网", "macOS translation, offline")} value={now().engines.includes("system")} onChange={use("system")} />
@@ -97,12 +57,24 @@ function Setup() {
           <TextField testID="key" label={say("密钥", "Key")} value={now().key} secret onChange={(key) => change({ key })} />
         </View>
       </If>
+      <Toggle label={say("记下翻译台里翻过的", "Keep a history in the translation desk")} note={say("只存在这台电脑上，加密。关掉以后不再记，已经有的要自己清空", "Stored on this computer only, encrypted. Turning it off stops new entries; clear the old ones yourself")} value={now().history} onChange={(history) => change({ history })} />
+    </View>
+  );
+}
+function Setup() {
+  setChrome({ search: false, title: say("翻译设置", "Translation settings") });
+  return (
+    <Form>
+      <Options />
       <View style={{ flexDirection: "row" }}><Button title={say("去翻译", "Translate something")} onPress={() => void openCommand("translate")} /></View>
     </Form>
   );
 }
 tool({
   translate: { view: (input) => <Translate text={input.text} /> },
+  desk: {
+    window: { title: () => say("翻译台", "Translation desk"), width: 1140, height: 700, minWidth: 860, minHeight: 480, view: () => <TranslateDesk settings={() => <Options />} /> },
+  },
   replace: {
     async run(input) {
       const text = input.text ?? (await selection.read()).text ?? "";

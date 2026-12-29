@@ -8,6 +8,10 @@
     "zh": "取屏幕上任意一点的颜色，取完就复制",
     "en": "Pick any color on screen and copy it"
   },
+  "about": {
+    "zh": "点屏幕上任意一处，颜色就复制好了。写成哪种格式，可以先设好。\n\n取过的都留着，之后还能找回来。",
+    "en": "Click anywhere on the screen and the color is copied, in the format you chose.\n\nColors you’ve picked before are kept, so you can come back to them."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "color",

@@ -4,13 +4,15 @@ import {
 } from "atlas-sdk";
 import { effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
 import { type Argument, argumentsOf, fill, format, nest, placeCursor, strangers } from "./fill";
-import { type Incoming, readFile } from "./imports";
+import { type Incoming, readFile, TYPES } from "./imports";
+import { Library } from "./Library";
 import { protect, render } from "./markdown";
 import {
-  alive, allTags, bring, byId, byName, type Draft, erase, everything, exported, KEPT_DAYS, LONGEST, matching, overlaps, pin, prepare, recover, remove, save, type Snippet,
-  sort, tagsOf, taken, used,
+  alive, allTags, bring, byId, byName, type Draft, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
+  sort, tagsOf, used,
   follow,
 } from "./store";
+import { explain, keywordNote, refusal, strange, VARIABLES } from "./words";
 
 /** 正等着填表的缩写。 */
 let held: string | null = null;
@@ -29,11 +31,6 @@ async function make(snippet: Pick<Snippet, "body" | "rich">, values: Record<stri
   const { html, plain } = render(filled);
   return { ...placeCursor(plain), html: placeCursor(html).text };
 }
-
-const explain = (error: unknown) => {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.startsWith("loop:") ? say(`片段互相套成了圈：${text.slice(5)}`, `These snippets include each other: ${text.slice(5)}`) : text;
-};
 
 const argsOf = (snippet: Snippet) => argumentsOf(nest(snippet.body, byName));
 
@@ -162,7 +159,6 @@ function Preview(props: { snippet: Snippet }) {
     </View>
   );
 }
-const strange = (odd: string[]) => say(`不认识这些变量，会原样插入：${odd.join(" ")}`, `These placeholders aren’t supported and are inserted as they are: ${odd.join(" ")}`);
 
 const today = () => format(new Date(), "yyyy-MM-dd", true);
 
@@ -200,31 +196,18 @@ function Fill(props: { snippet: Snippet }) {
 }
 const label = (arg: Argument, all: Argument[]) => (arg.name.startsWith("#") ? (all.length > 1 ? say(`第 ${arg.name.slice(1)} 处`, `Field ${arg.name.slice(1)}`) : say("内容", "Text")) : arg.name);
 
-const VARIABLES: [code: string, zh: string, en: string][] = [
-  ["{date}", "日期", "Date"], ["{time}", "时间", "Time"], ["{date offset=\"+1d\"}", "明天", "Tomorrow"], ["{clipboard}", "剪贴板", "Clipboard"], ["{cursor}", "光标停在这", "Cursor"],
-  ["{uuid}", "随机编号", "UUID"], ["{argument name=\"称呼\"}", "插入前填", "Ask me"], ["{snippet name=\"\"}", "另一个片段", "Snippet"],
-];
-
 /** 新建和编辑。`snippet` 没写就是新建。 */
 function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
   const old = props.snippet;
   const draft = signal<Draft>(old ? { ...old, rich: old.rich === 1 } : { name: "", body: props.text ?? "", keyword: "", tags: "", rich: false });
   const set = (part: Partial<Draft>) => draft.update((now) => ({ ...now, ...part }));
   let body: InputRef | undefined;
-  const clash = () => taken(draft().keyword.trim(), old?.id);
-  const keywordNote = () => {
-    const keyword = draft().keyword.trim();
-    const near = overlaps(keyword, old?.id).filter((s) => s !== clash());
-    if (/\s/.test(keyword)) return say("缩写里不能有空格", "Keywords can’t contain spaces");
-    if (clash()) return say(`“${clash()!.name}”已经用了这个缩写`, `“${clash()!.name}” already uses this keyword`);
-    if (near.length) return say(`和“${near[0]!.name}”的缩写 ${near[0]!.keyword} 开头相同，短的会先展开`, `Starts like ${near[0]!.keyword} (“${near[0]!.name}”). The shorter one expands first`);
-    return say("在任何应用里打它就会展开。用 ; 或 / 开头不容易误触发", "Type it in any app to expand. Start with ; or / to avoid accidents");
-  };
   const store = async () => {
     const now = draft();
     if (!now.body) return toast(say("内容是空的", "The text is empty"), true);
     if (now.body.length > LONGEST) return toast(say(`内容最多 ${LONGEST} 个字`, `The text can have up to ${LONGEST} characters`), true);
-    if (clash() || /\s/.test(now.keyword.trim())) return toast(keywordNote(), true);
+    const refused = refusal(now.keyword, old?.id);
+    if (refused) return toast(refused, true);
     await save(now, old?.id);
     toast(say("已保存", "Saved"));
     props.done();
@@ -237,14 +220,13 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={VARIABLES} key={([code]) => code}>{(v) => <Button title={say(v()[1], v()[2])} onPress={() => body?.insertText(v()[0])} />}</Each>
       </View>
-      <TextField testID="keyword" label={say("缩写", "Keyword")} note={keywordNote()} value={draft().keyword} onChange={(keyword) => set({ keyword })} />
+      <TextField testID="keyword" label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id)} value={draft().keyword} onChange={(keyword) => set({ keyword })} />
       <TextField testID="tags" label={say("标签", "Tags")} note={say("几个标签用逗号分开", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
       <Toggle label={say("带格式", "Formatted")} note={say("用 Markdown 写：**粗体**、*斜体*、[文字](网址)、- 列表", "Write it in Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
     </Form>
   );
 }
 
-const TYPES = ["json", "csv", "alfredsnippets", "yml", "yaml", "plist", "textexpander"];
 /** 选好的文件。对话框会让面板收起，再打开时接着用。 */
 const chosen = signal<{ name: string; all: Incoming[] } | null>(null);
 
@@ -327,6 +309,12 @@ let registered = false;
 tool(
   {
     search: { view: (input) => <Search fill={input.id} /> },
+    library: {
+      window: {
+        title: () => say("片段库", "Snippet library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
+        view: () => <Library exportAll={exportAll} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich) }, {})); toast(say("已复制", "Copied")); }} />,
+      },
+    },
     new: { view: (input) => <Edit text={input.text} done={() => openCommand("search")} /> },
     import: { view: () => <Import /> },
     export: { run: exportAll },

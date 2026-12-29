@@ -9,7 +9,10 @@ const list = () => links() ?? START;
 const byId = (id: string) => list().find((link) => link.id === id);
 
 /** 每条链接也是一条命令，在 Atlas 里能直接搜到、设快捷键。 */
-const register = (link: Link) => commands.save({ id: link.id, title: link.name, keywords: [link.target.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]!], icon: "assets/all.svg" });
+const asks = (link: Link) => holesOf(link.target).filter((hole) => hole.kind === "ask");
+/** 搜索框边上最多放三格，再多就打开表单。 */
+const inline = (link: Link) => (asks(link).length <= 3 ? asks(link).map((hole, n) => ({ id: `a${n}`, title: hole.name })) : []);
+const register = (link: Link) => commands.save({ id: link.id, title: link.name, arguments: inline(link), keywords: [link.target.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]!], icon: "assets/all.svg" });
 async function save(link: Link): Promise<void> {
   const before = list();
   await links.set(before.some((l) => l.id === link.id) ? before.map((l) => (l.id === link.id ? link : l)) : [...before, link]);
@@ -37,9 +40,10 @@ async function known(link: Link): Promise<Record<string, string>> {
   }
   return values;
 }
-async function go(link: Link): Promise<void> {
-  if (holesOf(link.target).some((hole) => hole.kind === "ask")) return void openCommand("go", { id: link.id });
-  await open(fill(link.target, await known(link)));
+async function go(link: Link, args: Record<string, string> = {}): Promise<void> {
+  const given = Object.fromEntries(asks(link).map((hole, n) => [hole.raw, args[`a${n}`] ?? ""]));
+  if (Object.values(given).some((value) => !value)) return void openCommand("go", { id: link.id });
+  await open(fill(link.target, { ...(await known(link)), ...given }));
 }
 
 /** 只有一个空：打在搜索框里，回车就开。 */
@@ -78,7 +82,7 @@ function Many(props: { link: Link; holes: Hole[] }) {
 function Go(props: { id?: string }) {
   if (!props.id) return <All />;
   const link = byId(props.id ?? "");
-  const holes = link ? holesOf(link.target).filter((hole) => hole.kind === "ask") : [];
+  const holes = link ? asks(link) : [];
   if (!link) return <Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{say("这条链接已经删了", "This link was deleted")}</Text>;
   return holes.length === 1 ? <One link={link} hole={holes[0]!} /> : <Many link={link} holes={holes} />;
 }
@@ -149,9 +153,9 @@ function All() {
 tool(
   { all: { view: () => <All /> }, new: { view: (input) => <Edit id={input.id} text={input.text} /> }, go: { view: (input) => <Go id={input.id} /> } },
   undefined,
-  async (id) => {
+  async (id, { args }) => {
     await links.ready;
     const link = byId(id);
-    if (link) await go(link);
+    if (link) await go(link, args);
   },
 );

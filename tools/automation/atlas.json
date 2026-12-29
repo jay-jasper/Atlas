@@ -8,6 +8,10 @@
     "zh": "当什么发生，就自动做什么；能试跑，有运行记录",
     "en": "When something happens, do something. Dry runs and a history included"
   },
+  "about": {
+    "zh": "定好“当什么发生，就做什么”，以后不用自己动手：打开或退出应用、挪文件、跑你写的脚本。\n\n有现成的可以直接用。启用前能先试跑一次，每次运行都有记录，出了问题查得到。也能一下全部停掉。",
+    "en": "Decide what should happen when something else happens: open or quit an app, move files, or run a script you wrote.\n\nStart from a ready-made one if you like. Try it before turning it on, check the history when something looks off, and stop everything at once if you need to."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "automation",

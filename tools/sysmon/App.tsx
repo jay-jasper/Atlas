@@ -3,11 +3,16 @@ import { cleanup, computed, effect, Image, Scroll, signal, Text, View } from "ns
 import { endProcess } from "../shared/end";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
+import { Dashboard, type Timed } from "./Desk";
 import { alarm, averager, DAY, type Minute, type Sample, slots } from "./history";
+import { busiest, nameOf, sorted } from "./processes";
 
 const LIVE = 60;
+/** 监控台最多看最近十五分钟的。 */
+const KEEP = 15 * 60_000;
 const latest = signal<Sample | null>(null);
-const live = signal<Sample[]>([]);
+const live = signal<Timed[]>([]);
+const problem = signal("");
 const minutes = signal<Minute[]>([]);
 const percent = (n: number) => `${Math.round(n)}%`;
 const memoryText = (s: Sample) => `${sizeText(s.memory.used, 1024)} / ${sizeText(s.memory.all, 1024)}`;
@@ -26,10 +31,11 @@ function show(s: Sample): void {
 const average = averager();
 const [cpuAlarm, memoryAlarm] = [alarm(), alarm()];
 async function take(s: Sample): Promise<void> {
-  latest.set(s);
-  live.update((all) => [...all.slice(1 - LIVE), s]);
-  show(s);
   const now = Date.now();
+  latest.set(s);
+  problem.set("");
+  live.update((all) => [...all.filter((one) => one.at > now - KEEP), { ...s, at: now }]);
+  show(s);
   const long = Math.max(1, Number(setting("minutes") ?? 5));
   const limit = Number(setting("cpu") ?? 0);
   if (cpuAlarm(limit > 0 && s.cpu > limit, long, now)) void notify({ id: "cpu", title: say(`处理器已经 ${long} 分钟高过 ${limit}%`, `CPU has been above ${limit}% for ${long} minutes`), command: "processes" });
@@ -43,10 +49,22 @@ async function take(s: Sample): Promise<void> {
   ]);
 }
 let helper: Running | undefined;
+/** 有几个界面开着。开着时每秒取一次，都关了回到十秒一次：首页卡片和提醒还要用。 */
+let watching = 0;
+const pace = () => void helper?.send({ every: watching ? 1 : 10 });
+function watch(): void {
+  watching++;
+  pace();
+  cleanup(() => {
+    watching--;
+    pace();
+  });
+}
 async function start(): Promise<void> {
   await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }]);
   minutes.set(await db.query<Record<string, number>>("SELECT * FROM minutes ORDER BY at") as unknown as Minute[]);
-  helper = await program.start<Sample>("sysmon", [], { message: (s) => void take(s), keep: true });
+  helper = await program.start<Sample>("sysmon", [], { message: (s) => void take(s), end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true });
+  if (watching) pace(); // 界面比程序先开好
 }
 
 /** 一项：名字、现在多少、最近一分钟和 24 小时的走势。 */
@@ -63,8 +81,7 @@ function Meter(props: { name: string; value: string; note?: string; now: number[
 const wide = signal(false);
 
 function Overview() {
-  void helper?.send({ every: 1 });
-  cleanup(() => void helper?.send({ every: 10 }));
+  watch();
   effect(() =>
     setChrome({
       search: false, title: say("系统监控", "System monitor"), status: wide() ? say("最近 24 小时", "Last 24 hours") : say("最近一分钟", "Last minute"),
@@ -75,7 +92,7 @@ function Overview() {
     }),
   );
   const day = (of: (m: Minute) => number) => slots(minutes(), of, Date.now());
-  const recent = (of: (s: Sample) => number) => live().map(of);
+  const recent = (of: (s: Sample) => number) => live().slice(-LIVE).map(of);
   return (
     <Scroll style={{ flex: 1 }}>
       <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{say("正在读取…", "Reading…")}</Text>}>
@@ -109,38 +126,24 @@ function Overview() {
   );
 }
 
-interface Process {
-  pid: number;
-  started: string;
-  cpu: number;
-  memory: number;
-  mine: boolean;
-  name: string;
-  app: string;
-  icon: string;
-}
 function Processes() {
-  const all = signal<Process[] | null>(null);
+  const { all, problem: missing, load } = busiest();
   const byMemory = signal(false);
-  const load = async () => all.set(await program.json<Process[]>("sysmon", ["processes"], { seconds: 15 }));
-  void load();
-  const timer = setInterval(() => void load(), 3000);
-  cleanup(() => clearInterval(timer));
   const shown = computed(() =>
-    (all() ?? []).filter((p) => `${p.name} ${p.app}`.toLowerCase().includes(searchText().trim().toLowerCase())).sort((a, b) => (byMemory() ? b.memory - a.memory : b.cpu - a.cpu)).slice(0, 40),
+    sorted((all() ?? []).filter((p) => `${p.name} ${p.app}`.toLowerCase().includes(searchText().trim().toLowerCase())), byMemory()).slice(0, 40),
   );
   return (
     <List
       items={shown()}
-      loading={all() === null}
+      loading={all() === null && !missing()}
       id={(p) => `${p.pid} ${p.started}`}
-      title={(p) => (p.app && p.app !== p.name ? `${p.name}（${p.app}）` : p.name)}
+      title={nameOf}
       detail={(p) => `${p.cpu.toFixed(1)}%    ${sizeText(p.memory, 1024)}`}
       icon={(p) => <If when={p.icon} else={<View style={{ width: 24 }} />}><Image src={p.icon} style={{ width: 24, height: 24 }} /></If>}
       selectFirst={searchText() !== ""}
       placeholder={say("找一个进程", "Find a process")}
       status={byMemory() ? say("按内存排", "Sorted by memory") : say("按处理器排", "Sorted by CPU")}
-      empty={all() === null ? "" : say("没有找到", "Nothing found")}
+      empty={all() === null ? missing() : say("没有找到", "Nothing found")}
       actions={(p) => (p.mine ? [{ title: say("结束进程", "End process"), run: async () => {
         const done = await endProcess("sysmon", p.name, p.pid, p.started);
         if (done !== null) toast(done ? say(`${p.name} 已结束`, `${p.name} ended`) : say("还是没能结束它", "It’s still running"), !done);
@@ -152,4 +155,13 @@ function Processes() {
 }
 
 widget.onPick(() => openCommand("overview"));
-tool({ overview: { view: () => <Overview /> }, processes: { view: () => <Processes /> } }, () => void start());
+tool({
+  overview: { view: () => <Overview /> },
+  desk: {
+    window: {
+      title: () => say("监控台", "Monitor desk"), width: 1080, height: 780, minWidth: 860, minHeight: 520,
+      view: () => <Dashboard live={() => live()} minutes={() => minutes()} pressure={pressure} problem={() => problem()} watch={watch} />,
+    },
+  },
+  processes: { view: () => <Processes /> },
+}, () => void start().catch((error: unknown) => problem.set(error instanceof Error ? error.message : String(error))));

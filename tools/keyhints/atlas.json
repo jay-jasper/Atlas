@@ -8,6 +8,10 @@
     "zh": "按住 ⌘，看当前应用的全部快捷键",
     "en": "Hold ⌘ to see every shortcut in the current app"
   },
+  "about": {
+    "zh": "按住 ⌘ 等一下，当前应用的全部快捷键就列出来，看到了点一下也能执行。\n\n还能查出哪些快捷键重复了。按住多久才出现，可以调，也可以关掉。",
+    "en": "Hold ⌘ for a moment to see every shortcut in the current app, and click one to run it.\n\nIt can also find shortcuts that clash. Change how long you hold, or turn that part off."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

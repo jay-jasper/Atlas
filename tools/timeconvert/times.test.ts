@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { cron, explain, findTimes, moment, nextRuns, stamp, wall, zoneNamed } from "./times";
+import { cron, explain, findTimes, moment, nextRuns, stamp, wall, zoneNamed } from "../shared/times";
 
 const SH = "Asia/Shanghai";
 const now = Date.parse("2026-12-25T10:00:00+08:00"); // 周五

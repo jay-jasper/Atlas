@@ -8,6 +8,10 @@
     "zh": "只有当前窗口是亮的",
     "en": "Only the window you’re using stays bright"
   },
+  "about": {
+    "zh": "只让正在用的窗口亮着，别的都压暗，少分心。\n\n有多暗由你调，也能设成 Atlas 一打开就这样。",
+    "en": "Keep the window you’re working in bright and dim everything else.\n\nChoose how dark it gets, or have it start whenever Atlas opens."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",

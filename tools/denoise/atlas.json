@@ -8,6 +8,10 @@
     "zh": "录音和视频里只留人声，做之前能试听对比",
     "en": "Keeps only the voice in recordings and videos. Compare before you save"
   },
+  "about": {
+    "zh": "录音里有风声、键盘声，去掉以后只留人声。视频也行。\n\n做之前能先试听对比，满意了再做。原来的文件不动，结果是一个新文件，全程在这台电脑上。",
+    "en": "Remove wind and keyboard noise from a recording and keep the voice. It works on videos too.\n\nListen to a comparison before you commit. Your original stays as it is, the result is a new file, and it all happens on your computer."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

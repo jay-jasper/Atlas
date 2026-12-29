@@ -8,6 +8,10 @@
     "zh": "图片变小，看不出差别",
     "en": "Smaller images that look the same"
   },
+  "about": {
+    "zh": "图片太大发不出去，压一下，看不出差别。\n\n在这台电脑上做，另外写出一份压好的。",
+    "en": "When a picture is too big to send, shrink it without a visible difference.\n\nIt’s done on your computer and the smaller version is written out separately."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",

@@ -1,124 +1,34 @@
-import { ask as question, Button, Choices, closePanel, colors, commands, copyText, db, Field, Form, handleKeys, insert, List, openCommand, program, say, searchText, selection, setChrome, setSearchText, TextField, toast, tool } from "atlas-sdk";
+import { ask as question, Button, Choices, closePanel, colors, commands, copyText, Field, Form, handleKeys, insert, List, openCommand, program, say, searchText, selection, setChrome, setSearchText, TextField, toast, tool } from "atlas-sdk";
 import { cleanup, effect, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
-import { TextView } from "nsh/base";
 import { compare } from "../diff/diff";
 import { nameOf } from "../shared/files";
-import { ask, current, isCommand, type Kind, kindName, modelsOf, options, service, type Service, type Turn } from "./model";
+import { Library } from "./Library";
+import { ask, current, isCommand, type Kind, kindName, modelsOf, options, service, type Service } from "./model";
+import { Reply } from "./Reply";
 import { all, builtIn, instructions, mine, type Skill, words } from "./skills";
+import { changed, chats, drop, isImage, talk } from "./talk";
 
-interface Row extends Turn {
-  id: string;
-  failed?: string;
-}
-interface Chat {
-  id: string;
-  title: string;
-  kind: Kind;
-  /** 命令那边的会话编号，用来接着聊。 */
-  session: string;
-  at: number;
-}
-const ready = db.run([
-  { sql: "CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, title TEXT, kind TEXT, session TEXT, at INTEGER)" },
-  { sql: "CREATE TABLE IF NOT EXISTS turns (id TEXT PRIMARY KEY, chat TEXT, role TEXT, text TEXT, images TEXT, failed TEXT, at INTEGER)" },
-]);
-let last = Date.now();
-const newId = () => String((last = Math.max(last + 1, Date.now())));
-const keepTurn = (chat: string, t: Row) => db.run([{ sql: "INSERT OR REPLACE INTO turns (id, chat, role, text, images, failed, at) VALUES (?, ?, ?, ?, ?, ?, ?)", params: [t.id, chat, t.role, t.text, JSON.stringify(t.images), t.failed ?? null, Number(t.id)] }]);
-const keepChat = (c: Chat) => db.run([{ sql: "INSERT OR REPLACE INTO chats (id, title, kind, session, at) VALUES (?, ?, ?, ?, ?)", params: [c.id, c.title, c.kind, c.session, c.at] }]);
-
-function Reply(props: { text: string; live: boolean }) {
-  return (
-    <TextView
-      markdown={props.text}
-      options={{ streaming: props.live, html: false }}
-      selectable
-      styles={{
-        root: { fontSize: 14, lineHeight: 21, color: colors().text }, heading: { fontWeight: 600, color: colors().text }, link: { color: colors().text, textDecorationLine: "underline" },
-        codeBlock: { backgroundColor: colors().land, borderRadius: 8, padding: 10, fontSize: 12 }, code: { fontFamily: "Menlo", fontSize: 12.5 },
-      }}
-      onLinkPress={({ url }) => void program.run("chat", ["open", url])}
-    />
-  );
-}
 function Talk(props: { id?: string; text?: string; files?: string[] }) {
-  const chat = signal<Chat | null>(null);
-  const turns = signal<Row[]>([]);
-  const kind = signal<Kind | null>(null);
-  const busy = signal(false);
   const quote = signal(props.text?.trim() ?? "");
   const images = signal<string[]>(props.files ?? []);
-  let stop: (() => void) | undefined;
   let scroll: ScrollRef | undefined;
-  const end = () => setTimeout(() => scroll?.scrollToEnd({ animated: false }), 30);
-  const load = async () => {
-    await ready;
-    if (props.id) {
-      const [found] = await db.query<Chat>("SELECT * FROM chats WHERE id = ?", [props.id]) as unknown as Chat[];
-      const rows = await db.query<Record<string, string>>("SELECT * FROM turns WHERE chat = ? ORDER BY at", [props.id]);
-      if (found) chat.set(found);
-      turns.set(rows.map((r) => ({ id: r.id!, role: r.role as Row["role"], text: r.text!, images: JSON.parse(r.images || "[]") as string[], failed: r.failed ?? undefined })));
-      end();
-    }
-    kind.set(chat()?.kind ?? (await current()));
-  };
-  void load();
+  const { chat, turns, kind, busy, ...one } = talk(props.id, () => setTimeout(() => scroll?.scrollToEnd({ animated: false }), 30));
   // 面板收起也接着答完；换到别的界面才停
-  cleanup(() => stop?.());
+  cleanup(() => one.stop());
 
   const send = async (typed: string) => {
-    const k = kind();
     if (busy() || (!typed && !quote() && !images().length)) return;
-    if (!k) return openCommand("setup");
-    const text = [quote() && (typed ? `${quote()}\n\n---\n\n${typed}` : quote()), !quote() && typed].filter(Boolean).join("");
-    const now = chat() ?? { id: newId(), title: (typed || quote() || say("一张图", "An image")).replace(/\s+/g, " ").slice(0, 60), kind: k, session: "", at: 0 };
-    const user: Row = { id: newId(), role: "user", text, images: images() };
-    const before = turns().filter((t) => t.failed === undefined);
-    turns.set([...before, user]);
+    if (!kind()) return openCommand("setup");
+    const [text, files, title] = [quote() && typed ? `${quote()}\n\n---\n\n${typed}` : quote() || typed, images(), typed || quote()];
     quote.set("");
     images.set([]);
     setSearchText("");
-    now.at = Date.now();
-    chat.set({ ...now });
-    await keepChat(now);
-    await keepTurn(now.id, user);
-    await answer(now, [...before, user]);
-  };
-  const answer = async (now: Chat, history: Row[]) => {
-    const reply: Row = { id: newId(), role: "assistant", text: "", images: [] };
-    busy.set(true);
-    turns.set([...history, reply]);
-    end();
-    const show = (next: Partial<Row>) => {
-      Object.assign(reply, next);
-      turns.set([...history, { ...reply }]);
-    };
-    const job = ask(now.kind, { system: options().system, session: now.session, turns: history }, (add) => { show({ text: reply.text + add }); end(); });
-    stop = job.stop;
-    try {
-      const done = await job.done;
-      if (done.session) { now.session = done.session; chat.set({ ...now }); await keepChat(now); }
-      if (done.stopped) now.session = "";
-      if (done.cut) show({ failed: say("太长，说到一半停了", "Cut off because it got too long") });
-    } catch (error) {
-      show({ failed: (error as Error).message });
-    }
-    stop = undefined;
-    busy.set(false);
-    if (reply.text || reply.failed) await keepTurn(now.id, reply);
-    else turns.set(history);
-  };
-  const again = async () => {
-    const history = turns().slice(0, turns().findLastIndex((t) => t.role === "user") + 1);
-    for (const t of turns().slice(history.length)) await db.run([{ sql: "DELETE FROM turns WHERE id = ?", params: [t.id] }]);
-    // 那边记着刚才那次回答，重问要从头带上
-    chat.set({ ...chat()!, session: "" });
-    await answer(chat()!, history);
+    await one.send(text, files, title);
   };
   const take = async () => {
     const got = await selection.read();
     if (got.text?.trim()) quote.set(got.text.trim());
-    if (got.files?.length) images.set([...images(), ...got.files.filter((f) => /\.(png|jpe?g|gif|webp|heic|tiff?)$/i.test(f))]);
+    if (got.files?.length) images.set([...images(), ...got.files.filter(isImage)]);
     if (!got.text && !got.files?.length) toast(say("没有选中内容", "Nothing is selected"));
     await openCommand("chat", { id: chat()?.id, text: quote(), files: images() });
   };
@@ -136,11 +46,12 @@ function Talk(props: { id?: string; text?: string; files?: string[] }) {
       placeholder: turns().length ? say("接着问", "Ask a follow-up") : say("问点什么", "Ask anything"),
       status: busy() ? say("正在回答", "Answering") : k ? `${kindName(k)}${service(k).model ? `  ${service(k).model}` : ""}` : "",
       actions: [
-        busy() ? { title: say("停下", "Stop"), shortcut: "mod+.", run: () => stop?.() } : { title: say("发送", "Send"), run: () => send(searchText().trim()) },
-        ...(reply && !busy() ? [{ title: say("复制回答", "Copy the answer"), shortcut: "mod+shift+c", run: () => copyText(reply.text) }, { title: say("放到光标处", "Insert at the cursor"), shortcut: "mod+shift+enter", run: () => put(reply.text) }, { title: say("重新回答", "Answer again"), shortcut: "mod+r", run: again }] : []),
+        busy() ? { title: say("停下", "Stop"), shortcut: "mod+.", run: one.stop } : { title: say("发送", "Send"), run: () => send(searchText().trim()) },
+        ...(reply && !busy() ? [{ title: say("复制回答", "Copy the answer"), shortcut: "mod+shift+c", run: () => copyText(reply.text) }, { title: say("放到光标处", "Insert at the cursor"), shortcut: "mod+shift+enter", run: () => put(reply.text) }, { title: say("重新回答", "Answer again"), shortcut: "mod+r", run: one.again }] : []),
         { title: say("带上选中的内容", "Add the selection"), run: take },
         { title: say("带上截图", "Add a screenshot"), shortcut: "mod+shift+s", run: shoot },
         { title: say("新对话", "New chat"), shortcut: "mod+n", run: () => openCommand("chat") },
+        { title: say("在大窗口里接着聊", "Continue in a window"), shortcut: "mod+shift+o", run: () => openCommand("desk", { id: chat()?.id }) },
         { title: say("以前的对话", "Past chats"), run: () => openCommand("history") },
         { title: say("AI 设置", "AI settings"), run: () => openCommand("setup") },
       ],
@@ -153,7 +64,7 @@ function Talk(props: { id?: string; text?: string; files?: string[] }) {
           <Each of={turns()} key={(t) => t.id}>
             {(turn) => (
               <View style={{ gap: 6 }}>
-                <If when={turn().role === "user"} else={<Reply text={turn().text} live={busy() && turn().id === turns().at(-1)?.id} />}>
+                <If when={turn().role === "user"} else={<Reply ink={colors()} text={turn().text} live={busy() && turn().id === turns().at(-1)?.id} />}>
                   <View style={{ alignSelf: "flex-end", maxWidth: 560, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: colors().selected, gap: 4 }}>
                     <If when={turn().images.length}><Text style={{ fontSize: 12, color: colors().sub }}>{turn().images.map(nameOf).join("  ")}</Text></If>
                     <Text style={{ fontSize: 14, lineHeight: 20, color: colors().text }}>{turn().text}</Text>
@@ -180,21 +91,7 @@ async function put(text: string): Promise<void> {
   if ((await insert({ text, restore: true })).copied) toast(say("已复制，按 ⌘V 粘贴", "Copied. Press ⌘V to paste"));
 }
 function History() {
-  const round = signal(0);
-  const found = resource(async () => {
-    round();
-    const typed = searchText().trim();
-    await ready;
-    const like = `%${typed.replace(/[\\%_]/g, "\\$&")}%`;
-    return await db.query<Record<string, string>>("SELECT * FROM chats WHERE title LIKE ? ESCAPE '\\' OR id IN (SELECT chat FROM turns WHERE text LIKE ? ESCAPE '\\') ORDER BY at DESC LIMIT 300", [like, like]) as unknown as Chat[];
-  });
-  const drop = async (c: Chat) => {
-    if ((await question(say(`删除“${c.title}”？`, `Delete “${c.title}”?`), [say("删除", "Delete"), say("取消", "Cancel")])) !== 0) return;
-    const rows = await db.query<{ images: string }>("SELECT images FROM turns WHERE chat = ?", [c.id]);
-    await program.json("chat", ["drop", ...rows.flatMap((r) => JSON.parse(r.images || "[]") as string[])]);
-    await db.run([{ sql: "DELETE FROM turns WHERE chat = ?", params: [c.id] }, { sql: "DELETE FROM chats WHERE id = ?", params: [c.id] }]);
-    round.update((n) => n + 1);
-  };
+  const found = resource(() => ({ typed: searchText(), n: changed() }), ({ typed }) => chats(typed));
   return (
     <List
       items={found() ?? []}
@@ -357,7 +254,8 @@ function Change(props: { id: string; text: string }) {
 }
 tool({
   chat: { view: (input) => <Talk id={input.id} text={input.text} files={input.files} /> },
-  selected: { async run() { const got = await selection.read(); await openCommand("chat", { text: got.text, files: got.files?.filter((f) => /\.(png|jpe?g|gif|webp|heic|tiff?)$/i.test(f)) }); } },
+  desk: { window: { title: () => say("AI 对话", "AI chat"), width: 1040, height: 720, minWidth: 720, minHeight: 480, view: (input) => <Library id={input.id} text={input.text} files={input.files} /> } },
+  selected: { async run() { const got = await selection.read(); await openCommand("chat", { text: got.text, files: got.files?.filter(isImage) }); } },
   history: { view: () => <History /> },
   setup: { view: () => <Setup /> },
   models: { view: (input) => <Models kind={(input.id ?? "openai") as Kind} /> },

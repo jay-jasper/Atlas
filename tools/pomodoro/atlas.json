@@ -8,6 +8,10 @@
     "zh": "专注一段、歇一段，到点提醒，电脑睡着的时间不算",
     "en": "Focus, then rest. Tells you when time’s up and ignores time the computer was asleep"
   },
+  "about": {
+    "zh": "专注一段、歇一段，到点提醒。做几个以后歇长一点，每段多久都能改。\n\n电脑睡着的时间不算进去。正顺手时，可以再延长 5 分钟。",
+    "en": "Work for a while, rest for a while, and get a reminder at each change. Set the lengths and when to take a longer break.\n\nTime asleep doesn’t count. If you’re on a roll, add five more minutes."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",

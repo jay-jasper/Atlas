@@ -1,5 +1,5 @@
 import { Answers, type Result, results, say, look, setting, tool } from "atlas-sdk";
-import { explain, findTimes, nextRuns, offsetOf, stamp, wall, type Zone, zoneNamed } from "./times";
+import { explain, findTimes, nextRuns, offsetOf, stamp, wall, type Zone, zoneNamed } from "../shared/times";
 
 const LOCAL = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const two = (n: number) => String(n).padStart(2, "0");

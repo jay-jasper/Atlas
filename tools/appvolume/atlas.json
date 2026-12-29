@@ -8,6 +8,10 @@
     "zh": "每个应用单独调音量、静音、选从哪里放",
     "en": "Set the volume, mute or output of each app on its own"
   },
+  "about": {
+    "zh": "开会时想把音乐调小，又不想动会议的声音：每个应用单独调，也能单独静音，或者让它从另一台设备放出来。\n\n只处理你调过的应用，声音不录下来。",
+    "en": "Turn the music down without touching the call. Set the volume of each app, mute it, or send it to a different output.\n\nOnly the apps you adjust are affected, and nothing is recorded."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

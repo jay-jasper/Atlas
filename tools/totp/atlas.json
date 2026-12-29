@@ -8,11 +8,16 @@
     "zh": "两步验证的六位数，扫屏幕上的二维码就能加，不用拿手机",
     "en": "Two-step codes on your Mac. Add one by scanning the QR code on your screen"
   },
+  "about": {
+    "zh": "登录要两步验证时，六位数在电脑上就能拿，不用找手机。屏幕上的二维码扫一下就加好。\n\n二维码在本机认。换电脑之前，可以做一份加密的备份。",
+    "en": "Get your two-step codes on the computer instead of reaching for your phone. Scan a code on the screen to add an account.\n\nCodes are read on your computer, and you can make an encrypted backup before moving to a new one."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "indigo",
   "commands": [

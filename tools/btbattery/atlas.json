@@ -8,6 +8,10 @@
     "zh": "耳机、鼠标、键盘还剩多少电，低了提醒",
     "en": "Charge left in your headphones, mouse and keyboard, with a low battery alert"
   },
+  "about": {
+    "zh": "耳机、鼠标、键盘还剩多少电，在一个地方看。\n\n低到你设的数就提醒，免得开会前才发现没电。",
+    "en": "Check the battery of your headphones, mouse and keyboard in one place.\n\nIt warns you when one falls below the level you set, so you don’t find out just before a call."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

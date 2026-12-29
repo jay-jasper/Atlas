@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { ago, finding, kindOf, searchable } from "./history";
+import { dayOf, ago, finding, kindOf, searchable } from "./history";
 
 test("认出链接和颜色，混在句子里的不算", () => {
   const kind = (text: string) => kindOf({ kind: "text", text });
@@ -36,4 +36,11 @@ test("时间写成人话", () => {
   ]);
   expect(ago(now - 10_000, now)).toBe("刚刚");
   expect(ago(new Date(2025, 0, 2).getTime(), now)).toBe("2025 年 1 月 2 日");
+});
+
+test("按天分组：今天、昨天，再往前写日期，跨年带年份", () => {
+  const now = new Date(2026, 0, 2, 0, 10).getTime();
+  expect(dayOf(now - 60_000, now)).toBe("今天");
+  expect(dayOf(now - 20 * 60_000, now)).toBe("昨天");
+  expect(dayOf(new Date(2025, 11, 30, 12).getTime(), now)).toBe("2025 年 12 月 30 日");
 });

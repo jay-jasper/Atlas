@@ -8,6 +8,10 @@
     "zh": "普通鼠标的侧键、手势、加速度随你定",
     "en": "Side buttons, gestures and acceleration your way"
   },
+  "about": {
+    "zh": "普通鼠标也能好用：侧键干什么、按住拖动做什么手势、指针加不加速，都由你定。\n\n不习惯时随时能暂停，恢复原样。",
+    "en": "Get more out of an ordinary mouse: decide what the side buttons do, add gestures, and set the pointer acceleration.\n\nPause it whenever you want the normal behavior back."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

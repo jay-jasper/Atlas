@@ -24,8 +24,18 @@ final class Editor: NSView, NSTextViewDelegate {
     /// 做完：去向、成品、一点几个像素、在屏幕上的位置（左上角起）。
     static var done: (String, CGImage, CGFloat, CGRect) -> Void = { _, _, _, _ in }
     static var cancel: () -> Void = { exit(0) }
+    /// 还没框的时候按了 ⌘C，要的是鼠标下面的颜色。
+    static var color: (String) -> Void = { _ in exit(0) }
+    private static let penFile = dataFolder.appendingPathComponent("pen.json")
+    /// 上次用的颜色和粗细。
+    private static func pen() -> (NSColor, CGFloat) {
+        guard let data = try? Data(contentsOf: penFile), let last = try? JSONSerialization.jsonObject(with: data) as? [Int], last.count == 2, inks.indices.contains(last[0]), [2, 3, 6].contains(last[1]) else { return (.systemRed, 3) }
+        return (inks[last[0]], CGFloat(last[1]))
+    }
 
     let image: CGImage
+    /// 屏幕的像素，放大镜用。改已有的图片时没有。
+    let shot: Shot?
     /// 图画在哪，一点几个像素。截屏时就是整块屏幕。
     let place: CGRect
     let scale: CGFloat
@@ -37,16 +47,21 @@ final class Editor: NSView, NSTextViewDelegate {
     private var undone: [[Mark]] = []
     private var past: [[Mark]] = []
     private var tool: Kind? { didSet { bar?.show(tool, ink, width); window?.invalidateCursorRects(for: self) } }
-    private var (ink, width): (NSColor, CGFloat) = (.systemRed, 3)
+    private var (ink, width): (NSColor, CGFloat) = Editor.pen()
     private var active: Mark?
     private var picked: Mark? { didSet { needsDisplay = true } }
     private enum Drag { case new(CGPoint), move(CGPoint), edge(Int), draw, mark(CGPoint, Bool), end(Int) }
     private var drag: Drag?
     private var mouse: CGPoint?
+    /// 放大镜看哪里：找位置和拖边的时候才有。
+    private var looking: CGPoint?
+    /// 拖着框时按住空格，整块挪。
+    private var holding = false
     private var typing: NSTextView?
     private var bar: Bar?
 
-    init(_ image: CGImage, place: CGRect, scale: CGFloat, size: CGSize, whole: Bool) {
+    init(_ image: CGImage, place: CGRect, scale: CGFloat, size: CGSize, whole: Bool, shot: Shot? = nil) {
+        self.shot = shot
         (self.image, self.place, self.scale, self.whole) = (image, place, scale, whole)
         super.init(frame: CGRect(origin: .zero, size: size))
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
@@ -73,6 +88,7 @@ final class Editor: NSView, NSTextViewDelegate {
         shade.windingRule = .evenOdd
         NSColor.black.withAlphaComponent(whole ? 0 : 0.38).setFill()
         shade.fill()
+        defer { magnify() }
         guard let light else { return }
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: light).addClip()
@@ -92,6 +108,16 @@ final class Editor: NSView, NSTextViewDelegate {
             ring.stroke()
         }
         if active == nil || chosen == nil { size(light) }
+    }
+    private func pixel(_ p: CGPoint) -> (Int, Int) { (Int((p.x - place.minX) * scale), Int((p.y - place.minY) * scale)) }
+    private func magnify() {
+        guard let shot, let p = looking else { return }
+        let (x, y) = pixel(p)
+        // 放在鼠标右下，靠边就换到另一侧，不挡住要看的地方
+        let far: CGFloat = 94
+        let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + 104 > bounds.maxY ? p.y - far : p.y + far)
+        let box = lens(shot, x, y, center: center)
+        label(shot.hex(x, y), near: CGPoint(x: box.midX - 62, y: box.maxY - 10), swatch: shot.color(x, y))
     }
     private func size(_ box: CGRect) {
         let words = NSAttributedString(string: "\(Int((box.width * scale).rounded())) × \(Int((box.height * scale).rounded()))", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
@@ -126,9 +152,9 @@ final class Editor: NSView, NSTextViewDelegate {
 
     // MARK: 鼠标
 
-    override func mouseMoved(with event: NSEvent) { if chosen == nil { (mouse, needsDisplay) = (convert(event.locationInWindow, from: nil), true) } }
+    override func mouseMoved(with event: NSEvent) { if chosen == nil { let p = convert(event.locationInWindow, from: nil); (mouse, looking, needsDisplay) = (p, inside(p), true) } }
     override func mouseEntered(with _: NSEvent) { if chosen == nil, Editor.all.allSatisfy({ $0.chosen == nil }) { focus() } }
-    override func mouseExited(with _: NSEvent) { (mouse, needsDisplay) = (nil, true) }
+    override func mouseExited(with _: NSEvent) { if drag == nil { (mouse, looking, needsDisplay) = (nil, nil, true) } }
     func focus() {
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(self)
@@ -172,8 +198,14 @@ final class Editor: NSView, NSTextViewDelegate {
     override func mouseDragged(with event: NSEvent) {
         let p = inside(convert(event.locationInWindow, from: nil))
         let shift = event.modifierFlags.contains(.shift)
+        let was = looking ?? p
+        switch drag { case .new, .edge: looking = p; default: looking = nil }
         switch drag {
-        case .new(let from):
+        case .new(var from):
+            if holding {
+                from = inside(CGPoint(x: from.x + p.x - was.x, y: from.y + p.y - was.y))
+                drag = .new(from)
+            }
             if chosen == nil, hypot(p.x - from.x, p.y - from.y) < 4 { return }
             var to = p
             if shift { let side = max(abs(p.x - from.x), abs(p.y - from.y)); to = inside(CGPoint(x: from.x + (p.x < from.x ? -side : side), y: from.y + (p.y < from.y ? -side : side))) }
@@ -225,7 +257,7 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     override func mouseUp(with _: NSEvent) {
         let was = drag
-        drag = nil
+        (drag, looking, holding) = (nil, nil, false)
         switch was {
         case .new:
             // 没有拖，就是要鼠标下面那个窗口；没有窗口就是整块屏幕
@@ -291,7 +323,7 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     func reset() {
         finishTyping()
-        (chosen, marks, past, undone, tool, picked, mouse) = (whole ? chosen : nil, [], [], [], nil, nil, nil)
+        (chosen, marks, past, undone, tool, picked, mouse, looking) = (whole ? chosen : nil, [], [], [], nil, nil, nil, nil)
         arrange()
     }
     private func escape() {
@@ -304,7 +336,8 @@ final class Editor: NSView, NSTextViewDelegate {
         if typing != nil { return super.performKeyEquivalent(with: event) }
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "z": undo(!event.modifierFlags.contains(.shift))
-        case "c": finish("c")
+        case "c":
+            if chosen == nil, let shot, let looking { let (x, y) = pixel(looking); Editor.color(shot.hex(x, y)) } else { finish("c") }
         case "s": finish("s")
         case "a": if chosen == nil { chosen = place }
         default: return false
@@ -314,6 +347,7 @@ final class Editor: NSView, NSTextViewDelegate {
     override func keyDown(with event: NSEvent) {
         let step: CGFloat = (event.modifierFlags.contains(.shift) ? 10 : 1)
         switch event.keyCode {
+        case 49: if case .new = drag { holding = true }
         case 53: escape()
         case 36, 76: chosen == nil ? (chosen = (hover ?? place).intersection(place)) : finish("c")
         case 51, 117:
@@ -330,6 +364,7 @@ final class Editor: NSView, NSTextViewDelegate {
             if key == "a", chosen == nil { chosen = place } else { pressed(key) }
         }
     }
+    override func keyUp(with event: NSEvent) { if event.keyCode == 49 { holding = false } }
     private func nudge(_ x: CGFloat, _ y: CGFloat) {
         if let picked { remember(); picked.move(x, y); needsDisplay = true } else if !whole, let box = chosen {
             let moved = box.offsetBy(dx: x / scale, dy: y / scale)
@@ -345,10 +380,12 @@ final class Editor: NSView, NSTextViewDelegate {
             picked = nil
         } else if key.hasPrefix("ink"), let n = Int(key.dropFirst(3)) {
             ink = inks[n]
+            try? JSONSerialization.data(withJSONObject: [n, Int(width)]).write(to: Editor.penFile)
             if let picked { remember(); picked.color = ink }
         } else if key.hasPrefix("width"), let n = Int(key.dropFirst(5)) {
             width = CGFloat(n)
             if let picked { remember(); picked.width = width }
+            if let at = inks.firstIndex(of: ink) { try? JSONSerialization.data(withJSONObject: [at, Int(width)]).write(to: Editor.penFile) }
         } else if key == "undo" { undo(true) } else if key == "close" { Editor.cancel() } else if Editor.allow.contains(key) { return finish(key) }
         bar?.show(tool, ink, width)
         needsDisplay = true

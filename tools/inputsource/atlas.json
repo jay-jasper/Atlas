@@ -8,6 +8,10 @@
     "zh": "切到终端自动变英文，切到微信自动变中文",
     "en": "English in Terminal, your language in chats, without thinking"
   },
+  "about": {
+    "zh": "切到终端自动变英文，切到微信自动变中文，不用每次先看一眼输入法。\n\n每个应用用哪种，由你定。换错了，能查最近 24 小时是怎么换的。",
+    "en": "Switch to English in the terminal and Chinese in your chat app without checking the input source each time.\n\nYou decide what each app uses. If something switched unexpectedly, look back over the last 24 hours."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

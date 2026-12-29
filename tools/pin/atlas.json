@@ -8,6 +8,10 @@
     "zh": "把图或文字贴在屏幕上，重启后还在",
     "en": "Keep an image or text on screen, even after a restart"
   },
+  "about": {
+    "zh": "把截图、参考图、一段文字贴在屏幕上，边看边做。\n\n重启以后还在。关错了能找回，暂时碍事可以全部收起。",
+    "en": "Keep a screenshot, a reference picture or a bit of text on screen while you work.\n\nPins survive a restart. Bring back one you closed by mistake, or hide them all for a moment."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

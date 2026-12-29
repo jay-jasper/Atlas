@@ -8,6 +8,10 @@
     "zh": "让电脑别睡，到点自己停",
     "en": "Keep your Mac awake until you say so"
   },
+  "about": {
+    "zh": "下载、备份、跑长任务的时候，不让电脑睡着，到你定的时间自己停。\n\n屏幕可以照常变黑，只是电脑不睡。没插电时，电量低到你设的数就自动停，不会把电耗光。",
+    "en": "Keep the computer awake for a download, a backup or a long job, and let it stop by itself at the time you set.\n\nThe screen can still turn off as usual. On battery, it stops once the charge drops to the level you choose."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

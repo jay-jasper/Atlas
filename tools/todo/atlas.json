@@ -1,0 +1,175 @@
+{
+  "id": "atlas.todo",
+  "name": {
+    "zh": "待办清单",
+    "en": "To-do"
+  },
+  "summary": {
+    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴，到点提醒，能重复，能关联笔记",
+    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Reminders, repeats and linked notes"
+  },
+  "about": {
+    "zh": "打一句“明天下午三点 交周报”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，过期的不会丢。到点提醒，能每天、每周重复，还能关联速记板里的笔记。\n\n开了同步，几台电脑上是同一份。",
+    "en": "Type “send the weekly report tomorrow at 3pm” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and overdue ones still in sight. Get reminders, repeat daily or weekly, and link a note from the scratchpad.\n\nTurn on sync to keep the same list on all your computers."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.3",
+  "category": "productivity",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "green",
+  "looks": [
+    {
+      "id": "focus",
+      "name": {
+        "zh": "专注",
+        "en": "Focus"
+      },
+      "light": {
+        "panel": "#f9f8ff",
+        "text": "#262532",
+        "sub": "#5d5b6c",
+        "selected": "#e3e1f5",
+        "accent": "#775ae4"
+      },
+      "dark": {
+        "panel": "#17161e",
+        "text": "#f1f1f8",
+        "sub": "#aaa9b6",
+        "selected": "#312f3f",
+        "accent": "#a192ff"
+      }
+    },
+    {
+      "id": "moss",
+      "name": {
+        "zh": "苔藓",
+        "en": "Moss"
+      },
+      "light": {
+        "panel": "#f4fcf0",
+        "text": "#1e2b17",
+        "sub": "#53644a",
+        "selected": "#d7ebcd",
+        "accent": "#418032"
+      },
+      "dark": {
+        "panel": "#121a0d",
+        "text": "#eef4ea",
+        "sub": "#a3af9d",
+        "selected": "#28371f",
+        "accent": "#77b868"
+      }
+    },
+    {
+      "id": "peach",
+      "name": {
+        "zh": "蜜桃",
+        "en": "Peach"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fff7f4",
+        "text": "#372016",
+        "sub": "#745649",
+        "selected": "#ffdbcc",
+        "accent": "#c24d25"
+      },
+      "dark": {
+        "panel": "#22130c",
+        "text": "#fbefea",
+        "sub": "#bca59c",
+        "selected": "#452a1e",
+        "accent": "#f77c56"
+      }
+    }
+  ],
+  "background": true,
+  "widget": "list",
+  "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "待办时间轴",
+        "en": "To-do timeline"
+      },
+      "mode": "window",
+      "icon": "assets/line.svg",
+      "keywords": [
+        "todo",
+        "task",
+        "timeline",
+        "待办",
+        "任务",
+        "时间轴",
+        "清单"
+      ]
+    },
+    {
+      "id": "new",
+      "title": {
+        "zh": "记一件事",
+        "en": "Add a to-do"
+      },
+      "mode": "view",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/new.svg",
+      "keywords": [
+        "todo",
+        "task",
+        "remind",
+        "add",
+        "待办",
+        "任务",
+        "提醒",
+        "新建"
+      ]
+    },
+    {
+      "id": "list",
+      "title": {
+        "zh": "待办清单",
+        "en": "To-do list"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "todo",
+        "task",
+        "list",
+        "待办",
+        "任务"
+      ]
+    },
+    {
+      "id": "link",
+      "title": {
+        "zh": "关联笔记",
+        "en": "Link a note"
+      },
+      "hidden": true,
+      "accepts": [
+        "note"
+      ],
+      "icon": "assets/list.svg"
+    }
+  ],
+  "permissions": {
+    "notifications": {
+      "zh": "你定了时间的事，到点提醒你",
+      "en": "Reminds you when something you set a time for is due"
+    },
+    "tools.open": {
+      "zh": "在速记板里选一条笔记关联，或打开关联的那条",
+      "en": "Picks a note to link in Quick notes, or opens the linked one"
+    }
+  },
+  "sync": {
+    "zh": "同步全部待办",
+    "en": "Syncs all to-dos"
+  }
+}

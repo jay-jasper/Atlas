@@ -1,28 +1,28 @@
-import { clipboard, List, say, searchText, setting, toast, tool } from "atlas-sdk";
+import { clipboard, List, searchText, setting, t, toast, tool } from "atlas-sdk";
 
-const GREETINGS = [
-  { id: "hi", zh: "你好", en: "Hello" },
-  { id: "morning", zh: "早上好", en: "Good morning" },
-  { id: "bye", zh: "回头见", en: "See you" },
-];
+const GREETINGS = ["hi", "morning", "bye"] as const;
 type Greeting = (typeof GREETINGS)[number];
 
-const words = (one: Greeting) => say(one.zh, one.en) + (setting<boolean>("loud") ? say("！", "!") : "");
+// 界面上的字都在 locales/app.yml，一种语言一行
+const words = (one: Greeting) => {
+  const text = t(`greeting.${one}`);
+  return setting<boolean>("loud") ? t("loud", { text }) : text;
+};
 
 function Greet() {
   const copy = async (one: Greeting) => {
     await clipboard.write({ text: words(one) });
-    toast(say("已复制", "Copied"));
+    toast(t("copied"));
   };
   return (
     <List
       items={GREETINGS.filter((one) => words(one).toLowerCase().includes(searchText().toLowerCase()))}
-      id={(one) => one.id}
+      id={(one) => one}
       title={words}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一句", "Find a greeting")}
-      empty={say("没有找到", "Nothing found")}
-      actions={(one) => [{ title: say("复制", "Copy"), run: () => copy(one) }]}
+      placeholder={t("find")}
+      empty={t("nothing")}
+      actions={(one) => [{ title: t("copy"), run: () => copy(one) }]}
     />
   );
 }

@@ -8,6 +8,10 @@
     "zh": "录电脑的声音、单个应用或麦克风，可以分开存；边录边写进硬盘",
     "en": "Record system audio, one app or a microphone, on separate tracks. Written to disk as it goes"
   },
+  "about": {
+    "zh": "录电脑里放的声音、单独一个应用的声音，或者麦克风，可以分开存成几份，之后好剪。\n\n边录边写进硬盘，中途出事也不会全丢。存在“音乐/Atlas”。",
+    "en": "Record what your computer is playing, a single app or the microphone, and keep them as separate files for easier editing.\n\nSound is written to disk as you go, so a crash doesn’t cost you everything. Files are saved in Music/Atlas."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

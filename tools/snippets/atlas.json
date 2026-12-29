@@ -8,8 +8,12 @@
     "zh": "把常用的文字存起来，打缩写就能插入",
     "en": "Save text you use often and insert it by typing a short keyword"
   },
+  "about": {
+    "zh": "地址、签名、常回的话，存一次，以后打个缩写就换成整段。\n\n片段里能放日期、剪贴板里的内容这类会变的部分。不想用缩写的，搜出来回车也能插入。片段库窗口里能用标签整理，也能从别的工具导入。\n\n它只看光标前有没有打完的缩写，读到的字不保存。",
+    "en": "Save addresses, sign-offs and replies you type all the time, then expand them with a short abbreviation.\n\nSnippets can include parts that change, such as the date or what’s on the clipboard. Prefer not to use abbreviations? Search and press Return. The library window helps you organize with tags, and you can import from other tools.\n\nIt only checks whether an abbreviation was just typed, and never stores what it reads."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.0",
+  "atlasApi": "1.3",
   "category": "clipboard-text",
   "platforms": [
     "macos",
@@ -21,6 +25,72 @@
     "new"
   ],
   "color": "orange",
+  "looks": [
+    {
+      "id": "typewriter",
+      "name": {
+        "zh": "打字机",
+        "en": "Typewriter"
+      },
+      "font": "mono",
+      "light": {
+        "panel": "#f9f9f6",
+        "text": "#272722",
+        "sub": "#5e5e57",
+        "selected": "#e4e5dd",
+        "accent": "#d03833"
+      },
+      "dark": {
+        "panel": "#171714",
+        "text": "#f2f2ef",
+        "sub": "#ababa6",
+        "selected": "#32322c",
+        "accent": "#fe7368"
+      }
+    },
+    {
+      "id": "plum",
+      "name": {
+        "zh": "梅子",
+        "en": "Plum"
+      },
+      "light": {
+        "panel": "#fff6fb",
+        "text": "#331f2a",
+        "sub": "#6f5563",
+        "selected": "#f9daea",
+        "accent": "#bc4385"
+      },
+      "dark": {
+        "panel": "#1f131a",
+        "text": "#f9eef4",
+        "sub": "#b8a4af",
+        "selected": "#412936",
+        "accent": "#f072b3"
+      }
+    },
+    {
+      "id": "pine",
+      "name": {
+        "zh": "松针",
+        "en": "Pine"
+      },
+      "light": {
+        "panel": "#f4fcf5",
+        "text": "#1d2a1f",
+        "sub": "#516354",
+        "selected": "#d6ead9",
+        "accent": "#2f8247"
+      },
+      "dark": {
+        "panel": "#111a13",
+        "text": "#edf4ee",
+        "sub": "#a2afa4",
+        "selected": "#263629",
+        "accent": "#69ba7c"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "search",
@@ -34,6 +104,21 @@
         "snippet",
         "短语",
         "模板"
+      ]
+    },
+    {
+      "id": "library",
+      "title": {
+        "zh": "片段库",
+        "en": "Snippet library"
+      },
+      "mode": "window",
+      "icon": "assets/search.svg",
+      "keywords": [
+        "管理",
+        "编辑片段",
+        "manage",
+        "library"
       ]
     },
     {

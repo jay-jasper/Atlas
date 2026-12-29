@@ -8,6 +8,10 @@
     "zh": "把主体从背景里抠出来",
     "en": "Lift the subject off its background"
   },
+  "about": {
+    "zh": "把人或东西从背景里抠出来，得到一张透明底的图。\n\n可以选一张图片，也可以直接框屏幕上的一块。在本机做，不上传。",
+    "en": "Lift a person or an object out of its background and get a picture with a transparent background.\n\nUse a picture, or pick an area of the screen. It’s done on your computer, with nothing uploaded."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

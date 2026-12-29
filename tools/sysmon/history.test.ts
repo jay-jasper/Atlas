@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { sizeText } from "../shared/units";
-import { alarm, averager, DAY, type Sample, slots } from "./history";
+import { alarm, averager, curve, DAY, nearest, pieces, roundTop, type Sample, slots } from "./history";
 
 const sample = (cpu: number): Sample => ({ cpu, cores: [], gpu: null, memory: { used: 5, all: 10, compressed: 0, swap: 0, pressure: 1 }, read: 0, write: 0, down: cpu * 2, up: 0, free: 0, size: 0, fans: [] });
 
@@ -24,4 +24,14 @@ test("一直超过才提醒，只提醒一次", () => {
 test("大小", () => {
   expect([0, 999, 1000, 1500, 112_626_192_384, 5_600_000_000].map((n) => sizeText(n))).toEqual(["0 B", "999 B", "1 KB", "1.5 KB", "113 GB", "5.60 GB"]);
   expect(sizeText(38654705664, 1024)).toBe("36 GB");
+});
+test("画曲线：太密的合成一点，隔太久的断开，没记录的不猜", () => {
+  const list = [0, 1, 2, 3, 30, 31].map((at) => ({ at: at * 1000, value: at }));
+  const line = curve(list, (one) => one.value, 0, 40_000, 20);
+  expect(line).toEqual([{ at: 500, value: 0.5 }, { at: 2500, value: 2.5 }, { at: 30_500, value: 30.5 }]);
+  expect(curve(list, (one) => one.value, 2000, 3000, 20).map((p) => p.value)).toEqual([2, 3]);
+  expect(pieces(line, 10_000).map((run) => run.length)).toEqual([2, 1]);
+  expect(pieces([], 10)).toEqual([]);
+  expect([nearest(list, 29_000, 5000)?.at, nearest(list, 15_000, 5000), nearest([], 0, 5)]).toEqual([30_000, null, null]);
+  expect([0, 1, 12, 50, 51, 7_300_000].map(roundTop)).toEqual([1, 1, 20, 50, 100, 10_000_000]);
 });

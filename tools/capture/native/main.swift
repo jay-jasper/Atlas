@@ -48,7 +48,7 @@ func area() {
             for (screen, shot) in try await shots() {
                 let (cover, all) = (Cover(screen.frame), CGRect(origin: .zero, size: screen.frame.size))
                 let back = Backdrop(shot.image, all)
-                let editor = Editor(shot.image, place: all, scale: shot.scale, size: all.size, whole: false)
+                let editor = Editor(shot.image, place: all, scale: shot.scale, size: all.size, whole: false, shot: shot)
                 let origin = CGDisplayBounds(screen.id).origin
                 editor.snaps = snaps.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).intersection(all) }.filter { !$0.isNull && $0.width > 20 && $0.height > 20 }
                 back.addSubview(editor)
@@ -90,6 +90,12 @@ func edit(_ url: URL) throws {
 
 NSApplication.shared.setActivationPolicy(.accessory)
 Editor.done = finish
+Editor.color = { hex in
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(hex, forType: .string)
+    tell(["color": hex])
+    exit(0)
+}
 Editor.cancel = {
     tell(NSNull())
     exit(0)
@@ -131,7 +137,7 @@ do {
         let made = try Shot(render(context.makeImage()!, scale: 2, crop: CGRect(x: 10, y: 5, width: 60, height: 40), marks: [hide]), scale: 2)
         // 裁掉 (20,10) 个像素：遮住的从 (20,10) 到 (30,30)，剩下的红从 x=30 到 40
         let p = { (x: Int, y: Int) in let c = made.pixel(x, y); return [c.r, c.g, c.b] }
-        tell(["size": [made.width, made.height], "covered": p(25, 15), "red": p(35, 15), "white": p(45, 15)])
+        tell(["size": [made.width, made.height], "covered": p(25, 15), "red": p(35, 15), "white": p(45, 15), "hex": made.hex(35, 15)])
         exit(0)
     default: give(up: mode)
     }

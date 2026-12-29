@@ -3,6 +3,7 @@
   "id": "your-name.hello",
   "version": "1.0.0",
   "build": 1,
+  "locales": ["zh-CN", "en", "ja"],
   "capabilities": { "host": true },
   "dependencies": { "atlas-sdk": { "path": "../../sdk" } }
 }

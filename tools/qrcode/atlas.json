@@ -8,6 +8,10 @@
     "zh": "网址变二维码，屏幕上的二维码读成字",
     "en": "Turn links into QR codes and read codes on screen"
   },
+  "about": {
+    "zh": "把网址或文字变成二维码，给手机扫。\n\n反过来，屏幕上的二维码框一下就读成字，不用再掏手机。",
+    "en": "Turn a link or text into a QR code for your phone.\n\nOr go the other way: pick a code on your screen and read what it says without reaching for a phone."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "clipboard-text",

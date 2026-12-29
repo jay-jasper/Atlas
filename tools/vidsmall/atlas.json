@@ -8,6 +8,10 @@
     "zh": "把视频压到能发出去的大小",
     "en": "Get a video small enough to send"
   },
+  "about": {
+    "zh": "视频太大发不出去，压到能发的大小。\n\n在这台电脑上做，另外写出一份压好的。",
+    "en": "When a video is too big to send, bring it down to a size that works.\n\nIt’s done on your computer and the smaller version is written out separately."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",
@@ -24,6 +28,9 @@
       },
       "mode": "view",
       "search": false,
+      "accepts": [
+        "files"
+      ],
       "icon": "assets/shrink.svg",
       "keywords": [
         "video",

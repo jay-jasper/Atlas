@@ -8,6 +8,10 @@
     "zh": "让正在用的窗口一直浮在别的窗口上面，再按一次取消",
     "en": "Keep the window you’re using above all others. Run it again to undo"
   },
+  "about": {
+    "zh": "让正在用的窗口一直浮在最上面，边看资料边写东西时不会被盖住。再按一次就取消。\n\n钉了好几个，可以一下全部取消。",
+    "en": "Keep the current window above the others, so your notes stay visible while you work. Do it again to undo.\n\nIf you’ve pinned several, release them all at once."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",
@@ -23,7 +27,7 @@
         "en": "Keep window on top, or stop"
       },
       "icon": "assets/pin.svg",
-      "hotkey": "ctrl+alt+t",
+      "hotkey": "ctrl+alt+p",
       "keywords": [
         "pin",
         "always on top",

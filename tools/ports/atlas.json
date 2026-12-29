@@ -8,11 +8,16 @@
     "zh": "哪个程序占着端口，一下就能关掉",
     "en": "See what’s using a port and stop it"
   },
+  "about": {
+    "zh": "“端口被占用了”，到底是谁？列出每个端口后面的程序，选中就能关掉。\n\n不用再去记那几条终端命令。",
+    "en": "“Port already in use”, but by what? See the program behind each port and stop it from there.\n\nNo terminal commands to remember."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "indigo",
   "results": "(?:^|[^\\d.]):(\\d{2,5})\\b|^\\s*\\d{4,5}\\s*$|(?i)EADDRINUSE",

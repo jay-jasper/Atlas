@@ -8,6 +8,10 @@
     "zh": "垫一层背景，内容自动居中",
     "en": "Adds a backdrop and centers the content"
   },
+  "about": {
+    "zh": "给截图垫一层背景，内容自动居中，发出去比光秃秃一张图好看。\n\n选一张图片就能做，都在这台电脑上完成。",
+    "en": "Put a backdrop behind a screenshot, with the content centered for you, so it looks finished when you share it.\n\nJust pick a picture. Everything happens on your computer."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

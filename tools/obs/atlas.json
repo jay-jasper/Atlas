@@ -8,11 +8,16 @@
     "zh": "不切过去就能换场景、开录、开播",
     "en": "Switch scenes, record and stream without leaving your app"
   },
+  "about": {
+    "zh": "直播、录制时不切到 OBS，就能换场景、开始或停止录制、开播。\n\n连的是你填的那台电脑，可以是另一台。",
+    "en": "Change scenes and start or stop recording and streaming without switching to OBS.\n\nIt connects to the computer you enter, which can be a different one."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "indigo",
   "commands": [

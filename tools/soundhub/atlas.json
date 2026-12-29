@@ -8,6 +8,10 @@
     "zh": "每台设备的音量，谁优先用，耳机连上不抢麦克风，一键静音",
     "en": "Volume for every device, which one wins, a microphone that stays put, and one-key mute"
   },
+  "about": {
+    "zh": "每台声音设备的音量放在一起调。几台都连着时谁优先用，排一次就记住。\n\n蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。",
+    "en": "Adjust every sound device in one place, and decide once which is used first when several are connected.\n\nBluetooth headphones no longer take over your microphone when they connect, and you can mute the mic with one key."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

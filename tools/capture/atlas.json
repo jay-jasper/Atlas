@@ -8,6 +8,10 @@
     "zh": "框一块，就地画，再按一个字母决定去向",
     "en": "Pick an area, mark it up, then press one letter to send it on"
   },
+  "about": {
+    "zh": "框一块屏幕，就在原地画箭头、写字，再按一个字母决定去哪里。\n\n能再截一次上次的区域、截整块屏幕，或者三秒后再截，好让菜单先打开。已经有的图片也能拿来标注。",
+    "en": "Pick an area, draw arrows and add text right there, then press one letter to decide where it goes.\n\nCapture the same area again, take the whole screen, or wait three seconds so you can open a menu first. You can also mark up a picture you already have."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

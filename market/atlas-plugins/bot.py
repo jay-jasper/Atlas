@@ -6,6 +6,7 @@
     bot.py index <文件>         用 state/ 生成 index.json
 """
 
+import base64
 import hashlib
 import io
 import json
@@ -75,6 +76,23 @@ def github(path):
         raise Refused(f"GitHub 上找不到 {path}（{error.code}）") from error
 
 
+def texts(text):
+    """给人看的字：一个字符串，或者按语言写。"""
+    return [str(one) for one in (text.values() if isinstance(text, dict) else [text or ""])]
+
+
+def listing(manifest, package):
+    """应用市场里先给人看的：有哪些命令，第一条的图标。"""
+    commands = [c for c in manifest.get("commands", []) if not c.get("hidden")]
+    icon = commands[0].get("icon") if commands else None
+    drawing = package.read(icon) if icon and icon.endswith(".svg") and icon in package.namelist() else b""
+    return {
+        "about": manifest.get("about", ""),
+        "commands": [{"title": c["title"], "hotkey": c.get("hotkey")} for c in commands[:60]],
+        "icon": f"data:image/svg+xml;base64,{base64.b64encode(drawing).decode()}" if 0 < len(drawing) < 28_000 else None,
+    }
+
+
 def check_manifest(manifest, tool_id):
     """清单写得对不对。和 Atlas 里的规则一样，只挑收录要看的。"""
     need(isinstance(manifest, dict), "atlas.json 不是一个对象")
@@ -82,7 +100,14 @@ def check_manifest(manifest, tool_id):
     need(VERSION.fullmatch(str(manifest.get("version"))), "版本号要像 1.2.0")
     need(re.fullmatch(r"\d+\.\d+", str(manifest.get("atlasApi"))), "atlasApi 要像 1.0")
     need(manifest.get("category") in CATEGORIES, f"没有这个类别：{manifest.get('category')}")
-    need(manifest.get("name"), "没有写名字")
+    name = manifest.get("name")
+    need(name, "没有写名字")
+    need(isinstance(name, dict) and any(re.split("[-_]", tag)[0].lower() == "en" for tag in name), "name 要按语言写，而且要有英文（en）：没有用户那种语言时显示英文")
+    need(any(text.strip() for text in texts(manifest.get("summary"))), "summary 没有写：至少用一种语言写一句话介绍")
+    need(all(len(text) <= 200 for text in texts(manifest.get("summary"))), "summary 最多 200 个字，长的写在 about 里")
+    need(all(len(text) <= 4000 for text in texts(manifest.get("about"))), "about 每种语言最多 4000 个字")
+    for command in manifest.get("commands", []):
+        need(command.get("mode") in ("action", "view", "window"), f"命令 {command.get('id')} 的 mode 要是 action、view 或 window")
     permissions = manifest.get("permissions", {})
     need(isinstance(permissions, dict), "permissions 要写成 {权限: 用途}")
     for name, why in permissions.items():
@@ -191,13 +216,14 @@ def inspect(tool_id, author=None):
     if not old and author:
         maintainers = [str(name).lower() for name in source.get("maintainers", [])]
         need(author.lower() == owner or author.lower() in maintainers, "开 PR 的人要是仓库主人，或者写在 atlas.json 的 maintainers 里")
-    files, manifest = {}, None
+    files, manifest, shown = {}, None, {}
     for asset in assets:
         data = request(asset["browser_download_url"], "application/octet-stream")
         attested(data, repo)
         manifest, programs = open_package(data, tool_id)
         need(manifest == source, f"包里的 atlas.json 和标签 {tag} 的源码不一样")
         need(asset["name"].startswith(f"{tool_id}-{manifest['version']}"), f"文件名里的版本不对：{asset['name']}")
+        shown = listing(manifest, zipfile.ZipFile(io.BytesIO(data)))
         signed(data, programs)
         starts(data)
         match = FILE.search(asset["name"])
@@ -210,7 +236,7 @@ def inspect(tool_id, author=None):
     }
     return {
         "id": tool_id, "repo": about["full_name"], "repoId": about["id"], "ownerId": about["owner"]["id"], "official": official,
-        "name": manifest["name"], "summary": manifest.get("summary", ""), "category": manifest["category"], "color": manifest.get("color"),
+        "name": manifest["name"], "summary": manifest["summary"], **shown, "category": manifest["category"], "color": manifest.get("color"),
         "version": version,
     }
 
@@ -237,7 +263,8 @@ def questions(old, new):
 def merged(old, new):
     """把新版放在最前，只留最近几个。"""
     rest = [v for v in (old or {}).get("versions", []) if v["version"] != new["version"]["version"]]
-    return {**{k: v for k, v in new.items() if k != "version"}, "versions": [new["version"], *rest][:KEEP]}
+    added = (old or {}).get("added") or new["version"].get("published", 0)
+    return {**{k: v for k, v in new.items() if k != "version"}, "added": added, "versions": [new["version"], *rest][:KEEP]}
 
 
 def accept(approved):

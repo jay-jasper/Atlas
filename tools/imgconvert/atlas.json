@@ -8,6 +8,10 @@
     "zh": "HEIC 转 JPG，改尺寸，去掉位置信息",
     "en": "HEIC to JPG, resize, and strip location data"
   },
+  "about": {
+    "zh": "把 HEIC 转成哪里都能打开的 JPG，顺便改尺寸。\n\n照片里常常带着拍摄位置，发出去之前可以一起去掉。",
+    "en": "Turn HEIC into JPG that opens anywhere, and resize at the same time.\n\nPhotos often carry the place they were taken. You can strip that out before sharing."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",

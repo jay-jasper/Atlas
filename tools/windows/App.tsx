@@ -1,8 +1,9 @@
 import { ask, AtlasError, files, commands as own, type FrontWindow, type Moved, type OpenWindow, say, setting, type Snapped, toast, tool, windows } from "atlas-sdk";
 import { effect, Storage } from "nsh";
 import { Custom, loadSaved, savedById } from "./Custom";
-import { FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, shortfall, THROWS, tiles, ZONES } from "./moves";
+import { FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, THROWS, tiles, ZONES } from "./moves";
 import { fromRectangle } from "./rectangle";
+import { type Around, Studio } from "./Studio";
 
 const memories = new Map<number, Memory>();
 const keep = (id: number, memory: Memory) => {
@@ -28,7 +29,8 @@ function explain(error: unknown): string | null {
   return error.code === "failed" ? error.detail : null; // 缺权限时 Atlas 自己会说明
 }
 
-function report(front: FrontWindow, moved: Moved): void {
+/** 没放准就说一声；放准了是 `true`。 */
+function report(front: FrontWindow, moved: Moved): boolean {
   const short = shortfall(moved);
   if (short === "stuck") toast(say(`${front.name}的窗口没有动`, `${front.name}’s window didn’t move`), true);
   else if (short) {
@@ -39,12 +41,14 @@ function report(front: FrontWindow, moved: Moved): void {
         : say(`${front.name}最矮 ${size}，放不下，已尽量靠边`, `${front.name} can’t be shorter than ${size}, so it was placed as close as possible`),
     );
   }
+  return !short;
 }
 
 /** 做一件和正在用的窗口有关的事；做不成就说明。 */
-async function withFront(run: (front: FrontWindow) => Promise<unknown>): Promise<void> {
+async function withFront(run: (front: FrontWindow) => Promise<unknown>, find: () => Promise<FrontWindow | null> = windows.front): Promise<void> {
   try {
-    const front = await windows.front();
+    const front = await find();
+    if (!front) return toast(say("后面没有别的窗口了", "There is no other window behind this one"), true);
     if (ignored().includes(front.app)) return toast(say(`${front.name}在“不管的应用”里`, `${front.name} is in “Apps to leave alone”`));
     await run(front);
   } catch (error) {
@@ -53,10 +57,10 @@ async function withFront(run: (front: FrontWindow) => Promise<unknown>): Promise
   }
 }
 
-async function put(front: FrontWindow, next: Plan): Promise<void> {
+async function put(front: FrontWindow, next: Plan): Promise<boolean> {
   const moved = await windows.move(front.id, next.to);
   keep(front.id, remember(memories.get(front.id), moved, next));
-  report(front, moved);
+  return report(front, moved);
 }
 
 const move = (command: string) => withFront(async (front) => {
@@ -76,6 +80,22 @@ const pickArea = () => withFront(async (front) => {
   const frame = await windows.grid(front.screens[front.screen]!.area, 6, 4);
   if (frame) await put(front, { to: { frame, gap: size("gap"), margin: size("margin") }, command: "grid", step: 0, frame });
 });
+
+/**
+ * 布局工作台要的：屏幕多大，和它后面最靠前的那个窗口。
+ * 工作台自己在最前面时，`front` 说的是 Atlas；窗口列表从前往后排，第一个别的应用的，就是用户刚才在用的。
+ */
+async function around(): Promise<Around | null> {
+  if ((await windows.status()).allowed === "none") return null;
+  const front = await windows.front();
+  const next = (await windows.list()).find((w) => w.app !== front.app && !ignored().includes(w.app));
+  return { screens: front.screens, screen: next?.screen ?? front.screen, behind: next ? { ...next, screens: front.screens } : null };
+}
+const placeBehind = (saved: Saved, screen: number) => withFront(async (front) => {
+  const next = placeSaved(saved, { ...front, screen }, size("gap"), size("margin"));
+  if ("frame" in next.to) next.to.screen = screen;
+  if (await put(front, next)) toast(say(`${front.name}放好了`, `${front.name} is in place`)); // 可能被工作台挡着，看不见它动
+}, async () => (await around())?.behind ?? null);
 
 /** 本屏的窗口，不算不管的应用。 */
 const here = async (front: FrontWindow): Promise<OpenWindow[]> =>
@@ -170,6 +190,9 @@ tool({
   "minimize-all": { run: minimizeAll },
   stash: { run: () => withFront((front) => windows.stash(front.id)) },
   unstash: { run: unstash },
+  studio: {
+    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: () => <Studio look={around} place={placeBehind} /> },
+  },
   custom: { view: () => <Custom place={(saved) => withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))))} /> },
   "import-rectangle": { run: importRectangle },
 }, () => {

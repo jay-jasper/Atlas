@@ -8,6 +8,10 @@
     "zh": "卸载应用，连它留下的数据、登录项一起，能撤销",
     "en": "Uninstall apps with the data and login items they leave behind, and undo it"
   },
+  "about": {
+    "zh": "把应用拖进废纸篓，它的数据和登录项往往还留着。这里先列出跟它有关的东西，你勾哪些就清哪些。\n\n全部移到废纸篓，后悔了可以撤销上次卸载。有些文件系统会要管理员密码。",
+    "en": "Dragging an app to the Trash often leaves its data and login items behind. This lists what belongs to the app, and you choose what goes.\n\nEverything moves to the Trash, and you can undo the last removal. macOS asks for an administrator password for some files."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

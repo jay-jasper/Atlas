@@ -1,4 +1,5 @@
 import { expect, test } from "nsh/test";
+import { pathsOn } from "../shared/paths";
 import { rename, type Rule, split } from "./names";
 
 const base: Rule = { find: "", regex: false, to: "", letters: "same", start: 1, whole: false };
@@ -17,6 +18,18 @@ test("重名、空名、不能用的字符标出来", () => {
   expect(rename(items, { ...base, find: "IMG 1", to: "a/b" })[0]!.problem).toBe("bad");
   expect(rename(items, { ...base, find: "IMG 1", to: "" })[0]!.problem).toBe("bad");
   expect(rename(items, base)[0]!.problem).toBe("same");
+});
+test("Windows 的路径和不能用的名字", () => {
+  const windows = pathsOn(true);
+  expect(windows.pathOf("file:///C:/a%20b/c.txt")).toBe("C:\\a b\\c.txt");
+  expect(windows.pathOf("file://nas/share/c.txt")).toBe("\\\\nas\\share\\c.txt");
+  expect([windows.nameOf("C:\\a b\\c.txt"), windows.folderOf("C:\\a b\\c.txt")]).toEqual(["c.txt", "C:\\a b"]);
+  expect([pathsOn(false).nameOf("/a/b\\c.txt"), pathsOn(false).folderOf("/a/b\\c.txt"), pathsOn(false).pathOf("file:///a/b%20c")]).toEqual(["b\\c.txt", "/a", "/a/b c"]);
+  const one = (to: string, on = windows) => rename([{ path: on.windows ? "C:\\a\\x.txt" : "/a/x.txt", date: "" }], { ...base, to, whole: true }, on)[0]!;
+  expect(one("y.txt")).toEqual({ path: "C:\\a\\x.txt", name: "y.txt", problem: undefined });
+  for (const name of ["a?.txt", "a|b", "con.txt", "LPT1", "a."]) expect(one(name).problem).toBe("bad");
+  expect(one("a?.txt", pathsOn(false)).problem).toBe(undefined);
+  expect(one("console.txt").problem).toBe(undefined);
 });
 test("扩展名", () => {
   expect([split(".zshrc"), split("a.b c"), split("v1.2 说明.txt")]).toEqual([[".zshrc", ""], ["a.b c", ""], ["v1.2 说明", ".txt"]]);

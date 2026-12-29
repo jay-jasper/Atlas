@@ -8,6 +8,10 @@
     "zh": "普通鼠标的滚轮也像触控板一样顺",
     "en": "Makes an ordinary wheel feel like a trackpad"
   },
+  "about": {
+    "zh": "普通鼠标的滚轮一格一格跳，打开以后像触控板一样顺。\n\n想用回原来的，一下就暂停。",
+    "en": "An ordinary wheel jumps line by line. This makes it glide like a trackpad.\n\nPause it at any time to get the old behavior back."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

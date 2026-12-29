@@ -8,6 +8,10 @@
     "zh": "排版、压缩、找错，数字和顺序原样保留",
     "en": "Format, minify and check, keeping numbers and key order as written"
   },
+  "about": {
+    "zh": "乱糟糟的一行 JSON，马上排整齐，也能压回一行。写错了，指出错在哪。\n\n很长的数字和键的顺序都原样保留，不会悄悄变掉。",
+    "en": "Turn a messy line of JSON into something readable, or squeeze it back into one line. If it’s broken, you see where.\n\nLong numbers and the order of keys are kept exactly as they were."
+  },
   "version": "1.0.0",
   "atlasApi": "1.1",
   "category": "developer",

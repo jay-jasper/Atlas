@@ -8,6 +8,10 @@
     "zh": "框一块，图上的字就能复制",
     "en": "Pick an area and copy the text in it"
   },
+  "about": {
+    "zh": "图片、视频画面、不让选字的网页，框一块，字就能复制。\n\n已经存下来的图片也能认。在本机认，不上传。",
+    "en": "Pick an area of a picture, a video or a page that won’t let you select, and copy the words.\n\nIt reads saved pictures too, all on your computer."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

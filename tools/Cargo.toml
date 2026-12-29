@@ -1,0 +1,21 @@
+# 工具自带的 Rust 程序。能两边共用的都写在这里；靠苹果自带能力的才用 Swift，放 native/。
+[workspace]
+resolver = "3"
+members = ["shared/rust", "*/rust"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+tool = { path = "shared/rust" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

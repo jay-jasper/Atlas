@@ -1,0 +1,28 @@
+{
+  "id": "atlas.timers",
+  "name": { "zh": "计时器", "en": "Timers" },
+  "summary": { "zh": "打“25 分钟 泡面”就开始，能同时开几个；另有秒表。也能从菜单栏往下拖着定时间", "en": "Type “25 min tea” to start. Run several at once, use the stopwatch, or drag down from the menu bar to set one" },
+  "about": {
+    "zh": "打“25 分钟 泡面”就开始，能同时开好几个，各有名字。也有秒表。\n\n在 Mac 上还能放在菜单栏：按住图标往下拖，拖得越远时间越长，松手起个名字就开始。",
+    "en": "Type “25 minutes noodles” and it starts. Run several at once, each with its own name. There’s a stopwatch as well.\n\nOn a Mac you can keep it in the menu bar: drag down from the icon, further for longer, then let go and give it a name."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.2",
+  "category": "productivity",
+  "platforms": ["macos", "windows"],
+  "color": "orange",
+  "background": true,
+  "widget": "list",
+  "commands": [
+    { "id": "new", "title": { "zh": "新建计时器", "en": "New timer" }, "accepts": ["text"], "icon": "assets/new.svg", "arguments": [{ "id": "time", "title": { "zh": "25 分钟 泡面", "en": "25 min tea" } }], "keywords": ["timer", "countdown", "alarm", "倒计时", "计时", "提醒", "闹钟"] },
+    { "id": "list", "title": { "zh": "计时器", "en": "Timers" }, "mode": "view", "icon": "assets/new.svg", "keywords": ["timer", "countdown", "倒计时", "计时"] },
+    { "id": "watch", "title": { "zh": "秒表：开始或停下", "en": "Stopwatch: start or stop" }, "icon": "assets/watch.svg", "keywords": ["stopwatch", "秒表", "计时"] }
+  ],
+  "settings": [
+    { "id": "bar", "type": "switch", "title": { "zh": "放在菜单栏，按住图标往下拖就能定时间", "en": "Show in the menu bar. Drag down from the icon to set a timer" }, "note": { "zh": "拖得越远时间越长，松手起个名字。只有 Mac 上有", "en": "Drag farther for a longer timer, then name it. Mac only" }, "default": false }
+  ],
+  "permissions": {
+    "notifications": { "zh": "到点时告诉你", "en": "Tells you when time’s up" },
+    "program": { "zh": "在菜单栏显示计时，让你拖着定时间。不开那项设置就用不到", "en": "Shows timers in the menu bar and lets you drag to set them. Only used if you turn that on" }
+  }
+}

@@ -7,11 +7,14 @@ import { dropEmptyLines, joinLines, linesOf, tidyJson, toMarkdown } from "./conv
 import { add, ago, byId, bytes, clear, type Filter, FILTERS, find, follow, fullText, type Item, pin, pinnedCount, prepare, recent, recognizeOne, remove, rename, tidy, trim, used, version } from "./history";
 import { hasText, Icon, KIND_NAMES, Preview, thumbnail, titleOf } from "./look";
 import { Board } from "./Board";
+import { Library } from "./Library";
 
 const PAUSED = "paused";
 const HOUR = 3_600_000;
 const paused = signal(false);
 const access = signal<Access>("ok");
+/** 历史为什么打不开。 */
+const broken = signal("");
 
 const apps = (id: "plainFrom" | "plainTo") => setting<string[] | undefined>(id) ?? [];
 /** 按用户定的规则：从哪些应用复制的、粘到哪些应用的，总是纯文本。 */
@@ -19,7 +22,7 @@ const ruled = (content: Content, item?: Item): Content => ({
   ...content, plainIn: apps("plainTo"), plain: content.plain || (item && hasText(item) && apps("plainFrom").includes(item.source)) || undefined,
 });
 
-/** 粘贴；没有权限就只放进剪贴板，并说明。 */
+/** 直接粘贴；没有权限就只放进剪贴板，并说明。用过的移到最前面。 */
 async function paste(wanted: Content, item?: Item): Promise<void> {
   const content = ruled(wanted, item);
   const copied = await insert(content).then((r) => r.copied, async (error: unknown) => {
@@ -27,13 +30,14 @@ async function paste(wanted: Content, item?: Item): Promise<void> {
     await clipboard.write(content);
     return true;
   });
-  if (copied) toast(say("已复制，按 ⌘V 粘贴", "Copied. Press ⌘V to paste"));
-  if (item) await used(item.id);
+  const ids = item ? [item.id] : "ids" in wanted ? wanted.ids ?? [] : [];
+  if (ids.length) await used(ids);
+  if (copied) toast(say("Atlas 还不能替你粘贴，先复制好了，按 ⌘V", "Atlas isn’t allowed to paste for you yet. Copied, press ⌘V"));
 }
 
 async function copy(item: Item): Promise<void> {
   await clipboard.write({ id: item.id });
-  await used(item.id);
+  await used([item.id]);
   toast(say("已复制", "Copied"));
 }
 
@@ -166,7 +170,8 @@ function History() {
 }
 
 const emptyText = (filtered: boolean) =>
-  access() === "blocked"
+  broken() ? broken()
+  : access() === "blocked"
     ? say("系统不让 Atlas 读剪贴板，所以没有新记录。到系统设置的“隐私与安全性 › 粘贴”里允许", "macOS doesn’t let Atlas read the clipboard, so nothing new is recorded. Allow it in System Settings › Privacy & Security › Paste")
     : filtered ? say("没有找到", "Nothing found") : say("还没有记录。复制点什么，就会出现在这里", "Nothing yet. Copy something and it shows up here");
 
@@ -317,6 +322,12 @@ async function begin(): Promise<void> {
 tool(
   {
     history: { view: () => <History /> },
+    library: {
+      window: {
+        title: () => say("剪贴板库", "Clipboard library"), width: 1120, height: 720,
+        view: () => <Library copy={copy} together={async (items) => { await clipboard.write({ ids: inOrder(items).map((x) => x.id) }); toast(say("已复制", "Copied")); }} />,
+      },
+    },
     clear: { view: () => <Clear /> },
     pause: { run: togglePause },
     skip: { run: skip },
@@ -324,5 +335,10 @@ tool(
     "paste-next": { run: pasteNext },
     "stop-queue": { run: () => queue.stop() },
   },
-  () => void begin().catch((error: unknown) => setProblem(say(`历史打不开：${String(error)}`, `Couldn’t open the history: ${String(error)}`))),
+  () => void begin().catch((error: unknown) => {
+    // 密钥不在了：数据还在，不删也不重建
+    const why = /data:locked/.test(String(error)) ? say("找不到它的密钥。数据还在，没有删", "its key is missing. Your data hasn’t been deleted") : String(error);
+    broken.set(say(`历史打不开，新复制的也没有记：${why}`, `Couldn’t open the history, so new copies aren’t saved: ${why}`));
+    setProblem(broken());
+  }),
 );

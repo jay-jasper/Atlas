@@ -8,6 +8,10 @@
     "zh": "还剩多少容量、多少次循环、现在用多少电",
     "en": "Capacity left, cycles and what it’s drawing now"
   },
+  "about": {
+    "zh": "电池还剩多少容量、充过多少次、现在用多少瓦，一眼看清。\n\n它每天记一次，所以能看到容量是慢慢变少还是突然掉下来。",
+    "en": "See how much capacity is left, how many cycles the battery has been through and how much power you’re using now.\n\nIt takes a note once a day, so you can tell a slow decline from a sudden drop."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

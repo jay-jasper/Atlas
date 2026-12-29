@@ -1,6 +1,7 @@
 // 处理文件的工具都用的界面：文件从访达里选中的来，也能拖进来或者按按钮挑；下面是选项，做完列出每个的结果。
 import { Button, colors, files as dialogs, look, program, type Running, say, selection, setChrome, type Action } from "atlas-sdk";
 import { cleanup, effect, type JSX, Scroll, signal, Text, View } from "nsh";
+import { here } from "./paths";
 
 export interface Made {
   file: string;
@@ -9,8 +10,7 @@ export interface Made {
   size?: number;
   failed?: string;
 }
-export const nameOf = (path: string) => path.replace(/\/+$/, "").split("/").at(-1)!;
-export const pathOf = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\/[^/]*/, ""));
+export const { nameOf, pathOf } = here;
 const fits = (path: string, types?: string[]) => !types || types.includes(path.split(".").at(-1)!.toLowerCase());
 
 /** 开着的一件活。`stop` 会让程序删掉半成品。 */
@@ -79,7 +79,7 @@ export function Files(props: FilesProps) {
   cleanup(() => stop?.());
 
   const add = (paths: string[]) => {
-    const good = paths.map((p) => p.replace(/\/$/, "")).filter((p) => fits(p, props.types) || (props.folders && !/\.[^/.]{1,5}$/.test(p)));
+    const good = paths.map((p) => p.replace(here.windows ? /[\\/]$/ : /\/$/, "")).filter((p) => fits(p, props.types) || (props.folders && !/\.[^/\\.]{1,5}$/.test(p)));
     if (!good.length) return void (paths.length && failed.set(say("这种文件处理不了", "This kind of file isn’t supported")));
     failed.set("");
     made.set([]);

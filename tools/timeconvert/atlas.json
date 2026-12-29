@@ -8,6 +8,10 @@
     "zh": "时间戳、时区、cron 换成看得懂的时间",
     "en": "Timestamps, time zones and cron in plain words"
   },
+  "about": {
+    "zh": "一串时间戳是哪一天？纽约现在几点？这条 cron 什么时候跑？贴进来就换成看得懂的时间。\n\n常看的几个时区设一次，每次都一起列出来。",
+    "en": "What day is that timestamp? What time is it in New York? When does this cron run? Paste it and read the answer.\n\nSet the time zones you care about and they’re listed every time."
+  },
   "version": "1.0.0",
   "atlasApi": "1.1",
   "category": "developer",

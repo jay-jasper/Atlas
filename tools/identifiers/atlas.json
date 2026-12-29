@@ -8,6 +8,10 @@
     "zh": "UUID、时间排序的 UUID、短编号，一次可以要很多个",
     "en": "UUIDs, time-ordered UUIDs and short IDs, one or many"
   },
+  "about": {
+    "zh": "UUID、按时间排序的 UUID、短编号，要多少个就一次生成多少个，直接复制。",
+    "en": "Generate UUIDs, time-ordered UUIDs or short IDs, as many as you need at once, ready to copy."
+  },
   "version": "1.0.0",
   "atlasApi": "1.0",
   "category": "developer",

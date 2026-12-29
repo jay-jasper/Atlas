@@ -1,5 +1,5 @@
 // 自己定大小和位置：马上放过去，或者存成命令。
-import { Button, Choices, colors, commands, Field, Form, say, setChrome, TextField, toast, windows } from "atlas-sdk";
+import { Button, Choices, colors, commands, Field, Form, type Rect, say, setChrome, TextField, toast, windows } from "atlas-sdk";
 import { effect, signal, Storage, Text, View } from "nsh";
 import { previewOf, type Saved } from "./moves";
 
@@ -18,7 +18,20 @@ const store = (next: Saved[]) => {
   all.set(next);
   return Storage.setItem("saved", JSON.stringify(next));
 };
+export const allSaved = () => all();
 export const savedById = (id: string) => all().find((s) => s.id === id);
+/** 存成命令，编号相同就换掉。Atlas 没答应是 `false`。 */
+export async function keep(saved: Saved, area: Rect): Promise<boolean> {
+  if (!(await commands.save({ id: saved.id, title: saved.title, icon: "assets/custom.svg", keywords: ["自定义位置", "custom"], preview: { frame: previewOf(saved, area) } }))) return false;
+  await store(savedById(saved.id) ? all().map((s) => (s.id === saved.id ? saved : s)) : [...all(), saved]);
+  return true;
+}
+/** 命令没删掉就不从这里拿走，不然它还在搜索里，却不知道该放哪。 */
+export async function forget(id: string): Promise<boolean> {
+  if (!(await commands.delete(id))) return false;
+  await store(all().filter((s) => s.id !== id));
+  return true;
+}
 
 type Unit = "percent" | "points";
 type Side = "0" | "0.5" | "1";
@@ -61,16 +74,13 @@ export function Custom(props: { place: (saved: Saved) => Promise<void> }) {
     if (!saved) return;
     if (!saved.title) return toast(say("先起个名字", "Give it a name first"), true);
     const front = await windows.front().catch(() => null);
-    const area = front?.screens[front.screen]?.area ?? [0, 0, 1920, 1080];
-    const done = await commands.save({ id: saved.id, title: saved.title, icon: "assets/custom.svg", keywords: ["自定义位置", "custom"], preview: { frame: previewOf(saved, area) } });
-    if (!done) return toast(say("没存成，最多存 100 条", "Couldn’t save. The limit is 100"), true);
-    await store([...all(), saved]);
+    const area: Rect = front?.screens[front.screen]?.area ?? [0, 0, 1920, 1080];
+    if (!(await keep(saved, area))) return toast(say("没存成，最多存 100 条", "Couldn’t save. The limit is 100"), true);
     title.set("");
     toast(say(`已存成命令“${saved.title}”，可以搜到，也能设快捷键`, `Saved “${saved.title}”. You can search for it or give it a shortcut`));
   };
   const remove = async (saved: Saved) => {
-    await commands.delete(saved.id);
-    await store(all().filter((s) => s.id !== saved.id));
+    if (!(await forget(saved.id))) toast(say("没删成，再试一次", "Couldn’t delete it. Try again"), true);
   };
   effect(() => setChrome({
     title: say("自定义位置", "Custom position"), search: false,

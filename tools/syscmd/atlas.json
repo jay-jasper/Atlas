@@ -8,6 +8,10 @@
     "zh": "锁屏、睡眠、清空废纸篓、退出全部应用",
     "en": "Lock, sleep, empty the Trash, quit all apps"
   },
+  "about": {
+    "zh": "锁屏、睡眠、清空废纸篓、推出全部磁盘、退出全部应用，打几个字就做，不用去菜单里找。\n\n常用的可以各设一个快捷键。",
+    "en": "Lock the screen, sleep, empty the Trash, eject all disks or quit every app by typing a few letters.\n\nGive the ones you use most a shortcut of their own."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",

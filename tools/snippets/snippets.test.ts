@@ -2,6 +2,8 @@ import { expect, test } from "nsh/test";
 import { argumentsOf, type Around, fill, format, nest, placeCursor, strangers } from "./fill";
 import { plist, readFile, rows } from "./imports";
 import { protect, render } from "./markdown";
+import { preview } from "./preview";
+import { belongs } from "./store";
 
 const now = new Date(2026, 0, 31, 9, 5, 7);
 const around = (more: Partial<Around> = {}): Around => ({ now, chinese: true, clipboard: "剪贴", uuid: () => "ID", snippet: () => undefined, values: {}, ...more });
@@ -68,4 +70,20 @@ test("读文本替换、TextExpander、Alfred、Espanso", () => {
   ])).toEqual([["好", "{date}好", "!hi", "客服"]]);
   const yaml = 'matches:\n  - trigger: ":a"\n    replace: "一\\n二$|$"\n  - triggers: [":b", ":c"]\n    label: 块\n    replace: |\n      第一行\n        缩进\n\n      第三行\n  - trigger: \':d\'\n    replace: 甲 # 说明\n';
   expect(file("base.yml", yaml)).toEqual([["一", "一\n二{cursor}", ":a", ""], ["块", "第一行\n  缩进\n\n第三行", ":b", ""], ["甲", "甲", ":d", ""]]);
+});
+
+const bits = (body: string) => preview({ body, rich: false }, around({ clipboard: "复制的" }), "要填的").pieces.map((p) => `${p.kind}:${p.text}`);
+
+test("预览标出变量填进去的部分和光标；要填的写上名字", () => {
+  expect(bits('你好 {argument name="称呼"}{cursor}，{date}')).toEqual(["plain:你好 ", "value:称呼", "cursor:", "plain:，", "value:2026年1月31日"]);
+  expect(bits('{argument}{argument name="口气" options="客气, 随意"}{clipboard | uppercase}')).toEqual(["value:要填的", "value:客气", "value:复制的"]);
+  expect(preview({ body: "**{clipboard}**{cursor}", rich: true }, around({ clipboard: "a*b" }), "").html).toContain("<b>a*b</b></div>");
+});
+
+test("片段库左边一格里有哪些", () => {
+  const s = { id: "1", name: "地址", body: "上海", rich: 0, keyword: "", tags: "工作, 地址", pinned: 0, updated: 1, used: 0, deleted: null };
+  const shelves = ["all", "used", "pinned", "keyword", "deleted", "#工作", "#工"];
+  expect(shelves.filter((one) => belongs(s, one))).toEqual(["all", "#工作"]);
+  expect(shelves.filter((one) => belongs({ ...s, used: 5, pinned: 1, keyword: ";dz" }, one))).toEqual(["all", "used", "pinned", "keyword", "#工作"]);
+  expect(shelves.filter((one) => belongs({ ...s, deleted: 9, keyword: ";dz" }, one))).toEqual(["deleted"]);
 });

@@ -8,6 +8,10 @@
     "zh": "从图片里取主要的颜色",
     "en": "Pull the main colors out of an image"
   },
+  "about": {
+    "zh": "从一张图片里取出主要的几种颜色，拿来配色。\n\n喜欢的照片、海报，都能变成一组色号。",
+    "en": "Pull the main colors out of a picture and use them as a palette.\n\nAny photo or poster you like can become a set of color codes."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "color",

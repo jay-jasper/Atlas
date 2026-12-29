@@ -8,6 +8,10 @@
     "zh": "屏幕不黑、桌面干净、不弹通知，结束都恢复原样",
     "en": "Screen on, desktop clean, no interruptions. Everything goes back when you’re done"
   },
+  "about": {
+    "zh": "演示前按一下：屏幕不会变黑，桌面图标藏起来，通知不弹。\n\n结束时再按一下，全部恢复原样。自动开勿扰要先设好一次。",
+    "en": "One press before you present: the screen stays on, the desktop icons disappear and notifications stay quiet.\n\nPress again and everything goes back to how it was. Do Not Disturb needs setting up once."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

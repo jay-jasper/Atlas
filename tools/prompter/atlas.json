@@ -8,6 +8,10 @@
     "zh": "稿子贴着摄像头滚，眼睛不用往别处看",
     "en": "Your script scrolls next to the camera, so your eyes stay on it"
   },
+  "about": {
+    "zh": "稿子贴着摄像头滚，看着稿子也像看着镜头。\n\n快一点、慢一点、退回几行，都有命令。字多大、多宽能调。Atlas 录屏时录不进去，别的录屏软件可能会录到。",
+    "en": "Your script scrolls right by the camera, so you look at the lens while you read.\n\nSpeed up, slow down or go back a few lines with a command, and change the text size and width. It doesn’t show in Atlas recordings, though other recorders may pick it up."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

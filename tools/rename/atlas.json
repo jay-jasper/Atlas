@@ -8,11 +8,16 @@
     "zh": "一次改很多文件名，先看结果再改",
     "en": "Rename many files at once and preview the result"
   },
+  "about": {
+    "zh": "一次给很多文件改名，改之前先看到每个文件会变成什么。\n\n改错了可以撤销上一次。",
+    "en": "Rename a lot of files at once, and see every new name before anything changes.\n\nIf it isn’t what you wanted, undo the last batch."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "commands": [

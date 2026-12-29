@@ -74,3 +74,39 @@ export function alarm() {
     return true;
   };
 }
+
+export interface Point {
+  at: number;
+  value: number;
+}
+/** 从 `from` 到 `to` 的一条线。太密时相邻几次合成一点；按钟点分段，时间往前走时线不会抖。 */
+export function curve<T extends { at: number }>(list: T[], of: (one: T) => number | null, from: number, to: number, count = 150): Point[] {
+  const step = (to - from) / count;
+  const slots: { slot: number; at: number; sum: number; n: number }[] = [];
+  for (const one of list) {
+    const value = one.at < from || one.at > to ? null : of(one);
+    if (value === null) continue;
+    const slot = Math.floor(one.at / step);
+    const last = slots.at(-1);
+    if (last?.slot === slot) (last.at += one.at), (last.sum += value), last.n++;
+    else slots.push({ slot, at: one.at, sum: value, n: 1 });
+  }
+  return slots.map(({ at, sum, n }) => ({ at: at / n, value: sum / n }));
+}
+/** 隔得太久的地方断开：睡着了，或者 Atlas 没开。 */
+export function pieces(points: Point[], gap: number): Point[][] {
+  const out: Point[][] = [];
+  points.forEach((point, i) => (i && point.at - points[i - 1]!.at <= gap ? out.at(-1)!.push(point) : out.push([point])));
+  return out;
+}
+/** 离 `at` 最近的一次；差得超过 `gap` 就是那时没有记录。 */
+export function nearest<T extends { at: number }>(list: T[], at: number, gap: number): T | null {
+  let best: T | null = null;
+  for (const one of list) if (!best || Math.abs(one.at - at) < Math.abs(best.at - at)) best = one;
+  return best && Math.abs(best.at - at) <= gap ? best : null;
+}
+/** 图最上面标多少：1、2、5 开头的整数。 */
+export function roundTop(most: number): number {
+  const power = 10 ** Math.floor(Math.log10(Math.max(most, 1)));
+  return [1, 2, 5, 10].find((n) => n * power >= most)! * power;
+}

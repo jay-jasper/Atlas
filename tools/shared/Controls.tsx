@@ -3,7 +3,7 @@ import { colors, look } from "atlas-sdk";
 import { Text } from "nsh";
 import { Checkbox, Slider } from "nsh/base";
 
-const accent = () => (look().dark ? "#0a84ff" : "#007aff");
+const accent = () => look().accent;
 
 export function Check(props: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (

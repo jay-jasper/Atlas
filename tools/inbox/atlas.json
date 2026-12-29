@@ -8,11 +8,16 @@
     "zh": "选中的文件、网址、文字，一步放进来，处理完打勾",
     "en": "Put selected files, links and text in one place, then tick them off"
   },
+  "about": {
+    "zh": "看到想晚点处理的文件、网址、文字，选中，一步放进来，不打断手上的事。\n\n有空时一条条打开，处理完打勾。处理完的也能翻回来看。",
+    "en": "When a file, link or bit of text can wait, select it and drop it in with one step, then get back to what you were doing.\n\nGo through the list when you have time and tick things off. Finished items can still be looked up."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "background": true,

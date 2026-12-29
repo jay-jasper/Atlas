@@ -8,6 +8,10 @@
     "zh": "中文英文都能搜，直接放到光标处",
     "en": "Search by name and insert at the cursor"
   },
+  "about": {
+    "zh": "中文、英文都能搜，例如“笑”或者“fire”，选中就放到光标处。\n\n肤色设一次，以后都用那种。",
+    "en": "Search by name, such as “laugh” or “fire”, and it goes in at the cursor.\n\nSet the skin tone once and it’s used from then on."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",

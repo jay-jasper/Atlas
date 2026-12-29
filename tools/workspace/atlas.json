@@ -8,6 +8,10 @@
     "zh": "记住整套窗口，一下全部还原",
     "en": "Remember a whole set of windows and bring it back at once"
   },
+  "about": {
+    "zh": "把现在这一整套窗口记下来，下次一下全部摆回原位，没开的应用也会打开。\n\n还能按接的显示器各记一套：拔掉再插回来，窗口自己回到原来的地方。",
+    "en": "Save the windows you have open now and put them all back later, opening any apps that aren’t running.\n\nIt can also remember a layout for each set of displays, so your windows return to their places when you plug back in."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",

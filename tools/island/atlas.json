@@ -8,6 +8,10 @@
     "zh": "平时看不见，计时、录制、有谁等你时才出现",
     "en": "Hidden until something’s running or waiting for you"
   },
+  "about": {
+    "zh": "平时看不见。计时、录制在进行，或者有谁在等你时，才在刘海旁边出现。\n\n里面显示什么，看你装了哪些工具。",
+    "en": "Hidden most of the time. It appears beside the notch when a timer or a recording is running, or something is waiting for you.\n\nWhat it shows depends on the tools you’ve installed."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",

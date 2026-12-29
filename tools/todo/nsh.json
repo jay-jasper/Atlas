@@ -1,0 +1,16 @@
+{
+  "name": "Atlas To-do",
+  "id": "atlas.todo",
+  "version": "1.0.0",
+  "build": 1,
+  "locales": ["zh-CN"],
+  "capabilities": {
+    "host": true,
+    "windows": true
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

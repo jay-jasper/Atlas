@@ -8,6 +8,10 @@
     "zh": "调时间、转格式、修乱码、加译文",
     "en": "Shift, convert, fix encoding and add translations"
   },
+  "about": {
+    "zh": "字幕对不上，整体往前往后挪；格式不对，转一种；打开是乱码，修好它。\n\n还能加上译文，用系统翻译，不联网。新的存在旁边，原来的不动。",
+    "en": "Shift subtitles that are out of time, change the format, or fix one that opens as gibberish.\n\nAdd a translation too, using the offline system translator. The new file is saved next to the original."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "speech",

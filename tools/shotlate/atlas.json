@@ -8,6 +8,10 @@
     "zh": "框一块，译文盖在原来的位置上",
     "en": "Pick an area and see the translation in place"
   },
+  "about": {
+    "zh": "看外语软件、漫画、图片时，框一块，译文直接盖在原来的位置上，不用对着看。\n\n认字和翻译都在本机做。保存好的图片也能翻。",
+    "en": "Pick an area of an app, a comic or a picture and the translation appears right over the original text.\n\nReading and translating both happen on your computer. Saved pictures work too."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

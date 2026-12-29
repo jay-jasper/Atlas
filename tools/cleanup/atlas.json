@@ -8,6 +8,10 @@
     "zh": "清掉能自动重建的缓存，每项写明删了会怎样",
     "en": "Clear caches that rebuild themselves, with a plain note on what each one means"
   },
+  "about": {
+    "zh": "只清那些能自动重建的缓存，每一项都写明删了会怎样，你看过再勾。\n\n选中的移到废纸篓，不是直接删掉，清空废纸篓以前都拿得回来。",
+    "en": "It only offers caches that rebuild themselves, and says what happens if you remove each one before you decide.\n\nWhat you pick goes to the Trash, so you can get it back until you empty it."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

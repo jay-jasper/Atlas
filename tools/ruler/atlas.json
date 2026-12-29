@@ -8,6 +8,10 @@
     "zh": "把鼠标放在两个东西中间，直接读出间距",
     "en": "Hover between two things to read the gap"
   },
+  "about": {
+    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。\n\n核对设计稿时很快。量的时候按 P，随时换单位。",
+    "en": "Put the pointer between two things and read the gap, with no lines to drag.\n\nIt’s a fast way to check a design. Press P while measuring to change units."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "color",

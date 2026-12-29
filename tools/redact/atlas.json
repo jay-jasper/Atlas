@@ -8,6 +8,10 @@
     "zh": "找出邮箱、电话、卡号、密钥和脸，实心遮住",
     "en": "Finds emails, phone numbers, cards, keys and faces, and covers them"
   },
+  "about": {
+    "zh": "发截图之前，自动找出邮箱、电话、卡号、密钥和人脸，用实心色块遮住，不是能还原的模糊。\n\n可以框屏幕上的一块，也可以选图片。在本机找，不上传。发出去之前还是自己再看一眼。",
+    "en": "Before you share a screenshot, it finds emails, phone numbers, card numbers, keys and faces and covers them with solid blocks, not a blur that can be undone.\n\nUse an area of the screen or a picture. Everything stays on your computer. Do look it over yourself before sending."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

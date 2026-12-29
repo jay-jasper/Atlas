@@ -8,11 +8,16 @@
     "zh": "几套方案随开随关，改之前自动备份",
     "en": "Turn sets of host entries on and off, with a backup before each change"
   },
+  "about": {
+    "zh": "开发、测试、正式环境各存一套，随开随关，不用手改系统文件。\n\n每次改之前自动备份，能恢复。改的时候，系统会要管理员密码。",
+    "en": "Keep a set of hosts for development, testing and production, and switch them on or off without editing the system file by hand.\n\nA backup is made before every change and you can restore it. macOS asks for an administrator password each time."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "teal",
   "commands": [
@@ -63,8 +68,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "改 /etc/hosts，每次系统会要管理员密码",
-      "en": "Changes /etc/hosts. macOS asks for an admin password each time"
+      "zh": "改系统的 Hosts 文件，每次系统会要管理员密码",
+      "en": "Changes the system’s hosts file. macOS asks for an admin password each time"
     }
   }
 }

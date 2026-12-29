@@ -8,11 +8,16 @@
     "zh": "脚本放进文件夹就成了命令，能处理选中的内容；认得 Raycast 的写法",
     "en": "Scripts in a folder become commands and can work on your selection. Reads Raycast’s format"
   },
+  "about": {
+    "zh": "把脚本放进文件夹，它就成了 Atlas 里的一条命令，能搜、能设快捷键，也能处理选中的内容。\n\nRaycast 脚本的写法也认得。新放进来的脚本，要你看过内容才会运行。",
+    "en": "Drop a script into a folder and it becomes a command in Atlas. Search for it, give it a shortcut, or run it on what you’ve selected.\n\nScripts written for Raycast work too. A new script only runs after you’ve looked at what’s in it."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "automation",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "gray",
   "commands": [

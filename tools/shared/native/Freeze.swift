@@ -31,6 +31,11 @@ struct Shot {
         let parts = [CGFloat(p.r) / 255, CGFloat(p.g) / 255, CGFloat(p.b) / 255, 1]
         return CGColor(colorSpace: space, components: parts).flatMap(NSColor.init(cgColor:)) ?? .black
     }
+    func hex(_ x: Int, _ y: Int) -> String {
+        let own = color(x, y)
+        let rgb = own.usingColorSpace(.sRGB) ?? own
+        return String(format: "#%02X%02X%02X", Int((rgb.redComponent * 255).rounded()), Int((rgb.greenComponent * 255).rounded()), Int((rgb.blueComponent * 255).rounded()))
+    }
     private func alike(_ a: (r: Int, g: Int, b: Int), _ b: (r: Int, g: Int, b: Int), _ slack: Int) -> Bool {
         abs(a.r - b.r) <= slack && abs(a.g - b.g) <= slack && abs(a.b - b.b) <= slack
     }
@@ -160,6 +165,9 @@ class Frozen: NSView {
         context.draw(shot.image, in: bounds)
         context.restoreGState()
     }
+}
+
+extension NSView {
     /// 一块说明，放在鼠标旁边，靠边时换到另一侧。
     func label(_ text: String, near point: CGPoint, swatch: NSColor? = nil) {
         let words = NSAttributedString(string: text, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white])
@@ -175,6 +183,34 @@ class Frozen: NSView {
             NSBezierPath(roundedRect: CGRect(x: box.minX + 10, y: box.midY - 7, width: 14, height: 14), xRadius: 4, yRadius: 4).fill()
         }
         words.draw(at: CGPoint(x: box.minX + 10 + extra, y: box.minY + 6))
+    }
+    /// 放大镜：一格一个像素，中间那格是 `x`、`y`。返回它占的地方。要在左上角是 0,0 的界面里画。
+    @discardableResult
+    func lens(_ shot: Shot, _ x: Int, _ y: Int, center: CGPoint) -> CGRect {
+        let (cell, count) = (CGFloat(9), 15)
+        let side = cell * CGFloat(count)
+        let box = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(ovalIn: box).addClip()
+        for row in 0..<count {
+            for column in 0..<count {
+                let (px, py) = (x + column - count / 2, y + row - count / 2)
+                let inside = px >= 0 && py >= 0 && px < shot.width && py < shot.height
+                (inside ? shot.color(px, py) : .black).setFill()
+                CGRect(x: box.minX + CGFloat(column) * cell, y: box.minY + CGFloat(row) * cell, width: cell, height: cell).fill()
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        for (color, width) in [(NSColor.black.withAlphaComponent(0.5), CGFloat(4)), (.white, 2)] {
+            color.setStroke()
+            let ring = NSBezierPath(ovalIn: box)
+            ring.lineWidth = width
+            ring.stroke()
+            let middle = NSBezierPath(rect: CGRect(x: center.x - cell / 2, y: center.y - cell / 2, width: cell, height: cell))
+            middle.lineWidth = width / 2
+            middle.stroke()
+        }
+        return box
     }
 }
 

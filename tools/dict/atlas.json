@@ -8,6 +8,10 @@
     "zh": "选中一个词，第一行就是释义，不联网",
     "en": "Select a word and see what it means, offline"
   },
+  "about": {
+    "zh": "选中一个词，第一行就是释义，不用切到浏览器。\n\n用的是系统自带的词典，不联网。",
+    "en": "Select a word and the first line is its meaning, without a trip to the browser.\n\nIt uses the dictionaries built into macOS and never goes online."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "speech",

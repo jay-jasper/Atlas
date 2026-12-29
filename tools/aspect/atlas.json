@@ -8,6 +8,10 @@
     "zh": "把 16:9 这样的框画在屏幕上，录屏里看不见",
     "en": "Draws a frame such as 16:9 on screen that recordings don’t show"
   },
+  "about": {
+    "zh": "录竖屏视频、做封面时，先把 16:9、9:16 这样的框画在屏幕上，知道东西会不会出界。\n\n框只有你看得见，录屏里没有。框里还能再画参考线。",
+    "en": "Recording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture.\n\nOnly you see it. It doesn’t show up in recordings, and you can add guides inside the frame."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

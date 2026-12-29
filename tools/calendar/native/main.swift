@@ -103,7 +103,7 @@ func hex(_ color: CGColor?) -> String {
     return String(format: "#%02x%02x%02x", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
 }
 func row(_ e: EKEvent) -> [String: Any] {
-    var one: [String: Any] = ["id": e.eventIdentifier ?? "", "title": e.title ?? "", "start": ms(e.startDate), "end": ms(e.endDate), "allDay": e.isAllDay, "calendar": e.calendar?.title ?? "", "color": hex(e.calendar?.cgColor), "place": e.location ?? ""]
+    var one: [String: Any] = ["id": e.eventIdentifier ?? "", "title": e.title ?? "", "start": ms(e.startDate), "end": ms(e.endDate), "allDay": e.isAllDay, "calendar": e.calendar?.title ?? "", "color": hex(e.calendar?.cgColor), "place": e.location ?? "", "writable": e.calendar?.allowsContentModifications ?? false, "repeats": e.hasRecurrenceRules, "notes": String((e.notes ?? "").prefix(2000))]
     if let link = room([e.url?.absoluteString, e.location, e.notes]) { one["link"] = link }
     return one
 }
@@ -111,6 +111,13 @@ func events(_ from: Date, _ to: Date, _ hidden: Set<String>) -> [EKEvent] {
     let calendars = store.calendars(for: .event).filter { !hidden.contains($0.calendarIdentifier) }
     guard !calendars.isEmpty else { return [] }
     return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: calendars)).filter { e in e.status != .canceled && !(e.attendees ?? []).contains { $0.isCurrentUser && $0.participantStatus == .declined } }.sorted { $0.startDate < $1.startDate }
+}
+
+/// 重复的日程每一次编号都一样，按编号只能拿到第一次，所以还要看是哪天开始的。
+func find(_ id: Any?, _ at: Any?) -> EKEvent? {
+    guard let id = id as? String else { return nil }
+    guard let start = date(at) else { return store.event(withIdentifier: id) }
+    return store.events(matching: store.predicateForEvents(withStart: start.addingTimeInterval(-1), end: start.addingTimeInterval(86400), calendars: nil)).first { $0.eventIdentifier == id && abs($0.startDate.timeIntervalSince(start)) < 1 }
 }
 
 let word = CommandLine.arguments.dropFirst().first
@@ -181,7 +188,21 @@ listen { d in
             tell(["made": event.eventIdentifier ?? "", "in": event.calendar.title])
         } catch { tell(["failed": explain(error)]) }
     }
-    if let id = d["remove"] as? String, let event = store.event(withIdentifier: id) { do { try store.remove(event, span: .thisEvent, commit: true) } catch { tell(["failed": explain(error)]) } }
+    if let e = d["call"] as? [String: Any] { Call.show(e) }
+    if let id = d["remove"] {
+        do {
+            guard let event = find(id, d["at"]) else { throw Problem("这个日程已经不在了", "That event is gone") }
+            try store.remove(event, span: .thisEvent, commit: true)
+        } catch { tell(["failed": explain(error)]) }
+    }
+    // 改时间，重复的只改这一次
+    if let id = d["move"], let start = date(d["start"]), let end = date(d["end"]) {
+        do {
+            guard let event = find(id, d["at"]) else { throw Problem("这个日程已经不在了", "That event is gone") }
+            (event.isAllDay, event.startDate, event.endDate) = (d["allDay"] as? Bool ?? event.isAllDay, start, end)
+            try store.save(event, span: .thisEvent, commit: true)
+        } catch { tell(["failed": explain(error)]) }
+    }
     if let id = d["show"] as? String, let event = store.event(withIdentifier: id) {
         _ = NSWorkspace.shared.open(URL(string: "ical://ekevent/\(event.calendarItemIdentifier)?method=show&options=more")!)
     }

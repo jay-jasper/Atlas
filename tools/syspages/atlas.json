@@ -8,6 +8,10 @@
     "zh": "搜到哪一项，直接打开那一页",
     "en": "Jump straight to any page in System Settings"
   },
+  "about": {
+    "zh": "想改一项系统设置，记不得在哪一页？搜名字，直接打开那一页。",
+    "en": "Can’t remember where a system setting lives? Search for it and go straight to that page."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",

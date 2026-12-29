@@ -8,6 +8,10 @@
     "zh": "外接显示器的亮度、对比度、音量，不用按它的按钮",
     "en": "Brightness, contrast and volume for external displays, without their buttons"
   },
+  "about": {
+    "zh": "外接显示器的亮度、对比度、音量，在电脑上就能调，不用去摸它背后的按钮。\n\n键盘上的亮度键也能管外接的那块，鼠标在哪块屏就调哪块，这个要“辅助功能”权限。",
+    "en": "Adjust the brightness, contrast and volume of an external display from your computer instead of the buttons behind it.\n\nThe brightness keys can control it as well, following whichever screen the pointer is on. That part needs the Accessibility permission."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",

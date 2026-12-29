@@ -8,13 +8,83 @@
     "zh": "选中就翻，自己判断方向，默认不联网",
     "en": "Select and translate. It picks the direction and works offline by default"
   },
+  "about": {
+    "zh": "选中文字，按一下就翻，中翻英还是英翻中它自己判断。翻完可以直接换掉原文。\n\n默认用系统的离线翻译，文字不离开电脑。想用 DeepL 或自己的接口，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文。",
+    "en": "Select text and press a key. It works out the direction for you, and can put the translation right where the original was.\n\nBy default it uses the system’s offline translation, so text never leaves your computer. DeepL or your own service only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.3",
   "category": "speech",
   "platforms": [
     "macos"
   ],
   "color": "teal",
+  "looks": [
+    {
+      "id": "letter",
+      "name": {
+        "zh": "信笺",
+        "en": "Letter"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#f4faff",
+        "text": "#1d2832",
+        "sub": "#51606c",
+        "selected": "#d6e6f5",
+        "accent": "#2971c6"
+      },
+      "dark": {
+        "panel": "#11181e",
+        "text": "#edf3f8",
+        "sub": "#a2acb6",
+        "selected": "#26333f",
+        "accent": "#63a7fc"
+      }
+    },
+    {
+      "id": "olive",
+      "name": {
+        "zh": "橄榄",
+        "en": "Olive"
+      },
+      "light": {
+        "panel": "#f8fbf0",
+        "text": "#252916",
+        "sub": "#5b614a",
+        "selected": "#e1e8cd",
+        "accent": "#5f7a1f"
+      },
+      "dark": {
+        "panel": "#16190d",
+        "text": "#f1f3ea",
+        "sub": "#a9ad9c",
+        "selected": "#30341f",
+        "accent": "#93b25a"
+      }
+    },
+    {
+      "id": "lavender",
+      "name": {
+        "zh": "薰衣草",
+        "en": "Lavender"
+      },
+      "light": {
+        "panel": "#faf8ff",
+        "text": "#292237",
+        "sub": "#605874",
+        "selected": "#e7deff",
+        "accent": "#815dcf"
+      },
+      "dark": {
+        "panel": "#191422",
+        "text": "#f3f0fb",
+        "sub": "#ada7bc",
+        "selected": "#342d46",
+        "accent": "#ad8dfe"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "translate",
@@ -34,6 +104,22 @@
         "翻译",
         "英文",
         "中文"
+      ]
+    },
+    {
+      "id": "desk",
+      "title": {
+        "zh": "翻译台",
+        "en": "Translation desk"
+      },
+      "mode": "window",
+      "icon": "assets/translate.svg",
+      "keywords": [
+        "translate",
+        "history",
+        "长文",
+        "对照",
+        "翻译历史"
       ]
     },
     {

@@ -8,11 +8,16 @@
     "zh": "各个浏览器的书签和浏览历史一起搜",
     "en": "Search bookmarks and history from every browser"
   },
+  "about": {
+    "zh": "同时用几个浏览器，常常想不起书签存在哪一个里。这里一起搜，浏览历史也能搜。\n\n书签和历史只在这台电脑上读，不上传。",
+    "en": "With more than one browser, it’s hard to remember where you saved something. Search all their bookmarks together, and the history too.\n\nEverything is read on your computer and never uploaded."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "commands": [

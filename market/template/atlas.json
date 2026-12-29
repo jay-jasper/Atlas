@@ -1,17 +1,22 @@
 {
   "id": "your-name.hello",
-  "name": { "zh": "打个招呼", "en": "Say hello" },
-  "summary": { "zh": "一句话说明它做什么", "en": "One line about what it does" },
+  "name": { "zh-Hans": "打个招呼", "en": "Say hello", "ja": "あいさつ" },
+  "summary": { "zh-Hans": "一句话说明它做什么", "en": "One line about what it does", "ja": "何をするかを一行で" },
+  "about": {
+    "zh-Hans": "在应用市场的详情页里看。写它解决什么麻烦、怎么用、和别的有什么不同。\n\n空一行就是另起一段。",
+    "en": "Shown on the tool’s page in the market. Say what problem it solves, how you use it, and what sets it apart.\n\nA blank line starts a new paragraph.",
+    "ja": "マーケットの詳細ページに表示されます。どんな困りごとを解決し、どう使い、何が違うのかを書きます。\n\n空行で段落が変わります。"
+  },
   "version": "1.0.0",
-  "atlasApi": "1.0",
+  "atlasApi": "1.4",
   "category": "productivity",
   "commands": [
-    { "id": "greet", "title": { "zh": "打个招呼", "en": "Say hello" }, "mode": "view", "icon": "assets/hello.svg" }
+    { "id": "greet", "title": { "zh-Hans": "打个招呼", "en": "Say hello", "ja": "あいさつ" }, "mode": "view", "icon": "assets/hello.svg", "hotkey": "ctrl+alt+h" }
   ],
   "settings": [
-    { "id": "loud", "type": "switch", "title": { "zh": "大声", "en": "Loud" }, "default": false }
+    { "id": "loud", "type": "switch", "title": { "zh-Hans": "大声", "en": "Loud", "ja": "大きな声" }, "default": false }
   ],
   "permissions": {
-    "clipboard.write": { "zh": "复制你选的那句话", "en": "Copies the greeting you pick" }
+    "clipboard.write": { "zh-Hans": "复制你选的那句话", "en": "Copies the greeting you pick", "ja": "選んだあいさつをコピーします" }
   }
 }

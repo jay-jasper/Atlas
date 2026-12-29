@@ -8,6 +8,10 @@
     "zh": "拖着东西晃一晃，架子就出现；先放着，换个地方再拖出去",
     "en": "Shake while dragging to open a shelf. Drop things there, then drag them out somewhere else"
   },
+  "about": {
+    "zh": "拖着文件晃一晃鼠标，架子就出现。先放上去，换到别的窗口再拖出来，不用把两个窗口摆在一起。\n\n选中的东西也能直接放上去。拖出去以后留不留，由你定。",
+    "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nYou can also send the current selection to it, and choose whether things stay after you drag them out."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",

@@ -1,4 +1,4 @@
-import { type Action, colors, copyText, db, List, openCommand, say, searchText, setChrome, toast, tool, widget } from "atlas-sdk";
+import { type Action, Button, colors, copyText, db, List, openCommand, say, searchText, setChrome, toast, tool, tools, widget } from "atlas-sdk";
 import { cleanup, effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
 import { Input, TextView } from "nsh/base";
 
@@ -123,5 +123,46 @@ function All(props: { gone?: boolean }) {
     />
   );
 }
+/** 别的工具按编号打开一条，例如待办里关联的。 */
+function Linked(props: { id: string }) {
+  const found = resource(async () => { round(); return (await ask("id = ?", [props.id]))[0] ?? null; });
+  const restore = () => change("UPDATE notes SET gone = NULL WHERE id = ?", [props.id]);
+  effect(() => {
+    if (found() && !found()!.gone) return;
+    setChrome({ search: false, title: say("关联的笔记", "Linked note"), actions: [{ title: say("全部笔记", "All notes"), run: () => openCommand("list") }] });
+  });
+  return (
+    <If when={found() && !found()!.gone} else={
+      <View style={{ padding: 20, gap: 12, alignItems: "flex-start" }}>
+        <Text style={{ fontSize: 14, lineHeight: 21, color: colors().sub }}>{found.loading() ? "" : found.error() ? (found.error() as Error).message : found()?.gone ? say(`“${titleOf(found()!.text)}”已经删掉了`, `“${titleOf(found()!.text)}” was deleted`) : say("这台电脑上没有这条笔记。它可能清掉了，或者写在另一台电脑上", "This note isn’t on this computer. It may have been removed, or written on another one")}</Text>
+        <If when={found()?.gone}><Button title={say("找回来", "Restore it")} onPress={() => void restore()} /></If>
+      </View>
+    }>
+      <Write id={props.id} />
+    </If>
+  );
+}
+/** 替待办选一条笔记，选好了交回去。 */
+function Pick(props: { ask: string }) {
+  const { id, title } = JSON.parse(props.ask) as { id: string; title: string };
+  const found = resource(async () => {
+    const like = `%${searchText().trim().replace(/[\\%_]/g, "\\$&")}%`;
+    return await ask("gone IS NULL AND text LIKE ? ESCAPE '\\'", [like]);
+  });
+  return (
+    <List
+      items={found() ?? []}
+      loading={found.loading() && !found()}
+      id={(n) => n.id}
+      title={(n) => titleOf(n.text)}
+      detail={(n) => new Date(Number(n.at)).toLocaleDateString()}
+      selectFirst={searchText() !== ""}
+      placeholder={say(`选一条笔记，关联到“${title}”`, `Pick a note for “${title}”`)}
+      empty={found.error() ? (found.error() as Error).message : searchText() ? say("没有找到", "Nothing found") : say("还没有笔记", "No notes yet")}
+      actions={(n) => [{ title: say("关联这条", "Link this note"), run: async () => { if (!(await tools.open("atlas.todo/link", { text: JSON.stringify({ id, note: n.id, title: titleOf(n.text) }) }))) throw new Error(say("待办清单没有装，或者停用了", "To-do isn’t installed or is turned off")); } }]}
+      always={[{ title: say("新笔记", "New note"), shortcut: "mod+n", run: () => openCommand("write") }]}
+    />
+  );
+}
 widget.onPick((id) => openCommand("write", { id }));
-tool({ write: { view: (input) => <Write id={input.id} text={input.text} /> }, list: { view: () => <All /> }, gone: { view: () => <All gone /> } }, () => void show());
+tool({ write: { view: (input) => <Write id={input.id} text={input.text} /> }, list: { view: () => <All /> }, gone: { view: () => <All gone /> }, open: { view: (input) => <Linked id={input.text ?? ""} /> }, pick: { view: (input) => <Pick ask={input.text ?? "{}"} /> } }, () => void show());

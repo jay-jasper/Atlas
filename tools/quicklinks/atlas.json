@@ -8,6 +8,10 @@
     "zh": "带参数的网址，一个词就能搜",
     "en": "Turn any URL into a search command"
   },
+  "about": {
+    "zh": "常查的网站，把搜索词的位置空出来存一次，以后打一个词就直达结果。\n\n文件夹和应用也能存。",
+    "en": "Save a site you search often with a gap for the search term, and jump straight to the results next time.\n\nFolders and apps work too."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "launcher",

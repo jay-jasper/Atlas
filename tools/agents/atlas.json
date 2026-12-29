@@ -8,6 +8,10 @@
     "zh": "Claude Code、Codex 在等你或做完了，马上看见，一点就回到那个终端",
     "en": "See when Claude Code or Codex needs you or is done, and jump back to its terminal"
   },
+  "about": {
+    "zh": "Claude Code 或 Codex 停下来等你，或者一件事做完了，马上告诉你。点一下就回到那个终端，不用一个个窗口翻。\n\n第一次用要先连接：它会在 Claude Code 和 Codex 的设置里加几行，好知道会话的状态。在等你、做完了，这两种提醒可以分开关。",
+    "en": "When Claude Code or Codex stops to wait for you, or finishes, you hear about it right away. One click takes you back to that terminal.\n\nConnect it once before you start: it adds a few lines to the Claude Code and Codex settings so it can follow each session. The two kinds of reminder can be turned off separately."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "ai",

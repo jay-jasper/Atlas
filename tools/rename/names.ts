@@ -1,4 +1,6 @@
 // 新名字怎么来。只算，不碰文件。
+import { here, type pathsOn } from "../shared/paths";
+
 export interface Rule {
   find: string;
   regex: boolean;
@@ -19,15 +21,15 @@ export interface Renamed {
   name: string;
   problem?: "same" | "taken" | "bad" | "long";
 }
-const nameOf = (path: string) => path.split("/").at(-1)!;
-const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
+/** Windows 不让用的字符，和留给设备的名字。末尾的点和空格会被它悄悄去掉。 */
+const refused = /[<>:"/\\|?*\0-\x1f]|[. ]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 /** 隐藏文件开头的点不是扩展名。 */
 export function split(name: string): [string, string] {
   const dot = name.lastIndexOf(".");
   return dot > 0 && /^\.[\p{L}\p{N}]{1,10}$/u.test(name.slice(dot)) ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
 }
 /** 写错的正则直接抛错，内容给用户看。 */
-export function rename(items: Item[], rule: Rule): Renamed[] {
+export function rename(items: Item[], rule: Rule, { windows, nameOf, folderOf }: ReturnType<typeof pathsOn> = here): Renamed[] {
   const pattern = rule.find ? new RegExp(rule.regex ? rule.find : rule.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gu") : null;
   const width = String(rule.start + items.length - 1).length;
   const next = items.map((item, i): Renamed => {
@@ -44,10 +46,10 @@ export function rename(items: Item[], rule: Rule): Renamed[] {
     if (rule.letters === "lower") name = name.toLowerCase();
     if (rule.letters === "title") name = name.toLowerCase().replace(/(^|[^\p{L}\p{N}'’])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
     name = name.trim() + ext;
-    const bad = !name || name === ext || /[/:\0]/.test(name) || name.startsWith(".") !== old.startsWith(".");
-    return { path: item.path, name, problem: bad ? "bad" : new TextEncoder().encode(name).length > 255 ? "long" : name === old ? "same" : undefined };
+    const bad = !name || name === ext || (windows ? refused : /[/:\0]/).test(name) || name.startsWith(".") !== old.startsWith(".");
+    return { path: item.path, name, problem: bad ? "bad" : (windows ? name.length : new TextEncoder().encode(name).length) > 255 ? "long" : name === old ? "same" : undefined };
   });
-  // Mac 默认不分大小写，也不分两种写法的重音
+  // 两边默认都不分大小写；Mac 还不分两种写法的重音
   const key = (one: Renamed) => `${folderOf(one.path)}/${one.name}`.normalize("NFD").toLowerCase();
   const seen = new Map<string, number>();
   for (const one of next) seen.set(key(one), (seen.get(key(one)) ?? 0) + 1);

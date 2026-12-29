@@ -8,11 +8,16 @@
     "zh": "等你评审的、挂掉的构建、提到你的，GitHub 和 GitLab 都行",
     "en": "Reviews waiting for you, failed builds and mentions, from GitHub and GitLab"
   },
+  "about": {
+    "zh": "有人等你评审、构建挂了、有人提到你，GitHub 和 GitLab 的都在一张表里，点一下就在浏览器里打开。\n\n三种提醒可以分开关。要用你自己的令牌连接。",
+    "en": "Reviews waiting for you, failed builds and mentions from GitHub and GitLab, all in one list. Click one to open it in your browser.\n\nEach of the three reminders can be turned off. You connect with your own token."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "developer",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "gray",
   "background": true,

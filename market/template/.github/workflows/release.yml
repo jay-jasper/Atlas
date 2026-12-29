@@ -9,7 +9,14 @@ permissions:
   attestations: write
 jobs:
   release:
+    # 自带本地程序（rust/）的，改成 macos-latest：程序要在它运行的系统上编译。
+    # 几个系统都支持的，写 strategy.matrix.os: [macos-latest, windows-latest]，每个系统各出一个包
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: native-shell/setup-nsh@v1
@@ -21,6 +28,5 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: out/*.atlasplugin
-      - run: gh release create "$GITHUB_REF_NAME" out/*.atlasplugin --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --generate-notes
+      - run: gh release upload "$GITHUB_REF_NAME" out/*.atlasplugin

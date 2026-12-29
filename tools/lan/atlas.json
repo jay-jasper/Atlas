@@ -8,11 +8,16 @@
     "zh": "同一个网络里传文件、文件夹、文字，手机和别的电脑装 LocalSend 就能互传",
     "en": "Send files, folders and text on your network. Works with LocalSend on phones and other computers"
   },
+  "about": {
+    "zh": "同一个网络里，把文件、文件夹、文字直接传给另一台设备，不经过别人的服务器。\n\n手机和别的电脑装 LocalSend 就能互传。要不要接收由你决定，收到的存在“下载”。",
+    "en": "Send files, folders and text straight to another device on the same network, with no server in between.\n\nPhones and other computers can join in with LocalSend. You decide whether to accept, and what you receive goes to Downloads."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "background": true,

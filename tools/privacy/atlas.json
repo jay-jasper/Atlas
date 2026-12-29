@@ -8,6 +8,10 @@
     "zh": "哪个应用在用麦克风、摄像头、录屏，都记下来",
     "en": "Which app is using your microphone, camera or screen, with a history"
   },
+  "about": {
+    "zh": "哪个应用用过麦克风、摄像头、录过屏，什么时候用的，都记下来，之后能查。\n\n什么情况下要当场告诉你，由你定。",
+    "en": "A record of which apps used the microphone or camera, or recorded the screen, and when.\n\nChoose when you want to be told right away."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

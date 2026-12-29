@@ -8,6 +8,10 @@
     "zh": "边打边看匹配到哪，分组和替换结果都列出来",
     "en": "See matches, groups and replacements as you type"
   },
+  "about": {
+    "zh": "边打边看匹配到了哪里，每个分组抓到什么，替换以后是什么样，都列出来。\n\n改对了再放进代码里。",
+    "en": "Watch what matches as you type, with each group and the result of a replacement listed.\n\nGet it right here, then move it into your code."
+  },
   "version": "1.0.0",
   "atlasApi": "1.0",
   "category": "developer",

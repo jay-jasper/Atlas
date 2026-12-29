@@ -8,6 +8,10 @@
     "zh": "大写锁定变成能用的键，不装驱动",
     "en": "Make Caps Lock useful, with no driver"
   },
+  "about": {
+    "zh": "大写锁定平时几乎用不到，把它变成有用的键，再配上别的键打开应用。\n\n不装驱动，随时能暂停，恢复成原来的样子。",
+    "en": "You hardly ever need Caps Lock. Turn it into a useful key and combine it with others to open apps.\n\nThere’s no driver to install, and you can pause it at any time."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

@@ -14,6 +14,8 @@ export interface Snippet {
   tags: string;
   pinned: number;
   updated: number;
+  /** 上次插入是什么时候，没用过是 0。只管本机。 */
+  used: number;
   /** 删掉的时间；没删是 `null`。 */
   deleted: number | null;
 }
@@ -34,7 +36,12 @@ export const byName = (name: string) => alive().find((s) => s.name === name)?.bo
 export const tagsOf = (s: Pick<Snippet, "tags">) => s.tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean);
 export const allTags = () => [...new Set(alive().flatMap(tagsOf))].sort();
 
-const COLUMNS = "id, name, body, rich, keyword, tags, pinned, updated, deleted";
+/** 片段库左边的一格；标签写成 `#标签`。 */
+export const belongs = (s: Snippet, shelf: string): boolean =>
+  shelf === "deleted" ? s.deleted !== null
+    : s.deleted === null && (shelf === "all" || (shelf === "used" && s.used > 0) || (shelf === "pinned" && s.pinned === 1) || (shelf === "keyword" && s.keyword !== "") || (shelf.startsWith("#") && tagsOf(s).includes(shelf.slice(1))));
+
+const COLUMNS = "id, name, body, rich, keyword, tags, pinned, updated, used, deleted";
 const reload = async () => void all.set(await db.query<Snippet>(`SELECT ${COLUMNS} FROM snippets ORDER BY pinned DESC, max(used, updated) DESC`));
 
 export async function prepare(now = Date.now()): Promise<void> {
@@ -65,9 +72,9 @@ const put = (id: string, draft: Draft, now: number): { sql: string; params: Valu
 });
 
 /** 几台电脑之间同步的内容。`used` 只影响本机的排列，不同步。 */
-type Shared = Omit<Snippet, "id" | "updated">;
+type Shared = Omit<Snippet, "id" | "updated" | "used">;
 const toShare = (s: Snippet): SyncItem => {
-  const { id, updated: _, ...value } = s;
+  const { id, updated: _, used: __, ...value } = s;
   // 删掉的还留在"最近删除"里，所以内容也带着
   return { key: id, value, deleted: s.deleted !== null };
 };
@@ -97,8 +104,11 @@ export async function receive(changes: SyncChange[], now = Date.now()): Promise<
 
 export const follow = () => sync.follow({ all: () => all().map((s) => ({ ...toShare(s), made: s.updated, at: s.updated })), apply: receive });
 
+/** 存进去以后是什么样：名字留空就用第一行。 */
+export const settle = (draft: Draft): Draft => ({ ...draft, name: draft.name.trim() || draft.body.trim().split("\n")[0]!.slice(0, 60), keyword: draft.keyword.trim() });
+
 export async function save(draft: Draft, id: string = crypto.randomUUID()): Promise<void> {
-  await db.run([put(id, { ...draft, name: draft.name.trim() || draft.body.trim().split("\n")[0]!.slice(0, 60), keyword: draft.keyword.trim() }, Date.now())]);
+  await db.run([put(id, settle(draft), Date.now())]);
   await reload();
   await share([id]);
 }

@@ -8,6 +8,10 @@
     "zh": "F1、F2 是功能键还是亮度，一个快捷键切换",
     "en": "Switch F1, F2 between function keys and brightness"
   },
+  "about": {
+    "zh": "写代码要 F1、F2，平时要调亮度和音量。按一下就换，不用进系统设置。",
+    "en": "Use F1 and F2 as function keys while you work, then switch back to brightness and volume. One command, with no trip to System Settings."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

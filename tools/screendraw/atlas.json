@@ -8,6 +8,10 @@
     "zh": "讲解时直接在屏幕上画，也能定住放大",
     "en": "Draw right on the screen while you explain, or freeze and zoom in"
   },
+  "about": {
+    "zh": "讲解时直接在屏幕上画圈、画箭头。\n\n看不清的地方，定住屏幕放大了讲。",
+    "en": "Circle things and draw arrows right on the screen as you explain.\n\nFor small details, freeze the screen and zoom in."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

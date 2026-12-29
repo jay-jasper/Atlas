@@ -8,6 +8,10 @@
     "zh": "录音和视频转成文字或字幕，不用上传",
     "en": "Turn recordings and videos into text or subtitles, without uploading them"
   },
+  "about": {
+    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。\n\n在本机转，声音不离开这台电脑。结果存在原文件旁边。",
+    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles.\n\nIt runs on your computer and the audio never leaves it. The result is saved next to the original file."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "speech",

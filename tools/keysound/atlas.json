@@ -8,6 +8,10 @@
     "zh": "打字时有机械键盘的声音，按下和抬起不一样",
     "en": "Mechanical keyboard sounds while you type, different for press and release"
   },
+  "about": {
+    "zh": "打字时有机械键盘的声音，按下和抬起不一样。\n\n它只知道有键按下，不记是哪个键。要系统的“输入监控”权限。",
+    "en": "Hear a mechanical keyboard as you type, with different sounds for pressing and releasing.\n\nIt doesn’t record which keys you press. It needs the Input Monitoring permission from macOS."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

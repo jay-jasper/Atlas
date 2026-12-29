@@ -8,6 +8,10 @@
     "zh": "按快捷键就能写，自动保存，删错了能找回",
     "en": "Press a key and type. Saves by itself, and deleted notes can be restored"
   },
+  "about": {
+    "zh": "按快捷键就能写，不用先想存在哪里，自动保存。\n\n全部笔记都能搜。删错了能找回。装了待办清单，还可以把一条笔记和一件事关联起来。",
+    "en": "Press a shortcut and start writing. There’s nothing to name or save.\n\nSearch all your notes and get back ones you deleted by mistake. With the to-do list installed, you can link a note to a task."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "productivity",
@@ -69,9 +73,40 @@
         "笔记",
         "回收"
       ]
+    },
+    {
+      "id": "open",
+      "title": {
+        "zh": "打开关联的笔记",
+        "en": "Open a linked note"
+      },
+      "mode": "view",
+      "search": false,
+      "hidden": true,
+      "accepts": [
+        "note"
+      ],
+      "icon": "assets/write.svg"
+    },
+    {
+      "id": "pick",
+      "title": {
+        "zh": "选一条笔记",
+        "en": "Pick a note"
+      },
+      "mode": "view",
+      "hidden": true,
+      "accepts": [
+        "note"
+      ],
+      "icon": "assets/list.svg"
     }
   ],
   "permissions": {
+    "tools.open": {
+      "zh": "把你选的笔记交回待办清单",
+      "en": "Hands the note you pick back to To-do"
+    },
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"

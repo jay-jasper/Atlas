@@ -8,6 +8,10 @@
     "zh": "哪个应用在用网，今天用了多少",
     "en": "Which apps use the network, and how much today"
   },
+  "about": {
+    "zh": "网突然变慢，看看是哪个应用在用。今天、这个月各用了多少也有数。\n\n流量按月算的，可以设每月从几号开始。",
+    "en": "When the network slows down, see which app is using it, and how much you’ve used today and this month.\n\nIf your data plan resets on a certain day, set the month to start then."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

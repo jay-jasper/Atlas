@@ -8,9 +8,79 @@
     "zh": "用快捷键、首页卡片或拖到边缘，把窗口放到想要的位置",
     "en": "Place windows with shortcuts, its Home card, or by dragging to an edge"
   },
+  "about": {
+    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位，也可以把窗口拖到屏幕边上。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
+    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nComing from Rectangle? Import your shortcuts."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.0",
+  "atlasApi": "1.3",
   "category": "desktop",
+  "looks": [
+    {
+      "id": "blueprint",
+      "name": {
+        "zh": "蓝图",
+        "en": "Blueprint"
+      },
+      "font": "mono",
+      "light": {
+        "panel": "#f5faff",
+        "text": "#12283e",
+        "sub": "#486079",
+        "selected": "#d1e7fe",
+        "accent": "#0079b3"
+      },
+      "dark": {
+        "panel": "#081828",
+        "text": "#e9f3ff",
+        "sub": "#98adc4",
+        "selected": "#17334f",
+        "accent": "#3faff3"
+      }
+    },
+    {
+      "id": "slate",
+      "name": {
+        "zh": "石板",
+        "en": "Slate"
+      },
+      "light": {
+        "panel": "#f6fafc",
+        "text": "#21282b",
+        "sub": "#575f63",
+        "selected": "#dce6eb",
+        "accent": "#0a7f7f"
+      },
+      "dark": {
+        "panel": "#14181a",
+        "text": "#eff2f4",
+        "sub": "#a6acaf",
+        "selected": "#2b3337",
+        "accent": "#49b8b8"
+      }
+    },
+    {
+      "id": "sand",
+      "name": {
+        "zh": "沙丘",
+        "en": "Dune"
+      },
+      "light": {
+        "panel": "#fff8f0",
+        "text": "#312415",
+        "sub": "#6b5a48",
+        "selected": "#f4e0cb",
+        "accent": "#b1582b"
+      },
+      "dark": {
+        "panel": "#1e150c",
+        "text": "#f7f1e9",
+        "sub": "#b5a99b",
+        "selected": "#3d2e1d",
+        "accent": "#e7885d"
+      }
+    }
+  ],
   "platforms": [
     "macos",
     "windows"
@@ -31,6 +101,21 @@
     "top-right"
   ],
   "commands": [
+    {
+      "id": "studio",
+      "title": {
+        "zh": "布局工作台",
+        "en": "Layout studio"
+      },
+      "mode": "window",
+      "icon": "assets/custom.svg",
+      "keywords": [
+        "自定义位置",
+        "管理",
+        "layout",
+        "editor"
+      ]
+    },
     {
       "id": "left",
       "title": {

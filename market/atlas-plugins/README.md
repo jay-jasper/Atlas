@@ -1,6 +1,6 @@
 # atlas-plugins
 
-Atlas 工具市场的清单。工具的源码、构建和发布都由作者自己管，这里只登记它在哪个仓库。
+Atlas 应用市场的清单。工具的源码、构建和发布都由作者自己管，这里只登记它在哪个仓库。
 
 ## 提交一个工具
 
@@ -11,6 +11,8 @@ Atlas 工具市场的清单。工具的源码、构建和发布都由作者自�
 ```json
 { "id": "alice.screen-translate", "repo": "alice/atlas-screen-translate" }
 ```
+
+`atlas.json` 里的 `summary` 至少要用一种语言写一句话介绍，长的写在 `about`，两样都能写多种语言，应用市场里直接给用户看。
 
 `atlas.json` 不在仓库最外层时加 `"path": "文件夹"`。编号的前半必须是仓库主人。
 

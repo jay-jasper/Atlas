@@ -8,6 +8,10 @@
     "zh": "把你按的快捷键显示在屏幕上，输密码时不显示",
     "en": "Shows the shortcuts you press on screen, never while you type a password"
   },
+  "about": {
+    "zh": "录教程、做演示时，把你按的快捷键显示在屏幕上，看的人跟得上。\n\n输密码时不显示，按过什么也不保存。显示哪些、放在哪，都能选。",
+    "en": "Show the shortcuts you press on screen, so people can follow a tutorial or a demo.\n\nNothing appears while you type a password, and nothing is saved. Choose which keys to show and where."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

@@ -8,6 +8,10 @@
     "zh": "电脑里放什么，屏幕上就出字幕，能带译文",
     "en": "Captions for anything your Mac plays, with a translation if you like"
   },
+  "about": {
+    "zh": "看外语视频、听会议时，电脑里放什么，屏幕上就出字幕，还能带译文。\n\n在本机听写，不保存，不上传。字幕挡住了东西，可以让鼠标直接穿过去。",
+    "en": "Get captions for whatever is playing on your computer, with a translation if you want one. Useful for videos and meetings in another language.\n\nIt works on your computer and saves nothing. If the captions are in the way, let the pointer click through them."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "speech",

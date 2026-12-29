@@ -253,7 +253,7 @@ func begin(_ area: CGRect, _ options: [String: Any]) {
             do {
                 try await next.start()
                 recorder = next
-                tell(["began": true])
+                tell(["began": true, "path": next.movie.url.path])
             } catch { give(up: explain(error)) }
         }
     }
@@ -295,6 +295,51 @@ let ended = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 ended.setEventHandler { if let recorder { recorder.finish() } else { exit(0) } }
 ended.resume()
 
+/// 录像库里的一段。只读文件头，不解开画面。
+func clip(_ url: URL) -> [String: Any] {
+    let info = try? FileManager.default.attributesOfItem(atPath: url.path)
+    let asset = AVURLAsset(url: url)
+    let shape = asset.tracks(withMediaType: .video).first.map { $0.naturalSize.applying($0.preferredTransform) } ?? .zero
+    let made = (info?[.creationDate] ?? info?[.modificationDate]) as? Date
+    return ["path": url.path, "at": Int((made?.timeIntervalSince1970 ?? 0) * 1000), "size": size(url), "seconds": asset.duration.isNumeric ? asset.duration.seconds : 0, "width": Int(abs(shape.width)), "height": Int(abs(shape.height))]
+}
+func clips() throws -> [URL] {
+    guard FileManager.default.fileExists(atPath: shotFolder.path) else { return [] }
+    return try FileManager.default.contentsOfDirectory(at: shotFolder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).filter { ["mp4", "mov", "m4v"].contains($0.pathExtension.lowercased()) }
+}
+/// 开头常常是空桌面，取一秒处的；不到两秒的取中间。读不出来是空的。
+func cover(_ url: URL) -> String {
+    let asset = AVURLAsset(url: url)
+    let maker = AVAssetImageGenerator(asset: asset)
+    (maker.appliesPreferredTrackTransform, maker.maximumSize) = (true, CGSize(width: 480, height: 480))
+    let at = asset.duration.isNumeric ? min(1, asset.duration.seconds / 2) : 0
+    guard let image = try? maker.copyCGImage(at: CMTime(seconds: at, preferredTimescale: 600), actualTime: nil) else { return "" }
+    let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8])
+    return jpeg.map { "data:image/jpeg;base64," + $0.base64EncodedString() } ?? ""
+}
+/// 编辑器的改动，和录像放在一起，名字跟着录像。
+func editFile(_ url: URL) -> URL { url.deletingLastPathComponent().appendingPathComponent(".\(url.deletingPathExtension().lastPathComponent).edit.json") }
+/// 录像旁边藏着的：光标和按键、编辑器的改动。改名、删除都要带上，不然编辑器认不出，按过的键也会留在盘上。
+func partners(_ url: URL) -> [URL] { [traceFile(url), editFile(url)] }
+func there(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+/// 改名，扩展名不变。返回新的位置。
+func rename(_ url: URL, to name: String) throws -> URL {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":") else { throw Problem("名字不能空着，不能用点开头，也不能有斜杠和冒号", "The name can’t be empty, start with a period, or contain slashes or colons") }
+    let next = url.deletingLastPathComponent().appendingPathComponent("\(name).\(url.pathExtension)")
+    if next == url { return url }
+    // 只改大小写时，系统会说“已经有了”，其实就是它自己
+    let same = next.path.lowercased() == url.path.lowercased()
+    guard same || !there(next) else { throw Problem("已经有一段叫“\(name)”", "There’s already a recording named “\(name)”") }
+    try FileManager.default.moveItem(at: url, to: next)
+    for (old, new) in zip(partners(url), partners(next)) {
+        // 这个名字没有录像，还剩下的就是没主的，不能配给这一段
+        if !same, there(new) { try FileManager.default.trashItem(at: new, resultingItemURL: nil) }
+        if there(old) { try FileManager.default.moveItem(at: old, to: new) }
+    }
+    return next
+}
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "check": check(arguments[1])
@@ -324,5 +369,24 @@ case "record":
     stay()
 default:
     once(["devices": { _ in ["cameras": cameras().map { ["id": $0.uniqueID, "name": $0.localizedName] }, "mics": microphones().map { ["id": $0.uniqueID, "name": $0.localizedName] }] },
+          "list": { _ in try clips().map(clip) },
+          "covers": { args in args.map { ["path": $0, "image": cover(URL(fileURLWithPath: $0))] } },
+          "play": { args in NSWorkspace.shared.open(URL(fileURLWithPath: args[0])) },
+          "rename": { args in try rename(URL(fileURLWithPath: args[0]), to: args[1]).path },
+          // 说出放到了哪，撤销时放回来
+          "trash": { args in
+              let url = URL(fileURLWithPath: args[0])
+              let drop = { (file: URL) throws -> [String] in
+                  var place: NSURL?
+                  try FileManager.default.trashItem(at: file, resultingItemURL: &place)
+                  return [file.path, place?.path ?? ""]
+              }
+              // 录像先走；旁边的没走成也要说出录像在哪，不然放不回来
+              return try [drop(url)] + partners(url).filter(there).compactMap { try? drop($0) }
+          },
+          "back": { args in
+              for n in stride(from: 0, to: args.count - 1, by: 2) { try FileManager.default.moveItem(atPath: args[n + 1], toPath: args[n]) }
+              return true
+          },
           "reveal": { args in NSWorkspace.shared.activateFileViewerSelecting(args.map { URL(fileURLWithPath: $0) }); return true }])
 }

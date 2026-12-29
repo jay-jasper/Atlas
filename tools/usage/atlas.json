@@ -8,11 +8,16 @@
     "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱、额度还剩多少",
     "en": "What Claude Code and Codex used each day, what it would cost and what’s left"
   },
+  "about": {
+    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，一眼看清。Codex 还能看到额度剩多少；Claude 不把额度写在记录里，这里读不到。\n\n只读记录里的用量数字，不读对话。价格表是公开的，从 GitHub 下载。",
+    "en": "See how much you use Claude Code and Codex each day, and what it would cost. For Codex you also see how much quota is left. Claude doesn’t keep that in its records, so it can’t be shown.\n\nIt reads only the usage numbers in their records, never the conversations. The public price list comes from GitHub."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "ai",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "green",
   "background": true,

@@ -8,6 +8,10 @@
     "zh": "两个颜色放一起，字看不看得清",
     "en": "Check whether text is readable on a background"
   },
+  "about": {
+    "zh": "把文字颜色和底色放在一起，马上看出字看不看得清。\n\n做界面、做海报时，选颜色之前先查一下。",
+    "en": "Put a text color on a background color and see at once whether it’s readable.\n\nHandy to check before you settle on colors for an interface or a poster."
+  },
   "version": "1.0.0",
   "atlasApi": "1.0",
   "category": "color",

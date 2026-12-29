@@ -8,13 +8,84 @@
     "zh": "用你自己的 Claude、Codex、密钥或本地模型，聊天和改文字",
     "en": "Chat and rewrite text with your own Claude, Codex, API key or local model"
   },
+  "about": {
+    "zh": "一个窗口，接你已经有的 AI：装好的 Claude、Codex 命令、自己的密钥，或者本机的模型。\n\n在任何应用里选中文字，就能让它润色、改错别字，或者带着这段文字提问；改完先给你看哪里变了，再决定换不换。常用的要求可以存成“技能”，像命令一样搜到。\n\n文字只发给你选的那一家。",
+    "en": "One window for the AI you already have: the Claude or Codex command line, your own API key, or a model on your computer.\n\nSelect text in any app to polish it, fix mistakes or ask about it. You see what changed before replacing anything. Save the requests you use often as skills and find them like commands.\n\nText only goes to the service you picked."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.3",
   "category": "ai",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "purple",
+  "looks": [
+    {
+      "id": "quiet",
+      "name": {
+        "zh": "静",
+        "en": "Quiet"
+      },
+      "light": {
+        "panel": "#f7faf9",
+        "text": "#222826",
+        "sub": "#585f5e",
+        "selected": "#dee6e4",
+        "accent": "#09816b"
+      },
+      "dark": {
+        "panel": "#151817",
+        "text": "#f0f2f2",
+        "sub": "#a7acab",
+        "selected": "#2d3332",
+        "accent": "#57b9a1"
+      }
+    },
+    {
+      "id": "dusk",
+      "name": {
+        "zh": "黄昏",
+        "en": "Dusk"
+      },
+      "light": {
+        "panel": "#fff6fe",
+        "text": "#30202f",
+        "sub": "#6b5669",
+        "selected": "#f4dbf1",
+        "accent": "#c4464f"
+      },
+      "dark": {
+        "panel": "#1e131d",
+        "text": "#f7eff6",
+        "sub": "#b5a5b3",
+        "selected": "#3d2a3b",
+        "accent": "#f8767a"
+      }
+    },
+    {
+      "id": "ocean",
+      "name": {
+        "zh": "海",
+        "en": "Ocean"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#f1fbff",
+        "text": "#062b35",
+        "sub": "#3c6471",
+        "selected": "#c0ecfb",
+        "accent": "#067ca4"
+      },
+      "dark": {
+        "panel": "#051a21",
+        "text": "#e6f5fa",
+        "sub": "#95b0b9",
+        "selected": "#0d3743",
+        "accent": "#16b3eb"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "chat",
@@ -39,6 +110,25 @@
         "聊天",
         "对话",
         "问"
+      ]
+    },
+    {
+      "id": "desk",
+      "title": {
+        "zh": "AI 对话窗口",
+        "en": "AI chat window"
+      },
+      "mode": "window",
+      "icon": "assets/chat.svg",
+      "keywords": [
+        "ai",
+        "chat",
+        "claude",
+        "gpt",
+        "window",
+        "聊天",
+        "对话",
+        "窗口"
       ]
     },
     {

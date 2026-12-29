@@ -8,6 +8,10 @@
     "zh": "视频转 GIF，先告诉你大约多大",
     "en": "Turns video into GIF and tells you the size first"
   },
+  "about": {
+    "zh": "把一段视频变成 GIF。做之前先告诉你大约多大，太大就先调一调。\n\n做好的存在原视频旁边。",
+    "en": "Turn a video into a GIF. You see roughly how big it’ll be before you start, so you can adjust it first.\n\nThe result is saved next to the video."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

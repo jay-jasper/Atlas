@@ -8,6 +8,10 @@
     "zh": "鼠标停在程序坞图标上，看到它的所有窗口",
     "en": "Hover a Dock icon to see all its windows"
   },
+  "about": {
+    "zh": "鼠标停在程序坞的图标上，那个应用开着的窗口全列出来，点哪个就去哪个。\n\n同一个应用开了好几个窗口时，不用一个个切过去找。",
+    "en": "Rest the pointer on a Dock icon to see all of that app’s open windows, then click the one you want.\n\nNo more switching back and forth when one app has several windows open."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "desktop",

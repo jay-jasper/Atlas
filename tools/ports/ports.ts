@@ -28,6 +28,6 @@ export function matches(one: Listening, query: string): boolean {
 /** 开发时的端口排前面，系统的排后面。 */
 export const sorted = (all: Listening[]) =>
   [...all].sort((a, b) => Number(b.mine) - Number(a.mine) || Number(isSystem(a)) - Number(isSystem(b)) || (a.ports[0] ?? 0) - (b.ports[0] ?? 0));
-const isSystem = (one: Listening) => /^\/(System|usr\/(libexec|sbin))\//.test(one.command);
+const isSystem = (one: Listening) => /^"?(\/(System|usr\/(libexec|sbin))\/|[a-z]:\\windows\\)/i.test(one.command);
 /** 家目录写成 `~`；根目录说明不了什么，不写。 */
-export const short = (folder: string) => (folder === "/" ? "" : folder.replace(/^\/Users\/[^/]+/, "~"));
+export const short = (folder: string) => (folder === "/" ? "" : folder.replace(/^(\/|[a-z]:\\)Users[\\/][^\\/]+/i, "~"));

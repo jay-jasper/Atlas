@@ -8,6 +8,7 @@ const NAMES: [string, string][] = [
   ["旁白", "讲述人"], ["VoiceOver", "Narrator"],
   ["废纸篓", "回收站"], ["the Trash", "the Recycle Bin"],
   ["这台 Mac", "这台电脑"], ["this Mac", "this PC"], ["your Mac", "your PC"],
+  ["文本编辑", "记事本"], ["TextEdit", "Notepad"],
   ["macOS", "Windows"],
 ];
 

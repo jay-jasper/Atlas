@@ -145,22 +145,40 @@ export async function receive(changes: SyncChange[], now = Date.now()): Promise<
 export const follow = () => sync.follow({ deletes: true, all: () => toShare("true", []), apply: receive });
 
 /** 列表的查询。每个词都要在，原文、全拼、首字母哪个对上都算。`byTime` 是置顶的不排在前面。 */
-export function finding(text: string, kind: Filter, byTime = false): { sql: string; params: Value[] } {
+export function finding(text: string, kind: Filter, byTime = false, source?: string): { sql: string; params: Value[] } {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const where = words.map((_, i) => `(instr(search, ?${i + 1}) OR instr(pinyin, ?${i + 1}))`);
   const one = kind !== "all" && kind !== "pinned";
   if (kind === "pinned") where.push("pinned = 1");
-  if (one) where.push(`kind = ?${words.length + 1}`);
+  const params: Value[] = one ? [...words, kind] : [...words];
+  if (one) where.push(`kind = ?${params.length}`);
+  if (source !== undefined) where.push(`source = ?${params.push(source)}`);
   return {
     sql: `SELECT ${COLUMNS} FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${byTime ? "" : "pinned DESC, "}at DESC LIMIT 500`,
-    params: one ? [...words, kind] : words,
+    params,
   };
 }
 
-export async function find(text: string, kind: Filter, byTime = false): Promise<Item[]> {
+export async function find(text: string, kind: Filter, byTime = false, source?: string): Promise<Item[]> {
   await prepare();
-  const { sql, params } = finding(text, kind, byTime);
+  const { sql, params } = finding(text, kind, byTime, source);
   return db.query<Item>(sql, params);
+}
+
+export interface Totals {
+  kinds: Partial<Record<Filter, number>>;
+  sources: { source: string; name: string; n: number }[];
+  size: number;
+}
+/** 每类有几条，最常从哪些应用复制，一共占多大。 */
+export async function totals(): Promise<Totals> {
+  await prepare();
+  const [kinds, sources] = await Promise.all([
+    db.query<{ kind: Kind; n: number; pinned: number; size: number }>("SELECT kind, count(*) AS n, sum(pinned) AS pinned, sum(size) AS size FROM items GROUP BY kind"),
+    db.query<{ source: string; name: string; n: number }>("SELECT source, max(source_name) AS name, count(*) AS n FROM items GROUP BY source ORDER BY n DESC LIMIT 8"),
+  ]);
+  const sum = (key: "n" | "pinned" | "size") => kinds.reduce((all, one) => all + one[key], 0);
+  return { kinds: { ...Object.fromEntries(kinds.map((one) => [one.kind, one.n])), all: sum("n"), pinned: sum("pinned") }, sources, size: sum("size") };
 }
 
 /** 最近复制的几条，不管置顶。 */
@@ -243,10 +261,21 @@ export async function rename(item: Item, name: string): Promise<void> {
   touch();
 }
 
-/** 刚用过，移到最前面。 */
-export async function used(id: string): Promise<void> {
-  await db.query("UPDATE items SET at = ? WHERE id = ?", [Date.now(), id]);
+/** 刚用过，移到最前面。几条一起用的，原来的先后不变。 */
+export async function used(ids: string[]): Promise<void> {
+  const now = Date.now();
+  await db.run(ids.map((id, i) => ({ sql: "UPDATE items SET at = ? WHERE id = ?", params: [now + i, id] })));
   touch();
+}
+
+/** 今天、昨天，再往前写日期。 */
+export function dayOf(at: number, now = Date.now()): string {
+  const [then, today] = [new Date(at), new Date(now)];
+  const days = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime()) / DAY);
+  if (days <= 0) return say("今天", "Today");
+  if (days === 1) return say("昨天", "Yesterday");
+  const date = say(`${then.getMonth() + 1} 月 ${then.getDate()} 日`, then.toDateString().slice(4, 10));
+  return then.getFullYear() === today.getFullYear() ? date : say(`${then.getFullYear()} 年 ${date}`, `${date}, ${then.getFullYear()}`);
 }
 
 const two = (n: number) => String(n).padStart(2, "0");

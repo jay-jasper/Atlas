@@ -8,6 +8,10 @@
     "zh": "锁住键盘和触控板，屏幕变黑，放心擦",
     "en": "Lock the keyboard and trackpad and black out the screen to wipe them"
   },
+  "about": {
+    "zh": "擦键盘时怕乱按？先锁住键盘和触控板，屏幕也变黑，指印看得更清楚。\n\n到了你设的秒数会自动解开，不会锁死。",
+    "en": "Wipe the keyboard without typing nonsense. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "input",

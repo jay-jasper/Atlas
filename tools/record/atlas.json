@@ -8,13 +8,69 @@
     "zh": "录一块或整屏，能暂停，断电也留着前半段",
     "en": "Record an area or the whole screen. Pause anytime, and keep what’s recorded even after a crash"
   },
+  "about": {
+    "zh": "框一块或者录整块屏幕，能带上电脑的声音、麦克风和摄像头。中途可以暂停，随手记下章节。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n录完进录像库，再从那里交给剪辑、转 GIF 这些工具。",
+    "en": "Record an area or a whole screen, with system sound, microphone and camera if you want them. Pause any time and drop chapter marks as you go.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nRecordings land in a library, ready to hand to other tools for trimming or turning into a GIF."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.3",
   "category": "recording",
   "platforms": [
     "macos"
   ],
   "color": "red",
+  "looks": [
+    {
+      "id": "studio",
+      "name": {
+        "zh": "录影棚",
+        "en": "Studio"
+      },
+      "dark": {
+        "panel": "#16171a",
+        "text": "#f1f1f4",
+        "sub": "#aaaaaf",
+        "selected": "#303137",
+        "accent": "#fe7273"
+      }
+    },
+    {
+      "id": "cinema",
+      "name": {
+        "zh": "影院",
+        "en": "Cinema"
+      },
+      "font": "serif",
+      "dark": {
+        "panel": "#1b1322",
+        "text": "#f5effa",
+        "sub": "#b1a5bb",
+        "selected": "#392a44",
+        "accent": "#cd9c18"
+      }
+    },
+    {
+      "id": "daylight",
+      "name": {
+        "zh": "日光",
+        "en": "Daylight"
+      },
+      "light": {
+        "panel": "#f2fbff",
+        "text": "#19292f",
+        "sub": "#4e6169",
+        "selected": "#d2e8f2",
+        "accent": "#cc3f2f"
+      },
+      "dark": {
+        "panel": "#0f191d",
+        "text": "#ecf3f6",
+        "sub": "#9fadb3",
+        "selected": "#22353c",
+        "accent": "#fd7461"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "area",
@@ -45,6 +101,26 @@
         "screen",
         "录像",
         "全屏"
+      ]
+    },
+    {
+      "id": "studio",
+      "title": {
+        "zh": "录像库",
+        "en": "Recording studio"
+      },
+      "mode": "window",
+      "icon": "assets/studio.svg",
+      "keywords": [
+        "recordings",
+        "library",
+        "studio",
+        "manage",
+        "videos",
+        "录屏",
+        "录过的",
+        "管理",
+        "放映"
       ]
     },
     {
@@ -108,12 +184,12 @@
   ],
   "permissions": {
     "program": {
-      "zh": "录屏幕、声音，你选了才录麦克风和摄像头",
-      "en": "Records the screen and sound, plus the microphone and camera if you choose them"
+      "zh": "录屏幕、声音，你选了才录麦克风和摄像头；列出“图片/Atlas”里的录像",
+      "en": "Records the screen and sound, plus the microphone and camera if you choose them. Lists the videos in Pictures/Atlas"
     },
     "tools.open": {
-      "zh": "把截图交给你装了的其他工具，例如贴图",
-      "en": "Hands the capture to your other tools, such as pinning"
+      "zh": "把录像交给你装了的其他工具，例如编辑、转 GIF",
+      "en": "Hands the recording to your other tools, such as the editor or GIF maker"
     }
   }
 }

@@ -8,6 +8,10 @@
     "zh": "中文和英文的假文，按字数或段数要",
     "en": "Filler text in Chinese and English, by length or paragraphs"
   },
+  "about": {
+    "zh": "排版时要几段假字？中文、英文都有，按字数或者段数要。",
+    "en": "Need filler text for a layout? Get it in Chinese or English, by length or by number of paragraphs."
+  },
   "version": "1.0.0",
   "atlasApi": "1.0",
   "category": "developer",

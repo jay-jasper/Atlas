@@ -8,6 +8,10 @@
     "zh": "框一块，自己往下滚，接成一张长图",
     "en": "Pick an area, scroll it yourself, get one long image"
   },
+  "about": {
+    "zh": "一屏放不下的网页、聊天记录，框一块，自己往下滚，自动接成一张长图。\n\n每张要不要另存一份，可以设。",
+    "en": "For a page or a chat that doesn’t fit on one screen, pick an area, scroll down yourself, and get one long picture.\n\nYou can also choose to keep a copy of each one."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",

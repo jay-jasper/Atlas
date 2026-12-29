@@ -8,6 +8,10 @@
     "zh": "按接的显示器、网络、时间、应用自动换一套设置，离开时自动复原",
     "en": "Switches your setup by display, network, time or app, and puts it back afterwards"
   },
+  "about": {
+    "zh": "到公司接上显示器，自动换一套设置；拔掉回家，自动换回来。\n\n按接的显示器、网络、时间或者开着的应用来判断，能改深色、音量、墙纸，也能打开应用。",
+    "en": "Plug in at work and your settings change; unplug and they change back.\n\nScenes can go by display, network, time or open app, and set dark mode, volume, wallpaper or open the apps you want."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "automation",

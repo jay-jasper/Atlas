@@ -8,11 +8,16 @@
     "zh": "传到你自己的存储，链接直接复制好",
     "en": "Uploads to your own storage and copies the link"
   },
+  "about": {
+    "zh": "图片、文件传到你自己的存储，传完链接已经复制好，直接贴出去。\n\n传到哪里由你填，不经过 Atlas 的服务器。传过的都能找回链接。",
+    "en": "Send pictures and files to your own storage. When it’s done, the link is already copied.\n\nYou decide where things go, and nothing passes through an Atlas server. Links to earlier uploads are easy to find again."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "capture",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "commands": [

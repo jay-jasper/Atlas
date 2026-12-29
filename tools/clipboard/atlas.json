@@ -8,8 +8,12 @@
     "zh": "记下你复制过的内容，随时找回来再粘贴",
     "en": "Remembers what you copied so you can find and paste it again"
   },
+  "about": {
+    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。",
+    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager."
+  },
   "version": "1.0.0",
-  "atlasApi": "1.0",
+  "atlasApi": "1.3",
   "category": "clipboard-text",
   "platforms": [
     "macos",
@@ -21,6 +25,72 @@
   ],
   "widget": "list",
   "color": "pink",
+  "looks": [
+    {
+      "id": "note",
+      "name": {
+        "zh": "便签",
+        "en": "Sticky note"
+      },
+      "light": {
+        "panel": "#fef9e6",
+        "text": "#2e2605",
+        "sub": "#665e3d",
+        "selected": "#f0e4b7",
+        "accent": "#af5b09"
+      },
+      "dark": {
+        "panel": "#1d1700",
+        "text": "#f6f2e3",
+        "sub": "#b2ab8f",
+        "selected": "#3b3105",
+        "accent": "#eb883b"
+      }
+    },
+    {
+      "id": "graphite",
+      "name": {
+        "zh": "石墨",
+        "en": "Graphite"
+      },
+      "light": {
+        "panel": "#f7f9fc",
+        "text": "#24272b",
+        "sub": "#5a5e64",
+        "selected": "#e0e4eb",
+        "accent": "#1570d1"
+      },
+      "dark": {
+        "panel": "#15171a",
+        "text": "#f0f2f4",
+        "sub": "#a8abaf",
+        "selected": "#2e3237",
+        "accent": "#61a7fe"
+      }
+    },
+    {
+      "id": "mint",
+      "name": {
+        "zh": "薄荷",
+        "en": "Mint"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#effdf7",
+        "text": "#102d23",
+        "sub": "#446659",
+        "selected": "#c8eede",
+        "accent": "#14825f"
+      },
+      "dark": {
+        "panel": "#091b15",
+        "text": "#e9f5f0",
+        "sub": "#99b1a7",
+        "selected": "#18392d",
+        "accent": "#4dbc92"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "history",
@@ -33,8 +103,23 @@
       "window": "look",
       "icon": "assets/history.svg",
       "keywords": [
-        "粘贴",
+        "剪切板", "粘贴",
         "paste"
+      ]
+    },
+    {
+      "id": "library",
+      "title": {
+        "zh": "剪贴板库",
+        "en": "Clipboard library"
+      },
+      "mode": "window",
+      "icon": "assets/history.svg",
+      "keywords": [
+        "剪切板", "管理",
+        "全部",
+        "manage",
+        "library"
       ]
     },
     {

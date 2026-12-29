@@ -8,6 +8,9 @@ export interface Incoming {
   tags: string[];
 }
 
+/** 能读的文件。 */
+export const TYPES = ["json", "csv", "alfredsnippets", "yml", "yaml", "plist", "textexpander"];
+
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const titled = (name: unknown, body: string) => text(name).trim() || body.trim().split("\n")[0]!.slice(0, 60);
 

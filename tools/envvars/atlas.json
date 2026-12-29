@@ -8,11 +8,16 @@
     "zh": "看终端里有哪些变量，PATH 一条一条改",
     "en": "See your shell’s variables and edit PATH one folder at a time"
   },
+  "about": {
+    "zh": "终端里到底有哪些变量，一张表看清。PATH 一条一条地列，能单独加、删、换顺序，不用改那一长串字。\n\n改动只写在它自己的那一段里，你原来写的不动。",
+    "en": "See every variable your terminal has. PATH is shown one entry at a time, so you can edit it without touching a long string.\n\nChanges go into a section of their own, and whatever you wrote yourself is left alone."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "gray",
   "commands": [
@@ -81,8 +86,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "运行一次你的终端启动文件来读变量，改动只写在自己那一段里",
-      "en": "Runs your shell’s startup files once to read variables, and writes only to its own section"
+      "zh": "读你的环境变量，在 Mac 上要运行一次终端启动文件。改动只写在自己那一段里，Windows 上写进你的用户变量",
+      "en": "Reads your environment variables, which on a Mac runs your shell’s startup files once. Writes only to its own section, or to your user variables on Windows"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

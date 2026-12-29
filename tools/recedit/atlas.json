@@ -8,6 +8,10 @@
     "zh": "剪头尾、自动放大点过的地方、换背景，导出成片",
     "en": "Trim, zoom into clicks automatically, add a backdrop and export"
   },
+  "about": {
+    "zh": "录完的视频剪掉头尾，点过的地方自动放大，再换个背景，导出就能发。\n\n原来的录像不动，成片存在旁边。",
+    "en": "Trim the ends of a recording, zoom in automatically where you clicked, change the backdrop and export.\n\nThe original stays untouched, and the finished video is saved next to it."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "recording",

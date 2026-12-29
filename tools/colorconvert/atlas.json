@@ -8,6 +8,10 @@
     "zh": "色号换成其他写法，每行带色块",
     "en": "Turn a color into every other notation"
   },
+  "about": {
+    "zh": "贴一个色号，马上列出它的其他写法，每一行都带色块，挑一个复制。\n\n不用记怎么换算，也不联网。",
+    "en": "Paste a color and see it written in other formats, each with a swatch. Pick one to copy.\n\nThere’s nothing to work out yourself, and it never goes online."
+  },
   "version": "1.0.0",
   "atlasApi": "1.1",
   "category": "color",

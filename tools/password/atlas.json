@@ -8,6 +8,10 @@
     "zh": "强密码和好记的口令，不进剪贴板历史",
     "en": "Strong passwords and easy passphrases, kept out of clipboard history"
   },
+  "about": {
+    "zh": "生成强密码，或者几个词连起来的好记口令。多长、带不带符号，由你定，还能去掉 0 和 O 这种容易看错的。\n\n复制以后不会进剪贴板历史。",
+    "en": "Generate a strong password, or a passphrase that’s easier to remember. Choose the length and symbols, and leave out look-alikes such as 0 and O.\n\nCopied passwords stay out of your clipboard history."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "developer",

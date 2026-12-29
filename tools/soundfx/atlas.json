@@ -8,6 +8,10 @@
     "zh": "工具做完或没做成时响一声",
     "en": "A sound when a tool finishes or fails"
   },
+  "about": {
+    "zh": "工具做完了响一声，没做成是另一种声音，不用盯着看。\n\n用的是系统自带的提示音。",
+    "en": "Hear a sound when a tool finishes, and a different one when it fails, so you don’t have to watch.\n\nIt uses the alert sounds that come with macOS."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

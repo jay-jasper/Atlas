@@ -7,7 +7,6 @@ func say(_ color: NSColor) -> Never {
     exit(0)
 }
 final class Picker: Frozen {
-    static let cells = 15
     override func mouseUp(with event: NSEvent) { choose(at(event)) }
     override func choose(_ point: CGPoint) { say(shot.color(Int(point.x), Int(point.y))) }
     override func finish() {
@@ -19,34 +18,8 @@ final class Picker: Frozen {
         guard let mouse else { return }
         let (x, y) = (Int(mouse.x), Int(mouse.y))
         let point = CGPoint(x: (mouse.x + 0.5) / shot.scale, y: (mouse.y + 0.5) / shot.scale)
-        // 放大镜：一格一个像素，中间那格就是要取的
-        let (cell, count) = (CGFloat(9), Picker.cells)
-        let side = cell * CGFloat(count)
-        let box = CGRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side)
-        NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(ovalIn: box).addClip()
-        for row in 0..<count {
-            for column in 0..<count {
-                let (px, py) = (x + column - count / 2, y + row - count / 2)
-                let inside = px >= 0 && py >= 0 && px < shot.width && py < shot.height
-                (inside ? shot.color(px, py) : .black).setFill()
-                CGRect(x: box.minX + CGFloat(column) * cell, y: box.minY + CGFloat(row) * cell, width: cell, height: cell).fill()
-            }
-        }
-        NSGraphicsContext.restoreGraphicsState()
-        for (color, width) in [(NSColor.black.withAlphaComponent(0.5), CGFloat(4)), (.white, 2)] {
-            color.setStroke()
-            let ring = NSBezierPath(ovalIn: box)
-            ring.lineWidth = width
-            ring.stroke()
-            let middle = NSBezierPath(rect: CGRect(x: point.x - cell / 2, y: point.y - cell / 2, width: cell, height: cell))
-            middle.lineWidth = width / 2
-            middle.stroke()
-        }
-        let color = shot.color(x, y)
-        let rgb = color.usingColorSpace(.sRGB) ?? color
-        let hex = String(format: "#%02X%02X%02X", Int((rgb.redComponent * 255).rounded()), Int((rgb.greenComponent * 255).rounded()), Int((rgb.blueComponent * 255).rounded()))
-        label(hex, near: CGPoint(x: point.x + side / 2 - 12, y: point.y + side / 2 - 12), swatch: color)
+        let box = lens(shot, x, y, center: point)
+        label(shot.hex(x, y), near: CGPoint(x: box.maxX - 12, y: box.maxY - 12), swatch: shot.color(x, y))
     }
 }
 NSApplication.shared.setActivationPolicy(.accessory)

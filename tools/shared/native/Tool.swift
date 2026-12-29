@@ -8,7 +8,7 @@ struct Problem: Error {
     init(_ text: String) { self.text = text }
 }
 
-let chinese = ProcessInfo.processInfo.environment["ATLAS_LANGUAGE"] != "en"
+let chinese = (ProcessInfo.processInfo.environment["ATLAS_LANGUAGE"] ?? "zh").hasPrefix("zh")
 func say(_ zh: String, _ en: String) -> String { chinese ? zh : en }
 /// 工具自己的数据文件夹。
 let dataFolder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["ATLAS_DATA"] ?? NSTemporaryDirectory())

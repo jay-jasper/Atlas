@@ -8,6 +8,10 @@
     "zh": "用大白话说这根线能跑多快、能充多少瓦",
     "en": "Plain answers on how fast a cable is and how much it can charge"
   },
+  "about": {
+    "zh": "接口长得一样，线却差很多。插上一根，它用大白话告诉你能跑多快、能充多少瓦。\n\n信息来自接口和充电器自己报的，报得少的线，能说的也少。",
+    "en": "Cables that look the same can be very different. Plug one in and read, in plain words, how fast it is and how many watts it carries.\n\nThe details come from the port and the charger, so a cable that reports little will show little."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "monitor",

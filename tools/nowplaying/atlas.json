@@ -8,6 +8,10 @@
     "zh": "看封面和进度，暂停、换歌、拖进度，写明是哪个应用在放",
     "en": "Cover, position and controls for whatever is playing, and which app it comes from"
   },
+  "about": {
+    "zh": "看封面和进度，暂停、换歌、拖进度，不用切回播放器。\n\n写明现在是哪个应用在放，网页里的也算。",
+    "en": "See the cover and progress, pause, skip or drag to another point without going back to the player.\n\nIt tells you which app is playing."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "audio",

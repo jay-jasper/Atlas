@@ -8,11 +8,16 @@
     "zh": "什么东西占了地方，一层层点进去看",
     "en": "See what takes up space, and drill in"
   },
+  "about": {
+    "zh": "磁盘满了，先看是什么占了地方。从大到小排，一层层点进去，直到找到那个文件夹。\n\n选中的移到废纸篓，不直接删。",
+    "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one to blame.\n\nWhat you select goes to the Trash rather than being deleted outright."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "purple",
   "commands": [

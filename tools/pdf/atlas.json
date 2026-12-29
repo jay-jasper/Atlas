@@ -8,6 +8,10 @@
     "zh": "合并、拆分、压缩，不用传给网站",
     "en": "Merge, split and compress without uploading"
   },
+  "about": {
+    "zh": "合并几份、拆出几页、压小一点再发，不用传给不认识的网站。\n\n都在这台电脑上做，另外写出处理好的那份。",
+    "en": "Merge several files, split out some pages or make one smaller, without handing it to a website.\n\nIt’s all done on your computer and saved as a new file."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",

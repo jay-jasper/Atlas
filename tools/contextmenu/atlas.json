@@ -8,6 +8,10 @@
     "zh": "在访达右键就能新建文件、复制路径、打开终端",
     "en": "New file, copy path and open Terminal from Finder’s right-click menu"
   },
+  "about": {
+    "zh": "在访达里右键，就能新建文件、复制路径、在这里打开终端。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。",
+    "en": "Right-click in Finder to create a file, copy a path or open a terminal there.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use."
+  },
   "version": "1.0.0",
   "atlasApi": "1.2",
   "category": "files",
