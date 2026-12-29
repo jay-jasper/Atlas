@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { bars, blocks, endAt, under, weekOf, weeksOf } from "./grid";
+import { bars, blocks, endAt, shift, stretch, under, weekOf, weeksOf } from "./grid";
 
 const at = (day: number, hour = 0, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
 const make = (name: string, start: number, end: number, allDay = false) => ({ name, start, end, allDay });
@@ -32,4 +32,16 @@ test("改结束的钟点", () => {
   expect(endAt(at(28, 9), at(28, 10), 11 * 60)).toBe(at(28, 11));
   expect(endAt(at(28, 23), at(28, 23, 30), 60)).toBe(at(29, 1));
   expect(endAt(at(28, 23), at(29, 1), 23 * 60 + 30)).toBe(at(28, 23, 30));
+});
+test("拖动落在整刻钟，长短不变，不出当天", () => {
+  const e = make("会", at(28, 9, 10), at(28, 10, 10));
+  const span = (s: { start: number; end: number }) => [s.start, s.end];
+  expect(span(shift(e, 1, 20))).toEqual([at(29, 9, 30), at(29, 10, 30)]);
+  expect(span(shift(e, 2, 0))).toEqual([at(30, 9, 10), at(30, 10, 10)]);
+  expect(span(shift(e, 0, 5000))).toEqual([at(28, 23, 45), at(29, 0, 45)]);
+  expect(span(shift(make("假", at(28), at(29, 23, 59), true), -1, 90))).toEqual([at(27), at(28, 23, 59)]);
+  expect(span(stretch(e, 22))).toEqual([at(28, 9, 10), at(28, 10, 30)]);
+  expect(span(stretch(e, -500))).toEqual([at(28, 9, 10), at(28, 9, 25)]);
+  expect(stretch(e, 5000).end).toBe(at(29));
+  expect(stretch(make("夜班", at(28, 22), at(29, 6)), 30).end).toBe(at(29, 6));
 });

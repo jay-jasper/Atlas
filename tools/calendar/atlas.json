@@ -9,16 +9,17 @@
     "en": "Countdown to your next event with one-click join, and add events by typing a sentence"
   },
   "about": {
-    "zh": "菜单栏里直接看到下一场还有多久，到点前提醒，会议链接点一下就进。周历和月历有自己的窗口，农历、节气和放假调休都标在格子里。\n\n新建不用填表：打一句“明天下午三点 和小林对方案”，时间和标题自动分开。\n\n日程读的是系统日历，你在“日历”里加过的账号都能看到，不用再登录一次。",
-    "en": "See how long until your next event right in the menu bar, get a reminder before it starts, and join the call with one click. Week and month views have their own window.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” and the time and title are split for you.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
+    "zh": "菜单栏里直接看到今天几号、下一场还有多久，点开是月历和今天的日程；到点前提醒，会议链接点一下就进。日、周、月历有自己的窗口，拖一下就改时间，改错了能撤销，全部日程都能搜；农历、节气和放假调休都标在格子里。\n\n新建不用填表：打一句“明天下午三点 和小林对方案”或“每周一早上九点 站会”，时间、重复和标题自动分开。\n\n日程读的是系统日历，你在“日历”里加过的账号都能看到，不用再登录一次。",
+    "en": "See the date and how long until your next event right in the menu bar, open it for the month and today’s events, get a reminder before each one, and join the call with one click. Day, week and month views have their own window: drag to reschedule, undo mistakes, and search everything.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "productivity",
+  "color": "red",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos"
   ],
-  "color": "red",
   "looks": [
     {
       "id": "desk",
@@ -87,6 +88,13 @@
   ],
   "background": true,
   "widget": "list",
+  "menuBar": {
+    "note": {
+      "zh": "日期一直在，快开会时写还有几分钟；点开是月历和今天的日程",
+      "en": "Always shows the date, counts down before meetings, and opens a month and today’s events"
+    },
+    "suggested": true
+  },
   "commands": [
     {
       "id": "desk",
@@ -226,13 +234,49 @@
       ]
     },
     {
-      "id": "bar",
+      "id": "beside",
+      "type": "select",
+      "title": {
+        "zh": "菜单栏图标旁写什么",
+        "en": "Next to the menu bar icon"
+      },
+      "default": "next",
+      "options": [
+        {
+          "value": "next",
+          "title": {
+            "zh": "一小时内的下一场",
+            "en": "The next event, within an hour"
+          }
+        },
+        {
+          "value": "always",
+          "title": {
+            "zh": "什么时候都写下一场",
+            "en": "Always the next event"
+          }
+        },
+        {
+          "value": "date",
+          "title": {
+            "zh": "只有日期",
+            "en": "Just the date"
+          }
+        }
+      ]
+    },
+    {
+      "id": "plain",
       "type": "switch",
       "title": {
-        "zh": "一小时内有日程时，在菜单栏倒计时",
-        "en": "Count down in the menu bar within an hour of an event"
+        "zh": "菜单栏里不写标题",
+        "en": "Leave out titles in the menu bar"
       },
-      "default": true
+      "note": {
+        "zh": "共享屏幕时别人看不到是什么会",
+        "en": "So nobody sees them while you share your screen"
+      },
+      "default": false
     },
     {
       "id": "china",

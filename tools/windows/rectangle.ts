@@ -25,8 +25,8 @@ export interface Imported {
   /** 命令和快捷键。 */
   keys: Record<string, string>;
   gap?: number;
-  /** Atlas 没有的动作有几个。 */
-  skipped: number;
+  /** Atlas 没有的动作，用 Rectangle 里的名字。 */
+  skipped: string[];
 }
 
 /** 不是 Rectangle 的设置就是 `null`。 */
@@ -39,13 +39,13 @@ export function fromRectangle(text: string): Imported | null {
   }
   if (typeof file?.shortcuts !== "object" || !file.shortcuts) return null;
   const keys: Record<string, string> = {};
-  let skipped = 0;
+  const skipped: string[] = [];
   for (const [action, { keyCode = -1, modifierFlags = 0 }] of Object.entries(file.shortcuts)) {
     const [command, key] = [ACTIONS[action], KEYS[keyCode]];
     // 没有修饰键的不能当全局快捷键
     const held = MODIFIERS.filter(([flag]) => modifierFlags & flag).map(([, name]) => name);
     if (command && key && held.length) keys[command] = [...held, key].join("+");
-    else skipped++;
+    else skipped.push(action);
   }
   const gap = file.defaults?.gapSize?.float;
   return { keys, skipped, gap: typeof gap === "number" ? gap : undefined };

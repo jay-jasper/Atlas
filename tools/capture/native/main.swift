@@ -1,31 +1,59 @@
 import AppKit
+import ScreenCaptureKit
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let mode = arguments.first ?? "area"
-let keeping = arguments.count > 1 && arguments[1] == "keep"
-if arguments.count > 2 { Editor.allow = Set(arguments[2].split(separator: ",").map(String.init)) }
-let lastFile = dataFolder.appendingPathComponent("last.json")
+/// 工具给的：用户的设置，能去哪些地方，要改的图。
+let options = arguments.count > 1 ? (try? JSONSerialization.jsonObject(with: Data(arguments[1].utf8)) as? [String: Any]) ?? [:] : [:]
+follow(options)
+if mode == "folder" { exit(0) } // 换了文件夹，记下来给别的工具看就行
+Editor.allow = Set((options["goals"] as? String ?? "cs").map(String.init))
+Editor.single = mode == "window"
+/// 框过的地方，新的在前。
+let regionFile = dataFolder.appendingPathComponent("regions.json")
+let regions = ((try? Data(contentsOf: regionFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[Double]] } ?? []).filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+func onScreen(_ r: CGRect) -> NSScreen? { NSScreen.screens.first { CGDisplayBounds($0.id).contains(CGPoint(x: r.midX, y: r.midY)) } }
 
-/// 屏幕前面的窗口，左上角起算。
-func openWindows() -> [CGRect] {
+/// 屏幕前面的窗口，左上角起算。`own` 是我们自己别的窗口，例如角上的卡片：不吸附，也不拍进去。
+func openWindows() -> (open: [(box: CGRect, id: CGWindowID)], own: [CGWindowID]) {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    return list.compactMap { one in
-        guard let b = one[kCGWindowBounds as String] as? [String: CGFloat], one[kCGWindowAlpha as String] as? Double ?? 0 > 0.05, one[kCGWindowOwnerPID as String] as? pid_t != getpid(),
-              one[kCGWindowLayer as String] as? Int ?? 0 < 1000, !["Dock", "Window Server"].contains(one[kCGWindowOwnerName as String] as? String ?? "") else { return nil }
-        let box = CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!)
-        return box.width > 40 && box.height > 24 ? box : nil
+    var paths: [pid_t: Bool] = [:]
+    let ours = { (pid: pid_t) -> Bool in
+        if let known = paths[pid] { return known }
+        let same = NSRunningApplication(processIdentifier: pid)?.executableURL?.resolvingSymlinksInPath() == Bundle.main.executableURL?.resolvingSymlinksInPath()
+        paths[pid] = same
+        return same
     }
+    var (open, own): ([(box: CGRect, id: CGWindowID)], [CGWindowID]) = ([], [])
+    for one in list {
+        guard let b = one[kCGWindowBounds as String] as? [String: CGFloat], let id = one[kCGWindowNumber as String] as? CGWindowID, let pid = one[kCGWindowOwnerPID as String] as? pid_t else { continue }
+        if ours(pid) { own.append(id); continue }
+        guard one[kCGWindowAlpha as String] as? Double ?? 0 > 0.05, one[kCGWindowLayer as String] as? Int ?? 0 < 1000, !["Dock", "Window Server"].contains(one[kCGWindowOwnerName as String] as? String ?? "") else { continue }
+        let box = CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!)
+        if box.width > 40, box.height > 24 { open.append((box, id)) }
+    }
+    return (open, own)
+}
+/// 单独拍一个窗口，挡住它的不进来。`clear` 是窗口外面留透明，不然垫白。
+func grab(_ id: CGWindowID, clear: Bool) async -> CGImage? {
+    guard let window = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true).windows.first(where: { $0.windowID == id }) else { return nil }
+    let filter = SCContentFilter(desktopIndependentWindow: window)
+    let wanted = SCStreamConfiguration()
+    (wanted.width, wanted.height) = (Int(filter.contentRect.width * CGFloat(filter.pointPixelScale)), Int(filter.contentRect.height * CGFloat(filter.pointPixelScale)))
+    (wanted.showsCursor, wanted.ignoreShadowsSingleWindow, wanted.shouldBeOpaque) = (false, true, !clear)
+    return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: wanted)
 }
 /// 收尾：存、复制，或者交给工具转给别人。
 func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect) {
     windows.forEach { $0.orderOut(nil) }
     do {
-        if mode != "edit" { try? JSONSerialization.data(withJSONObject: [frame.minX, frame.minY, frame.width, frame.height]).write(to: lastFile) }
-        var file: URL?
-        if to == "s" || keeping { file = try keepShot(image, scale: scale) }
-        if to == "c" { try copyShot(image, scale: scale) }
-        if !["c", "s", "w"].contains(to), file == nil { file = try passShot(image, scale: scale) }
-        tell(["to": to, "file": file?.path ?? "", "frame": [frame.minX, frame.minY, frame.width, frame.height]])
+        let box = [frame.minX, frame.minY, frame.width, frame.height].map(Double.init)
+        if ["area", "window", "timer"].contains(mode) { try? JSONSerialization.data(withJSONObject: Array(([frame] + regions.filter { $0 != frame }).prefix(12)).map { [$0.minX, $0.minY, $0.width, $0.height] }).write(to: regionFile) }
+        let made = try settle(to, image, scale, mode: mode, keeping: options["keep"] as? Bool ?? true)
+        if to == "c" { try copyShot(image, scale: scale, file: made?.url) }
+        // 选的文件夹写不进去，存到了平常的地方，要说一声
+        let astray = made.map { $0.kept && isAstray($0.url) } ?? false
+        tell(["to": to, "file": made?.url.path ?? "", "kept": made?.kept ?? false, "astray": astray, "frame": box])
         exit(0)
     } catch { give(up: explain(error)) }
 }
@@ -35,22 +63,24 @@ var windows: [Cover] = []
 func direct(_ pick: @escaping ([(screen: NSScreen, shot: Shot)]) throws -> (Shot, CGRect, CGRect)) {
     Task { @MainActor in
         do {
-            let (shot, part, frame) = try pick(try await shots())
+            let (shot, part, frame) = try pick(try await shots(pointer: options["pointer"] as? Bool ?? false, hiding: openWindows().own))
             finish("c", try render(shot.image, scale: shot.scale, crop: part, marks: []), shot.scale, frame)
         } catch { give(up: explain(error)) }
     }
     stay()
 }
 func area() {
-    let snaps = openWindows()
+    let seen = openWindows()
+    Editor.regions = regions.filter { onScreen($0) != nil }
+    Editor.grab = { id, then in Task { @MainActor in then(await grab(id, clear: options["clear"] as? Bool ?? true)) } }
     Task { @MainActor in
         do {
-            for (screen, shot) in try await shots() {
+            for (screen, shot) in try await shots(pointer: options["pointer"] as? Bool ?? false, hiding: seen.own) {
                 let (cover, all) = (Cover(screen.frame), CGRect(origin: .zero, size: screen.frame.size))
                 let back = Backdrop(shot.image, all)
                 let editor = Editor(shot.image, place: all, scale: shot.scale, size: all.size, whole: false, shot: shot)
-                let origin = CGDisplayBounds(screen.id).origin
-                editor.snaps = snaps.map { $0.offsetBy(dx: -origin.x, dy: -origin.y).intersection(all) }.filter { !$0.isNull && $0.width > 20 && $0.height > 20 }
+                editor.origin = CGDisplayBounds(screen.id).origin
+                editor.snaps = seen.open.map { ($0.box.offsetBy(dx: -editor.origin.x, dy: -editor.origin.y), $0.id) }.filter { let seen = $0.0.intersection(all); return seen.width > 20 && seen.height > 20 }
                 back.addSubview(editor)
                 (cover.contentView, cover.isOpaque) = (back, true)
                 cover.orderFrontRegardless()
@@ -79,6 +109,7 @@ func edit(_ url: URL) throws {
     back.frame = CGRect(origin: .zero, size: screen.frame.size)
     back.addSubview(Backdrop(picture, CGRect(x: place.minX, y: screen.frame.height - place.maxY, width: place.width, height: place.height)))
     let editor = Editor(picture, place: place, scale: scale, size: screen.frame.size, whole: true)
+    editor.origin = flip(screen.frame).origin
     back.addSubview(editor)
     cover.contentView = back
     windows = [cover]
@@ -101,13 +132,23 @@ Editor.cancel = {
     exit(0)
 }
 do {
+    // 还没给录屏权限：先由工具说明为什么要，用户点了才让系统来问
+    if ["area", "window", "timer", "screen", "again"].contains(mode), !CGPreflightScreenCaptureAccess() { tell(["need": "screen"]); exit(0) }
     switch mode {
-    case "area": area()
+    case "access": tell(CGPreflightScreenCaptureAccess()); exit(0)
+    case "ask":
+        // 系统只会问一次，问过就直接带去开关那里
+        let asked = dataFolder.appendingPathComponent("asked")
+        if FileManager.default.fileExists(atPath: asked.path) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) } else { try? Data().write(to: asked); CGRequestScreenCaptureAccess() }
+        tell(CGPreflightScreenCaptureAccess())
+        exit(0)
+    case "stay": stayWithCards()
+    case "area", "window": area()
     case "timer":
-        try needScreen()
         let hint = Hint(size: 28)
-        for n in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) { hint.show("\(3 - n)", seconds: 0.95) } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.1) { hint.hide(); area() }
+        let wait = min(max(options["delay"] as? Int ?? 3, 1), 60)
+        for n in 0..<wait { DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) { hint.show("\(wait - n)", seconds: 0.95) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait) + 0.1) { hint.hide(); area() }
         stay()
     case "screen":
         direct { all in
@@ -115,30 +156,16 @@ do {
             return (one.shot, CGRect(origin: .zero, size: one.screen.frame.size), CGDisplayBounds(one.screen.id))
         }
     case "again":
-        guard let data = try? Data(contentsOf: lastFile), let f = try? JSONSerialization.jsonObject(with: data) as? [Double], f.count == 4 else { throw Problem("还没有截过区域", "No area captured yet") }
-        let frame = CGRect(x: f[0], y: f[1], width: f[2], height: f[3])
+        guard let frame = regions.first else { throw Problem("还没有截过区域", "No area captured yet") }
         direct { all in
-            guard let one = all.first(where: { CGDisplayBounds($0.screen.id).contains(CGPoint(x: frame.midX, y: frame.midY)) }) else { throw Problem("上次那块屏幕不在了", "That display isn’t connected") }
+            guard let one = all.first(where: { $0.screen == onScreen(frame) }) else { throw Problem("上次那块屏幕不在了", "That display isn’t connected") }
             let bounds = CGDisplayBounds(one.screen.id)
             return (one.shot, frame.intersection(bounds).offsetBy(dx: -bounds.minX, dy: -bounds.minY), frame)
         }
     case "edit":
-        guard arguments.count > 3 else { throw Problem("没有选图片", "No image chosen") }
-        try edit(URL(fileURLWithPath: arguments[3]))
-    // 自检：不碰屏幕，把每种标注画到一张图上，看裁剪、倍率、遮住的地方对不对
-    case "check":
-        let context = CGContext(data: nil, width: 200, height: 120, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        context.setFillColor(.white)
-        context.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
-        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
-        context.fill(CGRect(x: 40, y: 80, width: 20, height: 20)) // 左上角起是 (40,20)
-        let hide = Mark(.hide, CGPoint(x: 20, y: 10), .black, 3)
-        hide.points[1] = CGPoint(x: 25, y: 20)
-        let made = try Shot(render(context.makeImage()!, scale: 2, crop: CGRect(x: 10, y: 5, width: 60, height: 40), marks: [hide]), scale: 2)
-        // 裁掉 (20,10) 个像素：遮住的从 (20,10) 到 (30,30)，剩下的红从 x=30 到 40
-        let p = { (x: Int, y: Int) in let c = made.pixel(x, y); return [c.r, c.g, c.b] }
-        tell(["size": [made.width, made.height], "covered": p(25, 15), "red": p(35, 15), "white": p(45, 15), "hex": made.hex(35, 15)])
-        exit(0)
+        guard let file = options["file"] as? String else { throw Problem("没有选图片", "No image chosen") }
+        try edit(URL(fileURLWithPath: file))
+    case "check": tell(["wrong": try check(arguments.count > 1 ? arguments[1] : nil)]); exit(0)
     default: give(up: mode)
     }
 } catch { give(up: explain(error)) }

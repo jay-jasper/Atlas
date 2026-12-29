@@ -16,6 +16,7 @@ export function Habits() {
     return { keyword: own?.keyword ?? ";dz", body: [...body].length > 14 ? `${[...body].slice(0, 13).join("")}…` : body };
   };
   const inside = () => setting("inside") === true;
+  const undo = () => setting("undo") !== false;
   return (
     <>
       <TitleBar style={{ height: BAR, paddingLeft: 26, paddingRight: 14, alignItems: "center" }}>
@@ -63,6 +64,16 @@ export function Habits() {
             <Head>{say("在这些应用里不展开", "Don’t expand in")}</Head>
             <AppsSetting id="ignore" label={say("在这些应用里不展开", "Don’t expand in")} />
             <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("VS Code 和打开了“安全键盘输入”的终端不让读光标前的字，在里面本来就不会展开，仍可以搜索后插入", "VS Code, and terminals with Secure Keyboard Entry on, hide the text before the cursor, so keywords don’t expand there anyway. You can still search and insert")}</Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            <Head>{say("展开错了", "When it expands by mistake")}</Head>
+            <View style={{ paddingVertical: 14, paddingHorizontal: 20, gap: 18, borderRadius: 4, flexDirection: "row", alignItems: "center", backgroundColor: page().water }}>
+              <Typed wide><Ink strong>{sample().body}</Ink><Caret /></Typed>
+              <Text style={{ paddingVertical: 4, paddingHorizontal: 9, borderRadius: 6, overflow: "hidden", fontSize: 12, color: page().text, backgroundColor: page().selected, opacity: undo() ? 1 : 0.45 }}>{say("退格", "Delete")}</Text>
+              <Typed><Ink>{undo() ? sample().keyword : `${[...sample().body].slice(0, -1).join("")}`}</Ink><Caret /></Typed>
+              <Toggle bare label={say("展开后按退格就换回缩写", "Press Delete to undo an expansion")} value={undo()} onChange={(on) => void saveSetting("undo", on)} />
+            </View>
+            <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("刚展开完按一次退格，换回你打的缩写。展开后 10 秒内、还没按别的键时有效", "Press Delete right after it expands to get your keyword back. Works within 10 seconds, before you press any other key")}</Text>
           </View>
           <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
         </View>

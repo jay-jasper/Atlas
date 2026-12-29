@@ -74,3 +74,17 @@ export function endAt(start: number, end: number, minutes: number): number {
   if (next <= start) return plusDays(next, 1);
   return next - start >= DAY && end - start < DAY ? plusDays(next, -1) : next;
 }
+
+const STEP = 15;
+const snap = (minutes: number) => Math.round(minutes / STEP) * STEP;
+/** 拖着挪几天、多少分钟：落在整刻钟上，长短不变，不挪过半夜。 */
+export function shift<T extends Slot>(e: T, days: number, minutes: number): T {
+  const start = e.allDay || !minutes ? plusDays(e.start, days) : atMinute(plusDays(e.start, days), Math.min(1440 - STEP, Math.max(0, snap(minutesOf(e.start) + minutes))));
+  // 全天的按天数挪，换夏令时那天才不会差一小时
+  return { ...e, start, end: e.allDay ? plusDays(e.end, days) : start + e.end - e.start };
+}
+/** 拖下边改长短：最短一刻钟，不拖过半夜；本来就过夜的还能过。 */
+export function stretch<T extends Slot>(e: T, minutes: number): T {
+  const [from, long] = [minutesOf(e.start), (e.end - e.start) / 60_000];
+  return { ...e, end: e.start + Math.min(Math.max(1440 - from, long), Math.max(STEP, snap(from + long + minutes) - from)) * 60_000 };
+}

@@ -1,12 +1,15 @@
 // 片段库：一个安静的编辑器。左边挑一格，中间挑一条，右边直接写，下面看展开后的样子。改了自动存。
-import { accent, Act, AtlasError, BAR, Desk, fade, files, look, Nothing, page, perform, say, SearchBox, SideHead, SideItem, Symbol, toast, Tune } from "atlas-sdk";
-import { cleanup, computed, effect, type InputRef, keymap, List, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { accent, Act, AppsSetting, AtlasError, BAR, Desk, fade, files, look, Nothing, page, perform, say, SearchBox, saveSetting, setting, SideHead, SideItem, Symbol, toast, Tune } from "atlas-sdk";
+import { cleanup, computed, effect, type InputRef, keymap, List, type PressEvent, resource, Scroll, signal, Storage, Text, untracked, View } from "nsh";
 import { Input, Switch, TextView, TitleBar } from "nsh/base";
 import { strangers } from "./fill";
 import { Habits } from "./Habits";
 import { readFile, TYPES } from "./imports";
-import { preview } from "./preview";
-import { allTags, alive, belongs, bring, byId, byName, type Draft, erase, everything, KEPT_DAYS, LONGEST, matching, pin, recover, remove, save, settle, type Snippet, sort, tagsOf } from "./store";
+import { pause, paused, pauseNote } from "./pause";
+import type { preview } from "./preview";
+import { Start } from "./Start";
+import { allTags, alive, appsOf, belongs, bring, byId, type Draft, draftOf, EMPTY, erase, everything, KEPT_DAYS, LONGEST, matching, pin, pinAll, prepare, recover, removeAll, save, settle, type Snippet, sort, tagAll, tagsOf } from "./store";
+import { sample, TryBox } from "./TryBox";
 import { explain, keywordNote, refusal, strange, VARIABLES } from "./words";
 
 const SHELVES = ["all", "used", "pinned", "keyword"] as const;
@@ -27,9 +30,11 @@ interface Offer {
   run: () => Promise<unknown>;
 }
 
-const from = (s?: Snippet): Draft => ({ name: s?.name ?? "", body: s?.body ?? "", keyword: s?.keyword ?? "", tags: s?.tags ?? "", rich: s?.rich === 1 });
-const same = (a: Draft, b: Draft) => a.name === b.name && a.body === b.body && a.keyword === b.keyword && a.tags === b.tags && a.rich === b.rich;
+const from = (s?: Snippet): Draft => (s ? draftOf(s) : EMPTY);
+const same = (a: Draft, b: Draft) => (Object.keys(EMPTY) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 const blank = (d: Draft) => !d.name && !d.body && !d.keyword && !d.tags;
+/** 第一次用的那几步走过了。 */
+const MET = "met";
 /** 还没存进去的：缩写重了、太长、没存成。切走再回来还在。 */
 const unsaved = new Map<string, Draft>();
 /** 一条一条存，后写的不会被先写的盖掉。 */
@@ -40,10 +45,20 @@ const write = (id: string, draft: Draft) => {
   return done;
 };
 
-export function Library(props: { /** 一打开就到设置。 */ habits?: boolean; copy: (draft: Draft) => Promise<void>; exportAll: () => Promise<void> }) {
+export function Library(props: { /** 一打开就到设置。 */ habits?: boolean; /** 放进大窗口下面的那个应用。 */ insert: (id: string) => Promise<void>; copy: (draft: Draft) => Promise<void>; exportAll: () => Promise<void> }) {
   const shelf = signal(props.habits ? "settings" : "all");
   const text = signal("");
-  const picked = signal<string | null>(null);
+  /** 选中的几条；正好一条就在右边打开。 */
+  const marked = signal<string[]>([]);
+  const picked = () => (marked().length === 1 ? marked()[0]! : null);
+  const open = (id: string | null) => marked.set(id ? [id] : []);
+  /** 一条片段都没有的人第一次打开；读到以前先当用过，免得闪一下。 */
+  const fresh = signal(false);
+  void Promise.all([Storage.getItem(MET), prepare()]).then(([met]) => fresh.set(met === null && !everything().length), () => {}); // 读不出来，工具自己会说
+  const started = () => {
+    fresh.set(false);
+    void Storage.setItem(MET, "yes");
+  };
   const offer = signal<Offer | null>(null);
   let box: InputRef | undefined;
   const found = resource(() => ({ text: text(), all: everything() }), (q) => matching(q.text));
@@ -63,26 +78,42 @@ export function Library(props: { /** 一打开就到设置。 */ habits?: boolea
   const count = (one: string) => everything().filter((s) => belongs(s, one)).length;
   const go = (next: string) => {
     shelf.set(next);
-    picked.set(null);
+    open(null);
     offer.set(null);
   };
   const create = () => {
     if (shelf() === "deleted" || shelf() === "settings") shelf.set("all");
     text.set("");
-    picked.set(crypto.randomUUID());
+    if (fresh()) started();
+    open(crypto.randomUUID());
   };
   const twin = async (draft: Draft) => {
     const id = crypto.randomUUID();
     await write(id, { ...draft, name: `${settle(draft).name} 2`, keyword: "" });
-    picked.set(id);
+    open(id);
   };
-  const drop = async (id: string) => {
-    picked.set(null);
-    unsaved.delete(id);
-    const gone = byId(id);
-    if (!gone) return;
-    await remove(id);
-    offer.set({ text: say(`删掉了“${titleOf(gone)}”，${KEPT_DAYS} 天内都能找回`, `Deleted “${titleOf(gone)}”. Recoverable for ${KEPT_DAYS} days`), title: say("撤销", "Undo"), run: () => recover(gone) });
+  const drop = async (ids: string[]) => {
+    open(null);
+    for (const id of ids) unsaved.delete(id);
+    const gone = ids.flatMap((id) => byId(id) ?? []);
+    if (!gone.length) return;
+    await removeAll(gone.map((s) => s.id));
+    const what = gone.length > 1 ? say(`${gone.length} 条`, `${gone.length} snippets`) : say(`“${titleOf(gone[0]!)}”`, `“${titleOf(gone[0]!)}”`);
+    offer.set({
+      text: say(`删掉了${what}，${KEPT_DAYS} 天内都能找回`, `Deleted ${what}. Recoverable for ${KEPT_DAYS} days`), title: say("撤销", "Undo"),
+      run: async () => { for (const s of gone) await recover(s); },
+    });
+  };
+  const press = (id: string, event: PressEvent) => {
+    if (event.modifiers.platform || event.modifiers.control) return marked.update((all) => (all.includes(id) ? all.filter((one) => one !== id) : [...all, id]));
+    if (event.modifiers.shift && marked().length) {
+      const all = rows().map((s) => s.id);
+      const [a, b] = [all.indexOf(marked()[0]!), all.indexOf(id)].sort((x, y) => x - y) as [number, number];
+      return marked.set(all.slice(Math.max(a, 0), b + 1));
+    }
+    if (fresh()) started();
+    open(id);
+    if (event.clickCount === 2 && !byId(id)?.deleted) void perform(() => props.insert(id));
   };
   /** 窗口开久了，Atlas 不让工具弹选文件的窗口，要告诉用户去哪做。 */
   const withFiles = (command: string, run: () => Promise<unknown>) => perform(async () => {
@@ -117,7 +148,13 @@ export function Library(props: { /** 一打开就到设置。 */ habits?: boolea
   const here = { when: "always", scope: "window" } as const;
   keymap.bind("mod+f", () => box?.focus(), here);
   keymap.bind("mod+n", create, here);
-  keymap.bind("escape", () => (offer() ? offer.set(null) : text.set("")), here);
+  keymap.bind("escape", () => (offer() ? offer.set(null) : marked().length > 1 ? open(null) : text.set("")), here);
+  const quiet = { when: "notEditing", scope: "window", overFocused: "pointer" } as const;
+  keymap.bind("mod+a", () => shelf() === "settings" || marked.set(rows().map((s) => s.id)), quiet);
+  keymap.bind("enter", () => {
+    const id = picked();
+    if (id && shelf() !== "settings" && byId(id) && !byId(id)!.deleted) void perform(() => props.insert(id));
+  }, quiet);
 
   return (
     <Desk
@@ -134,6 +171,10 @@ export function Library(props: { /** 一打开就到设置。 */ habits?: boolea
           <View style={{ height: 14 }} />
           <SideItem title={nameOf("deleted")} symbol={SYMBOLS.deleted} count={count("deleted")} on={shelf() === "deleted"} onPress={() => go("deleted")} />
           <SideItem title={say("打字习惯", "Typing habits")} symbol="slider.horizontal.3" on={shelf() === "settings"} onPress={() => go("settings")} />
+          <View style={{ marginTop: 14, paddingHorizontal: 10, gap: 7 }}>
+            <Text role="status" style={{ fontSize: 12, lineHeight: 17, color: paused() ? page().text : page().sub }}>{pauseNote()}</Text>
+            <View style={{ flexDirection: "row" }}><Act strong={paused()} title={paused() ? say("继续展开", "Resume") : say("暂停展开", "Pause")} onPress={() => perform(() => pause(paused() ? 0 : undefined))} /></View>
+          </View>
           <View style={{ marginTop: 14, paddingHorizontal: 8, flexDirection: "row", gap: 6 }}>
             <Act title={say("导入", "Import")} onPress={() => withFiles(say("导入文字片段", "Import snippets"), load)} />
             <Act title={say("导出", "Export")} disabled={!alive().length} onPress={() => withFiles(say("导出文字片段", "Export snippets"), props.exportAll)} />
@@ -155,19 +196,21 @@ export function Library(props: { /** 一打开就到设置。 */ habits?: boolea
             </Text>
           }>
             <List each={rows()} keyExtractor={(s) => s.id} estimatedItemSize={62} role="listbox" style={{ flex: 1 }}>
-              {(s) => <Row snippet={s()} on={picked() === s().id} press={() => picked.set(s().id)} />}
+              {(s) => <Row snippet={s()} on={marked().includes(s().id)} press={(event) => press(s().id, event)} />}
             </List>
           </If>
         </View>
         <View style={{ flex: 1 }}>
           <Each of={picked() ? [picked()!] : []} key={(id) => id}>
             {(id) => (
-              <If when={byId(id())?.deleted ?? null} else={<Editor id={id()} copy={props.copy} twin={twin} drop={drop} />}>
-                <Gone id={id()} offer={offer.set} close={() => picked.set(null)} />
+              <If when={byId(id())?.deleted ?? null} else={<Editor id={id()} copy={props.copy} insert={props.insert} twin={twin} drop={(one) => drop([one])} />}>
+                <Gone id={id()} offer={offer.set} close={() => open(null)} />
               </If>
             )}
           </Each>
-          <If when={!picked()}>
+          <If when={marked().length > 1}><Many ids={marked()} gone={shelf() === "deleted"} drop={drop} offer={offer.set} close={() => open(null)} /></If>
+          <If when={!marked().length && fresh()}><Start load={() => withFiles(say("导入文字片段", "Import snippets"), load)} done={started} /></If>
+          <If when={!marked().length && !fresh()}>
             <View style={{ flex: 1 }}>
               <TitleBar style={{ height: BAR }} />
               <Nothing
@@ -201,7 +244,54 @@ export function Library(props: { /** 一打开就到设置。 */ habits?: boolea
   );
 }
 
-function Row(props: { snippet: Snippet; on: boolean; press: () => void }) {
+/** 选了几条：一起加标签、置顶、删除；在“最近删除”里是找回和彻底删除。 */
+function Many(props: { ids: string[]; gone: boolean; drop: (ids: string[]) => Promise<void>; offer: (offer: Offer) => void; close: () => void }) {
+  const tag = signal("");
+  const all = () => props.ids.flatMap((id) => byId(id) ?? []);
+  const pinned = () => all().every((s) => s.pinned === 1);
+  const add = () => perform(async () => {
+    if (!tag().trim()) return;
+    await tagAll(props.ids, tag());
+    toast(say(`加上了标签“${tag().trim()}”`, `Added the tag “${tag().trim()}”`));
+    tag.set("");
+  });
+  return (
+    <View style={{ flex: 1 }}>
+      <TitleBar style={{ height: BAR }} />
+      <View style={{ paddingHorizontal: 32, paddingTop: 6, gap: 18 }}>
+        <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{say(`选了 ${props.ids.length} 条`, `${props.ids.length} selected`)}</Text>
+        <View style={{ gap: 6 }}>
+          <Each of={all().slice(0, 8)} key={(s) => s.id}>{(s) => <Text style={{ fontSize: 13, numberOfLines: 1, color: page().sub }}>{titleOf(s())}</Text>}</Each>
+          <If when={all().length > 8}><Text style={{ fontSize: 13, color: page().sub }}>{say(`还有 ${all().length - 8} 条`, `And ${all().length - 8} more`)}</Text></If>
+        </View>
+        <If when={!props.gone} else={
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Act strong title={say("找回", "Recover")} onPress={() => perform(async () => {
+              const list = all();
+              props.close();
+              for (const s of list) await recover(s);
+            })} />
+            <Act title={say("彻底删除", "Delete for good")} onPress={() => {
+              const ids = props.ids;
+              props.offer({ text: say(`彻底删除这 ${ids.length} 条，找不回来`, `Delete these ${ids.length} for good? This can’t be undone`), title: say("彻底删除", "Delete for good"), run: async () => { props.close(); await erase(...ids); } });
+            }} />
+          </View>
+        }>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Input testID="tag-all" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("给这几条加标签", "Add a tag to these")} placeholder={say("给这几条加标签", "Add a tag to these")} value={tag()} onChange={({ value }) => tag.set(value)} onSubmit={add} style={{ width: 220, height: 30, paddingHorizontal: 12, borderRadius: 15, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+            <Act title={say("加上", "Add")} disabled={!tag().trim()} onPress={add} />
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Act title={pinned() ? say("取消置顶", "Unpin") : say("置顶", "Pin")} symbol="pin" onPress={() => perform(() => pinAll(props.ids, !pinned()))} />
+            <Act title={say(`删除 ${props.ids.length} 条`, `Delete ${props.ids.length}`)} symbol="trash" onPress={() => perform(() => props.drop(props.ids))} />
+          </View>
+        </If>
+      </View>
+    </View>
+  );
+}
+
+function Row(props: { snippet: Snippet; on: boolean; press: (event: PressEvent) => void }) {
   const s = () => props.snippet;
   return (
     <View style={{ height: 62, paddingHorizontal: 8, paddingVertical: 2 }}>
@@ -225,7 +315,31 @@ function Row(props: { snippet: Snippet; on: boolean; press: () => void }) {
 }
 
 const PAUSE = 500;
-function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin: (draft: Draft) => Promise<void>; drop: (id: string) => Promise<void> }) {
+/**
+ * 只在哪些应用里展开。选应用的零件只认清单里的一项设置，所以借 `editing` 那一项：先放进这条的，等它到了再跟着变。
+ * shortcut: SDK 有了能直接给值的选应用零件，就换掉。
+ */
+function OnlyIn(props: { apps: string; change: (apps: string) => void }) {
+  const wanted = untracked(() => props.apps);
+  const now = () => (setting<string[] | undefined>("editing") ?? []).join("\n");
+  let ready = false;
+  if (now() !== wanted) void saveSetting("editing", appsOf({ apps: wanted }));
+  effect(() => {
+    const next = now();
+    untracked(() => {
+      if (!ready) return void (ready = next === wanted);
+      if (next !== props.apps) props.change(next);
+    });
+  });
+  return (
+    <View style={{ marginTop: 6, gap: 7 }}>
+      <AppsSetting id="editing" label={say("只在这些应用里展开", "Expand only in these apps")} />
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("空着就在哪都展开。同一个缩写，写了应用的优先", "Leave it empty to expand everywhere. With the same keyword, the one with apps wins")}</Text>
+    </View>
+  );
+}
+
+function Editor(props: { id: string; insert: (id: string) => Promise<void>; copy: (draft: Draft) => Promise<void>; twin: (draft: Draft) => Promise<void>; drop: (id: string) => Promise<void> }) {
   const { id } = props;
   const stored = () => byId(id);
   /** 数据库里应该是什么样，用来认出别的电脑同步来的改动。 */
@@ -240,7 +354,7 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
     if (now === kept() || (blank(now) && !stored())) return;
     unsaved.set(id, now);
     if (now.body.length > LONGEST) return;
-    const refused = refusal(now.keyword, id) !== null;
+    const refused = refusal(now.keyword, id, now.apps) !== null;
     const next = settle({ ...now, keyword: refused ? (stored()?.keyword ?? "") : now.keyword });
     if (!stored() || !same(next, from(stored()))) await write(id, next);
     wrote = next;
@@ -265,7 +379,7 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
   const uuid = crypto.randomUUID().toUpperCase();
   const seen = computed(() => {
     try {
-      return preview(draft(), { now: new Date(), chinese: look().chinese, clipboard: say("现在复制着的文字", "what you copied last"), uuid: () => uuid, snippet: byName }, say("插入前填的", "what you fill in"));
+      return sample(draft(), uuid);
     } catch (error) {
       return { wrong: explain(error) };
     }
@@ -279,7 +393,7 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
   const state = () =>
     long() ? say(`${draft().body.length} 个字，最多 ${LONGEST} 个，超了没有存`, `${draft().body.length} characters. The limit is ${LONGEST}, so this isn’t saved`)
       : draft() !== kept() ? say("正在写", "Editing")
-      : refusal(draft().keyword, id) ? say("除了缩写，都存好了", "Saved, except the keyword")
+      : refusal(draft().keyword, id, draft().apps) ? say("除了缩写，都存好了", "Saved, except the keyword")
       : stored() ? say(`${draft().body.length} 个字，已存好`, `${draft().body.length} characters, saved`) : "";
   const after = (run: () => Promise<unknown>) => perform(async () => {
     await flush();
@@ -289,13 +403,18 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
   keymap.bind("mod+s", () => void perform(flush), here);
   keymap.bind("mod+d", () => blank(draft()) || void after(() => props.twin(draft())), here);
   keymap.bind("mod+shift+c", () => !draft().body || void perform(() => props.copy(draft())), here);
+  const insertIt = () => void after(() => props.insert(id));
+  keymap.bind("mod+enter", () => blank(draft()) || insertIt(), here);
+  /** 只有点了才展开，平时写一句就够。 */
+  const choosing = signal(false);
   const small = () => ({ flex: 1, height: 26, fontSize: 13, color: page().text, placeholderColor: page().sub }) as const;
 
   return (
     <View style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR, paddingLeft: 32, paddingRight: 14, gap: 4, alignItems: "center" }}>
         <Text role="status" style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{state()}</Text>
-        <Act title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!draft().body} onPress={() => perform(() => props.copy(draft()))} />
+        <Act strong title={say("插入", "Insert")} symbol="arrow.turn.down.left" disabled={!draft().body || long()} onPress={insertIt} />
+        <Act bare title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!draft().body} onPress={() => perform(() => props.copy(draft()))} />
         <Act bare title={say("再建一个一样的", "Duplicate")} symbol="plus.square.on.square" disabled={blank(draft())} onPress={() => after(() => props.twin(draft()))} />
         <Act bare title={stored()?.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin")} symbol={stored()?.pinned ? "pin.fill" : "pin"} on={stored()?.pinned === 1} disabled={!stored()} onPress={() => after(() => pin(id, !stored()?.pinned))} />
         <Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => after(() => props.drop(id))} />
@@ -326,9 +445,19 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
           />
         </View>
         <If when={draft().keyword}>
-          <Text testID="keyword-note" style={{ marginTop: 2, fontSize: 12, lineHeight: 17, color: refusal(draft().keyword, id) ? page().text : page().sub }}>
-            {refusal(draft().keyword, id) ? say(`${keywordNote(draft().keyword, id)}，缩写没有存`, `${keywordNote(draft().keyword, id)}, so it isn’t saved`) : keywordNote(draft().keyword, id)}
+          <Text testID="keyword-note" style={{ marginTop: 2, fontSize: 12, lineHeight: 17, color: refusal(draft().keyword, id, draft().apps) ? page().text : page().sub }}>
+            {refusal(draft().keyword, id, draft().apps) ? say(`${keywordNote(draft().keyword, id, draft().apps)}，缩写没有存`, `${keywordNote(draft().keyword, id, draft().apps)}, so it isn’t saved`) : keywordNote(draft().keyword, id, draft().apps)}
           </Text>
+          <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <Act
+              title={appsOf(draft()).length ? say(`只在 ${appsOf(draft()).length} 个应用里展开`, `Only in ${appsOf(draft()).length} apps`) : say("在哪都展开", "Expands everywhere")}
+              symbol="app.badge" on={choosing()} onPress={() => choosing.update((on) => !on)}
+            />
+            <If when={/[a-z]/i.test(draft().keyword)}>
+              <Act title={say("跟着打的大小写变", "Match the case I type")} symbol="textformat" on={draft().cased} onPress={() => set({ cased: !draft().cased })} />
+            </If>
+          </View>
+          <If when={choosing()}><OnlyIn apps={draft().apps} change={(apps) => set({ apps })} /></If>
         </If>
       </View>
       <View style={{ height: 1, marginTop: 12, marginHorizontal: 32, backgroundColor: page().shore }} />
@@ -352,7 +481,7 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
           }} />}
         </Each>
       </View>
-      <View style={{ flex: 2, minHeight: 0, borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
+      <View style={{ flex: 2, minHeight: 150, borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
         <Text role="header" style={{ paddingTop: 12, paddingHorizontal: 32, fontSize: 12, fontWeight: 600, color: page().sub }}>{say("展开以后", "When it expands")}</Text>
         <Scroll style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 32, paddingTop: 8, paddingBottom: 18, gap: 10 }}>
@@ -360,6 +489,11 @@ function Editor(props: { id: string; copy: (draft: Draft) => Promise<void>; twin
             <If when={wrong()}>{(why) => <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{why()}</Text>}</If>
           </View>
         </Scroll>
+        <If when={draft().keyword.trim() && draft().body && !refusal(draft().keyword, id, draft().apps)}>
+          <View style={{ paddingHorizontal: 32, paddingTop: 4, paddingBottom: 14 }}>
+            <TryBox label={say(`在这里打 ${draft().keyword.trim()} 试试`, `Type ${draft().keyword.trim()} here to try it`)} all={() => [{ keyword: draft().keyword.trim(), draft: draft() }]} />
+          </View>
+        </If>
       </View>
     </View>
   );

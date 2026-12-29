@@ -1,8 +1,9 @@
-import { ask, AtlasError, files, commands as own, type FrontWindow, type Moved, type OpenWindow, say, setting, type Snapped, toast, tool, windows, openWindow,
+import { ask, AtlasError, files, commands as own, type FrontWindow, menuBar, type Moved, type OpenWindow, say, saveSetting, setting, type Snapped, toast, tool, windows, openWindow,
 } from "atlas-sdk";
 import { effect, Storage } from "nsh";
-import { Custom, loadSaved, savedById } from "./Custom";
-import { FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, THROWS, tiles, ZONES } from "./moves";
+import { allSaved, Custom, loadSaved, savedById } from "./Custom";
+import { Glance } from "./Glance";
+import { type Again, FRAMES, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, THROWS, tiles, underneath, untouched, ZONES } from "./moves";
 import { fromRectangle } from "./rectangle";
 import { type Around, Studio } from "./Studio";
 
@@ -64,11 +65,39 @@ async function put(front: FrontWindow, next: Plan): Promise<boolean> {
   return report(front, moved);
 }
 
-const move = (command: string) => withFront(async (front) => {
-  const next = plan(command, front, memories.get(front.id), size("gap"), size("margin"));
+/** 刚一起整理过的那些窗口，还原其中一个就全部还原。 */
+let together = new Set<number>();
+async function restoreAll(front: FrontWindow): Promise<boolean> {
+  if (!together.has(front.id) || !untouched(memories.get(front.id), front.bounds)) return false;
+  const stuck: string[] = [];
+  for (const window of await windows.list()) {
+    const memory = together.has(window.id) ? untouched(memories.get(window.id), window.bounds) : undefined;
+    if (!memory) continue; // 整理以后用户自己动过，不管
+    try {
+      if (shortfall(await windows.move(window.id, { bounds: memory.original }))) stuck.push(window.name);
+      memories.delete(window.id);
+    } catch (error) {
+      if (error instanceof AtlasError && error.code !== "failed") throw error;
+      stuck.push(window.name);
+    }
+  }
+  together = new Set();
+  if (stuck.length) toast(say(`这些没回到原位：${[...new Set(stuck)].join("、")}`, `Not put back exactly: ${[...new Set(stuck)].join(", ")}`));
+  return true;
+}
+
+const move = (command: string, find?: () => Promise<FrontWindow | null>) => withFront(async (front) => {
+  if (command === "restore" && (await restoreAll(front))) return;
+  const next = plan(command, front, memories.get(front.id), size("gap"), size("margin"), setting<Again | undefined>("again"));
   if (!next) return toast(command === "restore" ? say("没有可还原的位置", "Nothing to restore") : say("只有一块屏幕", "There is only one display"));
   await put(front, next);
   if (command === "restore") memories.delete(front.id);
+}, find);
+
+const flip = () => withFront(async (front) => {
+  const next = underneath(front, (await windows.list()).filter((w) => !ignored().includes(w.app)));
+  if (!next) return toast(say("这个位置只有一个窗口", "There is only one window here"));
+  await windows.raise(next.id);
 });
 
 const useSaved = (id: string) => withFront(async (front) => {
@@ -102,11 +131,12 @@ const placeBehind = (saved: Saved, screen: number) => withFront(async (front) =>
 const here = async (front: FrontWindow): Promise<OpenWindow[]> =>
   (await windows.list()).filter((w) => w.screen === front.screen && !ignored().includes(w.app));
 
-const arrange = (sideBySide: boolean) => withFront(async (front) => {
+const arrange = (sideBySide: boolean, find?: () => Promise<FrontWindow | null>) => withFront(async (front) => {
   const all = await here(front);
   const [, , width, height] = front.screens[front.screen]!.area;
   const places = tiles(all.length, sideBySide, width >= height);
   const failed: string[] = [];
+  together = new Set(all.map((w) => w.id));
   for (const [i, window] of all.entries()) {
     const frame = places[i]!;
     const to = { frame, gap: size("gap"), margin: size("margin"), screen: front.screen };
@@ -120,7 +150,7 @@ const arrange = (sideBySide: boolean) => withFront(async (front) => {
     }
   }
   if (failed.length) toast(say(`这些没放准：${[...new Set(failed)].join("、")}`, `Not placed exactly: ${[...new Set(failed)].join(", ")}`));
-});
+}, find);
 
 const minimizeAll = () => withFront(async (front) => {
   for (const window of await here(front)) await windows.minimize(window.id);
@@ -137,8 +167,10 @@ async function importRectangle(): Promise<void> {
   if (!found || !Object.keys(found.keys).length) return toast(say(`${file.name} 不是 Rectangle 导出的设置`, `${file.name} isn’t a Rectangle settings file`), true);
   if (!(await own.setHotkeys(found.keys))) return;
   const count = Object.keys(found.keys).length;
-  const rest = found.skipped ? say(`，${found.skipped} 个 Atlas 没有`, `, ${found.skipped} not available in Atlas`) : "";
-  const gap = found.gap ? say(`。Rectangle 的间距是 ${found.gap}，可以在设置里填上`, `. Rectangle’s gap was ${found.gap}; you can set it in settings`) : "";
+  const names = found.skipped.slice(0, 4).join("、") + (found.skipped.length > 4 ? "…" : "");
+  const rest = names ? say(`，Atlas 没有的：${names}`, `. Not in Atlas: ${names.replaceAll("、", ", ")}`) : "";
+  if (found.gap) await saveSetting("gap", Math.min(40, Math.round(found.gap)));
+  const gap = found.gap ? say(`。间距也换成了 ${Math.min(40, Math.round(found.gap))}`, `. The gap is now ${Math.min(40, Math.round(found.gap))} too`) : "";
   toast(say(`已换成 ${count} 个快捷键${rest}${gap}`, `Imported ${count} shortcuts${rest}${gap}`));
 }
 
@@ -179,12 +211,34 @@ async function askWhoseEdges(): Promise<void> {
   }
 }
 
+/** 从菜单栏小窗里点的：小窗一般不抢最前面；真抢了，就用它后面那个。 */
+const under = async () => {
+  const front = await windows.front();
+  return front.app === "dev.atlas.app" ? ((await around())?.behind ?? null) : front;
+};
+menuBar.panel(() => (
+  <Glance
+    look={async () => {
+      await loadSaved();
+      if ((await windows.status()).allowed === "none") return null;
+      return under();
+    }}
+    saved={allSaved()}
+    move={(command) => { menuBar.close(); return move(command, under); }}
+    draw={(frame) => { menuBar.close(); return withFront((front) => put(front, { to: { frame, gap: size("gap"), margin: size("margin") }, command: "grid", step: 0, frame }), under); }}
+    use={(saved) => { menuBar.close(); return withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))), under); }}
+    tile={(sideBySide) => { menuBar.close(); return arrange(sideBySide, under); }}
+    more={() => { menuBar.close(); return openWindow("studio"); }}
+  />
+), { width: 300 });
+
 const placing = [
   ...Object.keys(FRAMES), "height", "width", "move-left", "move-right", "move-up", "move-down", "center", "restore", "next-screen", "previous-screen",
 ];
 tool({
   ...Object.fromEntries(placing.map((id) => [id, { run: () => move(id) }])),
   grid: { run: pickArea },
+  flip: { run: flip },
   tile: { run: () => arrange(false) },
   columns: { run: () => arrange(true) },
   "full-screen": { run: () => withFront((front) => windows.fullScreen(front.id)) },

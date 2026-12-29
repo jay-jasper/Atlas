@@ -1,9 +1,9 @@
-import { type Action, List, notify, openCommand, perform, say, searchText, setSearchText, toast, tool, tools, widget } from "atlas-sdk";
-import { effect, untracked } from "nsh";
-import { due, type Todo } from "./plan";
-import { add, byId, change, clock, follow, last, load, loaded, mark, remove, today, todos, toggle, tomorrow, undo } from "./store";
+import { type Action, List, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
+import { effect, Storage, untracked } from "nsh";
+import { due, stale, type Todo, untimed } from "./plan";
+import { add, byId, change, clock, follow, last, load, loaded, mark, remove, sweep, today, todos, toggle, tomorrow, undo } from "./store";
 import { openNote, pickNote, Timeline } from "./Timeline";
-import { read } from "./when";
+import { read } from "../shared/when";
 import { lateDays, timeText, whenText } from "./words";
 
 const back = (): Action[] => (last() ? [{ title: say("撤销", "Undo"), shortcut: "mod+z", run: undo }] : []);
@@ -24,10 +24,26 @@ function show(): void {
 }
 async function beat(): Promise<void> {
   clock.set(Date.now());
-  for (const { todo, key, late } of due(todos(), Date.now())) {
+  for (const { todo, key, late } of due(todos(), Date.now(), Number(setting("ahead")) || 0)) {
     await mark(todo.id, key);
-    await notify({ id: todo.id, title: todo.title, body: late > 1 ? say(`${whenText(todo)}，已经过了 ${late} 分钟`, `${whenText(todo)}, ${late} min ago`) : whenText(todo), command: "desk", input: { id: todo.id } });
+    await notify({ id: todo.id, title: todo.title, body: late < -1 ? say(`还有 ${-late} 分钟，${whenText(todo)}`, `In ${-late} min, ${whenText(todo)}`) : late > 1 ? say(`${whenText(todo)}，已经过了 ${late} 分钟`, `${whenText(todo)}, ${late} min ago`) : whenText(todo), command: "desk", input: { id: todo.id } });
   }
+  await daily();
+}
+/** 每天一次：早上把今天的说一遍，清掉做完很久的。 */
+async function daily(): Promise<void> {
+  const days = Number(setting("keep"));
+  if (days && (await Storage.getItem("swept")) !== today()) {
+    await Storage.setItem("swept", today());
+    await sweep(stale(todos(), Date.now(), days));
+  }
+  const at = Number(setting("morning"));
+  const minute = new Date().getHours() * 60 + new Date().getMinutes();
+  // 早上没开电脑，过了三小时就不说了
+  if (!at || minute < at || minute > at + 180 || (await Storage.getItem("said")) === today()) return;
+  await Storage.setItem("said", today());
+  const list = untimed(todos(), today());
+  if (list.length) await notify({ id: "morning", title: say(`今天有 ${list.length} 件没定几点的`, `${list.length} to-dos without a time today`), body: list.slice(0, 3).map((t) => t.title).join(say("、", ", ")) + (list.length > 3 ? "…" : ""), command: "desk" });
 }
 
 const actionsOf = (t: Todo): Action[] => [
@@ -106,7 +122,7 @@ async function link(text: string | undefined): Promise<void> {
 const ready = load();
 widget.onPick(async (id) => { await ready; await toggle(id); });
 tool({
-  desk: { window: { title: () => say("待办清单", "To-do"), width: 760, height: 760, minWidth: 560, minHeight: 440, view: (input) => <Timeline id={input.id} /> } },
+  desk: { window: { title: () => say("待办清单", "To-do"), width: 760, height: 760, minWidth: 560, minHeight: 440, view: (input) => <Timeline id={input.id === "settings" ? undefined : input.id} settings={input.id === "settings"} /> } },
   new: { view: (input) => <New text={input.text} /> },
   list: { view: () => <All /> },
   link: { run: (input) => link(input.text) },
@@ -116,4 +132,4 @@ tool({
   follow();
   await beat();
   setInterval(() => void perform(beat), 15_000);
-}));
+}), undefined, () => openWindow("desk", { id: "settings" }));

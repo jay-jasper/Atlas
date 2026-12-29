@@ -4,6 +4,7 @@ import { type InputRef, type JSX, keymap, List, resource, Scroll, signal, Text, 
 import { Input, TitleBar } from "nsh/base";
 import { LANGUAGES } from "../shared/languages";
 import { type Answers, type Engine, following, languageOf, listed, type Made, nameOf, now } from "./engine";
+import { Setup } from "./Setup";
 import { clear, type Entry, find, forget, keep, star, version } from "./history";
 
 /** 稿纸一行多高，字、横线都按它来。 */
@@ -28,8 +29,8 @@ const wayOf = (target: string) => target || `${now().mine} ${now().other}`;
 /** 模型的名字可能很长。 */
 const brief = (name: string) => (name.length > 14 ? `${name.slice(0, 13)}…` : name);
 
-export function TranslateDesk(props: { settings: () => JSX.Element }) {
-  const side = signal<"made" | "languages" | "settings">("made");
+export function TranslateDesk(props: { settings?: boolean }) {
+  const side = signal<"made" | "languages" | "settings">(props.settings ? "settings" : "made");
   const only = signal<Engine | null>(null);
   const query = signal("");
   const starred = signal(false);
@@ -224,7 +225,7 @@ export function TranslateDesk(props: { settings: () => JSX.Element }) {
             <If when={side() === "made"} else={
               <Scroll style={{ flex: 1 }}>
                 <View style={{ padding: 24 }}>
-                  <If when={side() === "languages"} else={props.settings()}><Languages value={to()} choose={aim} /></If>
+                  <If when={side() === "languages"} else={<Setup />}><Languages value={to()} choose={aim} /></If>
                 </View>
               </Scroll>
             }>

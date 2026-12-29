@@ -5,7 +5,8 @@ const CURSOR = "\ue000";
 
 export interface Argument {
   name: string;
-  type: "line" | "lines" | "date" | "options";
+  /** `many` 是能选几样，写成 `type="many"`。 */
+  type: "line" | "lines" | "date" | "options" | "many";
   default?: string;
   options: string[];
 }
@@ -69,7 +70,7 @@ export function argumentsOf(text: string): Argument[] {
     if (name !== "argument") continue;
     const key = args.name ?? `#${++n}`;
     const options = (args.options ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-    const type = options.length ? "options" : args.type === "date" ? "date" : args.type === "multiline" ? "lines" : "line";
+    const type = options.length ? (args.type === "many" ? "many" : "options") : args.type === "date" ? "date" : args.type === "multiline" ? "lines" : "line";
     if (!found.has(key)) found.set(key, { name: key, type, options, default: args.default });
   }
   return [...found.values()];
@@ -173,4 +174,20 @@ export function fill(text: string, around: Around): string {
 export function placeCursor(text: string): { text: string; cursor?: number } {
   const at = text.indexOf(CURSOR);
   return at < 0 ? { text } : { text: text.replaceAll(CURSOR, ""), cursor: at };
+}
+
+/** 用户打缩写时的大小写：和登记的一样、第一个字母大写、全部大写。 */
+export type Manner = "as" | "title" | "upper";
+/** 不动的部分：没认出来的变量；`html` 里还有标记和转义。 */
+const FIXED = /(\{[a-z-]+(?:\s[^{}]*)?\})/;
+const FIXED_HTML = /(<[^>]*>|&#?\w+;|\{[a-z-]+(?:\s[^{}]*)?\})/;
+/** 把结果改成打的那种大小写。要在 `placeCursor` 以前做，大写后字数可能会变。 */
+export function recase(text: string, manner: Manner, html = false): string {
+  if (manner === "as") return text;
+  let first = true;
+  const lift = (part: string) => manner === "upper" ? part.toUpperCase() : !first ? part : part.replace(/\p{L}/u, (letter) => {
+    first = false;
+    return letter.toUpperCase();
+  });
+  return text.split(html ? FIXED_HTML : FIXED).map((part, i) => (i % 2 ? part : lift(part))).join("");
 }

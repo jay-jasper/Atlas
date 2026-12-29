@@ -27,7 +27,6 @@
         "zh": "查词典",
         "en": "Look up a word"
       },
-      "mode": "view",
       "accepts": [
         "text"
       ],
@@ -38,6 +37,16 @@
         "释义",
         "单词"
       ]
+    },
+    {
+      "id": "word",
+      "title": {
+        "zh": "查词典",
+        "en": "Look up a word"
+      },
+      "mode": "view",
+      "icon": "assets/look.svg",
+      "hidden": true
     }
   ],
   "permissions": {

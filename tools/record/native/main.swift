@@ -52,10 +52,9 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
         return (SCContentFilter(display: display, excludingWindows: out), Set(out.map(\.windowID)))
     }
     @MainActor func start() async throws {
-        try FileManager.default.createDirectory(at: shotFolder, withIntermediateDirectories: true)
         let time = DateFormatter()
         (time.locale, time.dateFormat) = (Locale(identifier: "en_US_POSIX"), "yyyy-MM-dd HH.mm.ss")
-        url = fresh(shotFolder.appendingPathComponent("\(say("录屏", "Recording")) \(time.string(from: Date())).mp4"))
+        url = fresh(try readyFolder().appendingPathComponent("\(say("录屏", "Recording")) \(time.string(from: Date())).mp4"))
         let scale = screen.backingScaleFactor
         // 编码器要双数，最多 4K 宽
         let shrink = min(1, 3840 / (area.width * scale))
@@ -303,10 +302,7 @@ func clip(_ url: URL) -> [String: Any] {
     let made = (info?[.creationDate] ?? info?[.modificationDate]) as? Date
     return ["path": url.path, "at": Int((made?.timeIntervalSince1970 ?? 0) * 1000), "size": size(url), "seconds": asset.duration.isNumeric ? asset.duration.seconds : 0, "width": Int(abs(shape.width)), "height": Int(abs(shape.height))]
 }
-func clips() throws -> [URL] {
-    guard FileManager.default.fileExists(atPath: shotFolder.path) else { return [] }
-    return try FileManager.default.contentsOfDirectory(at: shotFolder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).filter { ["mp4", "mov", "m4v"].contains($0.pathExtension.lowercased()) }
-}
+func clips() throws -> [URL] { try library(["mp4", "mov", "m4v"]) }
 /// 开头常常是空桌面，取一秒处的；不到两秒的取中间。读不出来是空的。
 func cover(_ url: URL) -> String {
     let asset = AVURLAsset(url: url)

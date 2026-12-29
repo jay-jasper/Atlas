@@ -3,6 +3,7 @@ import { accent, AppsSetting, DeskBar, fade, page, say, saveSetting, Segments, s
 import { Scroll, Text, View } from "nsh";
 import { bytes, type Kind, KINDS, type Totals } from "./history";
 import { KIND_NAMES } from "./look";
+import { mask } from "./secret";
 
 const SHAPES = ["caret", "bottom", "side", "panel"] as const;
 type Shape = (typeof SHAPES)[number];
@@ -31,6 +32,7 @@ export function Rules(props: { sums?: Totals }) {
             <Sheet style={{ padding: 16, gap: 12 }}>
               <Text style={{ fontSize: 13, color: page().text }}>{say("在这些应用里复制的，一律不记。密码类应用默认就在里面", "Nothing copied in these apps is recorded. Password managers are here by default")}</Text>
               <AppsSetting id="ignore" label={say("不记这些应用里复制的", "Don’t record copies from")} />
+              <Secrets />
             </Sheet>
           </View>
           <Plain />
@@ -51,8 +53,26 @@ export function Rules(props: { sums?: Totals }) {
 
 const Head = (props: { children: string }) => <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{props.children}</Text>;
 
+/** 像密钥的：拿一条编的演给用户看。 */
+function Secrets() {
+  const skip = () => setting("secrets") === "skip";
+  const label = () => say("像密钥的内容", "Things that look like secrets");
+  return (
+    <View style={{ paddingTop: 14, gap: 12, borderTopWidth: 1, borderColor: page().shore, flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 13, color: page().text }}>{label()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{skip() ? say("私钥、访问令牌这类，复制了也不记", "Private keys, access tokens and the like aren’t recorded") : say("私钥、访问令牌这类，盖住后面的字，照样能粘贴", "Private keys, access tokens and the like are covered on screen. You can still paste them")}</Text>
+      </View>
+      <View style={{ height: 28, paddingHorizontal: 10, borderRadius: 8, justifyContent: "center", backgroundColor: page().selected, opacity: skip() ? 0.45 : 1 }}>
+        <Text style={{ fontSize: 12, fontFamily: "ui-monospace", textDecorationLine: skip() ? "line-through" : "none", color: page().text }}>{mask("AKIAIOSFODNN7EXAMPLE")}</Text>
+      </View>
+      <Segments label={label()} value={skip() ? "skip" : "mask"} options={[{ value: "mask", title: say("打码显示", "Hide on screen") }, { value: "skip", title: say("不记", "Don’t record") }]} onChange={(next) => void saveSetting("secrets", next)} />
+    </View>
+  );
+}
+
 /** 按快捷键打开成什么样，每种画个大概。 */
-function Shapes() {
+export function Shapes() {
   const label = () => say("按快捷键打开成什么样", "How the shortcut opens it");
   return (
     <View style={{ gap: 10 }}>
@@ -110,7 +130,7 @@ function Keep() {
           )}
         </Each>
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{now() === "0" ? say("不会因为旧就删掉", "Nothing is removed for being old") : say(`比 ${KEEPS[at()]?.[1] ?? ""}更早的自动删掉。置顶的一直留着`, `Older items are removed. Pinned ones always stay`)}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{now() === "0" ? say("不会因为旧就删掉", "Nothing is removed for being old") : say(`比 ${KEEPS[at()]?.[1] ?? ""}更早的自动删掉。置顶的和分组里的一直留着`, `Older items are removed. Pinned and grouped ones always stay`)}</Text>
     </Sheet>
   );
 }
@@ -142,7 +162,7 @@ function Room(props: { sums?: Totals }) {
         </Each>
       </View>
       <View style={{ flexDirection: "row" }}><Segments label={say("最多占多少", "Use at most")} value={String(limit())} options={options()} onChange={(next) => void saveSetting("limit", Number(next))} /></View>
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("满了先删最旧的，置顶的不删", "When it’s full, the oldest go first. Pinned ones stay")}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("满了先删最旧的，置顶的和分组里的不删", "When it’s full, the oldest go first. Pinned and grouped ones stay")}</Text>
     </Sheet>
   );
 }

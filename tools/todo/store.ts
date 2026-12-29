@@ -2,7 +2,7 @@
 import { db, say, sync, type SyncChange, type SyncItem, type Value } from "atlas-sdk";
 import { computed, signal } from "nsh";
 import { current, finish, momentOf, type Todo } from "./plan";
-import { keyOf, plus, type Said } from "./when";
+import { keyOf, plus, type Said } from "../shared/when";
 
 const rows = signal<Todo[] | null>(null);
 /** 过了半夜会变，见 `beat`。 */
@@ -86,6 +86,8 @@ export async function remove(id: string): Promise<void> {
   if (todo) await act(say(`删掉了“${short(todo.title)}”`, `Deleted “${short(todo.title)}”`), [], [id]);
 }
 /** 只记在本机：这一次提醒过了。 */
+/** 清掉做完很久的，不进“撤销”。 */
+export const sweep = (ids: string[]) => (ids.length ? write([], ids) : Promise.resolve());
 export async function mark(id: string, told: string): Promise<void> {
   await db.query("UPDATE todos SET told = ? WHERE id = ?", [told, id]);
   rows.update((all) => all && all.map((t) => (t.id === id ? { ...t, told } : t)));

@@ -13,12 +13,13 @@
     "en": "Select text and press a key. It works out the direction for you, and can put the translation right where the original was.\n\nBy default it uses the system’s offline translation, so text never leaves your computer. DeepL or your own service only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "speech",
+  "color": "teal",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos"
   ],
-  "color": "teal",
   "looks": [
     {
       "id": "letter",
@@ -92,8 +93,6 @@
         "zh": "翻译",
         "en": "Translate"
       },
-      "mode": "view",
-      "search": false,
       "accepts": [
         "text"
       ],
@@ -104,7 +103,19 @@
         "翻译",
         "英文",
         "中文"
-      ]
+      ],
+      "hotkey": "ctrl+alt+y"
+    },
+    {
+      "id": "text",
+      "title": {
+        "zh": "翻译",
+        "en": "Translate"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/translate.svg",
+      "hidden": true
     },
     {
       "id": "desk",
@@ -145,7 +156,6 @@
         "zh": "翻译设置",
         "en": "Translation settings"
       },
-      "mode": "view",
       "search": false,
       "icon": "assets/setup.svg",
       "keywords": [
@@ -159,8 +169,8 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "选中内容再打开 Atlas 时，直接给出答案",
-      "en": "Answer right away when you open Atlas with something selected"
+      "zh": "翻译你选中的文字",
+      "en": "Translates the text you select"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { readTime } from "./time";
+import { dragged, readTime, readTimes } from "./time";
 
 const minutes = (text: string) => { const said = readTime(text); return said && [said.ms / 60_000, said.name]; };
 test("认出多久和名字", () => {
@@ -26,4 +26,20 @@ test("名字里的数不算，认不出就说认不出", () => {
   expect(minutes("3 分钟 跑 100m")).toEqual([3, "跑 100m"]);
   expect(minutes("5 三体")).toEqual([5, "三体"]);
   for (const text of ["", "泡面", "0", "0 分钟", "9999 小时", "3个苹果"]) expect(readTime(text)).toBe(null);
+});
+
+test("到几点", () => {
+  const now = new Date(2026, 11, 29, 14, 0).getTime();
+  const said = (text: string) => readTimes(text, now).map((one) => [one.ms / 60_000, one.name, one.until !== undefined]);
+  expect(said("18:30 泡面")).toEqual([[270, "泡面", true], [18.5, "泡面", false]]);
+  expect(said("5:30 茶")).toEqual([[5.5, "茶", false], [930, "茶", true]]);
+  expect(said("到 15:00")).toEqual([[60, "", true]]);
+  expect(said("下午三点 开会")).toEqual([[60, "开会", true]]);
+  expect(said("下午3点半 开会")).toEqual([[90, "开会", true]]);
+  expect(said("4pm call")).toEqual([[120, "call", true]]);
+  expect(said("25 分钟 泡面")).toEqual([[25, "泡面", false]]);
+  expect(said("1:30:00")).toEqual([[90, "", false]]);
+});
+test("往下拖多远是多久", () => {
+  expect([0, 6, 16, 56, 306, 318, 522, 537, 2000].map(dragged)).toEqual([0, 0, 1, 5, 30, 35, 120, 135, 480]);
 });

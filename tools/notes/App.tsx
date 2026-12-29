@@ -13,14 +13,15 @@ interface Note {
 }
 /** 删掉的留几天。 */
 const KEPT = 30;
+const RETRY_MS = 3000;
 const ready = db.run([
   { sql: "CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, gone INTEGER)" },
   { sql: "DELETE FROM notes WHERE gone < ?", params: [Date.now() - KEPT * 86_400_000] },
 ]);
 const round = signal(0);
-async function ask(where: string, params: (string | number)[] = []): Promise<Note[]> {
+async function ask(where: string, params: (string | number)[] = [], most = -1): Promise<Note[]> {
   await ready;
-  return (await db.query<Record<string, unknown>>(`SELECT * FROM notes WHERE ${where} ORDER BY pinned DESC, at DESC`, params)) as unknown as Note[];
+  return (await db.query<Record<string, unknown>>(`SELECT * FROM notes WHERE ${where} ORDER BY pinned DESC, at DESC LIMIT ${most}`, params)) as unknown as Note[];
 }
 async function change(sql: string, params: (string | number | null)[]): Promise<void> {
   await ready;
@@ -31,8 +32,8 @@ async function change(sql: string, params: (string | number | null)[]): Promise<
 const titleOf = (text: string) => text.trim().split("\n")[0]!.replace(/^#+\s*|^[-*]\s+/, "").slice(0, 80) || say("空白", "Blank");
 const bin = (id: string) => change("UPDATE notes SET gone = ? WHERE id = ?", [Date.now(), id]);
 async function show(): Promise<void> {
-  const all = await ask("gone IS NULL");
-  widget.set({ rows: all.slice(0, 5).map((n) => ({ id: n.id, title: titleOf(n.text) })), empty: say("还没有笔记", "No notes yet") });
+  const top = await ask("gone IS NULL", [], 5);
+  widget.set({ rows: top.map((n) => ({ id: n.id, title: titleOf(n.text) })), empty: say("还没有笔记", "No notes yet") });
 }
 function Write(props: { id?: string; text?: string }) {
   const id = props.id ?? crypto.randomUUID();
@@ -42,6 +43,7 @@ function Write(props: { id?: string; text?: string }) {
   let input: InputRef | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
+  let told = false;
   const store = async () => {
     clearTimeout(timer);
     if (!dirty) return;
@@ -49,7 +51,14 @@ function Write(props: { id?: string; text?: string }) {
     const now = text() ?? "";
     // 写空了就当没写过
     if (!now.trim()) return change("DELETE FROM notes WHERE id = ?", [id]);
-    await change("INSERT INTO notes (id, text, at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET text = excluded.text, at = excluded.at, gone = NULL", [id, now, Date.now()]).catch((error: Error) => { dirty = true; toast(say(`没存上：${error.message}`, `Not saved: ${error.message}`), true); });
+    await change("INSERT INTO notes (id, text, at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET text = excluded.text, at = excluded.at, gone = NULL", [id, now, Date.now()]).catch((error: Error) => {
+      // 隔几秒再试，直到存上。关了界面也接着试，字还在这里
+      dirty = true;
+      timer = setTimeout(() => void store(), RETRY_MS);
+      if (!told) toast(say(`没存上，会接着试：${error.message}`, `Not saved yet, still trying: ${error.message}`), true);
+      told = true;
+    });
+    if (!dirty) told = false;
   };
   const type = (next: string) => {
     text.set(next);

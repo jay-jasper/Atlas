@@ -139,7 +139,7 @@ final class PinView: NSView {
     @objc func store() {
         do {
             try keepShot(try bitmap(Data(contentsOf: file(pin.id))), scale: scaleOf(file(pin.id)))
-            tell(["said": say("已存到 图片/Atlas", "Saved to Pictures/Atlas")])
+            tell(["said": say("已存好", "Saved")])
         } catch { tell(["problem": explain(error)]) }
     }
     @objc func through() {

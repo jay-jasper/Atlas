@@ -13,8 +13,10 @@
     "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nComing from Rectangle? Import your shortcuts."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "desktop",
+  "color": "blue",
+  "logo": "assets/logo.svg",
   "looks": [
     {
       "id": "blueprint",
@@ -724,6 +726,20 @@
       ]
     },
     {
+      "id": "flip",
+      "title": {
+        "zh": "翻看叠着的窗口",
+        "en": "Flip through stacked windows"
+      },
+      "icon": "assets/flip.svg",
+      "keywords": [
+        "叠",
+        "切换",
+        "stack",
+        "cycle"
+      ]
+    },
+    {
       "id": "minimize-all",
       "title": {
         "zh": "最小化本屏所有窗口",
@@ -813,6 +829,38 @@
         "en": "Move the pointer left, right, up, down or to a corner, then let go. Off while a screen reader is on"
       },
       "default": true
+    },
+    {
+      "id": "again",
+      "type": "select",
+      "title": {
+        "zh": "连按同一个快捷键",
+        "en": "Press the same shortcut again"
+      },
+      "default": "size",
+      "options": [
+        {
+          "value": "size",
+          "title": {
+            "zh": "换大小",
+            "en": "Change size"
+          }
+        },
+        {
+          "value": "screen",
+          "title": {
+            "zh": "去下一块屏幕",
+            "en": "Go to the next display"
+          }
+        },
+        {
+          "value": "same",
+          "title": {
+            "zh": "不变",
+            "en": "Stay"
+          }
+        }
+      ]
     },
     {
       "id": "assist",
@@ -929,5 +977,12 @@
       "zh": "移动、缩放、最小化你的窗口，看到窗口的标题，并认出你用鼠标和触控板做的窗口手势",
       "en": "Move, resize and minimize your windows, see their titles, and notice window gestures made with the mouse or trackpad"
     }
+  },
+  "menuBar": {
+    "note": {
+      "zh": "点开是一张小屏幕，点哪放哪，拖一块就占那一块",
+      "en": "Opens a small screen: click where the window should go, or drag out an area"
+    },
+    "suggested": false
   }
 }

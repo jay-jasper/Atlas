@@ -13,12 +13,13 @@
     "en": "Record an area or a whole screen, with system sound, microphone and camera if you want them. Pause any time and drop chapter marks as you go.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nRecordings land in a library, ready to hand to other tools for trimming or turning into a GIF."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "recording",
+  "color": "red",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos"
   ],
-  "color": "red",
   "looks": [
     {
       "id": "studio",
@@ -120,7 +121,13 @@
         "录屏",
         "录过的",
         "管理",
-        "放映"
+        "放映",
+        "settings",
+        "microphone",
+        "camera",
+        "麦克风",
+        "摄像头",
+        "设置"
       ]
     },
     {
@@ -161,24 +168,6 @@
         "marker",
         "章节",
         "打点"
-      ]
-    },
-    {
-      "id": "setup",
-      "title": {
-        "zh": "录屏设置",
-        "en": "Recording settings"
-      },
-      "mode": "view",
-      "search": false,
-      "icon": "assets/setup.svg",
-      "keywords": [
-        "record",
-        "settings",
-        "microphone",
-        "camera",
-        "麦克风",
-        "摄像头"
       ]
     }
   ],

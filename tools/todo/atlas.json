@@ -13,13 +13,14 @@
     "en": "Type “send the weekly report tomorrow at 3pm” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and overdue ones still in sight. Get reminders, repeat daily or weekly, and link a note from the scratchpad.\n\nTurn on sync to keep the same list on all your computers."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "productivity",
+  "color": "blue",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos",
     "windows"
   ],
-  "color": "green",
   "looks": [
     {
       "id": "focus",
@@ -171,5 +172,121 @@
   "sync": {
     "zh": "同步全部待办",
     "en": "Syncs all to-dos"
-  }
+  },
+  "settings": [
+    {
+      "id": "ahead",
+      "type": "select",
+      "title": {
+        "zh": "提前多久提醒",
+        "en": "Remind me ahead"
+      },
+      "default": "0",
+      "options": [
+        {
+          "value": "0",
+          "title": {
+            "zh": "到点",
+            "en": "On time"
+          }
+        },
+        {
+          "value": "5",
+          "title": {
+            "zh": "5 分钟",
+            "en": "5 min"
+          }
+        },
+        {
+          "value": "10",
+          "title": {
+            "zh": "10 分钟",
+            "en": "10 min"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "半小时",
+            "en": "30 min"
+          }
+        }
+      ]
+    },
+    {
+      "id": "morning",
+      "type": "select",
+      "title": {
+        "zh": "早上说一遍今天要做的",
+        "en": "Morning summary"
+      },
+      "note": {
+        "zh": "没写几点的事平时不提醒，在这里一起说",
+        "en": "To-dos without a time have no reminder of their own, so they’re listed here"
+      },
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "title": {
+            "zh": "不用",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "480",
+          "title": {
+            "zh": "8 点",
+            "en": "8 am"
+          }
+        },
+        {
+          "value": "540",
+          "title": {
+            "zh": "9 点",
+            "en": "9 am"
+          }
+        },
+        {
+          "value": "600",
+          "title": {
+            "zh": "10 点",
+            "en": "10 am"
+          }
+        }
+      ]
+    },
+    {
+      "id": "keep",
+      "type": "select",
+      "title": {
+        "zh": "做完的留多久",
+        "en": "Keep finished to-dos"
+      },
+      "default": "all",
+      "options": [
+        {
+          "value": "all",
+          "title": {
+            "zh": "一直留着",
+            "en": "Forever"
+          }
+        },
+        {
+          "value": "90",
+          "title": {
+            "zh": "三个月",
+            "en": "3 months"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "一个月",
+            "en": "1 month"
+          }
+        }
+      ]
+    }
+  ]
 }

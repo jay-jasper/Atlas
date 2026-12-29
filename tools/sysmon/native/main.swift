@@ -89,8 +89,58 @@ func network() -> (down: Double, up: Double) {
     return total
 }
 
-// MARK: 风扇，只读
-final class Fans {
+/// 每条连接收了多少，加起来。和系统的 `nettop` 同一个来源，不要权限。
+/// 为什么要它：有的系统上（见过 macOS 27.3 的 Wi-Fi）网卡的接收计数停着不动，哪个接口、哪种问法都一样，只有这里在涨。
+/// 是没公开的框架，加载不到就还用网卡的。只取字节数，不看连到哪。
+final class Flows {
+    private typealias Source = UnsafeRawPointer
+    private typealias Done = @convention(block) () -> Void
+    private let queue = DispatchQueue(label: "flows")
+    private var ask: (@escaping Done) -> Void = { $0() }
+    private var each: [Source: Double] = [:]
+    private var sum = 0.0
+    /// 第一轮读到的是以前累计的，不算这会儿收的。
+    private var settled = false
+    init?() {
+        let library = dlopen("/System/Library/PrivateFrameworks/NetworkStatistics.framework/NetworkStatistics", RTLD_NOW)
+        func find<T>(_ name: String, _: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: T.self) } }
+        guard library != nil,
+              let create = find("NStatManagerCreate", (@convention(c) (CFAllocator?, DispatchQueue, @escaping @convention(block) (Source?, UnsafeRawPointer?) -> Void) -> UnsafeRawPointer?).self),
+              let tcp = find("NStatManagerAddAllTCP", (@convention(c) (UnsafeRawPointer) -> Void).self),
+              let udp = find("NStatManagerAddAllUDP", (@convention(c) (UnsafeRawPointer) -> Void).self),
+              let counts = find("NStatSourceSetCountsBlock", (@convention(c) (Source, @escaping @convention(block) (CFDictionary?) -> Void) -> Void).self),
+              let removed = find("NStatSourceSetRemovedBlock", (@convention(c) (Source, @escaping Done) -> Void).self),
+              let query = find("NStatManagerQueryAllSources", (@convention(c) (UnsafeRawPointer, @escaping Done) -> Void).self),
+              let manager = create(nil, queue, { [weak self] source, _ in
+                  guard let source else { return }
+                  counts(source) { about in
+                      guard let self, let about = about as? [String: Any] else { return }
+                      // 电脑自己和自己说话的不在这三样里
+                      let now = ["rxWiFiBytes", "rxWiredBytes", "rxCellularBytes"].reduce(0) { $0 + ((about[$1] as? NSNumber)?.doubleValue ?? 0) }
+                      if self.settled { self.sum += max(0, now - (self.each[source] ?? 0)) }
+                      self.each[source] = now
+                  }
+                  removed(source) { self?.each[source] = nil }
+              }) else { return nil }
+        ask = { query(manager, $0) }
+        tcp(manager)
+        udp(manager)
+        _ = total()
+        queue.sync { settled = true }
+    }
+    /// 开始看到现在一共收了多少。
+    func total() -> Double {
+        let answered = DispatchSemaphore(value: 0)
+        ask { answered.signal() }
+        _ = answered.wait(timeout: .now() + 0.3)
+        return queue.sync { sum }
+    }
+}
+var flows: Flows?
+var triedFlows = false
+
+// MARK: 温度、功率、风扇，都从 SMC 读，只读
+final class SMC {
     struct Key {
         var key: UInt32 = 0
         var version: (UInt8, UInt8, UInt8, UInt8, UInt16) = (0, 0, 0, 0, 0)
@@ -104,85 +154,199 @@ final class Fans {
         var bytes: (UInt64, UInt64, UInt64, UInt64) = (0, 0, 0, 0)
     }
     private var port = io_connect_t()
+    /// 每样多大、什么格式，问一次就记住，以后每次少问一半。
+    private var known: [UInt32: (size: UInt32, type: String)] = [:]
+    /// 处理器各处的传感器。每种芯片的编号都不一样，所以按开头找。
+    private var heats: [UInt32] = []
     init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
         guard service != 0, IOServiceOpen(service, mach_task_self_, 0, &port) == KERN_SUCCESS else { return nil }
         IOObjectRelease(service)
+        #if arch(arm64)
+        let starts = ["Tp", "Te"]
+        #else
+        let starts = ["TC"]
+        #endif
+        let count = read(SMC.code("#KEY"))?.bytes.reduce(UInt32(0)) { $0 << 8 | UInt32($1) } ?? 0
+        heats = (0..<min(count, 10_000)).compactMap { n in
+            var key = Key()
+            (key.command, key.data32) = (8, n)
+            return ask(key)?.key
+        }.filter { starts.contains(String(SMC.text($0).prefix(2))) }
     }
+    private static func code(_ name: String) -> UInt32 { name.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+    private static func text(_ code: UInt32) -> String { String(decoding: withUnsafeBytes(of: code.bigEndian, Array.init), as: UTF8.self) }
     private func ask(_ input: Key) -> Key? {
         var (input, output, size) = (input, Key(), MemoryLayout<Key>.stride)
         guard size == 80, IOConnectCallStructMethod(port, 2, &input, size, &output, &size) == KERN_SUCCESS, output.result == 0 else { return nil }
         return output
     }
-    private func read(_ name: String) -> (type: String, bytes: [UInt8])? {
+    private func read(_ code: UInt32) -> (type: String, bytes: [UInt8])? {
         var key = Key()
-        key.key = name.utf8.reduce(0) { $0 << 8 | UInt32($1) }
-        key.command = 9
-        guard let about = ask(key) else { return nil }
-        key.info.size = about.info.size
+        key.key = code
+        if known[code] == nil {
+            key.command = 9
+            guard let about = ask(key) else { return nil }
+            known[code] = (about.info.size, SMC.text(about.info.type))
+        }
+        let (size, type) = known[code]!
+        key.info.size = size
         key.command = 5
         guard let found = ask(key) else { return nil }
-        let type = String(decoding: withUnsafeBytes(of: about.info.type.bigEndian, Array.init), as: UTF8.self)
-        return (type, Array(withUnsafeBytes(of: found.bytes, Array.init).prefix(Int(about.info.size))))
+        return (type, Array(withUnsafeBytes(of: found.bytes, Array.init).prefix(Int(size))))
     }
-    func speeds() -> [Int] {
-        guard let count = read("FNum")?.bytes.first else { return [] }
-        return (0..<Int(min(count, 8))).compactMap { n in
-            guard let (type, bytes) = read("F\(n)Ac") else { return nil }
-            if type == "flt ", bytes.count == 4 { return Int(bytes.withUnsafeBytes { $0.loadUnaligned(as: Float.self) }) }
-            return bytes.count >= 2 ? (Int(bytes[0]) << 8 | Int(bytes[1])) >> 2 : nil
-        }
+    private func value(_ code: UInt32) -> Double? {
+        guard let (type, bytes) = read(code) else { return nil }
+        if type == "flt ", bytes.count == 4 { return Double(bytes.withUnsafeBytes { $0.loadUnaligned(as: Float.self) }) }
+        guard bytes.count >= 2 else { return nil }
+        let whole = Int(bytes[0]) << 8 | Int(bytes[1])
+        return type == "sp78" ? Double(Int16(truncatingIfNeeded: whole)) / 256 : type == "fpe2" ? Double(whole >> 2) : nil
     }
+    func fans() -> [Int] {
+        guard let count = read(SMC.code("FNum"))?.bytes.first else { return [] }
+        return (0..<Int(min(count, 8))).compactMap { value(SMC.code("F\($0)Ac")).map { Int($0) } }
+    }
+    /// 处理器最热的一处。没接上的传感器会报 0 或者负数，不算。
+    func heat() -> Double? { heats.compactMap(value).filter { $0 > 10 && $0 < 130 }.max() }
+    /// 整机现在用多少瓦。
+    func power() -> Double? { value(SMC.code("PSTR")).flatMap { $0 > 0 && $0 < 2000 ? $0 : nil } }
 }
-let fans = Fans()
+let smc = SMC()
 
-// MARK: 进程
-func processes() throws -> [[String: Any]] {
+// MARK: 程序
+/// 这个进程是替哪个应用干活的。浏览器的网页进程由系统启动，光看上一级找不到，要问系统。
+private let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
+/// 图标只在第一次见到时给，以后只说编号。
+private var shown = Set<String>()
+/// 应用的进程全给，合成一行时才加得对；别的只给最忙的。
+func programs() throws -> [String: Any] {
     let lines = try must("/bin/ps", ["-Aceo", "pid=,pcpu=,rss=,uid=,comm="]).split(separator: "\n")
-    let all = lines.compactMap { line -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String)? in
+    let running = Dictionary(NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.pathExtension == "app" }.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { one, _ in one })
+    let all = lines.compactMap { line -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, app: Int32)? in
         let parts = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true)
         guard parts.count == 5, let pid = Int32(parts[0]), let cpu = Double(parts[1]), let rss = Double(parts[2]), let uid = UInt32(parts[3]) else { return nil }
         var usage = rusage_info_v4()
         let known = withUnsafeMutablePointer(to: &usage) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } } == 0
-        return (pid, cpu, known ? Double(usage.ri_phys_footprint) : rss * 1024, uid, String(parts[4]))
+        let app = responsible.map { $0(pid) } ?? owner(pid)?.processIdentifier ?? 0
+        return (pid, cpu, known ? Double(usage.ri_phys_footprint) : rss * 1024, uid, String(parts[4]), running[app] == nil ? 0 : app)
     }
     let busy = Set(all.sorted { $0.cpu > $1.cpu }.prefix(40).map(\.pid)).union(all.sorted { $0.memory > $1.memory }.prefix(40).map(\.pid))
-    return all.filter { busy.contains($0.pid) }.map { one in
-        let app = owner(one.pid)
-        return ["pid": one.pid, "started": started(one.pid), "cpu": one.cpu, "memory": one.memory, "mine": one.uid == getuid(), "name": one.name, "app": app?.localizedName ?? "", "icon": picture(app?.icon, 32) ?? ""]
+    var icons: [String: String] = [:]
+    let apps = Set(all.map(\.app)).compactMap { running[$0] }.map { app -> [String: Any] in
+        let (pid, name) = (app.processIdentifier, app.localizedName ?? "")
+        let icon = app.bundleIdentifier ?? name
+        if shown.insert(icon).inserted { icons[icon] = picture(app.icon, 40) }
+        return ["pid": pid, "started": started(pid), "mine": info(pid)?.pbi_uid == getuid(), "name": name, "icon": icon]
+    }
+    return ["programs": all.filter { $0.app > 0 || busy.contains($0.pid) }.map { ["pid": $0.pid, "started": started($0.pid), "cpu": $0.cpu, "memory": $0.memory, "mine": $0.uid == getuid(), "name": $0.name, "app": $0.app] }, "apps": apps, "icons": icons]
+}
+/// 请整个应用退出，和用户按 ⌘Q 一样，它还能问要不要保存。参数和 `end` 一样。
+func quit(_ args: [String]) throws -> Bool {
+    guard args.count >= 2, let pid = Int32(args[0]), started(pid) == args[1], let app = NSRunningApplication(processIdentifier: pid) else { return true }
+    guard args.last == "force" ? app.forceTerminate() : app.terminate() else { throw Problem("系统没让 Atlas 结束它", "macOS didn’t let Atlas quit it") }
+    for _ in 0..<60 {
+        if started(pid) != args[1] { return true }
+        usleep(50_000)
+    }
+    return false
+}
+
+if CommandLine.arguments.count > 1 { once(["end": { try end($0) }, "quit": { try quit($0) }]) }
+
+// MARK: 小窗里才要的
+/// 这台电脑在自己家网络里的地址。
+func address() -> String? {
+    var list: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&list) == 0 else { return nil }
+    defer { freeifaddrs(list) }
+    for one in sequence(first: list, next: { $0?.pointee.ifa_next }).compactMap({ $0?.pointee }) {
+        guard let at = one.ifa_addr, at.pointee.sa_family == AF_INET, one.ifa_flags & UInt32(IFF_RUNNING) != 0, String(cString: one.ifa_name).hasPrefix("en") else { continue }
+        var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(at, socklen_t(at.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+        let found = String(cString: text)
+        if !found.hasPrefix("169.254.") { return found }
+    }
+    return nil
+}
+/// 接在这台电脑上的硬盘。网络上的不看：对方不在时会一直等。
+func disks() -> [[String: Any]] {
+    let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeIsLocalKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
+    return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsLocalKey], options: .skipHiddenVolumes) ?? []).compactMap { url in
+        guard (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == true, let about = try? url.resourceValues(forKeys: keys), let size = about.volumeTotalCapacity, size > 0 else { return nil }
+        // 不是 APFS 的盘没有第一个数，报 0
+        let free = max(about.volumeAvailableCapacityForImportantUsage ?? 0, Int64(about.volumeAvailableCapacity ?? 0))
+        return ["name": about.volumeName ?? url.lastPathComponent, "free": free, "size": size]
     }
 }
 
-if CommandLine.arguments.count > 1 { once(["processes": { _ in try processes() }, "end": { try end($0) }]) }
+// MARK: 多久取一次
+/// 慢的几样：读一次要多久才值得，由工具说；没说的不读。磁盘剩余最费时间，总是一分钟一次。
+let readers: [String: () -> Any?] = ["gpu": gpu, "heat": { smc?.heat() }, "power": { smc?.power() }, "fans": { smc?.fans() }, "address": address, "disks": disks, "space": {
+    let about = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+    return [Double(about?.volumeAvailableCapacityForImportantUsage ?? 0), Double(about?.volumeTotalCapacity ?? 0)]
+}]
+var plan = (every: 10.0, slow: ["space": 60.0], list: 0.0)
+var slow: [String: (at: Date, value: Any?)] = [:]
+/// 屏幕黑着：只留十秒一次的，给历史和提醒用。
+var dark = false
 
 var last: (at: Date, disk: (read: Double, write: Double), network: (down: Double, up: Double))?
 func sample() {
-    let (now, disks, net) = (Date(), disk(), network())
+    let (now, disks) = (Date(), disk())
+    var net = network()
+    if let flows { net.down = flows.total() }
     let cores = cores()
     defer { last = (now, disks, net) }
     guard let last else { return }
     // 睡醒以后第一次隔得太久，不算
     let seconds = now.timeIntervalSince(last.at)
     guard seconds > 0.2, seconds < 60 else { return }
+    // 一直在发却什么也没收到，是计数坏了
+    if !triedFlows, net.up - last.network.up > 4096, net.down == last.network.down {
+        (triedFlows, flows) = (true, Flows())
+        if let flows { net.down = flows.total() }
+    }
+    for (name, every) in plan.slow where !dark && now.timeIntervalSince(slow[name]?.at ?? .distantPast) > every - 0.3 { slow[name] = (now, readers[name]?()) }
     let speed = { (new: Double, old: Double) in max(0, new - old) / seconds }
-    let home = URL(fileURLWithPath: NSHomeDirectory())
-    let space = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+    let read = { (name: String) -> Any in slow[name]?.value ?? NSNull() }
+    let space = slow["space"]?.value as? [Double]
     tell([
-        "cpu": cores.reduce(0, +) / Double(max(cores.count, 1)), "cores": cores, "gpu": gpu().map { $0 as Any } ?? NSNull(), "memory": memory(),
+        "cpu": cores.reduce(0, +) / Double(max(cores.count, 1)), "cores": cores, "memory": memory(),
         "read": speed(disks.read, last.disk.read), "write": speed(disks.write, last.disk.write), "down": speed(net.down, last.network.down), "up": speed(net.up, last.network.up),
-        "free": Double(space?.volumeAvailableCapacityForImportantUsage ?? 0), "size": Double(space?.volumeTotalCapacity ?? 0), "fans": fans?.speeds() ?? [],
+        "free": space?[0] ?? 0, "size": space?[1] ?? 0, "gpu": read("gpu"), "heat": read("heat"), "power": read("power"), "fans": slow["fans"]?.value ?? [Int](), "address": read("address"), "disks": slow["disks"]?.value ?? [Any](),
     ] as [String: Any])
 }
-var timer: Timer?
-func every(_ seconds: Double) {
-    timer?.invalidate()
-    timer = .scheduledTimer(withTimeInterval: seconds, repeats: true) { _ in sample() }
-    timer?.tolerance = seconds / 5
+/// 第一次要画几十个图标，另开一条线，别让取样等着。
+let lister = DispatchQueue(label: "list")
+func list() {
+    lister.async { do { tell(try programs()) } catch { tell(["failed": explain(error)]) } }
+}
+var timers: [Timer] = []
+func pace() {
+    timers.forEach { $0.invalidate() }
+    // 省电模式下，没开窗口就别取那么勤
+    let every = dark ? 10 : ProcessInfo.processInfo.isLowPowerModeEnabled && plan.every >= 2 ? max(5, plan.every) : plan.every
+    timers = [.scheduledTimer(withTimeInterval: every, repeats: true) { _ in sample() }]
+    if plan.list > 0, !dark { timers.append(.scheduledTimer(withTimeInterval: plan.list, repeats: true) { _ in list() }) }
+    timers.forEach { $0.tolerance = $0.timeInterval / 5 }
 }
 listen { message in
-    if let seconds = message["every"] as? Double { every(max(1, seconds)) }
+    plan = (max(1, message["every"] as? Double ?? 10), (message["slow"] as? [String: Double] ?? [:]).merging(["space": 60]) { mine, _ in mine }, message["list"] as? Double ?? 0)
+    // 不要了的别留着旧数
+    slow = slow.filter { plan.slow[$0.key] != nil }
+    pace()
     sample()
+    if plan.list > 0 { list() }
 }
+for (name, off) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
+    NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
+        dark = off
+        pace()
+    }
+}
+NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { _ in pace() }
+// 这台电脑读得到哪几样，读不到的界面上完全不出现
+tell(["has": [("gpu", gpu() != nil), ("heat", smc?.heat() != nil), ("power", smc?.power() != nil), ("fans", smc?.fans().isEmpty == false)].filter(\.1).map(\.0)])
 sample()
-every(10)
+pace()
 stay()

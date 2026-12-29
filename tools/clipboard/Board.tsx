@@ -1,19 +1,26 @@
 // 自己窗口里的三种样子：光标旁一行一条，底边和侧边一张卡片一条。选中以后旁边出预览。
 import { clipboard, colors, Floating, type Frame, frame, type PickProps, say, usePick, words } from "atlas-sdk";
 import { accentColor, computed, Image, List, type ListRef, resource, Scroll, signal, Text, View } from "nsh";
-import { Menu } from "nsh/desktop";
+import { Menu, type MenuItem } from "nsh/desktop";
 import downIcon from "./assets/down.svg";
 import pinIcon from "./assets/pin.svg";
 import rightIcon from "./assets/right.svg";
-import { ago, bytes, type Filter, FILTERS, fullText, type Item } from "./history";
-import { hasText, KIND_NAMES, KindIcon, thumbnail, titleOf } from "./look";
+import { ago, bytes, FILTERS, fullText, type Group, type Item, narrowed, type Scope, type Source, WHENS } from "./history";
+import { hasText, KIND_NAMES, KindIcon, thumbnail, titleOf, WHEN_NAMES } from "./look";
+import { isOpen, isSecret, shown } from "./secret";
 
 const accent = () => accentColor() ?? "#0A66D6";
 
-export interface BoardProps extends PickProps<Item> {
+interface ScopeProps {
+  scope: Scope;
+  choose: (scope: Scope) => void;
+  sources: Source[];
+  groups: Group[];
+}
+export interface BoardProps extends PickProps<Item>, ScopeProps {
   empty: string;
-  filter: Filter;
-  choose: (filter: Filter) => void;
+  /** 滚到底了，再读一批。 */
+  more: () => void;
   /** 置顶的有几条。 */
   pins: number;
 }
@@ -53,8 +60,8 @@ export function Board(props: BoardProps) {
   };
   return (
     <Floating
-      corner={across ? <Chips filter={props.filter} choose={props.choose} /> : <Kinds filter={props.filter} choose={props.choose} />}
-      cornerWidth={across ? 430 : 84}
+      corner={across ? <Chips scope={props.scope} choose={props.choose} sources={props.sources} groups={props.groups} /> : <Kinds scope={props.scope} choose={props.choose} sources={props.sources} groups={props.groups} />}
+      cornerWidth={across ? 480 : 104}
       preview={chosen() && (() => <Each of={[chosen()!]} key={(item) => item.id}>{(item) => <Big item={item()} />}</Each>)}
       at={at()}
     >
@@ -67,6 +74,7 @@ export function Board(props: BoardProps) {
           estimatedItemSize={across ? CARD_WIDTH + 12 : shape === "caret" ? 36 : 100}
           role="listbox"
           scrollbar={shape === "side"}
+          onLoadMore={props.more}
           onScroll={({ offset }) => scrolled.set(across ? offset.x : offset.y)}
           onLayout={({ bounds }) => (room = across ? bounds.size.width : bounds.size.height)}
           style={{ flex: 1, marginLeft: across ? 16 : 0, marginBottom: across ? 16 : 0 }}
@@ -83,11 +91,11 @@ export function Board(props: BoardProps) {
           )}
         </List>
       </If>
-      <If when={shape === "caret" && props.pins && props.filter !== "pinned"}>
+      <If when={shape === "caret" && props.pins && !narrowed(props.scope).length}>
         <View
           role="button"
           accessibilityLabel={say(`置顶 ${props.pins} 条`, `${props.pins} pinned`)}
-          onPress={() => props.choose("pinned")}
+          onPress={() => props.choose({ kind: "pinned" })}
           style={{ height: 42, marginHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderColor: colors().selected }}
         >
           <Glyph src={pinIcon} size={17} />
@@ -103,39 +111,68 @@ export function Board(props: BoardProps) {
 const Glyph = (props: { src: typeof pinIcon; size: number }) => <Image src={props.src} style={{ width: props.size, height: props.size, tintColor: colors().sub }} />;
 const Small = (props: { children: string; color?: string }) => <Text style={{ numberOfLines: 1, fontSize: 12, color: props.color ?? colors().sub }}>{props.children}</Text>;
 
-/** 只看哪一类，用系统菜单选。 */
-function Kinds(props: { filter: Filter; choose: (filter: Filter) => void }) {
+/** 分组、来源、时间，各一层子菜单。 */
+function placesMenu({ scope, choose, sources, groups }: ScopeProps): MenuItem[] {
+  const pick = <K extends "group" | "source" | "when">(label: string, key: K, any: string, options: { value: NonNullable<Scope[K]>; title: string }[]): MenuItem[] => options.length ? [{
+    label, submenu: [
+      { label: any, checked: scope[key] === undefined, onSelect: () => choose({ ...scope, [key]: undefined }) },
+      ...options.map(({ value, title }) => ({ label: title, checked: scope[key] === value, onSelect: () => choose({ ...scope, [key]: value }) })),
+    ],
+  }] : [];
+  return [
+    ...pick(say("分组", "Group"), "group", say("所有分组", "All groups"), groups.map((one) => ({ value: one.id, title: one.name }))),
+    ...pick(say("来源", "Copied from"), "source", say("所有应用", "All apps"), sources.map((one) => ({ value: one.source, title: one.name || say("不知道", "Unknown") }))),
+    ...pick(say("时间", "When"), "when", say("不限时间", "Any time"), WHENS.map((value) => ({ value, title: WHEN_NAMES[value]() }))),
+  ];
+}
+/** 分组、来源、时间里现在筛着的，写它的名字；几样一起就写几样。 */
+function placeName({ scope, sources, groups }: ScopeProps): string {
+  const names = [groups.find((one) => one.id === scope.group)?.name, sources.find((one) => one.source === scope.source)?.name, scope.when && WHEN_NAMES[scope.when]()].filter(Boolean);
+  return names.length > 1 ? say(`筛了 ${names.length} 样`, `${names.length} filters`) : (names[0] ?? "");
+}
+
+/** 只看哪些，用系统菜单选。 */
+function Kinds(props: ScopeProps) {
+  const name = () => [props.scope.kind === "all" && placeName(props) ? "" : KIND_NAMES[props.scope.kind](), placeName(props)].filter(Boolean).join(say("，", ", "));
   return (
     <View
       role="button"
-      accessibilityLabel={say(`类型：${KIND_NAMES[props.filter]()}`, `Type: ${KIND_NAMES[props.filter]()}`)}
-      onPress={() => void Menu.popup(FILTERS.map((value) => ({ label: KIND_NAMES[value](), checked: value === props.filter, onSelect: () => props.choose(value) })))}
-      style={{ height: 28, paddingHorizontal: 8, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 3 }}
+      accessibilityLabel={say(`只看：${name()}`, `Showing: ${name()}`)}
+      onPress={() => void Menu.popup([
+        ...FILTERS.map((value) => ({ label: KIND_NAMES[value](), checked: value === props.scope.kind, onSelect: () => props.choose(value === "all" ? { kind: "all" } : { ...props.scope, kind: value }) })),
+        { type: "separator" }, ...placesMenu(props),
+      ])}
+      style={{ height: 28, maxWidth: 104, paddingHorizontal: 8, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 3 }}
     >
-      <Text style={{ fontSize: 13, color: colors().sub }}>{KIND_NAMES[props.filter]()}</Text>
+      <Text style={{ flexShrink: 1, numberOfLines: 1, fontSize: 13, color: colors().sub }}>{name()}</Text>
       <Glyph src={downIcon} size={13} />
     </View>
   );
 }
 
-function Chips(props: { filter: Filter; choose: (filter: Filter) => void }) {
+function Chips(props: ScopeProps) {
+  const chip = (on: boolean) => ({ height: 28, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: on ? accent() : colors().selected }) as const;
   return (
-    <View role="group" accessibilityLabel={say("类型", "Type")} style={{ flexDirection: "row", gap: 6 }}>
+    <View role="group" accessibilityLabel={say("只看哪些", "Filter")} style={{ flexDirection: "row", gap: 6 }}>
       <Each of={FILTERS.slice(1)}>
         {(value) => {
-          const on = () => props.filter === value();
+          const on = () => props.scope.kind === value();
           return (
             <View
               role="button"
               accessibilityState={{ selected: on() }}
-              onPress={() => props.choose(on() ? "all" : value())}
-              style={{ height: 28, paddingHorizontal: 12, borderRadius: 14, justifyContent: "center", backgroundColor: on() ? accent() : colors().selected }}
+              onPress={() => props.choose({ ...props.scope, kind: on() ? "all" : value() })}
+              style={{ ...chip(on()), paddingHorizontal: 12 }}
             >
               <Text style={{ fontSize: 13, color: on() ? "#FFFFFF" : colors().text }}>{KIND_NAMES[value()]()}</Text>
             </View>
           );
         }}
       </Each>
+      <View role="button" accessibilityLabel={say("分组、来源和时间", "Group, app and date")} accessibilityState={{ selected: placeName(props) !== "" }} onPress={() => void Menu.popup(placesMenu(props))} style={{ ...chip(placeName(props) !== ""), maxWidth: 110, paddingHorizontal: 8 }}>
+        <If when={placeName(props)}>{(name) => <Text style={{ flexShrink: 1, numberOfLines: 1, fontSize: 13, color: "#FFFFFF" }}>{name()}</Text>}</If>
+        <Image src={downIcon} style={{ width: 13, height: 13, tintColor: placeName(props) ? "#FFFFFF" : colors().sub }} />
+      </View>
     </View>
   );
 }
@@ -234,6 +271,7 @@ function Big(props: { item: Item }) {
     [say("来自", "From"), item.sourceName],
     [say("大小", "Size"), item.kind === "image" ? `${item.width} × ${item.height}${say("，", ", ")}${bytes(item.size)}` : hasText(item) ? say(`${text()?.length ?? 0} 个字`, `${text()?.length ?? 0} characters`) : bytes(item.size)],
     [say("时间", "Copied"), ago(item.at)],
+    ...(hasText(item) && isSecret(item.text) && !isOpen(item.id) ? [[say("像是密钥", "Looks secret"), say("⌘K 里能显示", "Show it from ⌘K")]] : []),
     ...(item.ocr ? [[say("图中文字", "Text in it"), say("能搜到，⌘T 复制", "Searchable. ⌘T copies it")]] : []),
   ].filter(([, value]) => value) as [string, string][];
   return (
@@ -246,7 +284,7 @@ function Big(props: { item: Item }) {
         <View style={{ borderRadius: 10, overflow: "hidden" }}><Swatch text={item.text.trim()} height={120} /></View>
       ) : (
         <Scroll style={{ maxHeight: 230 }}>
-          <If when={item.kind === "file"} else={<Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 20, color: colors().text }}>{(text() ?? "").slice(0, 5000)}</Text>}>
+          <If when={item.kind === "file"} else={<Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 20, color: colors().text }}>{shown(item.id, (text() ?? "").slice(0, 5000))}</Text>}>
             <Each of={files() ?? []} key={(file) => file.path}>
               {(file) => (
                 <View style={{ paddingHorizontal: 4, paddingVertical: 4 }}>

@@ -10,6 +10,9 @@ export async function open(except?: Goal): Promise<Goal[]> {
   const have = await tools.can(Object.values(TAKERS));
   return (Object.keys(TAKERS) as Goal[]).filter((key) => key !== except && have.includes(TAKERS[key]));
 }
-export async function hand(goal: Goal, files: string[], text?: string): Promise<void> {
-  if (!(await tools.open(TAKERS[goal], { files, text }))) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
+/** 交过去；没打开是 `false`，已经告诉用户了。 */
+export async function hand(goal: Goal, files: string[], text?: string): Promise<boolean> {
+  const opened = await tools.open(TAKERS[goal], { files, text });
+  if (!opened) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
+  return opened;
 }

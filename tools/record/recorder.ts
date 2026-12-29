@@ -62,7 +62,7 @@ async function done(file: string, because: string, edit: boolean): Promise<void>
   made.update((n) => n + 1);
   if (because) toast(say(`录屏停了：${because}。前面的已经存好`, `Recording stopped: ${because}. What was recorded is saved`), true);
   if (edit && (await tools.open("atlas.recedit/open", { files: [file] }))) return;
-  if (!because) toast(say("已存到 图片/Atlas", "Saved to Pictures/Atlas"));
+  if (!because) toast(say("已存好", "Saved"));
   // 录像库开着，新的一段就在最上面，不用再打开访达
   if (!studio.window) await program.json("record", ["reveal", file]);
 }

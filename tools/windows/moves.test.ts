@@ -1,6 +1,6 @@
 import type { FrontWindow, Rect } from "atlas-sdk";
 import { expect, test } from "nsh/test";
-import { type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles } from "./moves";
+import { type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles, underneath } from "./moves";
 import { fromRectangle } from "./rectangle";
 
 const main: Rect = [0, 34, 2056, 1218];
@@ -92,7 +92,29 @@ test("读 Rectangle 的设置", () => {
     bundleId: "com.knollsoft.Rectangle", version: "90", defaults: { gapSize: { float: 8 } },
     shortcuts: { leftHalf: { keyCode: 123, modifierFlags: 786432 }, maximize: { keyCode: 36, modifierFlags: 1835008 }, topLeftNinth: { keyCode: 1, modifierFlags: 786432 }, center: { keyCode: 8, modifierFlags: 0 } },
   });
-  expect(fromRectangle(text)).toEqual({ keys: { left: "ctrl+alt+left", fill: "ctrl+alt+mod+enter" }, skipped: 2, gap: 8 });
+  expect(fromRectangle(text)).toEqual({ keys: { left: "ctrl+alt+left", fill: "ctrl+alt+mod+enter" }, skipped: ["topLeftNinth", "center"], gap: 8 });
   expect(fromRectangle("[]")).toBe(null);
   expect(fromRectangle("x")).toBe(null);
+});
+
+test("连按可以改成换屏，或者不变", () => {
+  const { memory } = after([100, 100, 800, 600], undefined, "left", [0, 34, 1028, 1218]);
+  const at = front([0, 34, 1028, 1218]);
+  expect(plan("left", at, memory, 4, 8, "screen")!.to).toEqual({ frame: [0, 0, 0.5, 1], gap: 4, margin: 8, screen: 1 });
+  expect(plan("left", at, memory, 0, 0, "same")!.frame).toEqual([0, 0, 0.5, 1]);
+  // 第一次按不换屏；只有一块屏也不换
+  expect(plan("right", at, memory, 0, 0, "screen")!.to).toEqual({ frame: [0.5, 0, 0.5, 1], gap: 0, margin: 0 });
+  expect(plan("left", { ...at, screens: at.screens.slice(0, 1) }, memory, 0, 0, "screen")!.to).toEqual({ frame: [0, 0, 0.5, 1], gap: 0, margin: 0 });
+});
+
+test("一个个翻过叠着的窗口", () => {
+  let all = [1, 2, 3].map((id) => ({ id, bounds: [0, 34, 1028, 1218 - id] as Rect })).concat({ id: 9, bounds: [1028, 34, 1028, 1218] });
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    const next = underneath(all[0]!, all)!;
+    seen.push(next.id);
+    all = [next, ...all.filter((w) => w.id !== next.id)];
+  }
+  expect(seen).toEqual([3, 2, 1]);
+  expect(underneath(all.find((w) => w.id === 9)!, all)).toBe(undefined);
 });

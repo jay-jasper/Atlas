@@ -6,6 +6,11 @@ import { Slider } from "nsh/base";
 const EDGE = 30;
 const OFTEN = ["left", "right", "fill", "center", "restore", "next-screen", "grid", "tile"];
 const KEYS = [["off", "不用", "Off"], ["cmd+ctrl", "⌃⌘", "⌃⌘"], ["cmd+alt", "⌥⌘", "⌥⌘"], ["ctrl+shift", "⌃⇧", "⌃⇧"]] as const;
+const AGAIN: Record<string, () => string> = {
+  size: () => say("半屏会依次变成二分之一、三分之二、三分之一", "Halves go to one half, two thirds, then one third"),
+  screen: () => say("摆法不变，搬到下一块屏幕。只有一块屏时不动", "Keeps the same place on the next display. Does nothing with one display"),
+  same: () => say("按多少次都是同一个位置", "Always the same place"),
+};
 type Gesture = "edge" | "throw" | "assist" | "link" | "swipe";
 
 export function Feel(props: { screen: FrontWindow["screens"][number] }) {
@@ -46,6 +51,11 @@ export function Feel(props: { screen: FrontWindow["screens"][number] }) {
             <Card id="edge" title={say("拖到屏幕边", "Drag to an edge")} note={say("碰到边上松手就位。系统自己的贴靠开着时，以系统的为准", "Let go at an edge. If the system’s own tiling is on, it is used instead")} />
             <Card id="throw" title={say("按住 ⌃⌥ 甩", "Hold ⌃⌥ and flick")} note={say("朝左右、上下或四角移动指针，再松开。读屏软件开着时不启用", "Move toward a side or corner, then let go. Off while a screen reader is on")} />
             <Card id="swipe" title={say("标题栏上两指轻扫", "Swipe on the title bar")} note={say("左右是半屏，上是铺满，下是最小化。会和浏览器的标签栏冲突", "Sides for halves, up to fill, down to minimize. Clashes with browser tab bars")} />
+            <SideHead>{say("连按同一个键", "Press the same shortcut again")}</SideHead>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: "flex-start" }}>
+              <Segments label={say("连按同一个键", "Press the same shortcut again")} value={String(setting("again") ?? "size")} options={[{ value: "size", title: say("换大小", "Change size") }, { value: "screen", title: say("去下一块屏", "Next display") }, { value: "same", title: say("不变", "Stay") }]} onChange={(next) => void saveSetting("again", next)} />
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{AGAIN[String(setting("again") ?? "size")]!()}</Text>
+            </View>
             <SideHead>{say("摆好以后", "After placing")}</SideHead>
             <Card id="assist" title={say("帮我填另一半", "Fill the other half")} note={say("贴到半屏后，选另一半放哪个窗口", "Choose a window for the other half")} />
             <Card id="link" title={say("一起调大小", "Resize together")} note={say("拉并排窗口中间的线，两边一起变", "Drag the line between two windows and both change")} />

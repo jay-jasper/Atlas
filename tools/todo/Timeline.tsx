@@ -4,7 +4,8 @@ import { cleanup, computed, effect, type InputRef, type JSX, keymap, List, type 
 import { Input } from "nsh/base";
 import { type Group, lay, type Row, type Todo } from "./plan";
 import { add, byId, change, clock, last, loaded, remove, today, todos, toggle, tomorrow, undo } from "./store";
-import { keyOf, plus, read, type Repeat } from "./when";
+import { keyOf, plus, read, type Repeat } from "../shared/when";
+import { Habits } from "./Habits";
 import { dayText, lateDays, longDay, repeatName, REPEATS, repeatText, timeText, whenText } from "./words";
 
 const [PICK, OPEN] = ["atlas.notes/pick", "atlas.notes/open"];
@@ -39,7 +40,8 @@ function Along(props: { group: Group | "start"; time?: string; strong?: boolean;
   );
 }
 
-export function Timeline(props: { id?: string }) {
+export function Timeline(props: { id?: string; settings?: boolean }) {
+  const settings = signal(props.settings === true);
   const typed = signal("");
   const word = signal("");
   const all = signal(false);
@@ -91,13 +93,15 @@ export function Timeline(props: { id?: string }) {
   keymap.bind("mod+n", () => box?.focus(), here);
   keymap.bind("mod+f", () => finder?.focus(), here);
   keymap.bind("mod+z", () => void back(), { when: "notEditing", scope: "window" });
-  keymap.bind("escape", () => (open() ? open.set(null) : word.set("")), here);
+  keymap.bind("escape", () => (settings() ? settings.set(false) : open() ? open.set(null) : word.set("")), here);
 
   return (
     <Desk>
       <DeskBar clear title={say("待办", "To-do")} note={loaded() ? note() : ""}>
-        <SearchBox handle={(node) => (finder = node)} label={say("找一件事", "Find")} width={180} value={word()} onChange={word.set} />
+        <If when={!settings()}><SearchBox handle={(node) => (finder = node)} label={say("找一件事", "Find")} width={180} value={word()} onChange={word.set} /></If>
+        <Act bare symbol="gearshape" title={say("待办设置", "To-do settings")} on={settings()} onPress={() => settings.set(!settings())} />
       </DeskBar>
+      <If when={!settings()} else={<Habits />}>
       <Along group="start" nodeTop={12} node={<View style={{ width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: accent() }}><Text style={{ fontSize: 15, lineHeight: 19, fontWeight: 600, color: inkOn(accent()) }}>+</Text></View>}>
         <Input
           ref={(node) => (box = node)}
@@ -117,6 +121,7 @@ export function Timeline(props: { id?: string }) {
         <List ref={list} each={loaded() ? rows() : []} keyExtractor={(r) => r.id} estimatedItemSize={44} style={{ flex: 1 }} footer={<Along group={todos().some((t) => t.done !== null) ? "done" : "none"}><View style={{ height: 84 }} /></Along>}>
           {(row) => <Each of={[row()]} key={(r) => `${r.kind} ${r.id}`}>{(r) => <Line row={r()} open={open()} pick={(id) => open.set(open() === id ? null : id)} all={() => all.set(true)} />}</Each>}
         </List>
+      </If>
       </If>
       <If when={(last()?.n ?? 0) > seen() ? last() : undefined}>
         {(one) => (

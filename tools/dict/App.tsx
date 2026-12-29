@@ -1,4 +1,4 @@
-import { colors, copyText, openCommand, program, results, say, searchText, setChrome, setSearchText, tool } from "atlas-sdk";
+import { colors, copyText, openCommand, program, results, say, searchText, selection, setChrome, setSearchText, tool } from "atlas-sdk";
 import { effect, Scroll, signal, Text, View } from "nsh";
 import { type Entry, gist, parse } from "./entry";
 
@@ -49,6 +49,10 @@ function Look(props: { text?: string }) {
 
 results(async (text) => {
   const entry = await find(text);
-  return entry ? [{ title: gist(entry), note: entry.sound || say("词典", "Dictionary"), run: () => openCommand("look", { text }) }] : [];
+  return entry ? [{ title: gist(entry), note: entry.sound || say("词典", "Dictionary"), run: () => openCommand("word", { text }) }] : [];
 });
-tool({ look: { view: (input) => <Look text={input.text} /> } });
+tool({
+  // 从快捷键来的没有字，先去读选中的；没选、不让读，就打开空的
+  look: { run: async (input) => openCommand("word", { text: input.text ?? (await selection.read().catch(() => ({ text: "" }))).text }) },
+  word: { view: (input) => <Look text={input.text} /> },
+});

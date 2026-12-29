@@ -1,6 +1,6 @@
 import { List, program, type Running, say, searchText, setting, toast, tool, widget } from "atlas-sdk";
 import { Image, signal } from "nsh";
-import { untilOf } from "./until";
+import { untilOf } from "../shared/until";
 
 interface Kept {
   until?: number;

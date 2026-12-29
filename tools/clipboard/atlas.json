@@ -9,12 +9,14 @@
     "en": "Remembers what you copied so you can find and paste it again"
   },
   "about": {
-    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。",
-    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager."
+    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。像密钥的内容会打码显示。\n\n常用的放进分组、置顶，自动清理不会删它们。",
+    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager. Things that look like secrets are hidden on screen.\n\nPin what you reuse or put it in a group, and automatic cleanup leaves it alone."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "clipboard-text",
+  "color": "orange",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos",
     "windows"
@@ -24,7 +26,12 @@
     "queue"
   ],
   "widget": "list",
-  "color": "pink",
+  "menuBar": {
+    "note": {
+      "zh": "点开看最近复制的 5 条，点一条就粘贴",
+      "en": "See your last 5 copies and click one to paste it"
+    }
+  },
   "looks": [
     {
       "id": "note",
@@ -242,8 +249,8 @@
         "en": "Keep for"
       },
       "note": {
-        "zh": "置顶的一直留着",
-        "en": "Pinned items are always kept"
+        "zh": "置顶的和分组里的一直留着",
+        "en": "Pinned and grouped items are always kept"
       },
       "default": "90",
       "options": [
@@ -332,6 +339,35 @@
       ]
     },
     {
+      "id": "secrets",
+      "type": "select",
+      "title": {
+        "zh": "像密钥的内容",
+        "en": "Things that look like secrets"
+      },
+      "note": {
+        "zh": "私钥、访问令牌这类。打码只是盖住显示，照样能粘贴",
+        "en": "Private keys, access tokens and the like. Hiding only covers them on screen, so you can still paste"
+      },
+      "default": "mask",
+      "options": [
+        {
+          "value": "mask",
+          "title": {
+            "zh": "打码显示",
+            "en": "Hide on screen"
+          }
+        },
+        {
+          "value": "skip",
+          "title": {
+            "zh": "不记",
+            "en": "Don’t record"
+          }
+        }
+      ]
+    },
+    {
       "id": "ocr",
       "type": "switch",
       "title": {
@@ -375,10 +411,18 @@
     "text.insert": {
       "zh": "把选中的一条直接粘贴到你正在用的应用",
       "en": "Paste the item you pick into the app you are using"
+    },
+    "links.open": {
+      "zh": "你点“打开链接”时，用浏览器打开那一条",
+      "en": "Opens a copied link in your browser when you choose Open link"
+    },
+    "tools.open": {
+      "zh": "你点“存成文字片段”时，把那一条交给“文字片段”",
+      "en": "Hands the item to Snippets when you choose Save as a snippet"
     }
   },
   "sync": {
-    "zh": "同步文字和 10 MB 以内的图片，不同步文件",
-    "en": "Syncs text and images up to 10 MB, not files"
+    "zh": "同步文字、10 MB 以内的图片、分组和置顶的顺序，不同步文件",
+    "en": "Syncs text, images up to 10 MB, groups and pinned order, not files"
   }
 }

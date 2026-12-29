@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { untilOf } from "./until";
+import { untilOf } from "../shared/until";
 
 const now = new Date(2026, 11, 25, 15, 10).getTime();
 const at = (text: string) => {

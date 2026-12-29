@@ -40,7 +40,7 @@ function Make(props: { file?: string }) {
       actions: [
         ...(file() ? [
           { title: say("复制", "Copy"), shortcut: "mod+enter", run: async () => (await ask("copy"), toast(say("已复制", "Copied"))) },
-          { title: say("保存", "Save"), shortcut: "mod+s", run: async () => (await ask("save"), toast(say("已存到 图片/Atlas", "Saved to Pictures/Atlas"))) },
+          { title: say("保存", "Save"), shortcut: "mod+s", run: async () => (await ask("save"), toast(say("已存好", "Saved"))) },
           ...(canPin() ? [{ title: say("贴在屏幕上", "Pin to screen"), run: pin }] : []),
         ] : []),
         { title: say("换一张图片", "Choose an image"), shortcut: "mod+o", run: choose },

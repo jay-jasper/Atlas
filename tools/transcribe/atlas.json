@@ -51,8 +51,8 @@
       "en": "Reads the recording you pick and saves the text next to it. The audio stays on this Mac"
     },
     "selection.read": {
-      "zh": "处理你在访达里选中的图片",
-      "en": "Works on the images you selected in Finder"
+      "zh": "转写你在访达里选中的录音",
+      "en": "Transcribes the recordings you selected in Finder"
     }
   }
 }

@@ -1,0 +1,105 @@
+// 菜单栏图标里放哪几样、写成什么。只算内容，画由 Atlas 画。
+import { type BarPart, say } from "atlas-sdk";
+import { sizeText, speedText } from "../shared/units";
+import { cells, type Limits, over, type Timed } from "./history";
+
+export type Item = "cpu" | "network" | "memory" | "heat" | "gpu" | "power" | "fan" | "disk" | "free";
+export type Style = "meter" | "text" | "graph" | "lines";
+/** 一样东西和它的样子，例如 `cpu.meter`。 */
+export type Piece = `${Item}.${Style}`;
+/** 慢的几样，取样程序里叫什么；读不到的不列。 */
+export type Slow = "gpu" | "heat" | "power" | "fans";
+
+/** 菜单栏最多放几样，是 Atlas 定的。 */
+export const MOST = 6;
+export const STANDARD = "cpu.meter cpu.text network.lines";
+export const ITEMS: Record<Item, { name: () => string; styles: Style[]; slow?: Slow }> = {
+  cpu: { name: () => say("处理器", "CPU"), styles: ["meter", "text", "graph"] },
+  network: { name: () => say("网速", "Network"), styles: ["lines"] },
+  memory: { name: () => say("内存", "Memory"), styles: ["meter", "text"] },
+  gpu: { name: () => say("显卡", "GPU"), styles: ["meter", "text", "graph"], slow: "gpu" },
+  heat: { name: () => say("温度", "Temperature"), styles: ["text"], slow: "heat" },
+  power: { name: () => say("整机功率", "Power"), styles: ["text"], slow: "power" },
+  fan: { name: () => say("风扇", "Fan"), styles: ["text"], slow: "fans" },
+  disk: { name: () => say("磁盘读写", "Disk activity"), styles: ["lines"] },
+  free: { name: () => say("磁盘剩余", "Free space"), styles: ["text"] },
+};
+export const itemOf = (piece: Piece) => piece.split(".")[0] as Item;
+export const styleOf = (piece: Piece) => piece.split(".")[1] as Style;
+
+/** 读设置里存的。认不得的、重复的、放不下的去掉。 */
+export function readPieces(text: unknown): Piece[] {
+  const all = String(text ?? STANDARD).split(" ").filter((one) => ITEMS[itemOf(one as Piece)]?.styles.includes(styleOf(one as Piece)));
+  return [...new Set(all as Piece[])].slice(0, MOST);
+}
+
+/** 短的写法：三位数字以内，后面一个字母。 */
+export function short(bytes: number): string {
+  const [n, unit] = bytes < 999_500 ? [bytes / 1e3, "K"] : bytes < 999.5e6 ? [bytes / 1e6, "M"] : bytes < 999.5e9 ? [bytes / 1e9, "G"] : [bytes / 1e12, "T"];
+  return `${unit !== "K" && n < 9.95 ? n.toFixed(1) : Math.round(n)} ${unit}`;
+}
+export const percent = (n: number) => `${Math.round(n)}%`;
+const giga = (bytes: number) => {
+  const n = bytes / 1024 ** 3;
+  return `${n < 99.95 ? n.toFixed(1) : Math.round(n)} G`;
+};
+/** 量条在屏幕上最多能分出 28 格，差不到一格的不用重画。 */
+const step = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 28) / 28;
+/** 曲线 24 格，一共最近一分钟。 */
+const graph = (live: Timed[], of: (s: Timed) => number | null) => cells(live, of, 24, 2500).map((v) => step((v ?? 0) / 100));
+export const used = (s: Timed) => s.memory.used / Math.max(s.memory.all, 1);
+
+/** 画成什么。没读到的是 `null`，先不放。`wide` 是最宽会写成什么，数字变长时左边别人的图标不动。 */
+export function partOf(piece: Piece, live: Timed[], limits: Limits): BarPart | null {
+  const now = live.at(-1);
+  if (!now) return null;
+  const line = over(now, limits);
+  const text = (value: string | null, wide: string, alert = false): BarPart | null => (value === null ? null : { text: value, wide, alert });
+  const style = styleOf(piece);
+  switch (itemOf(piece)) {
+    case "cpu": return style === "text" ? text(percent(now.cpu), "100%", line.cpu) : style === "graph" ? { graph: graph(live, (s) => s.cpu), alert: line.cpu } : { meter: step(now.cpu / 100), alert: line.cpu };
+    case "gpu": return now.gpu === null ? null : style === "text" ? text(percent(now.gpu), "100%") : style === "graph" ? { graph: graph(live, (s) => s.gpu) } : { meter: step(now.gpu / 100) };
+    case "memory": return style === "text" ? text(giga(now.memory.used), "88.8 G", line.memory) : { meter: step(used(now)), alert: line.memory };
+    case "network": return { lines: [`↑ ${short(now.up)}`, `↓ ${short(now.down)}`], wide: "↓ 888 M" };
+    case "disk": return { lines: [say(`读 ${short(now.read)}`, `R ${short(now.read)}`), say(`写 ${short(now.write)}`, `W ${short(now.write)}`)], wide: say("写 888 M", "W 888 M") };
+    case "heat": return text(now.heat === null ? null : `${Math.round(now.heat)}°`, "100°", line.heat);
+    case "power": return text(now.power === null ? null : `${Math.round(now.power)} W`, "888 W");
+    case "fan": return text(now.fans.length ? String(Math.max(...now.fans)) : null, "8888");
+    case "free": return text(now.size > 0 ? short(now.free) : null, "888 M", line.free);
+  }
+}
+/** 一样东西现在多少，写成一句。 */
+export function said(item: Item, s: Timed): string {
+  const value = {
+    cpu: percent(s.cpu), gpu: percent(s.gpu ?? 0), memory: sizeText(s.memory.used, 1024), heat: `${Math.round(s.heat ?? 0)}°`, power: `${Math.round(s.power ?? 0)} W`,
+    network: `↓ ${speedText(s.down)}  ↑ ${speedText(s.up)}`, fan: say(`${Math.max(0, ...s.fans)} 转`, `${Math.max(0, ...s.fans)} rpm`),
+    disk: say(`读 ${speedText(s.read)}，写 ${speedText(s.write)}`, `read ${speedText(s.read)}, write ${speedText(s.write)}`), free: sizeText(s.free),
+  }[item];
+  return `${ITEMS[item].name()} ${value}`;
+}
+
+export interface Eyes {
+  /** 几个大窗口、面板开着。 */
+  desk: number;
+  glance: number;
+  setup: number;
+  /** 几处要看程序列表。 */
+  list: number;
+}
+/** 现在要多勤快：快的几秒一次，慢的每样几秒一次，程序列表几秒一次。没写的取样程序不读。 */
+export function planOf(eyes: Eyes, bar: Piece[], heatLimit: boolean) {
+  const every = (seconds: number) => ({ gpu: seconds, heat: seconds, power: seconds, fans: seconds });
+  const shown = bar.flatMap((piece) => ITEMS[itemOf(piece)].slow ?? []);
+  return {
+    every: eyes.desk || eyes.glance ? 1 : eyes.setup || bar.length ? 2 : 10,
+    slow: {
+      gpu: 60, // 首页卡片上有
+      ...(heatLimit ? { heat: 60 } : {}),
+      ...Object.fromEntries(shown.map((name) => [name, 5])),
+      ...(eyes.setup ? every(5) : {}),
+      ...(eyes.glance ? { ...every(2), address: 10, disks: 60 } : {}),
+      ...(eyes.desk ? every(1) : {}),
+    } as Record<string, number>,
+    list: eyes.list ? 3 : 0,
+  };
+}

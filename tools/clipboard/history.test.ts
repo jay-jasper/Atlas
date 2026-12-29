@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { dayOf, ago, finding, kindOf, searchable } from "./history";
+import { dayOf, ago, finding, kindOf, placed, searchable } from "./history";
 
 test("认出链接和颜色，混在句子里的不算", () => {
   const kind = (text: string) => kindOf({ kind: "text", text });
@@ -43,4 +43,19 @@ test("按天分组：今天、昨天，再往前写日期，跨年带年份", ()
   expect(dayOf(now - 60_000, now)).toBe("今天");
   expect(dayOf(now - 20 * 60_000, now)).toBe("昨天");
   expect(dayOf(new Date(2025, 11, 30, 12).getTime(), now)).toBe("2025 年 12 月 30 日");
+});
+
+test("来源、分组、日期一起筛；数总数用同样的条件", () => {
+  const now = new Date(2026, 11, 29, 15, 0).getTime();
+  const { sql, count, params } = finding("a", "link", true, { source: "s", group: "g", when: "week", limit: 1000 }, now);
+  expect(params).toEqual(["a", "link", "s", "g", new Date(2026, 11, 23).getTime()]);
+  expect(sql).toContain("kind = ?2 AND source = ?3 AND group_id = ?4 AND at >= ?5");
+  expect(sql.endsWith("LIMIT 1000")).toBe(true);
+  expect(count.split("FROM")[1]).toBe(sql.split("FROM")[1]!.split(" ORDER")[0]!);
+  expect(finding("", "all", true, { when: "older" }, now)).toMatchObject({ params: [new Date(2026, 10, 30).getTime()], count: "SELECT count(*) AS n FROM items WHERE at < ?1" });
+});
+
+test("置顶换位置：拖到哪张就排到那里；挪到头就不动", () => {
+  const ids = ["a", "b", "c", "d"];
+  expect([placed(ids, "d", "b"), placed(ids, "a", "c"), placed(ids, "b", -1), placed(ids, "a", -1), placed(ids, "x", 1)].map((one) => one.join(""))).toEqual(["adbc", "bcad", "bacd", "abcd", "abcd"]);
 });

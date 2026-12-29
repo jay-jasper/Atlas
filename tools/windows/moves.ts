@@ -58,8 +58,24 @@ export interface Plan {
   frame?: Rect;
 }
 
+/** 连按同一个：换大小、去下一块屏、不变。 */
+export type Again = "size" | "screen" | "same";
+
+/** 屏幕从左到右、从上到下数，往后 `by` 个是哪块。 */
+function beside(front: FrontWindow, by: number): number {
+  const order = front.screens.map((_, i) => i).sort((a, b) => {
+    const [p, q] = [front.screens[a]!.frame, front.screens[b]!.frame];
+    return p[0] - q[0] || p[1] - q[1];
+  });
+  return order[(order.indexOf(front.screen) + by + order.length) % order.length]!;
+}
+
+/** 和最前面那个叠在一起的，最底下的一个。每次把它提上来，就能一个个翻过去。 */
+export const underneath = (front: { id: number; bounds: Rect }, all: { id: number; bounds: Rect }[]) =>
+  all.filter((w) => w.id !== front.id && w.bounds.every((n, i) => Math.abs(n - front.bounds[i]!) <= 24)).at(-1);
+
 /** 该怎么动；没什么可做的（没有别的屏幕、没有可还原的）是 `null`。 */
-export function plan(command: string, front: FrontWindow, seen: Memory | undefined, gap: number, margin: number): Plan | null {
+export function plan(command: string, front: FrontWindow, seen: Memory | undefined, gap: number, margin: number, again: Again = "size"): Plan | null {
   const memory = untouched(seen, front.bounds);
   const [x, y, w, h] = front.bounds;
   const { area } = front.screens[front.screen]!;
@@ -81,13 +97,7 @@ export function plan(command: string, front: FrontWindow, seen: Memory | undefin
   if (free[command]) return { to: { bounds: free[command] }, command, step: 0 };
   if (command === "next-screen" || command === "previous-screen") {
     if (front.screens.length < 2) return null;
-    // 从左到右、从上到下数
-    const order = front.screens.map((_, i) => i).sort((a, b) => {
-      const [p, q] = [front.screens[a]!.frame, front.screens[b]!.frame];
-      return p[0] - q[0] || p[1] - q[1];
-    });
-    const by = command === "next-screen" ? 1 : order.length - 1;
-    const screen = order[(order.indexOf(front.screen) + by) % order.length]!;
+    const screen = beside(front, command === "next-screen" ? 1 : -1);
     if (memory?.frame) return { to: { frame: memory.frame, gap, margin, screen }, command: memory.command, step: memory.step, frame: memory.frame };
     const next = front.screens[screen]!.area;
     const width = Math.min(w, next[2]);
@@ -104,7 +114,9 @@ export function plan(command: string, front: FrontWindow, seen: Memory | undefin
       command, step: 0,
     };
   }
-  const step = memory?.command === command ? memory.step + 1 : 0;
+  const repeated = memory?.command === command;
+  if (again === "screen" && repeated && front.screens.length > 1) return { to: { frame: FRAMES[command]!, gap, margin, screen: beside(front, 1) }, command, step: 0, frame: FRAMES[command] };
+  const step = repeated && again === "size" ? memory.step + 1 : 0;
   const frame = cycled(command, step)!;
   return { to: { frame, gap, margin }, command, step, frame };
 }

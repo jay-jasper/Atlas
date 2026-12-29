@@ -70,10 +70,11 @@ func needScreen() throws {
         throw Problem("系统没让 Atlas 录制屏幕。到“系统设置 › 隐私与安全性 › 录屏与系统录音”里打开，再重新打开 Atlas", "macOS isn’t letting Atlas record the screen. Turn it on in System Settings › Privacy & Security › Screen & System Audio Recording, then reopen Atlas")
     }
 }
-/// 每块屏幕各拍一张，倍率跟各自的屏幕走。
-func shots() async throws -> [(screen: NSScreen, shot: Shot)] {
+/// 每块屏幕各拍一张，倍率跟各自的屏幕走。`pointer` 带上鼠标指针，`hiding` 是不拍进去的窗口。
+func shots(pointer: Bool = false, hiding: [CGWindowID] = []) async throws -> [(screen: NSScreen, shot: Shot)] {
     try needScreen()
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+    let hidden = content.windows.filter { hiding.contains($0.windowID) }
     return try await withThrowingTaskGroup(of: (Int, Shot).self) { group in
         let screens = NSScreen.screens
         for (n, screen) in screens.enumerated() {
@@ -81,8 +82,8 @@ func shots() async throws -> [(screen: NSScreen, shot: Shot)] {
             let (scale, size) = (screen.backingScaleFactor, screen.frame.size)
             group.addTask {
                 let wanted = SCStreamConfiguration()
-                (wanted.width, wanted.height, wanted.showsCursor) = (Int(size.width * scale), Int(size.height * scale), false)
-                let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: wanted)
+                (wanted.width, wanted.height, wanted.showsCursor) = (Int(size.width * scale), Int(size.height * scale), pointer)
+                let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: hidden), configuration: wanted)
                 return (n, try Shot(image, scale: scale))
             }
         }

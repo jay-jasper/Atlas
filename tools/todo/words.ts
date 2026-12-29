@@ -2,7 +2,7 @@
 import { look, say } from "atlas-sdk";
 import { today } from "./store";
 import type { Todo } from "./plan";
-import { dateOf, plus, type Repeat } from "./when";
+import { dateOf, plus, type Repeat } from "../shared/when";
 
 const inWords = (day: string, how: Intl.DateTimeFormatOptions) => dateOf(day).toLocaleDateString(look().chinese ? "zh-CN" : "en-US", how);
 export const timeText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

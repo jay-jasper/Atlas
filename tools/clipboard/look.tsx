@@ -5,11 +5,15 @@ import fileIcon from "./assets/kind-file.svg";
 import imageIcon from "./assets/kind-image.svg";
 import linkIcon from "./assets/kind-link.svg";
 import textIcon from "./assets/kind-text.svg";
-import { ago, bytes, type Filter, fullText, type Item, type Kind } from "./history";
+import { ago, bytes, type Filter, fullText, type Item, type Kind, type When } from "./history";
+import { shown } from "./secret";
 
 export const KIND_NAMES: Record<Filter, () => string> = {
   all: () => say("全部", "All"), pinned: () => say("置顶", "Pinned"), text: () => say("文字", "Text"), link: () => say("链接", "Links"), color: () => say("颜色", "Colors"),
   image: () => say("图片", "Images"), file: () => say("文件", "Files"),
+};
+export const WHEN_NAMES: Record<When, () => string> = {
+  today: () => say("今天", "Today"), week: () => say("最近 7 天", "Last 7 days"), month: () => say("最近 30 天", "Last 30 days"), older: () => say("更早", "Older"),
 };
 export const titleOf = (item: Item) => {
   if (item.name) return item.name;
@@ -18,7 +22,7 @@ export const titleOf = (item: Item) => {
     const names = item.text.split("\n").map((path) => path.split("/").pop() ?? path);
     return names.length > 1 ? say(`${names[0]} 等 ${names.length} 个文件`, `${names[0]} and ${names.length - 1} more`) : names[0]!;
   }
-  return item.text.trim().replace(/\s+/g, " ");
+  return shown(item.id, item.text).trim().replace(/\s+/g, " ");
 };
 export const hasText = (item: Item) => item.kind !== "image" && item.kind !== "file";
 
@@ -80,7 +84,7 @@ export function Preview(props: { item: Item }) {
             </View>
           )}
         </Each>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{(text() ?? "").slice(0, SHOWN)}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{shown(item.id, (text() ?? "").slice(0, SHOWN))}</Text>
       </Scroll>
       <Text style={{ numberOfLines: 1, fontSize: 12, color: colors().sub }}>{facts()}</Text>
     </View>

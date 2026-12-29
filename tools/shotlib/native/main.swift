@@ -2,10 +2,7 @@ import AppKit
 import AVFoundation
 
 let pictures = Set(["png", "jpg", "jpeg", "heic", "tiff", "gif", "webp"]), videos = Set(["mp4", "mov", "m4v"])
-func all() throws -> [URL] {
-    guard FileManager.default.fileExists(atPath: shotFolder.path) else { return [] }
-    return try FileManager.default.contentsOfDirectory(at: shotFolder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).filter { pictures.union(videos).contains($0.pathExtension.lowercased()) }
-}
+func all() throws -> [URL] { try library(pictures.union(videos)) }
 func about(_ url: URL) -> (made: Double, size: Int) {
     let info = try? FileManager.default.attributesOfItem(atPath: url.path)
     return (((info?[.creationDate] ?? info?[.modificationDate]) as? Date)?.timeIntervalSince1970 ?? 0, info?[.size] as? Int ?? 0)
@@ -120,8 +117,7 @@ once([
         }
     },
     "reveal": { args in
-        try FileManager.default.createDirectory(at: shotFolder, withIntermediateDirectories: true)
-        NSWorkspace.shared.activateFileViewerSelecting(args.isEmpty ? [shotFolder] : args.map { URL(fileURLWithPath: $0) })
+        NSWorkspace.shared.activateFileViewerSelecting(args.isEmpty ? [try readyFolder()] : args.map { URL(fileURLWithPath: $0) })
         return true
     },
     "open": { args in NSWorkspace.shared.open(URL(fileURLWithPath: args[0])) },

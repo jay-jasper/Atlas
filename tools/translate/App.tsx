@@ -1,7 +1,7 @@
-import { Button, Choices, colors, copyText, Field, Form, openCommand, say, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
+import { Choices, colors, copyText, Field, openCommand, openWindow, say, selection, setChrome, TextField, toast, tool, working } from "atlas-sdk";
 import { effect, Scroll, signal, Text, View } from "nsh";
 import { LANGUAGES } from "../shared/languages";
-import { type Engine, FIRST, following, go, languageOf, type Made, nameOf, now, options, put } from "./engine";
+import { following, go, languageOf, type Made, nameOf, now, options, put } from "./engine";
 import { TranslateDesk } from "./TranslateDesk";
 
 function Translate(props: { text?: string }) {
@@ -39,41 +39,12 @@ function Translate(props: { text?: string }) {
     </Scroll>
   );
 }
-function Options() {
-  const change = (next: Partial<typeof FIRST>) => void options.set({ ...FIRST, ...options(), ...next });
-  const use = (engine: Engine) => (on: boolean) => change({ engines: (["system", "deepl", "ai"] as Engine[]).filter((e) => (e === engine ? on : now().engines.includes(e))) });
-  return (
-    <View style={{ gap: 16 }}>
-      <Field label={say("平时翻成", "Usually translate to")}><Choices label={say("平时翻成", "Usually translate to")} value={now().mine} options={LANGUAGES} onChange={(mine) => change({ mine })} /></Field>
-      <Field label={say("原文就是它时，翻成", "If it’s already that, translate to")}><Choices label={say("原文就是它时，翻成", "If it’s already that, translate to")} value={now().other} options={LANGUAGES} onChange={(other) => change({ other })} /></Field>
-      <Toggle label={say("系统翻译，不联网", "macOS translation, offline")} value={now().engines.includes("system")} onChange={use("system")} />
-      <Toggle label="DeepL" note={say("文字会发给 DeepL", "Your text is sent to DeepL")} value={now().engines.includes("deepl")} onChange={use("deepl")} />
-      <If when={now().engines.includes("deepl")}><TextField testID="deepl" label={say("DeepL 密钥", "DeepL key")} value={now().deepl} secret onChange={(deepl) => change({ deepl })} /></If>
-      <Toggle label={say("自己的 AI 接口", "Your own AI service")} note={say("OpenAI 格式的都行，也可以是本机的 Ollama。文字会发到你填的地址", "Anything that speaks the OpenAI format, including Ollama on this Mac. Your text is sent to the address you enter")} value={now().engines.includes("ai")} onChange={use("ai")} />
-      <If when={now().engines.includes("ai")}>
-        <View style={{ gap: 16 }}>
-          <TextField testID="base" label={say("接口地址", "Address")} value={now().base} onChange={(base) => change({ base })} placeholder="http://localhost:11434/v1" />
-          <TextField testID="model" label={say("模型", "Model")} value={now().model} onChange={(model) => change({ model })} />
-          <TextField testID="key" label={say("密钥", "Key")} value={now().key} secret onChange={(key) => change({ key })} />
-        </View>
-      </If>
-      <Toggle label={say("记下翻译台里翻过的", "Keep a history in the translation desk")} note={say("只存在这台电脑上，加密。关掉以后不再记，已经有的要自己清空", "Stored on this computer only, encrypted. Turning it off stops new entries; clear the old ones yourself")} value={now().history} onChange={(history) => change({ history })} />
-    </View>
-  );
-}
-function Setup() {
-  setChrome({ search: false, title: say("翻译设置", "Translation settings") });
-  return (
-    <Form>
-      <Options />
-      <View style={{ flexDirection: "row" }}><Button title={say("去翻译", "Translate something")} onPress={() => void openCommand("translate")} /></View>
-    </Form>
-  );
-}
 tool({
-  translate: { view: (input) => <Translate text={input.text} /> },
+  // 从快捷键来的没有字，先去读选中的；没选、不让读，就打开空的
+  translate: { run: async (input) => openCommand("text", { text: input.text ?? (await selection.read().catch(() => ({ text: "" }))).text }) },
+  text: { view: (input) => <Translate text={input.text} /> },
   desk: {
-    window: { title: () => say("翻译台", "Translation desk"), width: 1140, height: 700, minWidth: 860, minHeight: 480, view: () => <TranslateDesk settings={() => <Options />} /> },
+    window: { title: () => say("翻译台", "Translation desk"), width: 1140, height: 700, minWidth: 860, minHeight: 480, view: (input) => <TranslateDesk settings={input.id === "settings"} /> },
   },
   replace: {
     async run(input) {
@@ -85,5 +56,5 @@ tool({
       await put(done.text);
     },
   },
-  setup: { view: () => <Setup /> },
-});
+  setup: { run: () => openWindow("desk", { id: "settings" }) },
+}, undefined, undefined, () => openWindow("desk", { id: "settings" }));

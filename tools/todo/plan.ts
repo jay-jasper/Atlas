@@ -1,5 +1,5 @@
 // 时间轴怎么排、重复的事轮到哪天。不碰数据库，也不碰界面。
-import { dateOf, next, type Repeat } from "./when";
+import { dateOf, next, type Repeat } from "../shared/when";
 
 export interface Todo {
   id: string;
@@ -46,14 +46,20 @@ export function finish(todo: Todo, now: number): Todo[] {
     { ...todo, id: `${todo.id}@${todo.day}`, repeat: "", first: null, done: now, made: now },
   ];
 }
-/** 到点了、还没提醒过的。隔了一天以上的不再提醒，时间轴上看得到。 */
-export function due(todos: Todo[], now: number): { todo: Todo; key: string; late: number }[] {
+/** 到点了、还没提醒过的。隔了一天以上的不再提醒，时间轴上看得到。`ahead` 是提前几分钟，这时 `late` 是负的；写的时候已经不够提前的，到点再说。 */
+export function due(todos: Todo[], now: number, ahead = 0): { todo: Todo; key: string; late: number }[] {
   return todos.flatMap((todo) => {
     if (todo.done !== null || todo.day === null || todo.time === null) return [];
-    const [key, late] = [`${todo.day} ${todo.time}`, now - momentOf(todo.day, todo.time)];
-    return late >= 0 && late < 86_400_000 && todo.told !== key ? [{ todo, key, late: Math.floor(late / 60_000) }] : [];
+    const [key, moment] = [`${todo.day} ${todo.time}`, momentOf(todo.day, todo.time)];
+    const [late, early] = [now - moment, ahead * 60_000];
+    return late >= (todo.changed <= moment - early ? -early : 0) && late < 86_400_000 && todo.told !== key ? [{ todo, key, late: Math.floor(late / 60_000) }] : [];
   });
 }
+
+/** 早上要说的：今天没写几点的，和过期没做的。写了几点的自己会提醒。 */
+export const untimed = (todos: Todo[], today: string) => todos.filter((t) => t.done === null && t.day !== null && (t.day < today || (t.day === today && t.time === null))).sort(order);
+/** 做完超过 `days` 天的。 */
+export const stale = (todos: Todo[], now: number, days: number) => todos.filter((t) => t.done !== null && now - t.done > days * 86_400_000).map((t) => t.id);
 
 const order = (a: Todo, b: Todo) => (a.day ?? "").localeCompare(b.day ?? "") || (a.time ?? -1) - (b.time ?? -1) || a.made - b.made;
 const FEW = 5;

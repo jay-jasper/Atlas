@@ -92,10 +92,10 @@ final class Dictation {
         busy = false
         tell(["problem": explain(error)])
     }
-    private func close() {
+    private func close(hide: Bool = true) {
         mic?.stop()
         (mic, listening) = (nil, false)
-        pill.hide()
+        if hide { pill.hide() }
     }
     func cancel() {
         guard listening else { return }
@@ -109,13 +109,16 @@ final class Dictation {
         // 手松得快，最后一个字还在路上
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
             guard listening else { return }
-            close()
+            // 字还没收齐，浮条留到贴好为止
+            close(hide: false)
+            pill.level(-50)
+            pill.words_(say("正在整理", "Finishing up"))
             // 还没准备好就等准备好了再收尾
             if lock.withLock({ waiting == nil }) { finish() }
         }
     }
     private func finish() {
-        guard let ears, !cancelled else { busy = false; return }
+        guard let ears, !cancelled else { busy = false; pill.hide(); return }
         self.ears = nil
         Task { @MainActor in
             var problem = ""
@@ -123,6 +126,7 @@ final class Dictation {
             // 识别收尾和回主线程的字差一步
             DispatchQueue.main.async { [self] in
                 busy = false
+                pill.hide()
                 let text = tidy(sure + (problem.isEmpty ? "" : maybe)).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { if !problem.isEmpty { tell(["problem": problem]) }; return }
                 let typed = put(text)

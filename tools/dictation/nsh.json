@@ -1,11 +1,14 @@
 {
-  "name": "Atlas Transcribe",
-  "id": "atlas.transcribe",
+  "name": "Atlas Dictation",
+  "id": "atlas.dictation",
   "version": "1.0.0",
   "build": 1,
-  "locales": ["zh-CN"],
+  "locales": [
+    "zh-CN"
+  ],
   "capabilities": {
-    "host": true
+    "host": true,
+    "windows": true
   },
   "dependencies": {
     "atlas-sdk": {

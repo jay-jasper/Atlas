@@ -1,9 +1,10 @@
 import { expect, test } from "nsh/test";
-import { argumentsOf, type Around, fill, format, nest, placeCursor, strangers } from "./fill";
+import { argumentsOf, type Around, fill, format, nest, placeCursor, recase, strangers } from "./fill";
 import { plist, readFile, rows } from "./imports";
 import { protect, render } from "./markdown";
 import { preview } from "./preview";
-import { belongs } from "./store";
+import { belongs, clash } from "./store";
+import { mannerOf, typed } from "./typed";
 
 const now = new Date(2026, 0, 31, 9, 5, 7);
 const around = (more: Partial<Around> = {}): Around => ({ now, chinese: true, clipboard: "剪贴", uuid: () => "ID", snippet: () => undefined, values: {}, ...more });
@@ -81,9 +82,40 @@ test("预览标出变量填进去的部分和光标；要填的写上名字", ()
 });
 
 test("片段库左边一格里有哪些", () => {
-  const s = { id: "1", name: "地址", body: "上海", rich: 0, keyword: "", tags: "工作, 地址", pinned: 0, updated: 1, used: 0, deleted: null };
+  const s = { id: "1", name: "地址", body: "上海", rich: 0, keyword: "", tags: "工作, 地址", pinned: 0, updated: 1, used: 0, deleted: null, apps: "", cased: 0 };
   const shelves = ["all", "used", "pinned", "keyword", "deleted", "#工作", "#工"];
   expect(shelves.filter((one) => belongs(s, one))).toEqual(["all", "#工作"]);
   expect(shelves.filter((one) => belongs({ ...s, used: 5, pinned: 1, keyword: ";dz" }, one))).toEqual(["all", "used", "pinned", "keyword", "#工作"]);
   expect(shelves.filter((one) => belongs({ ...s, deleted: 9, keyword: ";dz" }, one))).toEqual(["deleted"]);
+});
+
+test("能选几样的：先后照选项；没写 options 就当普通一行", () => {
+  expect(argumentsOf('{argument name="水果" options="苹果, 梨, 桃" type="many"}{argument name="一行" type="many"}').map((a) => [a.type, a.options.length])).toEqual([["many", 3], ["line", 0]]);
+});
+
+test("跟着打的大小写变：标记、网址和没认出来的变量不动", () => {
+  expect([recase("on my way {foo}", "title"), recase("on my way {foo}", "upper"), recase("on my way", "as")]).toEqual(["On my way {foo}", "ON MY WAY {foo}", "on my way"]);
+  expect([recase("“hi” there", "title"), recase("你好 abc", "upper")]).toEqual(["“Hi” there", "你好 ABC"]);
+  const html = '<div><b>tom</b> &amp; <a href="https://a.com/x">jerry</a></div>';
+  expect(recase(html, "upper", true)).toBe('<div><b>TOM</b> &amp; <a href="https://a.com/x">JERRY</a></div>');
+  expect(recase(html, "title", true)).toBe('<div><b>Tom</b> &amp; <a href="https://a.com/x">jerry</a></div>');
+  expect(placeCursor(recase(fill("straße{cursor}!", around()), "upper"))).toEqual({ text: "STRASSE!", cursor: 7 });
+  expect([";omw", ";Omw", ";OMW", ";OmW"].map((one) => mannerOf(one, ";omw"))).toEqual(["as", "title", "upper", "title"]);
+});
+
+test("试打框和真的展开是同一套规则", () => {
+  const all = (text: string, keyword: string, when: "now" | "keep" | "drop" = "now", inside = false) => {
+    const hit = typed(text, keyword, when, inside);
+    return hit && [hit.before, hit.tail];
+  };
+  expect(all("好 ;dz", ";dz")).toEqual(["好 ", ""]);
+  expect(all("好；ＤＺ", ";dz")).toEqual(["好", ""]);
+  // 字母开头的要等空格；贴着英文单词的不算，贴着汉字的算
+  expect([all("omw", "omw"), all("omw ", "omw"), all("tomw ", "omw"), all("我omw ", "omw")]).toEqual([null, ["", " "], null, ["我", " "]]);
+  expect([all(";dz", ";dz", "keep"), all(";dz,", ";dz", "keep"), all(";dz,", ";dz", "drop")]).toEqual([null, ["", ","], ["", ""]]);
+  expect(all("tomw", "omw", "now", true)).toEqual(["t", ""]);
+});
+
+test("同一个缩写：应用有重叠才算重了", () => {
+  expect([clash("", ""), clash("a", "a\nb"), clash("a", "b"), clash("a", "")]).toEqual([true, true, false, false]);
 });

@@ -13,7 +13,7 @@
     "en": "Hold to talk, let go, and the words appear at the cursor in whatever app you’re using.\n\nSpeech is recognized on your computer and the audio never leaves it. You can look back at what you said before."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "speech",
   "platforms": [
     "macos"
@@ -39,6 +39,25 @@
       ]
     },
     {
+      "id": "desk",
+      "title": {
+        "zh": "语音输入",
+        "en": "Dictation"
+      },
+      "mode": "window",
+      "icon": "assets/setup.svg",
+      "keywords": [
+        "dictation",
+        "settings",
+        "history",
+        "microphone",
+        "hotkey",
+        "设置",
+        "说过的",
+        "麦克风"
+      ]
+    },
+    {
       "id": "history",
       "title": {
         "zh": "说过的话",
@@ -51,22 +70,6 @@
         "history",
         "记录"
       ]
-    },
-    {
-      "id": "setup",
-      "title": {
-        "zh": "语音输入设置",
-        "en": "Dictation settings"
-      },
-      "mode": "view",
-      "search": false,
-      "icon": "assets/setup.svg",
-      "keywords": [
-        "dictation",
-        "settings",
-        "hotkey",
-        "microphone"
-      ]
     }
   ],
   "permissions": {
@@ -78,5 +81,73 @@
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
     }
-  }
+  },
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "booth",
+      "name": {
+        "zh": "录音间",
+        "en": "Booth"
+      },
+      "light": {
+        "panel": "#f5f9ff",
+        "text": "#1e2735",
+        "sub": "#525e70",
+        "selected": "#d8e4f7",
+        "accent": "#2f66d0"
+      },
+      "dark": {
+        "panel": "#11161f",
+        "text": "#edf2fa",
+        "sub": "#a2abba",
+        "selected": "#253044",
+        "accent": "#7aa5ff"
+      }
+    },
+    {
+      "id": "radio",
+      "name": {
+        "zh": "收音机",
+        "en": "Radio"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#fff8ef",
+        "text": "#312414",
+        "sub": "#6b5a45",
+        "selected": "#f4e1c8",
+        "accent": "#ad5a16"
+      },
+      "dark": {
+        "panel": "#1d150b",
+        "text": "#f7f1e8",
+        "sub": "#b5a998",
+        "selected": "#3c2e1a",
+        "accent": "#e6914a"
+      }
+    },
+    {
+      "id": "grape",
+      "name": {
+        "zh": "葡萄",
+        "en": "Grape"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fcf7ff",
+        "text": "#2d2138",
+        "sub": "#655773",
+        "selected": "#eedcfb",
+        "accent": "#8f4dc4"
+      },
+      "dark": {
+        "panel": "#1b1321",
+        "text": "#f5effa",
+        "sub": "#b0a5bb",
+        "selected": "#382a45",
+        "accent": "#c08bf3"
+      }
+    }
+  ]
 }

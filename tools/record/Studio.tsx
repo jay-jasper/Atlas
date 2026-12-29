@@ -3,6 +3,7 @@ import { accent, Act, Desk, DeskBar, fade, inkOn, look, Nothing, page, perform, 
 import { cleanup, computed, effect, Image, keymap, List, type ListRef, type PressEvent, resource, signal, Text, untracked, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { currentWindow, Menu } from "nsh/desktop";
+import { Device } from "../shared/Device";
 import { clock, sizeText } from "../shared/units";
 import { type Clip, clips, cover, load, nameOf, play, putBack, rename, reveal, trash, trashed, whenOf } from "./clips";
 import { change, choices, devices, live, made, need, options, start, stop, studio } from "./recorder";
@@ -202,7 +203,7 @@ function Screen(props: { go: () => void }) {
   );
 }
 
-/** 控制台：和“录屏设置”是同一份。 */
+/** 控制台，录屏的设置都在这里。 */
 function Console() {
   const found = resource(devices);
   const line = { minHeight: 32, gap: 12, flexDirection: "row", alignItems: "center" } as const;
@@ -234,22 +235,6 @@ function Console() {
       <Line label={say("录完以后", "When finished")}>
         <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("进编辑器", "Edit") }, { value: "file", title: say("直接存好", "Just save") }]} onChange={(after) => change({ after })} />
       </Line>
-    </View>
-  );
-}
-
-/** 选设备。设备名字常常很长，系统的选单会跟着变宽，冲出窗口；这里收住，点开还是全名。 */
-function Device(props: { label: string; value: string; options: { value: string; title: string }[]; onChange: (value: string) => void }) {
-  const title = () => props.options.find((o) => o.value === props.value)?.title ?? "";
-  return (
-    <View
-      role="button"
-      accessibilityLabel={`${props.label}，${title()}`}
-      onPress={() => void Menu.popup(props.options.map((o) => ({ label: o.title, checked: o.value === props.value, onSelect: () => props.onChange(o.value) })))}
-      style={{ maxWidth: 210, height: 28, paddingLeft: 12, paddingRight: 9, gap: 6, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}
-    >
-      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: 500, numberOfLines: 1, color: page().text }}>{title()}</Text>
-      <Symbol name="chevron.up.chevron.down" size={9} color={page().sub} />
     </View>
   );
 }

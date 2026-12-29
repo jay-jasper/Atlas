@@ -5,20 +5,21 @@
     "en": "System monitor"
   },
   "summary": {
-    "zh": "处理器、内存、网速、磁盘和风扇，一眼看清",
-    "en": "CPU, memory, network, disk and fans at a glance"
+    "zh": "处理器、内存、网速、温度，菜单栏里一眼看清",
+    "en": "CPU, memory, network and temperature at a glance in the menu bar"
   },
   "about": {
-    "zh": "处理器、内存、网速、磁盘、风扇，在小面板里一眼看清；想细看就打开监控台的大窗口，看曲线和最忙的进程，也能在那里结束它。\n\n处理器一直很高，或者内存吃紧，它会提醒你，高多少、持续几分钟由你定。",
-    "en": "CPU, memory, network, disk and fans at a glance. Open the console window for graphs and the busiest processes, and quit them from there.\n\nIt lets you know when the CPU stays high or memory runs short. You choose how high and for how long."
+    "zh": "把处理器和网速放进菜单栏，要看什么、画成什么样自己挑。点开是一张小窗，每样一行，点一行就看它的细节和最忙的应用。想看曲线，打开监控台的大窗口。\n\n一个应用的进程合成一行，能展开，也能把整个应用一起结束。\n\n处理器一直很高、内存吃紧、太热、磁盘快满时能提醒你。线画在哪、持续多久由你定，不设就不提醒。",
+    "en": "Put CPU and network speed in the menu bar, and choose what else to show and how. Click it for a small window with one row per item; click a row for its details and the busiest apps. Open the monitor desk for graphs.\n\nEach app’s processes are grouped into one row. Expand it, or quit the whole app at once.\n\nGet told when the CPU stays high, memory runs short, it gets too hot or the disk is nearly full. You draw the lines; nothing alerts until you do."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "monitor",
+  "color": "green",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos"
   ],
-  "color": "green",
   "looks": [
     {
       "id": "scope",
@@ -113,8 +114,8 @@
     {
       "id": "processes",
       "title": {
-        "zh": "最忙的进程",
-        "en": "Busiest processes"
+        "zh": "最忙的程序",
+        "en": "Busiest programs"
       },
       "mode": "view",
       "icon": "assets/processes.svg",
@@ -130,6 +131,15 @@
   ],
   "settings": [
     {
+      "id": "bar",
+      "type": "text",
+      "title": {
+        "zh": "菜单栏里放哪几样",
+        "en": "What the menu bar shows"
+      },
+      "default": "cpu.meter cpu.text network.lines"
+    },
+    {
       "id": "cpu",
       "type": "number",
       "title": {
@@ -137,6 +147,15 @@
         "en": "Alert when CPU stays above this percentage. 0 turns it off"
       },
       "default": 0
+    },
+    {
+      "id": "minutes",
+      "type": "number",
+      "title": {
+        "zh": "处理器要持续几分钟",
+        "en": "Minutes the CPU must stay high"
+      },
+      "default": 5
     },
     {
       "id": "memory",
@@ -148,23 +167,57 @@
       "default": false
     },
     {
-      "id": "minutes",
+      "id": "memoryMinutes",
       "type": "number",
       "title": {
-        "zh": "持续几分钟才算",
-        "en": "For how many minutes"
+        "zh": "内存要持续几分钟",
+        "en": "Minutes memory must stay critical"
       },
       "default": 5
+    },
+    {
+      "id": "heat",
+      "type": "number",
+      "title": {
+        "zh": "处理器一直高过多少度就提醒，0 是不提醒",
+        "en": "Alert when the CPU stays above this temperature. 0 turns it off"
+      },
+      "default": 0
+    },
+    {
+      "id": "heatMinutes",
+      "type": "number",
+      "title": {
+        "zh": "温度要持续几分钟",
+        "en": "Minutes it must stay hot"
+      },
+      "default": 5
+    },
+    {
+      "id": "free",
+      "type": "number",
+      "title": {
+        "zh": "磁盘剩不到多少 GB 就提醒，0 是不提醒",
+        "en": "Alert when free disk space drops below this many GB. 0 turns it off"
+      },
+      "default": 0
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读处理器、内存、磁盘和网络的用量，结束你选的进程",
-      "en": "Reads CPU, memory, disk and network use, and ends the process you pick"
+      "zh": "读处理器、内存、磁盘、网络、温度和功率，结束你选的应用或进程",
+      "en": "Reads CPU, memory, disk, network, temperature and power, and ends the app or process you pick"
     },
     "notifications": {
-      "zh": "一直超过你设的上限时提醒",
-      "en": "Tells you when use stays above your limit"
+      "zh": "越过你设的线时提醒",
+      "en": "Tells you when something crosses the line you set"
     }
+  },
+  "menuBar": {
+    "note": {
+      "zh": "一直显示处理器和网速，点开看每一样和最忙的应用",
+      "en": "Always shows CPU and network speed. Click it for details and the busiest apps"
+    },
+    "suggested": true
   }
 }

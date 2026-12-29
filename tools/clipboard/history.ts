@@ -1,6 +1,7 @@
 // 记录存在数据库里。这里管存、找、删，不管界面。
 import { clipboard, type Copied, db, say, setting, sync, type SyncChange, type SyncItem, type Value } from "atlas-sdk";
 import { signal } from "nsh";
+import { isSecret } from "./secret";
 
 export type Kind = "text" | "link" | "color" | "image" | "file";
 export const KINDS: Kind[] = ["text", "link", "color", "image", "file"];
@@ -8,6 +9,21 @@ export const KINDS: Kind[] = ["text", "link", "color", "image", "file"];
 /** 能只看哪些。 */
 export type Filter = Kind | "all" | "pinned";
 export const FILTERS: Filter[] = ["all", "pinned", ...KINDS];
+
+/** 什么时候复制的。 */
+export type When = "today" | "week" | "month" | "older";
+export const WHENS: When[] = ["today", "week", "month", "older"];
+/** 列表现在只看哪些。几样一起选就都要满足。 */
+export interface Scope {
+  kind: Filter;
+  source?: string;
+  /** 哪个分组。 */
+  group?: string;
+  when?: When;
+}
+
+/** 现在筛了哪几样。 */
+export const narrowed = ({ kind, group, source, when }: Scope) => [kind === "all" ? undefined : kind, group, source, when].filter((one) => one !== undefined);
 
 export interface Item {
   id: string;
@@ -23,6 +39,8 @@ export interface Item {
   ocr: string | null;
   at: number;
   pinned: number;
+  /** 在哪个分组里，没有是空的。 */
+  group: string;
   size: number;
   width: number | null;
   height: number | null;
@@ -49,7 +67,7 @@ const changed = signal(0);
 export const version = () => changed();
 const touch = () => changed.update((n) => n + 1);
 
-const COLUMNS = 'id, kind, substr(text, 1, 300) AS text, name, source, ocr, source_name AS "sourceName", at, pinned, size, width, height';
+const COLUMNS = 'id, kind, substr(text, 1, 300) AS text, name, source, ocr, source_name AS "sourceName", at, pinned, group_id AS "group", size, width, height';
 
 /** 表建好以后才能查。 */
 let made: Promise<unknown> | undefined;
@@ -60,21 +78,34 @@ export const prepare = () =>
     throw error;
   }));
 
-const make = () =>
-  db.run([
+async function make(): Promise<void> {
+  await db.run([
     {
       sql: `CREATE TABLE IF NOT EXISTS items (
         id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, source_name TEXT NOT NULL,
         at INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, size INTEGER NOT NULL, width INTEGER, height INTEGER, ocr TEXT,
-        search TEXT NOT NULL, pinyin TEXT NOT NULL)`,
+        search TEXT NOT NULL, pinyin TEXT NOT NULL, group_id TEXT NOT NULL DEFAULT '', rank INTEGER NOT NULL DEFAULT 0)`,
     },
     { sql: "CREATE INDEX IF NOT EXISTS items_order ON items (pinned DESC, at DESC)" },
+    { sql: "CREATE TABLE IF NOT EXISTS item_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)" },
   ]);
+  // 有分组以前建的表
+  const columns = await db.query<{ name: string }>("PRAGMA table_info(items)");
+  if (!columns.some((one) => one.name === "group_id")) {
+    await db.run([{ sql: "ALTER TABLE items ADD COLUMN group_id TEXT NOT NULL DEFAULT ''" }, { sql: "ALTER TABLE items ADD COLUMN rank INTEGER NOT NULL DEFAULT 0" }]);
+  }
+}
 
 /** 上次没来得及记进列表的内容，没人看得到，删掉。 */
 export async function tidy(): Promise<void> {
   const items = await db.query<{ id: string }>("SELECT id FROM items");
   await clipboard.keepOnly(items.map((item) => item.id));
+}
+
+/** 新复制了一份。用户说像密钥的不记，就连 Atlas 存着的内容也删掉；以前就记着的那条不动。 */
+export async function record(copied: Copied): Promise<void> {
+  if (setting("secrets") !== "skip" || copied.kind !== "text" || !isSecret((copied.text ?? "").slice(0, SEARCHED))) return add(copied);
+  if (!(await byId(copied.id))) await clipboard.forget([copied.id]);
 }
 
 export async function add(copied: Copied, now = Date.now()): Promise<void> {
@@ -99,16 +130,21 @@ interface Shared {
   source: string;
   sourceName: string;
   pinned: number;
+  /** 有分组以前的电脑不带这两样。 */
+  group?: string;
+  rank?: number;
   size: number;
   width: number | null;
   height: number | null;
 }
+/** 分组也一起同步，编号前面加这个，不会和内容的编号混。 */
+const GROUP = "group:";
 const LARGEST = 10 * 1_048_576;
 /** 能同步的：文字，和 10 MB 以内的图片。文件只记了路径，到别的电脑上没用。 */
 const SHARED = `kind != 'file' AND size <= ${LARGEST}`;
 const toShare = async (where: string, params: Value[]): Promise<SyncItem[]> =>
   (await db.query<Shared & { id: string; at: number }>(
-    `SELECT id, kind, text, name, source, source_name AS "sourceName", at, pinned, size, width, height FROM items WHERE ${SHARED} AND ${where}`, params,
+    `SELECT id, kind, text, name, source, source_name AS "sourceName", at, pinned, group_id AS "group", rank, size, width, height FROM items WHERE ${SHARED} AND ${where}`, params,
   )).map(({ id, at, ...value }) => ({ key: id, value, made: at, clip: true }));
 
 /** 告诉别的电脑这几条变了。`made` 是刚复制的时间。 */
@@ -125,49 +161,121 @@ const tooOld = (made: number, now: number) => {
 
 /** 收下别的电脑的改动。 */
 export async function receive(changes: SyncChange[], now = Date.now()): Promise<void> {
-  const gone = changes.filter((c) => c.deleted).map((c) => c.key);
-  await drop(gone);
-  const wanted = changes.filter((c) => !c.deleted && ((c.value as Shared).pinned || !tooOld(c.made, now)));
+  const ofGroups = changes.filter((c) => c.key.startsWith(GROUP));
+  const ofItems = changes.filter((c) => !c.key.startsWith(GROUP));
+  await db.run(ofGroups.flatMap(({ key, value, deleted, made }) => {
+    const id = key.slice(GROUP.length);
+    return deleted ? ungroup(id) : [{ sql: "INSERT INTO item_groups (id, name, at) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET name = ?2", params: [id, (value as { name: string }).name, made] }];
+  }));
+  await drop(ofItems.filter((c) => c.deleted).map((c) => c.key));
+  const wanted = ofItems.filter((c) => !c.deleted && ((c.value as Shared).pinned || (c.value as Shared).group || !tooOld(c.made, now)));
   await db.run(wanted.map(({ key, value, made }) => {
     const v = value as Shared;
     const search = searchable(v.name, v.sourceName, v.kind === "image" ? "" : v.text);
     return {
-      sql: `INSERT INTO items (id, kind, text, name, source, source_name, at, pinned, size, width, height, search, pinyin)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, pinyin(?12))
-            ON CONFLICT (id) DO UPDATE SET name = ?4, at = max(at, ?7), pinned = ?8, search = ?12 || lower(coalesce(ocr, '')), pinyin = pinyin(?12 || lower(coalesce(ocr, '')))`,
-      params: [key, v.kind, v.text, v.name, v.source, v.sourceName, made, v.pinned, v.size, v.width, v.height, search],
+      sql: `INSERT INTO items (id, kind, text, name, source, source_name, at, pinned, size, width, height, search, pinyin, group_id, rank)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, pinyin(?12), ?13, ?14)
+            ON CONFLICT (id) DO UPDATE SET name = ?4, at = max(at, ?7), pinned = ?8, group_id = ?13, rank = ?14, search = ?12 || lower(coalesce(ocr, '')), pinyin = pinyin(?12 || lower(coalesce(ocr, '')))`,
+      params: [key, v.kind, v.text, v.name, v.source, v.sourceName, made, v.pinned, v.size, v.width, v.height, search, v.group ?? "", v.rank ?? 0],
     };
   }));
   await trim(now);
   touch();
 }
 
-export const follow = () => sync.follow({ deletes: true, all: () => toShare("true", []), apply: receive });
+export const follow = () => sync.follow({ deletes: true, all: async () => [...(await groups()).map(shareGroup), ...(await toShare("true", []))], apply: receive });
 
-/** 列表的查询。每个词都要在，原文、全拼、首字母哪个对上都算。`byTime` 是置顶的不排在前面。 */
-export function finding(text: string, kind: Filter, byTime = false, source?: string): { sql: string; params: Value[] } {
+/** 一次读这么多，滚到底再读下一批。 */
+export const PAGE = 500;
+/** 列表的查询。每个词都要在，原文、全拼、首字母哪个对上都算。`byTime` 是置顶的不排在前面；只看置顶时总是照用户排的顺序。 */
+export function finding(text: string, kind: Filter, byTime = false, more: Omit<Scope, "kind"> & { limit?: number } = {}, now = Date.now()): { sql: string; count: string; params: Value[] } {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   const where = words.map((_, i) => `(instr(search, ?${i + 1}) OR instr(pinyin, ?${i + 1}))`);
-  const one = kind !== "all" && kind !== "pinned";
+  const params: Value[] = [...words];
+  const need = (sql: string, value: Value) => void where.push(`${sql} ?${params.push(value)}`);
   if (kind === "pinned") where.push("pinned = 1");
-  const params: Value[] = one ? [...words, kind] : [...words];
-  if (one) where.push(`kind = ?${params.length}`);
-  if (source !== undefined) where.push(`source = ?${params.push(source)}`);
+  else if (kind !== "all") need("kind =", kind);
+  if (more.source !== undefined) need("source =", more.source);
+  if (more.group !== undefined) need("group_id =", more.group);
+  if (more.when) {
+    const days = { today: 0, week: 6, month: 29, older: 29 }[more.when];
+    const today = new Date(now);
+    need(more.when === "older" ? "at <" : "at >=", new Date(today.getFullYear(), today.getMonth(), today.getDate() - days).getTime());
+  }
+  const from = `FROM items${where.length ? ` WHERE ${where.join(" AND ")}` : ""}`;
   return {
-    sql: `SELECT ${COLUMNS} FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${byTime ? "" : "pinned DESC, "}at DESC LIMIT 500`,
+    sql: `SELECT ${COLUMNS} ${from} ORDER BY ${byTime && kind !== "pinned" ? "" : "pinned DESC, rank, "}at DESC LIMIT ${more.limit ?? PAGE}`,
+    count: `SELECT count(*) AS n ${from}`,
     params,
   };
 }
 
-export async function find(text: string, kind: Filter, byTime = false, source?: string): Promise<Item[]> {
+export interface Found {
+  items: Item[];
+  /** 一共有几条，可能还没都读出来。 */
+  total: number;
+}
+export async function find(text: string, { kind, ...more }: Scope, byTime = false, limit = PAGE): Promise<Found> {
   await prepare();
-  const { sql, params } = finding(text, kind, byTime, source);
-  return db.query<Item>(sql, params);
+  const { sql, count, params } = finding(text, kind, byTime, { ...more, limit });
+  const items = await db.query<Item>(sql, params);
+  return { items, total: items.length < limit ? items.length : ((await db.query<{ n: number }>(count, params))[0]?.n ?? items.length) };
 }
 
+export interface Group {
+  id: string;
+  name: string;
+  at: number;
+  /** 里面有几条。 */
+  n: number;
+}
+export async function groups(): Promise<Group[]> {
+  await prepare();
+  return db.query<Group>("SELECT g.id, g.name, g.at, count(i.id) AS n FROM item_groups g LEFT JOIN items i ON i.group_id = g.id GROUP BY g.id ORDER BY g.at");
+}
+const shareGroup = ({ id, name, at }: Omit<Group, "n">): SyncItem => ({ key: GROUP + id, value: { name }, made: at });
+/** 新建一个分组，把这几条放进去。 */
+export async function addGroup(name: string, ids: string[] = []): Promise<string> {
+  const group = { id: crypto.randomUUID() as string, name: name.trim(), at: Date.now() };
+  await db.query("INSERT INTO item_groups (id, name, at) VALUES (?, ?, ?)", [group.id, group.name, group.at]);
+  await sync.put([shareGroup(group)]);
+  await putIn(ids, group.id);
+  return group.id;
+}
+export async function renameGroup(group: Group, name: string): Promise<void> {
+  await db.query("UPDATE item_groups SET name = ?2 WHERE id = ?1", [group.id, name.trim()]);
+  await sync.put([shareGroup({ ...group, name: name.trim() })]);
+  touch();
+}
+const ungroup = (id: string) => [{ sql: "DELETE FROM item_groups WHERE id = ?", params: [id] }, { sql: "UPDATE items SET group_id = '' WHERE group_id = ?", params: [id] }];
+/** 只去掉分组，里面的条目留下。 */
+export async function removeGroup(id: string): Promise<void> {
+  const inside = await db.query<{ id: string }>("SELECT id FROM items WHERE group_id = ?", [id]);
+  await db.run(ungroup(id));
+  await sync.put([{ key: GROUP + id, deleted: true }]);
+  await share(inside.map((one) => one.id));
+  touch();
+}
+/** 放进一个分组；空的是拿出来。 */
+export async function putIn(ids: string[], group: string): Promise<void> {
+  await db.query("UPDATE items SET group_id = ?1 WHERE id IN (SELECT value FROM json_each(?2))", [group, JSON.stringify(ids)]);
+  await share(ids);
+  touch();
+}
+
+export interface Source {
+  source: string;
+  name: string;
+  n: number;
+}
+/** 最常从哪些应用复制。 */
+export async function sources(): Promise<Source[]> {
+  await prepare();
+  return db.query<Source>("SELECT source, max(source_name) AS name, count(*) AS n FROM items GROUP BY source ORDER BY n DESC LIMIT 8");
+}
 export interface Totals {
   kinds: Partial<Record<Filter, number>>;
-  sources: { source: string; name: string; n: number }[];
+  sources: Source[];
   size: number;
   /** 每类占多大。 */
   sizes: Partial<Record<Kind, number>>;
@@ -175,12 +283,12 @@ export interface Totals {
 /** 每类有几条，最常从哪些应用复制，一共占多大。 */
 export async function totals(): Promise<Totals> {
   await prepare();
-  const [kinds, sources] = await Promise.all([
+  const [kinds, from] = await Promise.all([
     db.query<{ kind: Kind; n: number; pinned: number; size: number }>("SELECT kind, count(*) AS n, sum(pinned) AS pinned, sum(size) AS size FROM items GROUP BY kind"),
-    db.query<{ source: string; name: string; n: number }>("SELECT source, max(source_name) AS name, count(*) AS n FROM items GROUP BY source ORDER BY n DESC LIMIT 8"),
+    sources(),
   ]);
   const sum = (key: "n" | "pinned" | "size") => kinds.reduce((all, one) => all + one[key], 0);
-  return { kinds: { ...Object.fromEntries(kinds.map((one) => [one.kind, one.n])), all: sum("n"), pinned: sum("pinned") }, sources, size: sum("size"), sizes: Object.fromEntries(kinds.map((one) => [one.kind, one.size])) };
+  return { kinds: { ...Object.fromEntries(kinds.map((one) => [one.kind, one.n])), all: sum("n"), pinned: sum("pinned") }, sources: from, size: sum("size"), sizes: Object.fromEntries(kinds.map((one) => [one.kind, one.size])) };
 }
 
 /** 最近复制的几条，不管置顶。 */
@@ -235,13 +343,13 @@ export async function clear(minutes: number | null, now = Date.now()): Promise<n
   return old.length;
 }
 
-/** 过期的和放不下的，从最旧的删起。置顶的不删。 */
+/** 过期的和放不下的，从最旧的删起。置顶的和分组里的不删。 */
 export async function trim(now = Date.now()): Promise<void> {
   const days = Number(setting("keep") ?? 90);
   const limit = Math.max(1, Number(setting("limit")) || 1024) * 1_048_576;
   const old = await db.query<{ id: string }>(
-    `SELECT id FROM (SELECT id, at, pinned, sum(size) OVER (ORDER BY pinned DESC, at DESC, id) AS total FROM items)
-     WHERE pinned = 0 AND (at < ?1 OR total > ?2)`,
+    `SELECT id FROM (SELECT id, at, kept, sum(size) OVER (ORDER BY kept DESC, at DESC, id) AS total FROM (SELECT id, at, size, pinned = 1 OR group_id != '' AS kept FROM items))
+     WHERE kept = 0 AND (at < ?1 OR total > ?2)`,
     [days ? now - days * DAY : 0, limit],
   );
   const ids = old.map((x) => x.id);
@@ -251,8 +359,27 @@ export async function trim(now = Date.now()): Promise<void> {
 }
 
 export async function pin(id: string, on: boolean): Promise<void> {
-  await db.query("UPDATE items SET pinned = ? WHERE id = ?", [on, id]);
+  // 新置顶的排最前
+  await db.query("UPDATE items SET pinned = ?1, rank = (SELECT coalesce(min(rank), 0) - 1 FROM items WHERE pinned = 1) WHERE id = ?2", [on, id]);
   await share([id]);
+  touch();
+}
+
+/** 把 `id` 挪到另一条现在的位置，或者往前、往后挪几个。 */
+export function placed(ids: string[], id: string, to: string | number): string[] {
+  const from = ids.indexOf(id);
+  const at = typeof to === "string" ? ids.indexOf(to) : Math.min(Math.max(from + to, 0), ids.length - 1);
+  if (from < 0 || at < 0) return ids;
+  const rest = ids.filter((one) => one !== id);
+  rest.splice(at, 0, id);
+  return rest;
+}
+export async function movePin(id: string, to: string | number): Promise<void> {
+  const now = (await db.query<{ id: string }>("SELECT id FROM items WHERE pinned = 1 ORDER BY rank, at DESC")).map((one) => one.id);
+  const next = placed(now, id, to);
+  if (next.every((one, i) => one === now[i])) return;
+  await db.run(next.map((one, i) => ({ sql: "UPDATE items SET rank = ?2 WHERE id = ?1", params: [one, i] })));
+  await share(next);
   touch();
 }
 

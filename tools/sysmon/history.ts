@@ -1,4 +1,4 @@
-// 每分钟记一条，留 24 小时；一直超过上限才算数。
+// 每分钟记一条，留 24 小时；一直越过用户设的线才算数。
 export interface Memory {
   used: number;
   all: number;
@@ -19,7 +19,15 @@ export interface Sample {
   free: number;
   size: number;
   fans: number[];
+  /** 处理器最热的一处，摄氏度。 */
+  heat: number | null;
+  /** 整机多少瓦。 */
+  power: number | null;
+  /** 内网地址和各硬盘，只有小窗开着时才读。 */
+  address: string | null;
+  disks: { name: string; free: number; size: number }[];
 }
+export type Timed = Sample & { at: number };
 export interface Minute {
   /** 第几分钟，从 1970 年算。 */
   at: number;
@@ -58,14 +66,29 @@ export function slots(minutes: Minute[], of: (m: Minute) => number, now: number,
   }
   return sums.map(({ sum, n }) => (n ? sum / n : null));
 }
-/** 连着几分钟都超过才提醒一次，降下来以后重新算。 */
+/** 用户设的线。0 和 `false` 是没设。 */
+export interface Limits {
+  cpu: number;
+  memory: boolean;
+  heat: number;
+  /** 磁盘剩不到多少 GB。 */
+  free: number;
+}
+/** 哪几样越过线了。没设线的、没读到的都不算。 */
+export const over = (s: Sample, limits: Limits): Record<keyof Limits, boolean> => ({
+  cpu: limits.cpu > 0 && s.cpu > limits.cpu,
+  memory: limits.memory && s.memory.pressure >= 4,
+  heat: limits.heat > 0 && s.heat !== null && s.heat > limits.heat,
+  free: limits.free > 0 && s.size > 0 && s.free < limits.free * 1e9,
+});
+/** 连着几分钟都超过才提醒一次，降下来以后重新算。`calm` 是真的降下来了；在线上来回晃的不算，免得一遍遍提醒。 */
 export function alarm() {
   let since: number | null = null;
   let told = false;
-  return (over: boolean, minutes: number, now: number): boolean => {
+  return (over: boolean, minutes: number, now: number, calm = !over): boolean => {
     if (!over) {
       since = null;
-      told = false;
+      if (calm) told = false;
       return false;
     }
     since ??= now;
@@ -73,6 +96,25 @@ export function alarm() {
     told = true;
     return true;
   };
+}
+
+/** 最近的几次按时间分成 `count` 格，每格取平均。取得慢时有的格是空的，接着用前一格；断开太久才是 `null`。 */
+export function cells(list: Timed[], of: (s: Timed) => number | null, count: number, width: number): (number | null)[] {
+  const end = Math.floor((list.at(-1)?.at ?? 0) / width);
+  const sums = Array.from({ length: count }, () => ({ sum: 0, n: 0 }));
+  for (let i = list.length - 1; i >= 0; i--) {
+    const slot = sums[count - 1 - (end - Math.floor(list[i]!.at / width))];
+    if (!slot) break;
+    const value = of(list[i]!);
+    if (value !== null) (slot.sum += value), slot.n++;
+  }
+  let last: number | null = null;
+  let age = 0;
+  return sums.map(({ sum, n }) => {
+    if (n) [last, age] = [sum / n, 0];
+    else if (++age * width > 25_000) last = null;
+    return last;
+  });
 }
 
 export interface Point {

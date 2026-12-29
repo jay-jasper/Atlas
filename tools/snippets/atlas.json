@@ -13,8 +13,10 @@
     "en": "Save addresses, sign-offs and replies you type all the time, then expand them with a short abbreviation.\n\nSnippets can include parts that change, such as the date or what’s on the clipboard. Prefer not to use abbreviations? Search and press Return. The library window helps you organize with tags, and you can import from other tools.\n\nIt only checks whether an abbreviation was just typed, and never stores what it reads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.4",
   "category": "clipboard-text",
+  "color": "indigo",
+  "logo": "assets/logo.svg",
   "platforms": [
     "macos",
     "windows"
@@ -24,7 +26,12 @@
     "search",
     "new"
   ],
-  "color": "orange",
+  "menuBar": {
+    "note": {
+      "zh": "看缩写在不在展开，点一下就暂停，也能插入最近用过的",
+      "en": "See whether keywords expand, pause them, or insert a recent snippet"
+    }
+  },
   "looks": [
     {
       "id": "typewriter",
@@ -99,6 +106,7 @@
         "en": "Snippets"
       },
       "mode": "view",
+      "hotkey": "ctrl+alt+s",
       "icon": "assets/search.svg",
       "keywords": [
         "snippet",
@@ -136,6 +144,18 @@
       "keywords": [
         "新建片段",
         "new snippet"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续展开缩写",
+        "en": "Pause or resume keyword expansion"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "停用",
+        "disable"
       ]
     },
     {
@@ -202,6 +222,28 @@
         "en": "Expand inside words"
       },
       "default": false
+    },
+    {
+      "id": "undo",
+      "type": "switch",
+      "title": {
+        "zh": "展开后按退格就换回缩写",
+        "en": "Press Delete to undo an expansion"
+      },
+      "note": {
+        "zh": "展开后 10 秒内、还没按别的键时有效",
+        "en": "Works within 10 seconds, before you press any other key"
+      },
+      "default": true
+    },
+    {
+      "id": "editing",
+      "type": "apps",
+      "title": {
+        "zh": "正在编辑的片段只在哪些应用里展开",
+        "en": "Apps for the snippet being edited"
+      },
+      "default": []
     },
     {
       "id": "ignore",

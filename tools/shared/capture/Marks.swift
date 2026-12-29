@@ -2,11 +2,17 @@
 import AppKit
 
 enum Kind: Int, CaseIterable {
-    case box = 1, oval, arrow, line, pen, light, text, number, hide
-    var symbol: String { ["rectangle", "circle", "arrow.up.right", "line.diagonal", "pencil.tip", "highlighter", "textformat", "1.circle", "square.fill"][rawValue - 1] }
+    case box = 1, oval, arrow, line, pen, light, text, number, hide, mosaic, spot
+    var symbol: String { ["rectangle", "circle", "arrow.up.right", "line.diagonal", "pencil.tip", "highlighter", "textformat", "1.circle", "square.fill", "checkerboard.rectangle", "flashlight.on.fill"][rawValue - 1] }
     var name: String {
-        [say("方框", "Rectangle"), say("圆", "Ellipse"), say("箭头", "Arrow"), say("直线", "Line"), say("画笔", "Pen"), say("荧光笔", "Highlighter"), say("文字", "Text"), say("编号", "Number"), say("遮住", "Cover up")][rawValue - 1]
+        [say("方框", "Rectangle"), say("圆", "Ellipse"), say("箭头", "Arrow"), say("直线", "Line"), say("画笔", "Pen"), say("荧光笔", "Highlighter"), say("文字", "Text"), say("编号", "Number"), say("遮住", "Cover up"), say("马赛克，只挡一眼", "Mosaic, hides at a glance only"), say("聚光灯", "Spotlight")][rawValue - 1]
     }
+    /// 按哪个键。数字只有九个，后面的用字母。
+    var key: String { self == .mosaic ? "m" : self == .spot ? "f" : "\(rawValue)" }
+}
+/// 标注下面的图和它画在哪，马赛克要看着它画。
+struct Ground {
+    let image: CGImage, place: CGRect
 }
 final class Mark {
     let kind: Kind
@@ -17,6 +23,11 @@ final class Mark {
     var text = ""
     var number = 0
     init(_ kind: Kind, _ at: CGPoint, _ color: NSColor, _ width: CGFloat) { (self.kind, points, self.color, self.width) = (kind, [at, at], color, width) }
+    func copy() -> Mark {
+        let made = Mark(kind, .zero, color, width)
+        (made.points, made.text, made.number) = (points, text, number)
+        return made
+    }
 
     var rect: CGRect { CGRect(x: min(points[0].x, points[1].x), y: min(points[0].y, points[1].y), width: abs(points[1].x - points[0].x), height: abs(points[1].y - points[0].y)) }
     var font: NSFont { .systemFont(ofSize: 10 + width * 3.2, weight: .semibold) }
@@ -57,13 +68,13 @@ final class Mark {
         case .arrow, .line: return near(points[0], points[1])
         case .pen, .light: return zip(points, points.dropFirst()).contains { near($0, $1) }
         // 空心的只认边，里面还能接着画
-        case .box, .oval: return !rect.insetBy(dx: slack, dy: slack).contains(p) || rect.width < slack * 3
+        case .box, .oval, .spot: return !rect.insetBy(dx: slack, dy: slack).contains(p) || rect.width < slack * 3
         default: return true
         }
     }
     func move(_ dx: CGFloat, _ dy: CGFloat) { points = points.map { CGPoint(x: $0.x + dx, y: $0.y + dy) } }
 
-    func draw() {
+    func draw(on ground: Ground? = nil) {
         color.setStroke()
         color.setFill()
         let path = NSBezierPath()
@@ -109,8 +120,39 @@ final class Mark {
             digit.draw(at: CGPoint(x: points[0].x - size.width / 2, y: points[0].y - size.height / 2))
         // 实心的，下面的像素不会留在图片里
         case .hide: rect.fill()
+        case .mosaic:
+            guard let ground, let (small, box) = blocks(ground) else { return }
+            NSImage(cgImage: small, size: box.size).draw(in: box, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
+        case .spot: break // 几块要一起画，见 `drawMarks`
         }
     }
+    /// 一格缩成一个像素，再放大画回去。线越粗格子越大。
+    private func blocks(_ ground: Ground) -> (CGImage, CGRect)? {
+        let scale = CGFloat(ground.image.width) / ground.place.width
+        let box = rect.intersection(ground.place)
+        guard !box.isEmpty, let part = ground.image.cropping(to: CGRect(x: (box.minX - ground.place.minX) * scale, y: (box.minY - ground.place.minY) * scale, width: box.width * scale, height: box.height * scale)) else { return nil }
+        let block = 6 + width * 2
+        let (w, h) = (max(1, Int((box.width / block).rounded())), max(1, Int((box.height / block).rounded())))
+        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return context.makeImage().map { ($0, box) }
+    }
+}
+/// 从下往上：马赛克是图的一部分，聚光灯压暗四周，别的画在最上面。
+func drawMarks(_ marks: [Mark], on ground: Ground) {
+    marks.filter { $0.kind == .mosaic }.forEach { $0.draw(on: ground) }
+    let spots = marks.filter { $0.kind == .spot }
+    if !spots.isEmpty, let context = NSGraphicsContext.current?.cgContext {
+        // 单独一层，两块叠在一起的地方才不会又变暗
+        context.beginTransparencyLayer(in: ground.place, auxiliaryInfo: nil)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        context.fill(ground.place)
+        context.setBlendMode(.clear)
+        for spot in spots { context.addPath(CGPath(roundedRect: spot.rect, cornerWidth: min(8, spot.rect.width / 2), cornerHeight: min(8, spot.rect.height / 2), transform: nil)) ; context.fillPath() }
+        context.endTransparencyLayer()
+    }
+    marks.filter { ![.mosaic, .spot].contains($0.kind) }.forEach { $0.draw() }
 }
 /// 把图裁到 `crop`（点），叠上标注，按原来的像素写出来。
 func render(_ image: CGImage, scale: CGFloat, crop: CGRect, marks: [Mark]) throws -> CGImage {
@@ -125,7 +167,7 @@ func render(_ image: CGImage, scale: CGFloat, crop: CGRect, marks: [Mark]) throw
     context.translateBy(x: -box.minX / scale, y: -box.minY / scale)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-    marks.forEach { $0.draw() }
+    drawMarks(marks, on: Ground(image: image, place: CGRect(x: 0, y: 0, width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)))
     NSGraphicsContext.restoreGraphicsState()
     guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
     return made

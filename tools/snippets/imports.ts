@@ -6,6 +6,11 @@ export interface Incoming {
   body: string;
   keyword: string;
   tags: string[];
+  /** 只有我们自己导出的文件里有。 */
+  rich?: boolean;
+  pinned?: boolean;
+  apps?: string[];
+  cased?: boolean;
 }
 
 /** 能读的文件。 */
@@ -23,6 +28,7 @@ function raycast(source: string): Incoming[] {
   const all = JSON.parse(source) as unknown;
   return (Array.isArray(all) ? all : []).filter((one) => one && typeof one === "object").map((one: Record<string, unknown>) => ({
     name: titled(one.name, text(one.text)), body: text(one.text), keyword: text(one.keyword).trim(), tags: Array.isArray(one.tags) ? one.tags.map(String) : [],
+    rich: one.rich === true, pinned: one.pinned === true, apps: Array.isArray(one.apps) ? one.apps.map(String) : [], cased: one.cased === true,
   }));
 }
 

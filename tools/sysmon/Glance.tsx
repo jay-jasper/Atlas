@@ -1,0 +1,204 @@
+// 点菜单栏图标开的小窗：上面每样一行，点一行，下半截换成它的细节和最忙的应用。
+import { accent, Act, fade, inkOn, menuBar, openSettings, openWindow, page, perform, say, Symbol } from "atlas-sdk";
+import { keymap, type JSX, signal, Text, View } from "nsh";
+import { Spark } from "../shared/Spark";
+import { sizeText, speedText } from "../shared/units";
+import { percent, short, used } from "./bar";
+import { Bar, Cores, Icon, MemoryBar, Pair, Plot } from "./Desk";
+import { cells, curve, nearest, type Timed } from "./history";
+import { busiest, type Endings, endTitle, type Row, sorted, useEnding } from "./processes";
+import { latest, live, pressure, problem, readable, watch } from "./sampler";
+
+type Line = "cpu" | "memory" | "network" | "gpu" | "disk";
+/** 点过哪一行，下次打开还看它。没点过就先给处理器的，不标出来。 */
+const picked = signal<Line | null>(null);
+const FIVE = 5 * 60_000;
+const TOP = 5;
+const ROW = 32;
+
+export function Glance() {
+  watch("glance");
+  const programs = busiest();
+  const ending = useEnding();
+  const lines = (): Line[] => ["cpu", "memory", "network", ...(readable("gpu") ? ["gpu" as const] : []), "disk"];
+  const view = () => picked() ?? "cpu";
+  const pick = (line: Line) => { ending.cancel(); picked.set(line); };
+  const step = (by: number) => { const all = lines(); pick(all[Math.min(all.length - 1, Math.max(0, picked() === null ? 0 : all.indexOf(picked()!) + by))]!); };
+  for (const [key, by] of [["down", 1], ["up", -1]] as const) keymap.bind(key, () => step(by), { when: "always", scope: "window" });
+  return (
+    <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+      {(now) => (
+        <View style={{ paddingTop: 7 }}>
+          <Each of={lines()}>{(line) => <Meter line={line()} now={now()} on={picked() === line()} onPress={() => pick(line())} />}</Each>
+          <View style={{ marginTop: 7, paddingTop: 12, paddingBottom: 8, borderTopWidth: 1, borderColor: fade(page().text, 0.1) }}>
+            <If when={view() === "cpu"}>
+              <Pad><Cores values={now().cores} /></Pad>
+              <Apps from={programs} ending={ending} by="cpu" />
+            </If>
+            <If when={view() === "memory"}>
+              <Pad><MemoryBar memory={now().memory} /></Pad>
+              <Apps from={programs} ending={ending} by="memory" />
+            </If>
+            <If when={view() === "network"}><Pad><Flow now={now()} up /></Pad></If>
+            <If when={view() === "gpu"}><Pad><Flow now={now()} /></Pad></If>
+            <If when={view() === "disk"}>
+              <Pad>
+                <Each of={now().disks.length ? now().disks : [{ name: say("磁盘", "Disk"), free: now().free, size: now().size }]} key="index">
+                  {(disk) => (
+                    <View role="group" style={{ paddingBottom: 6, gap: 6 }}>
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{disk().name}</Text>
+                        <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`剩 ${sizeText(disk().free)}，共 ${sizeText(disk().size)}`, `${sizeText(disk().free)} free of ${sizeText(disk().size)}`)}</Text>
+                      </View>
+                      <Bar parts={[{ share: 1 - disk().free / Math.max(disk().size, 1), color: accent() }]} />
+                    </View>
+                  )}
+                </Each>
+              </Pad>
+            </If>
+          </View>
+          <View style={{ height: 46, paddingLeft: 16, paddingRight: 9, gap: 12, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: fade(page().text, 0.1) }}>
+            <Vital symbol="thermometer.medium" name={say("处理器温度", "CPU temperature")} value={now().heat === null ? "" : `${Math.round(now().heat!)}°`} />
+            <Vital symbol="bolt" name={say("整机功率", "Power")} value={now().power === null ? "" : `${Math.round(now().power!)} W`} />
+            <Vital symbol="fanblades" name={say("风扇", "Fan")} value={now().fans.length ? String(Math.max(...now().fans)) : ""} />
+            <View style={{ flex: 1 }} />
+            <Act title={say("监控台", "Desk")} onPress={() => { menuBar.close(); openWindow("desk"); }} />
+            <Act bare symbol="gearshape" title={say("设置", "Settings")} onPress={() => { menuBar.close(); openSettings(); }} />
+          </View>
+        </View>
+      )}
+    </If>
+  );
+}
+const Pad = (props: { children?: JSX.Element }) => <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 8 }}>{props.children}</View>;
+const number = { fontSize: 13, fontVariant: ["tabular-nums" as const] };
+
+function Vital(props: { symbol: string; name: string; value: string }) {
+  return (
+    <If when={props.value}>
+      <View accessible accessibilityLabel={`${props.name} ${props.value}`} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Symbol name={props.symbol} size={11} />
+        <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().text }}>{props.value}</Text>
+      </View>
+    </If>
+  );
+}
+
+/** 一行仪表：名字、样子、现在多少。选着的只在左边画一条细线。 */
+function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void }) {
+  const s = () => props.now;
+  const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk") })[props.line];
+  const value = () => ({ cpu: percent(s().cpu), memory: sizeText(s().memory.used, 1024), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`) })[props.line];
+  const more = () => ({ memory: pressure(s().memory.pressure), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "" })[props.line];
+  return (
+    <View
+      role="button" accessibilityLabel={[name(), more(), value()].filter(Boolean).join(say("，", ", "))} accessibilityState={{ selected: props.on }}
+      onPress={props.onPress} hoverStyle={{ backgroundColor: fade(page().text, 0.06) }}
+      style={{ height: 36, paddingHorizontal: 16, gap: 10, flexDirection: "row", alignItems: "center" }}
+    >
+      <View style={{ position: "absolute", left: 6, top: 10, width: 3, height: 16, borderRadius: 1.5, backgroundColor: props.on ? accent() : "transparent" }} />
+      <Text style={{ width: 60, fontSize: 13, numberOfLines: 1, color: page().text }}>{name()}</Text>
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <If when={props.line === "cpu" || props.line === "gpu"}>
+          <Spark height={20} most={100} color={accent()} values={cells(live(), (one) => (props.line === "cpu" ? one.cpu : one.gpu), 60, FIVE / 60)} label={say("最近 5 分钟", "Last 5 minutes")} />
+        </If>
+        <If when={props.line === "memory"}><Bar parts={[{ share: used(s()), color: accent() }]} /></If>
+        <If when={props.line === "network" || props.line === "disk"}><Text style={{ ...number, fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{more()}</Text></If>
+      </View>
+      <If when={props.line === "memory"}><Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{more()}</Text></If>
+      <Text style={{ ...number, minWidth: 58, textAlign: "right", numberOfLines: 1, fontWeight: 600, color: page().text }}>{value()}</Text>
+    </View>
+  );
+}
+
+/** 网络（一上一下两条）或显卡最近五分钟的曲线。 */
+function Flow(props: { now: Timed; up?: boolean }) {
+  const hover = signal<number | null>(null);
+  const to = () => props.now.at;
+  const then = () => (hover() === null ? props.now : nearest(live(), to() - (1 - hover()!) * FIVE, 25_000));
+  const line = (of: (s: Timed) => number | null) => ({ points: curve(live(), of, to() - FIVE, to(), 100) });
+  const text = (n: number | null | undefined, format: (n: number) => string) => (n === null || n === undefined ? "–" : format(n));
+  const down = () => text(then()?.down, speedText);
+  const up = () => text(then()?.up, speedText);
+  const common = () => ({ from: to() - FIVE, to: to(), gap: 25_000, seconds: true, hover: hover(), onHover: hover.set });
+  return (
+    <View style={{ gap: 8 }}>
+      <If when={props.up} else={
+        <View style={{ height: 84 }}><Plot {...common()} label={say("显卡最近 5 分钟", "GPU, last 5 minutes")} value={text(then()?.gpu, percent)} lines={[line((s) => s.gpu)]} most={100} top={text(then()?.gpu, percent)} /></View>
+      }>
+        <Pair one={[say("下载", "Down"), down()]} two={[say("上传", "Up"), up()]} />
+        <View style={{ height: 96 }}><Plot {...common()} label={say("网速最近 5 分钟", "Network, last 5 minutes")} value={say(`下载 ${down()}，上传 ${up()}`, `Down ${down()}, up ${up()}`)} lines={[line((s) => s.down), line((s) => s.up)]} format={speedText} /></View>
+        <If when={props.now.address}>
+          {(address) => (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say("内网地址", "Local address")}</Text>
+              <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], userSelect: "text", color: page().text }}>{address()}</Text>
+            </View>
+          )}
+        </If>
+      </If>
+    </View>
+  );
+}
+
+function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "cpu" | "memory" }) {
+  /** 鼠标在上面，或者正在问要不要结束时，顺序不变：不能刚要点，那一行就换成了别人。 */
+  const held = signal<Row[] | null>(null);
+  const asked = () => props.ending.now()?.one;
+  const rows = () => {
+    const all = props.from.all() ?? [];
+    const keep = held();
+    if (!keep) return sorted(all, props.by === "memory").slice(0, TOP);
+    return keep.flatMap((old) => all.find((row) => row.id === old.id) ?? (asked()?.pid === old.pid ? [old] : []));
+  };
+  let inside = false;
+  const hover = (on: boolean) => {
+    inside = on;
+    if (on) held.update((old) => old ?? rows());
+    else if (!asked()) held.set(null);
+  };
+  const done = async (run: () => unknown) => {
+    await run();
+    if (!inside && !asked()) held.set(null);
+  };
+  return (
+    <View role="list" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)} style={{ minHeight: TOP * ROW }}>
+      <If when={rows().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{props.from.problem() ? say(`读不到程序列表：${props.from.problem()}`, `Couldn’t list programs: ${props.from.problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+        <Each of={rows()} key={(row) => row.id}>
+          {(row) => {
+            const step = () => (asked()?.pid === row().pid ? props.ending.now()!.step : null);
+            return (
+              <View class="group" hoverStyle={{ backgroundColor: fade(page().text, 0.06) }} style={{ height: ROW, paddingLeft: 16, paddingRight: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
+                <Icon of={row()} />
+                <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>
+                  {step() === "ask" ? (row().app ? say(`结束整个 ${row().name}？`, `Quit all of ${row().name}?`) : say(`结束 ${row().name}？`, `End ${row().name}?`))
+                    : step() === "wait" ? say("正在等它退出…", "Waiting for it to quit…")
+                    : step() === "force" ? say("没退出，强制会丢没存的", "Still open. Forcing loses unsaved work")
+                    : row().name}
+                </Text>
+                <If when={step() === null}>
+                  <If when={row().mine}>
+                    <View class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Small title={say("结束", "End")} label={endTitle(row())} onPress={() => { held.update((old) => old ?? rows()); props.ending.ask(row()); }} /></View>
+                  </If>
+                  <Text style={{ ...number, minWidth: 52, textAlign: "right", color: page().text }}>{props.by === "cpu" ? percent(row().cpu) : sizeText(row().memory, 1024)}</Text>
+                </If>
+                <If when={step() === "ask" || step() === "force"}>
+                  <Small title={say("算了", "No")} label={say("不结束", "Keep running")} onPress={() => void done(props.ending.cancel)} />
+                  <Small strong title={step() === "force" ? say("强制", "Force") : say("结束", "End")} label={step() === "force" ? say("强制结束", "Force quit") : say("确定结束", "Confirm")} onPress={() => void done(() => perform(props.ending.go))} />
+                </If>
+              </View>
+            );
+          }}
+        </Each>
+      </If>
+    </View>
+  );
+}
+/** 一行里放得下的小按钮。`Act` 有 28 高，三个挤不进来。 */
+function Small(props: { title: string; label: string; strong?: boolean; onPress: () => void }) {
+  return (
+    <View role="button" accessibilityLabel={props.label} onPress={props.onPress} hoverStyle={{ opacity: 0.8 }} style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, justifyContent: "center", backgroundColor: props.strong ? accent() : fade(page().text, 0.12) }}>
+      <Text style={{ fontSize: 12, fontWeight: 500, color: props.strong ? inkOn(accent()) : page().text }}>{props.title}</Text>
+    </View>
+  );
+}

@@ -1,44 +1,47 @@
 import {
-  AtlasError, Button, Choices, clipboard, colors, Field, files, Form, handleBack, insert, List, look, openCommand, say, searchText, setChrome, setProblem,
+  AtlasError, Button, Choices, clipboard, colors, Field, files, Form, handleBack, insert, List, look, menuBar, openCommand, say, searchText, setChrome, setProblem,
   setting, TextField, toast, Toggle, tool, triggers, type TriggerState, openWindow, working,
 } from "atlas-sdk";
 import { effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
-import { type Argument, argumentsOf, fill, format, nest, placeCursor, strangers } from "./fill";
+import { type Argument, argumentsOf, fill, format, type Manner, nest, placeCursor, recase, strangers } from "./fill";
 import { type Incoming, readFile, TYPES } from "./imports";
+import { Glance } from "./Glance";
 import { Library } from "./Library";
 import { protect, render } from "./markdown";
+import { loadPause, pause, paused, pauseNote } from "./pause";
 import {
-  alive, allTags, bring, byId, byName, type Draft, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
+  alive, allTags, appsOf, bring, byId, byName, type Draft, draftOf, EMPTY, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
   sort, tagsOf, used,
   follow,
 } from "./store";
 import { explain, keywordNote, refusal, strange, VARIABLES } from "./words";
 
-/** 正等着填表的缩写。 */
-let held: string | null = null;
+/** 正等着填表的缩写，和打它时的大小写。 */
+let held: { id: string; manner: Manner } | null = null;
 
 const usesClipboard = (body: string) => /\{clipboard[\s|}]/.test(body);
 
-/** 填好变量，得到要插入的内容。`values` 是表里填的。 */
-async function make(snippet: Pick<Snippet, "body" | "rich">, values: Record<string, string>) {
+/** 填好变量，得到要插入的内容。`values` 是表里填的，`manner` 是打缩写时的大小写。 */
+async function make(snippet: Pick<Snippet, "body" | "rich" | "cased">, values: Record<string, string>, written: Manner = "as") {
+  const manner = snippet.cased ? written : "as";
   const body = nest(snippet.body, byName);
   const copied = usesClipboard(body) ? ((await clipboard.current().catch(() => null)) ?? "") : "";
   const filled = fill(body, {
     now: new Date(), chinese: look().chinese, clipboard: copied, uuid: () => crypto.randomUUID().toUpperCase(), snippet: byName, values,
     protect: snippet.rich ? protect : undefined,
   });
-  if (!snippet.rich) return placeCursor(filled);
+  if (!snippet.rich) return placeCursor(recase(filled, manner));
   const { html, plain } = render(filled);
-  return { ...placeCursor(plain), html: placeCursor(html).text };
+  return { ...placeCursor(recase(plain, manner)), html: placeCursor(recase(html, manner, true)).text };
 }
 
 const argsOf = (snippet: Snippet) => argumentsOf(nest(snippet.body, byName));
 
 async function put(snippet: Snippet, values: Record<string, string>): Promise<void> {
-  const content = await make(snippet, values);
-  const waiting = held;
+  const waiting = held?.id === snippet.id ? held : null;
+  const content = await make(snippet, values, waiting?.manner);
   held = null;
-  if (waiting === snippet.id) {
+  if (waiting) {
     // 用户打的缩写还在原处，换掉它
     await triggers.expand(snippet.id, content);
   } else {
@@ -52,17 +55,30 @@ async function put(snippet: Snippet, values: Record<string, string>): Promise<vo
   await used(snippet.id);
 }
 
+/** 从大窗口和菜单栏插入一条；要先填表的，打开搜索面板里那张表。 */
+async function insertById(id: string): Promise<void> {
+  const snippet = byId(id);
+  if (!snippet) return;
+  held = null;
+  try {
+    if (argsOf(snippet).length) return openCommand("search", { id });
+    await put(snippet, {});
+  } catch (error) {
+    toast(explain(error), true);
+  }
+}
+
 /** 用户打完了一个缩写。 */
-async function triggered(id: string): Promise<void> {
+async function triggered(id: string, manner: Manner): Promise<void> {
   const snippet = byId(id);
   if (!snippet) return;
   try {
     if (argsOf(snippet).length) {
       await triggers.hold(id);
-      held = id;
+      held = { id, manner };
       return openCommand("search", { id });
     }
-    await triggers.expand(id, await make(snippet, {}));
+    await triggers.expand(id, await make(snippet, {}, manner));
     await used(id);
   } catch (error) {
     // 用户接着打字了，就当没这回事
@@ -116,7 +132,7 @@ function Search(props: { fill?: string }) {
         text={(s) => s.body}
         placeholder={say("找片段，名字、缩写、内容都行", "Find by name, keyword, or content")}
         selectFirst={searchText() !== ""}
-        status={say("文字片段", "Snippets")}
+        status={paused() ? pauseNote() : say("文字片段", "Snippets")}
         empty={searchText() || filter() ? say("没有找到", "Nothing found") : say("还没有片段。按 ⌘N 新建一个，或者运行“导入文字片段”", "No snippets yet. Press ⌘N to make one, or run “Import snippets”")}
         header={
           <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
@@ -130,7 +146,7 @@ function Search(props: { fill?: string }) {
           { title: say("插入", "Insert"), run: () => paste(s) },
           { title: say("复制", "Copy"), shortcut: "mod+enter", run: () => copy(s) },
           { title: say("编辑", "Edit"), shortcut: "mod+e", run: () => inner.set({ kind: "edit", snippet: s }) },
-          { title: say("再建一个一样的", "Duplicate"), shortcut: "mod+d", run: () => save({ ...s, name: `${s.name} 2`, keyword: "", rich: s.rich === 1 }) },
+          { title: say("再建一个一样的", "Duplicate"), shortcut: "mod+d", run: () => save({ ...draftOf(s), name: `${s.name} 2`, keyword: "" }) },
           { title: s.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", run: () => pin(s.id, !s.pinned) },
           { title: say("删除", "Delete"), shortcut: "ctrl+x", run: async () => {
             await remove(s.id);
@@ -168,8 +184,15 @@ function Fill(props: { snippet: Snippet }) {
   const values = signal<Record<string, string>>(
     Object.fromEntries(args.map((a) => [a.name, a.default ?? (a.type === "date" ? today() : a.type === "options" ? a.options[0]! : "")])),
   );
+  /** 能选几样的，现在选了哪几样。填进去时按选项的先后连起来。 */
+  const picks = signal<Record<string, string[]>>(Object.fromEntries(args.filter((a) => a.type === "many").map((a) => [a.name, a.options.filter((o) => (a.default ?? "").split(",").some((d) => d.trim() === o))])));
+  const toggle = ({ name, options }: Argument, option: string, on: boolean) => {
+    const now = options.filter((o) => (o === option ? on : picks()[name]!.includes(o)));
+    picks.update((all) => ({ ...all, [name]: now }));
+    values.update((all) => ({ ...all, [name]: now.join(look().chinese ? "、" : ", ") }));
+  };
   const missing = () => args.filter((a) => a.default === undefined && !values()[a.name]);
-  const result = resource(() => values(), (now) => make(props.snippet, now));
+  const result = resource(() => values(), (now) => make(props.snippet, now, held?.manner));
   const go = () => {
     const [first] = missing();
     if (first) return toast(say(`还没填：${label(first, args)}`, `Fill in: ${label(first, args)}`), true);
@@ -185,6 +208,8 @@ function Fill(props: { snippet: Snippet }) {
           const set = (value: string) => values.update((all) => ({ ...all, [name]: value }));
           return type === "options" ? (
             <Field label={label(arg(), args)}><Choices label={label(arg(), args)} value={values()[name]!} options={options.map((o) => ({ value: o, title: o }))} onChange={set} /></Field>
+          ) : type === "many" ? (
+            <Field label={label(arg(), args)}><Each of={options}>{(option) => <Toggle label={option()} value={picks()[name]!.includes(option())} onChange={(on) => toggle(arg(), option(), on)} />}</Each></Field>
           ) : (
             <TextField testID={`arg-${index()}`} autoFocus={index() === 0} lines={type === "lines" ? 5 : 0} label={label(arg(), args)} placeholder={type === "date" ? "2026-01-31" : undefined} value={values()[name]!} onChange={set} />
           );
@@ -194,19 +219,20 @@ function Fill(props: { snippet: Snippet }) {
     </Form>
   );
 }
-const label = (arg: Argument, all: Argument[]) => (arg.name.startsWith("#") ? (all.length > 1 ? say(`第 ${arg.name.slice(1)} 处`, `Field ${arg.name.slice(1)}`) : say("内容", "Text")) : arg.name);
+const label = (arg: Argument, all: Argument[]) =>
+  (arg.name.startsWith("#") ? (all.length > 1 ? say(`第 ${arg.name.slice(1)} 处`, `Field ${arg.name.slice(1)}`) : say("内容", "Text")) : arg.name) + (arg.default === "" ? say("（可以不填）", " (optional)") : "");
 
 /** 新建和编辑。`snippet` 没写就是新建。 */
 function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
   const old = props.snippet;
-  const draft = signal<Draft>(old ? { ...old, rich: old.rich === 1 } : { name: "", body: props.text ?? "", keyword: "", tags: "", rich: false });
+  const draft = signal<Draft>(old ? draftOf(old) : { ...EMPTY, body: props.text ?? "" });
   const set = (part: Partial<Draft>) => draft.update((now) => ({ ...now, ...part }));
   let body: InputRef | undefined;
   const store = async () => {
     const now = draft();
     if (!now.body) return toast(say("内容是空的", "The text is empty"), true);
     if (now.body.length > LONGEST) return toast(say(`内容最多 ${LONGEST} 个字`, `The text can have up to ${LONGEST} characters`), true);
-    const refused = refusal(now.keyword, old?.id);
+    const refused = refusal(now.keyword, old?.id, now.apps);
     if (refused) return toast(refused, true);
     await save(now, old?.id);
     toast(say("已保存", "Saved"));
@@ -220,9 +246,10 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={VARIABLES} key={([code]) => code}>{(v) => <Button title={say(v()[1], v()[2])} onPress={() => body?.insertText(v()[0])} />}</Each>
       </View>
-      <TextField testID="keyword" label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id)} value={draft().keyword} onChange={(keyword) => set({ keyword })} />
+      <TextField testID="keyword" label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id, draft().apps)} value={draft().keyword} onChange={(keyword) => set({ keyword })} />
       <TextField testID="tags" label={say("标签", "Tags")} note={say("几个标签用逗号分开", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
       <Toggle label={say("带格式", "Formatted")} note={say("用 Markdown 写：**粗体**、*斜体*、[文字](网址)、- 列表", "Write it in Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
+      <If when={/[a-z]/i.test(draft().keyword)}><Toggle label={say("跟着打的大小写变", "Match the case I type")} note={say("缩写第一个字母打成大写，结果开头也大写；全打大写，结果全大写", "Capitalize the keyword to capitalize the text. All caps gives all caps")} value={draft().cased} onChange={(cased) => set({ cased })} /></If>
     </Form>
   );
 }
@@ -289,18 +316,34 @@ function stateProblem({ listening, secure }: TriggerState): string | null {
   return null;
 }
 
+/** 展开还能不能用，菜单栏的小窗里也写。 */
+const state = signal<TriggerState | null>(null);
+const problem = () => (state() ? stateProblem(state()!) : null);
+
+async function togglePause(): Promise<void> {
+  await pause(paused() ? 0 : undefined);
+  toast(paused() ? say("已暂停，打缩写不展开", "Paused. Keywords don’t expand") : say("打缩写又会展开了", "Keywords expand again"));
+}
+
 async function begin(): Promise<void> {
-  await prepare();
+  await Promise.all([prepare(), loadPause()]);
   follow();
-  triggers.onTriggered((id) => void triggered(id));
-  triggers.onState((state) => setProblem(stateProblem(state)));
+  triggers.onTriggered((id, manner) => void triggered(id, manner));
+  triggers.onState(state.set);
+  effect(() => setProblem(problem()));
+  menuBar.panel(() => <Glance problem={problem()} insert={insertById} />, { width: 330 });
+  effect(() => {
+    if (!menuBar.on()) return;
+    // 不写内容就只有工具的图标
+    menuBar.set(paused() ? { parts: [{ icon: "assets/search.svg" }, { symbol: "pause.fill" }], tip: pauseNote() } : { tip: say("文字片段", "Snippets") });
+  });
   effect(() => {
     const when = setting<string>("when");
-    const list = alive().filter((s) => s.keyword).map((s) => ({ id: s.id, text: s.keyword }));
+    const list = alive().filter((s) => s.keyword).map((s) => ({ id: s.id, text: s.keyword, ...(s.apps && { apps: appsOf(s) }) }));
     // 没有缩写就不去听按键，也不用问权限
     if (!list.length && !registered) return;
     registered = true;
-    triggers.set({ triggers: list, wait: when === "keep" || when === "drop", keep: when === "keep", inside: setting<boolean>("inside") ?? false, ignore: setting<string[] | undefined>("ignore") ?? [] })
+    triggers.set({ triggers: list, paused: paused(), undo: setting<boolean | undefined>("undo") ?? true, wait: when === "keep" || when === "drop", keep: when === "keep", inside: setting<boolean>("inside") ?? false, ignore: setting<string[] | undefined>("ignore") ?? [] })
       .catch((error: unknown) => console.warn(String(error)));
   });
 }
@@ -312,9 +355,10 @@ tool(
     library: {
       window: {
         title: () => say("片段库", "Snippet library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
-        view: (input) => <Library habits={input.id === "settings"} exportAll={exportAll} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich) }, {})); toast(say("已复制", "Copied")); }} />,
+        view: (input) => <Library habits={input.id === "settings"} exportAll={exportAll} insert={insertById} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich), cased: 0 }, {})); toast(say("已复制", "Copied")); }} />,
       },
     },
+    pause: { run: togglePause },
     new: { view: (input) => <Edit text={input.text} done={() => openCommand("search")} /> },
     import: { view: () => <Import /> },
     export: { run: exportAll },

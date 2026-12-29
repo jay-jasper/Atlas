@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
-import { current, due, finish, lay, momentOf, type Todo } from "./plan";
-import { next, read } from "./when";
+import { current, due, finish, lay, momentOf, stale, type Todo, untimed } from "./plan";
+import { next, read } from "../shared/when";
 
 /** 周一上午十点半。 */
 const now = new Date(2026, 11, 28, 10, 30);
@@ -87,7 +87,7 @@ test("时间轴从过期排到做完，现在插在今天中间", () => {
 test("记一件、在首页打勾、再点一下回来；中文日期不变成英文", async () => {
   const put: { key: string; value?: { title: string; done: number | null; day: string }; deleted?: boolean }[][] = [];
   const cards: { rows: { id: string; title: string }[] }[] = [];
-  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "ui.set", "ui.toast", "sync.follow", "settings.all", "notify.show"].map((name) => [name, null]));
+  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "ui.set", "ui.toast", "sync.follow", "notify.show"].map((name) => [name, null]));
   const app = await open("./App.tsx", { locale: "zh-CN", host: { params: { chinese: true }, handlers: {
     ...quiet, "db.run": (steps: unknown) => (steps as unknown[]).map(() => []), "sync.put": (d: unknown) => { put.push((d as { items: (typeof put)[number] }).items); return null; }, "widget.set": (d: unknown) => { cards.push(d as (typeof cards)[number]); return null; },
   } as never } });
@@ -104,4 +104,18 @@ test("记一件、在首页打勾、再点一下回来；中文日期不变成�
   await app.host.send("widget", { id: done[1]!.key });
   expect(put.at(-1)!.map((i) => [i.key, i.deleted ?? false])).toEqual([[id, false], [done[1]!.key, true]]);
   expect(put.at(-1)![0]!.value!.day).toBe(done[1]!.value!.day);
+});
+
+test("提前提醒，早上说一遍，清掉旧的", () => {
+  const make = (id: string, more: Partial<Todo>): Todo => ({ id, title: id, day: null, time: null, repeat: "", first: null, note: null, noteTitle: "", done: null, made: 0, changed: 0, told: null, ...more });
+  const at = momentOf("2026-12-28", 600);
+  const one = make("会", { day: "2026-12-28", time: 600 });
+  const lates = (todo: Todo, minutes: number, ahead: number) => due([todo], at + minutes * 60_000, ahead).map((d) => d.late);
+  expect([lates(one, -11, 10), lates(one, -10, 10), lates(one, 3, 10), lates(one, -1, 0)]).toEqual([[], [-10], [3], []]);
+  // 还剩 5 分钟时才写的，不马上响，到点再响
+  const hurry = { ...one, changed: at - 5 * 60_000 };
+  expect([lates(hurry, -4, 10), lates(hurry, 0, 10)]).toEqual([[], [0]]);
+  const all = [one, make("买菜", { day: "2026-12-28" }), make("旧", { day: "2026-12-20", time: 5 }), make("以后", { day: "2026-12-30" }), make("没定", {}), make("做完", { day: "2026-12-28", done: at })];
+  expect(untimed(all, "2026-12-28").map((t) => t.id)).toEqual(["旧", "买菜"]);
+  expect([stale(all, at + 31 * 86_400_000, 30), stale(all, at + 29 * 86_400_000, 30)]).toEqual([["做完"], []]);
 });

@@ -1,71 +1,17 @@
-import { colors, db, List, notify, openCommand, program, type Running, say, searchText, setChrome, setting, toast, tool, widget } from "atlas-sdk";
-import { cleanup, computed, effect, Image, Scroll, signal, Text, View } from "nsh";
-import { endProcess } from "../shared/end";
+import { ask, colors, List, menuBar, openCommand, openSettings, openWindow, say, searchText, setChrome, setting, toast, tool, widget } from "atlas-sdk";
+import { computed, effect, Image, Scroll, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
-import { Dashboard, type Timed } from "./Desk";
-import { alarm, averager, DAY, type Minute, type Sample, slots } from "./history";
-import { busiest, nameOf, sorted } from "./processes";
+import { itemOf, partOf, percent, readPieces, said } from "./bar";
+import { Dashboard } from "./Desk";
+import { Glance } from "./Glance";
+import { type Minute, type Sample, slots, type Timed } from "./history";
+import { busiest, end, endTitle, type Process, type Row, single, sorted } from "./processes";
+import { has, latest, limits, live, minutes, pressure, problem, refresh, start, watch } from "./sampler";
+import { Setup } from "./Setup";
 
 const LIVE = 60;
-/** 监控台最多看最近十五分钟的。 */
-const KEEP = 15 * 60_000;
-const latest = signal<Sample | null>(null);
-const live = signal<Timed[]>([]);
-const problem = signal("");
-const minutes = signal<Minute[]>([]);
-const percent = (n: number) => `${Math.round(n)}%`;
 const memoryText = (s: Sample) => `${sizeText(s.memory.used, 1024)} / ${sizeText(s.memory.all, 1024)}`;
-const pressure = (level: number) => (level >= 4 ? say("很紧", "Critical") : level >= 2 ? say("有点紧", "Under pressure") : say("正常", "Normal"));
-
-function show(s: Sample): void {
-  widget.set({
-    rows: [
-      { id: "cpu", title: say("处理器", "CPU"), note: percent(s.cpu) },
-      { id: "memory", title: say("内存", "Memory"), note: `${sizeText(s.memory.used, 1024)}，${pressure(s.memory.pressure)}` },
-      { id: "network", title: say("网络", "Network"), note: `↓ ${speedText(s.down)}  ↑ ${speedText(s.up)}` },
-      ...(s.gpu === null ? [] : [{ id: "gpu", title: say("显卡", "GPU"), note: percent(s.gpu) }]),
-    ],
-  });
-}
-const average = averager();
-const [cpuAlarm, memoryAlarm] = [alarm(), alarm()];
-async function take(s: Sample): Promise<void> {
-  const now = Date.now();
-  latest.set(s);
-  problem.set("");
-  live.update((all) => [...all.filter((one) => one.at > now - KEEP), { ...s, at: now }]);
-  show(s);
-  const long = Math.max(1, Number(setting("minutes") ?? 5));
-  const limit = Number(setting("cpu") ?? 0);
-  if (cpuAlarm(limit > 0 && s.cpu > limit, long, now)) void notify({ id: "cpu", title: say(`处理器已经 ${long} 分钟高过 ${limit}%`, `CPU has been above ${limit}% for ${long} minutes`), command: "processes" });
-  if (memoryAlarm(setting<boolean>("memory") === true && s.memory.pressure >= 4, long, now)) void notify({ id: "memory", title: say("内存很紧，关掉几个应用会快些", "Memory is running out. Quitting a few apps will help"), command: "processes" });
-  const done = average(s, now);
-  if (!done) return;
-  minutes.update((all) => [...all.filter((m) => m.at > done.at - DAY), done]);
-  await db.run([
-    { sql: "INSERT OR REPLACE INTO minutes (at, cpu, memory, down, up) VALUES (?, ?, ?, ?, ?)", params: [done.at, done.cpu, done.memory, done.down, done.up] },
-    { sql: "DELETE FROM minutes WHERE at <= ?", params: [done.at - DAY] },
-  ]);
-}
-let helper: Running | undefined;
-/** 有几个界面开着。开着时每秒取一次，都关了回到十秒一次：首页卡片和提醒还要用。 */
-let watching = 0;
-const pace = () => void helper?.send({ every: watching ? 1 : 10 });
-function watch(): void {
-  watching++;
-  pace();
-  cleanup(() => {
-    watching--;
-    pace();
-  });
-}
-async function start(): Promise<void> {
-  await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }]);
-  minutes.set(await db.query<Record<string, number>>("SELECT * FROM minutes ORDER BY at") as unknown as Minute[]);
-  helper = await program.start<Sample>("sysmon", [], { message: (s) => void take(s), end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true });
-  if (watching) pace(); // 界面比程序先开好
-}
 
 /** 一项：名字、现在多少、最近一分钟和 24 小时的走势。 */
 function Meter(props: { name: string; value: string; note?: string; now: number[]; day?: (number | null)[]; most?: number }) {
@@ -81,21 +27,21 @@ function Meter(props: { name: string; value: string; note?: string; now: number[
 const wide = signal(false);
 
 function Overview() {
-  watch();
+  watch("desk");
   effect(() =>
     setChrome({
       search: false, title: say("系统监控", "System monitor"), status: wide() ? say("最近 24 小时", "Last 24 hours") : say("最近一分钟", "Last minute"),
       actions: [
         { title: wide() ? say("看最近一分钟", "Show the last minute") : say("看最近 24 小时", "Show the last 24 hours"), run: () => wide.set(!wide()) },
-        { title: say("最忙的进程", "Busiest processes"), shortcut: "mod+p", run: () => openCommand("processes") },
+        { title: say("最忙的程序", "Busiest programs"), shortcut: "mod+p", run: () => openCommand("processes") },
       ],
     }),
   );
   const day = (of: (m: Minute) => number) => slots(minutes(), of, Date.now());
-  const recent = (of: (s: Sample) => number) => live().slice(-LIVE).map(of);
+  const recent = (of: (s: Timed) => number) => live().slice(-LIVE).map(of);
   return (
     <Scroll style={{ flex: 1 }}>
-      <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{say("正在读取…", "Reading…")}</Text>}>
+      <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
         {(s) => (
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 24 }}>
             <View style={{ flexDirection: "row", gap: 28 }}>
@@ -108,7 +54,7 @@ function Overview() {
             </View>
             <View style={{ flexDirection: "row", gap: 28 }}>
               <Meter name={say("磁盘读写", "Disk activity")} value={speedText(s().read + s().write)} note={say(`读 ${speedText(s().read)}，写 ${speedText(s().write)}`, `Read ${speedText(s().read)}, write ${speedText(s().write)}`)} now={recent((x) => x.read + x.write)} />
-              <If when={s().gpu !== null} else={<View style={{ flex: 1 }} />}>
+              <If when={has().includes("gpu")} else={<View style={{ flex: 1 }} />}>
                 <Meter name={say("显卡", "GPU")} value={percent(s().gpu ?? 0)} most={100} now={recent((x) => x.gpu ?? 0)} />
               </If>
             </View>
@@ -116,6 +62,7 @@ function Overview() {
               {[
                 say(`磁盘还剩 ${sizeText(s().free)}，共 ${sizeText(s().size)}`, `${sizeText(s().free)} free of ${sizeText(s().size)}`),
                 s().memory.swap > 0 ? say(`换到磁盘上的内存 ${sizeText(s().memory.swap, 1024)}`, `${sizeText(s().memory.swap, 1024)} swapped to disk`) : "",
+                [s().heat === null ? "" : said("heat", s()), s().power === null ? "" : said("power", s())].filter(Boolean).join(say("，", ", ")),
                 s().fans.length ? say(`风扇 ${s().fans.map((n) => `${n} 转`).join("、")}`, `Fans ${s().fans.map((n) => `${n} rpm`).join(", ")}`) : "",
               ].filter(Boolean).join("\n")}
             </Text>
@@ -126,42 +73,74 @@ function Overview() {
   );
 }
 
+type Line = { row: Row; part?: Process };
 function Processes() {
-  const { all, problem: missing, load } = busiest();
+  const { all, problem: missing } = busiest();
   const byMemory = signal(false);
-  const shown = computed(() =>
-    sorted((all() ?? []).filter((p) => `${p.name} ${p.app}`.toLowerCase().includes(searchText().trim().toLowerCase())), byMemory()).slice(0, 40),
-  );
+  /** 展开了哪几个应用。 */
+  const open = signal<string[]>([]);
+  const found = computed(() => {
+    const words = searchText().trim().toLowerCase();
+    return sorted((all() ?? []).filter((row) => [row, ...row.parts].some((one) => one.name.toLowerCase().includes(words))), byMemory()).slice(0, 40);
+  });
+  const shown = computed(() => found().flatMap((row): Line[] => [{ row }, ...(row.count > 1 && open().includes(row.id) ? sorted(row.parts, byMemory()).map((part) => ({ row, part })) : [])]));
+  const finish = async ({ row, part }: Line) => {
+    const one = part ? single(part) : row;
+    let done = await end(one, false);
+    if (!done) {
+      if ((await ask(say(`${one.name} 没有退出，可能在问要不要保存。强制结束会丢掉没保存的内容`, `${one.name} didn’t quit. It may be asking you to save. Forcing it loses unsaved work`), [say("强制结束", "Force quit"), say("取消", "Cancel")])) !== 0) return;
+      done = await end(one, true);
+    }
+    toast(done ? say(`${one.name} 已结束`, `${one.name} ended`) : say("还是没能结束它", "It’s still running"), !done);
+    refresh();
+  };
   return (
     <List
       items={shown()}
       loading={all() === null && !missing()}
-      id={(p) => `${p.pid} ${p.started}`}
-      title={nameOf}
-      detail={(p) => `${p.cpu.toFixed(1)}%    ${sizeText(p.memory, 1024)}`}
-      icon={(p) => <If when={p.icon} else={<View style={{ width: 24 }} />}><Image src={p.icon} style={{ width: 24, height: 24 }} /></If>}
+      id={({ row, part }) => (part ? `${row.id}/${part.pid} ${part.started}` : row.id)}
+      title={({ row, part }) => part?.name ?? row.name}
+      detail={({ row, part }) => `${!part && row.count > 1 ? say(`${row.count} 个进程    `, `${row.count} processes    `) : ""}${(part ?? row).cpu.toFixed(1)}%    ${sizeText((part ?? row).memory, 1024)}`}
+      icon={({ row, part }) => <If when={!part && row.icon} else={<View style={{ width: part ? 40 : 24 }} />}><Image src={row.icon} style={{ width: 24, height: 24 }} /></If>}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一个进程", "Find a process")}
+      placeholder={say("找一个程序", "Find a program")}
       status={byMemory() ? say("按内存排", "Sorted by memory") : say("按处理器排", "Sorted by CPU")}
       empty={all() === null ? missing() : say("没有找到", "Nothing found")}
-      actions={(p) => (p.mine ? [{ title: say("结束进程", "End process"), run: async () => {
-        const done = await endProcess("sysmon", p.name, p.pid, p.started);
-        if (done !== null) toast(done ? say(`${p.name} 已结束`, `${p.name} ended`) : say("还是没能结束它", "It’s still running"), !done);
-        await load();
-      } }] : [])}
+      actions={(line) => [
+        ...((line.part ?? line.row).mine ? [{ title: endTitle(line.part ? single(line.part) : line.row), run: () => finish(line) }] : []),
+        ...(line.row.count > 1 && !line.part ? [{
+          title: open().includes(line.row.id) ? say("收起", "Collapse") : say(`看它的 ${line.row.count} 个进程`, `Show its ${line.row.count} processes`), shortcut: "mod+o",
+          run: () => open.update((ids) => (ids.includes(line.row.id) ? ids.filter((id) => id !== line.row.id) : [...ids, line.row.id])),
+        }] : []),
+      ]}
       always={[{ title: byMemory() ? say("按处理器排", "Sort by CPU") : say("按内存排", "Sort by memory"), shortcut: "mod+s", run: () => byMemory.set(!byMemory()) }]}
     />
   );
 }
 
+/** 用户没放图标，就不算。 */
+function paintBar(): void {
+  effect(() => {
+    if (!menuBar.on()) return;
+    const now = latest();
+    const all = readPieces(setting("bar")).map((piece) => ({ item: itemOf(piece), part: partOf(piece, live(), limits()) })).filter((one) => one.part);
+    menuBar.set({
+      parts: all.map((one) => one.part!),
+      tip: now ? [...new Set(all.map((one) => one.item))].map((item) => said(item, now)).join("\n") : say("系统监控", "System monitor"),
+      items: [{ id: "pick", title: say("菜单栏显示什么", "Choose what to show") }],
+    });
+  });
+}
+menuBar.panel(() => <Glance />, { width: 320 });
+menuBar.onItem(() => openSettings());
+
 widget.onPick(() => openCommand("overview"));
 tool({
   overview: { view: () => <Overview /> },
-  desk: {
-    window: {
-      title: () => say("监控台", "Monitor desk"), width: 1080, height: 780, minWidth: 860, minHeight: 520,
-      view: () => <Dashboard live={() => live()} minutes={() => minutes()} pressure={pressure} problem={() => problem()} watch={watch} />,
-    },
-  },
+  desk: { window: { title: () => say("监控台", "Monitor desk"), width: 1080, height: 780, minWidth: 860, minHeight: 520, view: () => <Dashboard /> } },
   processes: { view: () => <Processes /> },
-}, () => void start().catch((error: unknown) => problem.set(error instanceof Error ? error.message : String(error))));
+  settings: { window: { title: () => say("系统监控设置", "System monitor settings"), width: 760, height: 760, minWidth: 640, minHeight: 480, view: () => <Setup /> } },
+}, () => {
+  paintBar();
+  void start().catch((error: unknown) => problem.set(error instanceof Error ? error.message : String(error)));
+}, undefined, () => openWindow("settings"));

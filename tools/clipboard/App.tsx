@@ -1,13 +1,17 @@
 import {
-  type Access, type Action, AtlasError, Choices, clipboard, type Content, files, Form, frame, handleBack, insert, List, queue, say, searchText, setChrome, setProblem,
-  setting, TextField, toast, tool, widget, type WidgetRow, openWindow
+  type Access, AtlasError, Choices, clipboard, Form, frame, handleBack, List, menuBar, openWindow, queue, say, searchText, setChrome, setProblem,
+  setSearchText, setting, TextField, toast, tool, widget, type WidgetRow,
 } from "atlas-sdk";
-import { effect, resource, signal, Storage, View } from "nsh";
-import { dropEmptyLines, joinLines, linesOf, tidyJson, toMarkdown } from "./convert";
-import { add, ago, byId, bytes, clear, type Filter, FILTERS, find, follow, fullText, type Item, pin, pinnedCount, prepare, recent, recognizeOne, remove, rename, tidy, trim, used, version } from "./history";
-import { hasText, Icon, KIND_NAMES, Preview, thumbnail, titleOf } from "./look";
+import { cleanup, effect, linkedSignal, resource, signal, Storage, View } from "nsh";
+import { deedsFor, paste } from "./actions";
 import { Board } from "./Board";
+import { Glance } from "./Glance";
+import {
+  addGroup, ago, byId, bytes, clear, FILTERS, find, follow, fullText, type Group, groups, type Item, narrowed, PAGE, pinnedCount, prepare, putIn, recent, record, recognizeOne, rename, type Scope, sources,
+  tidy, trim, version, type When, WHENS,
+} from "./history";
 import { Library } from "./Library";
+import { hasText, Icon, KIND_NAMES, Preview, thumbnail, titleOf, WHEN_NAMES } from "./look";
 
 const PAUSED = "paused";
 const HOUR = 3_600_000;
@@ -16,89 +20,22 @@ const access = signal<Access>("ok");
 /** 历史为什么打不开。 */
 const broken = signal("");
 
-const apps = (id: "plainFrom" | "plainTo") => setting<string[] | undefined>(id) ?? [];
-/** 按用户定的规则：从哪些应用复制的、粘到哪些应用的，总是纯文本。 */
-const ruled = (content: Content, item?: Item): Content => ({
-  ...content, plainIn: apps("plainTo"), plain: content.plain || (item && hasText(item) && apps("plainFrom").includes(item.source)) || undefined,
-});
-
-/** 直接粘贴；没有权限就只放进剪贴板，并说明。用过的移到最前面。 */
-async function paste(wanted: Content, item?: Item): Promise<void> {
-  const content = ruled(wanted, item);
-  const copied = await insert(content).then((r) => r.copied, async (error: unknown) => {
-    if (!(error instanceof AtlasError) || error.code !== "denied") throw error;
-    await clipboard.write(content);
-    return true;
-  });
-  const ids = item ? [item.id] : "ids" in wanted ? wanted.ids ?? [] : [];
-  if (ids.length) await used(ids);
-  if (copied) toast(say("Atlas 还不能替你粘贴，先复制好了，按 ⌘V", "Atlas isn’t allowed to paste for you yet. Copied, press ⌘V"));
-}
-
-async function copy(item: Item): Promise<void> {
-  await clipboard.write({ id: item.id });
-  await used([item.id]);
-  toast(say("已复制", "Copied"));
-}
-
-/** 先复制的排前面。 */
-const inOrder = (items: Item[]) => [...items].sort((a, b) => a.at - b.at);
-const enqueue = (contents: Content[]) => queue.start(contents);
-
-/** 粘贴前能换成的样子。换不了的说明原因。 */
-function conversions(item: Item): Action[] {
-  const convert = (title: string, change: (text: string) => string | null, failed = "") => ({
-    title,
-    run: async () => {
-      const text = change(await fullText(item.id));
-      if (text === null) return toast(failed, true);
-      await paste({ text }, item);
-    },
-  });
-  if (item.kind === "image") {
-    return [
-      { title: say("粘贴成 PNG", "Paste as PNG"), run: () => paste({ id: item.id, png: true }, item) },
-      ...(item.ocr ? [
-        { title: say("复制图里的文字", "Copy text in the image"), shortcut: "mod+t", run: async () => { await clipboard.write({ text: await fullText(item.id) }); toast(say("已复制", "Copied")); } },
-        { title: say("粘贴图里的文字", "Paste text in the image"), run: async () => paste({ text: await fullText(item.id) }, item) },
-      ] : []),
-      { title: say("存成文件", "Save as file"), run: () => clipboard.save(item.id, item.name || say("图片", "Image")) },
-    ];
-  }
-  if (!hasText(item)) return [];
-  return [
-    {
-      title: say("粘贴成 Markdown", "Paste as Markdown"),
-      run: async () => {
-        const html = await clipboard.html(item.id);
-        await paste({ text: html ? toMarkdown(html) : await fullText(item.id) }, item);
-      },
-    },
-    convert(say("整理 JSON 再粘贴", "Tidy JSON and paste"), tidyJson, say("这不是 JSON", "This isn’t JSON")),
-    convert(say("转成大写再粘贴", "Paste in uppercase"), (t) => t.toUpperCase()),
-    convert(say("转成小写再粘贴", "Paste in lowercase"), (t) => t.toLowerCase()),
-    convert(say("合并成一行再粘贴", "Join lines and paste"), joinLines),
-    convert(say("去掉空行再粘贴", "Remove empty lines and paste"), dropEmptyLines),
-    ...(item.text.trim().includes("\n") ? [{ title: say("按行拆开，一行一行粘贴", "Paste line by line"), run: async () => enqueue(linesOf(await fullText(item.id)).map((text) => ({ text }))) }] : []),
-    { title: say("存成文件", "Save as file"), run: async () => files.save(`${item.name || say("文字", "Text")}.txt`, await fullText(item.id)) },
-  ];
-}
-
-/** 选了几条时能做的。 */
-const together = (all: Item[]): Action[] => [
-  { title: say(`合并粘贴 ${all.length} 条`, `Paste ${all.length} together`), run: () => paste({ ids: inOrder(all).map((x) => x.id) }) },
-  { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(inOrder(all).map((x) => ruled({ id: x.id }, x))) },
-  { title: say("合并复制", "Copy together"), shortcut: "mod+enter", run: async () => { await clipboard.write({ ids: inOrder(all).map((x) => x.id) }); toast(say("已复制", "Copied")); } },
-  { title: say(`删除 ${all.length} 条`, `Delete ${all.length}`), shortcut: "ctrl+x", run: () => remove(all.map((x) => x.id)) },
-];
-
-type Inner = { kind: "rename" | "edit"; item: Item };
+type Inner = { kind: "rename" | "edit"; item: Item } | { kind: "group"; items: Item[] };
+/** 面板的列表没有“滚到底”的消息，一次多读一些。 */
+const IN_PANEL = 2000; // shortcut: 面板里最多翻到 2000 条，SDK 的 `List` 能说滚到底了再改成一批批读
 
 function History() {
-  const filter = signal<Filter>("all");
+  const scope = signal<Scope>({ kind: "all" });
   const inner = signal<Inner | null>(null);
-  const items = resource(() => ({ text: searchText(), kind: filter(), version: version(), byTime: frame() !== null }), ({ text, kind, byTime }) => find(text, kind, byTime));
+  /** 换了找什么，又从第一批开始。 */
+  const limit = linkedSignal<number>(() => (void [searchText(), scope()], frame() ? PAGE : IN_PANEL));
+  const found = resource(() => ({ text: searchText(), scope: scope(), limit: limit(), version: version(), byTime: frame() !== null }), (q) => find(q.text, q.scope, q.byTime, q.limit));
+  const items = () => found()?.items;
+  const more = () => {
+    if ((found()?.total ?? 0) > (items()?.length ?? 0) && limit() <= (items()?.length ?? 0)) limit.update((n) => n + PAGE);
+  };
   const pins = resource(() => ({ version: version() }), pinnedCount);
+  const places = resource(() => ({ version: version() }), async () => ({ sources: await sources(), groups: await groups() }));
   effect(() => {
     const back = () => {
       inner.set(null);
@@ -107,22 +44,26 @@ function History() {
     handleBack(inner() ? back : undefined);
   });
   const next = () => {
-    filter.update((now) => FILTERS[(FILTERS.indexOf(now) + 1) % FILTERS.length]!);
+    scope.update((now) => ({ ...now, kind: FILTERS[(FILTERS.indexOf(now.kind) + 1) % FILTERS.length]! }));
   };
-  const actions = (item: Item, all: Item[]): Action[] => all.length > 1 ? together(all) : [
-      { title: say("粘贴", "Paste"), run: () => paste({ id: item.id }, item) },
-      ...(item.kind === "image" ? [] : [{ title: say("粘贴为纯文本", "Paste as plain text"), shortcut: "shift+enter", run: () => paste({ id: item.id, plain: true }, item) }]),
-      { title: say("复制", "Copy"), shortcut: "mod+enter", run: () => copy(item) },
-      { title: item.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", run: () => pin(item.id, !item.pinned) },
-      { title: say("改名", "Rename"), shortcut: "mod+r", run: () => inner.set({ kind: "rename", item }) },
-      ...(hasText(item) ? [{ title: say("编辑后粘贴", "Edit, then paste"), shortcut: "mod+e", run: () => inner.set({ kind: "edit", item }) }] : []),
-      ...conversions(item),
-      { title: say("删除", "Delete"), shortcut: "ctrl+x", run: () => remove([item.id]) },
-    ];
+  const ways = {
+    rename: (item: Item) => inner.set({ kind: "rename", item }),
+    edit: (item: Item) => inner.set({ kind: "edit", item }),
+    group: (all: Item[]) => inner.set({ kind: "group", items: all }),
+  };
+  const actions = (item: Item, all: Item[]) => deedsFor(item, all, ways);
   const always = () => [{ title: say("换一种类型", "Next type"), shortcut: "mod+p", run: next }];
   const id = (item: Item) => item.id;
-  const text = (item: Item) => (hasText(item) ? item.text : undefined);
-  const empty = () => emptyText(searchText() !== "" || filter() !== "all");
+  /** 列表里只有开头 300 个字，长的另读一次，交给别的工具时才完整。 */
+  const whole = signal<{ id: string; text: string } | null>(null);
+  const text = (item: Item) => {
+    if (!hasText(item)) return undefined;
+    if (item.text.length < 300) return item.text;
+    if (whole()?.id === item.id) return whole()!.text;
+    void fullText(item.id).then((full) => whole.set({ id: item.id, text: full }));
+    return undefined;
+  };
+  const empty = () => emptyText(searchText() !== "" || narrowed(scope()).length > 0);
   return (
     <If when={inner()} else={
       <If when={frame()} else={
@@ -139,8 +80,11 @@ function History() {
         status={paused() ? say("已暂停记录", "Recording is paused") : say("剪贴板历史", "Clipboard history")}
         empty={empty()}
         header={
-          <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
-            <Choices label={say("类型", "Type")} value={filter()} options={FILTERS.map((value) => ({ value, title: KIND_NAMES[value]() }))} onChange={filter.set} />
+          <View style={{ paddingHorizontal: 12, paddingBottom: 6, flexDirection: "row", gap: 8 }}>
+            <Choices label={say("类型", "Type")} value={scope().kind} options={FILTERS.map((value) => ({ value, title: KIND_NAMES[value]() }))} onChange={(kind) => scope.update((now) => ({ ...now, kind }))} />
+            <Choices label={say("时间", "When")} value={scope().when ?? ANY} options={[{ value: ANY, title: say("不限时间", "Any time") }, ...WHENS.map((value) => ({ value, title: WHEN_NAMES[value]() }))]} onChange={(when) => scope.update((now) => ({ ...now, when: when === ANY ? undefined : (when as When) }))} />
+            <If when={places()?.sources.length}><Choices label={say("来源", "Copied from")} value={scope().source ?? ANY} options={[{ value: ANY, title: say("所有应用", "All apps") }, ...places()!.sources.map((one) => ({ value: one.source, title: one.name || say("不知道", "Unknown") }))]} onChange={(source) => scope.update((now) => ({ ...now, source: source === ANY ? undefined : source }))} /></If>
+            <If when={places()?.groups.length}><Choices label={say("分组", "Group")} value={scope().group ?? ANY} options={[{ value: ANY, title: say("所有分组", "All groups") }, ...places()!.groups.map((one) => ({ value: one.id, title: one.name }))]} onChange={(group) => scope.update((now) => ({ ...now, group: group === ANY ? undefined : group }))} /></If>
           </View>
         }
         actions={actions}
@@ -158,22 +102,64 @@ function History() {
           selectFirst={searchText() !== ""}
           placeholder={paused() ? say("已暂停记录，打字找以前的", "Paused. Type to find older items") : say("打字就搜", "Type to search")}
           empty={empty()}
-          filter={filter()}
-          choose={filter.set}
+          scope={scope()}
+          choose={scope.set}
+          sources={places()?.sources ?? []}
+          groups={places()?.groups ?? []}
+          more={more}
           pins={pins() ?? 0}
         />
       </If>
     }>
-      {(open) => (open().kind === "rename" ? <Rename item={open().item} done={() => inner.set(null)} /> : <Edit item={open().item} done={() => inner.set(null)} />)}
+      {(open) => {
+        const now = open();
+        const done = () => inner.set(null);
+        if (now.kind === "group") return <Gather items={now.items} groups={places()?.groups ?? []} done={done} />;
+        return now.kind === "rename" ? <Rename item={now.item} done={done} /> : <Edit item={now.item} done={done} />;
+      }}
     </If>
   );
 }
+const ANY = "\u0000";
+
+/** 放进哪个分组。在搜索框里打一个新名字就是新建。 */
+function Gather(props: { items: Item[]; groups: Group[]; done: () => void }) {
+  const before = searchText();
+  setSearchText("");
+  cleanup(() => setSearchText(before));
+  const ids = props.items.map((one) => one.id);
+  const typed = () => searchText().trim();
+  const inside = props.items.some((one) => one.group);
+  const list = () => [
+    ...props.groups.filter((one) => one.name.toLowerCase().includes(typed().toLowerCase())).map(({ id, name, n }) => ({ id, name, note: say(`${n} 条`, `${n}`) })),
+    ...(typed() && !props.groups.some((one) => one.name === typed()) ? [{ id: NEW, name: say(`新建“${typed()}”`, `New group “${typed()}”`), note: "" }] : []),
+    ...(!typed() && inside ? [{ id: "", name: say("从分组里拿出来", "Take out of its group"), note: "" }] : []),
+  ];
+  return (
+    <List
+      items={list()}
+      id={(one) => one.id}
+      title={(one) => one.name}
+      detail={(one) => one.note}
+      selectFirst={typed() !== ""}
+      placeholder={say("找分组，或者打一个新名字", "Find a group, or type a new name")}
+      status={say("放进分组", "Add to a group")}
+      empty={say("还没有分组。打一个名字，回车就建好", "No groups yet. Type a name and press Return")}
+      actions={(one) => [{ title: say("放进去", "Add"), run: async () => {
+        if (one.id === NEW) await addGroup(typed(), ids);
+        else await putIn(ids, one.id);
+        props.done();
+      } }]}
+    />
+  );
+}
+const NEW = "\u0000new";
 
 const emptyText = (filtered: boolean) =>
   broken() ? broken()
   : access() === "blocked"
     ? say("系统不让 Atlas 读剪贴板，所以没有新记录。到系统设置的“隐私与安全性 › 粘贴”里允许", "macOS doesn’t let Atlas read the clipboard, so nothing new is recorded. Allow it in System Settings › Privacy & Security › Paste")
-    : filtered ? say("没有找到", "Nothing found") : say("还没有记录。复制点什么，就会出现在这里", "Nothing yet. Copy something and it shows up here");
+    : filtered ? say("没有找到", "Nothing found") : say("去别的应用里复制一句话，再回来，它就在这里了", "Copy a sentence in any app and come back. It will be here");
 
 function Rename(props: { item: Item; done: () => void }) {
   const name = signal(props.item.name);
@@ -209,7 +195,7 @@ function Edit(props: { item: Item; done: () => void }) {
 
 const RANGES: { minutes: number | null; zh: string; en: string }[] = [
   { minutes: 5, zh: "最近 5 分钟", en: "Last 5 minutes" }, { minutes: 30, zh: "最近 30 分钟", en: "Last 30 minutes" }, { minutes: 60, zh: "最近 1 小时", en: "Last hour" },
-  { minutes: 1440, zh: "最近 1 天", en: "Last day" }, { minutes: null, zh: "全部，包括置顶的", en: "Everything, including pinned" },
+  { minutes: 1440, zh: "最近 1 天", en: "Last day" }, { minutes: null, zh: "全部，包括置顶和分组里的", en: "Everything, including pinned and grouped" },
 ];
 function Clear() {
   const sure = signal<string | null>(null);
@@ -289,7 +275,7 @@ async function begin(): Promise<void> {
   // 按复制的先后一条一条记
   let last: Promise<unknown> = Promise.resolve();
   clipboard.onChanged((copied) => {
-    last = last.then(() => add(copied)).catch((error: unknown) => setProblem(String(error)));
+    last = last.then(() => record(copied)).catch((error: unknown) => setProblem(String(error)));
   });
   clipboard.onTooBig((size) => toast(say(`刚复制的有 ${bytes(size)}，太大了，没有记`, `That copy is ${bytes(size)}, too large to record`)));
   clipboard.onFailed((error) => setProblem(say(`存不进去：${error}`, `Couldn’t save: ${error}`)));
@@ -313,6 +299,12 @@ async function begin(): Promise<void> {
     void [version(), paused(), access(), say("zh", "en")];
     void showRecent().catch((error: unknown) => console.warn(String(error)));
   });
+  menuBar.panel(() => <Glance paused={paused()} empty={emptyText(false)} paste={(item) => paste({ id: item.id }, item)} pause={togglePause} skip={skip} queue={startQueue} />, { width: 340 });
+  effect(() => {
+    if (!menuBar.on()) return;
+    // 不写内容就只有工具的图标
+    menuBar.set(paused() ? { parts: [{ icon: "assets/history.svg" }, { symbol: "pause.fill" }], tip: say("剪贴板历史，已暂停记录", "Clipboard history, paused") } : { tip: say("剪贴板历史", "Clipboard history") });
+  });
   setInterval(() => void showRecent().catch(() => {}), 60_000); // 右边写的是多久以前
   setInterval(() => void trim(), HOUR);
   void recognizeWhenIdle();
@@ -324,8 +316,8 @@ tool(
     history: { view: () => <History /> },
     library: {
       window: {
-        title: () => say("剪贴板库", "Clipboard library"), width: 1120, height: 720,
-        view: (input) => <Library rules={input.id === "settings"} copy={copy} together={async (items) => { await clipboard.write({ ids: inOrder(items).map((x) => x.id) }); toast(say("已复制", "Copied")); }} />,
+        title: () => say("剪贴板库", "Clipboard library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
+        view: (input) => <Library rules={input.id === "settings"} />,
       },
     },
     clear: { view: () => <Clear /> },
