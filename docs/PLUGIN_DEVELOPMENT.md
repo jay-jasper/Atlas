@@ -13,7 +13,7 @@
 | 7 | 把仓库链接给别人，在开发者模式里就能装 | 不进市场也能用 |
 | 8 | 到 [atlas-plugins](https://github.com/jay-jasper/atlas-plugins) 提一次 PR | 进市场。以后发新版不用再提 |
 
-源码、打包和发布都归你；Atlas 只管安装、权限和运行。出了错，看工具卡最上面写的原因，或者 `~/Library/Application Support/dev.atlas.app/logs/app.log`。
+源码、打包和发布都归你；Atlas 只管安装、权限和运行。出了错，看 Atlas“工具”页里这个工具最上面写的原因，或者 `~/Library/Application Support/dev.atlas.app/logs/app.log`。
 
 一个工具是一个文件夹，更多写法看 `sdk/example/` 和 `tools/`：
 
@@ -107,7 +107,16 @@
 - `font` 是 `system`、`rounded`、`serif`、`mono` 之一，可以不写。
 - 文字和底色的对比不够，Atlas 不装，会说是 `looks` 的问题。
 - 界面里的颜色从 `colors()`（面板）、`page()`（大窗口）、`accent()` 拿，用户换了马上跟着变。
-- 用户在工具自己的界面里换：`DeskBar` 右边自带一个按钮，能换样子、改快捷键和清单里的设置；自己画顶栏的，放一个 `<Tune />`。在面板里打开的，`⌘K` 里能换。
+- 用户在工具自己的界面里换：`DeskBar` 右边自带一个按钮，能换样子、打开设置；自己画顶栏的，放一个 `<Tune />`。在面板里打开的，`⌘K` 里能换。
+
+### 设置
+
+Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览、权限、更新、卸载。工具自己的设置在工具自己的窗口里，用户在那一页点“样子和设置”，或者点你窗口右上角的按钮，就会打开。
+
+- 什么都不写，就有一个现成的设置窗口：样子、清单里的 `settings`、快捷键。
+- 想要自己的样子，在 `tool(commands, start, custom, settings)` 的最后一项写怎么打开，例如 `() => openWindow("library", { id: "settings" })`，再照 `input.id` 画那一页。
+- 自己画时用 `setting("编号")` 读、`saveSetting("编号", 值)` 存。现成的零件有 `Looks`（换样子）、`Shortcuts`（命令和键）、`AppsSetting`（选应用）、`SettingGroup` 和 `SettingRow`（一块、一行）、`openInAtlas`（去 Atlas 管权限和卸载）。
+- 能画出来的就画出来，别只排一列开关。照着写：`tools/clipboard/Rules.tsx`、`tools/snippets/Habits.tsx`、`tools/windows/Feel.tsx`，三个布局都不一样。
 
 ### 权限
 
@@ -147,6 +156,8 @@
 
 会弹到用户面前的事，例如 `ask`、`openCommand`，只有用户刚用过这个工具才做得成：运行命令后一分钟内、工具的界面或大窗口正开着，或者用户开头的事（`activity.set`）刚做完。
 
+工具自己开的小窗（`Window.open`，例如屏幕边上的一条），用户点了它，Atlas 并不知道。这时用 `openWindow("命令编号", input)` 打开自己的大窗口，不用 `openCommand`。只在用户点了的时候用，不要自己弹出来。工具自己的开关能用 `changeSetting("设置编号", 值)` 改，和用户在设置里改是同一份。
+
 ## 自带本地程序
 
 开发包做不到的，可以在包里带自己的程序：放在 `bin/<系统>-<架构>/`，例如 `bin/macos-aarch64/`；脚本放 `bin/any/`。要 `program` 权限。
@@ -154,7 +165,7 @@
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
 - 文案按 Mac 写，`say()` 和清单里的 `⌘ ⌃ ⌥` 在 Windows 上会换成那边的叫法；不经过 `say()` 的用 `words()`。
-- 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，`Tune` 里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
+- 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，工具自己的设置里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
 - Windows 的程序放 `bin/windows-x86_64/名字.exe`，脚本放 `bin/any/名字.cmd`，调用时不写后缀。
 
