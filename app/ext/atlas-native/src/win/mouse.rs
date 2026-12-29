@@ -4,7 +4,7 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     rc::Rc,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{Arc, atomic::{AtomicBool, Ordering}},
 };
 
 use windows::Win32::{
@@ -47,25 +47,25 @@ fn tell(name: &'static str, kind: Kind) {
     });
 }
 
-/// 听左键和拖动，或者只听移动。一种只能有一个在听。
-pub fn watch(buttons: bool, f: impl Fn(Main, Kind) + 'static) -> Option<Watch> {
-    let name = if buttons { "drag" } else { "move" };
+/// 听左键和拖动，或者只听移动。一个 `name` 只能有一个在听。
+pub fn watch(name: &'static str, buttons: bool, f: impl Fn(Main, Kind) + 'static) -> Option<Watch> {
     HEARD.with_borrow_mut(|all| all.insert(name, Rc::new(f)));
     // 按着左键；排着的移动不用再排
-    static PRESSED: AtomicBool = AtomicBool::new(false);
-    static WAITING: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
+    let pressed = AtomicBool::new(false);
+    let waiting = Arc::new(AtomicBool::new(false));
     hooks::listen(name, false, true, move |event| {
         match event.what {
             What::Down { left: true, .. } if buttons => {
-                PRESSED.store(true, Ordering::Relaxed);
+                pressed.store(true, Ordering::Relaxed);
                 tell(name, Kind::Down);
             }
             What::Up { left: true, .. } if buttons => {
-                PRESSED.store(false, Ordering::Relaxed);
+                pressed.store(false, Ordering::Relaxed);
                 tell(name, Kind::Up);
             }
-            What::Move if (!buttons || PRESSED.load(Ordering::Relaxed)) && !WAITING[usize::from(buttons)].swap(true, Ordering::Relaxed) => {
-                on_main(move |_| WAITING[usize::from(buttons)].store(false, Ordering::Relaxed));
+            What::Move if (!buttons || pressed.load(Ordering::Relaxed)) && !waiting.swap(true, Ordering::Relaxed) => {
+                let waiting = waiting.clone();
+                on_main(move |_| waiting.store(false, Ordering::Relaxed));
                 tell(name, if buttons { Kind::Drag } else { Kind::Move });
             }
             _ => {}

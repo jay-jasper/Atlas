@@ -3,9 +3,9 @@ import type { Layout, Style } from "../home";
 
 const stage = (storage: Record<string, string> = {}, native: Record<string, unknown> = {}) =>
   open("./Panel.stage.tsx", {
-    storage, clock: {}, host: { handlers: {} },
+    storage: { launcher: '{"plain":false}', ...storage }, clock: {}, host: { handlers: {} },
     platform: "macos", locale: "zh-CN", width: 800, height: 640,
-    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.selectedText": async () => null, ...native, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
+    modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.selectedText": async () => null, "Shell.selectedFiles": async () => [], ...native, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
   });
 type App = Awaited<ReturnType<typeof stage>>;
 type Node = NonNullable<ReturnType<App["accessibility"]>>;
@@ -30,6 +30,26 @@ test("拼音搜索，第一条真的被选中", async () => {
   expect(chosen(app)).toEqual([]);
   await app.keyboard.press("escape");
   expect(app.texts("id:log")).toEqual(["关闭"]);
+});
+
+test("打同样的字，上次选的那条排到第一；重开还记得", async () => {
+  const app = await stage();
+  await app.type("id:search", "测试命令");
+  expect(chosen(app)).toEqual(["测试命令 1"]);
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  const again = await stage(app.storage() as Record<string, string>);
+  await again.type("id:search", "测试命令");
+  expect(chosen(again)).toEqual(["测试命令 2"]);
+});
+
+test("名字对不上、靠关键词找到的，写明是哪个词", async () => {
+  const app = await stage();
+  await app.type("id:search", "right");
+  expect(chosen(app)).toEqual(["右半屏"]);
+  expect(app.shows("Right Half")).toBe(true);
+  await app.type("id:search", "ybp");
+  expect(app.shows("Right Half")).toBe(false);
 });
 
 test("文件晚到时接在后面，选中的不变", async () => {
@@ -62,10 +82,39 @@ test("方向键到头就停，看不见的会滚出来", async () => {
   expect(chosen(app)).toEqual(["测试命令 1"]);
 });
 
+test("选中要填东西的命令，右边出现格子，Tab 过去填，回车带着填的运行", async () => {
+  const app = await stage({ stage: "fill" });
+  await app.type("id:search", "左半屏");
+  expect(app.layout("id:argument-place") ?? null).toBe(null);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "查路线");
+  await app.keyboard.press("enter"); // 没填也能运行
+  await app.keyboard.press("tab");
+  await app.type("id:argument-place", "机场");
+  expect(app.value("id:search")).toBe("查路线");
+  await app.keyboard.press("enter");
+  expect(app.texts("id:log")).toEqual(['执行 maps/go|执行 maps/go {"args":{"place":"机场"}}']);
+});
+
+test("在格子里按 Esc 回到搜索框，换一条命令就清空", async () => {
+  const app = await stage({ stage: "fill" });
+  await app.type("id:search", "地图");
+  await app.keyboard.press("tab");
+  await app.keyboard.press("a"); // 字进了哪里，光标就在哪里
+  expect(app.value("id:argument-place")).toBe("a");
+  await app.keyboard.press("escape");
+  expect([app.value("id:search"), app.value("id:argument-place")]).toEqual(["地图", "a"]);
+  await app.keyboard.press("tab");
+  await app.keyboard.press("down");
+  expect([app.value("id:search"), app.value("id:argument-place")]).toEqual(["地图", ""]);
+  await app.keyboard.press("escape"); // 光标回到搜索框了，所以清掉的是搜索的字
+  expect(app.value("id:search")).toBe("");
+});
+
 test("没找到时说清楚", async () => {
   const app = await stage();
   await app.type("id:search", "qqqqzzz");
-  expect(app.shows("没找到“qqqqzzz”")).toBe(true);
+  expect(app.shows("没搜到“qqqqzzz”，拿它去：")).toBe(true);
 });
 
 /** 首页上显示成选中的。 */
@@ -150,7 +199,7 @@ test("停用的工具写明已停用，搜不到", async () => {
   const app = await stage();
   expect(app.shows("label:吸取颜色，已停用")).toBe(true);
   await app.type("id:search", "吸取颜色");
-  expect(chosen(app)).toEqual([]);
+  expect(app.shows("没搜到“吸取颜色”，拿它去：")).toBe(true);
 });
 
 const inMenu = (app: App) => flat(app.accessibility()).filter((n) => n.role === "menuitem").map((n) => (n.selected ? `*${n.name}` : n.name));
@@ -161,7 +210,7 @@ test("⌘K 打开时没有选中项，能筛选，Esc 只关菜单", async () =>
   await app.waitFor("text:左半边.txt");
   await app.keyboard.press("down");
   await app.keyboard.press("mod+k");
-  expect(inMenu(app)).toEqual(["打开", "在访达中显示", "复制路径", "快速查看 ⌘Y", "复制文件"]);
+  expect(inMenu(app)).toEqual(["打开", "在访达中显示", "复制路径", "快速查看 ⌘Y", "复制文件", "置顶", "以后别显示"]);
   await app.type("id:menu-search", "路径");
   expect(inMenu(app)).toEqual(["*复制路径"]);
   await app.keyboard.press("escape");
@@ -351,7 +400,7 @@ test("没有搜索框的界面显示标题，它转来的 Esc 也管用", async 
 test("第一次用权限时问，答应以后问题消失", async () => {
   const app = await inTool();
   await fromTool(app, "ask", { permission: "clipboard.read" });
-  expect(app.shows("剪贴板想用：读剪贴板")).toBe(true);
+  expect(app.shows("“剪贴板”想读剪贴板")).toBe(true);
   expect(app.shows("记下你复制的内容")).toBe(true);
 });
 
@@ -446,4 +495,131 @@ test("货币：没有汇率时先不显示答案，也不会一打字就下载",
   await app.type("id:search", "100 美元");
   await app.wait(30);
   expect(app.shows("回车复制")).toBe(false);
+});
+
+test("默认只有搜索框：没有首页也没有底栏；打字照样搜；按 ↓ 展开，这时没有选中项", async () => {
+  const app = await stage({ launcher: "{}" });
+  expect(app.shows("左半屏")).toBe(false);
+  expect(app.shows("role:button[编辑]")).toBe(false);
+  expect([app.layout("id:panel")?.width, app.layout("id:bar")?.height]).toEqual([640, 52]);
+  await app.keyboard.press("right");
+  await app.keyboard.press("enter");
+  expect(app.texts("id:log")).toEqual([""]);
+  await app.type("id:search", "zbp");
+  expect(chosen(app)).toEqual(["左半屏"]);
+  expect(app.layout("id:panel")?.width).toBe(640); // 打字时不变宽
+  await app.keyboard.press("escape");
+  await app.keyboard.press("down");
+  expect(app.layout("id:panel")?.width).toBe(800);
+  expect(app.shows("左半屏")).toBe(true);
+  expect(atHome(app)).toEqual([]);
+  await app.keyboard.press("down");
+  expect(atHome(app)).toEqual(["左半屏"]);
+  await app.host.send("panel", "hidden");
+  await app.host.send("panel", "shown");
+  expect(app.shows("左半屏")).toBe(false);
+});
+
+test("搜索框的高度和长度照设置的来，坏的值用默认的", async () => {
+  expect((await stage({ launcher: '{"plain":true,"height":72}' })).layout("id:bar")?.height).toBe(72);
+  expect((await stage({ launcher: '{"height":9000}' })).layout("id:bar")?.height).toBe(88);
+  expect((await stage({ launcher: '{"height":"高"}' })).layout("id:bar")?.height).toBe(52);
+  expect((await stage({ launcher: '{"width":720}' })).layout("id:panel")?.width).toBe(720);
+  expect((await stage({ launcher: '{"plain":false,"width":600}' })).layout("id:panel")?.width).toBe(800); // 有首页的总是全宽
+});
+
+test("没搜到时列几个去处；“找文件”带着字过去；命令带着字运行", async () => {
+  const app = await stage({ stage: "takes", prefs: JSON.stringify({ elsewhere: ["reader/go", "files"], engine: "google" }) });
+  await app.type("id:search", "没有这个东西");
+  expect(chosen(app)).toEqual(["念出来"]);
+  await app.keyboard.press("enter");
+  expect(app.texts("id:log")[0]).toContain('执行 reader/go {"text":"没有这个东西"}');
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  expect(app.value("id:search")).toBe("没有这个东西");
+  expect(app.shows("没搜到“没有这个东西”，拿它去：")).toBe(false);
+});
+
+test("搜得到 Atlas 的设置：开关当场切，别的打开那一页的那一项", async () => {
+  const app = await stage();
+  await app.type("id:search", "右侧小字");
+  expect(chosen(app)).toEqual(["右侧小字"]);
+  await app.keyboard.press("enter");
+  expect(JSON.parse(app.storage().prefs!)).toEqual({ side: false });
+  expect(app.texts("id:log")).toEqual([""]); // 没关面板
+  await app.keyboard.press("escape");
+  await app.type("id:search", "行高");
+  await app.keyboard.press("enter");
+  expect(app.texts("id:log")[0]).toContain("关闭|设置 launcher pref.density");
+});
+
+test("认得出颜色和网址；颜色回车复制", async () => {
+  const app = await stage();
+  await app.type("id:search", "example.com/a");
+  expect(chosen(app)).toEqual(["https://example.com/a"]);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "#ff8800");
+  await app.press("label:rgb(255 136 0)");
+  expect(app.clipboard()).toContain("rgb(255 136 0)");
+});
+
+test("空着按 ↑ 找回上次搜的，再按是更早的", async () => {
+  const app = await stage({ launcher: "{}", past: JSON.stringify(["左半", "右半"]) });
+  await app.keyboard.press("up");
+  expect(app.value("id:search")).toBe("左半");
+  await app.keyboard.press("up");
+  expect(app.value("id:search")).toBe("右半");
+});
+
+test("⌘K 里就地起别名、置顶、以后别显示", async () => {
+  const app = await stage();
+  await app.type("id:search", "左半屏");
+  await app.keyboard.press("mod+k");
+  await app.press("role:menuitem[起别名…]");
+  await app.type("id:quick-alias", "zz");
+  await app.keyboard.press("enter");
+  expect(JSON.parse(app.storage().aliases!)).toEqual({ "windows/left": "zz" });
+  await app.keyboard.press("escape");
+  await app.type("id:search", "zz");
+  expect(chosen(app)).toEqual(["左半屏"]);
+  await app.keyboard.press("mod+k");
+  await app.press("role:menuitem[以后别显示]");
+  expect(JSON.parse(app.storage().prefs!).hidden).toEqual([{ id: "windows/left", title: "左半屏" }]);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "左半屏");
+  expect(chosen(app)).not.toContain("左半屏");
+});
+
+test("选中东西再打开：搜索框里有一小块，按 ↓ 列出能处理的，运行时带过去", async () => {
+  const app = await stage({ stage: "takes", launcher: "{}" }, { "Shell.selectedText": async () => "一段话", "Tools.matching": [] });
+  await app.host.send("panel", "shown");
+  await app.waitFor("text:一段话");
+  expect(app.shows("念出来")).toBe(false); // 打开还是只有搜索框
+  await app.keyboard.press("down");
+  expect(chosen(app)).toEqual([]);
+  expect(app.shows("压小")).toBe(false); // 只收文件
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  expect(app.texts("id:log")[0]).toContain('执行 reader/go {"text":"一段话"}');
+});
+
+test("按键照设置：Esc 直接关，⌃J ⌃K 上下走，一次五行", async () => {
+  const app = await stage({ prefs: JSON.stringify({ escape: "close", moves: "vim", rows: 5 }) });
+  await app.type("id:search", "测试命令");
+  await app.keyboard.press("ctrl+j");
+  expect(chosen(app)).toEqual(["测试命令 2"]);
+  await app.keyboard.press("ctrl+k");
+  expect(chosen(app)).toEqual(["测试命令 1"]);
+  await app.keyboard.press("escape");
+  expect(app.texts("id:log")).toEqual(["关闭"]);
+});
+
+// 录下来的键只有真的 Mac 引擎才送到，这里只查打开就在录
+test("⌘K 里录快捷键：不离开菜单，一打开就在录", async () => {
+  const app = await stage();
+  await app.type("id:search", "左半屏");
+  await app.keyboard.press("mod+k");
+  await app.press("role:menuitem[设快捷键]");
+  await app.waitFor("text:按下新的键");
+  expect(app.shows("role:menuitem[起别名…]")).toBe(false);
 });

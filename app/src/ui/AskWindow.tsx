@@ -4,16 +4,16 @@ import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "../text";
 import { asks, choose, questions } from "../runner";
 import { toolOf } from "../tools";
-import { Button, Buttons, Dark, systemDark } from "./parts";
-import { windowColors } from "../state";
-import { AskAll } from "./Permissions";
+import { Act, BARE, Dialog } from "./Dialog";
+import { pageColors } from "../state";
+import { Asking, AskAll } from "./Permissions";
 
 let askWindow: WindowRef | undefined;
 
 export function openAsk(): void {
   if (askWindow?.state()) return;
   askWindow = Window.open(() => <AskWindow />, {
-    id: "ask", kind: "panel", title: t("ask.window"), defaultSize: { width: 460, height: 200 }, sizeToContent: "height",
+    id: "ask", kind: "panel", title: t("ask.window"), ...BARE, defaultSize: { width: 460, height: 200 }, sizeToContent: "height",
     defaultPosition: "center",
   });
   // 直接关掉小窗，等于没选
@@ -25,23 +25,27 @@ function AskWindow() {
     if (asks().length === 0 && questions().length === 0) askWindow?.close();
   });
   return (
-    <Dark.Provider value={systemDark}>
-    <View style={{ width: 460, backgroundColor: windowColors().panel }}>
-      <AskAll colors={windowColors()} />
+    <Dialog width={460}>
+      <AskAll colors={pageColors()} />
       <Each of={questions()} key={(q) => `${q.tool} ${q.id}`}>
         {(question) => (
-          <View role="group" style={{ padding: 20, gap: 12 }}>
-            <Text style={{ fontSize: 13, color: windowColors().sub }}>{toolOf(question().tool)?.name ?? ""}</Text>
-            <Text style={{ fontSize: 15, fontWeight: 600, color: windowColors().text }}>{question().text}</Text>
-            <Buttons>
+          <View role="group" style={{ padding: 22, gap: 18 }}>
+            <View style={{ flexDirection: "row", gap: 16 }}>
+              <Asking tool={toolOf(question().tool)} colors={pageColors()} />
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={{ fontSize: 13, color: pageColors().sub }}>{toolOf(question().tool)?.name ?? ""}</Text>
+                <Text role="header" style={{ fontSize: 15, lineHeight: 21, fontWeight: 700, color: pageColors().text }}>{question().text}</Text>
+              </View>
+            </View>
+            {/* 选项多的竖着排，字才放得下 */}
+            <View style={{ flexDirection: question().options.length > 2 ? "column" : "row", gap: 8 }}>
               <Each of={question().options} key="index">
-                {(option, index) => <Button colors={windowColors()} title={option()} onPress={() => choose(question(), index())} />}
+                {(option, index) => <View style={question().options.length > 2 ? { flexDirection: "row" } : { flex: 1, flexDirection: "row" }}><Act colors={pageColors()} title={option()} onPress={() => choose(question(), index())} /></View>}
               </Each>
-            </Buttons>
+            </View>
           </View>
         )}
       </Each>
-    </View>
-    </Dark.Provider>
+    </Dialog>
   );
 }

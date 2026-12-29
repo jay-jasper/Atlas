@@ -11,11 +11,39 @@ use std::{
 type Text = *const std::ffi::c_char;
 unsafe extern "C" {
     fn kill(pid: i32, signal: i32) -> i32;
+    fn getrlimit(what: i32, limit: *mut [u64; 2]) -> i32;
+    fn setrlimit(what: i32, limit: *const [u64; 2]) -> i32;
     fn posix_spawnattr_init(attributes: *mut *mut std::ffi::c_void) -> i32;
     fn posix_spawnattr_setflags(attributes: *mut *mut std::ffi::c_void, flags: i16) -> i32;
     fn posix_spawn(pid: *mut i32, path: Text, actions: *const std::ffi::c_void, attributes: *const *mut std::ffi::c_void, args: *const Text, env: *const Text) -> i32;
     /// 苹果没有公开的接口：不用 Atlas 的系统权限，自己去申请。
     fn responsibility_spawnattrs_setdisclaim(attributes: *mut *mut std::ffi::c_void, disclaim: i32) -> i32;
+}
+
+/// 系统只让应用同时开 256 个文件，工具装多了，启动那一下不够用。
+pub fn allow_more_files() {
+    const OPEN_FILES: i32 = 8;
+    const WANTED: u64 = 4096;
+    let mut limit = [0u64; 2]; // 现在的、最多能到的
+    unsafe {
+        if getrlimit(OPEN_FILES, &mut limit) == 0 && limit[0] < WANTED {
+            limit[0] = WANTED.min(limit[1]);
+            setrlimit(OPEN_FILES, &limit);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn raises_the_open_file_limit() {
+    let mut limit = [0u64; 2];
+    unsafe {
+        assert_eq!(getrlimit(8, &mut limit), 0);
+        setrlimit(8, &[1024, limit[1]]);
+        allow_more_files();
+        assert_eq!(getrlimit(8, &mut limit), 0);
+    }
+    assert!(limit[0] >= 4096.min(limit[1]));
 }
 
 /// 换成目标程序时要的东西，都在分叉以前备好；分叉以后不能再申请内存。

@@ -144,11 +144,16 @@ pub fn release_keyboard() {
     }
 }
 
+/// 只会换英文，没有别的可选。
+pub fn keyboards() -> Vec<Vec<String>> {
+    vec![]
+}
+
 /// 打开面板时换成英文，关上时换回来。
-pub fn english(on: bool) {
+pub fn switch(to: Option<String>) {
     /// 换过哪个窗口的，原来是什么。
     static BEFORE: Mutex<Option<(isize, usize)>> = Mutex::new(None);
-    if !on {
+    if to.is_none() {
         if let Some((window, mode)) = BEFORE.lock().unwrap_or_else(|e| e.into_inner()).take() {
             ask(HWND(window as *mut _), SET_MODE, mode as isize);
         }

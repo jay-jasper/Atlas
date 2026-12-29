@@ -2,19 +2,27 @@
 import { host, mount, signal, Storage, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
-import { loadUsage } from "../search";
+import { loadLauncher } from "../launcher";
+import { loadPrefs } from "../prefs";
+import { loadPast, loadUsage } from "../search";
 import { attach, pauseTools, receive, run } from "../runner";
-import { loadHome, setTools } from "../tools";
+import { loadHome, setTools, type Tool } from "../tools";
 import { Panel, type PanelHandle } from "./Panel";
 
 const log = signal<string[]>([]);
 const add = (line: string) => log.update((all) => [...all, line]);
 
 const make = (id: string, title: string, keywords: string[] = []) => ({ id, title, icon: command.url, keywords });
+const place = { id: "place", title: "地点", secret: false, options: [] };
+const way = { id: "way", title: "怎么去", secret: false, options: [{ value: "walk", title: "走路" }, { value: "bus", title: "公交" }] };
 const many = Array.from({ length: 12 }, (_, i) => make(`many/${i}`, `测试命令 ${i + 1}`));
-const useTools = () =>
+const maps: Tool = { id: "maps", name: "地图", category: "launcher", enabled: true, commands: [{ ...make("maps/go", "查路线"), arguments: [place] }, { ...make("maps/by", "怎么走"), arguments: [place, way] }] };
+const reader: Tool = { id: "reader", name: "朗读", category: "speech", enabled: true, commands: [{ ...make("reader/go", "念出来"), accepts: ["text"] }, { ...make("reader/shrink", "压小"), accepts: ["files"] }] };
+const useTools = (stage?: string | null) =>
   setTools([
     { id: "windows", name: "窗口管理", category: "desktop", enabled: true, home: ["windows/right"], widget: ["windows/left", "windows/right"], commands: [{ ...make("windows/left", "左半屏", ["Left Half"]), preview: { frame: [0, 0, 0.5, 1] } }, make("windows/right", "右半屏", ["Right Half"])] },
+    ...(stage === "fill" ? [maps] : []),
+    ...(stage === "takes" ? [reader] : []),
     { id: "many", name: "很多命令", category: "developer", enabled: true, home: many.slice(0, 3).map((c) => c.id), commands: many },
     { id: "off", name: "取色", category: "color", enabled: false, commands: [make("off/pick", "吸取颜色")] },
     {
@@ -25,10 +33,13 @@ const useTools = () =>
     },
   ]);
 void loadUsage();
+void loadPrefs();
+void loadPast();
+void loadLauncher();
 void Storage.getItem("stage").then(async (stage) => {
   if (stage === "early") useTools(); // 工具比摆法先读好
   await loadHome();
-  if (stage !== "empty") useTools();
+  if (stage !== "empty") useTools(stage);
 });
 
 let panel: PanelHandle | undefined;
@@ -44,8 +55,8 @@ attach(
     notify: (text) => add(`提示：${text}`),
     ask: () => add("弹出小窗"),
     progress: (text) => add(text === null ? "做完了" : `正在：${text}`),
-    guide: () => add("授权引导"),
-    queue: (state) => add(state ? `排队 ${state.left}` : "停止排队"),
+    twice: () => {}, guide: () => add("授权引导"),
+    picked: () => {}, queue: (state) => add(state ? `排队 ${state.left}` : "停止排队"),
     grid: () => add("格子"),
     assist: () => add("补另一半"),
     refused: (tool, permission) => add(`${tool} 没获准 ${permission}`),
@@ -60,7 +71,7 @@ host.on("panel", (event) => (event === "hidden" ? panel?.hidden() : panel?.shown
 mount(() => (
   <Window id="main">
     <View>
-      <Panel close={() => add("关闭")} openSettings={() => add("设置")} runCommand={(id) => (id.startsWith("clips/") ? run(id) : add(`执行 ${id}`))} handle={(p) => (panel = p)} notify={(text, failed) => add(`${failed ? "失败" : "提示"}：${text}`)} />
+      <Panel close={() => add("关闭")} openSettings={(page, key) => add(page ? `设置 ${page} ${key ?? ""}` : "设置")} runCommand={(id, input) => (id.startsWith("clips/") ? run(id) : add(`执行 ${id}${input ? ` ${JSON.stringify(input)}` : ""}`))} handle={(p) => (panel = p)} notify={(text, failed) => add(`${failed ? "失败" : "提示"}：${text}`)} />
       <Text testID="log">{log().join("|")}</Text>
     </View>
   </Window>

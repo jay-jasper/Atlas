@@ -22,6 +22,8 @@ use crate::tools::{calls::Reply, package, runner, store::Source, with_store};
 #[cfg_attr(windows, path = "win/child.rs")]
 #[cfg_attr(target_os = "macos", path = "child_mac.rs")]
 mod child;
+#[cfg(target_os = "macos")]
+pub use child::allow_more_files;
 use child::{Group, end};
 
 /// 一次运行最多收这么多输出。
@@ -47,6 +49,8 @@ struct Wanted {
 struct Running {
     tool: String,
     group: Group,
+    #[cfg_attr(windows, expect(dead_code, reason = "见 `memory`"))]
+    pid: u32,
     input: Option<ChildStdin>,
 }
 
@@ -79,7 +83,7 @@ fn spawn(tool: &str, folder: &Path, data: &Path, wanted: &Wanted) -> Result<Chil
             command.env(name, value);
         }
     }
-    command.env("ATLAS_DATA", data).env("ATLAS_LANGUAGE", if runner::chinese() { "zh" } else { "en" });
+    command.env("ATLAS_DATA", data).env("ATLAS_LANGUAGE", runner::language(tool));
     // shortcut: 只看是不是官方工具；有了正式证书以后，还要查程序的签名和 Atlas 一致
     child::prepare(&mut command, with_store(|store| store.get(tool).map(|t| t.source)) == Ok(Some(Source::Official)))?;
     command.spawn().map_err(|e| format!("program:{e}"))
@@ -93,7 +97,7 @@ fn keep(tool: &str, child: &mut Child) -> Result<u32, String> {
         _ = child.kill();
         return Err("program:tooMany".into());
     }
-    all.insert(id, Running { tool: tool.to_owned(), group: Group::of(child), input: child.stdin.take() });
+    all.insert(id, Running { tool: tool.to_owned(), group: Group::of(child), pid: child.id(), input: child.stdin.take() });
     Ok(id)
 }
 
@@ -196,6 +200,36 @@ pub fn call(tool: &str, folder: &Path, data: &Path, name: &str, body: Value, rep
 /// 还有程序在跑，工具就不算空闲。
 pub fn busy(tool: &str) -> bool {
     running().values().any(|r| r.tool == tool)
+}
+
+/// 每个工具自己的程序一共占多少内存，字节。
+#[cfg(target_os = "macos")]
+pub fn memory() -> HashMap<String, u64> {
+    /// 系统的 `rusage_info_v0`。
+    #[repr(C)]
+    #[derive(Default)]
+    struct Usage {
+        id: [u8; 16],
+        before: [u64; 7],
+        footprint: u64,
+        times: [u64; 2],
+    }
+    unsafe extern "C" {
+        fn proc_pid_rusage(pid: i32, flavor: i32, out: *mut Usage) -> i32;
+    }
+    let mut found = HashMap::new();
+    for one in running().values() {
+        let mut usage = Usage::default();
+        // SAFETY: 第 0 版写进去的正好是 `Usage` 这么大
+        if unsafe { proc_pid_rusage(one.pid as i32, 0, &mut usage) } == 0 {
+            *found.entry(one.tool.clone()).or_default() += usage.footprint;
+        }
+    }
+    found
+}
+#[cfg(not(target_os = "macos"))]
+pub fn memory() -> HashMap<String, u64> {
+    HashMap::new() // shortcut: Windows 上不显示，要显示时读 `GetProcessMemoryInfo`
 }
 
 /// 工具停了，或者收回了权限。

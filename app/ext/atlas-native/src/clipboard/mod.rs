@@ -46,6 +46,8 @@ struct Watch {
 
 /// Atlas 正借用剪贴板读选中的内容，这时变的不记。
 pub static BORROWING: AtomicBool = AtomicBool::new(false);
+/// 这次启动里有没有带用户去开过权限。
+static GUIDED: AtomicBool = AtomicBool::new(false);
 
 /// 在记录剪贴板的工具，可以不止一个。
 static WATCHING: Mutex<Vec<Watch>> = Mutex::new(Vec::new());
@@ -153,6 +155,10 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
             emit(tool, "close", Value::Null);
             if ax::allowed() == ax::Allowed::None {
                 board::write(&content, false);
+                // 带用户去允许，每次启动只带一回，不每次粘贴都弹
+                if !GUIDED.swap(true, Ordering::SeqCst) {
+                    emit(tool, "system", Value::Null);
+                }
                 return Ok(json!({ "copied": true }));
             }
             typing::insert(&content, restore, back);

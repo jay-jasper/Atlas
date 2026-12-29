@@ -15,6 +15,7 @@
 .codegraph/
 .tmp/
 /tools/*/target/
+/tools/target/
 /tools/out/
 # app/package.ps1 放进来的
 /app/tools/

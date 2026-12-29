@@ -5,9 +5,12 @@ import command from "../assets/command.svg";
 import type { CategoryId, PaletteColor } from "./categories";
 import * as layout from "./home";
 import { EMPTY, type Home, layoutOf, type Style } from "./home";
+import { chainNames } from "./chains";
+import { settingNames } from "./find";
 import { t } from "./text";
 import { FILES_PAGE } from "./search";
-import { chinese } from "./settings";
+import { setBrought, type ToolLook } from "./state";
+import { languages } from "./settings";
 
 export interface Command {
   /** `工具/命令`，不会变。 */
@@ -17,11 +20,15 @@ export interface Command {
   icon: string;
   /** 其他能搜到它的词。 */
   keywords: string[];
-  /** `view` 在面板里显示界面，`action` 只执行。 */
-  mode?: "view" | "action";
+  /** 在各种语言里叫什么，都能搜到。 */
+  names?: string[];
+  /** `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。 */
+  mode?: "view" | "window" | "action";
   /** 只由工具自己打开，不给用户列出来。 */
   hidden?: boolean;
   hotkey?: string | null;
+  /** 作者建议了、用户还没看过的键，没有生效。 */
+  suggested?: string | null;
   /** 界面要不要搜索框，没写就是要。 */
   search?: boolean;
   /** 能接收从别的工具转交来的什么。 */
@@ -32,6 +39,15 @@ export interface Command {
   preview?: { frame: number[] } | null;
   /** 用户自己做的。 */
   custom?: boolean;
+  /** 选中它时，搜索框右边能直接填的几格。 */
+  arguments?: Argument[];
+}
+export interface Argument {
+  id: string;
+  title: string;
+  secret: boolean;
+  /** 空的是打字，写了就是几个里选一个。 */
+  options: { value: string; title: string }[];
 }
 
 export interface Setting {
@@ -52,7 +68,7 @@ export interface Permission {
 }
 
 /** 和 Rust 那边 `Problem::key` 对应。 */
-export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "version" | "newer" | "api" | "category" | "platform" | "command" | "path" | "home" | "widget" | "window" | "color" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
+export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "summary" | "version" | "newer" | "api" | "category" | "platform" | "command" | "hotkey" | "path" | "home" | "widget" | "window" | "color" | "look" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
 
 export interface Tool {
   id: string;
@@ -66,7 +82,16 @@ export interface Tool {
   widget?: "list" | string[] | null;
   /** 图标底色，没写就按类别。 */
   color?: PaletteColor | null;
+  /** 支持哪几种语言，和现在用的是哪种。没说的是空的。 */
+  languages?: string[];
+  language?: string;
+  /** 作者自己配的几套样子，第一套是默认的。 */
+  looks?: ToolLook[];
   summary?: string;
+  /** 长一点的介绍，空行分段。 */
+  about?: string;
+  /** 介绍没有用户的语言时，给他看的是哪种。 */
+  foreign?: string | null;
   version?: string;
   source?: "official" | "listed" | "github" | "file" | "folder";
   /** 从哪个 GitHub 仓库来的。 */
@@ -122,7 +147,7 @@ export function fromNative(raw: unknown): Tool {
 
 /** 重新读装了哪些工具。装、卸、开关、授权以后都要调。 */
 export function refreshTools(): void {
-  setTools((Tools.list(chinese()) as unknown[]).map(fromNative));
+  setTools((Tools.list(languages()) as unknown[]).map(fromNative));
 }
 
 export const toolOf = (id: string) => installed().find((tool) => tool.id === id);
@@ -141,15 +166,39 @@ export async function loadHome(): Promise<void> {
   loaded = true;
 }
 
+/** 用户给命令起的别名，打这几个字就能搜到它。 */
+const ALIASES_KEY = "aliases";
+const named = signal<Record<string, string>>({});
+export const aliasOf = (command: string) => named()[command] ?? "";
+export function setAlias(command: string, alias: string): void {
+  named.update(({ [command]: _, ...rest }) => (alias.trim() ? { ...rest, [command]: alias } : rest));
+  void Storage.setItem(ALIASES_KEY, JSON.stringify(named()));
+  tellSearch();
+}
+export async function loadAliases(): Promise<void> {
+  try {
+    named.set(JSON.parse((await Storage.getItem(ALIASES_KEY)) ?? "{}") as Record<string, string>);
+  } catch (error) {
+    console.warn(String(error)); // 坏了就当没起过
+  }
+}
+/** 告诉搜索现在有哪些命令；连着做的、设置的名字换了也要再说一遍。 */
+export function tellSearch(): void {
+  Search.setCommands([
+    { id: FILES_PAGE, title: t("files.title"), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files"], tool: "" },
+    ...installed().filter((tool) => tool.enabled).flatMap((tool) =>
+      seen(tool).map((c) => ({ id: c.id, title: c.title, alias: aliasOf(c.id), names: c.names ?? [], keywords: c.keywords, tool: tool.name })),
+    ),
+    ...chainNames(),
+    ...settingNames(),
+  ]);
+}
+
 /** 换掉全部工具。没摆过的工具放上首页，摆过的不动。 */
 export function setTools(list: Tool[]): void {
   installed.set(list);
-  Search.setCommands([
-    { id: FILES_PAGE, title: t("files.title"), keywords: ["最近的文件", "Recent files", "Files", "文件"] },
-    ...list.filter((tool) => tool.enabled).flatMap((tool) =>
-      seen(tool).map((c) => ({ id: c.id, title: c.title, keywords: [...c.keywords, tool.name] })),
-    ),
-  ]);
+  setBrought(Object.fromEntries(list.flatMap((tool) => (tool.looks?.length ? [[tool.id, tool.looks]] : []))));
+  tellSearch();
   const home = settled(placed());
   if (home === placed()) return;
   if (loaded) save(home);
@@ -178,6 +227,12 @@ export const homeCards = computed(() =>
 );
 /** 首页现在显示的命令。停用的工具也在，点了去工具详情。 */
 export const homeIcons = computed(() => layoutOf(placed()).icons.filter((id) => commands().has(id)));
+
+/** 最常用的几条，菜单栏和主界面拿去显示：先是首页卡片的，再是首页图标的。 */
+export const quickCommands = computed(() => {
+  const cards = homeCards().flatMap(({ tool }) => (Array.isArray(tool.widget) ? tool.widget.slice(0, 1) : tool.commands.filter((c) => c.mode === "view").slice(0, 1).map((c) => c.id)));
+  return [...new Set([...cards, ...homeIcons()])].map((id) => commands().get(id)).filter((c): c is KnownCommand => !!c && c.tool.enabled && !c.tool.problem);
+});
 
 export const isOnHome = (id: string) => layoutOf(placed()).icons.includes(id);
 export const toggleOnHome = (id: string) => save(layout.toggleIcon(placed(), id));

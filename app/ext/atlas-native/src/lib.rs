@@ -4,6 +4,9 @@
 #[cfg_attr(windows, path = "win/apps.rs")]
 mod apps;
 mod calc;
+#[cfg(target_os = "macos")]
+#[path = "carry_mac.rs"]
+mod carry;
 mod clipboard;
 #[cfg(target_os = "macos")]
 mod controls;
@@ -13,6 +16,9 @@ mod dialogs;
 mod expand;
 #[cfg_attr(windows, path = "win/files.rs")]
 mod files;
+#[cfg(target_os = "macos")]
+#[path = "lights_mac.rs"]
+mod lights;
 #[cfg(windows)]
 #[path = "win/hooks.rs"]
 mod hooks;
@@ -27,6 +33,8 @@ mod secrets;
 mod selection;
 mod sync;
 mod syncing;
+#[cfg(target_os = "macos")]
+mod twice;
 mod tools;
 mod typing;
 mod windows;
@@ -39,7 +47,7 @@ use std::{
 };
 
 use nsh_core::{JsonValue, prelude::*};
-use search::{Entry, Usage};
+use search::{Entry, Learned, Usage};
 use tools::{permissions::Decision, store::{Installed, Source}};
 
 #[native_module("atlas-native")]
@@ -50,6 +58,7 @@ fn native(registry: &mut Registry) {
 #[cfg(target_os = "macos")]
 #[native_components(macos)]
 fn components(components: &nsh_platform_macos::Components) {
+    program::allow_more_files();
     tools::runner::register(components);
     controls::register(|name, factory| components.register(name, factory));
 }
@@ -75,6 +84,35 @@ pub struct Hit {
     pub title: String,
     /// 应用和文件的位置；命令为空。
     pub path: String,
+    /// 靠哪个写法找到的，例如关键词；显示的名字自己对得上就为空。
+    pub via: Option<String>,
+    /// 文件多大，和最后一次改是什么时候（1970 年以来的秒数）。
+    pub size: Option<f64>,
+    pub changed: Option<f64>,
+}
+
+/// 找文件时名字以外的条件。
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct Only {
+    /// 后缀，不带点。
+    pub ends: Vec<String>,
+    /// 字节。
+    pub over: Option<f64>,
+    pub under: Option<f64>,
+    /// 1970 年以来的秒数。
+    pub since: Option<f64>,
+    pub until: Option<f64>,
+    pub folders: bool,
+}
+impl Only {
+    /// 后缀会拼进给系统的问句里，只留字母和数字的。
+    fn clean(mut self) -> Self {
+        self.ends.retain(|end| !end.is_empty() && end.chars().all(char::is_alphanumeric));
+        self
+    }
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// 工具的一条命令，来自工具的清单。
@@ -82,8 +120,14 @@ pub struct Hit {
 pub struct CommandName {
     pub id: String,
     pub title: String,
+    /// 用户起的别名，没有就为空。
+    pub alias: String,
+    /// 在各种语言里叫什么。
+    pub names: Vec<String>,
     /// 其他能搜到它的词。
     pub keywords: Vec<String>,
+    /// 所属的工具叫什么。
+    pub tool: String,
 }
 
 /// 算式或换算的答案。
@@ -102,6 +146,14 @@ pub struct Answer {
 pub struct Use {
     pub count: u32,
     /// 1970 年以来的秒数。
+    pub last: f64,
+}
+
+/// 打了什么字以后选了一条，选过几次。
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct Picked {
+    pub typed: String,
+    pub count: u32,
     pub last: f64,
 }
 
@@ -132,6 +184,7 @@ struct Index {
     apps: Vec<Entry<Hit>>,
     commands: Vec<Entry<Hit>>,
     usage: Usage,
+    learned: Learned,
     folders: Vec<PathBuf>,
 }
 
@@ -148,7 +201,11 @@ fn now() -> u64 {
 }
 
 fn hit(id: String, kind: &str, title: String, path: String) -> Hit {
-    Hit { id, kind: kind.into(), title, path }
+    Hit { id, kind: kind.into(), title, path, via: None, size: None, changed: None }
+}
+
+fn shown(found: search::Found<Hit>) -> Hit {
+    Hit { via: found.via.map(str::to_owned), ..found.entry.item.clone() }
 }
 
 fn file_roots() -> Vec<PathBuf> {
@@ -158,6 +215,51 @@ fn file_hit(path: PathBuf) -> Hit {
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let path = path.to_string_lossy().into_owned();
     hit(path.clone(), "file", name, path)
+}
+
+/// 补上多大、什么时候改的。
+fn measured(mut one: Hit) -> Hit {
+    if let Ok(about) = std::fs::metadata(&one.path) {
+        one.size = about.is_file().then_some(about.len() as f64);
+        one.changed = about.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs_f64());
+    }
+    one
+}
+fn sort_files(all: &mut [Hit], sort: &str) {
+    let by = |f: fn(&Hit) -> Option<f64>| move |a: &Hit, b: &Hit| f(b).unwrap_or(-1.0).total_cmp(&f(a).unwrap_or(-1.0));
+    match sort {
+        "new" => all.sort_by(by(|h| h.changed)),
+        "big" => all.sort_by(by(|h| h.size)),
+        _ => {}
+    }
+}
+
+/// `~/Doc` 这样打到一半的位置，下面有什么：文件夹在前，按名字排。藏起来的要打了点才列。
+fn inside(typed: &str) -> Vec<Hit> {
+    let slash = |c| c == '/' || cfg!(windows) && c == '\\';
+    let full = match typed.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with(slash) => std::env::home_dir().unwrap_or_default().join(rest.trim_start_matches(slash)),
+        _ => PathBuf::from(typed),
+    };
+    if !full.is_absolute() {
+        return vec![];
+    }
+    let (folder, start) = if typed.ends_with(slash) || typed == "~" { (full, String::new()) } else {
+        (full.parent().map_or_else(|| full.clone(), PathBuf::from), full.file_name().unwrap_or_default().to_string_lossy().to_lowercase())
+    };
+    let mut found: Vec<Hit> = std::fs::read_dir(folder).into_iter().flatten().flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            name.starts_with(&start) && (!name.starts_with('.') || start.starts_with('.'))
+        })
+        .map(|e| {
+            let folder = e.path().is_dir() && e.path().extension().is_none_or(|x| x != "app");
+            Hit { kind: if folder { "folder" } else { "file" }.into(), ..file_hit(e.path()) }
+        })
+        .collect();
+    found.sort_by_key(|h| (h.kind != "folder", h.title.to_lowercase()));
+    found.truncate(200);
+    found
 }
 
 /// 在别的线程上做慢事。出错时记下来，按"什么都没有"处理。
@@ -180,9 +282,8 @@ impl Search {
         let entries = off_thread(move || {
             let apps = apps::scan(&apps::roots(), chinese).into_iter().map(|app| {
                 let path = app.path.to_string_lossy().into_owned();
-                let mut names = vec![app.name.as_str()];
-                names.extend(app.aliases.iter().map(String::as_str));
-                Entry::new(path.clone(), &names, hit(path.clone(), "app", app.name.clone(), path))
+                let names = std::iter::once((app.name.as_str(), search::TITLE)).chain(app.aliases.iter().map(|a| (a.as_str(), search::REAL)));
+                Entry::new(path.clone(), names, hit(path.clone(), "app", app.name.clone(), path.clone())).app()
             });
             apps.collect::<Vec<_>>()
         })
@@ -197,9 +298,11 @@ impl Search {
     pub fn set_commands(sys: System, commands: Vec<CommandName>) -> Result<(), String> {
         atlas_only(&sys)?;
         let entries = commands.into_iter().map(|c| {
-            let mut names = vec![c.title.as_str()];
-            names.extend(c.keywords.iter().map(String::as_str));
-            Entry::new(c.id.clone(), &names, hit(c.id.clone(), "command", c.title.clone(), String::new()))
+            let names = std::iter::once((&c.title, search::TITLE))
+                .chain(c.names.iter().filter(|n| **n != c.title).map(|n| (n, search::OTHER)))
+                .chain(c.keywords.iter().map(|k| (k, search::KEYWORD)))
+                .chain([(&c.tool, search::TOOL)]);
+            Entry::new(c.id.clone(), names.map(|(n, w)| (n.as_str(), w)), hit(c.id.clone(), "command", c.title.clone(), String::new())).alias(&c.alias)
         });
         let entries = entries.collect();
         with_index(|i| i.commands = entries);
@@ -212,23 +315,45 @@ impl Search {
         Ok(with_index(|i| {
             let limit = limit as usize;
             let (apps, commands) = (&i.apps, &i.commands);
-            search::rank(commands.iter().chain(apps), &text, &i.usage, now(), limit).into_iter().map(|e| e.item.clone()).collect()
+            search::rank(commands.iter().chain(apps), &text, &i.usage, &i.learned, now(), limit).into_iter().map(shown).collect()
         }))
     }
 
-    /// 文件，好的在前。比 `find` 慢，单独等。
-    pub async fn files(sys: System, text: String, limit: u32) -> Result<Vec<Hit>, String> {
+    /// 搜得多宽：`loose`、`usual`、`strict`，和认不认拼音。换了拼音要重新放一遍应用和命令。
+    pub fn set_options(sys: System, care: String, pinyin: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        search::choose(match care.as_str() { "loose" => search::Care::Loose, "strict" => search::Care::Strict, _ => search::Care::Usual }, pinyin);
+        Ok(())
+    }
+
+    /// 打了一半的位置下面有什么。
+    pub async fn inside(sys: System, typed: String) -> Result<Vec<Hit>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || inside(&typed)).await)
+    }
+
+    /// 文件，好的在前。比 `find` 慢，单独等。`sort` 是 `new` 或 `big` 时按改动时间或大小排。
+    pub async fn files(sys: System, text: String, only: Only, sort: String, limit: u32) -> Result<Vec<Hit>, String> {
         atlas_only(&sys)?;
         let found = off_thread(move || {
-            let entries: Vec<_> = files::find(&search::clean_query(&text), &file_roots())
+            let only = only.clean();
+            let paths = files::find(&search::clean_query(&text), &only, &file_roots());
+            let sort = if text.trim().is_empty() && sort.is_empty() { "new".to_owned() } else { sort };
+            if !sort.is_empty() {
+                let mut all: Vec<_> = paths.into_iter().map(|p| measured(file_hit(p))).collect();
+                sort_files(&mut all, &sort);
+                all.truncate(limit as usize);
+                return all;
+            }
+            let entries: Vec<_> = paths
                 .into_iter()
                 .map(|p| {
                     let one = file_hit(p);
-                    Entry::new(one.id.clone(), &[one.title.clone().as_str()], one)
+                    Entry::new(one.id.clone(), [(one.title.clone().as_str(), search::TITLE)], one)
                 })
                 .collect();
-            let usage = with_index(|i| i.usage.clone());
-            search::rank(&entries, &text, &usage, now(), limit as usize).into_iter().map(|e| e.item.clone()).collect()
+            let (usage, learned) = with_index(|i| (i.usage.clone(), i.learned.clone()));
+            search::rank(&entries, &text, &usage, &learned, now(), limit as usize).into_iter().map(shown).map(measured).collect()
         });
         Ok(found.await)
     }
@@ -236,7 +361,7 @@ impl Search {
     /// 最近打开过的文件，刚打开的在前。
     pub async fn recent_files(sys: System, limit: u32) -> Result<Vec<Hit>, String> {
         atlas_only(&sys)?;
-        Ok(off_thread(move || files::recent(&file_roots(), limit as usize).into_iter().map(file_hit).collect()).await)
+        Ok(off_thread(move || files::recent(&file_roots(), limit as usize).into_iter().map(file_hit).map(measured).collect()).await)
     }
 
     /// 除了个人文件夹，还在哪些文件夹里找文件。
@@ -247,7 +372,8 @@ impl Search {
     }
 
     /// 算式、换算、货币或日子的答案，不是就为空。`today` 是 `2026-12-25` 这样的。还没有汇率时 `text` 是空的。
-    pub fn answer(sys: System, text: String, today: String, chinese: bool) -> Result<Option<Answer>, String> {
+    /// `currency` 是用户常用的货币，空的按语言猜；`celsius` 是他看惯摄氏度。
+    pub fn answer(sys: System, text: String, today: String, chinese: bool, currency: String, celsius: bool) -> Result<Option<Answer>, String> {
         atlas_only(&sys)?;
         if let Some(found) = dates::answer(&text, &today) {
             let (text, value) = dates::shown(&found, chinese);
@@ -261,7 +387,10 @@ impl Search {
         if let Some(found) = calc::convert(&text) {
             return Ok(plain(found, None));
         }
-        if let Some(found) = money::convert(&text, chinese) {
+        if let Some(found) = calc::degrees(&text, celsius) {
+            return Ok(plain(found, None));
+        }
+        if let Some(found) = money::convert(&text, chinese, &currency) {
             return Ok(match found.value {
                 Some(value) => plain((value, found.unit), Some(found.date)),
                 None => Some(Answer { text: String::new(), value: String::new(), rates: Some(String::new()) }),
@@ -283,6 +412,25 @@ impl Search {
         atlas_only(&sys)?;
         with_index(|i| i.usage = usage.into_iter().map(|(id, u)| (id, (u.count, u.last as u64))).collect());
         Ok(())
+    }
+
+    /// 启动时把"打了什么选了哪条"放进来。
+    pub fn set_learned(sys: System, learned: HashMap<String, HashMap<String, Use>>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        let of = |picks: HashMap<String, Use>| picks.into_iter().map(|(id, u)| (id, (u.count, u.last as u64))).collect();
+        with_index(|i| i.learned = learned.into_iter().map(|(text, picks)| (text, of(picks))).collect());
+        Ok(())
+    }
+
+    /// 记下打这几个字时选了它。返回记在哪几个字下面，和新的记录，由界面存起来。
+    pub fn learn(sys: System, text: String, id: String) -> Result<Picked, String> {
+        atlas_only(&sys)?;
+        let typed = search::typed(&text);
+        Ok(with_index(|i| {
+            let entry = i.learned.entry(typed.clone()).or_default().entry(id).or_default();
+            *entry = (entry.0.saturating_add(1), now());
+            Picked { typed, count: entry.0, last: entry.1 as f64 }
+        }))
     }
 
     /// 记一次使用，返回新的记录，由界面存起来。
@@ -327,10 +475,38 @@ impl Shell {
         Ok(windows::ax::front().map(|app| app.name))
     }
 
+    /// 用户正在用的就是 Atlas 自己的窗口。面板不算，它不抢走别的应用。
+    pub fn in_front(sys: System) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(windows::ax::front().is_some_and(|app| app.pid as u32 == std::process::id()))
+    }
+
     /// 请求控制其他应用，并打开系统设置里的那一页。
     pub async fn ask_accessibility(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
         off_thread(windows::ax::request).await;
+        Ok(())
+    }
+
+    /// 系统设置的窗口在哪：左、上、宽、高，从主屏左上角算。没开着就是空的。
+    pub fn settings_window(sys: System) -> Result<Option<Vec<f64>>, String> {
+        atlas_only(&sys)?;
+        Ok(windows::ax::settings_window().map(|r| vec![r.x, r.y, r.w, r.h]))
+    }
+
+    /// 系统设置的权限列表收不收拖进去的应用。macOS 27.3 起不收，只能点加号。
+    pub fn takes_drop(sys: System) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(windows::ax::takes_drop())
+    }
+
+    /// 用户按住了 Atlas 的图标：把应用本身拖出去。
+    pub fn carry_atlas(sys: System) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(|mtm| {
+            carry::app(mtm);
+        });
         Ok(())
     }
 
@@ -383,11 +559,56 @@ impl Shell {
         Ok(off_thread(move || apps::copy_file(&PathBuf::from(path))).await)
     }
 
-    /// 打开面板时换成英文键盘，关上时换回来。
-    pub fn english_keyboard(sys: System, on: bool) -> Result<(), String> {
+    /// 主界面开着时在程序坞里有图标，也能用 ⌘Tab 切过来；关上就只留菜单栏。Windows 的任务栏本来就有。
+    pub fn dock_icon(sys: System, on: bool) -> Result<(), String> {
         atlas_only(&sys)?;
-        typing::english(on);
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(move |mtm| {
+            use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy as Policy};
+            NSApplication::sharedApplication(mtm).setActivationPolicy(if on { Policy::Regular } else { Policy::Accessory });
+        });
+        #[cfg(windows)]
+        let _ = on;
         Ok(())
+    }
+
+    /// 主界面左上角的红绿灯淡入、淡出，`seconds` 是多久。只有 Mac 上有。
+    pub fn traffic_lights(sys: System, title: String, on: bool, seconds: f64) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(move |mtm| lights::show(mtm, &title, on, seconds));
+        #[cfg(windows)]
+        let _ = (title, on, seconds);
+        Ok(())
+    }
+
+    /// 能选的输入法：编号和名字。
+    pub async fn keyboards(sys: System) -> Result<Vec<Vec<String>>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(typing::keyboards).await)
+    }
+
+    /// 打开面板时换成这个输入法，`english` 是英文键盘；空的是换回原来的。
+    pub fn use_keyboard(sys: System, id: Option<String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        typing::switch(id);
+        Ok(())
+    }
+
+    /// 连按两下 `cmd`、`alt`、`ctrl`、`shift` 时说一声；空的是不听了。
+    pub fn watch_twice(sys: System, key: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(move |_| twice::set(&key));
+        #[cfg(not(target_os = "macos"))]
+        drop(key); // 界面上没有这个选择
+        Ok(())
+    }
+
+    /// 用户正在打字的那块屏是第几块；说不准是 `-1`。
+    pub fn typing_screen(sys: System) -> Result<i32, String> {
+        atlas_only(&sys)?;
+        Ok(windows::ax::typing_screen())
     }
 
     /// 鼠标指针在哪。Mac 从主屏左下角算起、向上为正；Windows 从所在那块屏的左上角算起。
@@ -401,6 +622,55 @@ impl Shell {
     pub async fn selected_text(sys: System) -> Result<Option<String>, String> {
         atlas_only(&sys)?;
         Ok(off_thread(selection::text).await)
+    }
+
+    /// 用户在访达里选中的文件。
+    pub async fn selected_files(sys: System) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(|| windows::ax::selected_files().iter().map(|p| p.to_string_lossy().into_owned()).collect()).await)
+    }
+
+    /// 放一声系统自带的提示音，按名字，例如 `Tink`。
+    pub fn sound(sys: System, name: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        #[cfg(target_os = "macos")]
+        tools::runner::on_main(move |_| {
+            if let Some(sound) = objc2_app_kit::NSSound::soundNamed(&objc2_foundation::NSString::from_str(&name)) {
+                sound.stop();
+                sound.play();
+            }
+        });
+        #[cfg(not(target_os = "macos"))]
+        drop(name); // 界面上没有这个选择
+        Ok(())
+    }
+
+    /// 图标和缩略图的缓存占多大，字节。`clear` 是清掉，返回清掉了多少。
+    pub async fn cache(sys: System, clear: bool) -> Result<f64, String> {
+        atlas_only(&sys)?;
+        let folder = nsh_core::cache_dir().ok_or("no cache folder")?;
+        Ok(off_thread(move || {
+            let mine = ["icons", "looks"].map(|name| folder.join(name));
+            let size: u64 = mine.iter().map(|one| tools::package::size(one)).sum();
+            if clear {
+                mine.iter().for_each(|one| _ = std::fs::remove_dir_all(one));
+            }
+            size as f64
+        })
+        .await)
+    }
+
+    /// 日志在哪。
+    pub fn log_file(sys: System) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        Ok(nsh_core::data_dir().map(|d| d.join("logs/app.log")).filter(|p| p.exists()).map(|p| p.to_string_lossy().into_owned()))
+    }
+
+    /// 用户用鼠标选中文字时说一声，或者不再说。
+    pub fn watch_picks(sys: System, on: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        tools::runner::on_main(move |_| windows::pick::set(on));
+        Ok(())
     }
 
     /// 用户正在打字的地方；取不到光标就给他正在用的窗口。
@@ -454,15 +724,15 @@ pub struct Tools;
 #[module]
 impl Tools {
     /// 装了哪些工具，类型见 `src/tools.ts`。
-    pub fn list(sys: System, chinese: bool) -> Result<JsonValue, String> {
+    pub fn list(sys: System, languages: Vec<String>) -> Result<JsonValue, String> {
         atlas_only(&sys)?;
-        tools::with_store(|s| s.all().iter().map(|(id, tool)| tools::describe(id, tool, chinese)).collect())
+        tools::with_store(|s| s.all().iter().map(|(id, tool)| tools::describe(id, tool, &languages)).collect())
     }
 
     /// 文件夹里是什么工具，不安装。
-    pub async fn inspect(sys: System, folder: String, chinese: bool) -> Result<JsonValue, String> {
+    pub async fn inspect(sys: System, folder: String, languages: Vec<String>) -> Result<JsonValue, String> {
         atlas_only(&sys)?;
-        Ok(off_thread(move || tools::inspect(&PathBuf::from(folder), chinese)).await)
+        Ok(off_thread(move || tools::inspect(&PathBuf::from(folder), &languages)).await)
     }
 
     /// 随 Atlas 一起来的工具在哪些文件夹里。
@@ -478,18 +748,14 @@ impl Tools {
         let source = if tools::official().contains(&folder) { Source::Official } else { Source::Folder };
         let id = tools::with_store(|s| if s.source_of(&folder).is_some() { s.install_package(&folder) } else { s.install(&folder, source) })?
             .map_err(|p| p.to_string())?;
-        if apps::screen_reader() {
-            // 旁白自己用 ⌃⌥，新工具建议的这类快捷键先不设，由用户自己选
-            tools::change(&id, |t| t.drop_default_hotkeys("ctrl+alt+"))?;
-        }
         tools::stop(&id);
         Ok(id)
     }
 
     /// 市场现在有什么，类型见 `src/market.ts`。
-    pub fn market(sys: System, chinese: bool) -> Result<JsonValue, String> {
+    pub fn market(sys: System, languages: Vec<String>) -> Result<JsonValue, String> {
         atlas_only(&sys)?;
-        tools::market(chinese)
+        tools::market(&languages)
     }
 
     /// 选中的文字能问哪些工具。
@@ -620,7 +886,7 @@ impl Tools {
     /// 改一条命令的快捷键；空字符串是不要。
     pub fn set_hotkey(sys: System, id: String, command: String, keys: String) -> Result<(), String> {
         atlas_only(&sys)?;
-        tools::change(&id, |t| _ = t.hotkeys.insert(command, keys))
+        tools::change(&id, |t| t.set_hotkey(command, keys))
     }
 
     /// 同步现在怎样：`folder`、`last` 上次什么时候、`error`。没开就是空的。
@@ -732,10 +998,10 @@ impl Tools {
         Ok(())
     }
 
-    /// 语言和主题颜色，工具启动时能读到，换了也会收到。
-    pub fn set_look(sys: System, look: HashMap<String, JsonValue>) -> Result<(), String> {
+    /// 语言和主题颜色，工具启动时能读到，换了也会收到。`styles` 是每个工具自己不一样的部分。
+    pub fn set_look(sys: System, look: HashMap<String, JsonValue>, styles: HashMap<String, JsonValue>) -> Result<(), String> {
         atlas_only(&sys)?;
-        tools::runner::set_look(look.into_iter().collect());
+        tools::runner::set_look(look.into_iter().collect(), styles.into_iter().collect());
         Ok(())
     }
 
@@ -756,6 +1022,20 @@ impl Tools {
     pub fn has_program(sys: System, tool: String) -> Result<bool, String> {
         atlas_only(&sys)?;
         Ok(program::busy(&tool))
+    }
+
+    /// 每个工具占多少：`data` 是存的数据，`memory` 是它自己的程序占的内存，都是字节；`on` 是引擎开着。
+    pub async fn footprint(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        let work = || {
+            let memory = program::memory();
+            tools::with_store(|s| {
+                let of = |id: &String| serde_json::json!({ "data": tools::package::size(&s.data_dir(id)), "memory": memory.get(id).copied().unwrap_or(0), "on": s.last_running().contains(id) });
+                s.all().keys().map(|id| (id.clone(), of(id))).collect::<serde_json::Map<_, _>>()
+            })
+            .unwrap_or_default()
+        };
+        Ok(JsonValue::Object(off_thread(work).await))
     }
 
     /// 上次在运行的工具。

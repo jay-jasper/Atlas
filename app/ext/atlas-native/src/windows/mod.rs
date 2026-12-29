@@ -9,6 +9,7 @@ mod hold;
 mod mouse;
 #[cfg_attr(windows, path = "../win/overlay.rs")]
 mod overlay;
+pub mod pick;
 pub mod snap;
 mod stash;
 

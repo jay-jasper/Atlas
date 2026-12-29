@@ -1,11 +1,14 @@
 // 运行工具：发消息给它，收它发来的事，没回应就重启，闲久了就停。
-import { Tools } from "atlas-native";
+import { Shell, Tools } from "atlas-native";
 import { computed, signal } from "nsh";
-import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice } from "./notices";
+import { onDock } from "./dock";
+import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
+import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
 import { recordUse } from "./search";
+import { chooseLook } from "./state";
 import type { Bounds } from "nsh";
 import { t } from "./text";
-import { type Command, commands, type KnownCommand, refreshTools, toolOf, tools } from "./tools";
+import { type Command, commands, type KnownCommand, refreshTools, seen, toolOf, tools } from "./tools";
 
 /** 工具要 Atlas 画的部分。 */
 export interface Chrome {
@@ -85,6 +88,10 @@ export interface Screen {
   grid: (request: GridRequest, done: (chosen: Box | null) => void) => void;
   /** 粘贴队列还剩什么；停了是 `null`。 */
   queue: (state: QueueState | null) => void;
+  /** 用户在别的应用里选中了文字；`null` 是又按了鼠标。 */
+  picked: (text: string | null) => void;
+  /** 连按了两下修饰键。 */
+  twice: () => void;
   /** 回答选了哪个窗口。 */
   assist: (request: AssistRequest, done: (chosen: number | null) => void) => void;
 }
@@ -103,6 +110,8 @@ export function attach(to: Screen, sender = send): void {
   send = sender;
 }
 
+/** 开着自己的大窗口的工具。 */
+const desks = signal<string[]>([]);
 const chromes = signal<Record<string, Chrome>>({});
 export const chromeOf = (tool: string): Chrome => chromes()[tool] ?? {};
 const broken = signal<Record<string, string>>({});
@@ -136,12 +145,13 @@ export function choose(question: Question, choice: number | null): void {
   else Tools.choose(question.tool, question.id, choice);
 }
 
-/** 用户上次运行或装好它是什么时候。工具只有在这之后不久才能主动打扰。 */
+/** 用户上次运行或装好它是什么时候。工具只有在这之后不久，或者它自己的大窗口正用着，才能主动打扰。 */
 const invited = new Map<string, { at: number; for: number }>();
 export const invite = (tool: string, minutes: number) => void invited.set(tool, { at: Date.now(), for: minutes * 60_000 });
 const welcome = (tool: string) => {
   const last = invited.get(tool);
   if (last !== undefined && Date.now() - last.at < last.for) return true;
+  if (desks().includes(tool) && Shell.inFront()) return true;
   return screen.showing()?.startsWith(`${tool}/`) ?? false; // 用户正看着它
 };
 
@@ -164,6 +174,8 @@ export function stopTool(id: string): void {
   widgets.update((all) => without(all, id));
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
+  desks.update((all) => all.filter((one) => one !== id));
+  onDock(id, false);
   forgetNotices(id);
   forgetActivities(id);
   listeners.delete(id);
@@ -232,7 +244,7 @@ export function restart(id: string): void {
   start(id);
 }
 
-export function run(id: string, input: { text?: string; files?: string[] } | null = null): void {
+export function run(id: string, input: Given | null = null): void {
   const command = commands().get(id);
   if (!command) return;
   const { tool } = command;
@@ -250,6 +262,13 @@ export function run(id: string, input: { text?: string; files?: string[] } | nul
   expectAnswer(tool.id);
 }
 
+/** 打开命令时带过去的。 */
+export interface Given {
+  text?: string;
+  files?: string[];
+  /** 在搜索框右边填的，按格子的编号。 */
+  args?: Record<string, string>;
+}
 export const tell = (tool: string, name: string, data: unknown = null) => send(tool, name, data);
 
 /** 卡片里的一行。 */
@@ -329,20 +348,25 @@ export interface Activity {
   command?: string;
   input?: { text?: string; id?: string };
 }
-let activities: (Activity & { tool: string; name: string })[] = [];
+/** `asked`：用户开的头。做完那一刻算他刚用过，录完屏才能接着打开编辑器。 */
+const activities = signal<(Activity & { tool: string; name: string; asked: boolean })[]>([]);
+/** 工具正在忙的事，菜单栏和主界面拿去显示。 */
+export const working = () => activities();
 const watchers = new Set<string>();
-const shareActivities = () => watchers.forEach((id) => send(id, "activities", activities));
+const shareActivities = () => watchers.forEach((id) => send(id, "activities", activities()));
 function setActivity(tool: string, next: Activity): void {
-  const rest = activities.filter((a) => a.tool !== tool || a.id !== next.id);
-  if (!next.title && rest.length === activities.length) return;
-  activities = next.title ? [...rest, { ...next, tool, name: toolOf(tool)?.name ?? tool }].slice(-20) : rest;
+  const rest = activities().filter((a) => a.tool !== tool || a.id !== next.id);
+  const old = activities().find((a) => a.tool === tool && a.id === next.id);
+  if (!next.title && !old) return;
+  if (!next.title && old?.asked) invite(tool, 1);
+  activities.set(next.title ? [...rest, { ...next, tool, name: toolOf(tool)?.name ?? tool, asked: old ? old.asked : welcome(tool) }].slice(-20) : rest);
   shareActivities();
 }
 function forgetActivities(tool: string): void {
   watchers.delete(tool);
-  const rest = activities.filter((a) => a.tool !== tool);
-  if (rest.length === activities.length) return;
-  activities = rest;
+  const rest = activities().filter((a) => a.tool !== tool);
+  if (rest.length === activities().length) return;
+  activities.set(rest);
   shareActivities();
 }
 
@@ -352,6 +376,7 @@ export const troubleOf = (tool: string) => troubles()[tool];
 
 /** 暂停了记录的工具，菜单栏图标跟着变。 */
 const quiet = signal<string[]>([]);
+export const pausedIds = () => quiet();
 export const pausedNames = () => quiet().map((id) => toolOf(id)?.name ?? id);
 
 /** 能接收这段文字的命令，不算它自己的。 */
@@ -420,6 +445,20 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       }]);
       return screen.ask();
     }
+    case "window": {
+      // 它自己的大窗口开着，引擎就不能停
+      const open = (data as { open?: boolean } | null)?.open === true;
+      desks.update((all) => (open ? [...new Set([...all, tool])] : all.filter((id) => id !== tool)));
+      lastUsed.set(tool, Date.now());
+      return onDock(tool, open);
+    }
+    case "look":
+      return chooseLook(tool, String((data as { id: string }).id));
+    case "settings":
+      return refreshTools();
+    case "card":
+      if (welcome(tool)) screen.openCard(tool);
+      return;
     case "close":
       if (showing) (data as { back?: boolean } | null)?.back ? screen.back() : screen.close();
       return;
@@ -428,8 +467,8 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       const name = toolOf(tool)?.name ?? tool;
       ring(tool, false);
       void showNotice(tool, name, notice).then((shown) => {
-        // 系统不让发通知，至少在屏幕下方说一声
-        if (!shown) screen.notify(`${name}：${notice.title}${notice.body ? `，${notice.body}` : ""}`);
+        // 用户要这样的，或者系统不让发通知，就在屏幕上说一声；关了的、勿扰时不说
+        if (!shown && wayOf(tool) !== "off") screen.notify(`${name}：${notice.title}${notice.body ? `，${notice.body}` : ""}`);
         Tools.choose(tool, request, shown);
       });
       return;
@@ -468,10 +507,10 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return void listeners.add(tool);
     case "activities":
       watchers.add(tool);
-      return send(tool, "activities", activities);
+      return send(tool, "activities", activities());
     case "activityPress": {
       const { of, id } = data as { of: string; id: string };
-      const found = activities.find((a) => a.tool === of && a.id === id);
+      const found = activities().find((a) => a.tool === of && a.id === id);
       if (found?.command && commands().has(`${of}/${found.command}`)) run(`${of}/${found.command}`, found.input ?? {});
       return;
     }
@@ -543,6 +582,29 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       }]);
       return screen.ask();
     }
+    case "hotkeyList": {
+      const own = toolOf(tool);
+      return Tools.choose(tool, (data as { request: number }).request, (own ? seen(own) : []).map((c) => ({ id: c.id.slice(tool.length + 1), title: c.title, keys: c.hotkey ?? "", problem: hotkeyProblem(c.id) ?? null })));
+    }
+    case "hotkey": {
+      // 用户在工具自己的界面里录的。官方的直接换，别人写的先问一句，免得它自己偷偷占键
+      const { request, id, keys } = data as { request: number; id: string; keys: string };
+      const answer = (yes: boolean) => Tools.choose(tool, request, yes);
+      const command = `${tool}/${id}`;
+      if (!welcome(tool) || !commands().has(command) || typeof keys !== "string" || (keys && !globalKeys(keys)) || asked().some((q) => q.tool === tool)) return answer(false);
+      if (toolOf(tool)?.source === "official") {
+        setHotkey(command, keys);
+        return answer(true);
+      }
+      asked.update((all) => [...all, {
+        tool, id: request, text: t("ask.hotkeys", { count: 1 }), options: [t("ask.allow"), t("ask.deny")],
+        then(choice) {
+          if (choice === 0) setHotkey(command, keys);
+          answer(choice === 0);
+        },
+      }]);
+      return screen.ask();
+    }
     case "welcome":
       return Tools.choose(tool, (data as { request: number }).request, welcome(tool));
     case "progress": {
@@ -550,6 +612,12 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       if (text === null) return screen.progress(null);
       return welcome(tool) ? screen.progress(String(text), cancel ? () => send(tool, "cancel", null) : undefined) : undefined;
     }
+    case "pick":
+      return screen.picked((data as { text: string }).text);
+    case "twice":
+      return screen.twice();
+    case "pickOver":
+      return screen.picked(null);
     case "queue":
       return screen.queue(data as QueueState | null);
     case "grid":
@@ -578,7 +646,7 @@ function check(): void {
     if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) expectAnswer(tool.id);
   }
   for (const [id, at] of lastUsed) {
-    const busy = toolOf(id)?.background || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || Tools.hasProgram(id);
+    const busy = toolOf(id)?.background || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || Tools.hasProgram(id);
     if (!busy && Date.now() - at > IDLE_MS) stopTool(id);
   }
 }

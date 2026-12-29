@@ -5,14 +5,13 @@ import { Input } from "nsh/base";
 import { t } from "../text";
 import { brokenReason, farewell, restart, start, stopTool, troubleOf } from "../runner";
 import type { Shape } from "../shapes";
-import { colors } from "../state";
 import { type Offer, fetchOffer, isBusy, during, reasonOf, refreshMarket, update, updates } from "../market";
 import { alpha } from "../theme";
 import { hasCard, isOnHome, refreshTools, seen, type Setting, showCard, type Tool, toggleOnHome, toolOf } from "../tools";
 import { AppsSetting } from "./AppsSetting";
 import { HotkeyLine } from "./HotkeyLine";
 import { openInstall, sizeText, sourceName } from "./Install";
-import { accent, Button, Choice, fieldStyle, Group, Heading, Line, Toggle } from "./parts";
+import { accent, Button, Choice, fieldStyle, Group, Heading, Line, Look, Toggle } from "./parts";
 import { PermissionLine, permissionName } from "./Permissions";
 import { TOOL_HEIGHT } from "./ToolView";
 
@@ -24,16 +23,21 @@ export function ToolCard(props: { tool: string; gone: () => void }) {
   );
 }
 
-function Card(props: { tool: Tool; gone: () => void }) {
+/** 开或者停用一个工具。 */
+export async function enable(tool: Tool, on: boolean): Promise<void> {
+  if (!on) await farewell(tool.id);
+  Tools.enable(tool.id, on);
+  refreshTools();
+  if (!on) stopTool(tool.id);
+  else if (tool.background) start(tool.id);
+}
+
+/** `bare`：名字和开关已经在外面画了。 */
+export function Card(props: { tool: Tool; gone: () => void; bare?: boolean }) {
+  const colors = Look();
   const removing = signal(false);
   const id = () => props.tool.id;
-  const enable = async (on: boolean) => {
-    if (!on) await farewell(id());
-    Tools.enable(id(), on);
-    refreshTools();
-    if (!on) stopTool(id());
-    else if (props.tool.background) start(id());
-  };
+  const offer = () => updates().find((one) => one.id === id());
   const remove = async (deleteData: boolean) => {
     await farewell(id());
     stopTool(id());
@@ -44,10 +48,13 @@ function Card(props: { tool: Tool; gone: () => void }) {
   };
   return (
     <View style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 20 }}>
+      <If when={!props.bare || props.tool.problem || troubleOf(id()) || brokenReason(id()) || (props.tool.widget && props.tool.enabled) || offer()}>
       <Group colors={colors()}>
-      <Line colors={colors()} title={props.tool.name} note={props.tool.summary}>
-        <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(on)} />
-      </Line>
+      <If when={!props.bare}>
+        <Line colors={colors()} title={props.tool.name} note={props.tool.summary}>
+          <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(props.tool, on)} />
+        </Line>
+      </If>
       <If when={props.tool.problem}>
         {(problem) => (
           <Line colors={colors()} title={t(problem().key, { detail: problem().detail })}>
@@ -79,15 +86,16 @@ function Card(props: { tool: Tool; gone: () => void }) {
           <Toggle label={t("home.widget")} on={hasCard(id())} onChange={(on) => showCard(id(), on)} />
         </Line>
       </If>
-      <If when={updates().find((offer) => offer.id === id())}>{(offer) => <UpdateLine offer={offer()} />}</If>
+      <If when={offer()}>{(offer) => <UpdateLine offer={offer()} />}</If>
       </Group>
+      </If>
       <If when={seen(props.tool).length}>
         <View style={{ gap: 6 }}>
           <Heading colors={colors()}>{t("card.commands")}</Heading>
           <Group colors={colors()}>
           <Each of={seen(props.tool)} key={(c) => c.id}>
             {(command) => (
-              <HotkeyLine tool={id()} command={command()} colors={colors()}>
+              <HotkeyLine command={command()} colors={colors()}>
                 <Button colors={colors()} title={t(isOnHome(command().id) ? "home.removeIcon" : "home.addIcon")} onPress={() => toggleOnHome(command().id)} />
               </HotkeyLine>
             )}
@@ -158,6 +166,7 @@ function Card(props: { tool: Tool; gone: () => void }) {
 
 /** 有新版：直接换上；多要权限的，先到安装页看清楚。 */
 export function UpdateLine(props: { offer: Offer }) {
+  const colors = Look();
   const failed = signal("");
   const go = async () => {
     failed.set("");
@@ -182,6 +191,7 @@ const saveSetting = (tool: string, id: string, value: unknown) => {
 
 /** 工具的窗口打开成什么样，每种画个大概。 */
 function WindowSetting(props: { tool: string; setting: Setting }) {
+  const colors = Look();
   return (
     <View style={{ marginLeft: 12, paddingRight: 12, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderColor: alpha(colors().text, 0.1) }}>
       <Text style={{ fontSize: 13, color: colors().text }}>{props.setting.title}</Text>
@@ -207,6 +217,7 @@ function WindowSetting(props: { tool: string; setting: Setting }) {
 
 /** 一块小屏幕：灰的是用户的文章，深的是工具的窗口。 */
 function Sketch(props: { shape: Shape | "panel" }) {
+  const colors = Look();
   const ink = (strength: number) => alpha(colors().text, strength);
   const at = { caret: { left: 40, top: 31, width: 40, height: 40 }, bottom: { left: 5, right: 5, bottom: 5, height: 26 }, side: { right: 5, top: 5, bottom: 5, width: 28 }, panel: { left: 26, right: 26, top: 18, height: 42 } }[props.shape];
   return (
@@ -219,6 +230,7 @@ function Sketch(props: { shape: Shape | "panel" }) {
 }
 
 function SettingLine(props: { tool: string; setting: Setting }) {
+  const colors = Look();
   const save = (value: unknown) => saveSetting(props.tool, props.setting.id, value);
   const field = (value: string, onChange: (text: string) => void, width: number) => (
     <Input

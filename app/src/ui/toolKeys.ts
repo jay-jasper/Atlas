@@ -2,6 +2,7 @@
 import { effect, keymap } from "nsh";
 import { t } from "../text";
 import { chromeOf, takers, tell } from "../runner";
+import { chooseLook, lookNow, looksOf } from "../state";
 import type { Action } from "./ActionMenu";
 
 /** 这些键 Atlas 自己用，工具的动作不能占。 */
@@ -31,12 +32,14 @@ export function bindTool(tool: () => string | undefined, typing: () => boolean, 
   });
 }
 
-/** `⌘K` 里的事：工具自己的，能把选中的文字交给谁，和工具详情。 */
+/** `⌘K` 里的事：工具自己的，能把选中的文字交给谁，换成它的另一套样子，和工具详情。 */
 export function toolActions(id: string, run: (command: string, input: { text?: string }) => void, openCard: (tool: string) => void): Action[] {
   const { actions = [], text } = chromeOf(id);
   return [
     ...actions.map(({ title, shortcut }) => ({ title, shortcut, run: () => tell(id, "act", { title }) })),
     ...(text ? takers(id).map((c) => ({ title: c.title, run: () => run(c.id, { text }) })) : []),
+    ...looksOf(id).filter((look) => look !== lookNow(id)).map((look) => ({ title: t("look.change", { name: look.name }), run: () => chooseLook(id, look.id) })),
+    ...(lookNow(id) ? [{ title: t("look.follow"), run: () => chooseLook(id, "follow") }] : []),
     { title: t("action.card"), run: () => openCard(id) },
   ];
 }

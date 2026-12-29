@@ -24,8 +24,8 @@ impl Drop for Watch {
     }
 }
 
-/// 听左键和拖动，或者只听移动。
-pub fn watch(buttons: bool, f: impl Fn(Main, Kind) + 'static) -> Option<Watch> {
+/// 听左键和拖动，或者只听移动。`name` 只有 Windows 用。
+pub fn watch(_name: &str, buttons: bool, f: impl Fn(Main, Kind) + 'static) -> Option<Watch> {
     let mask = if buttons { NSEventMask::LeftMouseDown | NSEventMask::LeftMouseDragged | NSEventMask::LeftMouseUp } else { NSEventMask::MouseMoved };
     let handler = RcBlock::new(move |event: std::ptr::NonNull<NSEvent>| {
         // 系统给的事件，在这次调用里一直有效

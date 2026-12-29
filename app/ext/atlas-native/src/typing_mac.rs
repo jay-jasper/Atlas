@@ -1,11 +1,11 @@
 //! 替用户按键、看输入法，Mac 上的写法。Windows 的在 `win/typing.rs`。
 
-use std::{ptr::NonNull, thread::sleep, time::{Duration, Instant}};
+use std::{ffi::c_void, ptr::NonNull, thread::sleep, time::{Duration, Instant}};
 
 use dispatch2::DispatchQueue;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSApplication, NSRunningApplication};
-use objc2_core_foundation::{CFRetained, CFString, CFType};
+use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGSessionCopyCurrentDictionary};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSNumber, NSString};
 use unicode_segmentation::UnicodeSegmentation;
@@ -81,6 +81,12 @@ unsafe extern "C" {
     fn TISCopyCurrentKeyboardInputSource() -> Option<NonNull<CFType>>;
     fn TISCopyCurrentASCIICapableKeyboardLayoutInputSource() -> Option<NonNull<CFType>>;
     fn TISSelectInputSource(source: &CFType) -> i32;
+    fn TISCreateInputSourceList(filter: *const c_void, all: u8) -> Option<NonNull<CFArray>>;
+    static kTISPropertyInputSourceID: &'static CFString;
+    static kTISPropertyLocalizedName: &'static CFString;
+    static kTISPropertyInputSourceCategory: &'static CFString;
+    static kTISCategoryKeyboardInputSource: &'static CFString;
+    static kTISPropertyInputSourceIsSelectCapable: &'static CFString;
     fn TISGetInputSourceProperty(source: &CFType, key: &CFString) -> *const CFType;
     static kTISPropertyBundleID: &'static CFString;
     static kTISPropertyInputSourceType: &'static CFString;
@@ -168,19 +174,40 @@ pub fn release_keyboard() {
     });
 }
 
-/// 打开面板时换成英文键盘，关上时换回来。只能在主线程上叫，所以排过去做。
-pub fn english(on: bool) {
+/// 现在能选的，和它的编号。只能在主线程上叫。
+fn sources() -> Vec<(String, String, CFRetained<CFType>)> {
+    let Some(list) = (unsafe { TISCreateInputSourceList(std::ptr::null(), 0) }) else { return vec![] };
+    let list: CFRetained<CFArray<CFType>> = unsafe { CFRetained::cast_unchecked(CFRetained::from_raw(list)) };
+    let text = |source: &CFType, key| unsafe { TISGetInputSourceProperty(source, key).as_ref() }.and_then(|v| v.downcast_ref::<CFString>()).map(ToString::to_string);
+    list.iter()
+        .filter_map(|source| unsafe {
+            let able = TISGetInputSourceProperty(&source, kTISPropertyInputSourceIsSelectCapable).as_ref().and_then(|v| v.downcast_ref::<CFBoolean>()).is_some_and(CFBoolean::as_bool);
+            (able && text(&source, kTISPropertyInputSourceCategory)? == kTISCategoryKeyboardInputSource.to_string())
+                .then_some((text(&source, kTISPropertyInputSourceID)?, text(&source, kTISPropertyLocalizedName)?, source))
+        })
+        .collect()
+}
+pub fn keyboards() -> Vec<Vec<String>> {
+    let mut found = vec![];
+    DispatchQueue::main().exec_sync(|| found = sources().into_iter().map(|(id, name, _)| vec![id, name]).collect());
+    found
+}
+
+/// 打开面板时换输入法，`english` 是英文键盘；关上时换回来。只能在主线程上叫，所以排过去做。
+pub fn switch(to: Option<String>) {
     thread_local!(static BEFORE: std::cell::RefCell<Option<CFRetained<CFType>>> = const { std::cell::RefCell::new(None) });
     DispatchQueue::main().exec_async(move || {
-        if !on {
+        let Some(to) = to else {
             if let Some(before) = BEFORE.take() {
                 unsafe { TISSelectInputSource(&before) };
             }
             return;
-        }
+        };
         let (Some(now), Some(english)) = (unsafe { (TISCopyCurrentKeyboardInputSource(), TISCopyCurrentASCIICapableKeyboardLayoutInputSource()) }) else { return };
         let (now, english) = unsafe { (CFRetained::from_raw(now), CFRetained::from_raw(english)) };
+        let wanted = if to == "english" { Some(english) } else { sources().into_iter().find(|s| s.0 == to).map(|s| s.2) };
+        let Some(wanted) = wanted else { return }; // 选过的输入法后来删了
         BEFORE.with_borrow_mut(|before| _ = before.get_or_insert(now));
-        unsafe { TISSelectInputSource(&english) };
+        unsafe { TISSelectInputSource(&wanted) };
     });
 }

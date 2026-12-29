@@ -62,7 +62,7 @@ fn start(mtm: Main, id: &str) -> Result<Rc<AppView>, String> {
     let code = std::fs::read_to_string(folder.join("bundle.js")).map_err(|e| e.to_string())?;
     let view = slot::make(mtm, options(id, &folder, &data))?;
     let host = view.host();
-    host.set_params(PARAMS.lock().unwrap_or_else(|e| e.into_inner()).clone());
+    host.set_params(look_of(id));
     for (call, _) in permissions::CALLS {
         let id = id.to_owned();
         host.handle(*call, move |mut request| {
@@ -96,19 +96,45 @@ fn remember_running() {
 /// 每个工具启动时就能读到的东西：语言、主题颜色。
 static PARAMS: LazyLock<Mutex<Map<String, Value>>> = LazyLock::new(Mutex::default);
 
-/// 工具里的文字用不用中文。
-pub fn chinese() -> bool {
-    PARAMS.lock().unwrap_or_else(|e| e.into_inner()).get("chinese") != Some(&json!(false))
+/// 用户的语言，最想看的在前。
+pub fn languages() -> Vec<String> {
+    let params = PARAMS.lock().unwrap_or_else(|e| e.into_inner());
+    params.get("languages").and_then(|all| serde_json::from_value(all.clone()).ok()).unwrap_or_default()
+}
+/// 这个工具现在用哪种语言。
+pub fn language(id: &str) -> String {
+    look_of(id).get("language").and_then(Value::as_str).unwrap_or("en").to_owned()
 }
 
-/// 换了语言或主题，正在运行的也告诉它们。
-pub fn set_look(look: Map<String, Value>) {
-    *PARAMS.lock().unwrap_or_else(|e| e.into_inner()) = look.clone();
+/// 每个工具自己不一样的部分，按工具编号。
+static STYLES: LazyLock<Mutex<Map<String, Value>>> = LazyLock::new(Mutex::default);
+
+fn look_of(id: &str) -> Map<String, Value> {
+    let mut look = PARAMS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(Value::Object(own)) = STYLES.lock().unwrap_or_else(|e| e.into_inner()).get(id) {
+        look.extend(own.clone());
+    }
+    look
+}
+
+/// 换了语言、主题或者某个工具的样子，正在运行的也告诉它们。
+pub fn set_look(look: Map<String, Value>, styles: Map<String, Value>) {
+    *PARAMS.lock().unwrap_or_else(|e| e.into_inner()) = look;
+    *STYLES.lock().unwrap_or_else(|e| e.into_inner()) = styles;
     on_main(move |_| {
-        for engine in ENGINES.with_borrow(|all| all.values().cloned().collect::<Vec<_>>()) {
-            let _ = engine.host().send("look", Value::Object(look.clone()));
+        for (id, engine) in ENGINES.with_borrow(|all| all.iter().map(|(id, e)| (id.clone(), e.clone())).collect::<Vec<_>>()) {
+            let _ = engine.host().send("look", Value::Object(look_of(&id)));
         }
     });
+}
+
+#[cfg(test)]
+#[test]
+fn a_tool_can_look_different() {
+    *PARAMS.lock().unwrap() = json!({ "dark": false, "font": "system" }).as_object().cloned().unwrap();
+    *STYLES.lock().unwrap() = json!({ "a.b": { "dark": true } }).as_object().cloned().unwrap();
+    assert_eq!(json!(look_of("a.b")), json!({ "dark": true, "font": "system" }));
+    assert_eq!(json!(look_of("a.c")), json!({ "dark": false, "font": "system" }));
 }
 
 /// 给工具发一件事，没在运行就先启动。

@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::permissions;
 
 /// Atlas 提供的接口版本：主版本、次版本。
-pub const API: (u32, u32) = (1, 2);
+pub const API: (u32, u32) = (1, 4);
 const MAX_ON_HOME: usize = 3;
 /// 卡片里最多几条命令，几行内容。
 const MAX_IN_WIDGET: usize = 8;
@@ -34,6 +34,39 @@ impl Default for Text {
     fn default() -> Self {
         Text::One(String::new())
     }
+}
+
+/// 语言标签换成好比的样子。中文按用哪种字分：`zh`、`zh-CN` 是 `zh-hans`，`zh-TW` 是 `zh-hant`。
+fn plain_tag(tag: &str) -> String {
+    let tag = tag.replace('_', "-").to_lowercase();
+    let mut parts = tag.split('-');
+    if parts.next() != Some("zh") {
+        return tag;
+    }
+    let rest: Vec<_> = parts.collect();
+    let old = !rest.contains(&"hans") && rest.iter().any(|p| ["hant", "tw", "hk", "mo"].contains(p));
+    if old { "zh-hant" } else { "zh-hans" }.into()
+}
+fn base(tag: &str) -> &str {
+    tag.split('-').next().unwrap_or(tag)
+}
+
+/// 有的几种里，用户最想看的是哪种。逐个找：一样的、去掉地区一样的、同一种语言的；都没有用英文，再没有用第一种。
+pub fn closest<'a>(have: impl Iterator<Item = &'a str> + Clone, wanted: &[String]) -> Option<&'a str> {
+    let find = |fits: &dyn Fn(&str) -> bool| have.clone().find(|tag| fits(&plain_tag(tag)));
+    let near = |want: &String| {
+        let want = plain_tag(want);
+        let mut part = want.as_str();
+        loop {
+            if let Some(found) = find(&|tag| tag == part) {
+                return Some(found);
+            }
+            let Some((shorter, _)) = part.rsplit_once('-') else { break };
+            part = shorter;
+        }
+        find(&|tag| base(tag) == base(&want))
+    };
+    wanted.iter().find_map(near).or_else(|| find(&|tag| base(tag) == "en")).or_else(|| have.clone().next())
 }
 
 /// 清单按 Mac 写。Windows 上，按键的符号换成名字；`⌘` 在那边是 Windows 键。
@@ -61,16 +94,26 @@ fn plain_keys(text: &str) -> String {
 }
 
 impl Text {
-    pub fn pick(&self, chinese: bool) -> &str {
-        let wanted = if chinese { "zh" } else { "en" };
+    pub fn pick(&self, wanted: &[String]) -> &str {
         match self {
             Text::One(text) => text,
-            Text::Many(all) => all
-                .iter()
-                .find(|(lang, _)| lang.starts_with(wanted))
-                .or_else(|| all.iter().find(|(lang, _)| lang.starts_with("en")))
-                .or_else(|| all.iter().next())
-                .map_or("", |(_, text)| text),
+            Text::Many(all) => closest(all.keys().map(String::as_str), wanted).map_or("", |tag| &all[tag]),
+        }
+    }
+
+    /// 用户的语言一种都没写时，给他看的是哪种。
+    pub fn foreign(&self, wanted: &[String]) -> Option<&str> {
+        let Text::Many(all) = self else { return None };
+        let tag = closest(all.keys().map(String::as_str), wanted)?;
+        let mine = |want: &String| base(&plain_tag(want)) == base(&plain_tag(tag));
+        (!wanted.iter().any(mine)).then_some(tag)
+    }
+
+    /// 用户看得懂的几种，加上英文。拿来搜。
+    pub fn known(&self, wanted: &[String]) -> Vec<&str> {
+        match self {
+            Text::One(text) => vec![text],
+            Text::Many(all) => all.iter().filter(|(tag, _)| reads(tag, wanted)).map(|(_, text)| text.as_str()).collect(),
         }
     }
 
@@ -81,8 +124,42 @@ impl Text {
         }
     }
 
+    /// 写了哪几种语言。只写了一种没说是哪种的，是空的。
+    pub fn tags(&self) -> Vec<&str> {
+        match self {
+            Text::One(_) => vec![],
+            Text::Many(all) => all.keys().map(String::as_str).collect(),
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.all().iter().all(|text| text.trim().is_empty())
+    }
+}
+
+fn reads(tag: &str, wanted: &[String]) -> bool {
+    let tag = plain_tag(tag);
+    base(&tag) == "en" || wanted.iter().any(|w| base(&plain_tag(w)) == base(&tag))
+}
+
+/// 能搜到它的词：一个列表，或者按语言写。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Words {
+    All(Vec<String>),
+    Many(BTreeMap<String, Vec<String>>),
+}
+impl Default for Words {
+    fn default() -> Self {
+        Words::All(vec![])
+    }
+}
+impl Words {
+    pub fn known(&self, wanted: &[String]) -> Vec<&str> {
+        match self {
+            Words::All(all) => all.iter().map(String::as_str).collect(),
+            Words::Many(all) => all.iter().filter(|(tag, _)| reads(tag, wanted)).flat_map(|(_, words)| words.iter().map(String::as_str)).collect(),
+        }
     }
 }
 
@@ -91,10 +168,10 @@ impl Text {
 pub struct Command {
     pub id: String,
     pub title: Text,
-    /// `view` 在面板里显示界面，`action` 只执行。
+    /// `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。
     #[serde(default)]
     pub mode: Mode,
-    /// 建议的快捷键。被占用就留空。
+    /// 建议的全局快捷键。用户在安装页看过、同意了才用。
     #[serde(default)]
     pub hotkey: Option<String>,
     /// 界面要不要搜索框。
@@ -107,7 +184,7 @@ pub struct Command {
     #[serde(default)]
     pub accepts: Vec<String>,
     #[serde(default)]
-    pub keywords: Vec<String>,
+    pub keywords: Words,
     /// 包里的图标，白色线条。
     #[serde(default)]
     pub icon: Option<String>,
@@ -117,6 +194,29 @@ pub struct Command {
     /// 移动窗口的命令会落在哪。
     #[serde(default)]
     pub preview: Option<Value>,
+    /// 选中命令时，搜索框右边直接填的几格。
+    #[serde(default)]
+    pub arguments: Vec<Argument>,
+}
+
+/// 命令运行前能填的一格。没填也能运行，由工具决定怎么办。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Argument {
+    pub id: String,
+    pub title: Text,
+    /// 密码：显示成圆点。
+    #[serde(default)]
+    pub secret: bool,
+    /// 写了就是几个里选一个。
+    #[serde(default)]
+    pub options: Vec<Choice>,
+}
+
+const MAX_ARGUMENTS: usize = 3;
+/// 搜索框边上放得下，编号不重。
+pub fn arguments_fit(all: &[Argument]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    all.len() <= MAX_ARGUMENTS && all.iter().all(|a| is_name(&a.id) && seen.insert(&a.id) && !a.title.is_empty())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -125,6 +225,53 @@ pub enum Mode {
     #[default]
     Action,
     View,
+    Window,
+}
+
+/// 工具自己配的一套样子。`light`、`dark` 写一版也行。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    pub id: String,
+    pub name: Text,
+    #[serde(default)]
+    pub font: Option<String>,
+    #[serde(default)]
+    pub light: Option<Palette>,
+    #[serde(default)]
+    pub dark: Option<Palette>,
+}
+
+/// 面板底、文字、次要文字、选中的那一行、强调色，都写 `#RRGGBB`。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Palette {
+    pub panel: String,
+    pub text: String,
+    pub sub: String,
+    pub selected: String,
+    pub accent: String,
+}
+
+/// 一个工具最多带几套。
+const MAX_LOOKS: usize = 6;
+const FONTS: [&str; 4] = ["system", "rounded", "serif", "mono"];
+
+/// WCAG 的亮度。不是 `#RRGGBB` 就是 `None`。
+fn brightness(hex: &str) -> Option<f64> {
+    let digits = hex.strip_prefix('#').filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let part = |at: usize| {
+        let v = f64::from(u8::from_str_radix(&digits[at..at + 2], 16).unwrap_or_default()) / 255.0;
+        if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    };
+    Some(0.2126 * part(0) + 0.7152 * part(2) + 0.0722 * part(4))
+}
+
+/// 字和底差得够不够多，看不清的不收。
+fn readable(p: &Palette) -> bool {
+    let apart = |a: &str, b: &str, least: f64| match (brightness(a), brightness(b)) {
+        (Some(a), Some(b)) => (a.max(b) + 0.05) / (a.min(b) + 0.05) >= least,
+        _ => false,
+    };
+    [&p.panel, &p.selected].iter().all(|below| apart(&p.text, below, 4.5) && apart(&p.sub, below, 4.5)) && apart(&p.accent, &p.panel, 3.0)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +290,21 @@ pub struct Setting {
     pub default: Value,
 }
 
+impl Setting {
+    /// 工具自己能改成这个值吗。选应用要系统的应用列表，只在 Atlas 里改。
+    pub fn takes(&self, value: &Value) -> bool {
+        match self.kind.as_str() {
+            "switch" => value.is_boolean(),
+            "number" => value.is_number(),
+            "text" => value.is_string(),
+            "select" => self.options.iter().any(|one| match one {
+                Choice::Named { value: own, .. } | Choice::Plain(own) => value.as_str() == Some(own),
+            }),
+            _ => false,
+        }
+    }
+}
+
 /// 一个选项：直接写名字，或者写值和名字。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -156,8 +318,12 @@ pub enum Choice {
 pub struct Manifest {
     pub id: String,
     pub name: Text,
+    /// 一句话介绍，至少写一种语言。
     #[serde(default)]
     pub summary: Text,
+    /// 长一点的介绍，应用市场里看，空行分段。可以不写。
+    #[serde(default)]
+    pub about: Text,
     pub version: String,
     pub atlas_api: String,
     pub category: String,
@@ -183,6 +349,9 @@ pub struct Manifest {
     /// 图标底色，不写就按类别。
     #[serde(default)]
     pub color: Option<String>,
+    /// 自己配的几套样子，第一套是默认的。用户在工具自己的界面里换；不写就跟 Atlas 一样。
+    #[serde(default)]
+    pub looks: Vec<Look>,
     #[serde(default)]
     pub commands: Vec<Command>,
     #[serde(default)]
@@ -241,6 +410,36 @@ fn numbers(version: &str) -> Option<Vec<u32>> {
     version.split('.').map(|part| part.parse().ok()).collect()
 }
 
+impl Manifest {
+    /// 名字写了哪几种语言，就是支持哪几种。只写了一种没说是哪种的，是空的。
+    pub fn languages(&self) -> Vec<&str> {
+        self.name.tags()
+    }
+    /// 给这个用户看哪种。没说支持哪几种的，就是用户最想看的那种。
+    pub fn language(&self, wanted: &[String]) -> String {
+        closest(self.languages().into_iter(), wanted).or(wanted.first().map(String::as_str)).unwrap_or("en").to_owned()
+    }
+}
+
+/// 建议的键换成统一的写法，好比较。写法不认识，或者会抢走平时用的键的，是空的。
+fn global_keys(keys: &str) -> Option<String> {
+    let mut held = std::collections::BTreeSet::new();
+    let mut parts = keys.split('+').rev();
+    let key = parts.next()?;
+    for part in parts {
+        let part = match part {
+            "mod" => "cmd",
+            "cmd" | "ctrl" | "alt" | "shift" => part,
+            _ => return None,
+        };
+        held.insert(part).then_some(())?;
+    }
+    let function = key.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=24).contains(&n));
+    let named = ["left", "right", "up", "down", "enter", "space", "tab", "escape", "backspace", "delete", "home", "end", "pageup", "pagedown"].contains(&key);
+    let single = key.chars().count() == 1 && key.chars().all(|c| c.is_ascii_graphic() && !c.is_ascii_uppercase());
+    (function || (held.len() >= 2 && (named || single))).then(|| held.into_iter().chain([key]).collect::<Vec<_>>().join("+"))
+}
+
 pub fn parse(json: &str) -> Result<Manifest, Problem> {
     #[cfg(windows)]
     let json = &plain_keys(json);
@@ -256,6 +455,9 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     }
     if m.name.is_empty() {
         return problem("manifest.name", m.id);
+    }
+    if m.summary.is_empty() {
+        return problem("manifest.summary", m.id);
     }
     if numbers(&m.version).is_none_or(|v| v.len() != 3) {
         return problem("manifest.version", m.version);
@@ -273,11 +475,17 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     }
     let mut seen = std::collections::HashSet::new();
     for command in &m.commands {
-        if !is_name(&command.id) || !seen.insert(&command.id) || command.title.is_empty() {
+        if !is_name(&command.id) || !seen.insert(&command.id) || command.title.is_empty() || !arguments_fit(&command.arguments) {
             return problem("manifest.command", command.id.clone());
         }
         if let Some(icon) = command.icon.as_deref().filter(|icon| !is_inside(icon)) {
             return problem("manifest.path", icon);
+        }
+    }
+    let mut taken = std::collections::HashSet::new();
+    for (id, keys) in m.commands.iter().filter_map(|c| Some((&c.id, c.hotkey.as_ref()?))) {
+        if !global_keys(keys).is_some_and(|keys| taken.insert(keys)) {
+            return problem("manifest.hotkey", format!("{id}: {keys}"));
         }
     }
     let in_widget = match &m.widget {
@@ -295,6 +503,16 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     }
     if let Some(color) = m.color.as_deref().filter(|c| !COLORS.contains(c)) {
         return problem("manifest.color", color);
+    }
+    let mut seen = std::collections::HashSet::new();
+    for look in &m.looks {
+        let known = look.font.as_deref().is_none_or(|font| FONTS.contains(&font));
+        let mut palettes = [&look.light, &look.dark].into_iter().flatten().peekable();
+        // `follow` 是跟 Atlas 一样，留给界面用
+        let named = is_name(&look.id) && look.id != "follow" && seen.insert(&look.id) && !look.name.is_empty();
+        if !known || !named || palettes.peek().is_none() || !palettes.all(readable) || m.looks.len() > MAX_LOOKS {
+            return problem("manifest.look", look.id.clone());
+        }
     }
     let mut seen = std::collections::HashSet::new();
     for setting in &m.settings {
@@ -335,7 +553,7 @@ pub mod tests {
 
     pub fn sample() -> Value {
         json!({
-            "id": "alice.window-tool", "name": { "zh-Hans": "窗口", "en": "Windows" }, "version": "1.2.0", "atlasApi": "1.0",
+            "id": "alice.window-tool", "name": { "zh-Hans": "窗口", "en": "Windows" }, "summary": { "ja": "ウィンドウを動かす" }, "version": "1.2.0", "atlasApi": "1.0",
             "category": "desktop", "home": ["left"], "widget": ["left"], "color": "blue", "unknown": 1,
             "commands": [{ "id": "left", "title": "左半屏" }, { "id": "list", "title": "列表", "mode": "view", "icon": "assets/list.svg" }],
             "settings": [{ "id": "gap", "type": "number", "title": "间距", "default": 0 }],
@@ -361,10 +579,42 @@ pub mod tests {
     #[test]
     fn reads_a_manifest() {
         let m = parse(&sample().to_string()).unwrap();
-        assert_eq!((m.name.pick(true), m.name.pick(false)), ("窗口", "Windows"));
-        assert_eq!(m.commands[0].title.pick(false), "左半屏"); // 只写了一种，就用这一种
+        assert_eq!((m.name.pick(&["zh-CN".into()]), m.name.pick(&["fr".into()])), ("窗口", "Windows"));
+        assert_eq!(m.commands[0].title.pick(&["en".into()]), "左半屏"); // 只写了一种，就用这一种
         assert_eq!((m.commands[0].mode, m.commands[1].mode), (Mode::Action, Mode::View));
         assert!(m.commands[0].search && !m.background);
+    }
+
+    #[test]
+    fn picks_the_language_the_user_reads() {
+        let pick = |have: &[&'static str], wanted: &[&str]| closest(have.iter().copied(), &wanted.iter().map(|w| w.to_string()).collect::<Vec<_>>());
+        let all = ["en", "ja", "pt-BR", "zh-Hans", "zh-Hant"];
+        for (wanted, want) in [
+            (&["ja-JP"][..], "ja"), (&["zh-CN"], "zh-Hans"), (&["zh"], "zh-Hans"), (&["zh-Hant-HK"], "zh-Hant"), (&["zh-TW"], "zh-Hant"),
+            (&["pt-PT"], "pt-BR"), (&["ko", "ja"], "ja"), (&["ko"], "en"), (&["en-GB"], "en"), (&[], "en"),
+        ] {
+            assert_eq!(pick(&all, wanted), Some(want), "{wanted:?}");
+        }
+        assert_eq!(pick(&["en", "zh"], &["zh-TW"]), Some("zh")); // 只有简体，也比英文好
+        assert_eq!(pick(&["de", "fr"], &["ko"]), Some("de"));
+        assert_eq!(pick(&[], &["ko"]), None);
+
+        let words: Words = serde_json::from_value(json!({ "en": ["agent"], "ja": ["会話"], "de": ["Sitzung"] })).unwrap();
+        assert_eq!(words.known(&["ja-JP".into()]), ["agent", "会話"]);
+    }
+
+    #[test]
+    fn suggested_shortcuts_cannot_take_everyday_keys() {
+        for keys in ["cmd+shift+2", "ctrl+alt+left", "mod+shift+v", "alt+cmd+l", "f5", "ctrl+alt+mod+right"] {
+            assert!(global_keys(keys).is_some(), "{keys}");
+        }
+        for keys in ["cmd+c", "a", "shift+a", "", "cmd+alt+", "cmd+cmd+k", "ctrl+alt+nothing", "ctrl+alt+K"] {
+            assert!(global_keys(keys).is_none(), "{keys}");
+        }
+        let mut twice = sample();
+        twice["commands"][0]["hotkey"] = json!("cmd+shift+k");
+        twice["commands"][1]["hotkey"] = json!("shift+mod+k");
+        assert_eq!(parse(&twice.to_string()).unwrap_err().key, "manifest.hotkey");
     }
 
     #[test]
@@ -397,6 +647,36 @@ pub mod tests {
         assert_eq!(key(with("/widget", json!("list"))), "manifest.widget"); // 不是后台工具
         assert_eq!(key(with("/color", json!("#ff0000"))), "manifest.color");
         assert_eq!(key(with("/commands/1/id", json!("left"))), "manifest.command");
+        let setting = |kind: &str| Setting { id: "a".into(), kind: kind.into(), title: Text::default(), note: None, options: vec![Choice::Plain("x".into())], default: Value::Null };
+        assert!(setting("switch").takes(&json!(true)) && setting("number").takes(&json!(3)) && setting("text").takes(&json!("")) && setting("select").takes(&json!("x")));
+        assert!(!setting("switch").takes(&json!("on")) && !setting("select").takes(&json!("y")) && !setting("apps").takes(&json!([])));
+        let looks = |looks: Value| {
+            let mut all = sample();
+            all["looks"] = looks;
+            parse(&all.to_string())
+        };
+        let look = |text: &str| json!({ "id": "paper", "name": "纸", "font": "rounded", "light": { "panel": "#FFFFFF", "text": text, "sub": "#555555", "selected": "#EEEEEE", "accent": "#0A66D0" } });
+        assert_eq!(looks(json!([look("#111111")])).unwrap().looks.len(), 1);
+        let changed = |key: &str, value: Value| {
+            let mut one = look("#111111");
+            one[key] = value;
+            json!([one])
+        };
+        for bad in [
+            json!([look("#CCCCCC")]), json!([look("red")]), json!([look("#11")]), json!([look("#é1111")]), json!([look("#111111"), look("#111111")]),
+            changed("font", json!("comic")), changed("id", json!("follow")), changed("name", json!("")), changed("light", Value::Null),
+        ] {
+            assert_eq!(key(looks(bad)), "manifest.look");
+        }
+        let arguments = |ids: &[&str]| {
+            let mut all = sample();
+            all["commands"][0]["arguments"] = ids.iter().map(|id| json!({ "id": id, "title": "字" })).collect();
+            parse(&all.to_string())
+        };
+        assert_eq!(arguments(&["a", "b", "c"]).unwrap().commands[0].arguments.len(), 3);
+        for ids in [&["a", "b", "c", "d"][..], &["a", "a"], &["../a"]] {
+            assert_eq!(key(arguments(ids)), "manifest.command");
+        }
         let results = |pattern: &str, permissions: Value| {
             let mut all = sample();
             (all["results"], all["permissions"]) = (json!(pattern), permissions);

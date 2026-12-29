@@ -8,7 +8,8 @@ import { alpha } from "../theme";
 import { chooseStyle, commands, hasCard, hideCard, homeCards, homeIcons, homeStyle, isHidden, moveCard, moveIcon, resetHome, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
 import { Landing } from "./Preview";
 import { Badge } from "./RowIcon";
-import { Button, Symbol } from "./parts";
+import { plain, setPlain } from "../launcher";
+import { Button, Symbol, Toggle } from "./parts";
 
 export interface HomeProps {
   /** 方向键选中了哪一处；`null` 是没有。 */
@@ -85,7 +86,11 @@ function EditBar() {
             )}
           </Each>
         </View>
-        <Button colors={colors()} title={t("home.reset")} onPress={resetHome} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ fontSize: 13, color: colors().text }}>{t("launcher.always")}</Text>
+          <Toggle label={t("launcher.always")} on={!plain()} onChange={(on) => setPlain(!on)} />
+          <Button colors={colors()} title={t("home.reset")} onPress={resetHome} />
+        </View>
       </View>
       <If when={more().length}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

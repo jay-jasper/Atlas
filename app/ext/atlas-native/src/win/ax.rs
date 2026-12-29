@@ -199,6 +199,16 @@ pub fn screens() -> Vec<Screen> {
     monitors().into_iter().map(|(screen, _)| screen).collect()
 }
 
+/// 资源管理器里选中的文件。
+pub fn selected_files() -> Vec<PathBuf> {
+    vec![] // shortcut: Windows 上还问不到，要时用 `IShellWindows`
+}
+
+/// 用户正在用的窗口在第几块屏。
+pub fn typing_screen() -> i32 {
+    front_window().map_or(-1, |window| for_window(window.bounds).1)
+}
+
 /// 换成摆窗口用的坐标：第几块屏，从它左上角算的点数。
 pub fn for_window(r: Rect) -> (Rect, i32) {
     let all = monitors();
@@ -227,6 +237,12 @@ pub fn still() -> bool {
 
 /// Windows 不用授权。
 pub fn request() {}
+pub fn settings_window() -> Option<Rect> {
+    None
+}
+pub fn takes_drop() -> bool {
+    false
+}
 
 /// 系统设置里管贴靠的那一页。
 pub fn open_tiling() {

@@ -5,7 +5,7 @@ const stage = async (shape: string, modifiers = 0) => {
     storage: { shape }, clock: {}, host: { handlers: {} }, platform: "macos", locale: "zh-CN", width: 900, height: 700,
     modules: { "atlas-native": {
       "Shell.typingAt": async () => ({ kind: "caret", x: 300, y: 100, width: 0, height: 20 }), "Shell.pointer": { x: 10, y: 10 }, "Shell.modifiers": modifiers,
-      "Shell.releaseKeyboard": null, "Shell.englishKeyboard": null,
+      "Shell.releaseKeyboard": null, "Shell.useKeyboard": null,
     } },
   });
   const log = () => app.texts("id:log")[0]!.split("|").filter(Boolean);

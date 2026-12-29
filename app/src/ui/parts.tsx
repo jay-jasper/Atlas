@@ -1,13 +1,17 @@
 // 几个页面都用的小零件。Mac 上是真的系统控件，其他平台先画一个。
-import { accentColor, colorScheme, context, type JSX, nativeComponent, type NativeComponentRef, platform, signal, Text, View } from "nsh";
+import { accentColor, context, effect, type JSX, keymap, nativeComponent, type NativeComponentRef, platform, signal, Text, View, type ViewRef } from "nsh";
 import { ShortcutInput, Switch } from "nsh/base";
 import { t } from "../text";
-import { isDark } from "../state";
-import { alpha, type Colors } from "../theme";
+import { isSought } from "../find";
+import { cardColors, isDark, isPlain, skin } from "../state";
+import { alpha, type Colors, contrast, type Skin } from "../theme";
 
 const mac = platform.os === "macos";
-/** 系统强调色；系统不说时用蓝色。 */
-export const accent = () => accentColor() ?? "#0A66D0";
+/** 主题自己的强调色；跟随系统时用系统的，系统不说就用蓝色。 */
+export const accentOf = (of: Skin) => of.accent ?? accentColor() ?? "#0A66D0";
+export const accent = () => accentOf(skin());
+/** 系统的控件只认系统的强调色，换了主题就自己画，颜色才对得上。 */
+const native = () => mac && isPlain();
 
 const NativeButton = nativeComponent<{ title: string; primary?: boolean; dark: boolean }, { fire: null }>("atlas.button", {
   props: ["title", "primary", "dark"], events: ["fire"],
@@ -20,32 +24,46 @@ const NativeChoice = nativeComponent<{ options: [string, string][]; value: strin
 });
 const NativeSymbol = nativeComponent<{ name: string; size: number; color: string }>("atlas.symbol", { props: ["name", "size", "color"] });
 
-/** 里面的控件用深色还是浅色。面板跟主题，普通窗口跟系统。 */
+/** 里面的控件用深色还是浅色。 */
 export const Dark = context<() => boolean>(isDark);
-/** 普通窗口跟系统，不跟面板的主题。 */
-export const systemDark = () => colorScheme() === "dark";
+/** 工具详情这类两处都用的，颜色跟着所在的窗口：面板底是玻璃，主界面底不透明。 */
+export const Look = context<() => Colors>(cardColors);
+/** 强调色上的字：黄色这类浅的用黑字。 */
+export const inkOn = (color: string) => (contrast("#FFFFFF", color) >= 3 ? "#FFFFFF" : "#000000");
+export const onAccent = () => inkOn(accent());
 const Grouped = context(false);
+
+/** 卡片外面的边和影子，只有玻璃拟态有。 */
+export const edge = () => skin().edge ?? "none";
 
 /** 一组行，像"系统设置"里的圆角框。 */
 export function Group(props: { colors: Colors; children?: JSX.Element }) {
   return (
-    <View role="group" style={{ borderRadius: 10, overflow: "hidden", backgroundColor: props.colors.water }}>
+    <View role="group" style={{ borderRadius: 12, overflow: "hidden", backgroundColor: props.colors.water, boxShadow: edge() }}>
       {/* 每行底下有一条线，最后一条推到框外 */}
       <View style={{ marginBottom: -1 }}><Grouped.Provider value={true}>{props.children}</Grouped.Provider></View>
     </View>
   );
 }
 
-export function Line(props: { colors: Colors; title: string; note?: string | null; children?: JSX.Element }) {
+export function Line(props: { colors: Colors; title: string; note?: string | null; /** 放在名字左边的图标。 */ icon?: JSX.Element; /** 这一行是哪项设置，见 `find.ts`；从搜索里点过来会亮着，滚到眼前。 */ find?: string; children?: JSX.Element }) {
   const grouped = Grouped();
+  const lit = () => props.find !== undefined && isSought(props.find);
+  let row: ViewRef | undefined;
+  effect(() => {
+    if (lit()) setTimeout(() => row?.reveal({ vertical: "nearest" }), 60);
+  });
   return (
     <View
+      ref={(node) => (row = node)}
       style={{
-        minHeight: grouped ? 42 : 38, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 12,
-        marginLeft: grouped ? 12 : 0, paddingRight: grouped ? 12 : 0,
+        backgroundColor: lit() ? alpha(accent(), 0.14) : "transparent",
+        minHeight: grouped ? 46 : 38, paddingVertical: grouped ? 8 : 6, flexDirection: "row", alignItems: "center", gap: 12,
+        marginLeft: grouped ? 14 : 0, paddingRight: grouped ? 14 : 0,
         borderBottomWidth: grouped ? 1 : 0, borderColor: alpha(props.colors.text, 0.1),
       }}
     >
+      {props.icon}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 13, color: props.colors.text }}>{props.title}</Text>
         <If when={props.note}>{(note) => <Text style={{ fontSize: 12, color: props.colors.sub }}>{note()}</Text>}</If>
@@ -57,22 +75,23 @@ export function Line(props: { colors: Colors; title: string; note?: string | nul
 
 export function Button(props: { colors: Colors; title: string; /** 几个按钮字一样时，读屏软件要念全。 */ label?: string; primary?: boolean; onPress: () => void }) {
   const dark = Dark();
-  if (mac) {
-    return (
+  return (
+    <If when={native()} else={
+      <View
+        role="button"
+        accessibilityLabel={props.label ?? props.title}
+        onPress={props.onPress}
+        hoverStyle={{ opacity: 0.86 }}
+        activeStyle={{ opacity: 0.65 }}
+        style={{ height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: "center", backgroundColor: props.primary ? accent() : props.colors.selected }}
+      >
+        <Text style={{ fontSize: 13, fontWeight: 500, numberOfLines: 1, color: props.primary ? onAccent() : props.colors.text }}>{props.title}</Text>
+      </View>
+    }>
       <View role="button" accessibilityLabel={props.label ?? props.title} onPress={props.onPress}>
         <NativeButton title={props.title} primary={props.primary ?? false} dark={dark()} onFire={props.onPress} style={{ minWidth: 40, minHeight: 20 }} />
       </View>
-    );
-  }
-  return (
-    <View
-      role="button"
-      accessibilityLabel={props.label ?? props.title}
-      onPress={props.onPress}
-      style={{ height: 28, paddingHorizontal: 12, borderRadius: 6, justifyContent: "center", backgroundColor: props.primary ? accent() : props.colors.selected }}
-    >
-      <Text style={{ fontSize: 13, color: props.primary ? "#FFFFFF" : props.colors.text }}>{props.title}</Text>
-    </View>
+    </If>
   );
 }
 
@@ -83,22 +102,21 @@ export function Toggle(props: { label: string; on: boolean; onChange: (on: boole
     await props.onChange(on);
     control?.command("settle"); // 没改成时回到原来的样子
   };
-  if (mac) {
-    return (
+  return (
+    <If when={native()} else={
+      <Switch
+        accessibilityLabel={props.label}
+        checked={props.on}
+        onChange={({ checked }) => props.onChange(checked)}
+        trackClass="w-10 h-6 p-0.5 rounded-full"
+        trackStyle={{ backgroundColor: props.on ? accent() : dark() ? "#77777D" : "#8E8E93" }}
+        thumbClass="size-5 rounded-full bg-white checked:translate-x-4"
+      />
+    }>
       <View role="switch" accessibilityLabel={props.label} accessibilityState={{ checked: props.on }} onPress={() => void change(!props.on)}>
         <NativeSwitch ref={(node) => (control = node)} on={props.on} dark={dark()} onChange={({ on }) => void change(on)} style={{ minWidth: 36, minHeight: 20 }} />
       </View>
-    );
-  }
-  return (
-    <Switch
-      accessibilityLabel={props.label}
-      checked={props.on}
-      onChange={({ checked }) => props.onChange(checked)}
-      trackClass="w-10 h-6 p-0.5 rounded-full bg-zinc-500"
-      trackStyle={{ backgroundColor: props.on ? accent() : undefined }}
-      thumbClass="size-5 rounded-full bg-white checked:translate-x-4"
-    />
+    </If>
   );
 }
 
@@ -116,7 +134,7 @@ export function Choice<T extends string>(props: { colors: Colors; label: string;
       >
         <NativeChoice
           ref={(node) => (control = node)}
-          testID="choice"
+          testID={`choice ${props.label}`}
           options={props.options.map((o): [string, string] => [o.value, o.title])}
           value={props.value}
           dark={dark()}
@@ -147,9 +165,68 @@ export function Choice<T extends string>(props: { colors: Colors; label: string;
   );
 }
 
-/** 系统符号，只有 Mac 有；只作装饰，旁边一定有字。 */
-export function Symbol(props: { name: string; size: number; color: string }) {
-  return <If when={mac}><NativeSymbol name={props.name} size={props.size} color={props.color} /></If>;
+const CAPS: Record<string, string> = mac
+  ? { mod: "⌘", cmd: "⌘", ctrl: "⌃", alt: "⌥", shift: "⇧", enter: "↩", escape: "esc", up: "↑", down: "↓", left: "←", right: "→" }
+  : { mod: "Ctrl", ctrl: "Ctrl", alt: "Alt", shift: "Shift", enter: "Enter", escape: "Esc", up: "↑", down: "↓", left: "←", right: "→" };
+const cap = (key: string) => (key === "space" ? t("key.space") : (CAPS[key] ?? key.toUpperCase()));
+
+/** 快捷键画成键帽。 */
+export function Keys(props: { keys: string; colors: Colors; big?: boolean }) {
+  const size = () => (props.big ? 44 : 20);
+  return (
+    <View accessible accessibilityLabel={keymap.label(props.keys)} style={{ flexDirection: "row", gap: props.big ? 8 : 3 }}>
+      <Each of={props.keys.split("+")} key="index">
+        {(key) => (
+          <View
+            style={{
+              minWidth: size(), height: size(), paddingHorizontal: props.big ? 14 : 5, borderRadius: props.big ? 12 : 5, alignItems: "center", justifyContent: "center",
+              backgroundColor: props.big ? props.colors.land : props.colors.selected,
+              boxShadow: props.big ? `0 1px 0 1px ${alpha(props.colors.text, 0.14)}, 0 3px 8px rgba(0, 0, 0, 0.10)` : "none",
+            }}
+          >
+            <Text style={{ fontSize: props.big ? 18 : 11, fontWeight: 500, color: props.big ? props.colors.text : props.colors.sub }}>{cap(key())}</Text>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+/** 圆头的小按钮：装、更新、打开。`strong` 是这一处最该点的。 */
+export function Pill(props: { colors: Colors; title: string; label?: string; strong?: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label ?? props.title}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      hoverStyle={{ opacity: 0.86 }}
+      activeStyle={{ opacity: 0.65 }}
+      disabledStyle={{ opacity: 0.55 }}
+      style={{ height: 28, minWidth: 56, paddingHorizontal: 14, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: props.strong ? accent() : props.colors.selected }}
+    >
+      <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: props.strong ? onAccent() : props.colors.text }}>{props.title}</Text>
+    </View>
+  );
+}
+
+/** 空着的时候：说清楚现在怎样、能做什么。 */
+export function Empty(props: { colors: Colors; symbol: string; title: string; note?: string; children?: JSX.Element }) {
+  return (
+    <View style={{ flex: 1, minHeight: 260, padding: 32, gap: 8, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 64, height: 64, marginBottom: 8, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: props.colors.shore }}>
+        <Symbol name={props.symbol} size={26} color={props.colors.sub} />
+      </View>
+      <Text style={{ fontSize: 15, fontWeight: 600, color: props.colors.text }}>{props.title}</Text>
+      <If when={props.note}>{(note) => <Text style={{ maxWidth: 360, fontSize: 13, lineHeight: 19, textAlign: "center", color: props.colors.sub }}>{note()}</Text>}</If>
+      <View style={{ marginTop: 8, flexDirection: "row", gap: 8 }}>{props.children}</View>
+    </View>
+  );
+}
+
+/** 系统符号，只有 Mac 有。旁边有字的只作装饰；没有字的写上 `or`，别的平台显示它。 */
+export function Symbol(props: { name: string; size: number; color: string; or?: string }) {
+  return <If when={mac} else={<If when={props.or}>{(text) => <Text style={{ fontSize: props.size + 4, color: props.color }}>{text()}</Text>}</If>}><NativeSymbol name={props.name} size={props.size} color={props.color} style={{ pointerEvents: "none" }} /></If>;
 }
 
 /** 输入框的样子，正在输入时外面一圈强调色。 */
@@ -160,12 +237,13 @@ export const fieldStyle = (colors: Colors, focused = false) => ({
 });
 
 /** 录快捷键的框。 */
-export function KeyField(props: { colors: Colors; label: string; value: string; onChange: (keys: string) => unknown }) {
+export function KeyField(props: { colors: Colors; label: string; value: string; /** 一出现就开始录。 */ now?: boolean; onChange: (keys: string) => unknown }) {
   const focused = signal(false);
   return (
     <ShortcutInput
+      ref={(node: ViewRef) => props.now && setTimeout(() => node.focus(), 0)}
       accessibilityLabel={props.label}
-      placeholder={t("shortcut.record")}
+      placeholder={t(focused() ? "shortcut.record" : "shortcut.add")}
       value={props.value}
       onChange={({ value }) => void props.onChange(value)}
       onFocus={() => focused.set(true)}

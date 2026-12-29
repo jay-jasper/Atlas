@@ -1,6 +1,7 @@
 import { Shell } from "atlas-native";
 import type { Bounds, Point } from "nsh";
 import { type Display, displays } from "nsh/desktop";
+import { pref } from "../prefs";
 
 /** 从第 `screen` 块屏的左上角算的点，换成窗口用的坐标。`-1` 是已经换好了。 */
 export function onScreen({ x, y, screen }: Point & { screen: number }): Point {
@@ -26,3 +27,38 @@ export function displayAt(point?: Point): Display | undefined {
 
 /** 鼠标指针所在屏幕的可用区域。 */
 export const activeArea = (): Bounds | undefined => displayAt()?.visibleBounds;
+
+/** 用户要在哪块屏幕上打开：鼠标所在的、正在打字的，或者总是主屏。 */
+export function homeArea(): Bounds | undefined {
+  const wanted = pref("screen");
+  const at = wanted === "window" ? Shell.typingScreen() : wanted === "primary" ? 0 : -1;
+  return displays()[at]?.visibleBounds ?? activeArea();
+}
+
+/** 面板左上角放哪。`spot` 是用户拖到的地方，按占屏幕的几分之几记，换块屏幕也对得上；整个面板都留在屏幕里。 */
+export function panelOrigin(area: Bounds, width: number, spot: { x: number; y: number } | null, height = 88): Point {
+  const x = area.origin.x + area.size.width * (spot?.x ?? 0.5) - width / 2;
+  const y = area.origin.y + area.size.height * (spot?.y ?? 0.15);
+  return { x: Math.max(area.origin.x, Math.min(x, area.origin.x + area.size.width - width)), y: Math.max(area.origin.y, Math.min(y, area.origin.y + area.size.height - height)) };
+}
+/** 上面那个反过来：拖完以后算出占几分之几。 */
+export function spotOf(area: Bounds, width: number, at: Point): { x: number; y: number } {
+  const part = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000;
+  return { x: part((at.x + width / 2 - area.origin.x) / area.size.width), y: part((at.y - area.origin.y) / area.size.height) };
+}
+
+/** 贴着一个窗口放：先放下面，放不下就右边、左边，都不行就压在它的下半截上。 */
+export function besides(beside: Bounds, size: { width: number; height: number }, area: Bounds, gap = 12): Point {
+  const right = area.origin.x + area.size.width;
+  const bottom = area.origin.y + area.size.height;
+  const within = (at: number, from: number, to: number) => Math.max(from, Math.min(at, to));
+  const x = within(beside.origin.x + (beside.size.width - size.width) / 2, area.origin.x, right - size.width);
+  const y = within(beside.origin.y + (beside.size.height - size.height) / 2, area.origin.y, bottom - size.height);
+  const below = beside.origin.y + beside.size.height + gap;
+  if (below + size.height <= bottom) return { x, y: below };
+  const after = beside.origin.x + beside.size.width + gap;
+  if (after + size.width <= right) return { x: after, y };
+  const before = beside.origin.x - gap - size.width;
+  if (before >= area.origin.x) return { x: before, y };
+  return { x, y: bottom - size.height - gap };
+}

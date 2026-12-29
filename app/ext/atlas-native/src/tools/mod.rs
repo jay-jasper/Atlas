@@ -64,52 +64,63 @@ pub async fn next_event() -> Event {
 }
 
 /// 给界面看的一个工具。
-pub fn describe(id: &str, tool: &Installed, chinese: bool) -> Value {
+/// `wanted` 是用户的语言，最想看的在前。
+pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
+    let language = tool.manifest.as_ref().map(|m| m.language(wanted)).unwrap_or_default();
+    // 一个工具里只用一种语言，不东一句西一句
+    let mine = &[language.clone()][..];
     let mut all = json!({
         "id": id, "source": tool.source, "enabled": tool.enabled, "folder": tool.folder,
         "repo": tool.repo, "size": package::size(&tool.folder), "trial": tool.previous.is_some(),
         "problem": match (&tool.blocked, &tool.problem) {
-            (Some(reason), _) => json!({ "key": "market.blocked", "detail": reason.pick(chinese) }),
+            (Some(reason), _) => json!({ "key": "market.blocked", "detail": reason.pick(wanted) }),
             (None, Some((key, detail))) => json!({ "key": key, "detail": detail }),
             _ => Value::Null,
         },
     });
     let Some(m) = &tool.manifest else { return all };
     let file = |path: &str| tool.folder.join(path);
+    let choice = |o: &manifest::Choice| match o {
+        manifest::Choice::Plain(text) => json!({ "value": text, "title": text }),
+        manifest::Choice::Named { value, title } => json!({ "value": value, "title": title.pick(mine) }),
+    };
     let commands = tool.commands().map(|c| {
-        let mut keywords: Vec<&str> = c.title.all();
-        keywords.extend(c.keywords.iter().map(String::as_str));
+        let arguments = c.arguments.iter().map(|a| json!({ "id": a.id, "title": a.title.pick(mine), "secret": a.secret, "options": a.options.iter().map(choice).collect::<Vec<_>>() }));
         json!({
-            "id": c.id, "title": c.title.pick(chinese), "keywords": keywords, "mode": c.mode, "hotkey": tool.hotkey(&c.id),
+            "arguments": arguments.collect::<Vec<_>>(),
+            "id": c.id, "title": c.title.pick(mine), "names": c.title.known(wanted), "keywords": c.keywords.known(wanted), "mode": c.mode, "hotkey": tool.hotkey(&c.id), "suggested": tool.suggestion(&c.id),
             "custom": tool.custom.contains(c), "search": c.search, "hidden": c.hidden, "accepts": c.accepts, "icon": c.icon.as_deref().map(file), "preview": c.preview, "window": c.window,
         })
     });
     let values = tool.setting_values();
     let settings = m.settings.iter().map(|s| {
-        let options = s.options.iter().map(|o| match o {
-            manifest::Choice::Plain(text) => json!({ "value": text, "title": text }),
-            manifest::Choice::Named { value, title } => json!({ "value": value, "title": title.pick(chinese) }),
-        });
+        let options = s.options.iter().map(choice);
         json!({
-            "id": s.id, "type": s.kind, "title": s.title.pick(chinese), "note": s.note.as_ref().map(|n| n.pick(chinese)),
+            "id": s.id, "type": s.kind, "title": s.title.pick(mine), "note": s.note.as_ref().map(|n| n.pick(mine)),
             "options": options.collect::<Vec<_>>(), "value": values[&s.id],
         })
     });
     let permissions = m.permissions.iter().map(|(name, why)| {
         json!({
-            "name": name, "why": why.pick(chinese), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive),
+            "name": name, "why": why.pick(mine), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive),
             "decision": tool.grants.get(name),
         })
     });
     let rest = json!({
-        "name": m.name.pick(chinese), "summary": m.summary.pick(chinese), "version": m.version, "category": m.category,
-        "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(chinese) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
+        "language": language, "languages": m.languages(), "name": m.name.pick(mine), "summary": m.summary.pick(mine), "about": m.about.pick(mine), "foreign": introduction(&m.summary, &m.about).foreign(wanted), "version": m.version, "category": m.category,
+        "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "commands": commands.collect::<Vec<_>>(),
+        "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
     });
     if let (Some(all), Value::Object(rest)) = (all.as_object_mut(), rest) {
         all.extend(rest);
     }
     all
+}
+
+/// 详情页上的介绍：有长的看长的。
+fn introduction<'a>(summary: &'a manifest::Text, about: &'a manifest::Text) -> &'a manifest::Text {
+    if about.is_empty() { summary } else { about }
 }
 
 /// 一个工具最多给几条结果。
@@ -153,7 +164,7 @@ pub fn widget(tool: &Installed, data: &Value) -> Result<Value, String> {
 }
 
 /// 文件夹里的工具，还没装。
-pub fn inspect(folder: &Path, chinese: bool) -> Value {
+pub fn inspect(folder: &Path, wanted: &[String]) -> Value {
     let mut tool = Installed::unknown(folder);
     tool.reload();
     if let Ok(Some((source, repo))) = with_store(|store| store.source_of(folder)) {
@@ -162,11 +173,11 @@ pub fn inspect(folder: &Path, chinese: bool) -> Value {
         tool.source = store::Source::Official;
     }
     let id = tool.manifest.as_ref().map(|m| m.id.clone()).unwrap_or_default();
-    describe(&id, &tool, chinese)
+    describe(&id, &tool, wanted)
 }
 
 /// 市场：能装的工具，和装着的哪些有新版。
-pub fn market(chinese: bool) -> Result<Value, String> {
+pub fn market(wanted: &[String]) -> Result<Value, String> {
     with_store(|store| {
         let index = &store.index;
         let tools = index.tools.iter().filter_map(|tool| {
@@ -175,10 +186,14 @@ pub fn market(chinese: bool) -> Result<Value, String> {
             let mine = store.get(&tool.id);
             let next = mine.and_then(|m| index.update(&tool.id, m));
             Some(json!({
-                "id": tool.id, "name": tool.name.pick(chinese), "summary": tool.summary.pick(chinese), "names": tool.name.all(),
+                "id": tool.id, "name": tool.name.pick(wanted), "summary": tool.summary.pick(wanted), "about": tool.about.pick(wanted), "foreign": introduction(&tool.summary, &tool.about).foreign(wanted),
+                "names": tool.name.known(wanted).into_iter().chain(tool.commands.iter().flat_map(|c| c.title.known(wanted))).collect::<Vec<_>>(),
+                "icon": tool.icon, "languages": tool.name.tags(), "background": best.background,
+                "actions": tool.commands.iter().map(|c| json!({ "title": c.title.pick(wanted), "keys": c.hotkey })).collect::<Vec<_>>(),
+                "permissions": best.permissions.iter().map(|(name, why)| json!({ "name": name, "why": why.pick(wanted), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive) })).collect::<Vec<_>>(),
                 "category": tool.category, "color": tool.color, "repo": tool.repo, "official": tool.official,
                 "version": best.version, "url": asset.url, "sha256": asset.sha256, "size": asset.size,
-                "installed": mine.is_some(), "update": next.is_some(),
+                "installed": mine.is_some(), "update": next.is_some(), "published": best.published, "added": tool.added,
                 "extra": mine.zip(next).map(|(m, n)| market::extra(m, n)).unwrap_or_default(),
             }))
         });

@@ -238,11 +238,11 @@ impl NativeComponent for Symbol {
     }
 }
 
-/// `#RRGGBB`。
+/// `#RRGGBB` 或 `#RRGGBBAA`。
 fn color(hex: &str) -> Option<Retained<NSColor>> {
-    let n = u32::from_str_radix(hex.strip_prefix('#')?.get(..6)?, 16).ok()?;
-    let part = |shift: u32| f64::from(n >> shift & 0xFF) / 255.0;
-    Some(NSColor::colorWithSRGBRed_green_blue_alpha(part(16), part(8), part(0), 1.0))
+    let part = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok().map(|n| f64::from(n) / 255.0);
+    let (red, green, blue) = (part(1).filter(|_| hex.starts_with('#'))?, part(3)?, part(5)?);
+    Some(NSColor::colorWithSRGBRed_green_blue_alpha(red, green, blue, part(7).unwrap_or(1.0)))
 }
 
 /// 主程序和每个工具的引擎都要登记一遍，登记到哪由 `add` 决定。

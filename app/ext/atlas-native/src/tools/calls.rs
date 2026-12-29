@@ -103,7 +103,7 @@ pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
 
 /// 要界面做的事：叫什么，界面收到的事件是什么。界面用 `Tools.choose` 回答。
 const ON_SCREEN: &[(&str, &'static str)] = &[
-    ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("windows.grid", "grid"), ("network.add", "address"), ("notify.show", "notice"), ("tools.can", "can"), ("tools.open", "hand"),
+    ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("commands.hotkeyList", "hotkeyList"), ("commands.setHotkey", "hotkey"), ("windows.grid", "grid"), ("network.add", "address"), ("notify.show", "notice"), ("tools.can", "can"), ("tools.open", "hand"),
     ("tools.list", "commandList"), ("tools.run", "commandRun"),
 ];
 
@@ -200,6 +200,20 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
 fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
     match call {
         "settings.all" => with_store(|store| json!(store.get(tool).map(|t| t.setting_values()).unwrap_or_default())),
+        "settings.list" => {
+            let wanted = super::runner::languages();
+            with_store(|store| store.get(tool).map(|t| super::describe(tool, t, &wanted)["settings"].take()).unwrap_or_default())
+        }
+        "settings.set" => {
+            let (id, value) = (data["id"].as_str().unwrap_or_default().to_owned(), data["value"].clone());
+            let fits = with_store(|store| store.get(tool).and_then(|t| t.manifest.as_ref()).is_some_and(|m| m.settings.iter().any(|s| s.id == id && s.takes(&value))))?;
+            if !fits {
+                return Err(format!("setting:{id}"));
+            }
+            super::change(tool, |t| _ = t.settings.insert(id, value))?;
+            super::runner::settings_changed(tool.to_owned());
+            Ok(emit(tool, "settings", Value::Null).into())
+        }
         "widget.set" => {
             let content = with_store(|store| store.get(tool).map(|t| super::widget(t, &data)))?.ok_or("off")??;
             Ok(emit(tool, "widget", content).into())
@@ -227,6 +241,9 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "ui.guide" => Ok(emit(tool, "system", Value::Null).into()),
         "notify.close" => Ok(emit(tool, "unnotice", data).into()),
         "ui.toast" => Ok(emit(tool, "toast", data).into()),
+        "ui.window" => Ok(emit(tool, "window", data).into()),
+        "ui.look" => Ok(emit(tool, "look", data).into()),
+        "ui.card" => Ok(emit(tool, "card", Value::Null).into()),
         _ => Err(format!("unknown:{call}")),
     }
 }

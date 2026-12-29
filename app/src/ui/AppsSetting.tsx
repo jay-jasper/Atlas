@@ -3,12 +3,12 @@ import { Search, Shell } from "atlas-native";
 import { computed, Image, resource, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "../text";
-import { colors } from "../state";
-import { fieldStyle } from "./parts";
+import { fieldStyle, Look } from "./parts";
 
 const SHOWN = 5;
 
 export function AppsSetting(props: { label: string; value: string[]; onChange: (ids: string[]) => void }) {
+  const colors = Look();
   const text = signal("");
   const found = computed(() => {
     const wanted = text().trim();
@@ -49,6 +49,7 @@ export function AppsSetting(props: { label: string; value: string[]; onChange: (
 }
 
 function Chip(props: { id: string; remove: () => void }) {
+  const colors = Look();
   // 没装的应用只有编号
   const app = resource(() => props.id, (id) => Shell.appOf(id));
   return (

@@ -1,11 +1,21 @@
 #!/bin/zsh
-# 打包 macOS 应用：app/package.sh [签名身份]。只带首次启动推荐的三个工具，其他的从市场装，应用才不会越来越大。
+# 打包 macOS 应用：app/package.sh [--all] [签名身份]。只带首次启动推荐的三个工具，其他的从市场装，应用才不会越来越大。
+# --all 把全部官方工具都放进去，给自己试用；它们在市场里点安装就行，不用联网，也不重新构建。
 # 不写身份就只做本机签名，只能在这台 Mac 上用；给别人用要 Developer ID，还要公证。
+# 钥匙串里有“Atlas Local Signing”证书就用它签：每次打包都算同一个应用，系统权限不用重给。做法见 docs/BUILDING.md
 set -e
 cd "${0:A:h}"
 bundled=(clipboard snippets windows)
 ../tools/build.sh $bundled
+if [ "$1" = --all ]; then
+  shift
+  bundled=(../tools/*/dist(N:h:t))
+fi
+# 没有证书的本机签名每次都变，钥匙串认不出是同一个应用，所以试用包的数据库密钥放文件，见 secrets.rs
+if [ -z "$1" ]; then export ATLAS_LOCAL=1; else unset ATLAS_LOCAL; fi
 nsh package App.tsx --target macos --out .nsh/out
+# 工具用的零件都要在，少了工具就起不来。见 App.tsx 最后
+grep -q 'nsh_base::registry()' .nsh/rust-describe/macos-app/main.rs || { echo "nsh/base 没有带全，工具会起不来" >&2; exit 1; }
 APP=.nsh/out/Atlas.app
 rm -rf "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Resources/tools"
@@ -13,7 +23,9 @@ for tool in $bundled; do cp -R "../tools/$tool/dist" "$APP/Contents/Resources/to
 if [ -n "$1" ]; then
   codesign --force --deep --options runtime --timestamp --sign "$1" "$APP"
 else
-  codesign --force --deep --sign - "$APP"
+  own="Atlas Local Signing"
+  security find-certificate -c "$own" > /dev/null 2>&1 || own=-
+  codesign --force --deep --sign "$own" "$APP"
 fi
 codesign --verify --deep --strict "$APP"
 # 更新用的压缩包，名字按 NSH 的规矩。公证以后要重新压一次，再跑 nsh update-manifest

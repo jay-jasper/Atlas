@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    manifest::{Command, Manifest, Problem, Text, is_inside, is_name, parse, problem},
+    manifest::{Command, Manifest, Problem, Text, arguments_fit, is_inside, is_name, parse, problem},
     market::{Index, order},
     package,
     permissions::{Decision, Grants, Level, level},
@@ -49,9 +49,12 @@ pub struct Installed {
     /// 用户改过的设置。
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
-    /// 用户改过的快捷键；空字符串是不要快捷键。
+    /// 用户同意或自己设的快捷键；空字符串是不要快捷键。
     #[serde(default)]
     pub hotkeys: BTreeMap<String, String>,
+    /// 用户看过的建议：命令和当时建议的键。没看过的不生效。
+    #[serde(default)]
+    pub answered: Option<BTreeMap<String, String>>,
     /// 用同步文件夹和别的电脑同步。
     #[serde(default)]
     pub sync: bool,
@@ -150,6 +153,9 @@ impl Store {
         };
         for tool in saved.tools.values_mut() {
             tool.reload();
+            if tool.answered.is_none() {
+                tool.accept_suggested(); // shortcut: 以前的版本装上就用建议的键，照旧；没有那些记录了就能删
+            }
         }
         let safe_mode = saved.early_exits >= CRASHES;
         saved.early_exits = saved.early_exits.saturating_add(1);
@@ -242,7 +248,7 @@ impl Store {
             return problem("manifest.reserved", id);
         }
         if let Some(reason) = self.index.blocked(&id, &manifest.version, None, None) {
-            return problem("market.blocked", reason.pick(true));
+            return problem("market.blocked", reason.pick(&super::runner::languages()));
         }
         let old = self.saved.tools.remove(&id);
         let mut grants: Grants = BTreeMap::new();
@@ -254,7 +260,7 @@ impl Store {
         let folder = folder.canonicalize().or_else(|e| problem("manifest.missing", e.to_string()))?;
         let mut tool = Installed { source, enabled: true, grants, manifest: Some(manifest), ..Installed::unknown(&folder) };
         if let Some(o) = old {
-            (tool.settings, tool.hotkeys, tool.custom, tool.sync, tool.synced_from) = (o.settings, o.hotkeys, o.custom, o.sync, o.synced_from);
+            (tool.settings, tool.hotkeys, tool.answered, tool.custom, tool.sync, tool.synced_from) = (o.settings, o.hotkeys, o.answered, o.custom, o.sync, o.synced_from);
         }
         self.saved.tools.insert(id.clone(), tool);
         self.save().or_else(|e| problem("store.write", e.to_string()))?;
@@ -304,7 +310,7 @@ impl Store {
         let Some(ready) = self.ready.get(folder).cloned() else { return problem("package.gone", folder.to_string_lossy()) };
         let manifest = Self::inspect(folder)?;
         if let Some(reason) = self.index.blocked(&manifest.id, &manifest.version, ready.repo.as_deref(), Some(&ready.sha256)) {
-            return problem("market.blocked", reason.pick(true));
+            return problem("market.blocked", reason.pick(&super::runner::languages()));
         }
         if manifest.id.starts_with("atlas.") && ready.source != Source::Official {
             return problem("manifest.reserved", manifest.id);
@@ -413,6 +419,7 @@ impl Installed {
             grants: Grants::new(),
             settings: BTreeMap::new(),
             hotkeys: BTreeMap::new(),
+            answered: Some(BTreeMap::new()),
             sync: false,
             synced_from: 0,
             custom: vec![],
@@ -450,7 +457,7 @@ impl Installed {
     pub fn save_command(&mut self, command: Command) -> Result<(), String> {
         let named = is_name(&command.id) && !command.title.is_empty() && command.title.all().iter().all(|t| t.chars().count() <= 100);
         let own = self.manifest.iter().flat_map(|m| &m.commands).any(|c| c.id == command.id);
-        if !named || own || command.icon.as_deref().is_some_and(|icon| !is_inside(icon)) {
+        if !named || own || !arguments_fit(&command.arguments) || command.icon.as_deref().is_some_and(|icon| !is_inside(icon)) {
             return Err(format!("command:{}", command.id));
         }
         match self.custom.iter().position(|c| c.id == command.id) {
@@ -466,19 +473,37 @@ impl Installed {
         self.hotkeys.remove(id);
     }
 
-    /// 清单建议的、以 `prefix` 开头的快捷键都不设。用户自己定的不动。
-    pub fn drop_default_hotkeys(&mut self, prefix: &str) {
-        for command in self.manifest.iter().flat_map(|m| &m.commands) {
-            if command.hotkey.as_ref().is_some_and(|keys| keys.starts_with(prefix)) {
-                self.hotkeys.entry(command.id.clone()).or_default();
-            }
+    /// 清单建议的键。
+    fn suggested(&self, command: &str) -> Option<&str> {
+        self.manifest.as_ref()?.commands.iter().find(|c| c.id == command)?.hotkey.as_deref()
+    }
+
+    /// 用户给一条命令定了键，空的是不要。这条命令现在的建议也算看过了。
+    pub fn set_hotkey(&mut self, command: String, keys: String) {
+        if let Some(suggested) = self.suggested(&command).map(str::to_owned) {
+            self.answered.get_or_insert_default().insert(command.clone(), suggested);
+        }
+        self.hotkeys.insert(command, keys);
+    }
+
+    fn accept_suggested(&mut self) {
+        let all: Vec<_> = self.manifest.iter().flat_map(|m| &m.commands).filter_map(|c| Some((c.id.clone(), c.hotkey.clone()?))).collect();
+        self.answered = Some(BTreeMap::new());
+        for (command, keys) in all {
+            let keys = self.hotkeys.get(&command).cloned().unwrap_or(keys);
+            self.set_hotkey(command, keys);
         }
     }
 
-    /// 一条命令的快捷键：用户改过的，没改过就是清单建议的。
+    /// 一条命令现在的快捷键。
     pub fn hotkey(&self, command: &str) -> Option<&str> {
-        let suggested = || self.commands().find(|c| c.id == command)?.hotkey.as_deref();
-        self.hotkeys.get(command).map(String::as_str).or_else(suggested).filter(|keys| !keys.is_empty())
+        self.hotkeys.get(command).map(String::as_str).filter(|keys| !keys.is_empty())
+    }
+
+    /// 清单建议了、用户还没看过的键。
+    pub fn suggestion(&self, command: &str) -> Option<&str> {
+        let answered = self.answered.as_ref().and_then(|all| all.get(command)).map(String::as_str);
+        self.suggested(command).filter(|keys| answered != Some(*keys) && self.hotkey(command) != Some(*keys))
     }
 }
 
@@ -517,6 +542,30 @@ mod tests {
     }
 
     const ID: &str = "alice.window-tool";
+
+    #[test]
+    fn a_suggested_shortcut_waits_for_the_user() {
+        let temp = Temp::new("suggested");
+        let mut manifest = sample();
+        manifest["commands"][0]["hotkey"] = json!("ctrl+alt+left");
+        let command = manifest["commands"][0]["id"].as_str().unwrap().to_owned();
+        temp.write(&manifest);
+        let mut store = temp.open();
+        let id = store.install(&temp.tool(), Source::Folder).unwrap();
+        let now = |store: &Store| (store.get(&id).unwrap().hotkey(&command).map(str::to_owned), store.get(&id).unwrap().suggestion(&command).map(str::to_owned));
+        let some = |keys: &str| Some(keys.to_owned());
+        assert_eq!(now(&store), (None, some("ctrl+alt+left")));
+        store.change(&id, |t| t.set_hotkey(command.clone(), "ctrl+alt+x".into())).unwrap();
+        assert_eq!(now(&store), (some("ctrl+alt+x"), None));
+
+        // 新版换了建议：用户的键不动，只提一次
+        manifest["commands"][0]["hotkey"] = json!("ctrl+alt+up");
+        temp.write(&manifest);
+        store.install(&temp.tool(), Source::Folder).unwrap();
+        assert_eq!(now(&store), (some("ctrl+alt+x"), some("ctrl+alt+up")));
+        store.change(&id, |t| t.set_hotkey(command.clone(), String::new())).unwrap();
+        assert_eq!(now(&temp.open()), (None, None));
+    }
 
     #[test]
     fn installs_and_remembers() {
@@ -629,7 +678,7 @@ mod tests {
         store.install(&temp.tool(), Source::Folder).unwrap();
         let mut store = temp.open();
         let tool = store.get(&id).unwrap();
-        assert_eq!((tool.custom.len(), tool.custom[0].title.pick(true), tool.hotkey("mine")), (1, "左窄", Some("ctrl+alt+w")));
+        assert_eq!((tool.custom.len(), tool.custom[0].title.pick(&[]), tool.hotkey("mine")), (1, "左窄", Some("ctrl+alt+w")));
         store.change(&id, |t| t.delete_command("mine")).unwrap();
         assert_eq!((store.get(&id).unwrap().custom.len(), store.get(&id).unwrap().hotkey("mine")), (0, None));
     }

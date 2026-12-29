@@ -20,7 +20,7 @@ use windows::{
     core::{HSTRING, Interface},
 };
 
-use crate::images::{com, picture};
+use crate::{Only, images::{com, picture}};
 
 /// 不想看到的地方：程序自己的文件、依赖和编译结果。
 const SKIP: &[&str] = &["appdata", "node_modules", "target", "build", "dist", "pods", "$recycle.bin"];
@@ -68,11 +68,26 @@ fn make(roots: Vec<PathBuf>) -> Names {
     Names { roots, made: Instant::now(), files }
 }
 
-/// 至少两个字符才找。最多看 400 条，够挑出最好的几条。
-pub fn find(query: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
+/// 名字以外的条件，看一眼磁盘才知道。
+fn fits(path: &Path, only: &Only) -> bool {
+    if only.over.is_none() && only.under.is_none() && only.since.is_none() && only.until.is_none() && !only.folders {
+        return true;
+    }
+    let Ok(about) = fs::metadata(path) else { return false };
+    let size = about.is_file().then_some(about.len() as f64);
+    let changed = about.modified().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs_f64());
+    (!only.folders || about.is_dir())
+        && only.over.is_none_or(|n| size.is_some_and(|size| size >= n))
+        && only.under.is_none_or(|n| size.is_some_and(|size| size <= n))
+        && only.since.is_none_or(|at| changed >= at)
+        && only.until.is_none_or(|at| changed < at)
+}
+
+/// 至少两个字符才找，除非写了别的条件。最多看 400 条，够挑出最好的几条；有条件的多看些。
+pub fn find(query: &str, only: &Only, roots: &[PathBuf]) -> Vec<PathBuf> {
     static MAKING: AtomicBool = AtomicBool::new(false);
     let query = query.trim().to_lowercase();
-    if query.chars().count() < 2 {
+    if query.chars().count() < 2 && only.is_empty() {
         return vec![];
     }
     let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
@@ -86,7 +101,12 @@ pub fn find(query: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
             MAKING.store(false, Ordering::Release);
         });
     }
-    let found = known.files.iter().filter(|(_, name)| name.contains(&query)).map(|(path, _)| path.clone()).take(400).collect();
+    let found = known.files.iter().filter(|(_, name)| query.split_whitespace().all(|word| name.contains(word)))
+        .filter(|(_, name)| only.ends.is_empty() || name.rsplit_once('.').is_some_and(|(_, end)| only.ends.iter().any(|one| one.eq_ignore_ascii_case(end))))
+        .filter(|(path, _)| fits(path, only))
+        .map(|(path, _)| path.clone())
+        .take(if only.is_empty() { 400 } else { 3000 })
+        .collect();
     *names = Some(known);
     found
 }

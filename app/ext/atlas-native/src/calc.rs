@@ -357,6 +357,21 @@ pub fn convert(input: &str) -> Option<(Value, String)> {
     split(input).into_iter().filter(|(_, _, to)| !to.is_empty()).find_map(|(value, from, to)| Some((convert_units(value, &from, &to)?, to)))
 }
 
+/// 只写了一个温度：换成用户看惯的那种；本来就是，就换成另一种。`5c`、`5 f` 太含糊，要带度数符号或者写全。
+pub fn degrees(input: &str, celsius: bool) -> Option<(Value, String)> {
+    let (value, from, to) = split(input).pop()?;
+    let from_celsius = match from.as_str() {
+        "°c" | "℃" | "摄氏度" => true,
+        "°f" | "℉" | "华氏度" => false,
+        _ => return None,
+    };
+    let to_celsius = if from_celsius == celsius { !celsius } else { celsius };
+    if !to.is_empty() {
+        return None;
+    }
+    Some((convert_units(value, &from, if to_celsius { "c" } else { "f" })?, if to_celsius { "°C" } else { "°F" }.to_owned()))
+}
+
 fn convert_units(value: Value, from: &str, to: &str) -> Option<Value> {
     let temperature = |name: &str| TEMPERATURES.iter().find(|(names, _)| names.contains(&name)).map(|t| t.1);
     if let (Some(a), Some(b)) = (temperature(from), temperature(to)) {
@@ -445,6 +460,15 @@ mod tests {
         for input in ["5 km to kg", "km to mi", "5 apples to m", "转换", "in"] {
             assert_eq!(convert(input), None, "{input}");
         }
+    }
+
+    #[test]
+    fn a_lone_temperature() {
+        let shown = |input, celsius| degrees(input, celsius).map(|(v, unit)| format!("{} {unit}", format(v)));
+        assert_eq!(shown("77°F", true).as_deref(), Some("25 °C"));
+        assert_eq!(shown("25℃", true).as_deref(), Some("77 °F"));
+        assert_eq!(shown("25 摄氏度", false).as_deref(), Some("77 °F"));
+        assert!(shown("5c", true).is_none() && shown("25℃ to k", true).is_none() && shown("25", true).is_none());
     }
 
     #[test]

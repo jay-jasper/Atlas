@@ -74,7 +74,7 @@ fn save(state: &State) {
             if !wanted {
                 *monitor = None;
             } else if monitor.is_none() {
-                *monitor = watch(false, |main, _| moved(main));
+                *monitor = watch("move", false, |main, _| moved(main));
             }
         });
     });

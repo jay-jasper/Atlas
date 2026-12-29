@@ -4,7 +4,7 @@ import { cleanup, signal } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
 import { t } from "../text";
-import { windowColors } from "../state";
+import { pageColors } from "../state";
 import { Button, fieldStyle, Line } from "./parts";
 
 interface Status {
@@ -73,17 +73,17 @@ export function SyncLine() {
   };
   return (
     <>
-      <Line colors={windowColors()} title={t("sync.title")} note={note()}>
+      <Line colors={pageColors()} title={t("sync.title")} note={note()}>
         <If when={status()?.error?.includes("sync:password")}>
-          <Button colors={windowColors()} title={t("sync.again")} onPress={() => ask(status()!.folder)} />
+          <Button colors={pageColors()} title={t("sync.again")} onPress={() => ask(status()!.folder)} />
         </If>
-        <Button colors={windowColors()} title={t(status() ? "sync.change" : "sync.choose")} onPress={() => void choose()} />
-        <If when={status()}><Button colors={windowColors()} title={t("sync.stop")} onPress={stop} /></If>
+        <Button colors={pageColors()} title={t(status() ? "sync.change" : "sync.choose")} onPress={() => void choose()} />
+        <If when={status()}><Button colors={pageColors()} title={t("sync.stop")} onPress={stop} /></If>
       </Line>
       <If when={chosen()}>
         {(folder) => (
           <Line
-            colors={windowColors()}
+            colors={pageColors()}
             title={t(Tools.syncUsed(folder()) ? "sync.enter" : "sync.set")}
             note={wrong() ? `${reason(wrong())}${wrong().includes("sync:password") ? `\n${t("sync.renewNote")}` : ""}` : `${folder()}\n${t("sync.forgotten")}`}
           >
@@ -93,13 +93,13 @@ export function SyncLine() {
               value={password()}
               onChange={({ value }) => password.set(value)}
               onSubmit={() => void begin(false)}
-              style={{ ...fieldStyle(windowColors()), width: 180 }}
+              style={{ ...fieldStyle(pageColors()), width: 180 }}
             />
             <If when={wrong().includes("sync:password")}>
-              <Button colors={windowColors()} title={t("sync.renew")} onPress={() => void begin(true)} />
+              <Button colors={pageColors()} title={t("sync.renew")} onPress={() => void begin(true)} />
             </If>
-            <Button colors={windowColors()} title={t("sync.start")} onPress={() => void begin(false)} />
-            <Button colors={windowColors()} title={t("card.cancel")} onPress={() => chosen.set(null)} />
+            <Button colors={pageColors()} title={t("sync.start")} onPress={() => void begin(false)} />
+            <Button colors={pageColors()} title={t("card.cancel")} onPress={() => chosen.set(null)} />
           </Line>
         )}
       </If>

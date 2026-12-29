@@ -76,7 +76,7 @@ pub fn set(main: Main, rules: Option<(Rules, Dropped)>) {
             old.preview.show(main, 0.0, None);
         }
         let Some((rules, dropped)) = rules else { return };
-        let _watch = watch(true, |main, kind| SNAP.with_borrow_mut(|snap| _ = snap.as_mut().map(|snap| snap.event(main, kind))));
+        let _watch = watch("drag", true, |main, kind| SNAP.with_borrow_mut(|snap| _ = snap.as_mut().map(|snap| snap.event(main, kind))));
         *snap = Some(Snap { rules, dropped, _watch, held: None, skip: false, target: None, preview: Preview::default(), linking: vec![] });
     });
 }

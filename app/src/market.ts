@@ -1,11 +1,12 @@
-// 工具市场：拿总表，找工具，下载，更新。装之前都要经过安装页。
+// 应用市场：拿总表，找工具，下载，更新。装之前都要经过安装页。
 import { Tools } from "atlas-native";
 import { computed, signal, Storage } from "nsh";
+import command from "../assets/command.svg";
 import { t } from "./text";
 import type { CategoryId, PaletteColor } from "./categories";
 import { start, stopTool } from "./runner";
-import { chinese } from "./settings";
-import { refreshTools, toolOf } from "./tools";
+import { languages } from "./settings";
+import { fromNative, refreshTools, type Tool, toolOf } from "./tools";
 import { lookForUpdate } from "./update";
 
 /** 市场里的一个工具，和 Rust 那边 `tools::market` 对应。 */
@@ -25,8 +26,23 @@ export interface Offer {
   size: number;
   installed: boolean;
   update: boolean;
+  /** 收录、最近一次更新是什么时候，毫秒。 */
+  added: number;
+  published: number;
   /** 新版多要了哪些权限，要用户同意。 */
   extra: string[];
+  /** 随应用一起来的，不用下载。 */
+  folder?: string;
+  icon?: string | null;
+  /** 长一点的介绍，空行分段。 */
+  about?: string;
+  /** 介绍没有用户的语言时，给他看的是哪种。 */
+  foreign?: string | null;
+  languages?: string[];
+  background?: boolean;
+  /** 有哪些命令，和建议的快捷键。 */
+  actions?: { title: string; icon?: string; keys?: string | null }[];
+  permissions?: { name: string; why: string; sensitive: boolean }[];
 }
 
 const INDEX = "https://jay-jasper.github.io/atlas-plugins/index.json";
@@ -37,7 +53,28 @@ const AUTO_KEY = "autoUpdate";
 const SEEN_KEY = "marketSeen";
 
 const found = signal<{ time: number; tools: Offer[] }>({ time: 0, tools: [] });
-export const offers = () => found().tools;
+/** 随应用一起来的工具，没联网也能装。 */
+const bundled = signal<Tool[]>([]);
+export const setBundled = (list: Tool[]) => bundled.set(list.filter((tool) => !tool.problem));
+/** 市场里的，加上随应用来的。两边都有的看市场那份，它可能更新。 */
+export const offers = computed(() => {
+  const listed = found().tools;
+  const extra = bundled().filter((tool) => !listed.some((one) => one.id === tool.id));
+  return [...listed, ...extra.map((tool): Offer => ({
+    id: tool.id, name: tool.name, summary: tool.summary ?? "", names: [tool.name, ...tool.commands.map((c) => c.title)], category: tool.category, color: tool.color,
+    repo: tool.repo ?? "", official: true, version: tool.version ?? "", url: "", sha256: "", size: tool.size ?? 0, installed: !!toolOf(tool.id), update: false,
+    added: 0, published: 0, extra: [], folder: tool.folder, icon: tool.commands[0]?.icon,
+    about: tool.about, foreign: tool.foreign, languages: tool.languages, background: tool.background, permissions: tool.permissions,
+    actions: tool.commands.filter((c) => !c.hidden).map((c) => ({ title: c.title, icon: c.icon, keys: c.suggested ?? c.hotkey })),
+  }))];
+});
+/** 今天推荐哪个：写了长介绍、还没装的官方工具，每天换一个。 */
+export function featured(list: Offer[], now: number): Offer | undefined {
+  const able = list.filter((offer) => offer.official && offer.about && !offer.installed).sort((a, b) => a.id.localeCompare(b.id));
+  return able[Math.floor(now / DAY) % able.length];
+}
+/** 工具的图标。没装过的，市场的清单里没有图标。 */
+export const offerIcon = (offer: Offer) => offer.icon ?? toolOf(offer.id)?.commands[0]?.icon ?? command.url;
 /** 总表是什么时候的；从没拿到过是 0。 */
 export const marketTime = () => found().time;
 const failure = signal(false);
@@ -54,15 +91,24 @@ export function setAutoUpdate(on: boolean): void {
 }
 
 /** 重新算哪些装了、哪些有新版。装、卸、换语言以后都要调。 */
-export const refreshMarket = () => found.set(Tools.market(chinese()) as unknown as { time: number; tools: Offer[] });
+export const refreshMarket = () => found.set(Tools.market(languages()) as unknown as { time: number; tools: Offer[] });
+export async function loadBundled(): Promise<void> {
+  const folders = (await Tools.official()) ?? [];
+  setBundled(await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, languages())))));
+}
 
-/** 市场里找。没写字就按官方的在前。 */
-export function findOffers(text: string, category: CategoryId | "all"): Offer[] {
+/** 市场怎么排：官方在前、新上架、最近更新。 */
+export type Order = "official" | "added" | "published";
+export const sortOffers = (list: Offer[], order: Order): Offer[] =>
+  [...list].sort((a, b) => (order === "official" ? Number(b.official) - Number(a.official) : b[order] - a[order]) || a.name.localeCompare(b.name));
+
+/** 市场里找。 */
+export function findOffers(text: string, category: CategoryId | "all", order: Order): Offer[] {
   const wanted = text.trim().toLowerCase();
   const fits = (offer: Offer) =>
     (category === "all" || offer.category === category) &&
     (!wanted || [...offer.names, offer.summary, offer.repo].some((word) => word.toLowerCase().includes(wanted)));
-  return offers().filter(fits).sort((a, b) => Number(b.official) - Number(a.official) || a.name.localeCompare(b.name));
+  return sortOffers(offers().filter(fits), order);
 }
 
 /** 拿新的总表。拿不到就用上次的。 */
@@ -94,7 +140,7 @@ async function download(url: string): Promise<Uint8Array> {
 
 /** 下载并解开，返回放在哪个文件夹。指纹对不上会报错。 */
 export const fetchOffer = async (offer: Offer) =>
-  Tools.openPackage(await download(offer.url), offer.official ? "official" : "listed", offer.repo, offer.sha256);
+  offer.folder ?? Tools.openPackage(await download(offer.url), offer.official ? "official" : "listed", offer.repo, offer.sha256);
 
 const REPO = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i;
 /** 从链接或者 `主人/仓库` 里认出仓库。 */

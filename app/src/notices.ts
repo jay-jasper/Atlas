@@ -1,5 +1,6 @@
 // 工具发的系统通知。都以 Atlas 的名义出现，所以标题前面写清是哪个工具。
 import { Notifications } from "nsh";
+import { hushed, pref } from "./prefs";
 
 export interface Notice {
   id: string;
@@ -13,16 +14,20 @@ export interface Notice {
 const shown = new Map<string, { tool: string; notice: Notice }>();
 const keyOf = (tool: string, id: string) => `${tool} ${id}`;
 
+/** 用户让这个工具怎么提醒：没改过是系统通知。勿扰的时候都不出声、不弹。 */
+export const wayOf = (tool: string) => (hushed() ? "off" : (pref("notices")[tool] ?? "system"));
 /** 返回有没有显示出来。第一次用会问用户。 */
 export async function showNotice(tool: string, name: string, notice: Notice): Promise<boolean> {
   if (!notice.id || !notice.title) return false;
+  const way = wayOf(tool);
+  if (way === "off" || way === "toast") return false;
   try {
     let allowed = await Notifications.permission();
     if (allowed === "default") allowed = await Notifications.requestPermission();
     if (allowed !== "granted") return false;
     const id = keyOf(tool, String(notice.id));
     shown.set(id, { tool, notice });
-    return await Notifications.show({ id, title: `${name}：${notice.title}`, body: notice.body, silent: notice.silent });
+    return await Notifications.show({ id, title: `${name}：${notice.title}`, body: notice.body, silent: notice.silent || way === "quiet" });
   } catch (error) {
     console.warn(String(error));
     return false;

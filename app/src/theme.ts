@@ -1,4 +1,4 @@
-// 跟随系统的外观，和 17 套主题。每套 7 种颜色；只写一版的主题深浅固定。
+// 跟随系统的外观，和 19 套主题。每套 7 种颜色；只写一版的主题深浅固定。
 export interface Colors {
   panel: string;
   text: string;
@@ -49,6 +49,16 @@ export const THEMES = {
   neonGlow: { dark: colors("#0D0F1C #EAF2FF #A4B4D4 #1D3A6E #0C1E3A #122C52 #45183F") },
   holographic: { light: colors("#FBF7FE #35264F #5E4D7B #E9DCFA #D2EFF4 #E1F5F8 #FADCEC") },
   foil: { dark: colors("#1F1C19 #F6EDD9 #C4B596 #4A3C22 #2A2723 #38332B #5A4524") },
+  // 浅的是白宣纸剪红花，深的是红纸剪白花
+  papercut: {
+    light: colors("#FDF7EE #3B1210 #6B3530 #F9DCD3 #F7E6D8 #FAEDE2 #FBE6B8"),
+    dark: colors("#5A0F14 #FFF3E2 #F0C9B4 #7E1F22 #47090E #6C161A #7A2A17"),
+  },
+  // 和跟随系统一样透，下面有彩色的光，卡片是半透明的白
+  glass: {
+    light: colors("#EEF1FF #171B36 #333A5E #6A74FF29 #FFFFFF73 #FFFFFF59 #FFFFFF99"),
+    dark: colors("#14172B #F4F6FF #DEE3F8 #FFFFFF26 #FFFFFF14 #FFFFFF14 #FFFFFF1F"),
+  },
 } satisfies Record<string, Partial<Record<Scheme, Colors>>>;
 
 /** 面板底上的花纹：一种墨色、最浓多浓，花纹怎么画见 `ui/Texture.tsx`。`lights` 是首页上慢慢移动的光。 */
@@ -56,6 +66,8 @@ export interface Texture {
   ink: string;
   strength: number;
   lights?: string[];
+  /** 主界面右边也画，不只在面板和侧栏；数字是画多浓，那里小字多。 */
+  page?: number;
 }
 export const TEXTURES: Partial<Record<keyof typeof THEMES, Partial<Record<Scheme, Texture>>>> = {
   atlas: { light: { ink: "#8FB4C4", strength: 0.26 }, dark: { ink: "#5C8496", strength: 0.22 } },
@@ -77,6 +89,32 @@ export const TEXTURES: Partial<Record<keyof typeof THEMES, Partial<Record<Scheme
   neonGlow: { dark: { ink: "#3FA4FF", strength: 0.12, lights: ["#1D4FA8", "#8A1F74"] } },
   holographic: { light: { ink: "#C9A8F2", strength: 0.1, lights: ["#BDEAF6", "#F9C6E2", "#DCCBFA"] } },
   foil: { dark: { ink: "#D8B36A", strength: 0.1 } },
+  papercut: { light: { ink: "#C8161D", strength: 0.16, page: 0.4 }, dark: { ink: "#FFE3C2", strength: 0.13, page: 0.45 } },
+  glass: {
+    light: { ink: "#FFFFFF", strength: 0.5, page: 1, lights: ["#9E8CFF", "#6CCBFF", "#FFA6DA"] },
+    dark: { ink: "#FFFFFF", strength: 0.08, page: 1, lights: ["#3D35A3", "#135A78", "#6E2664"] },
+  },
+};
+/** 每套主题自己的强调色：按钮、开关、选中的那一项。没写的用系统的。 */
+export const ACCENTS: Partial<Record<keyof typeof THEMES, Partial<Record<Scheme, string>>>> = {
+  atlas: { light: "#1F7391", dark: "#6CC1DE" },
+  aurora: { light: "#5A52D5", dark: "#9D9AFF" },
+  elements3d: { dark: "#6AA6FF" },
+  biophilic: { light: "#4A7530" },
+  clay: { light: "#7F4FC7" },
+  fabric: { light: "#8A5A26" },
+  gradient: { light: "#8245DB" },
+  inkWash: { light: "#B3261E" },
+  kawaii: { light: "#C93672" },
+  nature: { light: "#587028" },
+  papercraft: { light: "#B34A1F" },
+  scandi: { light: "#3A6D60" },
+  softUI: { light: "#445CC0" },
+  neonGlow: { dark: "#45D3FF" },
+  holographic: { light: "#7548CC" },
+  foil: { dark: "#E3B95E" },
+  papercut: { light: "#C0141B", dark: "#FFC56B" },
+  glass: { light: "#4A46D6", dark: "#BAC3FF" },
 };
 /** 光最亮的地方多浓。 */
 export const LIGHT = 0.38;
@@ -88,7 +126,7 @@ export const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 export const PANEL_OPACITY = 0.92;
 /** 跟随系统时少盖一点，让玻璃透出来，又保证文字看得清。 */
 export const GLASS_OPACITY = 0.6;
-export const panelOpacity = (id: ThemeId) => (id === "system" ? GLASS_OPACITY : PANEL_OPACITY);
+export const panelOpacity = (id: ThemeId) => (id === "system" || id === "glass" ? GLASS_OPACITY : PANEL_OPACITY);
 
 /** 主题实际用哪一版：只有一版的不跟系统。 */
 export function schemeOf(id: ThemeId, system: Scheme): Scheme {
@@ -97,6 +135,60 @@ export function schemeOf(id: ThemeId, system: Scheme): Scheme {
 
 export function colorsOf(id: ThemeId, system: Scheme): Colors {
   return (THEMES[id] as Partial<Record<Scheme, Colors>>)[schemeOf(id, system)]!;
+}
+
+/** 主界面和普通窗口的颜色：底、卡片和输入框分出层次，全部不透明。`water` 是卡片，`land` 是输入框。 */
+const PAGE: Record<Scheme, Colors> = {
+  light: colors("#F4F4F6 #1D1D1F #5E5E65 #0000000F #FFFFFF #E9E9ED #FFFFFF"),
+  dark: colors("#19191B #F5F5F6 #B2B2BA #FFFFFF1A #252528 #333338 #FFFFFF14"),
+};
+/** 玻璃拟态：卡片和输入框也是半透明的，底下的光透得出来。 */
+const GLASS_PAGE: Record<Scheme, Colors> = {
+  light: colors("#E9EDFF #171B36 #333A5E #5B63F01F #FFFFFF80 #FFFFFF66 #FFFFFFB3"),
+  dark: colors("#14172B #F4F6FF #DEE3F8 #FFFFFF21 #FFFFFF14 #FFFFFF1A #FFFFFF1F"),
+};
+export function pageOf({ panel, text, sub, selected }: Colors, dark: boolean): Colors {
+  return dark
+    ? { panel: over("#000000", 0.16, panel), text, sub, selected, water: over(selected, 0.36, panel), shore: selected, land: over(selected, 0.6, panel) }
+    : { panel: over(selected, 0.22, panel), text, sub, selected, water: over("#FFFFFF", 0.62, panel), shore: selected, land: over("#FFFFFF", 0.8, panel) };
+}
+
+export type Font = "system" | "rounded" | "serif" | "mono";
+/** 写在最外面的容器上，里面的文字都跟着。 */
+/** 系统的圆体 `ui-rounded` 只有 iOS 有，Mac 上用圆体-简。 */
+export const FONTS: Record<Font, string> = { system: "", rounded: "font-['Yuanti_SC',ui-rounded]", serif: "font-[ui-serif]", mono: "font-[ui-monospace]" };
+
+/** 工具作者自己配的一套颜色，写在清单的 `looks` 里。 */
+export type Palette = Pick<Colors, "panel" | "text" | "sub" | "selected"> & { accent: string };
+/** 一处界面的整套样子。 */
+export interface Skin {
+  /** `own` 是工具自带的。 */
+  theme: ThemeId | "own";
+  dark: boolean;
+  /** 面板用的，和不透明的窗口用的。 */
+  colors: Colors;
+  page: Colors;
+  /** 盖在玻璃上的底色。 */
+  fill: string;
+  accent?: string;
+  texture?: Texture;
+  /** 卡片外面的一圈亮边和影子。 */
+  edge?: string;
+  font: Font;
+}
+const EDGE: Record<Scheme, string> = {
+  light: "0 0 0 1px rgba(255, 255, 255, 0.75), 0 8px 24px rgba(60, 60, 140, 0.10)",
+  dark: "0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 24px rgba(0, 0, 0, 0.22)",
+};
+export function skinOfTheme(id: ThemeId, system: Scheme, font: Font = "system"): Skin {
+  const scheme = schemeOf(id, system);
+  const colors = colorsOf(id, system);
+  const dark = scheme === "dark";
+  return { theme: id, dark, colors, page: id === "system" ? PAGE[scheme] : id === "glass" ? GLASS_PAGE[scheme] : pageOf(colors, dark), fill: alpha(colors.panel, panelOpacity(id)), accent: ACCENTS[id]?.[scheme], texture: textureOf(id, system), edge: id === "glass" ? EDGE[scheme] : undefined, font };
+}
+export function skinOfPalette({ accent, ...four }: Palette, dark: boolean, font: Font = "system"): Skin {
+  const page = pageOf({ ...four, water: four.panel, shore: four.selected, land: four.panel }, dark);
+  return { theme: "own", dark, colors: { ...four, water: page.water, shore: page.shore, land: page.land }, page, fill: alpha(four.panel, PANEL_OPACITY), accent, font };
 }
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

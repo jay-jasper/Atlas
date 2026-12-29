@@ -4,9 +4,9 @@ use std::{ffi::c_void, path::PathBuf, ptr::NonNull, thread::sleep, time::Duratio
 
 use objc2::{rc::Retained, runtime::AnyObject};
 use objc2_app_kit::{NSApplicationActivationPolicy, NSEvent, NSRunningApplication, NSScreen, NSWorkspace};
-use objc2_core_foundation::{CFArray, CFBoolean, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFArray, CFBoolean, CFRange, CFRetained, CFString, CFType, CFURL, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGWindowListCopyWindowInfo, CGWindowListOption};
-use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSURL, NSUserDefaults};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSProcessInfo, NSString, NSURL, NSUserDefaults};
 
 use super::geometry::{Rect, Screen, screen_of, settle};
 
@@ -135,6 +135,22 @@ fn open_settings(url: &str) {
     if let Some(url) = NSURL::URLWithString(&NSString::from_str(url)) {
         NSWorkspace::sharedWorkspace().openURL(&url);
     }
+}
+
+/// 系统设置最大的那个窗口在哪。
+pub fn settings_window() -> Option<Rect> {
+    let open = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str("com.apple.systempreferences"));
+    let pids: Vec<i32> = open.iter().map(|app| app.processIdentifier()).collect();
+    if pids.is_empty() {
+        return None;
+    }
+    listed().into_iter().filter(|w| pids.contains(&w.pid)).map(|w| w.bounds).max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)))
+}
+
+/// 权限列表收不收拖进去的应用。[实测] 27.3 不收。
+pub fn takes_drop() -> bool {
+    let now = NSProcessInfo::processInfo().operatingSystemVersion();
+    (now.majorVersion, now.minorVersion) < (27, 3)
 }
 
 /// 系统设置里管贴靠的那一页。
@@ -307,6 +323,33 @@ pub fn selected_text() -> Option<String> {
     // 密码框里的不读
     let secure = get(&field, "AXSubrole").is_ok_and(|v| v.downcast_ref::<CFString>().is_some_and(|s| s.to_string() == "AXSecureTextField"));
     (!secure).then(|| get(&field, "AXSelectedText").ok()?.downcast_ref::<CFString>().map(ToString::to_string)).flatten()
+}
+
+/// 访达里选中的文件。只问访达，别的应用里的“选中”说不清是什么。
+pub fn selected_files() -> Vec<PathBuf> {
+    let Some(finder) = front().filter(|app| app.id == "com.apple.finder") else { return vec![] };
+    files_in(finder.pid)
+}
+fn files_in(pid: i32) -> Vec<PathBuf> {
+    const MOST: usize = 200;
+    let quick = |element: &CFType| unsafe { AXUIElementSetMessagingTimeout(element, 0.2) };
+    let list = |of: &CFType, name: &str| -> Vec<Element> {
+        let Ok(value) = get(of, name) else { return vec![] };
+        let Some(all) = value.downcast_ref::<CFArray>() else { return vec![] };
+        // SAFETY: 这几项里装的都是界面元素
+        unsafe { &*std::ptr::from_ref(all).cast::<CFArray<CFType>>() }.iter().take(MOST).collect()
+    };
+    /// 地址写在图标或名字上，列表里要往下找两层。
+    fn address(of: &CFType, deep: usize, list: &dyn Fn(&CFType, &str) -> Vec<Element>) -> Option<PathBuf> {
+        let own = get(of, "AXURL").ok().and_then(|url| url.downcast_ref::<CFURL>().and_then(|url| url.to_file_path()));
+        own.or_else(|| (deep > 0).then(|| list(of, "AXChildren").iter().find_map(|child| address(child, deep - 1, list))).flatten())
+    }
+    let Some(app) = application(pid) else { return vec![] };
+    quick(&app);
+    let Ok(view) = get(&app, "AXFocusedUIElement") else { return vec![] };
+    quick(&view);
+    let chosen = ["AXSelectedRows", "AXSelectedChildren"].into_iter().map(|name| list(&view, name)).find(|all| !all.is_empty()).unwrap_or_default();
+    chosen.iter().filter_map(|one| address(one, 2, &list)).collect()
 }
 
 /// 用户正在打字的地方。
@@ -502,6 +545,17 @@ pub fn screens() -> Vec<Screen> {
     found
 }
 
+/// 用户正在打字的那块屏是第几块。
+pub fn typing_screen() -> i32 {
+    let Some(mtm) = MainThreadMarker::new() else {
+        let mut found = -1;
+        dispatch2::DispatchQueue::main().exec_sync(|| found = typing_screen());
+        return found;
+    };
+    let main = NSScreen::mainScreen(mtm).map(|s| s.frame().origin);
+    NSScreen::screens(mtm).iter().position(|s| Some(s.frame().origin) == main).map_or(-1, |i| i as i32)
+}
+
 fn read_screens(mtm: MainThreadMarker) -> Vec<Screen> {
     let all = NSScreen::screens(mtm);
     let Some(main) = all.firstObject() else { return vec![] };
@@ -563,5 +617,13 @@ mod tests {
         // 问过了末尾，有的应用答的也是空的一段
         assert_eq!(at(r(330.0, 671.0, 0.0), r(322.0, 689.0, 8.0), None), Some((330.0, 689.0, 0.0)));
         assert_eq!(at(None, None, None), None);
+    }
+
+    /// 要辅助功能权限，也要开着访达的窗口，所以平时不跑。只打印数量。
+    #[test]
+    #[ignore = "看真的访达"]
+    fn finder() {
+        let pid = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str("com.apple.finder")).firstObject().expect("访达").processIdentifier();
+        println!("允许 {:?}，选中 {} 个", allowed(), files_in(pid).len());
     }
 }

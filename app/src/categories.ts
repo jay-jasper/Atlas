@@ -34,3 +34,6 @@ export const CATEGORIES = {
   automation: "teal",
 } as const satisfies Record<string, PaletteColor>;
 export type CategoryId = keyof typeof CATEGORIES;
+
+/** 一个工具的底色，从浅到深。 */
+export const shadesOf = (color: { color?: PaletteColor | null; category: CategoryId } | PaletteColor) => PALETTE[typeof color === "string" ? color : (color.color ?? CATEGORIES[color.category])];

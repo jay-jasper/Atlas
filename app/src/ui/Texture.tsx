@@ -1,6 +1,7 @@
 // 主题的花纹，和首页上慢慢移动的光。只是底，不改位置、不挡点按，旁白也读不到。
 import { Canvas, type CanvasRenderingContext2D, createMotion, effect, reduceMotion, View } from "nsh";
-import { currentTheme, isDark, texture } from "../state";
+import { pref } from "../prefs";
+import { Skinned } from "../state";
 import { alpha, LIGHT, type ThemeId } from "../theme";
 
 /** 照最高的面板画，矮的时候只露出上面一截，这样变高变矮不用重画。 */
@@ -34,7 +35,7 @@ function fillDown(cx: CanvasRenderingContext2D): void {
   cx.fill();
 }
 
-const DRAWINGS: Partial<Record<ThemeId, Draw>> = {
+const DRAWINGS: Partial<Record<ThemeId | "own", Draw>> = {
   // 等高线
   atlas(cx, ink) {
     cx.lineWidth = 1;
@@ -183,6 +184,72 @@ const DRAWINGS: Partial<Record<ThemeId, Draw>> = {
       fillDown(cx);
     }
   },
+  // 窗花：对折再剪，所以八个方向一样；刻掉的地方露出底下的纸
+  papercut(cx, ink) {
+    const petal = (from: number, to: number, wide: number) => {
+      const middle = (from + to) / 2;
+      cx.moveTo(from, 0);
+      cx.bezierCurveTo(middle - (to - from) * 0.1, -wide, to - (to - from) * 0.12, -wide * 0.7, to, 0);
+      cx.bezierCurveTo(to - (to - from) * 0.12, wide * 0.7, middle - (to - from) * 0.1, wide, from, 0);
+    };
+    const flower = (x: number, y: number, r: number, turn: number) => {
+      cx.save();
+      cx.translate(x, y);
+      cx.rotate(turn);
+      cx.fillStyle = ink(1);
+      for (let i = 0; i < 8; i++) {
+        cx.beginPath();
+        petal(r * 0.24, r, r * 0.3); // 花瓣
+        petal(r * 0.42, r * 0.84, r * 0.13); // 瓣里刻掉的
+        for (const side of [-1, 1]) { // 瓣边的锯齿纹
+          for (let n = 0; n < 3; n++) {
+            const at = r * (0.52 + n * 0.12);
+            cx.moveTo(at, side * r * 0.155);
+            cx.lineTo(at + r * 0.05, side * r * 0.205);
+            cx.lineTo(at + r * 0.07, side * r * 0.15);
+            cx.closePath();
+          }
+        }
+        cx.fill("evenodd");
+        cx.rotate(Math.PI / 8);
+        cx.beginPath(); // 两瓣之间一个月牙、一个圆点
+        cx.arc(r * 0.8, 0, r * 0.1, -Math.PI / 2, Math.PI / 2);
+        cx.quadraticCurveTo(r * 0.86, 0, r * 0.8, -r * 0.1);
+        cx.fill();
+        cx.beginPath();
+        cx.arc(r * 0.99, 0, r * 0.035, 0, Math.PI * 2);
+        cx.fill();
+        cx.rotate(Math.PI / 8);
+      }
+      cx.beginPath();
+      cx.arc(0, 0, r * 0.2, 0, Math.PI * 2);
+      cx.arc(0, 0, r * 0.13, 0, Math.PI * 2);
+      cx.arc(0, 0, r * 0.06, 0, Math.PI * 2);
+      cx.fill("evenodd");
+      cx.restore();
+    };
+    flower(652, 132, 122, 0.2);
+    flower(96, 486, 158, 0);
+    flower(470, 420, 74, 0.35);
+    flower(250, 170, 46, 0.1);
+    flower(716, 520, 56, 0.3);
+  },
+  // 几片叠着的圆玻璃，左上亮，边上一圈反光
+  glass(cx, ink) {
+    for (const [x, y, r] of [[640, 130, 118], [500, 250, 72], [120, 430, 150], [300, 90, 46], [700, 500, 88]] as const) {
+      const shine = cx.createLinearGradient(x - r, y - r, x + r, y + r);
+      shine.addColorStop(0, ink(0.7));
+      shine.addColorStop(0.6, ink(0.12));
+      shine.addColorStop(1, ink(0.3));
+      cx.beginPath();
+      cx.arc(x, y, r, 0, Math.PI * 2);
+      cx.fillStyle = shine;
+      cx.fill();
+      cx.strokeStyle = ink(1);
+      cx.lineWidth = 1.5;
+      cx.stroke();
+    }
+  },
   // 小十字
   scandi(cx, ink) {
     cx.strokeStyle = ink(1);
@@ -247,18 +314,20 @@ const DRAWINGS: Partial<Record<ThemeId, Draw>> = {
   },
 };
 
-/** 盖在面板底色上、内容下面。`moving` 时光才动，看不见面板时一定要是 `false`，不白耗电。 */
-export function Texture(props: { moving?: boolean }) {
+/** 盖在面板底色上、内容下面。`moving` 时光才动，看不见面板时一定要是 `false`，不白耗电。`scale` 小于 1 是缩略图。`page` 是主界面右边：淡一些，左右反过来，不和侧栏重复。 */
+export function Texture(props: { moving?: boolean; scale?: number; page?: boolean }) {
+  const skin = Skinned();
+  const scale = props.scale ?? 1;
   return (
-    <Each of={texture() ? [`${currentTheme()} ${isDark()}`] : []} key={(id) => id}>
+    <Each of={skin().texture ? [`${skin().theme} ${skin().dark}`] : []} key={(id) => id}>
       {() => {
-        const look = texture()!;
-        const draw = DRAWINGS[currentTheme()];
+        const look = skin().texture!;
+        const draw = DRAWINGS[skin().theme];
         return (
           <View accessible={false} style={{ pointerEvents: "none", position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" }}>
-            <Each of={look.lights ?? []}>{(color, i) => <Light color={color()} at={i()} moving={props.moving === true && !reduceMotion()} />}</Each>
+            <Each of={look.lights ?? []}>{(color, i) => <Light color={color()} at={i()} scale={scale} moving={props.moving === true && pref("motion") && !reduceMotion()} />}</Each>
             <If when={draw}>
-              {(paint) => <Canvas style={{ position: "absolute", left: 0, top: 0, width: WIDTH, height: HEIGHT }} draw={(cx) => paint()(cx, (strength) => alpha(look.ink, look.strength * strength))} />}
+              {(paint) => <Canvas style={{ position: "absolute", left: 0, top: 0, width: WIDTH * scale + (props.page ? 100 : 0), height: HEIGHT * scale }} draw={(cx) => { if (props.page) { cx.translate(WIDTH, 0); cx.scale(-1, 1); } else cx.scale(scale, scale); paint()(cx, (strength) => alpha(look.ink, look.strength * strength * (props.page ? (look.page ?? 1) : 1))); }} />}
             </If>
           </View>
         );
@@ -273,7 +342,8 @@ const SPOTS = [
   { x: 120, y: 160, to: [160, -110], ms: 39_000 },
 ] as const;
 const SIDE = 560;
-function Light(props: { color: string; at: number; moving: boolean }) {
+function Light(props: { color: string; at: number; scale: number; moving: boolean }) {
+  const side = SIDE * props.scale;
   const spot = SPOTS[props.at % SPOTS.length]!;
   const motion = createMotion();
   effect(() => {
@@ -281,15 +351,15 @@ function Light(props: { color: string; at: number; moving: boolean }) {
     void motion.play({ duration: spot.ms, iterations: "infinite", direction: "alternate", easing: "easeInOut", keyframes: { translateX: [0, spot.to[0]], translateY: [0, spot.to[1]] } });
   });
   return (
-    <View style={{ position: "absolute", left: spot.x, top: spot.y, width: SIDE, height: SIDE, ...motion.style }}>
+    <View style={{ position: "absolute", left: spot.x * props.scale, top: spot.y * props.scale, width: side, height: side, ...motion.style }}>
       <Canvas
-        style={{ width: SIDE, height: SIDE }}
+        style={{ width: side, height: side }}
         draw={(cx) => {
-          const glow = cx.createRadialGradient(SIDE / 2, SIDE / 2, 0, SIDE / 2, SIDE / 2, SIDE / 2);
+          const glow = cx.createRadialGradient(side / 2, side / 2, 0, side / 2, side / 2, side / 2);
           glow.addColorStop(0, alpha(props.color, LIGHT));
           glow.addColorStop(1, alpha(props.color, 0));
           cx.fillStyle = glow;
-          cx.fillRect(0, 0, SIDE, SIDE);
+          cx.fillRect(0, 0, side, side);
         }}
       />
     </View>

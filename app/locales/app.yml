@@ -186,15 +186,6 @@ toast.copiedPath:
 toast.copiedFile:
   zh: 已复制文件
   en: File copied
-settings.title:
-  zh: Atlas 设置
-  en: Atlas Settings
-settings.general:
-  zh: 通用
-  en: General
-settings.shortcuts:
-  zh: 快捷键
-  en: Shortcuts
 settings.login:
   zh: 登录时启动
   en: Open at login
@@ -231,9 +222,6 @@ hotkey.taken:
 theme.current:
   zh: "%{name}，正在用"
   en: "%{name}, in use"
-tray.settings:
-  zh: 设置
-  en: Settings
 theme.atlas:
   zh: 图集
   en: Atlas
@@ -285,9 +273,12 @@ theme.holographic:
 theme.foil:
   zh: 金属彩箔
   en: Metal foil
-ask.title:
-  zh: '%{tool}想用：%{permission}'
-  en: '%{tool} wants to use: %{permission}'
+theme.papercut:
+  zh: 剪纸
+  en: Paper-cut
+theme.glass:
+  zh: 玻璃拟态
+  en: Glassmorphism
 ask.allow:
   zh: 允许
   en: Allow
@@ -465,12 +456,6 @@ install.agrees:
 install.asksLater:
   zh: 会另外问你
   en: Asks you separately
-settings.permissions:
-  zh: 权限
-  en: Permissions
-settings.developer:
-  zh: 开发者
-  en: Developer
 developer.mode:
   zh: 开发者模式
   en: Developer mode
@@ -495,6 +480,9 @@ manifest.missing:
 manifest.id:
   zh: '编号要写成“主人.名字”，只用小写字母、数字和短横线：%{detail}'
   en: 'The id must be “owner.name” in lowercase letters, digits and hyphens: %{detail}'
+manifest.summary:
+  zh: '没有写介绍（summary），至少要用一种语言写一句：%{detail}'
+  en: 'No summary. Write one line in at least one language: %{detail}'
 manifest.name:
   zh: '没有写名字：%{detail}'
   en: 'No name: %{detail}'
@@ -537,39 +525,12 @@ safe.start:
 guide.title:
   zh: '允许 Atlas 控制其他应用'
   en: 'Let Atlas control other apps'
-guide.why:
-  zh: '%{tools}要靠它才能移动窗口、输入文字。'
-  en: '%{tools} need this to move windows and type text.'
 guide.and:
   zh: '、'
   en: ', '
-guide.step1:
-  zh: '点下面的“打开系统设置”。会打开“系统与 App 保护覆盖”，较早的系统里叫“辅助功能”。'
-  en: 'Click “Open System Settings” below. It opens “System & App Protection Overrides”, called “Accessibility” on earlier systems.'
-guide.step2:
-  zh: '点列表下面的加号，在“最近请求”里选 Atlas。较早的系统里，直接打开 Atlas 右边的开关。'
-  en: 'Click the plus button under the list and pick Atlas under “Recent Requests”. On earlier systems, just turn on the switch next to Atlas.'
-guide.step3:
-  zh: '选“覆盖系统保护”，按提示确认，再验证指纹或密码。只选几个应用的话，其他应用用不了。'
-  en: 'Choose “Override System Protections”, confirm, then use Touch ID or your password. If you pick only some apps, it won’t work in the others.'
-guide.warning:
-  zh: '系统会显示几条红色警告，这是正常的。以后随时可以在同一处收回。'
-  en: 'The system shows a few red warnings. That is expected, and you can take the permission back there at any time.'
-guide.is.none:
-  zh: '还没允许'
-  en: 'Not allowed yet'
-guide.is.some:
-  zh: '只允许了一部分应用。要改成全部，先从列表里删掉 Atlas，再重新加。'
-  en: 'Allowed for some apps only. To allow all, remove Atlas from the list and add it again.'
-guide.is.all:
-  zh: '已允许，可以用了'
-  en: 'Allowed. You’re all set.'
 guide.open:
   zh: '打开系统设置'
   en: 'Open System Settings'
-guide.later:
-  zh: '先不给'
-  en: 'Not now'
 preview.label:
   zh: 预览
   en: Preview
@@ -585,12 +546,6 @@ apps.remove:
 tray.paused:
   zh: 'Atlas，%{tools}暂停了'
   en: 'Atlas, %{tools} paused'
-settings.english:
-  zh: '打开面板时切到英文键盘'
-  en: 'Switch to an English keyboard when Atlas opens'
-settings.englishNote:
-  zh: '拼音输入法下少按一次回车，但不方便搜中文'
-  en: 'One less Return with a pinyin keyboard, but harder to search in Chinese'
 settings.version:
   zh: 'Atlas 版本'
   en: 'Atlas version'
@@ -699,30 +654,15 @@ welcome.install:
 welcome.permissions:
   zh: '它们要用到这些'
   en: 'What they need'
-welcome.permissionsNote:
-  zh: '没选的，用到时再问。以后可以在设置里改。'
-  en: 'Anything you leave open is asked when it’s needed. You can change these in Settings.'
 welcome.continue:
   zh: '继续'
   en: 'Continue'
-welcome.tips:
-  zh: '以后按 %{keys} 打开 Atlas'
-  en: 'Press %{keys} to open Atlas'
-welcome.ok:
-  zh: '知道了'
-  en: 'Got it'
 empty.install:
   zh: '装上推荐的工具'
   en: 'Install the recommended tools'
 action.hotkey:
   zh: '设快捷键'
   en: 'Set shortcut'
-settings.notInstalled:
-  zh: '随 Atlas 一起来的，还没装'
-  en: 'Comes with Atlas, not installed'
-settings.install:
-  zh: '安装'
-  en: 'Install'
 permission.unused:
   zh: '现在没有工具用“%{permission}”，可以到系统设置里关掉'
   en: 'No tool uses “%{permission}” now. You can turn it off in System Settings'
@@ -798,15 +738,15 @@ window.keep:
 manifest.widget:
   zh: '首页卡片写得不对：写 1 到 %{detail} 条命令，或者后台工具写 list'
   en: 'The Home card is wrong: name 1 to %{detail} commands, or use list in a background tool'
+manifest.look:
+  zh: '样子写得不对，或者颜色看不清：%{detail}'
+  en: 'Invalid look, or colors that are hard to read: %{detail}'
 manifest.color:
   zh: '没有这种图标底色：%{detail}'
   en: 'Unknown icon color: %{detail}'
 install.category:
   zh: '类别是“%{name}”'
   en: 'category: “%{name}”'
-settings.themes:
-  zh: '外观'
-  en: 'Appearance'
 theme.title:
   zh: '颜色'
   en: 'Colors'
@@ -826,8 +766,8 @@ home.style.list:
   zh: '列表'
   en: 'List'
 home.styleNote:
-  zh: '每种风格各记各的摆法。想自己排，在首页按 ⌘E'
-  en: 'Each style keeps its own layout. Press ⌘E on Home to arrange it'
+  zh: '每种摆法各记各的。下面能排，也能在首页按 ⌘E 拖着排'
+  en: 'Each layout is remembered. Arrange it below, or press ⌘E on Home to drag things around'
 home.edit:
   zh: '编辑'
   en: 'Edit'
@@ -877,8 +817,8 @@ home.cardRemove:
   zh: '从首页拿下这张卡片'
   en: 'Remove this card from Home'
 market.title:
-  zh: 工具市场
-  en: Tool market
+  zh: 应用市场
+  en: Market
 market.hint:
   zh: 在市场里找
   en: Search the market
@@ -1068,3 +1008,1476 @@ manifest.program:
 manifest.programName:
   zh: 本地程序的文件名要含有工具的名字，不能含有 atlas：%{detail}
   en: 'The program’s file name must contain the tool’s name and not “atlas”: %{detail}'
+arguments.keys:
+  zh: '按 Tab 去填，回车运行，⌘K 更多'
+  en: 'Tab to fill in, Return to run, ⌘K for more'
+market.order:
+  zh: 排序
+  en: Sort
+market.byOfficial:
+  zh: 官方在前
+  en: Official first
+market.byAdded:
+  zh: 新上架
+  en: Newest
+market.byPublished:
+  zh: 最近更新
+  en: Recently updated
+key.space:
+  zh: '空格'
+  en: 'Space'
+menubar.search:
+  zh: '搜应用、文件和工具'
+  en: 'Search apps, files and tools'
+menubar.main:
+  zh: '主界面'
+  en: 'Open main window'
+menubar.settings:
+  zh: '设置'
+  en: 'Settings'
+menubar.waiting:
+  zh: '等你处理'
+  en: 'Waiting for you'
+menubar.paused:
+  zh: '%{name}，暂停了'
+  en: '%{name}, paused'
+menubar.empty:
+  zh: '去应用市场装几个，常用的会出现在这里'
+  en: 'Install some from the market and your favorites show up here'
+main.search:
+  zh: '搜设置和工具'
+  en: 'Search settings and tools'
+main.settings:
+  zh: '设置'
+  en: 'Settings'
+main.overview:
+  zh: '概览'
+  en: 'Overview'
+main.tools:
+  zh: '工具'
+  en: 'Tools'
+main.store:
+  zh: '应用市场'
+  en: 'Market'
+main.general:
+  zh: '通用'
+  en: 'General'
+main.shortcuts:
+  zh: '快捷键'
+  en: 'Shortcuts'
+main.themes:
+  zh: '外观'
+  en: 'Appearance'
+main.permissions:
+  zh: '权限'
+  en: 'Permissions'
+main.advanced:
+  zh: '高级'
+  en: 'Advanced'
+main.about:
+  zh: '关于'
+  en: 'About'
+overview.hero:
+  zh: '在哪里都能打开 Atlas'
+  en: 'Open Atlas from anywhere'
+overview.heroNote:
+  zh: '搜应用、文件和工具，或者直接算一道题。'
+  en: 'Search apps, files and tools, or type a sum.'
+overview.try:
+  zh: '打开试试'
+  en: 'Try it'
+overview.change:
+  zh: '换快捷键'
+  en: 'Change shortcut'
+overview.attention:
+  zh: '需要你处理'
+  en: 'Needs your attention'
+overview.busy:
+  zh: '正在进行'
+  en: 'In progress'
+overview.quick:
+  zh: '常用命令'
+  en: 'Favorite commands'
+overview.allTools:
+  zh: '全部工具'
+  en: 'All tools'
+overview.more:
+  zh: '还可以装上'
+  en: 'More to install'
+overview.empty:
+  zh: 'Atlas 的功能都是一个个工具，用到什么装什么。'
+  en: 'Everything Atlas does comes as a tool. Install only what you need.'
+overview.look:
+  zh: '去看看'
+  en: 'Take a look'
+overview.atlasReady:
+  zh: '新版 Atlas 已经下载好'
+  en: 'A new version of Atlas is ready'
+overview.locked:
+  zh: '还不能移动窗口和输入文字'
+  en: 'Tools can’t move windows or type text yet'
+overview.lockedNote:
+  zh: '你已经允许了工具，还要在系统设置里允许 Atlas'
+  en: 'You allowed the tools. Atlas also needs permission in System Settings'
+overview.clash:
+  zh: '%{count} 个快捷键用不了'
+  en: '%{count} shortcuts don’t work'
+overview.stopped:
+  zh: '%{name}没有自动运行'
+  en: '%{name} wasn’t started'
+tools.all:
+  zh: '全部'
+  en: 'All'
+tools.on:
+  zh: '已启用'
+  en: 'Turned on'
+tools.show:
+  zh: '显示哪些'
+  en: 'Show'
+tools.find:
+  zh: '找工具或命令'
+  en: 'Find a tool or command'
+tools.none:
+  zh: '没有符合的工具'
+  en: 'No matching tools'
+tools.wrong:
+  zh: '有问题'
+  en: 'Problem'
+store.install:
+  zh: '安装'
+  en: 'Install'
+store.manage:
+  zh: '设置'
+  en: 'Settings'
+store.missing:
+  zh: '%{category}里还有 %{count} 个没装'
+  en: '%{count} more in %{category}'
+store.installAll:
+  zh: '全部安装'
+  en: 'Install all'
+store.discover:
+  zh: '发现'
+  en: 'Discover'
+store.mine:
+  zh: '已安装'
+  en: 'Installed'
+store.updates:
+  zh: '可更新'
+  en: 'Updates'
+store.results:
+  zh: '找到 %{count} 个'
+  en: '%{count} found'
+store.today:
+  zh: '今天推荐'
+  en: 'Today’s pick'
+store.fresh:
+  zh: '新上架'
+  en: 'New'
+store.more:
+  zh: '看看'
+  en: 'Learn more'
+store.all:
+  zh: '全部 %{count} 个'
+  en: 'See all %{count}'
+store.noMine:
+  zh: '还没有装工具'
+  en: 'Nothing installed yet'
+store.noMineNote:
+  zh: '在“发现”里挑几个。'
+  en: 'Pick a few in Discover.'
+store.about:
+  zh: '介绍'
+  en: 'About'
+store.foreign:
+  zh: '作者没写你的语言，这是 %{name} 的介绍。'
+  en: 'The author hasn’t written this in your language. Showing %{name}.'
+store.find:
+  zh: '装好以后这样找到它'
+  en: 'How you’ll find it'
+store.others:
+  zh: '还有 %{count} 条命令'
+  en: 'and %{count} more commands'
+store.needs:
+  zh: '会用到什么'
+  en: 'What it can use'
+store.needsNothing:
+  zh: '不需要任何权限。'
+  en: 'It needs no permissions.'
+store.similar:
+  zh: '同类的'
+  en: 'Similar tools'
+store.fact.maker:
+  zh: '来自'
+  en: 'From'
+store.fact.category:
+  zh: '类别'
+  en: 'Category'
+store.fact.version:
+  zh: '版本'
+  en: 'Version'
+store.fact.size:
+  zh: '大小'
+  en: 'Size'
+store.fact.updated:
+  zh: '更新时间'
+  en: 'Updated'
+store.fact.languages:
+  zh: '语言'
+  en: 'Languages'
+store.fact.running:
+  zh: '后台运行'
+  en: 'In the background'
+store.always:
+  zh: '一直运行'
+  en: 'Always running'
+store.never:
+  zh: '用到才启动'
+  en: 'Only when used'
+store.source:
+  zh: '看源码'
+  en: 'View source'
+store.neverNote:
+  zh: '联网后就能看到全部工具。'
+  en: 'Connect to the internet to see every tool.'
+store.emptyNote:
+  zh: '换个词，或者看看别的类别。'
+  en: 'Try another word or category.'
+shortcut.tools:
+  zh: '工具的快捷键'
+  en: 'Tool shortcuts'
+shortcut.find:
+  zh: '找命令'
+  en: 'Find a command'
+shortcut.none:
+  zh: '还没有给命令设快捷键'
+  en: 'No command has a shortcut yet'
+shortcut.noMatch:
+  zh: '没有找到这条命令'
+  en: 'No matching command'
+shortcut.noneNote:
+  zh: '点开一个工具，或者搜命令的名字，在右边的框里按键。'
+  en: 'Open a tool or search for a command, then press keys in its box.'
+permission.system:
+  zh: '控制其他应用'
+  en: 'Control other apps'
+permission.systemNote:
+  zh: '移动窗口、替你输入文字要靠它。这是 macOS 的权限，所有工具共用。'
+  en: 'Needed to move windows and type for you. This is a macOS permission shared by all tools.'
+permission.tools:
+  zh: '工具的权限'
+  en: 'Tool permissions'
+permission.onlyAllowed:
+  zh: '已允许的'
+  en: 'Allowed'
+permission.every:
+  zh: '全部'
+  en: 'All'
+permission.noneAllowed:
+  zh: '还没有允许过任何权限'
+  en: 'Nothing allowed yet'
+permission.noneNote:
+  zh: '工具第一次用到时会问你，也可以在这里提前决定。'
+  en: 'Tools ask the first time they need something. You can also decide here.'
+about.source:
+  zh: '源码'
+  en: 'Source code'
+about.plugins:
+  zh: '工具清单'
+  en: 'Tool list'
+about.issues:
+  zh: '反馈问题'
+  en: 'Report a problem'
+general.start:
+  zh: '启动与语言'
+  en: 'Startup and language'
+general.search:
+  zh: '搜索'
+  en: 'Search'
+general.picks:
+  zh: '选中文字'
+  en: 'Selected text'
+picks.title:
+  zh: '选中文字后显示小图标'
+  en: 'Show icons after selecting text'
+picks.note:
+  zh: '在别的应用里用鼠标选中文字，旁边出现几个图标，点了才把文字交给那个工具'
+  en: 'Select text with the mouse in any app and a few icons appear beside it. A tool gets the text only when you click its icon'
+picks.which:
+  zh: '显示哪些'
+  en: 'Icons to show'
+picks.none:
+  zh: '还没有能用的，先装翻译或朗读'
+  en: 'Nothing available yet. Install Translate or Speak first'
+picks.choose:
+  zh: '挑选'
+  en: 'Choose'
+general.updates:
+  zh: '更新'
+  en: 'Updates'
+look.change:
+  zh: '换成“%{name}”的样子'
+  en: 'Switch to the “%{name}” look'
+look.follow:
+  zh: '样子跟 Atlas 一样'
+  en: 'Match Atlas’s look'
+main.launcher:
+  zh: '启动器'
+  en: 'Launcher'
+main.widgets:
+  zh: '小组件'
+  en: 'Widgets'
+main.sync:
+  zh: '同步'
+  en: 'Sync'
+main.back:
+  zh: '后退'
+  en: 'Back'
+main.forward:
+  zh: '前进'
+  en: 'Forward'
+settings.menuBar:
+  zh: '在菜单栏显示图标'
+  en: 'Show in menu bar'
+settings.menuBarNote:
+  zh: '关掉以后，在“访达”里再打开一次 Atlas 就能回到这里'
+  en: 'When off, open Atlas again from Finder to get back here'
+settings.glow:
+  zh: '有事等我时屏幕边缘亮一下'
+  en: 'Glow at the screen edge when something waits for me'
+settings.glowNote:
+  zh: '例如智能体停下来问你、录屏等你确认。只亮两下，不挡点击'
+  en: 'For example when a coding agent stops to ask you. It pulses twice and never blocks clicks'
+launcher.shows:
+  zh: '打开时显示'
+  en: 'Show when opened'
+launcher.search:
+  zh: '只有搜索框'
+  en: 'Search only'
+launcher.plainNote:
+  zh: '要看首页，在搜索框里按 ↓ 就展开'
+  en: 'Press ↓ in the search field to unfold Home'
+launcher.always:
+  zh: '打开时就显示'
+  en: 'Show when opened'
+launcher.bar:
+  zh: '搜索框'
+  en: 'Search field'
+launcher.height:
+  zh: '搜索框的高度'
+  en: 'Search field height'
+launcher.cards:
+  zh: '卡片'
+  en: 'Cards'
+launcher.card:
+  zh: '显示%{name}卡片'
+  en: 'Show the %{name} card'
+launcher.commands:
+  zh: '命令'
+  en: 'Commands'
+launcher.noCommands:
+  zh: '还没有放命令，在右上角搜一条加进来'
+  en: 'No commands yet. Search above to add one'
+launcher.reset:
+  zh: '恢复默认的卡片和命令'
+  en: 'Reset cards and commands'
+launcher.up:
+  zh: '把%{name}往前挪'
+  en: 'Move %{name} up'
+launcher.down:
+  zh: '把%{name}往后挪'
+  en: 'Move %{name} down'
+widgets.desktop:
+  zh: '放在桌面上'
+  en: 'On the desktop'
+widgets.on:
+  zh: '把%{name}放在桌面上'
+  en: 'Put %{name} on the desktop'
+widgets.launcher:
+  zh: '放在启动器里'
+  en: 'In the launcher'
+widgets.note:
+  zh: '同一张卡片也能放在搜索框下面'
+  en: 'The same cards can also sit under the search field'
+widgets.arrange:
+  zh: '去排版'
+  en: 'Arrange'
+widgets.none:
+  zh: '还没有带卡片的工具'
+  en: 'No tools with cards yet'
+widgets.noneNote:
+  zh: '剪贴板历史、窗口管理这类工具带卡片，装上就能放到桌面上。'
+  en: 'Tools such as Clipboard History and Window Management have cards you can put on the desktop.'
+alias.title:
+  zh: '别名'
+  en: 'Alias'
+alias.of:
+  zh: '%{name}的别名'
+  en: 'Alias for %{name}'
+alias.add:
+  zh: '加别名'
+  en: 'Add alias'
+shortcut.name:
+  zh: '名称'
+  en: 'Name'
+shortcut.every:
+  zh: '全部命令'
+  en: 'All commands'
+shortcut.set:
+  zh: '设过的（%{count}）'
+  en: 'Set (%{count})'
+shortcut.wrong:
+  zh: '用不了的（%{count}）'
+  en: 'Not working (%{count})'
+shortcut.noneWrong:
+  zh: '快捷键都能用'
+  en: 'All shortcuts work'
+hotkey.take:
+  zh: '换给它'
+  en: 'Use it here'
+hotkey.clear:
+  zh: '去掉%{name}的快捷键'
+  en: 'Remove the shortcut for %{name}'
+hotkey.bare:
+  zh: '要带上 ⌘、⌥ 或 ⌃，不然打字时会碰到'
+  en: 'Include ⌘, ⌥ or ⌃ so typing won’t trigger it'
+sync.tools:
+  zh: '同步哪些工具'
+  en: 'Tools to sync'
+sync.tool:
+  zh: '同步%{name}'
+  en: 'Sync %{name}'
+launcher.remove:
+  zh: '拿下'
+  en: 'Remove'
+shortcut.add:
+  zh: '录快捷键'
+  en: 'Record'
+tools.disabled:
+  zh: '已停用'
+  en: 'Off'
+launcher.width:
+  zh: '搜索框的长度'
+  en: 'Search field width'
+ask.title:
+  zh: '“%{tool}”想%{permission}'
+  en: '%{tool} wants to: %{permission}'
+guide.head:
+  zh: '让 Atlas 能操作别的应用'
+  en: 'Let Atlas work in other apps'
+guide.promise:
+  zh: '只在你用到这些工具时才动手。随时能在系统设置里收回。'
+  en: 'Only when you use these tools. You can take it back in System Settings at any time.'
+guide.more:
+  zh: '还有 %{count} 个工具'
+  en: '%{count} more tools'
+guide.head3:
+  zh: '在旁边的系统设置里，点这三处'
+  en: 'Three clicks in System Settings'
+guide.dragHead:
+  zh: '把 Atlas 拖进系统设置的列表里'
+  en: 'Drag Atlas into the list in System Settings'
+guide.dragNote:
+  zh: '列表里已经有 Atlas 的，打开它右边的开关就行。'
+  en: 'If Atlas is already in the list, just turn on its switch.'
+guide.partly:
+  zh: '现在只能操作一部分应用'
+  en: 'Atlas can only work in some apps'
+guide.is.some:
+  zh: '要改成全部，先选中列表里的 Atlas，点减号删掉，再重新加。'
+  en: 'To allow all apps, select Atlas in the list, remove it with the minus button, then add it again.'
+guide.warning:
+  zh: '会出现几条红色警告，是系统的正常提示，逐条点好，再验证指纹或密码。'
+  en: 'The system shows a few red warnings. That is expected: confirm each one, then use Touch ID or your password.'
+guide.do.add:
+  zh: '点列表下面的加号'
+  en: 'Click the plus button under the list'
+guide.do.remove:
+  zh: '选中 Atlas，点减号删掉'
+  en: 'Select Atlas and click minus'
+guide.do.pick:
+  zh: '在“最近请求”里选 Atlas'
+  en: 'Pick Atlas under “Recent Requests”'
+guide.do.confirm:
+  zh: '选“覆盖系统保护”，逐条确认'
+  en: 'Choose “Override System Protections” and confirm'
+guide.recent:
+  zh: '最近请求'
+  en: 'Recent Requests'
+guide.override:
+  zh: '覆盖系统保护'
+  en: 'Override Protections'
+guide.again:
+  zh: '重新打开系统设置'
+  en: 'Open System Settings again'
+guide.later:
+  zh: '以后再说'
+  en: 'Not now'
+guide.is.all:
+  zh: '可以用了'
+  en: 'You’re all set'
+guide.ready:
+  zh: '%{tools}现在能直接动手了。'
+  en: '%{tools} can work directly now.'
+welcome.title:
+  zh: '新手教程'
+  en: 'Getting started'
+welcome.again:
+  zh: '再走一遍：挑样子、试快捷键、装工具、看权限'
+  en: 'Go through the setup again'
+welcome.close:
+  zh: '关掉教程'
+  en: 'Close'
+welcome.back:
+  zh: '上一步'
+  en: 'Back'
+welcome.step:
+  zh: '第 %{at} 步，共 %{of} 步'
+  en: 'Step %{at} of %{of}'
+welcome.hello:
+  zh: '欢迎使用 Atlas'
+  en: 'Welcome to Atlas'
+welcome.helloNote:
+  zh: '一个键打开，想做什么就打几个字。两分钟带你走一遍，每步都能跳过。'
+  en: 'Press one key, type what you want. This takes two minutes, and you can skip any step.'
+welcome.begin:
+  zh: '开始'
+  en: 'Get started'
+welcome.find:
+  zh: '什么都能搜'
+  en: 'Search everything'
+welcome.findNote:
+  zh: '应用、文件、命令，还能直接算数、换算单位和汇率。'
+  en: 'Apps, files and commands, plus math, units and currencies.'
+welcome.pick:
+  zh: '工具自己挑'
+  en: 'Pick your tools'
+welcome.pickNote:
+  zh: '剪贴板历史、窗口管理、截图……用到什么装什么，不用的不占地方。'
+  en: 'Clipboard history, windows, screenshots: install only what you use.'
+welcome.yours:
+  zh: '权限你说了算'
+  en: 'You decide what’s allowed'
+welcome.yoursNote:
+  zh: '每个工具要什么都写明白，用到才问，随时能收回。'
+  en: 'Every tool says what it needs, asks when it needs it, and you can take it back.'
+welcome.look:
+  zh: '挑个喜欢的样子'
+  en: 'Pick a look'
+welcome.lookNote:
+  zh: '点一下马上换。以后在“外观”里也能改。'
+  en: 'Click to switch right away. Change it later in Appearance.'
+welcome.toolsNote:
+  zh: '最常用的三个。更多的在应用市场里。'
+  en: 'The three most useful ones. There are more in the market.'
+welcome.permissionsNote:
+  zh: '没选的，用到时再问。以后可以在“权限”里改。'
+  en: 'Anything you leave open is asked when it’s needed. Change these later in Permissions.'
+welcome.try:
+  zh: '动手试一遍'
+  en: 'Try it yourself'
+welcome.tryNote:
+  zh: '照着做，做到一件就勾一件。'
+  en: 'Do each one and it gets checked off.'
+welcome.tryOpen:
+  zh: '打开搜索框'
+  en: 'Open the search field'
+welcome.trySearch:
+  zh: '打几个字，比如 128*1.5'
+  en: 'Type something, such as 128*1.5'
+welcome.tryHome:
+  zh: '清空后按 ↓，展开首页'
+  en: 'Clear it and press ↓ to unfold Home'
+welcome.tryClipboard:
+  zh: '打开剪贴板历史'
+  en: 'Open clipboard history'
+welcome.great:
+  zh: '都学会了'
+  en: 'That’s all of it'
+welcome.greatNote:
+  zh: '想再看一遍，去主界面的“关于”。'
+  en: 'You can find this again under About.'
+welcome.did:
+  zh: '做到了'
+  en: 'Done'
+welcome.todo:
+  zh: '还没做'
+  en: 'Not yet'
+manifest.hotkey:
+  zh: '建议的快捷键不能用（%{detail}）：要带两个修饰键，或者是 F 键，同一个工具里不能重复'
+  en: 'A suggested shortcut can’t be used (%{detail}). Use two modifier keys or an F key, and don’t repeat one'
+hotkey.suggested:
+  zh: '作者建议用 %{keys}'
+  en: 'Suggested: %{keys}'
+hotkey.accept:
+  zh: '启用'
+  en: 'Use it'
+hotkey.dismiss:
+  zh: '不用'
+  en: 'No thanks'
+install.keys:
+  zh: '快捷键'
+  en: 'Shortcuts'
+install.keysNote:
+  zh: '作者建议的，在哪个应用里都能按。可以改，也可以去掉，安装后才生效。'
+  en: 'Suggested by the author. They work in every app. Change or remove them; they start working after you install.'
+install.keyTaken:
+  zh: '建议的 %{keys} 已经给了“%{name}”，先空着'
+  en: 'The suggested %{keys} belongs to “%{name}”, so this is left empty'
+install.keyVoiceOver:
+  zh: '建议的 %{keys} 旁白也在用，先空着'
+  en: 'VoiceOver also uses the suggested %{keys}, so this is left empty'
+install.languages:
+  zh: '支持的语言：%{names}'
+  en: 'Languages: %{names}'
+install.and:
+  zh: '、'
+  en: ', '
+welcome.key:
+  zh: '%{keys} %{name}'
+  en: '%{keys} %{name}'
+welcome.keys:
+  zh: '会启用快捷键：%{list}'
+  en: 'Turns on: %{list}'
+welcome.keysMore:
+  zh: '会启用 %{count} 个快捷键：%{list}等，装好后能在“概览”里改'
+  en: 'Turns on %{count} shortcuts, including %{list}. Change them later in Overview'
+overview.allKeys:
+  zh: '全部快捷键'
+  en: 'All shortcuts'
+overview.moreKeys:
+  zh: '还有 %{count} 个'
+  en: '%{count} more'
+overview.moreKeysOf:
+  zh: '%{name}还有 %{count} 个快捷键'
+  en: '%{count} more shortcuts for %{name}'
+main.keyboard:
+  zh: '键盘'
+  en: 'Keyboard'
+main.chains:
+  zh: '连着做'
+  en: 'Chains'
+main.notices:
+  zh: '通知'
+  en: 'Notifications'
+main.backup:
+  zh: '备份'
+  en: 'Backup'
+action.pin:
+  zh: '置顶'
+  en: 'Pin to top'
+action.unpin:
+  zh: '取消置顶'
+  en: 'Unpin'
+action.hide:
+  zh: '以后别显示'
+  en: 'Never show this'
+action.alias:
+  zh: '起别名…'
+  en: 'Set alias…'
+action.settings:
+  zh: '在设置里打开'
+  en: 'Open in Settings'
+action.turnOn:
+  zh: '打开'
+  en: 'Turn on'
+action.turnOff:
+  zh: '关掉'
+  en: 'Turn off'
+action.inside:
+  zh: '进这个文件夹'
+  en: 'Go into this folder'
+toast.hidden:
+  zh: '以后不再显示“%{name}”，在设置的“启动器”里能找回'
+  en: '“%{name}” stays hidden. Bring it back in Settings, under Launcher'
+quick.keys:
+  zh: '按下想用的键，马上生效'
+  en: 'Press the keys you want. They work right away'
+quick.clear:
+  zh: '清掉'
+  en: 'Clear'
+quick.alias:
+  zh: '打这几个字就能搜到它'
+  en: 'Type these letters to find it'
+setting.on:
+  zh: '开'
+  en: 'On'
+setting.off:
+  zh: '关'
+  en: 'Off'
+hold.files:
+  zh: '%{count} 个文件'
+  en: '%{count} files'
+hold.count:
+  zh: '%{count} 个能处理它的命令'
+  en: '%{count} commands can use this'
+files.sort:
+  zh: '怎么排'
+  en: 'Sort files'
+files.byName:
+  zh: '最像的在前'
+  en: 'Best match'
+files.byNew:
+  zh: '最近改的在前'
+  en: 'Newest first'
+files.byBig:
+  zh: '最大的在前'
+  en: 'Largest first'
+spot.link:
+  zh: '在浏览器里打开'
+  en: 'Open in your browser'
+when.here:
+  zh: '本地'
+  en: 'Here'
+when.ahead:
+  zh: '早 %{hours} 小时'
+  en: '%{hours} h ahead'
+when.behind:
+  zh: '晚 %{hours} 小时'
+  en: '%{hours} h behind'
+when.sun:
+  zh: '星期日'
+  en: 'Sunday'
+when.mon:
+  zh: '星期一'
+  en: 'Monday'
+when.tue:
+  zh: '星期二'
+  en: 'Tuesday'
+when.wed:
+  zh: '星期三'
+  en: 'Wednesday'
+when.thu:
+  zh: '星期四'
+  en: 'Thursday'
+when.fri:
+  zh: '星期五'
+  en: 'Friday'
+when.sat:
+  zh: '星期六'
+  en: 'Saturday'
+go.title:
+  zh: '没搜到“%{text}”，拿它去：'
+  en: 'No results for “%{text}”. Try it in:'
+go.web:
+  zh: '用 %{engine} 搜索'
+  en: 'Search %{engine}'
+go.files:
+  zh: '找文件'
+  en: 'Search files'
+go.market:
+  zh: '在应用市场里找'
+  en: 'Search the store'
+go.drop:
+  zh: '从“没搜到时”里拿掉'
+  en: 'Remove from fallbacks'
+go.add:
+  zh: '没搜到时也列出来'
+  en: 'Show when nothing is found'
+go.arrange:
+  zh: '排顺序…'
+  en: 'Arrange fallbacks…'
+go.missing:
+  zh: '没有装，先跳过'
+  en: 'Not installed, skipped for now'
+go.more:
+  zh: '再加一个'
+  en: 'Add another'
+go.none:
+  zh: '没搜到时什么都不列'
+  en: 'Nothing is offered when a search comes up empty'
+go.pick:
+  zh: '挑一个'
+  en: 'Choose'
+launcher.sources:
+  zh: '搜什么'
+  en: 'What to search'
+launcher.elsewhere:
+  zh: '没搜到时'
+  en: 'When nothing is found'
+launcher.how:
+  zh: '怎么搜'
+  en: 'How to search'
+launcher.look:
+  zh: '怎么显示'
+  en: 'How results look'
+source.command:
+  zh: '工具的命令'
+  en: 'Tool commands'
+source.app:
+  zh: '应用'
+  en: 'Apps'
+source.setting:
+  zh: 'Atlas 的设置'
+  en: 'Atlas settings'
+source.file:
+  zh: '文件'
+  en: 'Files'
+source.web:
+  zh: '网页搜索'
+  en: 'Web search'
+source.webNote:
+  zh: '总在最后一行，现在用 %{engine}'
+  en: 'Always the last row. Now using %{engine}'
+order.best:
+  zh: '最像的在前'
+  en: 'Best match'
+order.mine:
+  zh: '我来排'
+  en: 'My order'
+order.bestNote:
+  zh: '不分种类，最像的、常用的排前面'
+  en: 'Every kind together, closest and most used first'
+order.mineNote:
+  zh: '同一种放在一起，按下面的顺序'
+  en: 'Each kind together, in the order below'
+engine.auto:
+  zh: '自动'
+  en: 'Automatic'
+engine.custom:
+  zh: '自己填'
+  en: 'Custom'
+engine.url:
+  zh: '搜索网址'
+  en: 'Search address'
+engine.ok:
+  zh: '会用这个网址搜索'
+  en: 'This address will be used'
+engine.how:
+  zh: '网址里要有 {query}，会换成要搜的字；填好以前先用自动的'
+  en: 'Include {query} where the search text goes. Automatic is used until then'
+care.loose:
+  zh: '宽松'
+  en: 'Loose'
+care.usual:
+  zh: '适中'
+  en: 'Balanced'
+care.strict:
+  zh: '严格'
+  en: 'Strict'
+care.looseNote:
+  zh: '打错一个字母也能搜到'
+  en: 'Finds things even with a typo'
+care.usualNote:
+  zh: '字母跳着打也能搜到'
+  en: 'Finds things from scattered letters'
+care.strictNote:
+  zh: '只列名字里连着出现的'
+  en: 'Only names that contain exactly what you type'
+density.tight:
+  zh: '紧'
+  en: 'Compact'
+density.usual:
+  zh: '适中'
+  en: 'Regular'
+density.roomy:
+  zh: '松'
+  en: 'Roomy'
+hidden.none:
+  zh: '没有隐藏的'
+  en: 'Nothing is hidden'
+hidden.more:
+  zh: '再隐藏一个文件夹'
+  en: 'Hide another folder'
+hidden.note:
+  zh: '在搜索里选中一项，按 ⌘K 能让它以后别显示。藏起来的文件夹，里面的也不搜'
+  en: 'Select a result and press ⌘K to hide it. Hidden folders are skipped along with everything inside'
+hidden.folder:
+  zh: '挑文件夹…'
+  en: 'Choose folder…'
+hidden.back:
+  zh: '重新显示'
+  en: 'Show again'
+pref.more:
+  zh: '更多'
+  en: 'More'
+pref.forget:
+  zh: '清掉'
+  en: 'Clear'
+pref.forgot:
+  zh: '已清掉，排序从头学'
+  en: 'Cleared. Ranking starts fresh'
+pref.screen:
+  zh: '在哪块屏幕打开'
+  en: 'Open on'
+pref.spot:
+  zh: '面板的位置'
+  en: 'Panel position'
+pref.toastAt:
+  zh: '提示条的位置'
+  en: 'Message position'
+pref.toastStay:
+  zh: '提示条停留多久'
+  en: 'Messages stay for'
+pref.sounds:
+  zh: '提示音'
+  en: 'Sounds'
+pref.degrees:
+  zh: '温度单位'
+  en: 'Temperature'
+pref.currency:
+  zh: '换算成哪种钱'
+  en: 'Convert money to'
+pref.city:
+  zh: '所在城市'
+  en: 'Your city'
+pref.order:
+  zh: '怎么排'
+  en: 'Order'
+pref.hidden:
+  zh: '隐藏的'
+  en: 'Hidden items'
+pref.engine:
+  zh: '用哪个搜索引擎'
+  en: 'Search engine'
+pref.care:
+  zh: '搜得多宽'
+  en: 'Match'
+pref.pinyin:
+  zh: '拼音'
+  en: 'Pinyin'
+pref.pinyinNote:
+  zh: '打“wx”或“weixin”搜到“微信”'
+  en: 'Type “wx” or “weixin” to find “微信”'
+pref.learn:
+  zh: '记住我的选择'
+  en: 'Learn from my choices'
+pref.learnNote:
+  zh: '同样的字选过谁，下次它排前面'
+  en: 'What you pick for a search ranks higher next time'
+pref.history:
+  zh: '记住搜过的字'
+  en: 'Remember searches'
+pref.historyNote:
+  zh: '搜索框空着时按 ↑ 找回来，只存在这台电脑上'
+  en: 'Press ↑ in an empty search box to bring them back. Kept on this computer only'
+pref.selection:
+  zh: '带上选中的内容'
+  en: 'Use what is selected'
+pref.selectionNote:
+  zh: '打开面板时，选中的文字或文件能直接交给命令；挑了命令才给，也只给那一个'
+  en: 'Text or files you selected can go straight to a command. Only the command you pick receives them'
+pref.rows:
+  zh: '一次几行'
+  en: 'Rows at once'
+pref.density:
+  zh: '行高'
+  en: 'Row height'
+pref.side:
+  zh: '右侧小字'
+  en: 'Text on the right'
+pref.sideNote:
+  zh: '每行右边写是哪个工具、哪个文件夹'
+  en: 'Shows which tool or folder each row belongs to'
+pref.preview:
+  zh: '预览'
+  en: 'Preview'
+pref.previewNote:
+  zh: '选中文件和文字片段时，在右边显示内容'
+  en: 'Shows files and snippets beside the list'
+pref.escape:
+  zh: '按 Esc'
+  en: 'Esc key'
+pref.home:
+  zh: '多久回到首页'
+  en: 'Return to home after'
+pref.homeNote:
+  zh: '收起来这么久以后再打开，从头开始'
+  en: 'After being closed this long, the panel starts over'
+pref.moves:
+  zh: '另一种上下键'
+  en: 'Extra up and down keys'
+pref.keyboard:
+  zh: '打开时切到哪个输入法'
+  en: 'Input source when opened'
+pref.keyboardNote:
+  zh: '关上面板会换回原来的'
+  en: 'Switches back when the panel closes'
+pref.twice:
+  zh: '双击一个键打开'
+  en: 'Double-press to open'
+pref.twiceNote:
+  zh: '要能看到按键，所以需要“辅助功能”权限。只认这一个键，不记录别的'
+  en: 'Needs Accessibility access to see key presses. Only this key is checked and nothing is recorded'
+pref.darkTheme:
+  zh: '深色时换一套'
+  en: 'Theme in dark mode'
+pref.accent:
+  zh: '强调色'
+  en: 'Accent color'
+pref.size:
+  zh: '界面大小'
+  en: 'Interface size'
+pref.cover:
+  zh: '不透明度'
+  en: 'Opacity'
+pref.radius:
+  zh: '圆角'
+  en: 'Corner radius'
+pref.font:
+  zh: '字体'
+  en: 'Font'
+pref.texture:
+  zh: '花纹'
+  en: 'Patterns'
+pref.motion:
+  zh: '动画'
+  en: 'Animations'
+pref.hush:
+  zh: '勿扰时段'
+  en: 'Quiet hours'
+screen.mouse:
+  zh: '鼠标在的那块'
+  en: 'Screen with the pointer'
+screen.window:
+  zh: '正在打字的那块'
+  en: 'Screen you are typing on'
+screen.primary:
+  zh: '总是主屏'
+  en: 'Main screen'
+spot.note:
+  zh: '按住面板的空处能拖，下次还在那'
+  en: 'Drag the panel by an empty spot. It opens there next time'
+spot.moved:
+  zh: '已放在你拖到的地方'
+  en: 'Opens where you left it'
+general.toast:
+  zh: '提示条'
+  en: 'Messages'
+general.units:
+  zh: '单位和城市'
+  en: 'Units and city'
+toastAt.bottom:
+  zh: '屏幕下方'
+  en: 'Bottom'
+toastAt.top:
+  zh: '屏幕上方'
+  en: 'Top'
+toastStay.note:
+  zh: '没做成的至少留 8 秒'
+  en: 'Problems stay for at least 8 seconds'
+toast.sample:
+  zh: '提示条在这里'
+  en: 'Messages appear here'
+sounds.note:
+  zh: '做成和没做成各响一声'
+  en: 'One sound when something works, another when it does not'
+units.auto:
+  zh: '跟随系统'
+  en: 'Match system'
+currency.note:
+  zh: '打“100 美元”时换成它'
+  en: '“100 usd” converts to this'
+city.note:
+  zh: '打“东京几点”时，拿它当本地'
+  en: 'Used as “here” when you ask for the time elsewhere'
+money.CNY:
+  zh: '人民币'
+  en: 'Chinese yuan'
+money.USD:
+  zh: '美元'
+  en: 'US dollar'
+money.EUR:
+  zh: '欧元'
+  en: 'Euro'
+money.JPY:
+  zh: '日元'
+  en: 'Japanese yen'
+money.GBP:
+  zh: '英镑'
+  en: 'British pound'
+money.HKD:
+  zh: '港币'
+  en: 'Hong Kong dollar'
+money.KRW:
+  zh: '韩元'
+  en: 'South Korean won'
+money.SGD:
+  zh: '新加坡元'
+  en: 'Singapore dollar'
+money.AUD:
+  zh: '澳元'
+  en: 'Australian dollar'
+money.CAD:
+  zh: '加元'
+  en: 'Canadian dollar'
+money.CHF:
+  zh: '瑞士法郎'
+  en: 'Swiss franc'
+money.NZD:
+  zh: '新西兰元'
+  en: 'New Zealand dollar'
+money.THB:
+  zh: '泰铢'
+  en: 'Thai baht'
+money.MYR:
+  zh: '马来西亚林吉特'
+  en: 'Malaysian ringgit'
+money.INR:
+  zh: '印度卢比'
+  en: 'Indian rupee'
+escape.back:
+  zh: '退一层'
+  en: 'Go back one step'
+escape.close:
+  zh: '直接关掉'
+  en: 'Close the panel'
+home.now:
+  zh: '马上'
+  en: 'Right away'
+home.seconds:
+  zh: '%{count} 秒'
+  en: '%{count} s'
+home.minutes:
+  zh: '%{count} 分钟'
+  en: '%{count} min'
+home.never:
+  zh: '一直留着'
+  en: 'Never'
+moves.arrows:
+  zh: '只用方向键'
+  en: 'Arrow keys only'
+keyboard.keep:
+  zh: '不切换'
+  en: 'Leave it alone'
+keyboard.english:
+  zh: '英文键盘'
+  en: 'English keyboard'
+twice.off:
+  zh: '不用'
+  en: 'Off'
+keys.title:
+  zh: '面板里固定的键'
+  en: 'Fixed keys in the panel'
+keys.more:
+  zh: '能对选中的做什么'
+  en: 'Actions for the selected item'
+keys.edit:
+  zh: '排版首页'
+  en: 'Arrange home'
+keys.nth:
+  zh: '打开第几个，按住 ⌘ 能看到数字'
+  en: 'Open by number. Hold ⌘ to see numbers'
+keys.tab:
+  zh: '打路径时进文件夹'
+  en: 'Go into a folder while typing a path'
+keys.past:
+  zh: '空着时找回上次搜的'
+  en: 'Bring back an earlier search'
+keys.look:
+  zh: '看一眼文件'
+  en: 'Quick Look a file'
+keys.note:
+  zh: '打开 Atlas 的键在“通用”里改，工具的键在“快捷键”里改'
+  en: 'Change the key that opens Atlas in General, and tool keys in Shortcuts'
+chains.note:
+  zh: '把几条命令、应用、网址排成一条，搜名字或按一个快捷键就从头做到尾'
+  en: 'Line up commands, apps and links. Run them all by name or with one shortcut'
+chains.new:
+  zh: '新建'
+  en: 'New'
+chains.none:
+  zh: '还没有连着做的'
+  en: 'No chains yet'
+chains.example:
+  zh: '比如早上一键：打开邮箱、打开日历、窗口左右排好'
+  en: 'For example, one morning shortcut: open mail, open calendar, then place windows side by side'
+chains.name:
+  zh: '名字'
+  en: 'Name'
+chains.unnamed:
+  zh: '没起名字'
+  en: 'Untitled'
+chains.try:
+  zh: '试一次'
+  en: 'Try it'
+chains.delete:
+  zh: '删除'
+  en: 'Delete'
+chains.sure:
+  zh: '真的删除'
+  en: 'Delete for good'
+chains.edit:
+  zh: '在设置里改'
+  en: 'Edit in Settings'
+chains.steps:
+  zh: '%{count} 步'
+  en: '%{count} steps'
+chains.wait:
+  zh: '等 %{count} 秒'
+  en: 'Wait %{count} s'
+chains.add:
+  zh: '加一步'
+  en: 'Add a step'
+chains.addWait:
+  zh: '等几秒'
+  en: 'Wait'
+chains.addThis:
+  zh: '加上'
+  en: 'Add'
+chains.find:
+  zh: '搜命令、应用，或贴一个网址'
+  en: 'Search commands and apps, or paste a link'
+chains.drop:
+  zh: '拿掉“%{name}”'
+  en: 'Remove “%{name}”'
+chains.missing:
+  zh: '这个工具没装或停用了，做到这会停'
+  en: 'This tool is missing or off, so the chain stops here'
+chains.stopped:
+  zh: '停在第 %{step} 步：“%{name}”用不了'
+  en: 'Stopped at step %{step}: “%{name}” is not available'
+notices.tools:
+  zh: '每个工具怎么提醒'
+  en: 'How each tool notifies you'
+notices.none:
+  zh: '还没有会提醒的工具'
+  en: 'No tools send notifications yet'
+notices.of:
+  zh: '%{name}怎么提醒'
+  en: 'Notifications from %{name}'
+notices.system:
+  zh: '系统通知'
+  en: 'Notification'
+notices.quiet:
+  zh: '系统通知，不出声'
+  en: 'Silent notification'
+notices.toast:
+  zh: '只用提示条'
+  en: 'Message only'
+notices.off:
+  zh: '不提醒'
+  en: 'Off'
+notices.hushNote:
+  zh: '这段时间里，工具不弹通知，屏幕边缘也不亮。没做成的提示照样显示'
+  en: 'Tools stay silent and the screen edge does not glow. Problems are still shown'
+notices.hushFrom:
+  zh: '从'
+  en: 'From'
+notices.hushTo:
+  zh: '到'
+  en: 'To'
+backup.export:
+  zh: '导出设置'
+  en: 'Export settings'
+backup.exportNote:
+  zh: 'Atlas 自己的全部设置和快捷键。工具里的内容不在里面，那些用“同步”'
+  en: 'Everything you set in Atlas, shortcuts included. Content inside tools is not; use Sync for that'
+backup.save:
+  zh: '导出…'
+  en: 'Export…'
+backup.saved:
+  zh: '存好了'
+  en: 'Saved'
+backup.failed:
+  zh: '没存成：%{reason}'
+  en: 'Could not save: %{reason}'
+backup.import:
+  zh: '导入设置'
+  en: 'Import settings'
+backup.importNote:
+  zh: '换电脑时用。现在的设置会先留一份'
+  en: 'For moving to another computer. Your current settings are kept first'
+backup.choose:
+  zh: '选文件…'
+  en: 'Choose file…'
+backup.from:
+  zh: '这份是 %{date} 导出的'
+  en: 'Exported %{date}'
+backup.wrong:
+  zh: '这个文件不是 Atlas 导出的设置'
+  en: 'This file is not an Atlas settings export'
+backup.use:
+  zh: '用这份，重新打开 Atlas'
+  en: 'Use it and reopen Atlas'
+backup.recent:
+  zh: '自动留的'
+  en: 'Kept automatically'
+backup.none:
+  zh: '改过设置以后，每天留一份，最多 7 份'
+  en: 'One copy a day after you change something, up to 7'
+backup.back:
+  zh: '换回这份'
+  en: 'Go back to this'
+backup.sure:
+  zh: '再按一次，会重新打开'
+  en: 'Press again to reopen with it'
+backup.reset:
+  zh: '全部恢复默认'
+  en: 'Reset everything'
+backup.resetNote:
+  zh: '只管 Atlas 自己的设置，装好的工具、它们的快捷键和内容都不动。现在的会先留一份'
+  en: 'Only Atlas settings. Installed tools, their shortcuts and content stay. Current settings are kept first'
+backup.resetSure:
+  zh: '再按一次，全部恢复'
+  en: 'Press again to reset'
+advanced.usage:
+  zh: '每个工具占多少'
+  en: 'What each tool uses'
+advanced.cache:
+  zh: '缓存'
+  en: 'Cache'
+advanced.log:
+  zh: '日志'
+  en: 'Log'
+cache.note:
+  zh: '应用图标和预览图，清掉会自己再生成'
+  en: 'App icons and previews. They come back by themselves'
+log.note:
+  zh: '出问题时附给开发者看'
+  en: 'Attach it when you report a problem'
+usage.on:
+  zh: '在运行'
+  en: 'Running'
+usage.broken:
+  zh: '出错停了'
+  en: 'Stopped after an error'
+usage.memory:
+  zh: '内存 %{size}'
+  en: '%{size} memory'
+usage.app:
+  zh: '程序 %{size}'
+  en: '%{size} app'
+usage.data:
+  zh: '内容 %{size}'
+  en: '%{size} content'
+usage.restart:
+  zh: '重新启动'
+  en: 'Restart'
+usage.every:
+  zh: '全部列出'
+  en: 'Show all'
+usage.less:
+  zh: '只看前几个'
+  en: 'Show fewer'
+darkTheme.note:
+  zh: '系统切到深色时用这一套'
+  en: 'Used when the system switches to dark'
+darkTheme.same:
+  zh: '同一套'
+  en: 'Same theme'
+accent.note:
+  zh: '开关、按钮和选中的颜色'
+  en: 'For switches, buttons and selections'
+accent.theme:
+  zh: '用主题的'
+  en: 'Use the theme''s'
+size.note:
+  zh: '只管 Atlas 自己的界面'
+  en: 'Atlas only, not the whole system'
+size.small:
+  zh: '小'
+  en: 'Small'
+size.usual:
+  zh: '跟随系统'
+  en: 'Match system'
+size.large:
+  zh: '大'
+  en: 'Large'
+size.huge:
+  zh: '特大'
+  en: 'Extra large'
+cover.note:
+  zh: '越低，越能看到后面的窗口'
+  en: 'Lower shows more of what is behind'
+texture.note:
+  zh: '有些主题带的纹理和光'
+  en: 'The textures and lights some themes have'
+motion.note:
+  zh: '关掉以后，面板和光不再动'
+  en: 'Off keeps the panel and lights still'
+font.theme:
+  zh: '跟随主题'
+  en: 'Match theme'
+theme.mine:
+  zh: '自己配的'
+  en: 'My themes'
+theme.mineNote:
+  zh: '从现在的样子开始改颜色和字体，配好能导出给别人'
+  en: 'Start from the current look, change its colors and font, then share it'
+theme.new:
+  zh: '我的主题'
+  en: 'My theme'
+theme.make:
+  zh: '配一套'
+  en: 'Make one'
+theme.import:
+  zh: '导入…'
+  en: 'Import…'
+theme.export:
+  zh: '导出…'
+  en: 'Export…'
+theme.edit:
+  zh: '改颜色'
+  en: 'Edit'
+theme.wrong:
+  zh: '这个文件不是 Atlas 的主题'
+  en: 'This file is not an Atlas theme'
+theme.version:
+  zh: '哪一版'
+  en: 'Version'
+theme.light:
+  zh: '浅色'
+  en: 'Light'
+theme.dark:
+  zh: '深色'
+  en: 'Dark'
+theme.only.light:
+  zh: '现在只有浅色的，系统深色时也用它'
+  en: 'Light only for now, also used in dark mode'
+theme.only.dark:
+  zh: '现在只有深色的，系统浅色时也用它'
+  en: 'Dark only for now, also used in light mode'
+theme.add.light:
+  zh: '加一版浅色'
+  en: 'Add a light version'
+theme.add.dark:
+  zh: '加一版深色'
+  en: 'Add a dark version'
+theme.colors:
+  zh: '颜色'
+  en: 'Colors'
+theme.hue:
+  zh: '色相'
+  en: 'Hue'
+theme.hex:
+  zh: '颜色编号'
+  en: 'Color code'
+theme.part.panel:
+  zh: '底色'
+  en: 'Background'
+theme.part.text:
+  zh: '文字'
+  en: 'Text'
+theme.part.sub:
+  zh: '次要文字'
+  en: 'Secondary text'
+theme.part.selected:
+  zh: '选中'
+  en: 'Selection'
+theme.part.accent:
+  zh: '强调'
+  en: 'Accent'
+theme.faint:
+  zh: '%{what}和底色太接近，可能看不清'
+  en: '%{what} is too close to the background and may be hard to read'
+font.system:
+  zh: '系统'
+  en: 'System'
+font.rounded:
+  zh: '圆体'
+  en: 'Rounded'
+font.serif:
+  zh: '衬线'
+  en: 'Serif'
+font.mono:
+  zh: '等宽'
+  en: 'Monospaced'
+go.chat:
+  zh: '问 AI'
+  en: 'Ask AI'
+go.translate:
+  zh: '翻译'
+  en: 'Translate'
+go.dict:
+  zh: '查词典'
+  en: 'Look up in Dictionary'

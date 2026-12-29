@@ -1,39 +1,72 @@
-import { Shell, Tools } from "atlas-native";
-import { effect, keymap, mount, untracked, UrlScheme } from "nsh";
+import { Search, Shell, Tools } from "atlas-native";
+import { effect, keymap, mount, setFontScale, untracked, UrlScheme } from "nsh";
+import * as parts from "nsh/base";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
 import { t } from "./src/text";
 import tray from "./assets/tray.svg";
+import trayBusy from "./assets/tray-busy.svg";
 import trayPaused from "./assets/tray-paused.svg";
 import { loadDeveloper } from "./src/developer";
+import { startBackups } from "./src/backup";
+import { chainNames, chainOf, runChain } from "./src/chains";
 import { bindHotkeys } from "./src/hotkeys";
 import { parseLink } from "./src/links";
-import { startMarket } from "./src/market";
-import { attach, pausedNames, run, startAll, tell } from "./src/runner";
+import { loadLauncher } from "./src/launcher";
+import { loadBundled, startMarket, updates } from "./src/market";
+import { loadPrefs, pref, setPref } from "./src/prefs";
+import { attach, type Given, pausedNames, run, startAll, tell, unanswered, working } from "./src/runner";
 import { loadRates } from "./src/rates";
-import { loadApps, loadFolders, loadUsage } from "./src/search";
-import { chinese, englishKeyboard, loadEnglishKeyboard, loadLanguage, shortcut, startShortcut } from "./src/settings";
-import { colors, isDark, loadTheme, panelFill } from "./src/state";
+import { loadApps, loadFolders, loadPast, loadUsage } from "./src/search";
+import { chinese, inMenuBar, languages, loadGlow, loadLanguage, loadLoginItem, loadMenuBar, shortcut, startShortcut, switchKeyboard } from "./src/settings";
+import { loadTheme, skin, skinOf } from "./src/state";
+import { lookOf } from "./src/look";
 import { shapeOf } from "./src/shapes";
-import { commands, loadHome, refreshTools, toolOf } from "./src/tools";
+import { commands, loadAliases, loadHome, refreshTools, tellSearch, toolOf, tools } from "./src/tools";
 import { openGuide } from "./src/ui/AccessibilityGuide";
 import { startDesktop } from "./src/ui/Desktop";
+import { startGlow } from "./src/ui/Glow";
 import { openAsk } from "./src/ui/AskWindow";
-import { Panel, PANEL_WIDTH, type PanelHandle } from "./src/ui/Panel";
+import { Panel, PANEL_WIDTH, type PanelHandle, type PanelProps } from "./src/ui/Panel";
 import { permissionName } from "./src/ui/Permissions";
-import { activeArea } from "./src/ui/place";
+import { displayAt, homeArea, panelOrigin, spotOf } from "./src/ui/place";
+import { openMain, setUpMain } from "./src/ui/Main";
+import { toggleMenuBar } from "./src/ui/MenuBar";
 import { openAssist, openGrid } from "./src/ui/Overlay";
+import { loadPicks, picked, pickOver } from "./src/ui/PickBar";
 import { showQueue } from "./src/ui/QueueBar";
-import { openSettings } from "./src/ui/Settings";
 import { notify, progress } from "./src/ui/Toast";
 import { setUpToolWindow, toolWindow } from "./src/ui/ToolWindow";
-import { Welcome } from "./src/ui/Welcome";
-import { loadWelcome, nextStep, welcomeStep, welcoming } from "./src/welcome";
+import { openWelcome } from "./src/ui/Welcome";
+import { isNew, learn, nextStep, welcomeStep, welcoming } from "./src/welcome";
 
 const APPS_FRESH_MS = 60_000;
 
 let panel: PanelHandle | undefined;
 let window: WindowRef | undefined;
 let open = false;
+/** 面板现在多宽，和打开时在哪块屏幕上。变宽变窄时留在正中间。 */
+let panelWidth = PANEL_WIDTH;
+let shownOn: ReturnType<typeof homeArea>;
+/** 自己放到了哪；和窗口实际在的地方不一样，就是用户拖走的。 */
+let placedAt: { x: number; y: number } | undefined;
+const fitWidth = () => {
+  if (!shownOn) return window?.setBounds({ size: { width: panelWidth } });
+  placedAt = panelOrigin(shownOn, panelWidth, pref("spot"));
+  window?.setBounds({ size: { width: panelWidth }, origin: placedAt });
+};
+let settling: ReturnType<typeof setTimeout> | undefined;
+/** 用户拖了面板：记下来，下次还在那。 */
+function dragged({ x, y }: { x: number; y: number }): void {
+  clearTimeout(settling); // 变宽时先报旧位置再报新位置，以最后一次为准
+  if (!open || !placedAt || (Math.abs(x - placedAt.x) < 2 && Math.abs(y - placedAt.y) < 2)) return;
+  settling = setTimeout(() => {
+    const area = displayAt({ x: x + panelWidth / 2, y })?.visibleBounds;
+    if (!open || !area) return;
+    shownOn = area;
+    placedAt = { x, y };
+    setPref("spot", spotOf(area, panelWidth, { x, y }));
+  }, 250);
+}
 let appsLoadedAt = 0;
 
 function refreshApps() {
@@ -46,20 +79,20 @@ function hide() {
   if (!open) return;
   open = false;
   window?.hide();
-  if (englishKeyboard()) Shell.englishKeyboard(false);
+  switchKeyboard(false);
   panel?.hidden(); // 藏起来以后再清空，下次打开就是干净的
 }
 
 function show() {
-  const area = activeArea();
+  const area = homeArea();
   if (!window || !area) return;
   open = true;
-  window.setBounds({
-    origin: { x: area.origin.x + (area.size.width - PANEL_WIDTH) / 2, y: area.origin.y + area.size.height * 0.15 },
-  });
-  if (englishKeyboard()) Shell.englishKeyboard(true);
+  shownOn = area;
+  fitWidth();
+  switchKeyboard(true);
   window.show(); // 不用 focus()，它会把用户正在用的应用挤到后面
   panel?.shown();
+  learn("open");
   refreshApps();
 }
 
@@ -74,13 +107,39 @@ async function quit() {
 
 const toggle = () => (open ? hide() : show());
 
-/** 按了一条命令的快捷键。界面有自己窗口的，不经过面板。 */
-function hotkey(id: string) {
-  if (toolWindow.pressed(id)) return;
+/** 不是从面板里执行的命令：快捷键、菜单栏、主界面。界面有自己窗口的，不经过面板。 */
+function start(id: string, input?: Given) {
+  if (chainOf(id)) return launch(id);
   const command = commands().get(id);
   if (command && shapeOf(command)) hide();
-  run(id);
+  run(id, input ?? null);
 }
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** 执行一条命令，或者连着做的一条。 */
+function launch(id: string, input?: Given) {
+  const chain = chainOf(id);
+  if (!chain) return run(id, input ?? null);
+  hide();
+  void runChain(chain, {
+    command(step) {
+      const found = commands().get(step);
+      if (!found?.tool.enabled || found.tool.problem) return false;
+      start(step);
+      return true;
+    },
+    // 只等到它接了活。要等它做完，用户自己加“等几秒”
+    async settled(step) {
+      const tool = step.slice(0, step.indexOf("/"));
+      for (let i = 0; i < 100 && unanswered(tool); i++) await pause(50);
+    },
+    say: notify,
+  });
+}
+const hotkey = (id: string) => {
+  if (id.startsWith("atlas.clipboard/")) learn("clipboard");
+  void (toolWindow.pressed(id) || start(id));
+};
+const openSettings: PanelProps["openSettings"] = (page = "general", key) => openMain(page, undefined, key);
 
 function openCard(tool: string) {
   toolWindow.drop();
@@ -88,21 +147,23 @@ function openCard(tool: string) {
   panel?.openCard(tool);
 }
 
-/** 按了打开 Atlas 的键。首次启动试键时，按了有反应就进下一步。 */
+/** 按了打开 Atlas 的键。教程里试键时，按了有反应就进下一步。 */
 function pressed() {
-  if (welcomeStep() !== "shortcut") return toggle();
-  nextStep();
-  if (!open) show();
+  if (welcomeStep() === "shortcut") return nextStep();
+  toggle();
 }
 
 function Atlas() {
   effect(() =>
-    Tray.set({
-      icon: pausedNames().length ? trayPaused : tray, onClick: toggle,
+    Tray.set(!inMenuBar() ? null : {
+      icon: pausedNames().length ? trayPaused : working().length ? trayBusy : tray,
+      onClick: ({ bounds }) => (bounds ? toggleMenuBar(bounds, { search: show, run: start, main: openMain, quit: () => void quit() }) : openMain()), // 系统不说图标在哪时，直接开主界面
       tooltip: pausedNames().length ? t("tray.paused", { tools: pausedNames().join(t("guide.and")) }) : "Atlas",
       menu: [
         { label: t("tray.open"), onSelect: show },
-        { label: t("tray.settings"), onSelect: openSettings },
+        { label: t("menubar.main"), onSelect: () => openMain() },
+        { label: updates().length ? `${t("main.store")}，${t("market.count", { count: updates().length })}` : t("main.store"), onSelect: () => openMain("store") },
+        { label: t("menubar.settings"), onSelect: () => openSettings() },
         { type: "separator" },
         { label: t("tray.quit"), onSelect: () => void quit() },
       ],
@@ -133,6 +194,8 @@ function Atlas() {
     grid: openGrid,
     assist: openAssist,
     queue: showQueue,
+    picked: (text) => (text === null ? pickOver() : picked(text)),
+    twice: pressed,
     // 正显示着这个工具时，它那里自己会问
     ask: () => toolWindow.showing() || (open && panel?.showing()) || openAsk(),
     refused: (tool, permission) =>
@@ -142,47 +205,76 @@ function Atlas() {
       }),
     progress,
   });
-  setUpToolWindow({ runCommand: (id, input) => run(id, input), openCard, openSettings });
+  setUpMain({ run: start, search: show, welcome: openWelcome });
+  setUpToolWindow({ runCommand: (id, input) => run(id, input), openCard, openSettings: () => openSettings() });
   Application.setQuitMode("explicit"); // 没有窗口开着也要留在菜单栏
   // ⌘Q、注销、关机也先收拾好：剪贴板、收在屏幕边的窗口
   Application.setQuitRequestOptions({ system: true });
   Application.on("quitRequest", () => void quit());
+  Application.on("reopen", () => openMain()); // 点了程序坞或访达里的图标
   // Windows 上又点了一次图标；打开链接的另外处理
   Application.on("secondInstance", ({ args }) => {
     if (!args.some((arg) => arg.startsWith("atlas:"))) show();
   });
-  void loadTheme();
+  // 别的都要看它，先读它
+  void loadPrefs().then(loadTheme);
+  // 等工具都读好，不然留下的那份里没有它们的快捷键
+  setTimeout(() => void startBackups(), 15_000);
+  void loadLauncher();
+  void loadMenuBar();
   void loadUsage();
+  void loadPast();
+  void loadLoginItem();
   void loadFolders();
   void loadRates();
-  void loadHome().then(() => {
+  void Promise.all([loadHome(), loadAliases()]).then(() => {
     refreshTools();
     void startAll();
     void startMarket((id) => (toolWindow.showing() ?? (open ? panel?.showing() : null))?.startsWith(`${id}/`) ?? false);
-    void loadWelcome().then((first) => first && show());
+    void isNew().then(async (first) => {
+      if (first) return openWelcome();
+      // 自己点开的，给他看主界面；登录时自动启动的不弹。开了登录启动又自己点开的，再点一次图标就有
+      if (!(await Application.launchAtLogin().catch(() => false))) openMain();
+    });
   });
   void loadDeveloper();
+  void loadPicks();
   startDesktop();
   UrlScheme.on("open", ({ url }) => {
     const link = parseLink(url);
     // 网页也能打开这种链接，所以只让它打开界面，动手的事由用户在界面里做
     if (!link) return;
     if (!commands().has(link.id)) return notify(t("link.missing"), true);
-    if (commands().get(link.id)!.mode === "view") run(link.id, link.input);
+    if (commands().get(link.id)!.mode !== "action") run(link.id, link.input);
   });
   bindHotkeys(hotkey);
   void loadLanguage();
-  void loadEnglishKeyboard();
-  // 换了语言，应用的名字也跟着换
+  void loadGlow();
+  startGlow();
+  // 换了语言，应用和工具的名字也跟着换
   effect(() => {
-    chinese();
+    void loadBundled();
     appsLoadedAt = 0;
     refreshApps();
     untracked(refreshTools);
   });
+  // 搜得多宽、认不认拼音；拼音是放进去的时候算的，换了要重新放
   effect(() => {
-    const { panel: background, text, sub, selected, shore, land } = colors();
-    Tools.setLook({ chinese: chinese(), dark: isDark(), colors: { panel: background, text, sub, selected, shore, land, fill: panelFill() } });
+    Search.setOptions(pref("care"), pref("pinyin"));
+    untracked(() => {
+      appsLoadedAt = 0;
+      refreshApps();
+      tellSearch();
+    });
+  });
+  effect(() => {
+    chainNames();
+    untracked(tellSearch);
+  });
+  effect(() => setFontScale(pref("size") === 1 ? "system" : pref("size")));
+  effect(() => Shell.watchTwice(pref("twice")));
+  effect(() => {
+    Tools.setLook({ languages: languages(), language: languages()[0] ?? "en", chinese: chinese(), ...lookOf(skin()) }, Object.fromEntries(tools().map((tool) => [tool.id, lookOf(skinOf(tool.id), tool)])));
   });
   void startShortcut(pressed).then((ok) => {
     if (!ok && !welcoming()) notify(t("hotkey.taken", { keys: keymap.label(shortcut()) }), true);
@@ -200,16 +292,17 @@ function Atlas() {
       ref={(node) => {
         window = node;
         node.hide();
+        node.on("boundsChange", ({ bounds }) => dragged(bounds.origin));
       }}
       onFocusChange={({ focused }) => {
         if (!focused) hide();
       }}
     >
-      <If when={!welcoming()} else={<Welcome close={hide} />}>
-        <Panel close={hide} notify={notify} openSettings={openSettings} runCommand={(id, input) => run(id, input)} handle={(p) => (panel = p)} />
-      </If>
+      <Panel close={hide} resize={(width) => { panelWidth = width; fitWidth(); }} notify={notify} openSettings={openSettings} runCommand={launch} handle={(p) => (panel = p)} />
     </Window>
   );
 }
 
+// 工具借 Atlas 的引擎运行。打包只带主程序用到的零件，这里整个用一遍，工具要的才都在；`package.sh` 会查
+(globalThis as { parts?: unknown }).parts = parts;
 mount(() => <Atlas />);

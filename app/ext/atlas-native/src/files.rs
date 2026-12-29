@@ -1,5 +1,6 @@
 //! 按名字找文件，用系统已经建好的索引，不自己扫硬盘。
 
+use crate::Only;
 use std::{
     collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
@@ -12,15 +13,32 @@ use std::{
 /// 不想看到的地方：系统和程序自己的文件、依赖和编译结果。
 const SKIP: &[&str] = &["Library", "node_modules", "target", "build", "dist", "DerivedData", "Pods"];
 
-fn expression(query: &str) -> String {
-    let mut escaped = String::new();
-    for c in query.chars() {
-        if matches!(c, '"' | '\\' | '*' | '\'') {
-            escaped.push('\\');
+/// 每个词都要在文件名里，顺序不管；再加上别的条件。
+fn expression(query: &str, only: &Only) -> String {
+    let words = query.split_whitespace().map(|word| {
+        let mut escaped = String::new();
+        for c in word.chars() {
+            if matches!(c, '"' | '\\' | '*' | '\'') {
+                escaped.push('\\');
+            }
+            escaped.push(c);
         }
-        escaped.push(c);
+        format!("kMDItemFSName == \"*{escaped}*\"cd")
+    });
+    let mut all: Vec<String> = words.collect();
+    // 后缀只有字母和数字，别的在 `Only::clean` 里去掉了
+    if !only.ends.is_empty() {
+        all.push(format!("({})", only.ends.iter().map(|end| format!("kMDItemFSName == \"*.{end}\"c")).collect::<Vec<_>>().join(" || ")));
     }
-    format!("kMDItemFSName == \"*{escaped}*\"cd")
+    all.extend(only.over.map(|size| format!("kMDItemFSSize >= {size:.0}")));
+    all.extend(only.under.map(|size| format!("kMDItemFSSize <= {size:.0}")));
+    let ago = |at: f64| format!("$time.now({:.0})", at - crate::now() as f64);
+    all.extend(only.since.map(|at| format!("kMDItemFSContentChangeDate >= {}", ago(at))));
+    all.extend(only.until.map(|at| format!("kMDItemFSContentChangeDate < {}", ago(at))));
+    if only.folders {
+        all.push("kMDItemContentType == 'public.folder'".into());
+    }
+    all.join(" && ")
 }
 
 /// 云盘在 `Library` 里，但里面是用户自己的文件。
@@ -71,13 +89,13 @@ fn ask(expression: &str, roots: &[PathBuf], more: &[&str], limit: usize) -> Vec<
     found.unwrap_or_default()
 }
 
-/// 至少两个字符才找。最多看 400 条，够挑出最好的几条，又不会等很久。
-pub fn find(query: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
+/// 至少两个字符才找，除非写了别的条件。最多看 400 条，够挑出最好的几条，又不会等很久；有条件的多看些，才能排出最新最大的。
+pub fn find(query: &str, only: &Only, roots: &[PathBuf]) -> Vec<PathBuf> {
     let query = query.trim();
-    if query.chars().count() < 2 {
+    if query.chars().count() < 2 && only.is_empty() {
         return vec![];
     }
-    ask(&expression(query), roots, &[], 400).into_iter().map(|f| f.0).collect()
+    ask(&expression(query, only), roots, &[], if only.is_empty() { 400 } else { 3000 }).into_iter().map(|f| f.0).collect()
 }
 
 /// 两个月里打开过的文件，刚打开的在前。
@@ -129,8 +147,17 @@ mod tests {
 
     #[test]
     fn query_cannot_change_the_expression() {
+        let expression = |query| expression(query, &Only::default());
         assert_eq!(expression("报告"), "kMDItemFSName == \"*报告*\"cd");
-        assert_eq!(expression("a\" || *"), "kMDItemFSName == \"*a\\\" || \\**\"cd");
+        assert_eq!(expression("a\"||*"), "kMDItemFSName == \"*a\\\"||\\**\"cd");
+        assert_eq!(expression("报告 2026"), "kMDItemFSName == \"*报告*\"cd && kMDItemFSName == \"*2026*\"cd");
+    }
+
+    #[test]
+    fn conditions_go_into_the_question() {
+        let only = Only { ends: vec!["pdf".into(), "p\" || x".into()], over: Some(10_000_000.0), since: Some(crate::now() as f64 - 60.0), ..Only::default() }.clean();
+        let asked = expression("报告", &only);
+        assert!(asked.starts_with("kMDItemFSName == \"*报告*\"cd && (kMDItemFSName == \"*.pdf\"c) && kMDItemFSSize >= 10000000 && kMDItemFSContentChangeDate >= $time.now(-6"), "{asked}");
     }
 
     #[test]
@@ -169,7 +196,7 @@ mod tests {
 
     #[test]
     fn short_queries_find_nothing() {
-        assert!(find("a", &["/".into()]).is_empty());
-        assert!(find("  ", &["/".into()]).is_empty());
+        assert!(find("a", &Only::default(), &["/".into()]).is_empty());
+        assert!(find("  ", &Only::default(), &["/".into()]).is_empty());
     }
 }

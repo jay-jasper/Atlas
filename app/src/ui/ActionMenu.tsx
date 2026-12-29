@@ -1,44 +1,53 @@
 // `⌘K`：选中的这一项还能做什么。打开时没有选中项，能打字筛选。
-import { computed, type InputRef, keymap, signal, Text, View } from "nsh";
+import { computed, type InputRef, type JSX, keymap, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "../text";
-import { colors } from "../state";
+import { fontOf, Skinned } from "../state";
 import { alpha } from "../theme";
-import { accent } from "./parts";
+import { accentOf, inkOn } from "./parts";
 
 export interface Action {
   title: string;
   /** 不开菜单也能按的键。 */
   shortcut?: string;
-  run: () => void;
+  run?: () => void;
+  /** 不离开菜单，就在这里改：录快捷键、起别名。 */
+  edit?: (done: () => void) => JSX.Element;
 }
 
 /** 菜单最高多少；面板太矮时要给它留出这么多。 */
-export const MENU_HEIGHT = 260;
+export const MENU_HEIGHT = 330;
 
 export function ActionMenu(props: { actions: Action[]; close: () => void }) {
+  const skin = Skinned();
+  const colors = () => skin().colors;
+  const accent = () => accentOf(skin());
   const query = signal("");
   const cursor = signal(-1);
+  /** 正在就地改哪一项。 */
+  const editing = signal<Action | null>(null);
   let input: InputRef | undefined;
   const found = computed(() => props.actions.filter((a) => a.title.toLowerCase().includes(query().trim().toLowerCase())));
   const choose = (action: Action | undefined) => {
     if (!action) return;
+    if (action.edit) return editing.set(action);
     props.close();
-    action.run();
+    action.run?.();
   };
   const move = (by: number) => {
-    if (found().length) cursor.set(Math.min(Math.max(cursor() + by, 0), found().length - 1));
+    if (found().length && !editing()) cursor.set(Math.min(Math.max(cursor() + by, 0), found().length - 1));
   };
   const always = { when: "always", scope: "window" } as const;
   keymap.bind("down", () => move(1), { ...always, repeat: true });
   keymap.bind("up", () => move(-1), { ...always, repeat: true });
-  keymap.bind("enter", () => choose(found()[cursor()]), always);
-  keymap.bind("escape", () => props.close(), always);
+  keymap.bind("enter", () => (editing() ? props.close() : choose(found()[cursor()])), always);
+  keymap.bind("escape", () => (editing() ? editing.set(null) : props.close()), always);
   keymap.bind("mod+k", () => props.close(), always);
 
   return (
     <View
       role="menu"
+      class={fontOf(skin())}
       accessibilityLabel={t("menu.label")}
       style={{
         position: "absolute", right: 12, bottom: 44, width: 280, maxHeight: MENU_HEIGHT, padding: 6, borderRadius: 14,
@@ -46,6 +55,15 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
         boxShadow: `0 8px 28px ${alpha("#000000", 0.28)}`,
       }}
     >
+      <If when={editing()}>
+        {(one) => (
+          <View style={{ padding: 8, gap: 8 }}>
+            <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: colors().text }}>{one().title}</Text>
+            {one().edit!(props.close)}
+          </View>
+        )}
+      </If>
+      <If when={!editing()}>
       <Each of={found()} key={(action) => action.title}>
         {(action, i) => (
           <View
@@ -57,8 +75,8 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
               backgroundColor: cursor() === i() ? accent() : "transparent",
             }}
           >
-            <Text style={{ flex: 1, fontSize: 13, color: cursor() === i() ? "#FFFFFF" : colors().text }}>{action().title}</Text>
-            <Text style={{ fontSize: 12, color: cursor() === i() ? "#FFFFFFE0" : colors().sub }}>{action().shortcut ? keymap.label(action().shortcut!) : ""}</Text>
+            <Text style={{ flex: 1, fontSize: 13, color: cursor() === i() ? inkOn(accent()) : colors().text }}>{action().title}</Text>
+            <Text style={{ fontSize: 12, color: cursor() === i() ? inkOn(accent()) : colors().sub }}>{action().shortcut ? keymap.label(action().shortcut!) : ""}</Text>
           </View>
         )}
       </Each>
@@ -78,6 +96,7 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
         }}
         style={{ height: 34, paddingHorizontal: 10, fontSize: 13, color: colors().text, placeholderColor: colors().sub }}
       />
+      </If>
     </View>
   );
 }

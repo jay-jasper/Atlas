@@ -5,12 +5,12 @@ import { Input } from "nsh/base";
 import { Window, type WindowRef } from "nsh/desktop";
 import { t } from "../text";
 import { chromeOf, tell } from "../runner";
-import { englishKeyboard } from "../settings";
+import { switchKeyboard } from "../settings";
 import { type Near, placed, type Placed, type Shape } from "../shapes";
-import { colors, glass } from "../state";
+import { fontOf, glass, Skinned, skinOf } from "../state";
 import type { KnownCommand } from "../tools";
 import { type Action, ActionMenu } from "./ActionMenu";
-import { Symbol } from "./parts";
+import { Dark, Symbol } from "./parts";
 import { displayAt, onScreen } from "./place";
 import { Texture } from "./Texture";
 import { bindTool, toolActions } from "./toolKeys";
@@ -81,7 +81,7 @@ function open(): void {
     });
   }
   fit(false);
-  if (englishKeyboard()) Shell.englishKeyboard(true);
+  switchKeyboard(true);
   window.show(); // 和面板一样，不用 focus()
   setTimeout(() => input?.focus(), 0);
 }
@@ -141,7 +141,7 @@ export const toolWindow = {
     clearInterval(holding);
     holding = undefined;
     window?.hide();
-    if (englishKeyboard()) Shell.englishKeyboard(false);
+    switchKeyboard(false);
     menu.set(null);
     const id = idOf();
     if (!id || !chromeOf(id).unsaved) shown.set(null); // 没存的留着，下次接着写
@@ -201,6 +201,8 @@ const clear = () => {
 };
 
 function ToolWindow() {
+  const skin = () => skinOf(idOf());
+  const colors = () => skin().colors;
   const chrome = () => chromeOf(idOf() ?? "");
   const typing = () => (chrome().search ?? shown()?.command.search) !== false;
   const always = { when: "always", scope: "window" } as const;
@@ -214,7 +216,9 @@ function ToolWindow() {
     if (typing()) setTimeout(() => input?.focus(), 0);
   });
   return (
-    <View style={{ flex: 1 }}>
+    <Dark.Provider value={() => skin().dark}>
+    <Skinned.Provider value={skin}>
+    <View class={fontOf(skin())} style={{ flex: 1 }}>
       <Each of={shown() ? [shown()!] : []} key={(s) => s.command.id}>
         {(now) => {
           // 贴着没有预览的那一边，窗口变大时主体不动
@@ -237,7 +241,7 @@ function ToolWindow() {
                 {/* 预览出来以后，点空白处就收起 */}
                 <View accessible={false} testID="blank" onPress={() => (stays() ? clear() : toolWindow.hide())} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
               </If>
-              <View style={{ ...box(), ...glass(), borderRadius: now().shape === "caret" ? 16 : 20 }}><Texture /></View>
+              <View style={{ ...box(), ...glass(skin()), borderRadius: now().shape === "caret" ? 16 : 20 }}><Texture /></View>
               <ToolView tool={now().command.tool.id} focus={!typing()} style={chrome().beside ? { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } : box()} />
               <View style={{ ...head(), paddingLeft: now().shape === "caret" ? 14 : 18, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 9 }}>
                 <If
@@ -293,5 +297,7 @@ function ToolWindow() {
         }}
       </Each>
     </View>
+    </Skinned.Provider>
+    </Dark.Provider>
   );
 }

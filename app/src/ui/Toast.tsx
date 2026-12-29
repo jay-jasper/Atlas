@@ -1,13 +1,16 @@
 // 提示条：面板关了以后，在屏幕下方说一句话。不抢焦点。
+import { Shell } from "atlas-native";
 import { signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
+import { pref } from "../prefs";
 import { t } from "../text";
 import { colors, glass } from "../state";
 import { Button } from "./parts";
-import { activeArea } from "./place";
+import { homeArea } from "./place";
 
-const DONE_MS = 2000;
+/** 没做成的多留一会儿，要看清为什么。 */
 const FAILED_MS = 8000;
+const doneMs = () => pref("toastStay") * 1000;
 const SIZE = { width: 560, height: 56 };
 
 export interface ToastButton {
@@ -21,7 +24,7 @@ const button = signal<ToastButton | null>(null);
 let working = false;
 let toastWindow: WindowRef | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let stay = DONE_MS;
+let stay = 2000;
 
 const hideLater = () => {
   clearTimeout(timer);
@@ -41,7 +44,8 @@ export function progress(text: string | null, cancel?: () => void): void {
 
 export function notify(text: string, failed = false, action: ToastButton | null = null): void {
   working = false;
-  stay = failed ? FAILED_MS : DONE_MS;
+  stay = failed ? Math.max(FAILED_MS, doneMs()) : doneMs();
+  if (pref("sounds")) Shell.sound(failed ? "Basso" : "Pop");
   show(text, action);
 }
 
@@ -52,10 +56,10 @@ function show(text: string, action: ToastButton | null): void {
     id: "toast", kind: "popup", focusable: false, activate: false, closeOnBlur: false, closeOnEscape: false,
     transparent: true, shadow: false, defaultSize: SIZE,
   });
-  const area = activeArea();
+  const area = homeArea();
   if (area) {
     toastWindow.setBounds({
-      origin: { x: area.origin.x + (area.size.width - SIZE.width) / 2, y: area.origin.y + area.size.height - SIZE.height - 40 },
+      origin: { x: area.origin.x + (area.size.width - SIZE.width) / 2, y: pref("toastAt") === "top" ? area.origin.y + 12 : area.origin.y + area.size.height - SIZE.height - 40 },
       size: SIZE,
     });
   }

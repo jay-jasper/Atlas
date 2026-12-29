@@ -1,4 +1,4 @@
-//! 工具市场的总表 `index.json`：有哪些工具，每个最近几个版本在哪下载，哪些被封禁。
+//! 应用市场的总表 `index.json`：有哪些工具，每个最近几个版本在哪下载，哪些被封禁。
 //! 总表由 `atlas-plugins` 仓库的机器人生成，下载由界面那边做，这里只管判断。
 
 use std::collections::BTreeMap;
@@ -31,6 +31,14 @@ pub struct Listed {
     pub name: Text,
     #[serde(default)]
     pub summary: Text,
+    #[serde(default)]
+    pub about: Text,
+    /// 第一条命令的图标，`data:image/svg+xml;base64,…`。
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// 有哪些命令，装之前先给人看。
+    #[serde(default)]
+    pub commands: Vec<Listing>,
     pub category: String,
     #[serde(default)]
     pub color: Option<String>,
@@ -38,9 +46,20 @@ pub struct Listed {
     pub repo: String,
     #[serde(default)]
     pub official: bool,
+    /// 什么时候收录的，毫秒。旧版本会删，所以单独记。
+    #[serde(default)]
+    pub added: i64,
     /// 从新到旧。
     #[serde(default)]
     pub versions: Vec<Release>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Listing {
+    pub title: Text,
+    /// 建议的快捷键。
+    #[serde(default)]
+    pub hotkey: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,6 +128,9 @@ impl Index {
         index.tools.retain(|tool| is_id(&tool.id) && CATEGORIES.contains(&tool.category.as_str()));
         // `atlas.` 开头的只能是官方的
         index.tools.retain(|tool| tool.official == tool.id.starts_with("atlas."));
+        for tool in &mut index.tools {
+            tool.icon = tool.icon.take().filter(|icon| icon.starts_with("data:image/svg+xml;base64,") && icon.len() < 40_000);
+        }
         Ok(index)
     }
 
@@ -197,7 +219,7 @@ mod tests {
     #[test]
     fn blocks_match_by_id_or_by_fingerprint() {
         let index = index();
-        let reason = |id, hash| index.blocked(id, "1.0.0", None, hash).map(|t| t.pick(true));
+        let reason = |id, hash| index.blocked(id, "1.0.0", None, hash).map(|t| t.pick(&["zh".into()]));
         assert_eq!(reason("alice.bad", None), Some("坏"));
         assert_eq!(reason("bob.copy", Some("FF")), Some("这一份坏"));
         assert_eq!(reason("bob.fine", None), None);
