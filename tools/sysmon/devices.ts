@@ -2,6 +2,7 @@
 import { notify, program, say, setting } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
+import { quiet } from "./quiet";
 
 export interface Device {
   name: string;
@@ -50,7 +51,7 @@ export async function ask(): Promise<void> {
     const now = (await program.json<Device[]>("btbattery", [], { seconds: 30 })).map((d) => ({ ...d, at: Date.now() }));
     await seen.set([...now, ...untracked(seen).filter((s) => !now.some((d) => d.name === s.name))]);
     missing.set("");
-    for (const d of low(now, Number(setting("deviceLow") ?? 20), told)) void notify({ id: `device ${d.name}`, title: say(`${d.name} 电量低`, `${d.name} is low`), body: levels(d), command: "devices" });
+    if (!quiet()) for (const d of low(now, Number(setting("deviceLow") ?? 20), told)) void notify({ id: `device ${d.name}`, title: say(`${d.name} 电量低`, `${d.name} is low`), body: levels(d), command: "devices" });
   } catch (error) {
     missing.set((error as Error).message);
   }

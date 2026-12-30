@@ -3,9 +3,10 @@ import { accent, Act, Choices, clipboard, copyText, Desk, DeskBar, fade, Field, 
 import { cleanup, effect, keymap, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { spanOf } from "../chat/spans";
+import { FixTable } from "../shared/FixTable";
 import { SpeechLanguage } from "../shared/speech";
 import { clock } from "../shared/units";
-import { change, changed, drop, live, meetings, options, pause, read, start, stop } from "./session";
+import { change, changed, drop, fixes, live, meetings, options, pause, read, start, stop } from "./session";
 import { dayText, lengthOf, markdown, question, turns, type Who, whoName } from "./text";
 
 const spanName = (n: number) => [say("今天", "Today"), say("最近七天", "Last 7 days"), say("更早", "Earlier")][n]!;
@@ -87,6 +88,7 @@ function Begin() {
               </Field>
             </View>
             <TextField label={say("会提到的名字和词", "Names and terms that may come up")} note={say("可以不写。写了会听得更准，用逗号分开", "Optional. Helps it get them right. Separate with commas")} value={words() ?? options().words} onChange={words.set} />
+            <Field label={say("总听错的词。写一次，以后每次都改对", "Words it keeps getting wrong. Add them once and they’re corrected every time")}><FixTable fixes={fixes()} onChange={(next) => perform(() => fixes.set(next))} /></Field>
             <View style={{ padding: 16, gap: 12, borderRadius: 14, backgroundColor: fade(accent(), 0.1) }}>
               <Text style={{ fontSize: 13, lineHeight: 20, color: page().text }}>{say("先告诉在场的人，大家同意了再开始。有些地方不经同意就记录是违法的。", "Tell everyone first and start once they agree. In some places recording without consent is illegal.")}</Text>
               <View style={{ flexDirection: "row" }}><Act symbol="doc.on.doc" title={say("复制一句话发给他们", "Copy a message to send them")} onPress={() => perform(() => copyText(INVITE()))} /></View>

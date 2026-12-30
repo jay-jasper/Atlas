@@ -1,5 +1,5 @@
 // 计时器和秒表。这里管走、存、到点，不管界面。
-import { activity, notify, say, toast } from "atlas-sdk";
+import { activity, notify, perform, say, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import { saved } from "../shared/saved";
 import { clock } from "../shared/units";
@@ -14,9 +14,6 @@ export const watch = saved<Watch>("watch", NEW);
 export const recent = saved<{ name: string; length: number }[]>("recent", []);
 export const now = signal(Date.now());
 export const ready = Promise.all([timers.ready, watch.ready, recent.ready]);
-
-/** 到了一直没人理，过多久自己拿掉。 */
-const IGNORED = 60 * 60_000;
 
 export const left = (t: Timer) => (t.end === null ? t.left : Math.max(0, t.end - now()));
 export const passed = () => watch().sum + (watch().since === null ? 0 : now() - watch().since!);
@@ -37,7 +34,7 @@ export async function put(list: Timer[]): Promise<void> {
   await timers.set(list);
   now.set(Date.now());
   for (const t of gone) activity.end(t.id);
-  for (const t of list) if (t.rang) activity.end(t.id); else activity.set({ id: t.id, title: nameOf(t), command: "list", ...(t.end === null ? { note: say(`停着，还剩 ${text(t.left)}`, `Paused, ${text(t.left)} left`) } : { until: t.end }) });
+  for (const t of list) activity.set({ id: t.id, title: nameOf(t), command: "list", ...(t.rang ? { waiting: true, since: t.end!, note: say(`${clockAt(t.end!)} 到的`, `Was due at ${clockAt(t.end!)}`), buttons: [{ id: "more", title: say("再一分钟", "1 more min") }, { id: "done", title: say("知道了", "Got it") }] } : t.end === null ? { note: say(`停着，还剩 ${text(t.left)}`, `Paused, ${text(t.left)} left`) } : { until: t.end }) });
 }
 export async function begin(name: string, length: number): Promise<void> {
   await ready;
@@ -49,6 +46,11 @@ const change = (id: string, next: (t: Timer) => Timer) => put(timers().map((t) =
 export const toggle = (id: string) => change(id, (t) => (t.end === null ? { ...t, end: Date.now() + t.left } : { ...t, end: null, left: left(t) }));
 export const more = (id: string) => change(id, (t) => (t.rang ? { ...t, rang: false, end: Date.now() + 60_000 } : t.end === null ? { ...t, left: t.left + 60_000 } : { ...t, end: t.end + 60_000 }));
 export const remove = (id: string) => put(timers().filter((t) => t.id !== id));
+// 到了的留在刘海岛里，在那里按了就算理过，通知也收掉
+activity.onButton((id, button) => {
+  notify.close(id);
+  void perform(() => (button === "more" ? more(id) : remove(id)));
+});
 
 export async function setWatch(next: Watch): Promise<void> {
   await watch.set(next);
@@ -69,8 +71,6 @@ export async function press(): Promise<void> {
 /** 每秒看一次：到了的留着，用户理了才走。 */
 export async function tick(): Promise<void> {
   const over = timers().filter((t) => !t.rang && t.end !== null && t.end <= Date.now());
-  const ignored = timers().filter((t) => t.rang && t.end! < Date.now() - IGNORED);
-  if (ignored.length) await put(timers().filter((t) => !ignored.includes(t)));
   if (!over.length) return;
   await put(timers().map((t) => (over.includes(t) ? { ...t, rang: true } : t)));
   for (const t of over) {

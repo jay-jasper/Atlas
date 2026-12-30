@@ -1,10 +1,14 @@
-import { AtlasError, files, commands as own, type FrontWindow, menuBar, type Moved, type OpenWindow, say, saveSetting, setting, type Snapped, toast, tool, windows, openWindow, working,
+import { AtlasError, files, commands as own, type FrontWindow, menuBar, type Moved, type OpenWindow, type Rect, say, saveSetting, setting, type Snapped, toast, tool, windows, openWindow, working,
 } from "atlas-sdk";
 import { cleanup, effect } from "nsh";
 import { allSaved, Custom, loadSaved, savedById } from "./Custom";
+import { edges } from "./Drag";
+import { zonesOf } from "./edges";
 import { Glance } from "./Glance";
+import { closeMap, mapOpen, showMap } from "./KeyMap";
+import { refreshKeys } from "./keys";
 import { allLayouts, ATLAS, current, followDisplays, keepLayout, layoutById, layoutsReady, nameFor, newId, restoreLayout, sayDone } from "./sets";
-import { type Again, FRAMES, leftover, type Memory, otherHalf, type Plan, placeSaved, plan, remember, type Saved, shortfall, sideways, THROWS, tiles, underneath, untouched, ZONES } from "./moves";
+import { type Again, FRAMES, leftover, type Memory, otherHalf, type Plan, placeSaved, plan, previewOf, remember, type Saved, shortfall, sideways, THROWS, tiles, underneath, untouched } from "./moves";
 import { clearOnTop, toggleOnTop } from "./onTop";
 import { fromRectangle } from "./rectangle";
 import { type Around, Studio } from "./Studio";
@@ -115,20 +119,26 @@ const pickArea = () => withFront(async (front) => {
 });
 
 /**
- * 布局工作台要的：屏幕多大，和它后面最靠前的那个窗口。
- * 工作台自己在最前面时，`front` 说的是 Atlas；窗口列表从前往后排，第一个别的应用的，就是用户刚才在用的。
+ * 大窗口要的：屏幕多大，它后面最靠前的那个窗口，和别的窗口占着哪。没有权限是 `null`。
+ * 大窗口自己在最前面时，`front` 说的是 Atlas；窗口列表从前往后排，第一个别的应用的，就是用户刚才在用的。
  */
 async function around(): Promise<Around | null> {
-  if ((await windows.status()).allowed === "none") return null;
+  const { allowed, systemSnap } = await windows.status();
+  if (allowed === "none") return null;
   const front = await windows.front();
-  const next = (await windows.list()).find((w) => w.app !== front.app && !ignored().includes(w.app));
-  return { screens: front.screens, screen: next?.screen ?? front.screen, behind: next ? { ...next, screens: front.screens } : null };
+  const [next, ...rest] = (await windows.list()).filter((w) => w.app !== front.app && !ignored().includes(w.app));
+  const others = rest.map(({ screen, bounds: [x, y, w, h] }) => {
+    const [ax, ay, aw, ah] = front.screens[screen]?.area ?? [0, 0, 1, 1];
+    return { screen, frame: [(x - ax) / aw, (y - ay) / ah, w / aw, h / ah] as Rect };
+  });
+  return { screens: front.screens, screen: next?.screen ?? front.screen, behind: next ? { ...next, screens: front.screens } : null, others: others.reverse(), system: systemSnap };
 }
+const behind = async () => (await around())?.behind ?? null;
 const placeBehind = (saved: Saved, screen: number) => withFront(async (front) => {
   const next = placeSaved(saved, { ...front, screen }, size("gap"), size("margin"));
   if ("frame" in next.to) next.to.screen = screen;
-  if (await put(front, next)) toast(say(`${front.name}放好了`, `${front.name} is in place`)); // 可能被工作台挡着，看不见它动
-}, async () => (await around())?.behind ?? null);
+  await put(front, next);
+}, behind);
 
 /** 本屏的窗口，不算不管的应用。 */
 const here = async (front: FrontWindow): Promise<OpenWindow[]> =>
@@ -214,7 +224,7 @@ const useLayout = (id: string) => tell(async () => {
   const done = await working(say(`正在放“${layout.title}”`, `Placing “${layout.title}”`), restoreLayout(layout, ignored()));
   toast(sayDone(done), !done.moved);
 });
-/** 不打开工作台，直接记下现在的窗口；名字先用应用的名字。 */
+/** 不打开大窗口，直接记下现在的窗口；名字先用应用的名字。 */
 const saveLayout = () => tell(async () => {
   await layoutsReady();
   const { slots } = await current(ignored());
@@ -229,7 +239,7 @@ const useOwn = (id: string) => (id.startsWith("layout-") ? useLayout(id) : useSa
 /** 从菜单栏小窗里点的：小窗一般不抢最前面；真抢了，就用它后面那个。 */
 const under = async () => {
   const front = await windows.front();
-  return front.app === ATLAS ? ((await around())?.behind ?? null) : front;
+  return front.app === ATLAS ? behind() : front;
 };
 async function leaveAlone(app: { id: string; name: string }): Promise<void> {
   const on = !ignored().includes(app.id);
@@ -255,11 +265,34 @@ menuBar.panel(() => (
   />
 ), { width: 300 });
 
+/** 自己画的、能写成屏幕比例的位置。按住 `⇧` 拖和屏幕边只认这些。 */
+const areas = () => allSaved().flatMap((one) => ("frame" in one ? [one.frame] : []));
+/** 叫出键位图：开着就收起。先记下现在的窗口，图开着时它可能不在最前面。 */
+const keyMap = () => {
+  if (mapOpen()) return closeMap();
+  return withFront(async (front) => {
+    await Promise.all([loadSaved(), layoutsReady().catch(() => null), refreshKeys()]);
+    const { area } = front.screens[front.screen]!;
+    const find = async () => front;
+    showMap({
+      front,
+      extras: [...allSaved().map((one) => ({ id: one.id, title: one.title, frame: previewOf(one, area) })), ...allLayouts().map(({ id, title }) => ({ id, title }))],
+      choose(id) {
+        closeMap();
+        if (allLayouts().some((one) => one.id === id)) return useLayout(id);
+        const saved = savedById(id);
+        return saved ? withFront((one) => put(one, placeSaved(saved, one, size("gap"), size("margin"))), find) : move(id, find);
+      },
+    });
+  });
+};
+
 const placing = [
   ...Object.keys(FRAMES), "height", "width", "move-left", "move-right", "move-up", "move-down", "center", "restore", "next-screen", "previous-screen",
 ];
 tool({
-  ...Object.fromEntries(placing.map((id) => [id, { run: () => move(id) }])),
+  ...Object.fromEntries(placing.map((id) => [id, { run: () => (closeMap(), move(id)) }])),
+  keys: { run: keyMap },
   grid: { run: pickArea },
   flip: { run: flip },
   tile: { run: () => arrange(false) },
@@ -269,8 +302,8 @@ tool({
   stash: { run: () => withFront((front) => windows.stash(front.id)) },
   unstash: { run: unstash },
   studio: {
-    window: { title: () => say("布局工作台", "Layout studio"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: (input) => (
-      <Studio open={input.id === "settings" ? "feel" : input.id === "layouts" ? "layouts" : undefined} ignored={ignored()} look={around} place={placeBehind} back={() => move("restore", async () => (await around())?.behind ?? null)} rectangle={importRectangle} />
+    window: { title: () => say("窗口管理", "Window management"), width: 1120, height: 740, minWidth: 900, minHeight: 540, view: (input) => (
+      <Studio open={input.id === "settings" ? "feel" : input.id === "layouts" ? "layouts" : undefined} ignored={ignored()} look={around} place={placeBehind} run={(command) => move(command, behind)} back={() => move("restore", behind)} rectangle={importRectangle} />
     ) },
   },
   custom: { view: () => <Custom place={(saved) => withFront((front) => put(front, placeSaved(saved, front, size("gap"), size("margin"))))} /> },
@@ -284,14 +317,23 @@ tool({
     if (setting("displays") !== true) return;
     cleanup(followDisplays(ignored, (moved) => toast(say(`显示器变了，${moved} 个窗口回到原来的位置`, `Displays changed. ${moved} windows are back in place`))));
   });
+  void loadSaved();
   effect(() => {
     windows.snap({
-      zones: setting("edge") ? ZONES : [], throw: setting("throw") ? THROWS : {}, swipe: !!setting("swipe"), drag: setting<string | undefined>("drag") ?? "",
+      zones: setting("edge") ? zonesOf(edges(), allSaved()) : [], center: !!setting("center"), areas: setting("areas") ? areas() : [], hold: !!setting("hold"), throw: setting("throw") ? THROWS : {}, swipe: !!setting("swipe"), drag: setting<string | undefined>("drag") ?? "",
       link: !!setting("link"), gap: size("gap"), margin: size("margin"), ignore: ignored(),
     }).catch((error: unknown) => console.warn(String(error)));
   });
+  // 用户按着 ⌃⌥ 不动才出，松开就收
+  let holding = false;
+  windows.onHold((on) => {
+    holding = on;
+    if (!on) return closeMap(true);
+    void refreshKeys().then(() => windows.front().catch(() => null)).then((front) => { if (holding && !mapOpen()) showMap({ front, extras: [] }); });
+  });
   windows.onSnapped((result) => {
     const { id, before, bounds, target, error, by } = result;
+    if (by === "center" && !error) return; // 只差几点，不当成放了一次
     if (error || !before || !bounds || !target) return toast(explain(new AtlasError("failed", error ?? "")) ?? "", true);
     const seen = memories.get(id);
     if (by === "link") return void (seen && keep(id, { ...seen, last: bounds }));

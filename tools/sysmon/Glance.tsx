@@ -1,24 +1,29 @@
-// 点菜单栏图标开的小窗：上面每样一行，点一行，下半截换成它的细节和最忙的应用。
+// 点菜单栏图标开的小窗：先说一句谁在拖慢电脑，接着最忙的三个，再每样一行；点一行，下面出来它的细节。
 import { accent, Act, fade, inkOn, menuBar, openSettings, openWindow, page, perform, say, Symbol } from "atlas-sdk";
 import { keymap, type JSX, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
 import { percent, short, state, used } from "./bar";
-import { Bar, Cores, Icon, MemoryBar, Pair, Plot } from "./Desk";
+import { Bar, Cores, MemoryBar, Pair, Plot } from "./Desk";
+import { Headline, Slowed } from "./Headline";
+import { HealthLine } from "./Health";
 import { cells, curve, nearest, type Timed } from "./history";
 import { asking, devices, levels, old } from "./devices";
 import { busy, recording, stopped, using } from "./net";
 import { Picture } from "./Network";
+import { Icon } from "./People";
 import { busiest, type Endings, endTitle, type Row, sorted, useEnding } from "./processes";
-import { latest, live, pressure, problem, readable, watch } from "./sampler";
+import { latest, live, pressure, problem, readable, restart, verdict, watch } from "./sampler";
 
 type Line = "cpu" | "memory" | "network" | "gpu" | "disk" | "power";
-/** 点过哪一行，下次打开还看它。没点过就先给处理器的，不标出来。 */
+/** 点过哪一行，下次打开还看它。没点过就都收着。 */
 const picked = signal<Line | null>(null);
 const FIVE = 5 * 60_000;
 /** 正看着哪一样，监控台就打开哪一页。 */
 const DESK: Partial<Record<Line, string>> = { network: "network", power: "power" };
 const TOP = 5;
+/** 那句话下面先列几个。 */
+const FIRST = 3;
 const ROW = 32;
 
 export function Glance() {
@@ -26,25 +31,40 @@ export function Glance() {
   const programs = busiest();
   const ending = useEnding();
   const lines = (): Line[] => ["cpu", "memory", "network", ...(readable("gpu") ? ["gpu" as const] : []), "disk", ...(readable("battery") || asking() ? ["power" as const] : [])];
-  const view = () => picked() ?? "cpu";
-  const pick = (line: Line) => { ending.cancel(); picked.set(line); };
+  const view = picked;
+  /** 再点一下就收起来。 */
+  const pick = (line: Line, again = false) => { ending.cancel(); picked.set(again && picked() === line ? null : line); };
   const step = (by: number) => { const all = lines(); pick(all[Math.min(all.length - 1, Math.max(0, picked() === null ? 0 : all.indexOf(picked()!) + by))]!); };
   for (const [key, by] of [["down", 1], ["up", -1]] as const) keymap.bind(key, () => step(by), { when: "always", scope: "window" });
+  /** 那句话里点的“结束”，问的也在那一行；它不在前三个里时没有行可以问。 */
+  const above = () => { const one = ending.now()?.one; return one && one.pid === verdict()?.row?.pid && !sorted(programs.all() ?? [], false).slice(0, FIRST).some((row) => row.pid === one.pid) ? one : undefined; };
   return (
-    <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+    <If when={latest()} else={
+      <View style={{ padding: 24, gap: 12, alignItems: "center" }}>
+        <Text style={{ fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>
+        <If when={problem()}><Act strong title={say("重新开始", "Restart")} onPress={() => perform(restart)} /></If>
+      </View>
+    }>
       {(now) => (
-        <View style={{ paddingTop: 7 }}>
-          <Each of={lines()}>{(line) => <Meter line={line()} now={now()} on={picked() === line()} onPress={() => pick(line())} />}</Each>
-          <View style={{ marginTop: 7, paddingTop: 12, paddingBottom: 8, borderTopWidth: 1, borderColor: fade(page().text, 0.1) }}>
+        <View>
+          <View style={{ paddingLeft: 14, paddingRight: 12, paddingTop: 10, paddingBottom: 6, gap: 8 }}><Headline small ending={ending} /><Slowed /></View>
+          <If when={above()}>{(one) => <Asked name={one().name} ending={ending} />}</If>
+          <Apps from={programs} ending={ending} by="cpu" count={FIRST} />
+          <View style={{ marginTop: 6, paddingTop: 5, borderTopWidth: 1, borderColor: fade(page().text, 0.1), opacity: problem() ? 0.5 : 1 }}>
+            <Each of={lines()}>{(line) => <Meter line={line()} now={now()} on={picked() === line()} onPress={() => pick(line(), true)} />}</Each>
+          </View>
+          <View style={{ marginTop: 5, paddingTop: view() ? 12 : 0, paddingBottom: view() ? 8 : 0, borderTopWidth: view() ? 1 : 0, borderColor: fade(page().text, 0.1) }}>
             <If when={view() === "cpu"}>
-              <Pad><Cores values={now().cores} /></Pad>
-              <Apps from={programs} ending={ending} by="cpu" />
+              <Pad>
+                <View style={{ height: 72 }}><Plot from={now().at - FIVE} to={now().at} gap={25_000} seconds hover={null} onHover={() => {}} label={say("处理器最近 5 分钟", "CPU, last 5 minutes")} value={percent(now().cpu)} lines={[{ points: curve(live(), (one) => one.cpu, now().at - FIVE, now().at, 100) }]} most={100} top="100%" /></View>
+                <Cores values={now().cores} />
+              </Pad>
             </If>
             <If when={view() === "memory"}>
               <Pad><MemoryBar memory={now().memory} /></Pad>
-              <Apps from={programs} ending={ending} by="memory" />
+              <Apps from={programs} ending={ending} by="memory" count={TOP} />
             </If>
-            <If when={view() === "network"}><Pad><Flow now={now()} up /></Pad><If when={recording()}><Users /></If></If>
+            <If when={view() === "network"}><Pad><HealthLine /><Flow now={now()} up /></Pad><If when={recording()}><Users /></If></If>
             <If when={view() === "gpu"}><Pad><Flow now={now()} /></Pad></If>
             <If when={view() === "power"}><Pad><Charge now={now()} /></Pad></If>
             <If when={view() === "disk"}>
@@ -68,7 +88,7 @@ export function Glance() {
             <Vital symbol="bolt" name={say("整机功率", "Power")} value={now().power === null ? "" : `${Math.round(now().power!)} W`} />
             <Vital symbol="fanblades" name={say("风扇", "Fan")} value={now().fans.length ? String(Math.max(...now().fans)) : ""} />
             <View style={{ flex: 1 }} />
-            <Act title={say("监控台", "Desk")} onPress={() => { menuBar.close(); openWindow("desk", { id: DESK[view()] ?? "overview" }); }} />
+            <Act title={say("监控台", "Desk")} onPress={() => { menuBar.close(); openWindow("desk", { id: DESK[view() ?? "cpu"] ?? "overview" }); }} />
             <Act bare symbol="gearshape" title={say("设置", "Settings")} onPress={() => { menuBar.close(); openSettings(); }} />
           </View>
         </View>
@@ -94,8 +114,8 @@ function Vital(props: { symbol: string; name: string; value: string }) {
 function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void }) {
   const s = () => props.now;
   const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk"), power: s().battery ? say("电池", "Battery") : say("设备", "Devices") })[props.line];
-  const value = () => ({ cpu: percent(s().cpu), memory: sizeText(s().memory.used, 1024), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`), power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
-  const more = () => ({ memory: pressure(s().memory.pressure), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "", power: s().battery ? state(s().battery!) : say(`${devices().filter((d) => !old(d)).length} 个`, String(devices().filter((d) => !old(d)).length)) })[props.line];
+  const value = () => ({ cpu: percent(s().cpu), memory: pressure(s().memory.pressure), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`), power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
+  const more = () => ({ memory: percent(100 * used(s())), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "", power: s().battery ? state(s().battery!) : say(`${devices().filter((d) => !old(d)).length} 个`, String(devices().filter((d) => !old(d)).length)) })[props.line];
   return (
     <View
       role="button" accessibilityLabel={[name(), more(), value()].filter(Boolean).join(say("，", ", "))} accessibilityState={{ selected: props.on }}
@@ -194,14 +214,14 @@ function Charge(props: { now: Timed }) {
   );
 }
 
-function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "cpu" | "memory" }) {
+function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "cpu" | "memory"; count: number }) {
   /** 鼠标在上面，或者正在问要不要结束时，顺序不变：不能刚要点，那一行就换成了别人。 */
   const held = signal<Row[] | null>(null);
   const asked = () => props.ending.now()?.one;
   const rows = () => {
     const all = props.from.all() ?? [];
     const keep = held();
-    if (!keep) return sorted(all, props.by === "memory").slice(0, TOP);
+    if (!keep) return sorted(all, props.by === "memory").slice(0, props.count);
     return keep.flatMap((old) => all.find((row) => row.id === old.id) ?? (asked()?.pid === old.pid ? [old] : []));
   };
   let inside = false;
@@ -215,7 +235,7 @@ function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "c
     if (!inside && !asked()) held.set(null);
   };
   return (
-    <View role="list" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)} style={{ minHeight: TOP * ROW }}>
+    <View role="list" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)} style={{ minHeight: props.count * ROW }}>
       <If when={rows().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{props.from.problem() ? say(`读不到程序列表：${props.from.problem()}`, `Couldn’t list programs: ${props.from.problem()}`) : say("正在读取…", "Reading…")}</Text>}>
         <Each of={rows()} key={(row) => row.id}>
           {(row) => {
@@ -243,6 +263,19 @@ function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "c
             );
           }}
         </Each>
+      </If>
+    </View>
+  );
+}
+/** 说的那个不在前三个里时，单独一行问。 */
+function Asked(props: { name: string; ending: Endings }) {
+  const step = () => props.ending.now()?.step;
+  return (
+    <View style={{ height: ROW, paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
+      <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{step() === "wait" ? say("正在等它退出…", "Waiting for it to quit…") : step() === "force" ? say("没退出，强制会丢没存的", "Still open. Forcing loses unsaved work") : say(`结束 ${props.name}？`, `End ${props.name}?`)}</Text>
+      <If when={step() !== "wait"}>
+        <Small title={say("算了", "No")} label={say("不结束", "Keep running")} onPress={props.ending.cancel} />
+        <Small strong title={step() === "force" ? say("强制", "Force") : say("结束", "End")} label={step() === "force" ? say("强制结束", "Force quit") : say("确定结束", "Confirm")} onPress={() => void perform(props.ending.go)} />
       </If>
     </View>
   );

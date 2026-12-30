@@ -5,12 +5,12 @@
     "en": "Transcribe and subtitles"
   },
   "summary": {
-    "zh": "录音和视频转成文字或字幕，字幕对不上就接着调，不用上传",
-    "en": "Turn recordings and videos into text or subtitles, then fix the timing, without uploading anything"
+    "zh": "录音和视频听一遍，文字、字幕随便存，对不上就接着调，不用上传",
+    "en": "Turn a recording or video into text and subtitles in one go, then fix the timing, without uploading anything"
   },
   "about": {
-    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。全在这台电脑上转，声音不会传出去。先写上会出现的人名和术语，认得更准。\n\n转好的字幕不用另外打开，在同一个窗口里接着调。别处来的字幕也行：对不上就整体往前往后挪，越往后越对不上就改帧率，每条变成几点马上看得到。\n\n还能换格式，修好打开是乱码的，用系统翻译给每条加上译文，不联网。\n\n新的存在旁边，原来的不动。",
-    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on your computer and the audio never leaves it. Add names and terms first for better accuracy.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix files that open as gibberish, and add a translation under each line with the offline system translator.\n\nNew files are saved next to the originals, which stay as they are."
+    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。全在这台电脑上转，声音不会传出去。先写上会出现的人名和术语，认得更准；总听错的词写一次，以后每次都改对。\n\n听一遍就够了：文字、SRT、VTT、带时间的文字随时换着看、换着存，也能一下复制全文。\n\n转好的字幕不用另外打开，在同一个窗口里接着调。别处来的字幕也行：对不上就整体往前往后挪，越往后越对不上就改帧率，每条变成几点马上看得到。\n\n还能换格式，修好打开是乱码的，用系统翻译给每条加上译文，不联网。\n\n新的存在旁边，原来的不动。",
+    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on your computer and the audio never leaves it. Add names and terms first for better accuracy, and list the words it always gets wrong so they’re corrected every time.\n\nOne pass is enough: switch between plain text, SRT, VTT and timed text whenever you like, save any of them, or copy the whole thing.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix files that open as gibberish, and add a translation under each line with the offline system translator.\n\nNew files are saved next to the originals, which stay as they are."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -99,6 +99,7 @@
         "text",
         "subtitles",
         "srt",
+        "vtt",
         "音频转写",
         "转写",
         "字幕",
@@ -138,6 +139,10 @@
     }
   ],
   "permissions": {
+    "clipboard.write": {
+      "zh": "复制转好的稿子",
+      "en": "Copies the transcript"
+    },
     "program": {
       "zh": "读你选的录音和字幕，把结果存在旁边。声音不离开这台电脑，译文由系统翻译，不联网",
       "en": "Reads the recordings and subtitles you pick and saves the results next to them. The audio stays on this Mac, and macOS translates offline"

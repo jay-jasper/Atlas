@@ -1,17 +1,22 @@
 // 剪辑台：上面是成片现在的样子，右边是能改的，下面是时间轴。改到哪都记着，录像本身不动。
-import { accent, Act, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openWindow, page, perform, program, type Running, say, selection, Symbol, toast, Toggle, tools } from "atlas-sdk";
-import { cleanup, effect, Image, type JSX, keymap, PanResponder, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { accent, Act, Desk, DeskBar, files as dialogs, Nothing, openWindow, page, perform, program, type Running, say, Segments, selection, toast, Toggle, tools } from "atlas-sdk";
+import { cleanup, effect, Image, type JSX, keymap, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { Slider, Tooltip } from "nsh/base";
 import { Device } from "../shared/Device";
 import { nameOf, run } from "../shared/files";
 import { Backs, PLAIN, type Style } from "../shared/style";
 import { clock } from "../shared/Timeline";
 import { reveal } from "./clips";
-import { move, resize, room, stepOf, type Zoom } from "./cut";
+import { carve, overlap, type Part, partAt, room, type Span, split, total, trim, type Zoom } from "./cut";
+import { dragged, Lanes, type Pick } from "./Lanes";
+import { type Box, faceAt, type FaceLook, faceMoved, faceSized, inFilm, type Layout, type Mask, moved, pulled, shown } from "./place";
 import { made as saved } from "./recorder";
 
 interface Edit {
-  from: number;
-  to: number;
+  /** 留下的几段，每段快放几倍。 */
+  parts: Part[];
+  /** 成片的短边，0 是跟录像一样。 */
+  size: number;
   zooms: Zoom[];
   style: Style;
   /** 光标放大几倍，0.06 秒的平滑。 */
@@ -19,6 +24,10 @@ interface Edit {
   smooth: number;
   ripple: boolean;
   keys: boolean;
+  face: FaceLook;
+  masks: Mask[];
+  /** 每路声音多大，1 是原来的。 */
+  sound: Record<string, { loud: number; off: boolean }>;
 }
 interface Info {
   seconds: number;
@@ -28,8 +37,13 @@ interface Info {
   cursor: boolean;
   zooms: Zoom[];
   chapters: { at: number; title: string }[];
+  /** 摄像头单独存了一轨。 */
+  face: boolean;
+  /** 有哪几路声音。 */
+  sounds: string[];
   edit: Partial<Edit>;
 }
+const FACE: FaceLook = { show: true, spot: "", x: 0.5, y: 0.5, size: 0, shape: "", hides: [] };
 const TYPES = ["mp4", "mov", "m4v"];
 const EDGE = 20;
 
@@ -61,47 +75,61 @@ function Editor(props: { file: string }) {
   const problem = signal("");
   const busy = signal<number | null>(null);
   const out = signal("");
-  const picked = signal<number | null>(null);
-  const playing = signal<{ from: number; began: number } | null>(null);
+  const picked = signal<Pick | null>(null);
+  /** 选中的是放大，就是第几段。 */
+  const zoomed = () => (picked()?.kind === "zooms" ? picked()!.n : null);
+  const playing = signal(false);
+  const quiet = signal(false);
+  const wide = signal(1);
+  /** 时间轴底下垫的画面和声音，和没动静的几处。 */
+  const strip = signal<{ image: string; still: [number, number][] }>({ image: "", still: [] });
+  /** 预览的框有多大，成片又是多大：点画面时要算点在了哪。 */
+  const box = signal({ width: 0, height: 0 });
+  /** 停着的那一帧怎么摆：画面上的框照它画。 */
+  const layout = signal<Layout | null>(null);
   const can = resource(() => tools.can(["atlas.video/gif", "atlas.video/shrink"]).catch((): string[] => []));
   let helper: Running | undefined;
   let stop: (() => void) | undefined;
   let sent: Edit | null = null;
+  let going = false;
   let gone = false;
 
-  /** 画好一张再要下一张，电脑慢就少画几张，时间不会拖后。 */
-  const onward = () => {
-    const now = playing();
-    if (!now) return;
-    const t = now.from + (Date.now() - now.began) / 1000;
-    if (t >= edit()!.to) { playing.set(null); at.set(edit()!.to); } else at.set(t);
-  };
   void (async () => {
     try {
       const found = await program.json<Info>("recedit", ["open", props.file], { seconds: 60 });
-      const one = await program.start<{ image?: string; problem?: string }>("recedit", ["preview"], {
+      const one = await program.start<{ image?: string; at?: number; n?: number; layout?: Layout; over?: boolean; spot?: [number, number]; problem?: string }>("recedit", ["preview"], {
         message(m) {
-          if (m.problem) { problem.set(m.problem); playing.set(null); return; }
+          if (m.problem) { problem.set(m.problem); playing.set(false); return; }
+          if (m.over) { at.set(m.at!); playing.set(false); return; }
+          if (m.spot) { if (zoomed() !== null) zoom(zoomed()!, { x: m.spot[0], y: m.spot[1] }); return; }
           problem.set("");
+          if (m.layout) layout.set(m.layout);
+          // 放着的时候带号：收到了说一声，才给下一张。停下以后才到的不要
+          if (m.n) { void helper?.send({ seen: m.n }); if (!playing()) return; at.set(m.at!); }
           image.set(m.image!);
-          onward();
         },
-        end({ err }) { helper = undefined; playing.set(null); if (err.trim()) problem.set(err.trim()); },
+        end({ err }) { helper = undefined; playing.set(false); if (err.trim()) problem.set(err.trim()); },
       });
       if (gone) return void one.stop();
       helper = one;
       info.set(found);
-      edit.set({ from: 0, to: found.seconds, zooms: found.zooms, style: { ...PLAIN, balance: false }, cursor: 1.4, smooth: 0.06, ripple: true, keys: false, ...found.edit });
-      at.set(edit()!.from);
+      edit.set({ parts: [{ from: 0, to: found.seconds, speed: 1 }], size: 0, zooms: found.zooms, style: { ...PLAIN, balance: false }, cursor: 1.4, smooth: 0.06, ripple: true, keys: false, masks: [], sound: {}, ...found.edit, face: { ...FACE, ...found.edit.face } });
+      at.set(edit()!.parts[0]!.from);
     } catch (error) {
-      problem.set((error as Error).message);
+      return void problem.set((error as Error).message);
     }
+    // 长录像要画一会儿，不耽误先剪；画不出来也照样能剪
+    strip.set(await program.json<{ image: string; still: [number, number][] }>("recedit", ["strip", props.file], { seconds: 180 }).catch(() => strip()));
   })();
+  // 停着就要这一刻的一张；放着就从这里放，声音和画面都由那边走，这里只跟着报的时间
   effect(() => {
-    const [now, t] = [edit(), at()];
+    const [now, on] = [edit(), playing()];
+    const t = on ? untracked(at) : at();
     if (!helper || !now) return;
-    // 只挪了时间，就不用重新打开录像
-    void helper.send({ file: props.file, at: t, edit: now, same: sent === now });
+    // 只动了音量的，画面不用重画，放着的也不用从头来。`sent` 不改，下次照样把整份带上
+    if (sent && sent !== now && on === going && (Object.keys(now) as (keyof Edit)[]).every((key) => key === "sound" || now[key] === sent![key])) return void helper.send({ sound: now.sound });
+    going = on;
+    void helper.send({ file: props.file, at: t, edit: now, same: sent === now, play: on, quiet: untracked(quiet) }); // 只挪了时间，就不用重新打开录像
     sent = now;
   });
 
@@ -113,25 +141,32 @@ function Editor(props: { file: string }) {
     saving = undefined;
   };
   const past = signal<Edit[]>([]);
+  const later = signal<Edit[]>([]);
   let changed = 0;
   const change = (next: Partial<Edit>) => {
     // 一直拖着的算一步
     if (Date.now() - changed > 500) past.update((all) => [...all.slice(-99), edit()!]);
     changed = Date.now();
-    edit.set({ ...edit()!, ...next });
+    later.set([]);
+    put({ ...edit()!, ...next });
+  };
+  const put = (next: Edit) => {
+    edit.set(next);
     out.set("");
     clearTimeout(saving);
     saving = setTimeout(store, 600);
   };
-  const undo = () => {
-    const old = past().at(-1);
-    if (!old) return;
-    past.update((all) => all.slice(0, -1));
-    change(old);
-    past.update((all) => all.slice(0, -1)); // 撤销本身不算一步
+  const step = (from: typeof past, into: typeof past) => {
+    const next = from().at(-1);
+    if (!next) return;
+    from.update((all) => all.slice(0, -1));
+    into.update((all) => [...all, edit()!]);
     changed = 0;
     picked.set(null);
+    put(next);
   };
+  const undo = () => step(past, later);
+  const redo = () => step(later, past);
   cleanup(() => {
     gone = true;
     store();
@@ -139,29 +174,97 @@ function Editor(props: { file: string }) {
     stop?.();
   });
 
-  const seek = (t: number) => { playing.set(null); at.set(Math.min(Math.max(t, 0), info()!.seconds)); };
+  const seek = (t: number) => { playing.set(false); at.set(Math.min(Math.max(t, 0), info()!.seconds)); };
   const play = () => {
-    if (playing()) return playing.set(null);
-    const from = at() >= edit()!.to - 0.05 || at() < edit()!.from ? edit()!.from : at();
-    playing.set({ from, began: Date.now() });
-    at.set(from + 0.001); // 停在原地时也要有第一张
+    if (!playing() && at() >= edit()!.parts.at(-1)!.to - 0.05) at.set(edit()!.parts[0]!.from);
+    playing.set(!playing());
+  };
+  const here = () => partAt(edit()!.parts, at());
+  const cutHere = () => {
+    const parts = split(edit()!.parts, at());
+    if (parts) change({ parts }); else toast(say("这里剪不开，挪开一点再试", "Can’t cut here. Move a little and try again"), true);
+  };
+  const clip = (side: "from" | "to") => () => { const parts = trim(edit()!.parts, at(), side); if (parts) change({ parts }); };
+  const drop = () => {
+    const one = picked();
+    if (one?.kind === "zooms") return zoom(one.n, null);
+    if (one?.kind === "masks") return cover(one.n, null);
+    if (one?.kind === "hides") return bare(one.n);
+    const { parts } = edit()!;
+    if (here() < 0) return;
+    if (parts.length < 2) return toast(say("只有一段。先按 B 把不要的剪开", "There’s only one part. Press B to cut around what you don’t want"), true);
+    change({ parts: parts.filter((_, n) => n !== here()) });
+  };
+  const speed = (fast: number) => { if (here() >= 0) change({ parts: edit()!.parts.map((p, n) => (n === here() ? { ...p, speed: fast } : p)) }); };
+  /** 还留着的停顿。 */
+  const idle = () => strip().still.filter(([from, to]) => edit()!.parts.some((p) => overlap(p, { from, to })));
+  const tighten = () => {
+    const before = total(edit()!.parts);
+    change({ parts: carve(edit()!.parts, idle()) });
+    toast(say(`短了 ${clock(before - total(edit()!.parts), true)}，⌘Z 放回来`, `${clock(before - total(edit()!.parts), true)} shorter. ⌘Z to put it back`));
+  };
+  const widen = (next: number) => wide.set(Math.min(Math.max(next, 1), 20));
+  const mute = () => { quiet.set(!quiet()); void helper?.send({ quiet: quiet() }); };
+  /** 成片画在预览框里的哪一块。 */
+  const frame = () => {
+    const now = layout();
+    if (!now || !box().width) return null;
+    const k = Math.min(box().width / now.size[0], box().height / now.size[1]);
+    const [width, height] = [now.size[0] * k, now.size[1] * k];
+    return { left: (box().width - width) / 2, top: (box().height - height) / 2, width, height };
+  };
+  /** 选中的遮挡、藏起摄像头的那段，没选中就没有。 */
+  const veil = () => (picked()?.kind === "masks" ? (edit()!.masks[picked()!.n] ?? null) : null);
+  const gap = () => (picked()?.kind === "hides" ? (edit()!.face.hides[picked()!.n] ?? null) : null);
+  /** 画面上的框，放着的时候不画。 */
+  const stage = () => (playing() ? null : frame());
+  const spot = () => (info()!.face && edit()!.face.show && layout() ? faceAt(layout()!, edit()!.face) : null);
+  /** 选中了一段放大，点画面上的哪里就放大到哪里。 */
+  const aim = (x: number, y: number) => {
+    const at0 = frame();
+    if (zoomed() === null || !at0) return;
+    const point = [(x - at0.left) / at0.width, (y - at0.top) / at0.height];
+    if (point.every((v) => v >= 0 && v <= 1)) void helper?.send({ spot: point, at: at() });
   };
   const add = () => {
     const slot = room(edit()!.zooms, at(), info()!.seconds);
     if (!slot) return toast(say("这一刻已经放大了", "It’s already zoomed in here"), true);
     const zooms = [...edit()!.zooms, { ...slot, x: 0.5, y: 0.5, scale: 1.8 }].sort((a, b) => a.from - b.from);
     change({ zooms });
-    picked.set(zooms.findIndex((z) => z.from === slot.from));
+    picked.set({ kind: "zooms", n: zooms.findIndex((z) => z.from === slot.from) });
   };
+  /** 从这一刻起遮住镜头正中的一块，三秒，再自己拖。 */
+  const cloak = () => {
+    const long = info()!.seconds;
+    const from = Math.min(at(), Math.max(0, long - 0.5));
+    const [cx, cy, scale] = layout()?.lens ?? [0.5, 0.5, 1];
+    const [w, h] = [0.3 / scale, 0.16 / scale];
+    playing.set(false);
+    change({ masks: [...edit()!.masks, { from, to: Math.min(from + 3, long), x: cx - w / 2, y: cy - h / 2, w, h, fill: edit()!.masks.at(-1)?.fill ?? "blur" }] });
+    picked.set({ kind: "masks", n: edit()!.masks.length - 1 });
+  };
+  const cover = (n: number, next: Partial<Mask> | null) => {
+    change({ masks: edit()!.masks.flatMap((m, i) => (i !== n ? [m] : next ? [{ ...m, ...next }] : [])) });
+    if (!next) picked.set(null);
+  };
+  const face = (next: Partial<FaceLook>) => change({ face: { ...edit()!.face, ...next } });
+  /** 从这一刻起藏起摄像头。 */
+  const hide = () => {
+    if (!info()!.face || !edit()!.face.show) return;
+    const slot = room(edit()!.face.hides, at(), info()!.seconds);
+    if (!slot) return toast(say("这一刻已经藏起来了", "The camera is already hidden here"), true);
+    const hides = [...edit()!.face.hides, slot].sort((a, b) => a.from - b.from);
+    face({ hides });
+    picked.set({ kind: "hides", n: hides.indexOf(slot) });
+  };
+  const bare = (n: number) => { face({ hides: edit()!.face.hides.filter((_, i) => i !== n) }); picked.set(null); };
   const zoom = (n: number, next: Partial<Zoom> | null) => {
     change({ zooms: edit()!.zooms.flatMap((z, i) => (i !== n ? [z] : next ? [{ ...z, ...next }] : [])) });
     if (!next) picked.set(null);
   };
-  const start = () => { if (at() < edit()!.to - 0.1) change({ from: at() }); };
-  const finish = () => { if (at() > edit()!.from + 0.1) change({ to: at() }); };
   const go = async () => {
     if (busy() !== null || !edit()) return;
-    playing.set(null);
+    playing.set(false);
     busy.set(0);
     const job = run("recedit", { files: [props.file], edit: edit() }, { step: (n) => busy.set(n) });
     stop = job.stop;
@@ -181,10 +284,15 @@ function Editor(props: { file: string }) {
     if (!(await tools.open(id, { files: [out()] }))) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
   });
 
-  const quiet = { scope: "window", when: "notEditing", overFocused: "pointer" } as const;
-  const keys: [string, () => void][] = [["space", play], ["z", add], ["[", start], ["]", finish], ["backspace", () => picked() !== null && zoom(picked()!, null)], ["escape", () => picked.set(null)], ["left", () => seek(at() - 0.1)], ["right", () => seek(at() + 0.1)], ["shift+left", () => seek(at() - 1)], ["shift+right", () => seek(at() + 1)]];
-  for (const [key, does] of keys) keymap.bind(key, () => { if (edit()) does(); }, quiet);
+  const idly = { scope: "window", when: "notEditing", overFocused: "pointer" } as const;
+  const keys: [string, () => void][] = [
+    ["space", play], ["k", play], ["j", () => seek(at() - 5)], ["l", () => seek(at() + 5)], ["left", () => seek(at() - 0.1)], ["right", () => seek(at() + 0.1)], ["shift+left", () => seek(at() - 1)], ["shift+right", () => seek(at() + 1)],
+    ["b", cutHere], ["q", clip("from")], ["w", clip("to")], ["backspace", drop], ["1", () => speed(1)], ["2", () => speed(2)], ["4", () => speed(4)],
+    ["z", add], ["x", cloak], ["h", hide], ["escape", () => picked.set(null)], ["m", mute], ["mod+=", () => widen(wide() * 1.5)], ["mod+-", () => widen(wide() / 1.5)],
+  ];
+  for (const [key, does] of keys) keymap.bind(key, () => { if (edit()) does(); }, idly);
   keymap.bind("mod+z", undo, { scope: "window", when: "notEditing" });
+  keymap.bind("mod+shift+z", redo, { scope: "window", when: "notEditing" });
   keymap.bind("mod+enter", () => void go(), { scope: "window", when: "always" });
 
   return (
@@ -197,8 +305,9 @@ function Editor(props: { file: string }) {
               <If when={can()?.includes("atlas.video/gif")}><Act title={say("转 GIF", "Make GIF")} onPress={() => hand("atlas.video/gif")} /></If>
               <If when={can()?.includes("atlas.video/shrink")}><Act title={say("压小", "Shrink")} onPress={() => hand("atlas.video/shrink")} /></If>
             </If>
-            <Act bare title={say("撤销", "Undo")} symbol="arrow.uturn.backward" disabled={!past().length} onPress={undo} />
-            <Act strong title={say("导出", "Export")} symbol="square.and.arrow.up" disabled={!edit()} onPress={() => void go()} />
+            <Hint text="⌘Z"><Act bare title={say("撤销", "Undo")} symbol="arrow.uturn.backward" disabled={!past().length} onPress={undo} /></Hint>
+            <Hint text="⇧⌘Z"><Act bare title={say("重做", "Redo")} symbol="arrow.uturn.forward" disabled={!later().length} onPress={redo} /></Hint>
+            <Hint text="⌘↩"><Act strong title={say("导出", "Export")} symbol="square.and.arrow.up" disabled={!edit()} onPress={() => void go()} /></Hint>
           </>
         }>
           <View role="progressbar" accessibilityLabel={say("正在导出", "Exporting")} accessibilityValue={{ now: Math.floor((busy() ?? 0) * 100), min: 0, max: 100 }} style={{ width: 150, height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: page().selected }}>
@@ -212,29 +321,69 @@ function Editor(props: { file: string }) {
         {(now) => (
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-              <View style={{ flex: 1, minWidth: 0, marginLeft: EDGE, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: page().water }}>
-                <If when={image()}>{(src) => <Image src={src()} fadeDuration={0} accessibilityLabel={say("成片现在的样子", "How it looks now")} style={{ width: "100%", height: "100%", objectFit: "contain" }} />}</If>
-                <If when={problem()}><Text accessibilityLiveRegion="polite" style={{ position: "absolute", left: 16, right: 16, bottom: 12, fontSize: 13, textAlign: "center", color: page().text }}>{problem()}</Text></If>
+              <View style={{ flex: 1, minWidth: 0, marginLeft: EDGE, gap: 10 }}>
+                <View style={{ height: 28, flexDirection: "row", justifyContent: "center" }}>
+                  <Segments label={say("画面比例", "Shape")} value={String(now().style.ratio)} options={SHAPES.map(([v, title]) => ({ value: String(v), title: title || say("跟着录像", "As recorded") }))} onChange={(v) => change({ style: { ...now().style, ratio: Number(v) } })} />
+                </View>
+                <View onLayout={({ bounds }) => box.set(bounds.size)} onPress={({ position }) => aim(position.x, position.y)} style={{ flex: 1, minHeight: 0, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", cursor: zoomed() === null ? "auto" : "crosshair", backgroundColor: page().water }}>
+                  <If when={image()}>{(src) => <Image src={src()} fadeDuration={0} accessibilityLabel={say("成片现在的样子", "How it looks now")} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />}</If>
+                  <If when={stage()}>
+                    {(at0) => (
+                      <View style={{ position: "absolute", ...at0(), pointerEvents: "box-none" }}>
+                        <If when={spot()}>{(place) => <FaceBox at={layout()!} box={place()} frame={at0()} change={face} />}</If>
+                        <If when={veil()}>{(m) => <MaskBox at={layout()!} mask={m()} frame={at0()} change={(next) => cover(picked()!.n, next)} />}</If>
+                      </View>
+                    )}
+                  </If>
+                  <If when={problem()}><Text accessibilityLiveRegion="polite" style={{ position: "absolute", left: 16, right: 16, bottom: 12, fontSize: 13, textAlign: "center", color: page().text }}>{problem()}</Text></If>
+                </View>
               </View>
               <Scroll style={{ width: 292 }}>
                 <View style={{ paddingHorizontal: EDGE, paddingBottom: 16, gap: 18 }}>
-                  <If when={now().zooms[picked() ?? -1]} else={<Whole info={info()!} edit={now()} change={change} />}>
-                    {(z) => <One zoom={z()} auto={info()!.zooms.find((a) => a.from < z().to && a.to > z().from)} change={(next) => zoom(picked()!, next)} close={() => picked.set(null)} />}
+                  <If when={now().zooms[zoomed() ?? -1]} else={
+                    <If when={veil()} else={
+                      <If when={gap()} else={<Whole info={info()!} edit={now()} change={change} face={face} hide={hide} />}>
+                        {(h) => (
+                          <Piece title={say("这段没有摄像头", "Camera hidden here")} span={h()} close={() => picked.set(null)} note={say("拖时间轴上那一段的两头，改从哪到哪", "Drag the ends in the timeline to change when")}>
+                            <View style={{ flexDirection: "row" }}><Act title={say("让它露出来", "Show it again")} symbol="person.crop.circle" onPress={() => bare(picked()!.n)} /></View>
+                          </Piece>
+                        )}
+                      </If>
+                    }>
+                      {(m) => <Cloak mask={m()} change={(next) => cover(picked()!.n, next)} close={() => picked.set(null)} />}
+                    </If>
+                  }>
+                    {(z) => <One zoom={z()} auto={info()!.zooms.find((a) => a.from < z().to && a.to > z().from)} change={(next) => zoom(zoomed()!, next)} close={() => picked.set(null)} />}
                   </If>
                 </View>
               </Scroll>
             </View>
             <View style={{ paddingHorizontal: EDGE, paddingTop: 12, paddingBottom: 16, gap: 10 }}>
               <View style={{ height: 32, gap: 8, flexDirection: "row", alignItems: "center" }}>
-                <Act strong={!playing()} title={playing() ? say("停下", "Pause") : say("播放", "Play")} symbol={playing() ? "pause.fill" : "play.fill"} onPress={play} />
-                <Text style={{ minWidth: 112, fontSize: 13, fontVariant: ["tabular-nums"], color: page().text }}>{`${clock(at(), true)} / ${clock(info()!.seconds, true)}`}</Text>
-                <Act title={say("从这里开始", "Start here")} onPress={start} />
-                <Act title={say("到这里结束", "End here")} onPress={finish} />
-                <Act title={say("在这里放大", "Zoom in here")} symbol="plus.magnifyingglass" onPress={add} />
+                <Hint text={say("空格", "Space")}><Act strong bare title={playing() ? say("停下", "Pause") : say("播放", "Play")} symbol={playing() ? "pause.fill" : "play.fill"} onPress={play} /></Hint>
+                <Hint text="M"><Act bare title={quiet() ? say("试听放声音", "Unmute preview") : say("试听静音", "Mute preview")} symbol={quiet() ? "speaker.slash.fill" : "speaker.wave.2.fill"} onPress={mute} /></Hint>
+                <Text style={{ minWidth: 104, fontSize: 13, fontVariant: ["tabular-nums"], color: page().text }}>{`${clock(at(), true)} / ${clock(info()!.seconds, true)}`}</Text>
+                <Hint text="B"><Act title={say("剪开", "Cut")} symbol="scissors" onPress={cutHere} /></Hint>
+                <Hint text="⌫"><Act bare title={picked() === null ? say("去掉这一段", "Remove this part") : say("去掉选中的", "Remove the selection")} symbol="trash" disabled={picked() === null && (now().parts.length < 2 || here() < 0)} onPress={drop} /></Hint>
+                <Hint text="1  2  4"><Device label={say("这一段的速度", "Speed of this part")} value={String(now().parts[here()]?.speed ?? 1)} options={[0.5, 1, 1.5, 2, 4, 8].map((v) => ({ value: String(v), title: `${v}×` }))} onChange={(v) => speed(Number(v))} /></Hint>
+                <Hint text="Z"><Act title={say("放大", "Zoom")} symbol="plus.magnifyingglass" onPress={add} /></Hint>
+                <Hint text="X"><Act title={say("遮住", "Cover")} symbol="eye.slash" onPress={cloak} /></Hint>
                 <View style={{ flex: 1 }} />
-                <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{say(`成片 ${clock(now().to - now().from)}，预览没有声音，导出的有`, `${clock(now().to - now().from)} long. The preview is silent, the export isn’t`)}</Text>
+                <If when={idle().length}><Act title={say(`剪掉 ${idle().length} 处停顿`, `Cut ${idle().length} pauses`)} symbol="arrow.right.and.line.vertical.and.arrow.left" onPress={tighten} /></If>
+                <Text style={{ fontSize: 12, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`成片 ${clock(total(now().parts))}`, `${clock(total(now().parts))} long`)}</Text>
+                <Hint text="⌘−"><Act bare title={say("时间轴缩小", "Zoom timeline out")} symbol="minus" disabled={wide() <= 1} onPress={() => widen(wide() / 1.5)} /></Hint>
+                <Hint text="⌘+"><Act bare title={say("时间轴放大", "Zoom timeline in")} symbol="plus" onPress={() => widen(wide() * 1.5)} /></Hint>
               </View>
-              <Lanes info={info()!} edit={now()} at={at()} picked={picked()} seek={seek} change={change} pick={(n) => { picked.set(n); if (n !== null) seek(Math.min(now().zooms[n]!.from + 0.9, now().zooms[n]!.to)); }} />
+              <Lanes length={info()!.seconds} chapters={info()!.chapters} strip={strip().image} parts={now().parts} zooms={now().zooms} masks={now().masks} hides={info()!.face && now().face.show ? now().face.hides : []} at={at()} picked={picked()} wide={wide()} onWide={widen} seek={seek}
+                change={({ hides, ...next }) => change(hides ? { ...next, face: { ...edit()!.face, hides } } : next)}
+                pick={(one) => {
+                  picked.set(one);
+                  if (!one) return;
+                  const span: Span = (one.kind === "hides" ? now().face.hides : now()[one.kind])[one.n]!;
+                  // 已经停在里面就不挪；放大要等推近了才看得出来
+                  if (one.kind === "zooms") seek(Math.min(span.from + 0.9, span.to)); else if (at() < span.from || at() >= span.to) seek(span.from);
+                }}
+              />
             </View>
           </View>
         )}
@@ -243,29 +392,168 @@ function Editor(props: { file: string }) {
   );
 }
 
+/** 画面比例。0 是跟着录像。 */
+const SHAPES: [number, string][] = [[0, ""], [16 / 9, "16:9"], [4 / 3, "4:3"], [1, "1:1"], [3 / 4, "3:4"], [9 / 16, "9:16"]];
+/** 鼠标停着时写它的键。 */
+const Hint = (props: { text: string; children: JSX.Element }) => (
+  <View tooltip={<Tooltip style={{ paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7, backgroundColor: page().water, boxShadow: "0 3px 12px rgba(0, 0, 0, 0.22)" }}><Text style={{ fontSize: 12, color: page().text }}>{props.text}</Text></Tooltip>}>{props.children}</View>
+);
 const Head = (props: { children: string }) => <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{props.children}</Text>;
+const Row = (props: { label: string; children: JSX.Element }) => (
+  <View style={{ minHeight: 30, gap: 12, flexDirection: "row", alignItems: "center" }}>
+    <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{props.label}</Text>
+    {props.children}
+  </View>
+);
 function Line(props: { label: string; value: number; options: [number, string][]; onChange: (value: number) => void }) {
+  return <Row label={props.label}><Device label={props.label} value={String(props.value)} options={props.options.map(([v, title]) => ({ value: String(v), title }))} onChange={(v) => props.onChange(Number(v))} /></Row>;
+}
+
+type Frame = { left: number; top: number; width: number; height: number };
+const at = ([x, y, w, h]: Box, frame: Frame) => ({ position: "absolute", left: x * frame.width, top: y * frame.height, width: w * frame.width, height: h * frame.height }) as const;
+/** 框上的把手：白点带一圈深色，压在什么画面上都看得见。 */
+const DOT = { width: 12, height: 12, borderRadius: 6, backgroundColor: "#ffffff", boxShadow: "0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.4)" } as const;
+/** 摄像头：拖着挪，拖右下角的点改大小。 */
+function FaceBox(props: { at: Layout; box: Box; frame: Frame; change: (next: Partial<FaceLook>) => void }) {
+  let old = props.box;
+  const grab = () => { old = props.box; };
+  const slide = dragged({ grab, move: (dx, dy) => props.change(faceMoved(old, dx / props.frame.width, dy / props.frame.height)) });
+  /** 圆的，点要落在圆边上，不是外框的角上。 */
+  const inset = () => (props.at.shape === "circle" ? props.box[2] * props.frame.width * 0.146 : 0) - 11;
+  const pull = dragged({ grab, move: (dx) => props.change(faceSized(props.at, old, dx / props.frame.width)) });
   return (
-    <View style={{ minHeight: 30, gap: 12, flexDirection: "row", alignItems: "center" }}>
-      <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{props.label}</Text>
-      <Device label={props.label} value={String(props.value)} options={props.options.map(([v, title]) => ({ value: String(v), title }))} onChange={(v) => props.onChange(Number(v))} />
+    <View style={{ ...at(props.box, props.frame), pointerEvents: "box-none" }}>
+      <View {...slide} role="button" accessibilityLabel={say("摄像头，拖着换地方", "Camera. Drag to move it")} hoverStyle={{ boxShadow: `0 0 0 2px ${accent()}` }} style={{ width: "100%", height: "100%", borderRadius: props.at.shape === "circle" ? 9999 : 10, cursor: "move" }} />
+      <View {...pull} role="adjustable" accessibilityLabel={say("拖它改摄像头的大小", "Drag to resize the camera")} style={{ position: "absolute", right: inset(), bottom: inset(), width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: "nwse-resize" }}><View style={DOT} /></View>
+    </View>
+  );
+}
+const CORNERS = ["tl", "tr", "bl", "br"] as const;
+/** 选中的遮挡：框跟着录像里的东西走，放大时一起变大。 */
+function MaskBox(props: { at: Layout; mask: Mask; frame: Frame; change: (next: Mask) => void }) {
+  let old = props.mask;
+  const grab = () => { old = props.mask; };
+  const far = (dx: number, dy: number) => inFilm(props.at, dx / props.frame.width, dy / props.frame.height);
+  const slide = dragged({ grab, move: (dx, dy) => props.change(moved(old, ...far(dx, dy))) });
+  return (
+    <View style={{ ...at(shown(props.at, [props.mask.x, props.mask.y, props.mask.w, props.mask.h]), props.frame), pointerEvents: "box-none" }}>
+      <View {...slide} role="button" accessibilityLabel={say("遮住的地方，拖着挪", "Covered area. Drag to move it")} style={{ width: "100%", height: "100%", cursor: "move", boxShadow: `0 0 0 1.5px ${accent()}, 0 0 0 2.5px rgba(0, 0, 0, 0.35)` }} />
+      <Each of={CORNERS}>
+        {(corner) => {
+          const pull = dragged({ grab, move: (dx, dy) => props.change(pulled(old, corner(), ...far(dx, dy))) });
+          return <View {...pull} accessibilityLabel={say("拖它改遮多大", "Drag to resize the covered area")} style={{ position: "absolute", [corner().endsWith("l") ? "left" : "right"]: -11, [corner().startsWith("t") ? "top" : "bottom"]: -11, width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: corner() === "tl" || corner() === "br" ? "nwse-resize" : "nesw-resize" }}><View style={DOT} /></View>;
+        }}
+      </Each>
+    </View>
+  );
+}
+/** 右边写选中的那一段。 */
+function Piece(props: { title: string; span: Span; note: string; close: () => void; children: JSX.Element | JSX.Element[] }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ height: 28, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1 }}><Head>{props.title}</Head></View>
+        <Act bare title={say("改整段的样子", "Back to the whole video")} symbol="xmark" onPress={props.close} />
+      </View>
+      <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{`${clock(props.span.from, true)} – ${clock(props.span.to, true)}`}</Text>
+      {props.children}
+      <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{props.note}</Text>
+    </View>
+  );
+}
+const INKS: [string, string, string][] = [["#1E1F22", "深灰", "Dark gray"], ["#FFFFFF", "白", "White"], ["#8A8F98", "灰", "Gray"], ["#E5484D", "红", "Red"], ["#F5C542", "黄", "Yellow"]];
+/** 选中的那块遮挡。 */
+function Cloak(props: { mask: Mask; change: (next: Partial<Mask> | null) => void; close: () => void }) {
+  const solid = () => props.mask.fill !== "blur";
+  return (
+    <Piece title={say("遮住的地方", "Covered area")} span={props.mask} close={props.close} note={say("在画面上拖框换地方、改大小；拖时间轴上的两头，改从哪到哪。导出以后遮住的内容找不回来，原来的录像里还有", "Drag the box on the picture to move or resize it, and the ends in the timeline to change when. What’s covered can’t be recovered from the exported video, but it’s still in the original recording")}>
+      <View style={{ flexDirection: "row" }}>
+        <Segments label={say("怎么遮", "How")} value={solid() ? "solid" : "blur"} options={[{ value: "blur", title: say("模糊", "Blur") }, { value: "solid", title: say("实色", "Solid color") }]} onChange={(v) => props.change({ fill: v === "blur" ? "blur" : INKS[0]![0] })} />
+      </View>
+      <If when={solid()}>
+        <View role="radiogroup" accessibilityLabel={say("颜色", "Color")} style={{ paddingVertical: 4, gap: 9, flexDirection: "row" }}>
+          <Each of={INKS} key={(one) => one[0]}>
+            {(one) => <View role="radio" accessibilityLabel={say(one()[1], one()[2])} accessibilityState={{ checked: props.mask.fill === one()[0] }} onPress={() => props.change({ fill: one()[0] })} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: one()[0], boxShadow: props.mask.fill === one()[0] ? `0 0 0 2px ${page().panel}, 0 0 0 4px ${accent()}` : `0 0 0 1px ${page().sub}` }} />}
+          </Each>
+        </View>
+      </If>
+      <View style={{ flexDirection: "row" }}><Act title={say("不遮了", "Remove")} symbol="trash" onPress={() => props.change(null)} /></View>
+    </Piece>
+  );
+}
+const VOICES: Record<string, [string, string, string]> = { system: ["电脑的声音", "Computer audio", "speaker.wave.2.fill"], mic: ["麦克风", "Microphone", "mic.fill"], both: ["录像的声音", "Recorded sound", "speaker.wave.2.fill"] };
+/** 一路声音：多大，和静音。 */
+function Voice(props: { kind: string; value: { loud: number; off: boolean }; change: (next: { loud: number; off: boolean }) => void }) {
+  const [zh, en, symbol] = VOICES[props.kind] ?? [`第 ${Number(props.kind) + 1} 路声音`, `Track ${Number(props.kind) + 1}`, "waveform"];
+  const name = say(zh, en);
+  const off = () => props.value.off;
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ height: 22, flexDirection: "row", alignItems: "center" }}>
+        <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{name}</Text>
+        <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{off() ? say("静音", "Muted") : `${Math.round(props.value.loud * 100)}%`}</Text>
+      </View>
+      <View style={{ height: 28, gap: 8, flexDirection: "row", alignItems: "center" }}>
+        <Act bare title={off() ? say(`打开${name}`, `Unmute ${name.toLowerCase()}`) : say(`关掉${name}`, `Mute ${name.toLowerCase()}`)} symbol={off() ? "speaker.slash.fill" : symbol} onPress={() => props.change({ ...props.value, off: !off() })} />
+        <Slider
+          accessibilityLabel={say(`${name}多大`, `${name} volume`)} min={0} max={200} step={5} value={Math.round(props.value.loud * 100)}
+          onChange={({ value }) => props.change({ loud: (value as number) / 100, off: false })}
+          style={{ flex: 1, opacity: off() ? 0.4 : 1 }} trackStyle={{ height: 24, justifyContent: "center" }}
+          indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: page().selected }} rangeStyle={{ borderRadius: 2, backgroundColor: accent() }}
+          thumbStyle={{ width: 16, height: 16, borderRadius: 8, backgroundColor: "#ffffff", boxShadow: "0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.25)" }}
+        />
+      </View>
+    </View>
+  );
+}
+
+const WHERE: [FaceLook["spot"], string, string][] = [["", "录的时候的位置", "Where it was"], ["tl", "左上角", "Top left"], ["tr", "右上角", "Top right"], ["bl", "左下角", "Bottom left"], ["br", "右下角", "Bottom right"]];
+const BIG: [number, string, string][] = [[0, "录的时候那么大", "As recorded"], [0.18, "小", "Small"], [0.28, "中", "Medium"], [0.42, "大", "Large"]];
+/** 摄像头怎么放。 */
+function FacePart(props: { face: FaceLook; change: (next: Partial<FaceLook>) => void; hide: () => void }) {
+  const spots = () => [...(props.face.spot === "own" ? [{ value: "own", title: say("自己拖的地方", "Where you put it") }] : []), ...WHERE.map(([value, zh, en]) => ({ value: value as string, title: say(zh, en) }))];
+  const sizes = () => [...(BIG.some(([v]) => v === props.face.size) ? [] : [{ value: String(props.face.size), title: say("自己拖的大小", "Your size") }]), ...BIG.map(([v, zh, en]) => ({ value: String(v), title: say(zh, en) }))];
+  return (
+    <View style={{ gap: 8 }}>
+      <Toggle label={say("露出摄像头", "Show the camera")} value={props.face.show} onChange={(show) => props.change({ show })} />
+      <If when={props.face.show}>
+        <Row label={say("位置", "Position")}><Device label={say("位置", "Position")} value={props.face.spot} options={spots()} onChange={(spot) => props.change({ spot: spot as FaceLook["spot"] })} /></Row>
+        <Row label={say("大小", "Size")}><Device label={say("大小", "Size")} value={String(props.face.size)} options={sizes()} onChange={(size) => props.change({ size: Number(size) })} /></Row>
+        <Row label={say("形状", "Shape")}><Device label={say("形状", "Shape")} value={props.face.shape} options={[["", "录的时候那样", "As recorded"], ["circle", "圆", "Circle"], ["square", "方", "Square"], ["wide", "长方", "Wide"]].map(([value, zh, en]) => ({ value: value!, title: say(zh!, en!) }))} onChange={(shape) => props.change({ shape: shape as FaceLook["shape"] })} /></Row>
+        <View style={{ flexDirection: "row" }}><Hint text="H"><Act title={say("从这一刻起藏一会儿", "Hide it for a moment")} symbol="person.crop.circle.badge.xmark" onPress={props.hide} /></Hint></View>
+      </If>
     </View>
   );
 }
 
 /** 整段的样子。 */
-function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) => void }) {
+function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) => void; face: (next: Partial<FaceLook>) => void; hide: () => void }) {
   const style = (next: Partial<Style>) => props.change({ style: { ...props.edit.style, ...next } });
+  /** 关掉只去掉自动来的，自己加的留着；打开时不压住自己加的。 */
+  const auto = (on: boolean) => {
+    const { zooms } = props.edit;
+    const found = props.info.zooms;
+    props.change({ zooms: on ? [...zooms, ...found.filter((a) => !zooms.some((z) => overlap(a, z)))].sort((a, b) => a.from - b.from) : zooms.filter((z) => !found.some((a) => overlap(a, z))) });
+  };
   return (
     <>
+      <If when={props.info.face}><FacePart face={props.edit.face} change={props.face} hide={props.hide} /></If>
       <View style={{ gap: 10 }}>
         <Head>{say("背景", "Backdrop")}</Head>
         <Backs value={props.edit.style.back} onChange={(back) => style({ back })} />
         <Line label={say("留白", "Padding")} value={props.edit.style.pad} options={[[0, say("没有", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]]} onChange={(pad) => style({ pad })} />
         <Line label={say("圆角", "Corners")} value={props.edit.style.radius} options={[[0, say("直角", "Square")], [0.015, say("小", "Small")], [0.035, say("大", "Large")]]} onChange={(radius) => style({ radius })} />
         <Line label={say("阴影", "Shadow")} value={props.edit.style.shadow} options={[[0, say("没有", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]]} onChange={(shadow) => style({ shadow })} />
-        <Line label={say("画面比例", "Shape")} value={props.edit.style.ratio} options={[[0, say("跟着录像", "As recorded")], [16 / 9, "16:9"], [4 / 3, "4:3"], [1, "1:1"], [3 / 4, "3:4"], [9 / 16, "9:16"]]} onChange={(ratio) => style({ ratio })} />
+        <Line label={say("成片大小", "Export size")} value={props.edit.size} options={[[0, say("跟录像一样", "As recorded")], [1080, "1080p"], [720, "720p"]]} onChange={(size) => props.change({ size })} />
       </View>
+      <If when={props.info.sounds.length}>
+        <View style={{ gap: 8 }}>
+          <Head>{say("声音", "Sound")}</Head>
+          <Each of={props.info.sounds} key={(kind) => kind}>
+            {(kind) => <Voice kind={kind()} value={props.edit.sound[kind()] ?? { loud: 1, off: false }} change={(next) => props.change({ sound: { ...props.edit.sound, [kind()]: next } })} />}
+          </Each>
+        </View>
+      </If>
       <If when={props.info.cursor || props.info.clicks > 0 || props.info.keys > 0}>
         <View style={{ gap: 8 }}>
           <Head>{say("光标和按键", "Pointer and keys")}</Head>
@@ -274,9 +562,11 @@ function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) =>
           <If when={props.info.keys > 0}><Toggle label={say("显示按过的快捷键", "Show shortcuts pressed")} value={props.edit.keys} onChange={(keys) => props.change({ keys })} /></If>
         </View>
       </If>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>
-        {props.info.clicks ? say(`录像里点了 ${props.info.clicks} 次，点过的地方已经自动放大。在时间轴上点一段放大来改它`, `${props.info.clicks} clicks were recorded and zoomed in on. Click a zoom in the timeline to change it`) : say("在时间轴上点一段放大来改它", "Click a zoom in the timeline to change it")}
-      </Text>
+      <View style={{ gap: 8 }}>
+        <Head>{say("放大", "Zooms")}</Head>
+        <If when={props.info.zooms.length}><Toggle label={say("点过的地方自动放大", "Zoom in where you clicked")} value={props.edit.zooms.some((z) => props.info.zooms.some((a) => overlap(a, z)))} onChange={auto} /></If>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点时间轴上的一段，改倍数和位置", "Click a zoom in the timeline to change it")}</Text>
+      </View>
     </>
   );
 }
@@ -295,83 +585,11 @@ function One(props: { zoom: Zoom; auto?: Zoom; change: (next: Partial<Zoom> | nu
       <Line label={say("放大几倍", "How much")} value={props.zoom.scale} options={[1.4, 1.8, 2.4, 3].map((v) => [v, `${v}×`])} onChange={(scale) => props.change({ scale })} />
       <Line
         label={say("放大哪里", "Where")} value={spot()}
-        options={[...(props.auto || spot() < 0 ? [[-1, say("点击的地方", "Where you clicked")] as [number, string]] : []), ...SPOTS.map((s, n): [number, string] => [n, say(s[0], s[1])])]}
+        options={[...(props.auto || spot() < 0 ? [[-1, props.auto?.x === props.zoom.x && props.auto.y === props.zoom.y ? say("点击的地方", "Where you clicked") : say("自己点的地方", "Where you picked")] as [number, string]] : []), ...SPOTS.map((s, n): [number, string] => [n, say(s[0], s[1])])]}
         onChange={(n) => { const s = SPOTS[n]; if (s) props.change({ x: s[2], y: s[3] }); else if (props.auto) props.change({ x: props.auto.x, y: props.auto.y }); }}
       />
+      <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("也可以直接点画面，点哪里就放大哪里", "Or click the picture to zoom in on that spot")}</Text>
       <View style={{ flexDirection: "row" }}><Act title={say("去掉这段放大", "Remove this zoom")} symbol="trash" onPress={() => props.change(null)} /></View>
-    </View>
-  );
-}
-
-/** 按住拖。`grab` 记下开始时的样子，`move` 收到一共拖了多少点。 */
-const dragged = (on: { grab: (x: number) => void; move: (dx: number) => void }) =>
-  PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: ({ locationX }) => on.grab(locationX),
-    onPanResponderMove: (_, { dx }) => on.move(dx),
-  }).panHandlers;
-
-/** 时间轴：刻度和章节、留下的一段、每段放大。空白处按住能看那一刻。 */
-function Lanes(props: { info: Info; edit: Edit; at: number; picked: number | null; seek: (t: number) => void; change: (next: Partial<Edit>) => void; pick: (n: number | null) => void }) {
-  const wide = signal(0);
-  const length = () => props.info.seconds;
-  const x = (t: number) => (t / length()) * wide();
-  const span = (dx: number) => (wide() ? (dx / wide()) * length() : 0);
-  const marks = () => { const step = stepOf(length(), wide()); return Array.from({ length: Math.floor(length() / step) + 1 }, (_, n) => n * step); };
-  let began = 0;
-  const scrub = dragged({ grab: (at) => { began = span(at); props.pick(null); props.seek(began); }, move: (dx) => props.seek(began + span(dx)) });
-  let kept: [number, number] = [0, 0];
-  const grab = () => void (kept = [props.edit.from, props.edit.to]);
-  const head = dragged({ grab, move: (dx) => { const from = Math.min(Math.max(kept[0] + span(dx), 0), kept[1] - 0.1); props.change({ from }); props.seek(from); } });
-  const tail = dragged({ grab, move: (dx) => { const to = Math.max(Math.min(kept[1] + span(dx), length()), kept[0] + 0.1); props.change({ to }); props.seek(to); } });
-  const Handle = (one: { left: number; label: string; value: number; pan: object }) => (
-    <View {...one.pan} role="adjustable" accessibilityLabel={one.label} accessibilityValue={{ now: one.value, min: 0, max: length(), text: clock(one.value, true) }} style={{ position: "absolute", left: one.left, top: 0, width: 14, height: 42, borderRadius: 5, alignItems: "center", justifyContent: "center", cursor: "ew-resize", backgroundColor: accent() }}>
-      <View style={{ width: 2, height: 16, borderRadius: 1, backgroundColor: inkOn(accent()) }} />
-    </View>
-  );
-  return (
-    <View onLayout={({ bounds }) => wide.set(bounds.size.width)} style={{ height: 112 }}>
-      <View {...scrub} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 112 }}>
-        <Each of={wide() ? marks() : []} key={(t) => t}>
-          {(t) => <Text style={{ position: "absolute", left: x(t()) + 4, top: 2, fontSize: 11, fontVariant: ["tabular-nums"], pointerEvents: "none", color: page().sub }}>{x(t()) < wide() - 34 ? clock(t()) : ""}</Text>}
-        </Each>
-        <View style={{ position: "absolute", left: 0, right: 0, top: 22, height: 42, borderRadius: 8, pointerEvents: "none", backgroundColor: page().selected }} />
-        <View style={{ position: "absolute", left: x(props.edit.from), width: Math.max(0, x(props.edit.to - props.edit.from)), top: 22, height: 42, borderRadius: 5, pointerEvents: "none", backgroundColor: fade(accent(), 0.32) }} />
-        <View style={{ position: "absolute", left: 0, right: 0, top: 72, height: 34, borderRadius: 8, justifyContent: "center", pointerEvents: "none", backgroundColor: page().water }}>
-          <If when={!props.edit.zooms.length}><Text style={{ paddingHorizontal: 12, fontSize: 12, color: page().sub }}>{say("放大的段落排在这里", "Zooms line up here")}</Text></If>
-        </View>
-      </View>
-      <Each of={props.info.chapters} key="index">
-        {(c) => (
-          <View role="button" accessibilityLabel={say(`章节 ${c().title}，${clock(c().at)}`, `Chapter ${c().title}, ${clock(c().at)}`)} onPress={() => props.seek(c().at)} style={{ position: "absolute", left: x(c().at) - 9, top: 34, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
-            <Symbol name="bookmark.fill" size={11} color={page().text} />
-          </View>
-        )}
-      </Each>
-      <View style={{ position: "absolute", left: 0, right: 0, top: 22, height: 42, pointerEvents: "box-none" }}>
-        <Handle left={x(props.edit.from)} label={say("开头", "Start")} value={props.edit.from} pan={head} />
-        <Handle left={x(props.edit.to) - 14} label={say("结尾", "End")} value={props.edit.to} pan={tail} />
-      </View>
-      <Each of={props.edit.zooms} key="index">
-        {(z, i) => {
-          const on = () => props.picked === i();
-          let old: Zoom = z();
-          let far = false;
-          const set = (next: Zoom) => props.change({ zooms: props.edit.zooms.map((one, n) => (n === i() ? next : one)) });
-          const slide = dragged({ grab: () => { old = z(); far = false; props.pick(i()); }, move: (dx) => { if (!(far ||= Math.abs(dx) > 3)) return; const next = move(props.edit.zooms, i(), old, span(dx), length()); set(next); props.seek(Math.min(next.from + 0.9, next.to)); } });
-          const pull = dragged({ grab: () => { old = z(); props.pick(i()); }, move: (dx) => set(resize(props.edit.zooms, i(), old, span(dx), length())) });
-          return (
-            <View style={{ position: "absolute", left: x(z().from), width: Math.max(14, x(z().to - z().from)), top: 75, height: 28, borderRadius: 7, overflow: "hidden", backgroundColor: on() ? accent() : fade(accent(), 0.4) }}>
-              <View {...slide} role="button" accessibilityLabel={say(`放大 ${z().scale} 倍，${clock(z().from, true)} 到 ${clock(z().to, true)}`, `${z().scale}× zoom, ${clock(z().from, true)} to ${clock(z().to, true)}`)} accessibilityState={{ selected: on() }} onAccessibilityAction={() => props.pick(i())} style={{ flex: 1, paddingLeft: 8, justifyContent: "center" }}>
-                <Text style={{ fontSize: 12, fontWeight: 600, numberOfLines: 1, pointerEvents: "none", color: on() ? inkOn(accent()) : page().text }}>{x(z().to - z().from) > 44 ? `${z().scale}×` : ""}</Text>
-              </View>
-              <View {...pull} accessibilityLabel={say("拖它改放大多久", "Drag to change how long it lasts")} style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 8, cursor: "ew-resize", backgroundColor: fade(on() ? inkOn(accent()) : page().text, 0.25) }} />
-            </View>
-          );
-        }}
-      </Each>
-      <View style={{ position: "absolute", left: Math.min(x(props.at), Math.max(0, wide() - 2)), top: 16, width: 2, height: 94, borderRadius: 1, pointerEvents: "none", backgroundColor: page().text }} />
     </View>
   );
 }

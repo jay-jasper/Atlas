@@ -5,7 +5,8 @@ import { TitleBar } from "nsh/base";
 import { CalendarList } from "./bits";
 import { type Beside, barOf } from "./flow";
 import { plusDays, weekOf } from "./grid";
-import { allowed, china, clock, dayInfo, first, needMonth, noAccess, now, startOf } from "./live";
+import { allowed, china, clock, dayInfo, first, needMonth, noAccess, now, open, startOf } from "./live";
+import { allow, allowed as mayRemind, trouble, turn, wanted } from "../todo/remind";
 
 const Head = (props: { children: string }) => <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{props.children}</Text>;
 const Note = (props: { children: string }) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{props.children}</Text>;
@@ -23,6 +24,11 @@ export function Prefs() {
           <Lead />
           <Cover />
           <Lunar />
+          <SettingGroup title={say("格子里还有什么", "Also in the grid")}>
+            <SettingRow title={say("到期的提醒事项", "Reminders that are due")} note={say("系统“提醒事项”里定了日子的，能直接打勾。到点由它自己提醒", "Ones with a date from Apple Reminders. Tick them off here. Reminders still does the reminding")}><Toggle bare label={say("显示到期的提醒事项", "Show due reminders")} value={wanted()} onChange={(on) => perform(() => turn(on, open))} /></SettingRow>
+            <If when={wanted() && (trouble() || mayRemind() === false)}><SettingRow title={trouble() || say("还没有允许", "Not allowed yet")} note={say("要你允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={trouble() ? say("再试一次", "Try again") : say("允许", "Allow")} onPress={() => perform(() => allow(open))} /></SettingRow></If>
+            <SettingRow title={say("周数", "Week numbers")} note={say("一年里的第几周，算法跟系统的“语言与地区”一样", "Counted the way your Language & Region settings do")}><Toggle bare label={say("显示周数", "Show week numbers")} value={setting("weeks") === true} onChange={(on) => void saveSetting("weeks", on)} /></SettingRow>
+          </SettingGroup>
           <View style={{ gap: 8 }}>
             <Head>{say("看哪些日历", "Calendars to show")}</Head>
             <Sheet style={{ paddingHorizontal: 8, paddingBottom: 10 }}>

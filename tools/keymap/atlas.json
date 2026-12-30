@@ -5,12 +5,12 @@
     "en": "Keyboard"
   },
   "summary": {
-    "zh": "大写锁定变成能用的键，快捷键换成顺手的，F1、F2 一下切换",
-    "en": "Make Caps Lock useful, swap shortcuts, and switch what F1 and F2 do"
+    "zh": "大写锁定变成能用的键，快捷键换成顺手的，⌘Q 不再误按",
+    "en": "Make Caps Lock useful, swap shortcuts, and stop quitting apps by accident"
   },
   "about": {
-    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\n写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
-    "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nUse F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
+    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用，或者运行别的工具的一条命令，比如锁屏。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\n写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n想按 ⌘W 却按成 ⌘Q，整个应用就退了。打开防误按，要长按或者按两次才生效，可以只管你选的应用。键盘旧了，按一下出两个字，也能滤掉。\n\n用惯了 Windows，还可以打开访达里的 ⌘X 剪切、⌘V 移动和 F2 改名。文件由访达自己移，移错了按 ⌘Z 就回去。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
+    "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick or runs another tool’s command, such as locking the screen. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nUse F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nHit ⌘Q instead of ⌘W and the whole app is gone. Turn on the guard and it takes a hold or a second press, everywhere or only in the apps you pick. If an old keyboard types letters twice, filter those out too.\n\nUsed to Windows? Turn on ⌘X to cut, ⌘V to move and F2 to rename in Finder. Finder does the moving, so ⌘Z undoes it.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -102,7 +102,25 @@
         "大写锁定",
         "超级键",
         "改键",
-        "设置"
+        "设置",
+        "quit",
+        "close",
+        "guard",
+        "repeat",
+        "chatter",
+        "防误按",
+        "误退",
+        "退出",
+        "重复",
+        "连击",
+        "finder",
+        "cut",
+        "move",
+        "rename",
+        "访达",
+        "剪切",
+        "移动文件",
+        "改名"
       ]
     },
     {
@@ -226,12 +244,186 @@
           }
         }
       ]
+    },
+    {
+      "id": "quit",
+      "type": "select",
+      "title": {
+        "zh": "⌘Q 防误按",
+        "en": "Guard ⌘Q"
+      },
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "title": {
+            "zh": "关",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "hold",
+          "title": {
+            "zh": "长按",
+            "en": "Hold"
+          }
+        },
+        {
+          "value": "twice",
+          "title": {
+            "zh": "按两次",
+            "en": "Press twice"
+          }
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "type": "select",
+      "title": {
+        "zh": "⌘W 防误按",
+        "en": "Guard ⌘W"
+      },
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "title": {
+            "zh": "关",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "hold",
+          "title": {
+            "zh": "长按",
+            "en": "Hold"
+          }
+        },
+        {
+          "value": "twice",
+          "title": {
+            "zh": "按两次",
+            "en": "Press twice"
+          }
+        }
+      ]
+    },
+    {
+      "id": "keepIn",
+      "type": "select",
+      "title": {
+        "zh": "在哪些应用里防误按",
+        "en": "Where to guard"
+      },
+      "default": "all",
+      "options": [
+        {
+          "value": "all",
+          "title": {
+            "zh": "所有应用",
+            "en": "All apps"
+          }
+        },
+        {
+          "value": "only",
+          "title": {
+            "zh": "只在这些",
+            "en": "Only these"
+          }
+        },
+        {
+          "value": "except",
+          "title": {
+            "zh": "除了这些",
+            "en": "All but these"
+          }
+        }
+      ]
+    },
+    {
+      "id": "keepApps",
+      "type": "apps",
+      "title": {
+        "zh": "防误按的应用名单",
+        "en": "Apps for the guard"
+      },
+      "default": []
+    },
+    {
+      "id": "echo",
+      "type": "select",
+      "title": {
+        "zh": "滤掉重复的字",
+        "en": "Filter repeated letters"
+      },
+      "default": "0",
+      "options": [
+        {
+          "value": "0",
+          "title": {
+            "zh": "关",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "30",
+          "title": {
+            "zh": "轻",
+            "en": "Light"
+          }
+        },
+        {
+          "value": "50",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "80",
+          "title": {
+            "zh": "重",
+            "en": "Strong"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cut",
+      "type": "switch",
+      "title": {
+        "zh": "访达里 ⌘X 剪切文件，⌘V 移过去",
+        "en": "⌘X to cut files in Finder, ⌘V to move them"
+      },
+      "note": {
+        "zh": "由访达来移，移错了按 ⌘Z 放回去。打开时要允许 Atlas 控制这台电脑",
+        "en": "Finder does the moving, so ⌘Z puts them back. Needs permission to control this Mac"
+      },
+      "default": false
+    },
+    {
+      "id": "rename",
+      "type": "switch",
+      "title": {
+        "zh": "访达里按 F2 改名",
+        "en": "F2 to rename in Finder"
+      },
+      "note": {
+        "zh": "笔记本上要连 fn 一起按。打开时要允许 Atlas 控制这台电脑",
+        "en": "On a laptop, hold fn as well. Needs permission to control this Mac"
+      },
+      "default": false
     }
   ],
   "permissions": {
     "program": {
-      "zh": "改大写锁定键，听键盘，打开你选的应用，切换系统的功能键设置。按键映射关着时不听键盘",
-      "en": "Changes Caps Lock, listens to the keyboard, opens the apps you pick and switches the system’s function key setting. It doesn’t listen while key remapping is off"
+      "zh": "改大写锁定键，听键盘，拦下误按的 ⌘Q 和 ⌘W，打开你选的应用，切换系统的功能键设置。打开了访达里的键，才在访达最前时管 ⌘X、⌘V 和 F2。这几样都关着时不听键盘",
+      "en": "Changes Caps Lock, listens to the keyboard, holds back accidental ⌘Q and ⌘W, opens the apps you pick and switches the system’s function key setting. If you turn on the Finder keys, it also handles ⌘X, ⌘V and F2 while Finder is in front. It doesn’t listen while all of these are off"
+    },
+    "tools.run": {
+      "zh": "按住大写锁定再按字母时，运行你给它选的那条命令，例如锁屏。没选过就用不到",
+      "en": "Runs the command you pick for Caps Lock with a letter, such as locking the screen. Not needed until you pick one"
     }
   }
 }

@@ -1,9 +1,11 @@
 // 转写和字幕的窗口：左边两列文件，录音和字幕；右边是录音转成的稿子，或者能直接调的字幕。
-import { accent, Act, Desk, DeskBar, fade, files as dialogs, look, Nothing, page as colors, perform, program, say, Segments, Sheet, SideItem, Symbol, TextField } from "atlas-sdk";
-import { cleanup, effect, keymap, resource, Scroll, signal, Text, untracked, View } from "nsh";
-import { type Made, nameOf, pathOf, reveal } from "../shared/files";
+import { accent, Act, copyText, Desk, DeskBar, fade, files as dialogs, look, Nothing, page as colors, perform, say, Segments, Sheet, SideItem, Symbol, TextField } from "atlas-sdk";
+import { cleanup, effect, keymap, Scroll, signal, Text, untracked, View } from "nsh";
+import { nameOf, pathOf, reveal } from "../shared/files";
+import { FixTable } from "../shared/FixTable";
 import { SpeechLanguage } from "../shared/speech";
-import { clear, open, options, page, refused, sounds, SOUNDS, subs, SUBS, take, tune } from "./desk";
+import { clear, fixes, open, options, outdated, page, refused, save, script, sounds, SOUNDS, subs, SUBS, take, tune, unsaved } from "./desk";
+import { type Format, FORMATS } from "./script";
 import { Tuning } from "./Tuning";
 
 export const wrong = () => (look().dark ? "#ff8a80" : "#b3261e");
@@ -18,7 +20,8 @@ export function Room() {
     if (path) untracked(() => void open(path));
   });
   const always = { scope: "window", when: "always" } as const;
-  keymap.bind("mod+enter", () => void list().go(), always);
+  keymap.bind("mod+enter", () => { if (page() === "make" && !sounds.todo().length) void perform(() => save()); else void list().go(); }, always);
+  keymap.bind("mod+shift+c", () => { const now = page() === "make" && sounds.current() && script(sounds.current()!); if (now) void perform(() => copyText(now.text)); }, always);
   keymap.bind("mod+.", () => list().cancel(), always);
   keymap.bind("mod+o", () => void pick(), always);
   keymap.bind("mod+shift+f", () => { if (list().outs().length) void perform(() => reveal("transcribe", list().outs())); }, always);
@@ -116,32 +119,45 @@ export function Going(props: { of: typeof sounds; label: string }) {
   );
 }
 
-const FORMATS = () => [{ value: "txt", title: say("文字", "Text") }, { value: "srt", title: say("字幕 SRT", "Subtitles") }, { value: "md", title: say("带时间的文字", "Timed text") }];
+const NAMES: Record<Format, () => string> = { txt: () => say("文字", "Text"), srt: () => "SRT", vtt: () => "VTT", md: () => say("带时间", "Timed") };
 /** 转写这一页：上面怎么转，下面是稿子。 */
 function Script() {
-  const change = (next: Partial<ReturnType<typeof options>>) => { void options.set({ ...options(), ...next }); sounds.again(); };
+  const change = (next: Partial<ReturnType<typeof options>>) => void perform(() => options.set({ ...options(), ...next }));
   const path = () => sounds.current()!;
   const made = () => sounds.results()[path()];
-  const waiting = () => sounds.busy()?.files.includes(path()) && !made();
   const n = () => sounds.todo().length;
+  const fixing = signal(false);
   return (
     <View style={{ flex: 1 }}>
       <DeskBar title={say("转写", "Transcribe")} note={nameOf(path())}>
+        <If when={!sounds.busy() && !n() && outdated().length}><Act title={say("按新设置重听", "Listen again")} symbol="arrow.clockwise" onPress={() => sounds.go(outdated())} /></If>
         <Go of={sounds} title={n() > 1 ? say(`转写 ${n()} 个`, `Transcribe ${n()}`) : say("转成文字", "Transcribe")} />
       </DeskBar>
-      <View style={{ paddingHorizontal: 22, paddingBottom: 14, gap: 22, flexDirection: "row", alignItems: "flex-start", opacity: sounds.busy() ? 0.45 : 1, pointerEvents: sounds.busy() ? "none" : "auto" }}>
-        <SpeechLanguage program="transcribe" auto value={options().language} onChange={(language) => change({ language })} />
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13, color: colors().sub }}>{say("存成", "Save as")}</Text>
-          <Segments label={say("存成", "Save as")} value={options().format} options={FORMATS()} onChange={(format) => change({ format })} />
+      <View style={{ paddingHorizontal: 22, paddingBottom: 14, gap: 14 }}>
+        <View style={{ gap: 22, flexDirection: "row", alignItems: "flex-end" }}>
+          <View style={{ flex: 1, gap: 22, flexDirection: "row", alignItems: "flex-start", opacity: sounds.busy() ? 0.45 : 1, pointerEvents: sounds.busy() ? "none" : "auto" }}>
+            <SpeechLanguage program="transcribe" auto value={options().language} onChange={(language) => change({ language })} />
+            <View style={{ flex: 1 }}><TextField testID="hints" label={say("会出现的人名、术语", "Names and terms")} value={options().hints} onChange={(hints) => change({ hints })} placeholder={say("用逗号隔开，可以不填", "Separate with commas. Optional")} /></View>
+          </View>
+          <Act title={fixes().length ? say(`总听错的词 ${fixes().length}`, `Corrections ${fixes().length}`) : say("总听错的词", "Corrections")} symbol="character.cursor.ibeam" on={fixing()} onPress={() => fixing.set(!fixing())} />
         </View>
-        <View style={{ flex: 1 }}><TextField testID="hints" label={say("会出现的人名、术语", "Names and terms")} value={options().hints} onChange={(hints) => change({ hints })} placeholder={say("用逗号隔开，可以不填", "Separate with commas. Optional")} /></View>
+        <If when={fixing()}>
+          <View style={{ gap: 8 }}>
+            <Text style={{ fontSize: 12, lineHeight: 17, color: colors().sub }}>{say("写一次，以后每次都改对。已经转好的马上跟着改，不用再听一遍", "Add it once and it’s corrected every time. Finished transcripts change right away, with no need to listen again")}</Text>
+            <Scroll style={{ maxHeight: 190 }}><FixTable fixes={fixes()} onChange={(next) => perform(() => fixes.set(next))} /></Scroll>
+          </View>
+        </If>
       </View>
       <Sheet style={{ flex: 1, marginHorizontal: 22, marginBottom: 20 }}>
+        <Top path={path()} onFormat={(format) => change({ format })} />
         <If when={sounds.failed() || refused()}>{(why) => <Text accessibilityLiveRegion="polite" style={{ paddingHorizontal: 24, paddingTop: 18, fontSize: 13, color: wrong() }}>{why()}</Text>}</If>
-        <If when={waiting()} else={
-          <If when={made()} else={<Nothing symbol="text.quote" title={say("转好的文字会出现在这里", "The text will appear here")} note={say("全在这台电脑上转，存在原文件旁边。第一次用某种语言，系统可能要先下载它", "It’s done on this Mac and saved next to the original. The first time you use a language, macOS may need to download it")} />}>
-            {(m) => <If when={!m().failed} else={<Nothing symbol="exclamationmark.triangle" title={say("这个没转成", "Couldn’t transcribe this one")} note={m().failed} />}><Written made={m()} /></If>}
+        <If when={sounds.busy()?.files.includes(path())} else={
+          <If when={script(path())} else={
+            <If when={made()?.failed} else={<Nothing symbol="text.quote" title={say("转好的文字会出现在这里", "The text will appear here")} note={say("全在这台电脑上转，存在原文件旁边。第一次用某种语言，系统可能要先下载它", "It’s done on this Mac and saved next to the original. The first time you use a language, macOS may need to download it")} />}>
+              {(why) => <Nothing symbol="exclamationmark.triangle" title={say("这个没转成", "Couldn’t transcribe this one")} note={why()} />}
+            </If>
+          }>
+            {(one) => <Scroll style={{ flex: 1 }}><View style={{ paddingHorizontal: 24, paddingVertical: 18 }}><Text style={{ maxWidth: 680, fontSize: 14, lineHeight: 24, userSelect: "text", color: colors().text }}>{one().text}</Text></View></Scroll>}
           </If>
         }>
           <View style={{ flex: 1, padding: 32, justifyContent: "center" }}><Going of={sounds} label={say("转写", "Transcribe")} /></View>
@@ -151,19 +167,30 @@ function Script() {
   );
 }
 
-/** 转好的稿子，字能选。 */
-function Written(props: { made: Made }) {
-  const text = resource(() => props.made.out, (out) => (out ? program.json<string>("subtitles", ["read", out]).catch((error: Error) => error.message) : ""));
-  const srt = () => props.made.out?.endsWith(".srt") === true;
+/** 稿子上面一条：看成、存成哪种格式，存在哪了，拿去干什么。 */
+function Top(props: { path: string; onFormat: (format: Format) => void }) {
+  const one = () => (sounds.busy() ? null : script(props.path));
+  const timed = () => options().format === "srt" || options().format === "vtt";
+  const adjust = async () => {
+    if (!one()!.saved) await save([props.path]);
+    tune(one()!.out!);
+  };
+  const n = () => unsaved().length;
+  const name = () => NAMES[options().format]();
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ minHeight: 46, paddingHorizontal: 24, paddingVertical: 9, gap: 10, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: colors().shore }}>
-        <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: colors().sub }}>{say(`存好了：${nameOf(props.made.out ?? "")}，听到的是${props.made.note ?? ""}`, `Saved as ${nameOf(props.made.out ?? "")}. Heard ${props.made.note ?? ""}`)}</Text>
-        <If when={srt()}><Act strong title={say("接着调字幕", "Adjust subtitles")} symbol="captions.bubble" onPress={() => tune(props.made.out!)} /></If>
+    <View style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 7, borderBottomWidth: 1, borderColor: colors().shore }}>
+      <View style={{ gap: 8, flexDirection: "row", alignItems: "center" }}>
+        <Segments label={say("存成", "Save as")} value={options().format} options={FORMATS.map((value) => ({ value, title: NAMES[value]() }))} onChange={props.onFormat} />
+        <View style={{ flex: 1 }} />
+        <If when={one()}>
+          <Act bare symbol="doc.on.doc" title={say("复制全文", "Copy all")} onPress={() => perform(() => copyText(one()!.text))} />
+          <If when={timed()}><Act title={say("接着调字幕", "Adjust timing")} symbol="captions.bubble" onPress={() => perform(adjust)} /></If>
+          <If when={n()}><Act strong={!sounds.todo().length} title={n() > 1 ? say(`存 ${n()} 个`, `Save ${n()}`) : say("存下来", "Save")} onPress={() => perform(() => save())} /></If>
+        </If>
       </View>
-      <Scroll style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: 24, paddingVertical: 18 }}><Text style={{ maxWidth: 680, fontSize: 14, lineHeight: 24, userSelect: "text", color: colors().text }}>{text() ?? ""}</Text></View>
-      </Scroll>
+      <If when={one()}>
+        {(it) => <Text style={{ paddingHorizontal: 10, fontSize: 12, numberOfLines: 1, color: colors().sub }}>{it().saved ? say(`存好了：${nameOf(it().out!)}，听到的是${it().language}`, `Saved as ${nameOf(it().out!)}. Heard ${it().language}`) : it().out ? say(`改过以后还没存，听到的是${it().language}`, `Changed since it was saved. Heard ${it().language}`) : say(`这种格式还没存，听到的是${it().language}`, `Not saved as ${name()} yet. Heard ${it().language}`)}</Text>}
+      </If>
     </View>
   );
 }

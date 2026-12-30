@@ -9,11 +9,11 @@
     "en": "Keep your Mac awake until you say so"
   },
   "about": {
-    "zh": "下载、备份、跑长任务的时候，不让电脑睡着，到你定的时间自己停。\n\n屏幕可以照常变黑，只是电脑不睡。没插电时，电量低到你设的数就自动停，不会把电耗光。",
-    "en": "Keep the computer awake for a download, a backup or a long job, and let it stop by itself at the time you set.\n\nThe screen can still turn off as usual. On battery, it stops once the charge drops to the level you choose."
+    "zh": "下载、备份、跑长任务的时候，不让电脑睡着，到你定的时间自己停。\n\n可以定多久、到几点，也可以等某个应用退出、等下载文件夹里的东西下完，或者插着电时一直别睡。图标能放到菜单栏，点一下就开关，开着时写着还剩多久。\n\n屏幕可以照常变黑，只是电脑不睡。没插电时，电量低到你设的数就自动停，不会把电耗光。合上盖子电脑还是会睡。",
+    "en": "Keep the computer awake for a download, a backup or a long job, and let it stop by itself at the time you set.\n\nPick how long or until when, wait for an app to quit or for your downloads to finish, or stay awake for as long as it’s plugged in. Put the icon in the menu bar to turn it on and off with a click and see how much time is left.\n\nThe screen can still turn off as usual. On battery, it stops once the charge drops to the level you choose. Closing the lid still puts your Mac to sleep."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.5",
   "category": "system",
   "platforms": [
     "macos"
@@ -25,8 +25,8 @@
     {
       "id": "start",
       "title": {
-        "zh": "保持唤醒",
-        "en": "Keep awake"
+        "zh": "保持唤醒…",
+        "en": "Keep awake…"
       },
       "mode": "view",
       "icon": "assets/start.svg",
@@ -39,6 +39,53 @@
       ]
     },
     {
+      "id": "toggle",
+      "title": {
+        "zh": "开关保持唤醒",
+        "en": "Turn staying awake on or off"
+      },
+      "mode": "action",
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "awake",
+        "toggle",
+        "caffeine",
+        "不睡眠",
+        "防休眠"
+      ]
+    },
+    {
+      "id": "downloads",
+      "title": {
+        "zh": "下载完再睡",
+        "en": "Sleep after downloads finish"
+      },
+      "mode": "action",
+      "icon": "assets/downloads.svg",
+      "keywords": [
+        "awake",
+        "download",
+        "下载",
+        "防休眠"
+      ]
+    },
+    {
+      "id": "plugged",
+      "title": {
+        "zh": "插着电时别睡",
+        "en": "Stay awake while plugged in"
+      },
+      "mode": "action",
+      "icon": "assets/plugged.svg",
+      "keywords": [
+        "awake",
+        "power",
+        "charger",
+        "电源",
+        "充电"
+      ]
+    },
+    {
       "id": "stop",
       "title": {
         "zh": "停止保持唤醒",
@@ -48,7 +95,8 @@
       "keywords": [
         "awake",
         "sleep"
-      ]
+      ],
+      "mode": "action"
     }
   ],
   "settings": [
@@ -77,8 +125,68 @@
   ],
   "permissions": {
     "program": {
-      "zh": "让系统先别睡眠",
-      "en": "Asks macOS not to sleep"
+      "zh": "让系统先别睡眠；选了“下载完再睡”，会看下载文件夹里有没有没下完的",
+      "en": "Asks macOS not to sleep. If you choose to wait for downloads, it checks your Downloads folder for unfinished files"
     }
+  },
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点一下就不让电脑睡，再点一下停；开着时杯子是满的，旁边写还剩多久",
+      "en": "Click to keep your Mac awake, click again to stop. While it’s on, the cup is full and shows the time left"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "power"
+      },
+      "-",
+      {
+        "command": "toggle",
+        "text": "30",
+        "title": {
+          "zh": "30 分钟",
+          "en": "30 minutes"
+        },
+        "symbol": "clock"
+      },
+      {
+        "command": "toggle",
+        "text": "60",
+        "title": {
+          "zh": "1 小时",
+          "en": "1 hour"
+        },
+        "symbol": "clock"
+      },
+      {
+        "command": "toggle",
+        "text": "120",
+        "title": {
+          "zh": "2 小时",
+          "en": "2 hours"
+        },
+        "symbol": "clock"
+      },
+      "-",
+      {
+        "command": "downloads",
+        "symbol": "arrow.down.circle"
+      },
+      {
+        "command": "plugged",
+        "symbol": "powerplug"
+      },
+      "-",
+      {
+        "command": "start",
+        "title": {
+          "zh": "别的时间…",
+          "en": "Another time…"
+        },
+        "symbol": "ellipsis.circle"
+      }
+    ]
   }
 }

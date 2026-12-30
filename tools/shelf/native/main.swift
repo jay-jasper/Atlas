@@ -45,6 +45,10 @@ func remove(_ ids: Set<String>) {
     shelf.refresh()
 }
 
+/// 拖出去能做什么。文件默认只给复制，不然拖到同一块盘上，访达会把原来的搬走；先按住 ⌘ 再拖才是移动。
+func allowed(files: Bool, command: Bool) -> NSDragOperation { !files ? [.copy, .link, .generic] : command ? [.move, .generic] : .copy }
+var commandDown: Bool { NSEvent.modifierFlags.contains(.command) }
+
 /// 整个架子都能接东西。
 final class Glass: NSVisualEffectView {
     private let queue = OperationQueue()
@@ -121,10 +125,11 @@ final class Everything: NSTextField, NSDraggingSource {
     }
     override func mouseDown(with _: NSEvent) {}
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
-    func draggingSession(_: NSDraggingSession, sourceOperationMaskFor _: NSDraggingContext) -> NSDragOperation { [.copy, .move, .link, .generic] }
+    func draggingSession(_: NSDraggingSession, sourceOperationMaskFor _: NSDraggingContext) -> NSDragOperation { allowed(files: store.items.contains { $0.path != nil }, command: commandDown) }
     func draggingSession(_: NSDraggingSession, endedAt _: NSPoint, operation: NSDragOperation) { shelf.left(Set(store.items.map(\.id)), operation) }
 }
 final class Grid: NSCollectionView {
+    override func draggingSession(_: NSDraggingSession, sourceOperationMaskFor _: NSDraggingContext) -> NSDragOperation { shelf.mask }
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else { return nil }
         if !selectionIndexPaths.contains(path) { selectionIndexPaths = [path] }
@@ -137,6 +142,7 @@ final class Shelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDelegate
     private let grid = Grid()
     private let count = Everything(labelWithString: "")
     private let hint = NSTextField(labelWithString: say("把文件、图片、文字拖进来", "Drag files, images or text here"))
+    private let foot = NSTextField(labelWithString: say("拖走是复制，按住 ⌘ 拖是移动", "Drag out to copy, ⌘-drag to move"))
     override var canBecomeKey: Bool { true }
     init() {
         super.init(contentRect: CGRect(x: 0, y: 0, width: 300, height: 220), styleMask: [.borderless, .nonactivatingPanel, .resizable], backing: .buffered, defer: false)
@@ -157,19 +163,20 @@ final class Shelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDelegate
         (layout.itemSize, layout.minimumInteritemSpacing, layout.minimumLineSpacing, layout.sectionInset) = (CGSize(width: 86, height: 100), 4, 4, NSEdgeInsets(top: 0, left: 8, bottom: 8, right: 8))
         (grid.collectionViewLayout, grid.dataSource, grid.delegate, grid.isSelectable, grid.allowsMultipleSelection, grid.backgroundColors) = (layout, self, self, true, true, [.clear])
         grid.register(Cell.self, forItemWithIdentifier: Cell.name)
-        grid.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: false)
         grid.focusRingType = .none
         let scroll = NSScrollView()
         (scroll.documentView, scroll.drawsBackground, scroll.hasVerticalScroller, scroll.autohidesScrollers) = (grid, false, true, true)
         (hint.textColor, hint.font) = (.secondaryLabelColor, .systemFont(ofSize: 13))
-        for one in [top, scroll, hint] { one.translatesAutoresizingMaskIntoConstraints = false; glass.addSubview(one) }
-        NSLayoutConstraint.activate([top.topAnchor.constraint(equalTo: glass.topAnchor, constant: 10), top.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 14), top.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -12), scroll.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 8), scroll.leadingAnchor.constraint(equalTo: glass.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: glass.trailingAnchor), scroll.bottomAnchor.constraint(equalTo: glass.bottomAnchor), hint.centerXAnchor.constraint(equalTo: glass.centerXAnchor), hint.centerYAnchor.constraint(equalTo: glass.centerYAnchor)])
+        (foot.textColor, foot.font, foot.lineBreakMode, foot.toolTip) = (.secondaryLabelColor, .systemFont(ofSize: 11), .byTruncatingTail, foot.stringValue)
+        for one in [top, scroll, hint, foot] { one.translatesAutoresizingMaskIntoConstraints = false; glass.addSubview(one) }
+        NSLayoutConstraint.activate([top.topAnchor.constraint(equalTo: glass.topAnchor, constant: 10), top.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 14), top.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -12), scroll.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 8), scroll.leadingAnchor.constraint(equalTo: glass.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: glass.trailingAnchor), scroll.bottomAnchor.constraint(equalTo: foot.topAnchor, constant: -4), foot.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 14), foot.trailingAnchor.constraint(lessThanOrEqualTo: glass.trailingAnchor, constant: -14), foot.bottomAnchor.constraint(equalTo: glass.bottomAnchor, constant: -9), hint.centerXAnchor.constraint(equalTo: glass.centerXAnchor), hint.centerYAnchor.constraint(equalTo: glass.centerYAnchor)])
         refresh()
     }
     func refresh() {
         grid.reloadData()
         count.stringValue = store.items.isEmpty ? say("暂存架", "Shelf") : say("全部 \(store.items.count) 件", "All \(store.items.count)")
         hint.isHidden = !store.items.isEmpty
+        foot.isHidden = !store.items.contains { $0.path != nil }
     }
     /// 出现在指针旁，或者上次放的地方。
     func appear(near: Bool) {
@@ -230,8 +237,10 @@ final class Shelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDelegate
     func collectionView(_: NSCollectionView, canDragItemsAt _: Set<IndexPath>, with _: NSEvent) -> Bool { true }
     func collectionView(_: NSCollectionView, pasteboardWriterForItemAt path: IndexPath) -> NSPasteboardWriting? { store.items[path.item].writer }
     private var dragged: Set<String> = []
+    /// 还不知道拖的是哪几件时，按有文件算，宁可少给。
+    var mask: NSDragOperation { allowed(files: dragged.isEmpty || store.items.contains { dragged.contains($0.id) && $0.path != nil }, command: commandDown) }
     func collectionView(_: NSCollectionView, draggingSession _: NSDraggingSession, willBeginAt _: NSPoint, forItemsAt paths: Set<IndexPath>) { dragged = Set(paths.map { store.items[$0.item].id }) }
-    func collectionView(_: NSCollectionView, draggingSession _: NSDraggingSession, endedAt _: NSPoint, dragOperation operation: NSDragOperation) { left(dragged, operation) }
+    func collectionView(_: NSCollectionView, draggingSession _: NSDraggingSession, endedAt _: NSPoint, dragOperation operation: NSDragOperation) { left(dragged, operation); dragged = [] }
 }
 let app = NSApplication.shared
 let shelf = Shelf()
@@ -259,7 +268,7 @@ if CommandLine.arguments.dropFirst().first == "check" {
     let straight = (0..<100).contains { s.move(CGFloat($0) * 20, Double($0) * 0.01) }
     s.start(0)
     let slow = [0, 60, 0, 60, 0, 60, 0].enumerated().contains { s.move(CGFloat($1), Double($0) * 0.5) }
-    tell([found, !straight, !slow])
+    tell([found, !straight, !slow, allowed(files: true, command: false) == .copy, allowed(files: true, command: true) == [.move, .generic], !allowed(files: false, command: true).contains(.move)])
     exit(0)
 }
 let drags = NSPasteboard(name: .drag)

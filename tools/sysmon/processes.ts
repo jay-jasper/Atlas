@@ -1,68 +1,13 @@
 // 最忙的程序：一个应用的进程合成一行。有界面在看时，取样程序每三秒给一次。
 import { program, say, toast } from "atlas-sdk";
-import { computed, signal } from "nsh";
-import { icons, listing, problem as stopped, refresh, watch } from "./sampler";
+import { signal } from "nsh";
+import { type Process, type Row, type Target } from "./rows";
+import { listing, problem as stopped, refresh, rows, watch } from "./sampler";
 
-export interface Process {
-  pid: number;
-  started: string;
-  cpu: number;
-  memory: number;
-  mine: boolean;
-  name: string;
-  /** 替哪个应用干活，是它的进程号；0 是不属于应用。 */
-  app: number;
-}
-export interface App {
-  pid: number;
-  started: string;
-  mine: boolean;
-  name: string;
-  icon: string;
-}
-/** 要结束的东西。应用走正常的退出，它能问要不要保存。 */
-export interface Target {
-  pid: number;
-  started: string;
-  name: string;
-  app: boolean;
-  /** 一共几个进程。 */
-  count: number;
-}
-export interface Row extends Target {
-  id: string;
-  cpu: number;
-  memory: number;
-  mine: boolean;
-  icon: string;
-  /** 从忙到闲。 */
-  parts: Process[];
-}
+export { type App, merge, type Process, type Row, sorted, type Target } from "./rows";
 
-export function merge(all: Process[], apps: App[], pictures: Record<string, string> = {}): Row[] {
-  const known = new Map(apps.map((app) => [app.pid, app]));
-  const groups = new Map<string, Process[]>();
-  for (const one of all) {
-    const id = known.has(one.app) ? `app ${one.app}` : `${one.pid} ${one.started}`;
-    groups.set(id, [...(groups.get(id) ?? []), one]);
-  }
-  return [...groups].map(([id, parts]) => {
-    const first = parts[0]!;
-    const app = id.startsWith("app ") ? known.get(first.app) : undefined;
-    const sum = (of: (p: Process) => number) => parts.reduce((total, p) => total + of(p), 0);
-    return {
-      id: app ? `${id} ${app.started}` : id, pid: (app ?? first).pid, started: (app ?? first).started, name: app?.name || first.name, mine: (app ?? first).mine,
-      app: Boolean(app), count: parts.length, cpu: sum((p) => p.cpu), memory: sum((p) => p.memory), icon: app ? (pictures[app.icon] ?? "") : "", parts: parts.sort((a, b) => b.cpu - a.cpu),
-    };
-  });
-}
-export const sorted = <T extends { cpu: number; memory: number }>(all: T[], byMemory: boolean) => [...all].sort((a, b) => (byMemory ? b.memory - a.memory : b.cpu - a.cpu));
 export const single = (one: Process): Target => ({ pid: one.pid, started: one.started, name: one.name, app: false, count: 1 });
 
-const rows = computed(() => {
-  const now = listing();
-  return now?.programs ? merge(now.programs, now.apps ?? [], icons()) : null;
-});
 /** 界面开着时才列。 */
 export function busiest() {
   watch("list");
@@ -76,10 +21,12 @@ export const end = (one: Target, force: boolean) => program.json<boolean>("sysmo
 
 /** 结束分两步：先请它退出；不肯退，再问要不要强制。大窗口和小窗共用。 */
 export function useEnding() {
-  const now = signal<{ one: Target; step: "ask" | "wait" | "force" } | null>(null);
+  /** `blunt` 是用户一上来就要强制的，没有先请它退。 */
+  const now = signal<{ one: Target; step: "ask" | "wait" | "force"; blunt?: boolean } | null>(null);
   return {
     now: () => now(),
     ask: (one: Target) => now.set({ one, step: "ask" }),
+    force: (one: Target) => now.set({ one, step: "force", blunt: true }),
     cancel: () => now.set(null),
     async go() {
       const asked = now();
@@ -100,3 +47,4 @@ export function useEnding() {
   };
 }
 export type Endings = ReturnType<typeof useEnding>;
+export const reveal = (one: Target) => program.json("sysmon", ["reveal", String(one.pid)], { seconds: 10 });

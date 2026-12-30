@@ -1,29 +1,32 @@
-// 点菜单栏图标打开的小窗：下一场和入会、月历、那天的日程、写一句就加。打开时什么都没选中，输入框也没有焦点。
+// 点菜单栏图标打开的小窗：先是接下来的和入会，再是这一周、那天的日程、写一句就加。月历点一下才展开，记住。打开时什么都没选中，输入框也没有焦点。
 import { accent, Act, fade, inkOn, menuBar, openWindow, page, perform, say, Symbol } from "atlas-sdk";
 import { cleanup, computed, effect, type InputRef, keymap, linkedSignal, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { longDay, text, tint, whenText } from "./bits";
-import { keyOf, near } from "./flow";
-import { plusDays, weeksOf } from "./grid";
-import { add, allowed, china, clock, covers, dayInfo, dayName, type Event, events, first, last, lookAt, needMonth, noAccess, now, open, soon, span, startOf, target, undo, unwant, want } from "./live";
+import { saved } from "../shared/saved";
+import { keyOf, upcoming } from "./flow";
+import { plusDays, weekOf, weeksOf } from "./grid";
+import { add, agenda, allowed, china, clock, covers, dayInfo, dayName, type Event, first, last, lookAt, needMonth, noAccess, now, open, soon, span, startOf, target, tickOff, undo, unwant, want } from "./live";
 import { settle } from "./said";
 
 const MOST = 6;
+/** 摆整个月，还是只摆一周。 */
+const whole = saved<boolean>("whole month", false);
 export function Glance() {
   const today = computed(() => startOf(now()));
   /** 用户点过的那天；没点过就是今天，也不画成选中。 */
   const picked = signal<number | null>(null);
   const at = () => picked() ?? today();
   const month = linkedSignal(() => new Date(at()).setDate(1));
-  const weeks = computed(() => weeksOf(month(), first()));
+  const weeks = computed(() => (whole() ? weeksOf(month(), first()) : [weekOf(at(), first())]));
   effect(() => {
     const [from, to] = [Math.min(weeks()[0]![0]!, at()), Math.max(weeks().at(-1)!.at(-1)!, at())];
     china();
     want("bar", from, plusDays(to, 2)); // 今天没有了要接着列明天的
-    for (const day of new Set([from, month(), to])) needMonth(day);
+    for (const day of new Set([from, at(), month(), to])) needMonth(day);
   });
   cleanup(() => unwant("bar"));
-  const turn = (n: number) => { const d = new Date(month()); month.set(new Date(d.getFullYear(), d.getMonth() + n, 1).getTime()); };
+  const turn = (n: number) => { if (!whole()) return picked.set(plusDays(at(), n * 7)); const d = new Date(month()); month.set(new Date(d.getFullYear(), d.getMonth() + n, 1).getTime()); };
   const desk = (day: number) => { openWindow("desk", { id: `day ${day}` }); menuBar.close(); };
 
   const words = signal("");
@@ -49,17 +52,19 @@ export function Glance() {
       </View>
     }>
       <View style={{ padding: 12, gap: 10 }}>
-        <Each of={near(soon(), now()).slice(0, 3)} key={keyOf}>{(e) => <Next event={e()} />}</Each>
+        <Each of={upcoming(soon(), now())} key={keyOf}>{(e) => <Next event={e()} />}</Each>
+        <If when={!upcoming(soon(), now()).length}><Text style={{ paddingHorizontal: 8, paddingTop: 2, fontSize: 13, lineHeight: 18, color: page().sub }}>{say("接下来一周没有日程", "Nothing in the next week")}</Text></If>
         <View>
           <View style={{ height: 28, paddingLeft: 8, flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ flex: 1, fontSize: 14, fontWeight: 600, color: page().text }}>{text(month(), { year: "numeric", month: "long" })}</Text>
+            <Text style={{ flex: 1, fontSize: 14, fontWeight: 600, color: page().text }}>{text(whole() ? month() : at(), { year: "numeric", month: "long" })}</Text>
             <If when={picked() !== null && picked() !== today()}><Act title={say("今天", "Today")} onPress={() => { picked.set(null); month.set(new Date(today()).setDate(1)); }} /></If>
-            <Act bare title={say("上个月", "Previous month")} symbol="chevron.left" onPress={() => turn(-1)} />
-            <Act bare title={say("下个月", "Next month")} symbol="chevron.right" onPress={() => turn(1)} />
+            <Act bare title={whole() ? say("上个月", "Previous month") : say("上一周", "Previous week")} symbol="chevron.left" onPress={() => turn(-1)} />
+            <Act bare title={whole() ? say("下个月", "Next month") : say("下一周", "Next week")} symbol="chevron.right" onPress={() => turn(1)} />
+            <Act bare title={whole() ? say("只看这一周", "Show one week") : say("看整个月", "Show the whole month")} symbol={whole() ? "chevron.up" : "chevron.down"} onPress={() => perform(() => whole.set(!whole()))} />
           </View>
           <View style={{ paddingTop: 4, flexDirection: "row" }}><Each of={weeks()[0]!} key="index">{(day) => <Text style={{ flex: 1, textAlign: "center", fontSize: 10, lineHeight: 16, color: page().sub }}>{text(day(), { weekday: "narrow" })}</Text>}</Each></View>
           <Each of={weeks()} key={(week) => week[0]!}>
-            {(week) => <View style={{ flexDirection: "row" }}><Each of={week()} key="index">{(day) => <Cell day={day()} today={day() === today()} on={day() === picked()} out={new Date(day()).getMonth() !== new Date(month()).getMonth()} press={(twice) => (twice ? desk(day()) : picked.set(day()))} />}</Each></View>}
+            {(week) => <View style={{ flexDirection: "row" }}><Each of={week()} key="index">{(day) => <Cell day={day()} today={day() === today()} on={day() === picked()} out={whole() && new Date(day()).getMonth() !== new Date(month()).getMonth()} press={(twice) => (twice ? desk(day()) : picked.set(day()))} />}</Each></View>}
           </Each>
         </View>
         <View style={{ height: 1, backgroundColor: page().shore }} />
@@ -99,7 +104,7 @@ function Next(props: { event: Event }) {
       <View style={{ width: 4, alignSelf: "stretch", borderRadius: 2, backgroundColor: tint(e()) }} />
       <View role="button" accessibilityLabel={say(`看“${e().title}”`, `Show “${e().title}”`)} onPress={() => { lookAt(e()); menuBar.close(); }} hoverStyle={{ opacity: 0.7 }} style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: 600, numberOfLines: 2, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: page().sub }}>{`${span(e())}${say("，", ", ")}${wait() > 0 ? say(`${wait()} 分钟后`, `in ${wait()} min`) : say(`还剩 ${rest()} 分钟`, `${rest()} min left`)}`}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: page().sub }}>{`${startOf(e().start) === startOf(now()) ? "" : `${dayName(e().start)} `}${span(e())}${say("，", ", ")}${wait() >= 1440 ? say(`${Math.floor(wait() / 1440)} 天后`, `in ${Math.floor(wait() / 1440)} d`) : wait() >= 60 ? say(`${Math.floor(wait() / 60)} 小时后`, `in ${Math.floor(wait() / 60)} h`) : wait() > 0 ? say(`${wait()} 分钟后`, `in ${wait()} min`) : say(`还剩 ${rest()} 分钟`, `${rest()} min left`)}`}</Text>
       </View>
       <If when={e().link}>{(link) => <Act strong title={say("入会", "Join")} onPress={() => { menuBar.close(); return perform(() => open(link())); }} />}</If>
     </View>
@@ -108,7 +113,7 @@ function Next(props: { event: Event }) {
 
 function Cell(props: { day: number; today: boolean; on: boolean; out: boolean; press: (twice: boolean) => void }) {
   const info = () => dayInfo(props.day);
-  const dots = () => [...new Set(events().filter((e) => covers(e, props.day)).map(tint))].slice(0, 3);
+  const dots = () => [...new Set(agenda().filter((e) => covers(e, props.day)).map(tint))].slice(0, 3);
   const ink = (color: string) => (props.out ? fade(color, 0.4) : color);
   return (
     <View role="button" accessibilityLabel={[longDay(props.day), info()?.full, info()?.term, info()?.off === undefined ? "" : info()!.off ? say("放假", "Day off") : say("调休上班", "Work day"), dots().length ? say("有日程", "has events") : ""].filter(Boolean).join(" ")} accessibilityState={{ selected: props.on }}
@@ -124,8 +129,8 @@ function Cell(props: { day: number; today: boolean; on: boolean; out: boolean; p
 
 /** 那天的日程。今天的过完了，接着列明天的。 */
 function Agenda(props: { at: number; today: number; more: (day: number) => void }) {
-  const on = (day: number) => events().filter((e) => covers(e, day)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start);
-  const over = (e: Event) => !e.allDay && e.end <= now();
+  const on = (day: number) => agenda().filter((e) => covers(e, day)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start);
+  const over = (e: Event) => (e.done === undefined ? !e.allDay && e.end <= now() : e.done);
   const mine = () => on(props.at);
   const done = () => props.at === props.today && mine().every(over);
   return (
@@ -150,8 +155,10 @@ function Block(props: { day: number; title: string; all: Event[]; over: (e: Even
         {(e) => (
           <View role="button" accessibilityLabel={`${span(e())} ${e().title}`} onPress={() => { lookAt(e()); menuBar.close(); }} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 26, paddingHorizontal: 8, gap: 8, borderRadius: 7, flexDirection: "row", alignItems: "center", opacity: props.over(e()) ? 0.5 : 1 }}>
             <Text style={{ width: 38, fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{e().allDay ? say("全天", "All day") : e().start < props.day ? "00:00" : clock(e().start)}</Text>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tint(e()) }} />
-            <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
+            <If when={e().done === undefined} else={
+              <View role="checkbox" accessibilityLabel={say(`提醒事项“${e().title}”`, `Reminder “${e().title}”`)} accessibilityState={{ checked: e().done === true }} onPress={() => void perform(() => tickOff(e()))} style={{ width: 20, height: 26, marginHorizontal: -6, alignItems: "center", justifyContent: "center" }}><View style={{ width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: tint(e()), backgroundColor: e().done ? tint(e()) : "transparent" }} /></View>
+            }><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tint(e()) }} /></If>
+            <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text, textDecorationLine: e().done ? "line-through" : "none" }}>{e().title || say("没有名字", "Untitled")}</Text>
             <If when={e().link && !props.over(e())}>
               <View role="button" accessibilityLabel={say(`加入“${e().title}”`, `Join “${e().title}”`)} onPress={() => { menuBar.close(); void perform(() => open(e().link!)); }} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 24, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="video.fill" size={11} color={accent()} /></View>
             </If>

@@ -60,7 +60,7 @@ struct Typing {
 }
 
 /// 对不上的说明写出来，全对是空的。
-func check() -> [String] {
+func checkTyping() -> [String] {
     var wrong: [String] = []
     func expect(_ name: String, _ ok: Bool) { if !ok { wrong.append(name) } }
     let start = Date(timeIntervalSince1970: 0)

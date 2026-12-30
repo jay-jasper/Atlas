@@ -1,7 +1,8 @@
 // 一条自动化是什么：当什么发生，就依次做什么。这里只管写成话、现成的模板和清理网址，不碰电脑。
 import { say } from "atlas-sdk";
+import { filled, type Only } from "./only";
 
-export type WhenKind = "time" | "launch" | "quit" | "front" | "display" | "power" | "battery" | "network" | "folder" | "wake" | "clipboard" | "idle" | "sound" | "unused";
+export type WhenKind = "time" | "launch" | "quit" | "front" | "display" | "power" | "battery" | "network" | "folder" | "wake" | "clipboard" | "idle" | "sound" | "unused" | "event";
 export interface When {
   kind: WhenKind;
   /** 几点，`09:00`。 */
@@ -15,7 +16,11 @@ export interface When {
   percent?: number;
   minutes?: number;
   folder?: string;
-  /** 文件名里有这些字，或者扩展名，用逗号隔开；空的是都算。 */
+  /** 日程的哪个时候；`before` 是开始前 `minutes` 分钟。 */
+  moment?: "before" | "start" | "end";
+  /** 只要有别人参加的日程。 */
+  guests?: boolean;
+  /** 文件名、日程名字里有这些字，或者扩展名，用逗号隔开；空的是都算。 */
   match?: string;
   /** 路由器的编号，和用户起的名字。 */
   network?: string;
@@ -40,6 +45,8 @@ export interface Rule {
   name: string;
   on: boolean;
   when: When;
+  /** 触发了还要全都对上才做。以前存的没有这一项，就是总是做。 */
+  only?: Only[];
   then: Then[];
 }
 /** 触发时带来的东西。 */
@@ -51,7 +58,7 @@ export interface With {
 }
 
 export const WHENS: { value: WhenKind; title: string }[] = [
-  { value: "time", title: say("到了几点", "At a time") }, { value: "launch", title: say("打开了应用", "An app opens") }, { value: "quit", title: say("退出了应用", "An app quits") },
+  { value: "time", title: say("到了几点", "At a time") }, { value: "event", title: say("日程开始或结束", "A calendar event starts or ends") }, { value: "launch", title: say("打开了应用", "An app opens") }, { value: "quit", title: say("退出了应用", "An app quits") },
   { value: "front", title: say("切到了应用", "An app comes to the front") }, { value: "unused", title: say("有应用很久没用", "An app sits unused") }, { value: "display", title: say("接上或拔掉显示器", "A display connects or disconnects") },
   { value: "power", title: say("插上或拔掉电源", "Power is plugged in or out") }, { value: "battery", title: say("电量低了", "The battery runs low") }, { value: "network", title: say("连上某个网络", "You join a network") },
   { value: "folder", title: say("文件夹里来了新文件", "A new file lands in a folder") }, { value: "clipboard", title: say("复制了文字", "Text is copied") }, { value: "wake", title: say("解锁或唤醒电脑", "The Mac wakes or unlocks") },
@@ -65,8 +72,8 @@ export const THENS: { value: ThenKind; title: string; needs?: "app" | "file" | "
   { value: "unzip", title: say("解开压缩包", "Unpack the archive"), needs: "file" }, { value: "clean", title: say("去掉网址里的追踪参数", "Remove tracking from the link"), needs: "text" },
 ];
 /** 这种触发带来什么，后面哪些动作才用得上。 */
-export const gives = (when: WhenKind): "app" | "file" | "text" | undefined =>
-  when === "folder" ? "file" : when === "clipboard" ? "text" : when === "launch" || when === "quit" || when === "front" || when === "unused" ? "app" : undefined;
+export const gives = (when: WhenKind): "app" | "file" | "text" | "event" | undefined =>
+  when === "folder" ? "file" : when === "clipboard" ? "text" : when === "event" ? "event" : when === "launch" || when === "quit" || when === "front" || when === "unused" ? "app" : undefined;
 
 const folderName = (path = "") => path.replace(/\/+$/, "").split("/").at(-1) || "…";
 export function sayWhen(when: When, app: (id: string) => string): string {
@@ -86,12 +93,16 @@ export function sayWhen(when: When, app: (id: string) => string): string {
     case "wake": return say("解锁或唤醒电脑", "The Mac wakes or unlocks");
     case "idle": return say(`${when.minutes ?? 10} 分钟没人动`, `${when.minutes ?? 10} minutes without input`);
     case "sound": return say(`接上${when.device ? `“${when.device}”` : "耳机、音箱"}`, `${when.device || "A sound device"} connects`);
+    case "event": {
+      const some = when.match?.trim() ? say(`含“${when.match.trim()}”的日程`, `Events with “${when.match.trim()}”`) : when.guests ? say("有别人参加的日程", "Events with other people") : say("日程", "Events");
+      return when.moment === "end" ? say(`${some}结束时`, `${some}: at the end`) : when.moment === "start" ? say(`${some}开始时`, `${some}: at the start`) : say(`${some}开始前 ${when.minutes ?? 5} 分钟`, `${some}: ${when.minutes ?? 5} min before`);
+    }
     case "unused": return say(`有应用 ${when.minutes ?? 30} 分钟没用`, `An app unused for ${when.minutes ?? 30} minutes`);
   }
 }
 export function sayThen(then: Then, app: (id: string) => string, given: With = {}): string {
   const who = then.app === "{app}" ? given.name ?? say("那个应用", "that app") : then.app ? app(then.app) : "…";
-  const text = then.text?.trim() || "…";
+  const text = then.text?.trim().replaceAll("{event}", given.name ?? say("日程名字", "event name")) || "…";
   switch (then.kind) {
     case "open": return say(`打开 ${who}`, `Open ${who}`);
     case "quit": return say(`退出 ${who}`, `Quit ${who}`);
@@ -115,6 +126,7 @@ export function lacks(rule: Rule): string {
   if (["launch", "quit", "front"].includes(when.kind) && !when.apps?.length) return say("选一个应用", "Pick an app");
   if (when.kind === "folder" && !when.folder) return say("选一个文件夹", "Pick a folder");
   if (when.kind === "network" && !when.network) return say("连着那个网络时，按“就是现在这个”", "While on that network, press “Use this one”");
+  if (!(rule.only ?? []).every(filled)) return say("有个附加条件没填完", "A condition isn’t complete");
   if (!then.length) return say("加一件要做的事", "Add something to do");
   const given = gives(when.kind);
   for (const one of then) {
@@ -155,9 +167,10 @@ export const TEMPLATES: Omit<Rule, "id" | "on">[] = [
   { name: say("下班退出工作应用", "Finish work"), when: { kind: "time", at: "18:30", days: "work" }, then: [{ kind: "quit", app: "com.apple.mail" }, { kind: "quit", app: "com.apple.iCal" }] },
   { name: say("该休息了", "Time for bed"), when: { kind: "time", at: "23:00", days: "all" }, then: [{ kind: "notify", text: say("十一点了，早点睡", "It’s 11 pm. Time to wind down") }] },
   { name: say("电量低提醒", "Low battery reminder"), when: { kind: "battery", percent: 20 }, then: [{ kind: "notify", text: say("电量不多了，找个插座", "Battery is low. Find an outlet") }] },
-  { name: say("插上电源就别睡", "Stay awake on power"), when: { kind: "power", on: true }, then: [{ kind: "tool", command: "atlas.awake/toggle", title: say("保持唤醒", "Keep awake") }] },
+  { name: say("插上电源就别睡", "Stay awake on power"), when: { kind: "power", on: true }, then: [{ kind: "tool", command: "atlas.awake/plugged", title: say("插着电时别睡", "Stay awake while plugged in") }] },
   { name: say("戴上耳机放音乐", "Headphones start music"), when: { kind: "sound", device: "" }, then: [{ kind: "open", app: "com.apple.Music" }] },
-  { name: say("离开就锁屏", "Lock when away"), when: { kind: "idle", minutes: 10 }, then: [{ kind: "tool", command: "atlas.syscmd/lock", title: say("锁屏", "Lock the screen") }] },
+  { name: say("离开就锁屏", "Lock when away"), when: { kind: "idle", minutes: 10 }, then: [{ kind: "tool", command: "atlas.syscmd/lock", title: say("锁定屏幕", "Lock screen") }] },
   { name: say("开会时关掉音乐", "No music in meetings"), when: { kind: "launch", apps: ["us.zoom.xos"] }, then: [{ kind: "quit", app: "com.apple.Music" }] },
+  { name: say("会一开始就关掉音乐", "Music off when a meeting starts"), when: { kind: "event", moment: "start", guests: true }, then: [{ kind: "quit", app: "com.apple.Music" }] },
   { name: say("接上显示器打开工作应用", "Docked at the desk"), when: { kind: "display", on: true }, then: [{ kind: "open", app: "com.apple.mail" }] },
 ];

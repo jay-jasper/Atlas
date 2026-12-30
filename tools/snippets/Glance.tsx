@@ -3,10 +3,7 @@ import { Act, fade, openCommand, openWindow, page, perform, say, Symbol } from "
 import { Text, View } from "nsh";
 import { BarLine } from "../shared/BarLine";
 import { pause, paused, pauseNote } from "./pause";
-import { alive, type Snippet } from "./store";
-
-const SHOWN = 5;
-export const recentOf = (all: Snippet[]) => all.filter((s) => s.used > 0).sort((a, b) => b.used - a.used).slice(0, SHOWN);
+import { alive, recentOf } from "./store";
 
 export function Glance(props: { problem: string | null; insert: (id: string) => unknown }) {
   const list = () => recentOf(alive());
@@ -14,7 +11,7 @@ export function Glance(props: { problem: string | null; insert: (id: string) => 
   return (
     <View style={{ padding: 6 }}>
       <View style={{ paddingVertical: 8, paddingHorizontal: 12, gap: 8 }}>
-        <Text role="status" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{pauseNote()}</Text>
+        <Text role="status" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{!paused() && props.problem ? say("缩写现在展不开", "Keywords can’t expand right now") : pauseNote()}</Text>
         <If when={!paused() && props.problem}>{(why) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{why()}</Text>}</If>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <If when={paused()} else={

@@ -1,20 +1,22 @@
-// 翻译台：一张对开的稿纸，左页写原文，右页是译文。翻过的收在左边。
-import { AiTrouble, accent, Act, BAR, copyText, fade, look, page, perform, say, SearchBox, Segments, Symbol, Tune } from "atlas-sdk";
-import { type InputRef, type JSX, keymap, List, resource, Scroll, signal, Text, View } from "nsh";
+// 翻译台：一张对开的稿纸，左页写原文，右页是译文，一段对一段。翻过的收在左边。
+import { accent, Act, BAR, copyText, fade, files, look, openWindow, page, perform, program, say, SearchBox, Segments, Symbol, toast, Tune } from "atlas-sdk";
+import { announce, effect, type InputRef, type JSX, keymap, List, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
-import { LANGUAGES } from "../shared/languages";
-import { type Answers, type Engine, following, languageOf, listed, type Made, nameOf, now } from "./engine";
+import { here } from "../shared/paths";
+import { Check } from "./Check";
+import { type Answers, change, type Engine, finished, following, languageOf, listed, nameOf, now } from "./engine";
 import { meaning, Meaning, speak, speaking } from "./dict";
 import { isWord } from "./entry";
-import { Setup } from "./Setup";
-import { clear, type Entry, find, forget, keep, star, version } from "./history";
+import { clear, type Entry, find, forget, gone, isStarred, keep, read, restore, star, stars, version } from "./history";
+import { ankiOf, csvOf } from "./keepsake";
+import { across, blocksOf, joins } from "./pages";
+import { EDGE, ink, LINE, Lines, Margin, Marks, Tongue } from "./Paper";
 
-/** 稿纸一行多高，字、横线都按它来。 */
-const LINE = 32;
-const EDGE = 30;
+const PICTURES = /\.(?:png|jpe?g|heic|webp|tiff?|gif|bmp)$/i;
 
 // 窗口关了再开，写到一半的还在
 const text = signal("");
+const from = signal("");
 const to = signal("");
 /** 现在这段已经有的译文，不用再翻。 */
 let given: { typed: string; way: string; answers: Answers } | null = null;
@@ -26,88 +28,152 @@ const about = (entry: Entry | null) => {
   turn++;
   current.set(entry);
 };
-const wayOf = (target: string) => target || `${now().mine} ${now().other}`;
+const wayOf = () => `${from()} ${to() || `${now().mine} ${now().other}`}`;
 
 /** 模型的名字可能很长。 */
 const brief = (name: string) => (name.length > 14 ? `${name.slice(0, 13)}…` : name);
 
-export function TranslateDesk(props: { settings?: boolean }) {
-  const side = signal<"made" | "languages" | "settings">(props.settings ? "settings" : "made");
+export function TranslateDesk(props: { picture: (file: string) => unknown }) {
+  const picking = signal<"from" | "to" | null>(null);
   const only = signal<Engine | null>(null);
   const query = signal("");
   const starred = signal(false);
   const opened = signal<string | null>(null);
   const clearing = signal(false);
+  const saving = signal(false);
   const paper = signal(400);
   const written = signal(0);
   const tall = signal(0);
+  const over = signal(false);
   let left: InputRef | undefined;
   let box: InputRef | undefined;
-  const { made, best, again } = following(text, to, {
-    had: (typed, target) => (given?.typed === typed && given.way === wayOf(target) ? given.answers : undefined),
-    done(typed, engine, result) {
-      const way = wayOf(to());
+  const engine = () => (only() && now().engines.includes(only()!) ? only()! : now().engines[0]);
+  const { made, best, again, stop } = following({
+    text, from, to,
+    // 只翻正在看的那家，别的点了再翻，省额度
+    want: () => (now().all ? now().engines : engine() ? [engine()!] : []),
+    had: (typed) => (given?.typed === typed && given.way === wayOf() ? given.answers : undefined),
+    done(typed, by, result) {
+      const way = wayOf();
       const same = given?.typed === typed && given.way === way;
-      given = { typed, way, answers: { ...(same ? given!.answers : {}), [engine]: result } };
-      // 几个引擎都翻时只记排在最前面的那份
-      if (now().history && best() === result) void perform(async () => {
+      const answer = made()[by]!;
+      given = { typed, way, answers: { ...(same ? given!.answers : {}), [by]: answer } };
+      if (by === engine()) announce(result.text);
+      // 几个引擎都翻时只记正在看的那份
+      if (now().history && by === engine()) void perform(async () => {
         const mine = turn;
-        const entry = await keep(typed, engine, result, () => (mine === turn ? current() : null));
+        const entry = await keep(typed, by, result, () => (mine === turn ? current() : null));
         if (mine === turn) current.set(entry); // 这会儿可能已经接着写了，还是同一条
       });
     },
   });
   const entries = resource(() => ({ text: query(), starred: starred(), version: version() }), (q) => find(q.text, q.starred));
-  const engine = () => (only() && now().engines.includes(only()!) ? only()! : now().engines[0]);
   /** 开了几个引擎时，译文上面多一行挑着看，刚好占一行半，横线还和左页对齐。 */
   const many = () => now().engines.length > 1;
   /** 写的只是一个词，译文下面附上释义。 */
   const entry = meaning(() => (isWord(text()) ? text() : ""));
   const shown = () => (engine() ? made()[engine()!] : undefined);
-  const ready = (): Made | undefined => {
-    const one = shown();
-    return one && "text" in one ? one : undefined;
+  const ready = () => (shown()?.state === "done" ? shown() : undefined);
+  const going = () => shown()?.state === "going";
+  const marked = () => isStarred(current(), ready()?.text);
+  /** 原文是什么语言：用户定的，或者翻的时候认出来的。 */
+  const source = () => from() || shown()?.from || best()?.from || "";
+  const target = () => to() || shown()?.to || best()?.to || "";
+
+  // 左右对照
+  const blocks = () => blocksOf(text(), now().join);
+  /** 不接的话有几处断行。 */
+  const breaks = () => joins(blocksOf(text(), true));
+  const rows = () => shown()?.rows ?? [];
+  const top = LINE / 2;
+  const madeTop = () => (many() ? 0 : top);
+  const tops = { left: signal<number[]>([]), right: signal<number[]>([]) };
+  /** 每段译文在左页、右页的顶。 */
+  const pairs = (): [number[], number[]] => [rows().map((row) => tops.left()[row.first] ?? 0), tops.right().slice(0, rows().length)];
+  const paired = () => rows().length > 1;
+  const hot = signal<number | null>(null);
+  const point = (side: 0 | 1, y: number) => {
+    const at = pairs()[side].findLastIndex((one) => one <= y);
+    hot.set(at < 0 ? null : at);
   };
-  const failed = () => {
-    const one = shown();
-    return one && "failed" in one ? one.failed : undefined;
+  const lit = (n: number) => paired() && hot() === n;
+  const litLeft = (n: number) => {
+    const row = hot() === null || !paired() ? undefined : rows()[hot()!];
+    return Boolean(row && n >= row.first && n <= row.last);
   };
-  const trouble = () => {
-    const one = shown();
-    return one && "failed" in one ? one.trouble : undefined;
+
+  // 一起滚：鼠标在哪页，哪页带着另一页走
+  const pages: { left?: ScrollRef; right?: ScrollRef } = {};
+  const y = { left: signal(0), right: signal(0) };
+  let lead: "left" | "right" = "left";
+  const scrolled = (side: "left" | "right", offset: number) => {
+    y[side].set(offset);
+    if (side !== lead || !paired()) return;
+    const [a, b] = pairs();
+    pages[side === "left" ? "right" : "left"]?.scrollTo({ y: Math.max(0, side === "left" ? across(offset, a, b) : across(offset, b, a)), animated: false });
   };
-  /** 原文自己会滚，横线不跟着它走，写满一页就不画了。 */
-  const ruled = () => written() <= paper() - LINE;
+  /** 换了一整段或者粘贴时，光标跳到最后也不跟过去，从头看起。 */
+  let quiet = 0;
+  const hush = () => (quiet = Date.now() + 300);
+  const follow = (at: { origin: { y: number }; size: { height: number } }) => {
+    if (Date.now() < quiet) return;
+    lead = "left";
+    const [start, end] = [at.origin.y - top, at.origin.y + at.size.height + top];
+    const now = y.left();
+    if (start < now) pages.left?.scrollTo({ y: Math.max(0, start), animated: false });
+    // 刚换行时这一页还没长高，等一下再滚
+    else if (end > now + paper()) setTimeout(() => pages.left?.scrollTo({ y: end - paper(), animated: false }), 0);
+  };
+  /**
+   * 滚轮停在输入框上：输入框自己没有可滚的，外面那页不一定收得到。先看一眼它动没动，没动才替它滚，免得滚两倍。
+   * 试出来一次就记住。
+   */
+  let native: boolean | undefined;
+  const wheel = ({ delta, deltaMode }: { delta: { y: number }; deltaMode: "points" | "lines" }) => {
+    const before = y.left();
+    const next = Math.min(Math.max(0, before + delta.y * (deltaMode === "lines" ? LINE : 1)), leftTall() - paper());
+    if (native || next === before) return;
+    const roll = () => pages.left?.scrollTo({ y: next, animated: false });
+    if (native === false) return roll();
+    setTimeout(() => {
+      native = y.left() !== before;
+      if (!native) roll();
+    }, 50);
+  };
+  const leftTall = () => Math.max(paper(), written() + LINE);
 
   const write = (value: string) => {
+    if (Math.abs(value.length - text().length) > 8) hush();
     text.set(value);
     opened.set(null);
     if (!value.trim()) about(null);
   };
   const fresh = () => {
     write("");
-    side.set("made");
+    from.set("");
     left?.focus();
-  };
-  const aim = (language: string) => {
-    to.set(language);
-    side.set("made");
   };
   const swap = () => {
     const one = ready();
     if (!one) return;
     about(null);
     write(one.text);
-    aim(listed(one.from));
+    from.set("");
+    to.set(listed(one.from));
   };
   const show = (entry: Entry) => {
-    const target = listed(entry.target);
     const engines = now().engines;
-    given = { typed: entry.text.trim(), way: wayOf(target), answers: { [engines.includes(entry.engine) ? entry.engine : (engines[0] ?? "system")]: { from: entry.source, to: entry.target, text: entry.made } } };
+    const by = engines.includes(entry.engine) ? entry.engine : (engines[0] ?? "system");
+    hush();
+    from.set("");
+    to.set(listed(entry.target));
+    only.set(by);
+    given = { typed: entry.text.trim(), way: wayOf(), answers: { [by]: finished(entry.text.trim(), { from: entry.source, to: entry.target, text: entry.made }) } };
     text.set(entry.text);
-    aim(target);
     about(entry);
     opened.set(entry.id);
+    pages.left?.scrollTo({ y: 0, animated: false });
+    pages.right?.scrollTo({ y: 0, animated: false });
   };
   const mark = async (entry: Entry, on: boolean) => {
     await star(entry.id, on);
@@ -115,8 +181,29 @@ export function TranslateDesk(props: { settings?: boolean }) {
   };
   const save = async () => {
     const [entry, one, by] = [current(), ready(), engine()];
-    if (entry) return mark(entry, !entry.starred);
+    if (entry && isStarred(entry, one?.text)) return mark(entry, false);
+    if (entry && isStarred({ ...entry, starred: 1 }, one?.text)) return mark(entry, true);
     if (one && by) current.set(await keep(text().trim(), by, one, () => null, 1));
+  };
+  // 小窗里收藏、取消了同一条，这边的星也跟着变
+  effect(() => {
+    version();
+    const id = untracked(current)?.id;
+    if (id) void read(id).then((entry) => {
+      const mine = untracked(current);
+      if (entry && mine?.id === id && mine.starred !== entry.starred) current.set({ ...mine, starred: entry.starred });
+    }, () => {});
+  });
+  /** 全部收藏存成一个文件，存到哪由用户在系统的对话框里选。 */
+  const saveStars = async (kind: "anki" | "csv") => {
+    const all = await stars();
+    const name = say("翻译收藏", "Starred translations");
+    const done = kind === "anki"
+      ? await files.save(`${name}.txt`, ankiOf(all))
+      : await files.save(`${name}.csv`, csvOf(all, [say("原文", "Original"), say("译文", "Translation"), say("原文语言", "From"), say("译文语言", "To")]));
+    if (!done) return;
+    saving.set(false);
+    toast(say(`存好了 ${all.length} 条收藏`, `Saved ${all.length} starred`));
   };
   const drop = async (entry: Entry) => {
     opened.set(null);
@@ -124,18 +211,36 @@ export function TranslateDesk(props: { settings?: boolean }) {
     await forget(entry.id);
   };
   const copy = () => void perform(async () => {
-    const one = ready();
-    if (one) await copyText(one.text);
+    // 没翻完的也能拿走已经出来的
+    const one = shown();
+    if (one?.text && !going()) await copyText(one.text);
   });
-  const here = { when: "always", scope: "window" } as const;
-  keymap.bind("mod+n", fresh, here);
-  keymap.bind("mod+f", () => box?.focus(), here);
-  keymap.bind("mod+enter", copy, here);
-  keymap.bind("mod+shift+s", swap, here);
-  keymap.bind("escape", () => (side() !== "made" ? side.set("made") : clearing() ? clearing.set(false) : query.set("")), here);
+  /** 文字文件填进左页，图片交给“翻译图片里的字”。 */
+  const dropped = (path: string) => perform(async () => {
+    over.set(false);
+    if (PICTURES.test(path)) return props.picture(path);
+    const words = await program.json<string | null>("translate", ["read", path], { seconds: 10 });
+    if (words === null) return toast(say("这个文件里没有能读的文字", "There’s no readable text in this file"), true);
+    about(null);
+    write(words);
+  });
+  const setup = () => openWindow("prefs");
+  const halt = () => engine() && stop(engine()!);
+  effect(() => { text(); untracked(() => hot.set(null)); });
+
+  const always = { when: "always", scope: "window" } as const;
+  keymap.bind("mod+n", fresh, always);
+  keymap.bind("mod+f", () => box?.focus(), always);
+  keymap.bind("mod+enter", copy, always);
+  keymap.bind("mod+shift+s", swap, always);
+  keymap.bind("mod+.", halt, always);
+  for (const n of [1, 2, 3]) keymap.bind(`mod+${n}`, () => { const one = now().engines[n - 1]; if (one) only.set(one); }, always);
+  keymap.bind("escape", () => (picking() ? picking.set(null) : clearing() ? clearing.set(false) : saving() ? saving.set(false) : query.set("")), always);
 
   /** 中缝往里暗一点，像真的折过。 */
   const fold = (towards: string) => `linear-gradient(${towards}, rgba(0, 0, 0, ${look().dark ? 0.22 : 0.07}), rgba(0, 0, 0, 0))`;
+  const reading = (one: string) => one !== "" && speaking() === one;
+  const status = () => (shown()?.waiting ? say(`${nameOf(engine()!)}让等一等，马上自己再试`, `${nameOf(engine()!)} asked to wait. Retrying soon`) : say("正在翻", "Translating"));
 
   return (
     <View class={look().font} style={{ flex: 1, flexDirection: "row" }}>
@@ -144,13 +249,23 @@ export function TranslateDesk(props: { settings?: boolean }) {
         <View style={{ paddingHorizontal: 12, paddingBottom: 8, gap: 8 }}>
           <SearchBox handle={(node) => (box = node)} label={say("搜翻过的", "Search history")} value={query()} onChange={query.set} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Segments label={say("看哪些", "Show")} value={starred() ? "starred" : "all"} options={[{ value: "all", title: say("全部", "All") }, { value: "starred", title: say("收藏", "Starred") }]} onChange={(v) => starred.set(v === "starred")} />
+            <Segments label={say("看哪些", "Show")} value={starred() ? "starred" : "all"} options={[{ value: "all", title: say("全部", "All") }, { value: "starred", title: say("收藏", "Starred") }]} onChange={(v) => { starred.set(v === "starred"); clearing.set(false); saving.set(false); }} />
             <View style={{ flex: 1 }} />
             <If when={!starred() && !query().trim() && entries()?.some((e) => !e.starred)}><Act bare symbol="trash" title={say("清空历史", "Clear history")} onPress={() => clearing.set(!clearing())} /></If>
+            <If when={starred() && !query().trim() && entries()?.length}><Act bare symbol="square.and.arrow.up" title={say("把收藏存成文件", "Save starred to a file")} onPress={() => saving.set(!saving())} /></If>
           </View>
+          <If when={saving()}>
+            <View style={{ padding: 12, gap: 10, borderRadius: 12, backgroundColor: page().water }}>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: page().text }}>{say("全部收藏存成一个文件。给 Anki 的，在 Anki 的“文件”菜单里选“导入”", "Saves everything you’ve starred. For Anki, open the file with File, Import")}</Text>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                <Act strong title={say("给 Anki", "For Anki")} onPress={() => perform(() => saveStars("anki"))} />
+                <Act title={say("CSV 表格", "CSV")} onPress={() => perform(() => saveStars("csv"))} />
+              </View>
+            </View>
+          </If>
           <If when={clearing()}>
             <View style={{ padding: 12, gap: 10, borderRadius: 12, backgroundColor: page().water }}>
-              <Text style={{ fontSize: 12, lineHeight: 18, color: page().text }}>{say("清空以后找不回来，收藏的会留下", "This can’t be undone. Starred ones stay")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: page().text }}>{say("没收藏的都删掉，收藏的会留下", "Deletes everything you haven’t starred")}</Text>
               <View style={{ flexDirection: "row", gap: 6 }}>
                 <Act strong title={say("清空", "Clear")} onPress={() => perform(async () => {
                   clearing.set(false);
@@ -175,96 +290,114 @@ export function TranslateDesk(props: { settings?: boolean }) {
             {(entry) => <Past entry={entry()} on={opened() === entry().id} open={() => show(entry())} mark={() => perform(() => mark(entry(), !entry().starred))} drop={() => perform(() => drop(entry()))} />}
           </List>
         </If>
+        <If when={gone().length}>
+          <View role="alert" style={{ margin: 10, paddingLeft: 12, paddingRight: 6, height: 40, gap: 8, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: page().water }}>
+            <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`删掉了 ${gone().length} 条`, gone().length === 1 ? "Deleted" : `Deleted ${gone().length}`)}</Text>
+            <Act title={say("撤销", "Undo")} onPress={() => perform(restore)} />
+          </View>
+        </If>
       </View>
 
       <View style={{ flex: 1, backgroundColor: page().panel }}>
         <TitleBar style={{ height: BAR, paddingHorizontal: 20, alignItems: "center" }}>
-          <View style={{ flex: 1, paddingLeft: 10, flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ fontSize: 15, fontWeight: 600, numberOfLines: 1, color: page().text }}>{best()?.from ? languageOf(best()!.from) : say("原文", "Original")}</Text>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+            <Tongue
+              label={say("原文是哪种语言", "Translate from")} value={from()} auto={say("自动认", "Detect")}
+              title={source() ? languageOf(source()) : say("自动认", "Detect")} note={source() && !from() ? say("自动认的", "detected") : undefined}
+              open={picking() === "from"} toggle={(open) => picking.set(open ? "from" : null)} choose={from.set}
+            />
           </View>
           <Act bare symbol="arrow.left.arrow.right" title={say("换方向", "Swap languages")} disabled={!ready() || !ready()!.from} onPress={swap} />
-          <View style={{ flex: 1, paddingLeft: 10, gap: 8, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
-            <View
-              role="button"
-              accessibilityLabel={say("翻成哪种语言", "Translate to")}
-              accessibilityState={{ expanded: side() === "languages" }}
-              onPress={() => side.set(side() === "languages" ? "made" : "languages")}
-              hoverStyle={{ backgroundColor: page().selected }}
-              style={{ flexShrink: 1, height: 28, paddingHorizontal: 10, gap: 6, borderRadius: 14, flexDirection: "row", alignItems: "center" }}
-            >
-              <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: 600, numberOfLines: 1, color: page().text }}>{to() ? languageOf(to()) : best() ? languageOf(best()!.to) : say("自动", "Automatic")}</Text>
-              <Symbol name={side() === "languages" ? "chevron.up" : "chevron.down"} size={10} />
-            </View>
+          <View style={{ flex: 1, gap: 8, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
+            <Tongue
+              label={say("翻成哪种语言", "Translate to")} value={to()} auto={say(`自动，${languageOf(now().mine)}和${languageOf(now().other)}互译`, `Automatic, ${languageOf(now().mine)} or ${languageOf(now().other)}`)}
+              title={target() ? languageOf(target()) : say("自动", "Automatic")}
+              open={picking() === "to"} toggle={(open) => picking.set(open ? "to" : null)} choose={to.set}
+            />
             <View style={{ flex: 1 }} />
-            <Act bare symbol="slider.horizontal.3" title={say("翻译设置", "Translation settings")} on={side() === "settings"} onPress={() => side.set(side() === "settings" ? "made" : "settings")} />
+            <Act bare symbol="slider.horizontal.3" title={say("翻译设置", "Translation settings")} onPress={setup} />
             <Tune />
           </View>
         </TitleBar>
 
         <View style={{ flex: 1, marginHorizontal: 20, marginBottom: 20, flexDirection: "row", borderRadius: 12, boxShadow: `0 10px 30px rgba(0, 0, 0, ${look().dark ? 0.35 : 0.1})` }}>
-          <View style={{ flex: 1, overflow: "hidden", borderTopLeftRadius: 12, borderBottomLeftRadius: 12, backgroundColor: page().water }}>
+          <View
+            onFileDragEnter={() => over.set(true)} onFileDragLeave={() => over.set(false)} onFileDrop={({ uris }) => uris[0] && void dropped(here.pathOf(uris[0]))}
+            onMouseEnter={() => (lead = "left")} onMouseLeave={() => hot.set(null)}
+            style={{ flex: 1, overflow: "hidden", borderTopLeftRadius: 12, borderBottomLeftRadius: 12, backgroundColor: page().water }}
+          >
             <View style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 26, backgroundImage: fold("270deg") }} />
             <View style={{ flex: 1 }} onLayout={({ bounds }) => paper.set(bounds.size.height)}>
-              <Lines top={LINE / 2} height={ruled() ? paper() : 0} />
-              <Input
-                testID="text"
-                ref={(node) => (left = node)}
-                multiline
-                autoFocus
-                autoCorrect={false}
-                autoCapitalize="none"
-                accessibilityLabel={say("原文", "Original")}
-                placeholder={say("写点什么，停下来就翻", "Write something. It translates when you pause")}
-                value={text()}
-                onChange={({ value }) => write(value)}
-                onContentSizeChange={({ size }) => written.set(size.height)}
-                style={{ flex: 1, paddingHorizontal: EDGE, paddingVertical: LINE / 2, fontSize: 17, lineHeight: LINE, color: page().text, placeholderColor: page().sub }}
-              />
+              <Scroll testID="left" ref={(node) => (pages.left = node)} scrollEventThrottle={16} onScroll={({ offset }) => scrolled("left", offset.y)} style={{ flex: 1 }}>
+                <View onWheel={wheel} onMouseMove={({ position }) => point(0, position.y)} style={{ height: leftTall() }}>
+                  <Lines top={top} height={leftTall()} y={y.left()} view={paper()} />
+                  <If when={paired()}><Marks parts={blocks().map((block) => ({ text: block.raw, gap: block.gap }))} top={top + LINE * (/^\n*/.exec(text())![0].length)} on={litLeft} tops={tops.left.set} /></If>
+                  <Input
+                    testID="text"
+                    ref={(node) => (left = node)}
+                    multiline
+                    autoFocus
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    scrollbar={false}
+                    accessibilityLabel={say("原文", "Original")}
+                    placeholder={say("写点什么，停下来就翻", "Write something. It translates when you pause")}
+                    value={text()}
+                    onChange={({ value }) => write(value)}
+                    onCaretMove={({ bounds }) => follow(bounds)}
+                    onContentSizeChange={({ size }) => written.set(size.height)}
+                    style={{ height: leftTall(), paddingHorizontal: EDGE, paddingVertical: top, ...ink, color: page().text, placeholderColor: page().sub }}
+                  />
+                </View>
+              </Scroll>
             </View>
             <Foot>
               <Act title={say("另起一页", "New page")} disabled={!text()} onPress={fresh} />
-              <If when={text().trim()}><Act bare symbol={speaking() === text().trim() ? "stop.fill" : "speaker.wave.2"} title={speaking() === text().trim() ? say("别念了", "Stop reading") : say("念原文", "Read the original")} onPress={() => perform(() => speak(text().trim(), best()?.from ?? ""))} /></If>
-              <View style={{ flex: 1 }} />
-              <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{text() ? say(`${text().length} 个字`, `${text().length} characters`) : ""}</Text>
-            </Foot>
-          </View>
-          <View style={{ width: 1, backgroundColor: page().shore }} />
-          <View style={{ flex: 1, overflow: "hidden", borderTopRightRadius: 12, borderBottomRightRadius: 12, backgroundColor: page().water }}>
-            <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 26, backgroundImage: fold("90deg") }} />
-            <If when={side() === "made"} else={
-              <Scroll style={{ flex: 1 }}>
-                <View style={{ padding: 24 }}>
-                  <If when={side() === "languages"} else={<Setup />}><Languages value={to()} choose={aim} /></If>
-                </View>
-              </Scroll>
-            }>
-              <View style={{ flex: 1 }}>
-                <If when={many()}>
-                  <View style={{ height: LINE * 1.5, paddingTop: 14, paddingHorizontal: EDGE - 8, flexDirection: "row" }}>
-                    <Segments label={say("看谁翻的", "Translated by")} value={engine()!} options={now().engines.map((value) => ({ value, title: brief(nameOf(value)) }))} onChange={(v) => only.set(v)} />
+              <If when={text().trim()}><Act bare symbol={reading(text().trim()) ? "stop.fill" : "speaker.wave.2"} title={reading(text().trim()) ? say("别念了", "Stop reading") : say("念原文", "Read the original")} onPress={() => perform(() => speak(text().trim(), source()))} /></If>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <If when={breaks()} else={<Text style={{ fontSize: 12, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{text() ? say(`${text().length} 个字`, `${text().length} characters`) : ""}</Text>}>
+                  <View role="button" accessibilityLabel={now().join ? say("断开的行接好了，点一下照原样翻", "Broken lines were joined. Click to keep them") : say("接上断开的行", "Join broken lines")} onPress={() => void perform(() => change({ join: !now().join }))} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 26, maxWidth: "100%", paddingHorizontal: 9, borderRadius: 13, justifyContent: "center" }}>
+                    <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{now().join ? say(`接好了 ${breaks()} 处断行`, `Joined ${breaks()} broken lines`) : say(`接上 ${breaks()} 处断行`, `Join ${breaks()} broken lines`)}</Text>
                   </View>
                 </If>
-                <Scroll style={{ flex: 1 }}>
-                  <View onLayout={({ bounds }) => tall.set(bounds.size.height)} style={{ minHeight: paper() - (many() ? LINE * 1.5 : 0), paddingHorizontal: EDGE, paddingTop: many() ? 0 : LINE / 2, paddingBottom: LINE / 2 }}>
-                    <Lines top={many() ? 0 : LINE / 2} height={ruled() ? tall() : 0} />
-                    <Text testID="made" accessibilityLiveRegion="polite" style={{ userSelect: "text", fontSize: 17, lineHeight: LINE, color: ready() || failed() ? page().text : page().sub }}>
-                      {!engine() ? say("还没有打开哪个引擎，去翻译设置里打开一个", "No engine is on. Turn one on in translation settings")
-                        : !text().trim() ? say("译文写在这一页", "The translation goes on this page")
-                        : (ready()?.text ?? (trouble() ? "" : failed()) ?? say("正在翻", "Translating"))}
-                    </Text>
-                    <If when={entry()}>{(found) => <View style={{ marginTop: LINE }}><Meaning entry={found()} color={page().text} sub={page().sub} line={LINE} /></View>}</If>
-                    <If when={trouble()}>{(one) => <View style={{ padding: 14, borderRadius: 14, backgroundColor: page().water }}><AiTrouble error={one()} again={(link) => again(engine()!, link)} /></View>}</If>
-                    <If when={(failed() && !trouble()) || !engine()}><View style={{ marginTop: LINE / 2, alignSelf: "flex-start", borderRadius: 14, backgroundColor: page().water }}><Act title={say("翻译设置", "Translation settings")} onPress={() => side.set("settings")} /></View></If>
-                  </View>
-                </Scroll>
-                <Foot>
-                  <Act strong title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!ready()} onPress={copy} />
-                  <Act bare symbol={ready() && speaking() === ready()!.text ? "stop.fill" : "speaker.wave.2"} title={ready() && speaking() === ready()!.text ? say("别念了", "Stop reading") : say("念译文", "Read the translation")} disabled={!ready()} onPress={() => perform(() => speak(ready()!.text, ready()!.to))} />
-                  <View style={{ flex: 1 }} />
-                  <Act bare symbol={current()?.starred ? "star.fill" : "star"} title={current()?.starred ? say("取消收藏", "Unstar") : say("收藏", "Star")} on={current()?.starred === 1} disabled={!ready()} onPress={() => perform(save)} />
-                </Foot>
+              </View>
+            </Foot>
+            <If when={over()}><View style={{ pointerEvents: "none", position: "absolute", left: 8, right: 8, top: 8, bottom: 8, borderRadius: 10, borderWidth: 2, borderStyle: "dashed", borderColor: accent(), backgroundColor: fade(accent(), 0.08), alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 14, fontWeight: 600, color: page().text }}>{say("松手就翻，图片也行", "Drop to translate. Pictures work too")}</Text></View></If>
+          </View>
+          <View style={{ width: 1, backgroundColor: page().shore }} />
+          <View onMouseEnter={() => (lead = "right")} onMouseLeave={() => hot.set(null)} style={{ flex: 1, overflow: "hidden", borderTopRightRadius: 12, borderBottomRightRadius: 12, backgroundColor: page().water }}>
+            <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 26, backgroundImage: fold("90deg") }} />
+            <If when={many()}>
+              <View style={{ height: LINE * 1.5, paddingTop: 14, paddingHorizontal: EDGE - 8, flexDirection: "row" }}>
+                <Segments label={say("看谁翻的", "Translated by")} value={engine()!} options={now().engines.map((value) => ({ value, title: brief(nameOf(value)) }))} onChange={(v) => only.set(v)} />
               </View>
             </If>
+            <Scroll testID="right" ref={(node) => (pages.right = node)} scrollEventThrottle={16} onScroll={({ offset }) => scrolled("right", offset.y)} style={{ flex: 1 }}>
+              <View onLayout={({ bounds }) => tall.set(bounds.size.height)} onMouseMove={({ position }) => point(1, position.y)} style={{ minHeight: paper() - (many() ? LINE * 1.5 : 0), paddingHorizontal: EDGE, paddingTop: madeTop(), paddingBottom: top }}>
+                <Lines top={madeTop()} height={tall()} y={y.right()} view={paper()} />
+                <If when={paired()}><Marks parts={rows()} top={madeTop()} on={lit} tops={tops.right.set} /></If>
+                <If when={engine()} else={
+                  <View style={{ paddingTop: 6, gap: 12, alignItems: "flex-start" }}>
+                    <Text style={{ ...ink, color: page().sub }}>{say("还没有打开哪个引擎", "No engine is on")}</Text>
+                    <Act strong title={say("用系统翻译", "Use the macOS translator")} onPress={() => perform(() => change({ engines: ["system"] }))} />
+                  </View>
+                }>
+                  <Text testID="made" style={{ userSelect: "text", ...ink, color: shown()?.text ? page().text : shown()?.old ? fade(page().text, 0.35) : page().sub }}>
+                    {!text().trim() ? say("译文写在这一页", "The translation goes on this page") : shown()?.text || shown()?.old || (going() || !shown() ? status() : "")}
+                    <If when={going() && shown()?.text}><Text style={{ color: accent() }}>▍</Text></If>
+                  </Text>
+                </If>
+                <If when={entry()}>{(found) => <View style={{ marginTop: LINE }}><Meaning entry={found()} color={page().text} sub={page().sub} line={LINE} /></View>}</If>
+                <If when={shown()?.state === "failed" || shown()?.state === "stopped"}><Margin answer={shown()!} ways={{ again: (more) => again(engine()!, more), setup, pick: picking.set }} /></If>
+                <If when={!entry() && ready()?.from ? ready() : undefined}>{(answer) => <Check source={text().trim()} answer={answer()} engine={engine()!} setup={setup} />}</If>
+              </View>
+            </Scroll>
+            <Foot>
+              <If when={going()} else={<Act strong title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!shown()?.text} onPress={copy} />}><Act title={say("停", "Stop")} symbol="stop.fill" onPress={halt} /></If>
+              <Act bare symbol={reading(ready()?.text ?? "") ? "stop.fill" : "speaker.wave.2"} title={reading(ready()?.text ?? "") ? say("别念了", "Stop reading") : say("念译文", "Read the translation")} disabled={!ready()} onPress={() => perform(() => speak(ready()!.text, ready()!.to))} />
+              <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{going() && (shown()?.text || shown()?.old) ? status() : ""}</Text>
+              <Act bare symbol={marked() ? "star.fill" : "star"} title={marked() ? say("取消收藏", "Unstar") : say("收藏", "Star")} on={marked()} disabled={!ready()} onPress={() => perform(save)} />
+            </Foot>
           </View>
         </View>
       </View>
@@ -272,46 +405,8 @@ export function TranslateDesk(props: { settings?: boolean }) {
   );
 }
 
-/** 稿纸的横线。用一条条细线，重复的渐变在有的行会画丢。 */
-function Lines(props: { top: number; height: number }) {
-  return (
-    <View style={{ pointerEvents: "none", position: "absolute", left: EDGE, right: EDGE, top: props.top }}>
-      <Each of={Array.from({ length: Math.max(0, Math.floor((props.height - props.top) / LINE)) }, (_, i) => i)} key={(i) => i}>
-        {() => <View style={{ height: 1, marginTop: LINE - 1, backgroundColor: fade(accent(), 0.22) }} />}
-      </Each>
-    </View>
-  );
-}
-
 function Foot(props: { children: JSX.Element | JSX.Element[] }) {
   return <View style={{ height: 52, paddingHorizontal: EDGE - 8, gap: 8, flexDirection: "row", alignItems: "center" }}>{props.children}</View>;
-}
-
-/** 二十种语言一眼看全，不用翻菜单。 */
-function Languages(props: { value: string; choose: (language: string) => void }) {
-  const auto = () => say(`自动，${languageOf(now().mine)}和${languageOf(now().other)}互译`, `Automatic, ${languageOf(now().mine)} ↔ ${languageOf(now().other)}`);
-  return (
-    <View role="radiogroup" accessibilityLabel={say("翻成哪种语言", "Translate to")} style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4 }}>
-      <Each of={[{ value: "", title: auto() }, ...LANGUAGES]} key={(l) => l.value}>
-        {(language) => {
-          const on = () => props.value === language().value;
-          return (
-            <View
-              role="radio"
-              accessibilityLabel={language().title}
-              accessibilityState={{ checked: on() }}
-              onPress={() => props.choose(language().value)}
-              hoverStyle={{ backgroundColor: page().selected }}
-              style={{ width: language().value ? "50%" : "100%", height: 36, paddingHorizontal: 12, borderRadius: 9, flexDirection: "row", alignItems: "center", backgroundColor: on() ? fade(accent(), 0.18) : "transparent" }}
-            >
-              <Text style={{ flex: 1, fontSize: 14, numberOfLines: 1, fontWeight: on() ? 600 : 400, color: page().text }}>{language().title}</Text>
-              <If when={on()}><Symbol name="checkmark" size={11} color={page().text} /></If>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
-  );
 }
 
 function Past(props: { entry: Entry; on: boolean; open: () => void; mark: () => void; drop: () => void }) {

@@ -1,5 +1,5 @@
 // 一页开关。左边上面是开关，亮着就是开；下面一排键是锁屏、睡眠这些，按了就做；右边直接找系统设置的哪一页。
-import { accent, Act, BAR, Desk, DeskBar, fade, inkOn, Looks, Nothing, openInAtlas, page, perform, say, SearchBox, SettingGroup, Shortcuts, Symbol } from "atlas-sdk";
+import { accent, Act, AppsSetting, BAR, Desk, DeskBar, fade, inkOn, Looks, Nothing, openCommand, openInAtlas, page, perform, say, SearchBox, SettingGroup, Shortcuts, Symbol } from "atlas-sdk";
 import { cleanup, computed, Image, type InputRef, keymap, List, Scroll, signal, Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
@@ -16,7 +16,8 @@ const GROUPS: { title: () => string; ids: string[] }[] = [
   { title: () => say("声音和连接", "Sound and connections"), ids: ["mic", "sound", "wifi", "bluetooth"] },
   { title: () => say("桌面和访达", "Desktop and Finder"), ids: ["desktop", "hidden", "extensions", "dock", "stage"] },
 ];
-const KEYS: { id: Deed; symbol: string; title: () => string }[][] = [
+/** `quit` 和 `disks` 先列出来让用户挑，别的按了就做。 */
+const KEYS: { id: Deed | "quit" | "disks"; symbol: string; title: () => string }[][] = [
   [
     { id: "lock", symbol: "lock.fill", title: () => say("锁屏", "Lock") },
     { id: "sleep", symbol: "moon.zzz.fill", title: () => say("睡眠", "Sleep") },
@@ -25,8 +26,8 @@ const KEYS: { id: Deed; symbol: string; title: () => string }[][] = [
   ],
   [
     { id: "hide-others", symbol: "square.on.square.dashed", title: () => say("隐藏其他", "Hide others") },
-    { id: "quit-all", symbol: "xmark.app.fill", title: () => say("全部退出", "Quit all") },
-    { id: "eject", symbol: "eject.fill", title: () => say("推出磁盘", "Eject disks") },
+    { id: "quit", symbol: "xmark.app.fill", title: () => say("退出应用", "Quit apps") },
+    { id: "disks", symbol: "eject.fill", title: () => say("推出磁盘", "Eject disks") },
     { id: "empty-trash", symbol: "trash.fill", title: () => say("清废纸篓", "Empty Trash") },
   ],
   [
@@ -118,6 +119,7 @@ function Tile(props: { one: Switch; width: number; onPress: () => void }) {
   );
 }
 
+const press = (id: Deed | "quit" | "disks") => (id === "quit" || id === "disks" ? openCommand(id) : deeds[id]());
 /** 按了就做的一排键，三组。 */
 function Keys() {
   return (
@@ -127,7 +129,7 @@ function Keys() {
           <View role="group" style={{ flexGrow: group().length, flexBasis: 0, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 18, flexDirection: "row", backgroundColor: page().water }}>
             <Each of={group()} key={(k) => k.id}>
               {(key) => (
-                <View role="button" accessibilityLabel={key().title()} onPress={() => void perform(deeds[key().id])} style={{ flex: 1, paddingHorizontal: 2, gap: 5, alignItems: "center" }} hoverStyle={{ opacity: 0.75 }} activeStyle={{ opacity: 0.55 }}>
+                <View role="button" accessibilityLabel={key().title()} onPress={() => void perform(() => press(key().id))} style={{ flex: 1, paddingHorizontal: 2, gap: 5, alignItems: "center" }} hoverStyle={{ opacity: 0.75 }} activeStyle={{ opacity: 0.55 }}>
                   <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: fade(accent(), 0.15) }}><Symbol name={key().symbol} size={15} color={accent()} /></View>
                   <Text style={{ fontSize: 11, lineHeight: 14, textAlign: "center", numberOfLines: 2, color: page().text }}>{key().title()}</Text>
                 </View>
@@ -186,6 +188,12 @@ function Prefs(props: { back: () => void }) {
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 28, gap: 24 }}>
           <Looks width={118} />
+          <SettingGroup title={say("全部退出时，留着这些", "Keep these when quitting all")}>
+            <View style={{ paddingVertical: 11, gap: 9 }}>
+              <AppsSetting id="keep" label={say("全部退出时，留着这些", "Keep these when quitting all")} />
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("自己挑着退的不受影响", "You can still quit them one by one")}</Text>
+            </View>
+          </SettingGroup>
           <Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("常用的几条各配一个键，在哪个应用里按都管用。关机、重启、清空废纸篓按了也会先问你", "Give the ones you use a shortcut that works in any app. Shutting down, restarting and emptying the Trash still ask first")}</Text>
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 20 }}>
             <View style={{ flex: 1, gap: 24 }}>
@@ -193,7 +201,7 @@ function Prefs(props: { back: () => void }) {
               <SettingGroup title={say("离开一会儿", "Stepping away")}><Shortcuts only={["lock", "sleep", "display-off", "screensaver"]} /></SettingGroup>
             </View>
             <View style={{ flex: 1, gap: 24 }}>
-              <SettingGroup title={say("收拾", "Tidying up")}><Shortcuts only={["hide-others", "quit-all", "eject", "empty-trash"]} /></SettingGroup>
+              <SettingGroup title={say("收拾", "Tidying up")}><Shortcuts only={["quit", "quit-all", "hide-others", "disks", "eject", "empty-trash"]} /></SettingGroup>
               <SettingGroup title={say("系统", "System")}><Shortcuts only={["pages", "log-out", "restart", "shut-down"]} /></SettingGroup>
             </View>
           </View>

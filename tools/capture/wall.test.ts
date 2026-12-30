@@ -28,6 +28,7 @@ test("上下走到横向最近的一张", () => {
 test("来源、日期、找字", () => {
   expect(sourceOf(one("/p/长截图 2026-12-28 15.00.00 2.png"))).toBe("长截图");
   expect(sourceOf(one("/p/Scrolling capture 2026-12-28 15.00.00.png"))).toBe("Scrolling capture");
+  expect(sourceOf(one("/p/截图 2026-12-28 15.00.00 编的应用 2.png"))).toBe("截图");
   expect(sourceOf(one("/p/猫.png"))).toBe("");
   expect(sourceOf(one("/p/截图 2026-12-28 15.00.00.png", { ours: false }))).toBe("");
   expect(dayOf(new Date(2026, 11, 27, 23, 59).getTime(), now)).toBe("昨天");

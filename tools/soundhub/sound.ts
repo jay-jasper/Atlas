@@ -24,7 +24,7 @@ const found = signal<Record<Way, Device[]> | null>(null);
 const sounding = signal<App[]>([]);
 const old = signal(false);
 /** 设备的先后，和一直用哪个麦克风。名字记着，没连着的也留得住位置。 */
-const options = saved<{ order: Record<Way, string[]>; lock: string; names: Record<string, string> }>("options", { order: { out: [], in: [] }, lock: "", names: {} });
+const options = saved<{ order: Record<Way, string[]>; lock: string; names: Record<string, string>; /** 耳机断开时外放压到多少，0 到 1；没有或小于 0 是不压。 */ soft?: number }>("options", { order: { out: [], in: [] }, lock: "", names: {} });
 /** 只记调过的；调回原样就删掉，那个应用完全不碰。 */
 const wants = saved<Record<string, Want>>("wants", {});
 
@@ -35,6 +35,7 @@ export const tooOld = () => old();
 export const adjusted = () => wants();
 export const of = (id: string) => wants()[id] ?? PLAIN;
 export const lock = () => options().lock;
+export const soft = () => options().soft ?? -1;
 /** 按用户排的先后。 */
 export function devices(way: Way): Device[] {
   const order = options().order[way];
@@ -61,7 +62,7 @@ export const send = async (message: object) => void (await (await connect()).sen
 
 function hear(m: Message): void {
   // 刚启动，或者意外退出后重新启动：它什么都不知道，全说一遍。等一下再发，重启后的编号才换好
-  if (m.ready) return void setTimeout(() => void send({ order: options().order, lock: options().lock, wants: wants(), look: eyes > 0 }));
+  if (m.ready) return void setTimeout(() => void send({ order: options().order, lock: options().lock, soft: soft(), wants: wants(), look: eyes > 0 }));
   if (m.devices) found.set(m.devices);
   if (m.apps) { sounding.set(m.apps); old.set(m.old === true); }
   if (m.lock) void options.set({ ...options(), lock: m.lock });
@@ -80,6 +81,11 @@ export const setDevice = (way: Way, id: string, change: { use?: true; volume?: n
 export async function setLock(id: string): Promise<void> {
   await options.set({ ...options(), lock: id });
   await send({ lock: id });
+}
+/** 耳机断开时把外放压到多少；-1 是不管。 */
+export async function setSoft(to: number): Promise<void> {
+  await options.set({ ...options(), soft: to });
+  await send({ soft: to });
 }
 /** 往前排一位。没连着的也留在顺序里。 */
 export async function moveUp(way: Way, id: string): Promise<void> {

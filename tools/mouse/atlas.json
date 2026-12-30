@@ -5,12 +5,12 @@
     "en": "Mouse"
   },
   "summary": {
-    "zh": "普通鼠标的侧键、手势、加速度随你定，滚轮像触控板一样顺",
-    "en": "Side buttons, gestures and acceleration your way, and a wheel that glides like a trackpad"
+    "zh": "普通鼠标的侧键、手势、速度随你定，滚轮像触控板一样顺",
+    "en": "Side buttons, gestures and pointer speed your way, and a wheel that glides like a trackpad"
   },
   "about": {
-    "zh": "普通鼠标也能好用：中键和侧键各做什么、按住拖动切换桌面、指针加不加速，都由你定。\n\n滚轮一格一格跳，打开“平滑滚动”就像触控板一样顺。几只鼠标可以各用各的方向。\n\n两样分开开关，只用一样也行。哪个应用里不想要，加进去就不管它。触控板和妙控鼠标不受影响。",
-    "en": "Get more out of an ordinary mouse. Choose what the middle and side buttons do, hold and drag to switch desktops, and turn pointer acceleration off.\n\nAn ordinary wheel jumps line by line. Smooth scrolling makes it glide like a trackpad, and each mouse can have its own direction.\n\nThe two switch on separately, so use just one if you like. Leave out any app where you don’t want them. Trackpads and Magic Mouse aren’t affected."
+    "zh": "普通鼠标也能好用：中键和侧键各做什么，都由你定，可以是后退前进、切换桌面、调音量，也可以是任意一个快捷键，或者别的工具的一条命令，比如锁屏。键更多的鼠标，按一下就能加进来。中键还能自动滚动，看长网页不用一直拨滚轮。\n\n每只鼠标的指针速度分开调，也能关掉加速度。鼠标旧了，点一下变成两下，打开“滤掉连点”就好。\n\n滚轮一格一格跳，打开“平滑滚动”就像触控板一样顺。几只鼠标可以各用各的方向。\n\n按键和滚轮分开开关，只用一样也行。哪个应用里不想要，加进去就不管它。触控板和妙控鼠标不受影响。",
+    "en": "Get more out of an ordinary mouse. Choose what the middle and side buttons do: go back and forward, switch desktops, change the volume, press any shortcut or run another tool’s command, such as locking the screen. If your mouse has more buttons, press one to add it. The middle button can also scroll long pages for you.\n\nSet the pointer speed for each mouse, and turn acceleration off. If an old mouse turns one click into two, filter the extra one out.\n\nAn ordinary wheel jumps line by line. Smooth scrolling makes it glide like a trackpad, and each mouse can have its own direction.\n\nButtons and wheel switch on separately, so use just one if you like. Leave out any app where you don’t want them. Trackpads and Magic Mouse aren’t affected."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -108,7 +108,17 @@
         "滚轮",
         "方向",
         "反向",
-        "设置"
+        "设置",
+        "speed",
+        "autoscroll",
+        "double click",
+        "debounce",
+        "volume",
+        "速度",
+        "自动滚动",
+        "连点",
+        "双击",
+        "音量"
       ]
     },
     {
@@ -190,6 +200,13 @@
           }
         },
         {
+          "value": "auto",
+          "title": {
+            "zh": "自动滚动",
+            "en": "Auto scroll"
+          }
+        },
+        {
           "value": "drag",
           "title": {
             "zh": "按住拖动切换桌面",
@@ -243,6 +260,62 @@
           "title": {
             "zh": "关闭标签或窗口",
             "en": "Close tab or window"
+          }
+        },
+        {
+          "value": "keys",
+          "title": {
+            "zh": "按一个快捷键",
+            "en": "Press a shortcut"
+          }
+        },
+        {
+          "value": "run",
+          "title": {
+            "zh": "运行一条命令",
+            "en": "Run a command"
+          }
+        },
+        {
+          "value": "play",
+          "title": {
+            "zh": "播放或暂停",
+            "en": "Play or pause"
+          }
+        },
+        {
+          "value": "previous",
+          "title": {
+            "zh": "上一首",
+            "en": "Previous track"
+          }
+        },
+        {
+          "value": "next",
+          "title": {
+            "zh": "下一首",
+            "en": "Next track"
+          }
+        },
+        {
+          "value": "louder",
+          "title": {
+            "zh": "大声一点",
+            "en": "Volume up"
+          }
+        },
+        {
+          "value": "quieter",
+          "title": {
+            "zh": "小声一点",
+            "en": "Volume down"
+          }
+        },
+        {
+          "value": "mute",
+          "title": {
+            "zh": "静音",
+            "en": "Mute"
           }
         }
       ]
@@ -332,6 +405,62 @@
             "zh": "关闭标签或窗口",
             "en": "Close tab or window"
           }
+        },
+        {
+          "value": "keys",
+          "title": {
+            "zh": "按一个快捷键",
+            "en": "Press a shortcut"
+          }
+        },
+        {
+          "value": "run",
+          "title": {
+            "zh": "运行一条命令",
+            "en": "Run a command"
+          }
+        },
+        {
+          "value": "play",
+          "title": {
+            "zh": "播放或暂停",
+            "en": "Play or pause"
+          }
+        },
+        {
+          "value": "previous",
+          "title": {
+            "zh": "上一首",
+            "en": "Previous track"
+          }
+        },
+        {
+          "value": "next",
+          "title": {
+            "zh": "下一首",
+            "en": "Next track"
+          }
+        },
+        {
+          "value": "louder",
+          "title": {
+            "zh": "大声一点",
+            "en": "Volume up"
+          }
+        },
+        {
+          "value": "quieter",
+          "title": {
+            "zh": "小声一点",
+            "en": "Volume down"
+          }
+        },
+        {
+          "value": "mute",
+          "title": {
+            "zh": "静音",
+            "en": "Mute"
+          }
         }
       ]
     },
@@ -420,6 +549,62 @@
             "zh": "关闭标签或窗口",
             "en": "Close tab or window"
           }
+        },
+        {
+          "value": "keys",
+          "title": {
+            "zh": "按一个快捷键",
+            "en": "Press a shortcut"
+          }
+        },
+        {
+          "value": "run",
+          "title": {
+            "zh": "运行一条命令",
+            "en": "Run a command"
+          }
+        },
+        {
+          "value": "play",
+          "title": {
+            "zh": "播放或暂停",
+            "en": "Play or pause"
+          }
+        },
+        {
+          "value": "previous",
+          "title": {
+            "zh": "上一首",
+            "en": "Previous track"
+          }
+        },
+        {
+          "value": "next",
+          "title": {
+            "zh": "下一首",
+            "en": "Next track"
+          }
+        },
+        {
+          "value": "louder",
+          "title": {
+            "zh": "大声一点",
+            "en": "Volume up"
+          }
+        },
+        {
+          "value": "quieter",
+          "title": {
+            "zh": "小声一点",
+            "en": "Volume down"
+          }
+        },
+        {
+          "value": "mute",
+          "title": {
+            "zh": "静音",
+            "en": "Mute"
+          }
         }
       ]
     },
@@ -431,6 +616,45 @@
         "en": "Turn off pointer acceleration"
       },
       "default": false
+    },
+    {
+      "id": "bounce",
+      "type": "select",
+      "title": {
+        "zh": "滤掉连点",
+        "en": "Fix accidental double clicks"
+      },
+      "default": "0",
+      "options": [
+        {
+          "value": "0",
+          "title": {
+            "zh": "关",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "40",
+          "title": {
+            "zh": "轻",
+            "en": "Light"
+          }
+        },
+        {
+          "value": "70",
+          "title": {
+            "zh": "中",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "100",
+          "title": {
+            "zh": "重",
+            "en": "Strong"
+          }
+        }
+      ]
     },
     {
       "id": "skip",
@@ -503,8 +727,12 @@
   ],
   "permissions": {
     "program": {
-      "zh": "听鼠标按键和滚轮，替你按快捷键，改指针加速度。打开哪样才听哪样",
-      "en": "Listens to mouse buttons and the wheel, presses shortcuts for you and changes pointer acceleration. Each part listens only while it’s on"
+      "zh": "听鼠标按键和滚轮，替你按快捷键，改指针速度和加速度。打开哪样才听哪样，左键和右键只在滤连点和自动滚动时听",
+      "en": "Listens to mouse buttons and the wheel, presses shortcuts for you and changes pointer speed and acceleration. Each part listens only while it’s on, and the left and right buttons only for filtering clicks and auto scroll"
+    },
+    "tools.run": {
+      "zh": "按鼠标键时，运行你给它选的那条命令，例如锁屏。没选过就用不到",
+      "en": "Runs the command you pick for a mouse button, such as locking the screen. Not needed until you pick one"
     }
   }
 }

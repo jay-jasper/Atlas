@@ -247,12 +247,10 @@ func health() throws -> [String: Any] {
 }
 
 // MARK: 程序
-/// 这个进程是替哪个应用干活的。浏览器的网页进程由系统启动，光看上一级找不到，要问系统。
-private let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
 /// 图标只在第一次见到时给，以后只说编号。
 private var shown = Set<String>()
 /// 上次列的时候每个进程一共用了多少处理器时间，两次相减就是这几秒的。
-private var spent: [Int32: Double] = [:]
+private var spent: [Int32: (time: Double, wrote: Double)] = [:]
 private var listed: Date?
 /// 上次问 `ps` 得到的别的用户的进程。
 private var strangers: (at: Date, all: [One]) = (.distantPast, [])
@@ -267,12 +265,13 @@ func everyone() -> [(pid: Int32, uid: UInt32)] {
     guard sysctl(&query, 4, &all, &size, nil, 0) == 0 else { return [] }
     return all.prefix(size / MemoryLayout<kinfo_proc>.stride).map { ($0.kp_proc.p_pid, $0.kp_eproc.e_ucred.cr_uid) }
 }
-func usage(_ pid: Int32) -> (time: Double, memory: Double)? {
+func usage(_ pid: Int32) -> (time: Double, memory: Double, wrote: Double)? {
     var usage = rusage_info_v4()
     guard withUnsafeMutablePointer(to: &usage, { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) } }) == 0 else { return nil }
-    return (Double(usage.ri_user_time + usage.ri_system_time) * tick, Double(usage.ri_phys_footprint))
+    return (Double(usage.ri_user_time + usage.ri_system_time) * tick, Double(usage.ri_phys_footprint), Double(usage.ri_diskio_byteswritten))
 }
-typealias One = (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String)
+/// `write` 是每秒往磁盘写多少，只有自己的进程读得到。
+typealias One = (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, write: Double)
 /// `ps` 有系统给的特权，别的用户的进程只能问它；它一次全列要几十毫秒，所以自己的进程自己算，别人的隔一次问一次，只有第一次没有上回可减时才全问它。
 func processes() throws -> [One] {
     let (me, now, all) = (getuid(), Date(), everyone())
@@ -280,13 +279,14 @@ func processes() throws -> [One] {
     let seconds = listed.map { now.timeIntervalSince($0) }.flatMap { $0 < 20 ? $0 : nil }
     let others = Set(all.map(\.uid)).subtracting([me]).map(String.init).joined(separator: ",")
     let mine = all.filter { $0.uid == me }.compactMap { one in usage(one.pid).map { (one.pid, $0) } }
-    defer { (spent, listed) = (Dictionary(mine.map { ($0.0, $0.1.time) }, uniquingKeysWith: { one, _ in one }), now) }
+    defer { (spent, listed) = (Dictionary(mine.map { ($0.0, ($0.1.time, $0.1.wrote)) }, uniquingKeysWith: { one, _ in one }), now) }
     let partly = seconds != nil && !others.isEmpty
     let before = spent
-    func own(_ pid: Int32, _ use: (time: Double, memory: Double)) -> One {
+    func own(_ pid: Int32, _ use: (time: Double, memory: Double, wrote: Double)) -> One {
         var name = [CChar](repeating: 0, count: 64)
         proc_name(pid, &name, 64)
-        return (pid, 100 * max(0, use.time - (before[pid] ?? 0)) / max(seconds ?? 0, 0.1), use.memory, me, String(cString: name))
+        let gap = max(seconds ?? 0, 0.1)
+        return (pid, 100 * max(0, use.time - (before[pid]?.time ?? 0)) / gap, use.memory, me, String(cString: name), before[pid].map { max(0, use.wrote - $0.wrote) / gap } ?? 0)
     }
     if partly, now.timeIntervalSince(strangers.at) < 5 {
         let alive = Set(all.map(\.pid))
@@ -295,7 +295,7 @@ func processes() throws -> [One] {
     let told = try must("/bin/ps", (partly ? ["-u", others] : ["-Ae"]) + ["-co", "pid=,pcpu=,rss=,uid=,comm="]).split(separator: "\n").compactMap { line -> One? in
         let parts = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true)
         guard parts.count == 5, let pid = Int32(parts[0]), let cpu = Double(parts[1]), let rss = Double(parts[2]), let uid = UInt32(parts[3]) else { return nil }
-        return (pid, cpu, uid == me ? usage(pid)?.memory ?? rss * 1024 : rss * 1024, uid, String(parts[4]))
+        return (pid, cpu, uid == me ? usage(pid)?.memory ?? rss * 1024 : rss * 1024, uid, String(parts[4]), 0)
     }
     strangers = (now, told.filter { $0.uid != me })
     return partly ? told + mine.map(own) : told
@@ -303,19 +303,19 @@ func processes() throws -> [One] {
 /// 应用的进程全给，合成一行时才加得对；别的只给最忙的。
 func programs() throws -> [String: Any] {
     let running = Dictionary(NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.pathExtension == "app" }.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { one, _ in one })
-    let all = try processes().map { one -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, app: Int32) in
+    let all = try processes().map { one -> (pid: Int32, cpu: Double, memory: Double, uid: UInt32, name: String, app: Int32, write: Double) in
         let app = responsible.map { $0(one.pid) } ?? owner(one.pid)?.processIdentifier ?? 0
-        return (one.pid, one.cpu, one.memory, one.uid, one.name, running[app] == nil ? 0 : app)
+        return (one.pid, one.cpu, one.memory, one.uid, one.name, running[app] == nil ? 0 : app, one.write)
     }
-    let busy = Set(all.sorted { $0.cpu > $1.cpu }.prefix(40).map(\.pid)).union(all.sorted { $0.memory > $1.memory }.prefix(40).map(\.pid))
+    let busy = Set(all.sorted { $0.cpu > $1.cpu }.prefix(40).map(\.pid)).union(all.sorted { $0.memory > $1.memory }.prefix(40).map(\.pid)).union(all.filter { $0.write > 0 }.sorted { $0.write > $1.write }.prefix(10).map(\.pid))
     var icons: [String: String] = [:]
     let apps = Set(all.map(\.app)).compactMap { running[$0] }.map { app -> [String: Any] in
         let (pid, name) = (app.processIdentifier, app.localizedName ?? "")
         let icon = app.bundleIdentifier ?? name
         if shown.insert(icon).inserted { icons[icon] = picture(app.icon, 40) }
-        return ["pid": pid, "started": started(pid), "mine": info(pid)?.pbi_uid == getuid(), "name": name, "icon": icon]
+        return ["pid": pid, "started": started(pid), "mine": info(pid)?.pbi_uid == getuid() && !guarded(pid, app: pid), "name": name, "icon": icon]
     }
-    return ["programs": all.filter { $0.app > 0 || busy.contains($0.pid) }.map { ["pid": $0.pid, "started": started($0.pid), "cpu": $0.cpu, "memory": $0.memory, "mine": $0.uid == getuid(), "name": $0.name, "app": $0.app] }, "apps": apps, "icons": icons]
+    return ["programs": all.filter { $0.app > 0 || busy.contains($0.pid) }.map { ["pid": $0.pid, "started": started($0.pid), "cpu": $0.cpu, "memory": $0.memory, "mine": $0.uid == getuid() && !guarded($0.pid, app: $0.app), "name": $0.name, "app": $0.app, "write": $0.write] }, "apps": apps, "icons": icons]
 }
 /// 请整个应用退出，和用户按 ⌘Q 一样，它还能问要不要保存。参数和 `end` 一样。
 func quit(_ args: [String]) throws -> Bool {
@@ -329,7 +329,7 @@ func quit(_ args: [String]) throws -> Bool {
 }
 
 if CommandLine.arguments.count > 1 { once([
-    "end": { try end($0) }, "quit": { try quit($0) }, "health": { _ in try health() },
+    "end": { try mayTouch($0); return try end($0) }, "quit": { try mayTouch($0); return try quit($0) }, "slow": slow, "reveal": reveal, "check": { _ in try check() }, "health": { _ in try health() },
     "battery-settings": { _ in NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!) },
 ]) }
 
@@ -367,11 +367,17 @@ let readers: [String: () -> Any?] = ["gpu": gpu, "heat": { smc?.heat() }, "power
 }]
 var plan = (every: 10.0, slow: ["space": 60.0], list: 0.0)
 var slow: [String: (at: Date, value: Any?)] = [:]
-/// 屏幕黑着：只留十秒一次的，给历史和提醒用。
-var dark = false
+/// 屏幕黑着或锁着：只留十秒一次的，给历史和提醒用。
+var (asleep, locked) = (false, false)
+var dark: Bool { asleep || locked }
+/// 五分钟没人碰电脑。菜单栏里的数没人在看，也慢下来。
+var idle = false
+func nobody() -> Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 300 }
 
 var last: (at: Date, disk: (read: Double, write: Double), network: (down: Double, up: Double))?
 func sample() {
+    let alone = nobody()
+    if alone != idle { idle = alone; pace() }
     let (now, disks) = (Date(), disk())
     var net = network()
     if let flows { net.down = flows.total() }
@@ -405,7 +411,7 @@ var timers: [Timer] = []
 func pace() {
     timers.forEach { $0.invalidate() }
     // 省电模式下，没开窗口就别取那么勤
-    let every = dark ? 10 : ProcessInfo.processInfo.isLowPowerModeEnabled && plan.every >= 2 ? max(5, plan.every) : plan.every
+    let every = dark || idle && plan.every >= 2 ? 10 : ProcessInfo.processInfo.isLowPowerModeEnabled && plan.every >= 2 ? max(5, plan.every) : plan.every
     timers = [.scheduledTimer(withTimeInterval: every, repeats: true) { _ in sample() }]
     if plan.list > 0, !dark { timers.append(.scheduledTimer(withTimeInterval: plan.list, repeats: true) { _ in list() }) }
     timers.forEach { $0.tolerance = $0.timeInterval / 5 }
@@ -420,7 +426,13 @@ listen { message in
 }
 for (name, off) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
     NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
-        dark = off
+        asleep = off
+        pace()
+    }
+}
+for (name, off) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+    DistributedNotificationCenter.default().addObserver(forName: .init(name), object: nil, queue: .main) { _ in
+        locked = off
         pace()
     }
 }

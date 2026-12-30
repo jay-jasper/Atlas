@@ -5,7 +5,7 @@ import { plain } from "./store";
 export type When = "now" | "keep" | "drop";
 const LETTER = /[\p{L}\p{N}]/u;
 /** 英文这类用空格分词的字母和数字，汉字不算。 */
-const wordy = (c: string) => LETTER.test(c) && c < "\u2e80";
+export const wordy = (c: string) => LETTER.test(c) && c < "\u2e80";
 
 /** 刚打完 `keyword` 就给出它前面的字，和要补回来的空格或标点。 */
 export function typed(text: string, keyword: string, when: When, inside: boolean): { before: string; tail: string; manner: Manner } | null {

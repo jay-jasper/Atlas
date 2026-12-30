@@ -1,13 +1,16 @@
-// 工作台的“布局”页：左边是存好的几套，中间按真实位置画出每个窗口，下面起名、放回去；没放好的逐个写原因。
+// “布局”页：左边是存好的几套，中间按真实位置画出每个窗口，拖边改大小、拖到另一格上对调，下面起名、放回去；没放好的逐个写原因。
 import { accent, Act, fade, page, perform, type Rect, say, saveSetting, Segments, setting, SideHead, Symbol, toast, Toggle, windows } from "atlas-sdk";
-import { cleanup, effect, Image, keymap, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { cleanup, effect, Image, keymap, PanResponder, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { windowState } from "nsh/desktop";
-import { KeyBox } from "../shared/KeyBox";
-import { allLayouts, current, forgetLayout, keepLayout, type Layout, layoutById, layoutsReady, nameFor, newId, restoreLayout, resultOf, sayDone, type Slot } from "./sets";
-import { Box, NameBox } from "./parts";
+import { type Cells, drag, grab, type Hold } from "./board";
+import { allLayouts, current, forgetLayout, keepLayout, type Layout, layoutById, layoutsReady, nameFor, newId, reshape, restoreLayout, resultOf, sayDone, type Slot, swap } from "./sets";
+import { Box, CURSORS, KeyChip, NameBox } from "./parts";
+import { dropped, Gone } from "./undo";
 
 type Display = { id: string; frame: Rect; area: Rect; gone?: boolean };
 const SIDE = 276;
+/** 拖边时落在多细的格子上。 */
+const CELLS: Cells = [24, 12];
 
 /** 有些屏幕现在没接着：按普通大小画在最右边，窗口还看得到。 */
 function withGone(slots: Slot[], screens: Display[]): Display[] {
@@ -22,7 +25,7 @@ function withGone(slots: Slot[], screens: Display[]): Display[] {
 }
 
 /** 几块屏幕和上面的窗口，缩到 `width × height` 里。窗口按从后往前画，最前面的在上面。 */
-function Picture(props: { slots: Slot[]; screens: Display[]; width: number; height: number; icons?: Record<string, string>; picked?: number | null; missed?: number[]; pick?: (at: number | null) => void }) {
+function Picture(props: { slots: Slot[]; screens: Display[]; width: number; height: number; icons?: Record<string, string>; picked?: number | null; missed?: number[]; pick?: (at: number | null) => void; /** 拖着改了。 */ change?: (next: Slot[]) => void }) {
   const big = () => props.pick !== undefined;
   const shown = () => withGone(props.slots, props.screens);
   const fit = () => {
@@ -43,8 +46,58 @@ function Picture(props: { slots: Slot[]; screens: Display[]; width: number; heig
   };
   // 选中的画在最上面：全屏大的窗口后面常常压着别的
   const order = () => props.slots.map((slot, at) => ({ slot, at })).reverse().sort((a, b) => Number(a.at === props.picked) - Number(b.at === props.picked));
+  /** 正拖着整格走：哪一格、指针在哪、底下是哪一格。 */
+  const carried = signal<{ at: number; x: number; y: number; onto: number | null } | null>(null);
+  /** 图上这一点是哪一格，叠着的算最上面的。 */
+  const slotAt = (x: number, y: number, but: number) =>
+    order().reverse().find(({ slot, at }) => {
+      const box = place(slot);
+      return at !== but && x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
+    })?.at ?? null;
+  const grip = (at: number) => {
+    let held: { hold: Exclude<Hold, "new">; start: Slot[]; from: [number, number]; moved: boolean } | null = null;
+    const slot = () => props.slots[at]!;
+    const board = () => {
+      const [, , w, h] = shown().find((s) => s.id === slot().screen)!.area;
+      return [w * fit().scale, h * fit().scale] as [number, number];
+    };
+    const holdAt = (x: number, y: number): Exclude<Hold, "new"> => {
+      const [w, h] = board();
+      const found = grab(slot().frame, [slot().frame[0] * w + x, slot().frame[1] * h + y], [w, h]);
+      return found === "new" ? [0, 0] : found;
+    };
+    const next = (dx: number, dy: number) => {
+      const [w, h] = board();
+      return drag(held!.hold, held!.start[at]!.frame, [0, 0], [dx / w, dy / h], CELLS);
+    };
+    const pan = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: ({ locationX: x, locationY: y }) => void (held = { hold: holdAt(x, y), start: props.slots, from: [x, y], moved: false }),
+      onPanResponderMove: (_, { dx, dy }) => {
+        if (!held || (!held.moved && Math.hypot(dx, dy) < 4)) return;
+        held.moved = true;
+        if (held.hold[0] || held.hold[1]) return props.change?.(reshape(held.start, at, next(dx, dy)));
+        const box = place(slot());
+        const [x, y] = [box.left + held.from[0] + dx, box.top + held.from[1] + dy];
+        carried.set({ at, x, y, onto: slotAt(x, y, at) });
+      },
+      onPanResponderRelease: (_, { dx, dy }) => {
+        const was = held;
+        const now = carried();
+        if (!was) return;
+        if (!was.moved) props.pick?.(at);
+        // 拖到另一格上是对调，拖到空的地方是挪过去
+        else if (now) props.change?.(now.onto !== null ? swap(was.start, at, now.onto) : was.start.map((one, i) => (i === at ? { ...one, frame: next(dx, dy) } : one)));
+        held = null;
+        carried.set(null);
+      },
+      onPanResponderTerminate: () => { held = null; carried.set(null); },
+    });
+    return { handlers: pan.panHandlers, cursor: (x: number, y: number) => CURSORS[String(holdAt(x, y))] };
+  };
   return (
-    <View style={{ width: props.width, height: props.height }}>
+    <View role={big() ? "group" : undefined} accessibilityLabel={big() ? say("屏幕和窗口", "Displays and windows") : undefined} style={{ width: props.width, height: props.height }}>
       <Each of={shown()} key={(s) => s.id}>
         {(screen) => (
           <View onPress={big() ? () => props.pick!(null) : undefined} style={{ ...put(screen().frame), overflow: "hidden", borderRadius: big() ? 12 : 3, backgroundColor: page().shore, borderWidth: screen().gone ? 1 : 0, borderStyle: "dashed", borderColor: fade(page().sub, 0.6), boxShadow: big() && !screen().gone ? `0 0 0 ${shown().length > 1 ? 2 : 5}px ${fade(page().text, 0.78)}, 0 18px 40px rgba(0, 0, 0, 0.18)` : "none" }}>
@@ -61,14 +114,18 @@ function Picture(props: { slots: Slot[]; screens: Display[]; width: number; heig
           const label = () => (slot().app ? slot().name : say("任意窗口", "Any window"));
           const off = () => props.missed?.includes(one().at) === true;
           if (!big()) return <View style={{ ...at(), borderRadius: 2, backgroundColor: slot().app ? page().water : fade(accent(), 0.4), borderWidth: 0.5, borderColor: fade(page().text, 0.35) }} />;
+          const { handlers, cursor } = grip(untracked(() => one().at));
+          const pointer = signal(CURSORS["0,0"]);
           return (
             <View
+              {...handlers}
+              onMouseMove={(e) => pointer.set(cursor(e.position.x, e.position.y))}
               role="button"
               accessibilityLabel={`${label()}${slot().title && slot().app ? ` ${slot().title}` : ""}`}
               accessibilityState={{ selected: on() }}
               onPress={() => props.pick!(one().at)}
               hoverStyle={{ borderColor: accent() }}
-              style={{ ...at(), overflow: "hidden", borderRadius: 8, borderWidth: on() ? 2 : 1, borderStyle: slot().app && !off() ? "solid" : "dashed", borderColor: on() ? accent() : fade(page().text, off() ? 0.55 : 0.26), backgroundColor: slot().app ? page().water : page().selected, boxShadow: "0 3px 12px rgba(0, 0, 0, 0.14)" }}
+              style={{ ...at(), cursor: pointer(), opacity: carried()?.at === one().at ? 0.5 : 1, overflow: "hidden", borderRadius: 8, borderWidth: on() || carried()?.onto === one().at ? 2 : 1, borderStyle: slot().app && !off() ? "solid" : "dashed", borderColor: on() || carried()?.onto === one().at ? accent() : fade(page().text, off() ? 0.55 : 0.26), backgroundColor: slot().app ? page().water : page().selected, boxShadow: "0 3px 12px rgba(0, 0, 0, 0.14)" }}
             >
               <View style={{ height: 22, paddingHorizontal: 7, gap: 4, flexDirection: "row", alignItems: "center", backgroundColor: on() ? fade(accent(), 0.2) : fade(page().text, 0.05) }}>
                 <Each of={[0, 1, 2]}>{() => <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: fade(page().text, 0.22) }} />}</Each>
@@ -83,6 +140,16 @@ function Picture(props: { slots: Slot[]; screens: Display[]; width: number; heig
           );
         }}
       </Each>
+      <If when={carried()}>
+        {(now) => {
+          const slot = () => props.slots[now().at];
+          return (
+            <View style={{ position: "absolute", left: now().x - 26, top: now().y - 26, width: 52, height: 52, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: page().water, boxShadow: `0 0 0 2px ${accent()}, 0 10px 24px rgba(0, 0, 0, 0.3)`, pointerEvents: "none" }}>
+              <If when={slot()?.app && props.icons?.[slot()!.app]} else={<Symbol name="macwindow" size={20} color={page().text} />}>{(icon) => <Image src={icon()} style={{ width: 34, height: 34 }} />}</If>
+            </View>
+          );
+        }}
+      </If>
     </View>
   );
 }
@@ -149,7 +216,8 @@ export function Layouts(props: { ignored: string[] }) {
     change(fresh.slots);
   };
   const remove = async () => {
-    if (!(await forgetLayout(id()!))) return toast(say("没删成，再按一次试试", "Not deleted. Try again"), true);
+    const one = kept()!;
+    if (!(await dropped(one.id, one.title, () => forgetLayout(one.id), () => keepLayout(one)))) return toast(say("没删成，再按一次试试", "Not deleted. Try again"), true);
     show(null);
   };
   const here = { when: "always", scope: "window" } as const;
@@ -169,6 +237,7 @@ export function Layouts(props: { ignored: string[] }) {
         <Scroll style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 10, paddingBottom: 14, gap: 2 }}>
             <SideHead>{say("存好的布局", "Saved layouts")}</SideHead>
+            <Gone layouts />
             <If when={allLayouts().length} else={
               <View style={{ marginHorizontal: 8, marginTop: 4, padding: 14, borderRadius: 10, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5) }}>
                 <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("把窗口摆成你想要的样子，存下来。以后一个快捷键，整套回到原位，没开的应用也会打开。", "Arrange your windows, then save them. One shortcut later brings the whole set back and opens apps that aren’t running.")}</Text>
@@ -203,7 +272,7 @@ export function Layouts(props: { ignored: string[] }) {
       <View style={{ flex: 1 }}>
         <View style={{ height: 40, paddingHorizontal: 20, flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>
-            {kept() ? (dirty() ? say("改过了，还没存", "Changed, not saved yet") : slots().some((w) => !screens().some((s) => s.id === w.screen)) ? say("有一块屏幕没接着，那边的窗口会放到主屏幕", "One display isn’t connected. Its windows will go to the main one") : say("点一个窗口，可以换成任意窗口，或者拿掉", "Click a window to turn it into any window, or take it out")) : say("现在桌面上的窗口", "Windows on your desktop now")}
+            {kept() ? (dirty() ? say("改过了，还没存", "Changed, not saved yet") : slots().some((w) => !screens().some((s) => s.id === w.screen)) ? say("有一块屏幕没接着，那边的窗口会放到主屏幕", "One display isn’t connected. Its windows will go to the main one") : say("拖边改大小，拖到另一格上对调，点一下能换成任意窗口或拿掉", "Drag an edge to resize, drop one onto another to swap, or click to change or remove it")) : edited() ? say("改过了，起个名字存下来。按 esc 换回现在的样子", "Changed. Name it to save it, or press esc to go back to your windows") : say("现在桌面上的窗口。拖边改大小，拖到另一格上对调", "Windows on your desktop now. Drag an edge to resize, or drop one onto another to swap")}
           </Text>
           <If when={kept()}><Act title={say("换成现在的窗口", "Use current windows")} onPress={() => perform(retake)} /></If>
         </View>
@@ -211,10 +280,10 @@ export function Layouts(props: { ignored: string[] }) {
           <If when={slots().length || kept()} else={
             <View style={{ flex: 1, gap: 8, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{now.loading() ? say("正在看有哪些窗口", "Looking at your windows") : now() ? say("桌面上没有别的窗口", "No other windows on your desktop") : say("还看不到你的窗口", "Can’t see your windows yet")}</Text>
-              <If when={!now.loading()}><Text style={{ maxWidth: 380, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{now() ? say("打开几个应用，摆好，再回到这里", "Open some apps, arrange them, then come back") : say("在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，再回到这里", "Allow Atlas in System Settings › Privacy & Security › Accessibility, then come back")}</Text></If>
+              <If when={!now.loading()}><Text style={{ maxWidth: 380, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{now() ? say("打开几个应用，摆好，再回到这里", "Open some apps, arrange them, then come back") : say("先点上面的“去允许”，再回到这里", "Click Allow above, then come back")}</Text></If>
             </View>
           }>
-            <Picture slots={slots()} screens={screens()} width={size().width} height={size().height} icons={icons() ?? {}} picked={at()} missed={result()?.missed.map((m) => m.at)} pick={(next) => at.set(next)} />
+            <Picture slots={slots()} screens={screens()} width={size().width} height={size().height} icons={icons() ?? {}} picked={at()} missed={result()?.missed.map((m) => m.at)} pick={(next) => at.set(next)} change={change} />
           </If>
         </View>
 
@@ -271,7 +340,7 @@ export function Layouts(props: { ignored: string[] }) {
             <NameBox hint={nameFor(slots()) || say("例如“写作”", "For example “Writing”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
           </Box>
           <If when={kept()}>
-            <Box width={172} caption={say("快捷键", "Shortcut")}><Each of={[id()!]}>{(one) => <KeyBox id={one()} label={say("这个布局的快捷键", "Shortcut for this layout")} />}</Each></Box>
+            <Box width={172} caption={say("快捷键", "Shortcut")}><Each of={[id()!]}>{(one) => <View style={{ alignItems: "flex-start" }}><KeyChip id={one()} title={kept()!.title} /></View>}</Each></Box>
           </If>
           <View style={{ paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
             <If when={kept()} else={<Act strong title={say("存成布局", "Save layout")} disabled={!slots().length} onPress={() => perform(save)} />}>

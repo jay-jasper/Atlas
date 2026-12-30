@@ -9,6 +9,7 @@ follow(options)
 if mode == "folder" { exit(0) } // 换了文件夹，记下来给别的工具看就行
 Editor.allow = Set((options["goals"] as? String ?? "cs").map(String.init))
 Editor.single = mode == "window"
+Editor.twins = twins
 Editor.preset = goals.first { $0.key == options["goal"] as? String }
 Editor.quick = options["quick"] as? Bool ?? false
 if let tools = options["tools"] as? String { Bar.tools = tools }
@@ -19,7 +20,7 @@ let regions = ((try? Data(contentsOf: regionFile)).flatMap { try? JSONSerializat
 func onScreen(_ r: CGRect) -> NSScreen? { NSScreen.screens.first { CGDisplayBounds($0.id).contains(CGPoint(x: r.midX, y: r.midY)) } }
 
 /// `layer` 是 0 的才是平常的窗口，菜单和弹出来的在上面。
-struct Open { var box: CGRect, id: CGWindowID, layer: Int }
+struct Open { var box: CGRect, id: CGWindowID, layer: Int, pid: pid_t = 0, app = "" }
 /// 屏幕前面的窗口，左上角起算，前面的在前。`own` 是我们自己别的窗口，例如角上的卡片：不吸附，也不拍进去。
 func openWindows() -> (open: [Open], own: [CGWindowID]) {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -36,7 +37,7 @@ func openWindows() -> (open: [Open], own: [CGWindowID]) {
         if ours(pid) { own.append(id); continue }
         guard one[kCGWindowAlpha as String] as? Double ?? 0 > 0.05, one[kCGWindowLayer as String] as? Int ?? 0 < 1000, !["Dock", "Window Server"].contains(one[kCGWindowOwnerName as String] as? String ?? "") else { continue }
         let box = CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!)
-        if box.width > 40, box.height > 24 { open.append(Open(box: box, id: id, layer: one[kCGWindowLayer as String] as? Int ?? 0)) }
+        if box.width > 40, box.height > 24 { open.append(Open(box: box, id: id, layer: one[kCGWindowLayer as String] as? Int ?? 0, pid: pid, app: one[kCGWindowOwnerName as String] as? String ?? "")) }
     }
     return (open, own)
 }
@@ -67,19 +68,55 @@ func cover(_ image: CGImage, _ scale: CGFloat, _ frame: CGRect?) {
     }
 }
 /// 收尾：存、复制、认字、打码，或者交给工具转给别人。
-func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect, _ layers: Layers?) {
+/// 截的是哪个应用：框中间最上面那个窗口。
+var shownApps: [Open] = []
+func appAt(_ frame: CGRect) -> String { shownApps.first { $0.layer == 0 && $0.box.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.app ?? "" }
+/// 问存到哪。不存了就回到刚才的样子。
+func choose() -> URL? {
     windows.forEach { $0.orderOut(nil) }
+    let panel = NSSavePanel()
+    (panel.nameFieldStringValue, panel.isExtensionHidden, panel.canCreateDirectories) = (suggested(), false, true)
+    panel.allowedContentTypes = [formats[shotType] ?? .png] + formats.values.filter { $0 != formats[shotType] }
+    NSApp.activate(ignoringOtherApps: true)
+    if panel.runModal() == .OK, let url = panel.url { return url }
+    windows.forEach { $0.orderFrontRegardless() }
+    Editor.all.first { $0.chosen != nil }?.focus()
+    return nil
+}
+func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect, _ layers: Layers?) {
+    var picked: URL?
+    if to == "e" {
+        picked = choose()
+        if picked == nil { return }
+    }
+    windows.forEach { $0.orderOut(nil) }
+    bench?.window.orderOut(nil)
     do {
+        // 窗口里放大缩小过，存出来还是原来的倍率
+        let (bare, seen, scale) = (image, frame, bench?.real ?? scale)
+        let (image, frame, layers) = "xt".contains(to) ? (image, frame, layers) : try dressed(image, frame, layers)
         if ["area", "window", "timer"].contains(mode) { try? JSONSerialization.data(withJSONObject: Array(([frame] + regions.filter { $0 != frame }).prefix(12)).map { [$0.minX, $0.minY, $0.width, $0.height] }).write(to: regionFile) }
+        if options["app"] as? Bool == true { shotApp = appAt(frame) }
         let made = try settle(to, image, scale, mode: mode, keeping: options["keep"] as? Bool ?? true, layers: layers)
         switch to {
         case "x": cover(image, scale, frame)
+        case "e":
+            guard let picked else { return }
+            try saveShot(image, scale: scale, to: picked)
+            // 挑好的地方不是没存对
+            report("s", (picked, true), frame, more: ["astray": false])
+        case "agent":
+            guard let made, let bench else { return }
+            let words = bench.brief(made.url.path, seen.offsetBy(dx: -bench.editor.origin.x, dy: -bench.editor.origin.y), CGFloat(bare.width) / seen.width)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(words, forType: .string)
+            report("c", made, frame, more: ["said": say("图和说明已复制", "Copied the image path and notes")])
         case "t":
             let astray = made.map { isAstray($0.url) } ?? false
             if options["after"] as? String == "show" { try pickText(image, scale, frame, astray: astray) } else { copied(try textOn(image), astray: astray) }
         default:
             if to == "c" { try copyShot(image, scale: scale, file: made?.url) }
-            report(to, made, frame)
+            report(to, made, frame, more: to == "w" ? ["app": shotApp] : [:])
         }
     } catch { give(up: explain(error)) }
 }
@@ -89,7 +126,9 @@ var windows: [Cover] = []
 func direct(_ pick: @escaping ([(screen: NSScreen, shot: Shot)]) throws -> (Shot, CGRect, CGRect)) {
     Task { @MainActor in
         do {
-            let (shot, part, frame) = try pick(try await shots(pointer: options["pointer"] as? Bool ?? false, hiding: openWindows().own))
+            let seen = openWindows()
+            shownApps = seen.open
+            let (shot, part, frame) = try pick(try await shots(pointer: options["pointer"] as? Bool ?? false, hiding: seen.own))
             finish("c", try render(shot.image, scale: shot.scale, crop: part, marks: []), shot.scale, frame, nil)
         } catch { give(up: explain(error)) }
     }
@@ -97,12 +136,17 @@ func direct(_ pick: @escaping ([(screen: NSScreen, shot: Shot)]) throws -> (Shot
 }
 func area() {
     let seen = openWindows()
+    shownApps = seen.open
     Editor.regions = regions.filter { onScreen($0) != nil }
     Editor.covered = coveredOnes(seen.open)
+    if AXIsProcessTrusted() { let parts = Parts(Dictionary(seen.open.map { ($0.id, $0.pid) }, uniquingKeysWith: { a, _ in a })); Editor.parts = parts.find }
     // 头几次在放大镜下面说能按什么
+    let modes = Editor.modes || Editor.preset == nil && mode != "window"
+    Editor.modes = modes
+    let strip = modes && options["strip"] as? Bool ?? true
     let hints = dataFolder.appendingPathComponent("hints"), times = (try? String(contentsOf: hints, encoding: .utf8)).flatMap { Int($0) } ?? 0
     if times < 5 {
-        Editor.hint = Editor.quick ? say("松手就复制，按着 ⌥ 松手才标注", "Release to copy. Hold ⌥ to annotate") : say("拖一块，或点窗口   A 整屏   R 上次", "Drag, or click a window   A screen   R last")
+        Editor.hint = Editor.quick ? say("松手就复制，按着 ⌥ 松手才标注", "Release to copy. Hold ⌥ to annotate") : strip ? say("拖一块，或点窗口   Tab 吸附更细", "Drag, or click a window   Tab finer") : say("拖一块，或点窗口   Tab 吸附更细   A 整屏   R 上次", "Drag, or click a window   Tab finer   A screen   R last")
         try? String(times + 1).write(to: hints, atomically: true, encoding: .utf8)
     }
     Editor.grab = { id, then in Task { @MainActor in then(await grab(id, clear: options["clear"] as? Bool ?? true)) } }
@@ -121,41 +165,39 @@ func area() {
                 Editor.all.append(editor)
             }
             let at = NSEvent.mouseLocation
-            (Editor.all.first { $0.window!.frame.contains(at) } ?? Editor.all[0]).focus()
+            let here = Editor.all.first { $0.window!.frame.contains(at) } ?? Editor.all[0]
+            if strip, let screen = NSScreen.screens.first(where: { $0.frame == here.window!.frame }) { here.offer(lift: screen.visibleFrame.minY - screen.frame.minY + 28) }
+            here.focus()
         } catch { give(up: explain(error)) }
     }
     stay()
 }
-/// 改一张已有的图片：放在屏幕中间，四周压暗。
+/// 数完再截。菜单、悬停的样子要先摆好。
+func afterDelay() {
+    let hint = Hint(size: 28)
+    let wait = min(max(options["delay"] as? Int ?? 3, 1), 60)
+    for n in 0..<wait { DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) { hint.show("\(wait - n)", seconds: 0.95) } }
+    DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait) + 0.1) { hint.hide(); area() }
+}
+/// 改一张已有的图片：开一个窗口。自己标过的，箭头和字还能挪，背景还能换。
+var bench: Bench?
 func edit(_ url: URL) throws {
-    var picture = try Picture(url).image()
-    let screen = mouseScreen
-    let most = CGSize(width: screen.visibleFrame.width * 0.86, height: screen.visibleFrame.height * 0.78)
-    // 一个点对几个像素：尽量按原来的大小，放不下就缩
-    let scale = max(scaleOf(url), CGFloat(picture.width) / most.width, CGFloat(picture.height) / most.height)
-    let size = CGSize(width: CGFloat(picture.width) / scale, height: CGFloat(picture.height) / scale)
-    let cover = Cover(screen.frame)
-    let place = CGRect(x: (screen.frame.width - size.width) / 2, y: (screen.frame.height - size.height) / 2 - 30, width: size.width, height: size.height)
-    let back = NSView()
-    back.wantsLayer = true
-    back.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.62).cgColor
-    back.frame = CGRect(origin: .zero, size: screen.frame.size)
-    // 自己标过的：换成标注下面那张，箭头和字还能挪
-    let old = Layers.open(url, scale: scale)
-    if let old { picture = old.base }
-    back.addSubview(Backdrop(picture, CGRect(x: place.minX, y: screen.frame.height - place.maxY, width: place.width, height: place.height)))
-    let editor = Editor(picture, place: place, scale: scale, size: screen.frame.size, whole: true)
-    editor.marks = old?.marks ?? []
-    editor.marks.forEach { $0.move(place.minX, place.minY) }
-    Editor.allow.remove("w") // 图片滚不了
-    editor.origin = flip(screen.frame).origin
-    back.addSubview(editor)
-    cover.contentView = back
-    windows = [cover]
-    Editor.all = [editor]
-    cover.orderFrontRegardless()
-    editor.focus()
+    let scale = scaleOf(url), old = Layers.open(url, scale: scale)
+    let made = Bench(try old?.base ?? Picture(url).image(), scale: scale, title: url.deletingPathExtension().lastPathComponent, marks: old?.marks ?? [], style: styled(old?.dress), dressed: options["dress"] as? Bool ?? false)
+    Editor.allow.subtract(["w", "b"]) // 图片滚不了，也已经在窗口里了
+    Editor.allow.insert("agent")
+    Editor.quick = false
+    bench = made
+    Editor.all = [made.editor]
+    made.show()
     stay()
+}
+/// 编辑窗口里垫了背景的，这时才画上去；没垫的那张跟着标注一起留着。
+func dressed(_ image: CGImage, _ frame: CGRect, _ layers: Layers?) throws -> (CGImage, CGRect, Layers?) {
+    guard let bench, let style = bench.style else { return (image, frame, layers) }
+    var layers = layers ?? Layers(base: image, marks: [], scale: 1, corner: .zero)
+    layers.dress = noted(style)
+    return (try dress(image, style), bench.framed(frame), layers)
 }
 
 NSApplication.shared.setActivationPolicy(.accessory)
@@ -163,7 +205,9 @@ Editor.done = finish
 /// 画了一半就关掉的：存成临时图，标注也留着，角上的小图点一下接着画。
 Editor.draft = { image, scale, frame, layers in
     windows.forEach { $0.orderOut(nil) }
+    bench?.window.orderOut(nil)
     do {
+        let (scale, (image, frame, layers)) = (bench?.real ?? scale, try dressed(image, frame, layers))
         let url = try passShot(image, scale: scale)
         try layers?.keep(for: url)
         report("draft", (url, false), frame)
@@ -175,6 +219,13 @@ Editor.color = { hex in
     tell(["color": hex])
     exit(0)
 }
+/// 先把定住的画面放开，让用户去摆，数完再定一次。
+Editor.later = {
+    windows.forEach { $0.orderOut(nil) }
+    (windows, Editor.all) = ([], [])
+    afterDelay()
+}
+if options["record"] as? Bool == true { Editor.record = { windows.forEach { $0.orderOut(nil) }; tell(["to": "record"]); exit(0) } }
 Editor.cancel = {
     tell(NSNull())
     exit(0)
@@ -190,13 +241,16 @@ do {
         if FileManager.default.fileExists(atPath: asked.path) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) } else { try? Data().write(to: asked); CGRequestScreenCaptureAccess() }
         tell(CGPreflightScreenCaptureAccess())
         exit(0)
+    // 只在设置里点了才问，截图的时候从不弹
+    case "trusted": tell(AXIsProcessTrusted()); exit(0)
+    case "trust":
+        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        tell(AXIsProcessTrusted())
+        exit(0)
     case "stay": stayWithCards()
     case "area", "window": area()
     case "timer":
-        let hint = Hint(size: 28)
-        let wait = min(max(options["delay"] as? Int ?? 3, 1), 60)
-        for n in 0..<wait { DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) { hint.show("\(wait - n)", seconds: 0.95) } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Double(wait) + 0.1) { hint.hide(); area() }
+        afterDelay()
         stay()
     case "screen":
         direct { all in

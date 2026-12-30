@@ -28,6 +28,10 @@ func readyFolder() throws -> URL {
 }
 var shotType = "png"
 var shotName = ""
+/// 截的是哪个应用，写在名字最后。空的就不写。
+var shotApp = ""
+/// 复制时只给图片，不带文件地址。
+var copyPlain = false
 
 func isOurs(_ url: URL) -> Bool { getxattr(url.path, mark, nil, 0, 0, 0) >= 0 }
 func markOurs(_ url: URL) { _ = Data("1".utf8).withUnsafeBytes { setxattr(url.path, mark, $0.baseAddress, 1, 0, 0) } }
@@ -38,13 +42,20 @@ func writePNG(_ image: CGImage, _ url: URL, scale: CGFloat) throws {
     CGImageDestinationAddImage(out, image, [kCGImagePropertyDPIWidth: 72 * scale, kCGImagePropertyDPIHeight: 72 * scale] as CFDictionary)
     guard CGImageDestinationFinalize(out) else { throw Problem("图片没有写成，看看磁盘是不是满了", "Couldn’t write the image. Check that the disk isn’t full") }
 }
+/// 斜杠和冒号会被当成文件夹，点开头的看不见。
+private func tidy(_ name: String) -> String { name.components(separatedBy: CharacterSet(charactersIn: "/:\n")).joined(separator: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". ")) }
 private func title(_ name: String?) -> String {
     let time = DateFormatter()
     time.locale = Locale(identifier: "en_US_POSIX")
     time.dateFormat = "yyyy-MM-dd HH.mm.ss"
-    // 斜杠和冒号会被当成文件夹，点开头的看不见
-    let own = shotName.components(separatedBy: CharacterSet(charactersIn: "/:\n")).joined(separator: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-    return "\(name ?? (own.isEmpty ? say("截图", "Screenshot") : String(own.prefix(60)))) \(time.string(from: Date()))"
+    let own = tidy(shotName)
+    return "\(name ?? (own.isEmpty ? say("截图", "Screenshot") : String(own.prefix(60)))) \(time.string(from: Date()))\(shotApp.isEmpty ? "" : " " + String(tidy(shotApp).prefix(40)))"
+}
+/// 另存为时先填好的名字。
+func suggested() -> String { "\(title(nil)).\(shotType)" }
+/// 用户自己挑的地方，格式看他写的后缀。
+func saveShot(_ image: CGImage, scale: CGFloat, to url: URL) throws {
+    try write(image, to: url, as: formats[url.pathExtension.lowercased()] ?? .png, quality: 0.92, info: [kCGImagePropertyDPIWidth: 72 * scale, kCGImagePropertyDPIHeight: 72 * scale])
 }
 /// 存进库，名字按时间，重名自动加编号。用户选的文件夹写不进去（例如移动硬盘拔了），就存到平常的地方，图不能丢。
 @discardableResult
@@ -90,7 +101,7 @@ func copyShot(_ image: CGImage, scale: CGFloat, file: URL? = nil, to board: NSPa
     let file = try file ?? passShot(image, scale: scale)
     let item = NSPasteboardItem()
     item.setData(try Data(contentsOf: file.pathExtension == "png" ? file : passShot(image, scale: scale)), forType: .png)
-    item.setString(file.absoluteString, forType: .fileURL)
+    if !copyPlain { item.setString(file.absoluteString, forType: .fileURL) }
     board.clearContents()
     guard board.writeObjects([item]) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
 }

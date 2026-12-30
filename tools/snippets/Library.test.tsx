@@ -13,6 +13,7 @@ async function shown(start?: Row[], more: Record<string, unknown> = {}, storage:
       found ? Object.assign(found, next) : rows.push(row(String(p[0]), "", "", next));
     } else if (sql.startsWith("UPDATE") && sql.includes("deleted = ?2")) Object.assign(found!, { deleted: p[1] });
     else if (sql.startsWith("UPDATE") && sql.includes("deleted = NULL")) Object.assign(found!, { deleted: null, keyword: p[1] });
+    else if (sql.startsWith("UPDATE") && sql.includes("used = ?2")) Object.assign(found!, { used: p[1] });
     else if (sql.startsWith("UPDATE") && sql.includes("pinned = ?2")) Object.assign(found!, { pinned: Number(p[1]) });
     else if (sql.startsWith("SELECT id, name")) return rows.map((r) => ({ ...r }));
     return [];
@@ -29,7 +30,8 @@ async function shown(start?: Row[], more: Record<string, unknown> = {}, storage:
 
 test("打开时没有选中的；写完马上切走也不丢字", async () => {
   const { app, by } = await shown();
-  expect(app.shows("挑一条来改")).toBe(true);
+  // 第一眼是对照表，没有打开哪一条
+  expect([app.shows("打这个"), app.shows("变成这个"), app.count("id:body")]).toEqual([true, true, 0]);
   await app.press("role:option[地址]");
   await app.type("id:body", "黄浦区");
   await app.press("role:option[签名]");
@@ -97,18 +99,18 @@ test("导出再导入：格式、置顶、应用、大小写都在；旧文件�
 
   const old = '[{"name":"旧文件","text":"旧的","keyword":"@@"}]';
   const again = await shown([], { "files.open": { name: "a.json", text: JSON.stringify([...JSON.parse(saved), ...JSON.parse(old)]), inside: [] } });
-  await again.app.press("role:button[导入]");
+  await again.app.press("role:button[选文件]");
   await again.app.waitFor("text:a.json 里有 3 条新的");
   await again.app.press("role:status >> role:button[导入]");
   await again.app.waitUntil(() => again.rows.length === 3);
   expect(again.rows.map((r) => [r.name, r.rich, r.pinned, r.apps, r.cased, r.keyword])).toEqual([["地址", 1, 1, "a.b\nc.d", 1, ";dz"], ["签名", 0, 0, "", 0, ""], ["旧文件", 0, 0, "", 0, "@@"]]);
 });
 
-test("选几条一起加标签、置顶、删除；回车插入正选着的那条", async () => {
+test("选几条一起加标签、置顶、删除；⌘↩ 插入打开的那条", async () => {
   const did: unknown[] = [];
   const { app, by } = await shown(undefined, { "text.insert": async (data: unknown) => (did.push(data), { copied: false }) });
   await app.press("role:option[签名]");
-  await app.keyboard.press("enter");
+  await app.keyboard.press("mod+enter");
   await app.waitUntil(() => did.length > 0);
   expect((did[0] as { text: string }).text).toBe("祝好");
   await app.keyboard.down("mod");
@@ -130,14 +132,15 @@ test("暂停：缩写照样交上去，只说停了；试打框里能看它展�
   const { app } = await shown();
   const rules = () => app.host.calls().filter((one) => one.name === "text.triggers").at(-1)!.data as { triggers: unknown[]; paused: boolean; undo: boolean };
   expect([rules().triggers.length, rules().paused, rules().undo]).toEqual([1, false, true]);
-  await app.press("role:button[暂停展开]");
+  await app.press("role:switch[打缩写就展开]");
   expect([rules().triggers.length, rules().paused]).toEqual([1, true]);
-  await app.press("role:button[继续展开]");
+  await app.press("role:switch[打缩写就展开]");
   expect(rules().paused).toBe(false);
   // 重启后还停着
   const { app: next } = await shown(undefined, {}, { paused: "-1" });
   expect((next.host.calls().filter((one) => one.name === "text.triggers").at(-1)!.data as { paused: boolean }).paused).toBe(true);
   await app.press("role:option[地址]");
+  await app.press("role:button[打 ;dz 试试]");
   await app.type("id:try", "寄到;dz");
   expect(app.value("id:try")).toBe("寄到上海市");
 });
@@ -160,10 +163,6 @@ test("选应用时切到别的片段：选好的记在原来那条上", async ()
     "settings.set": ({ id, value }: { id: string; value: unknown }) => void (values = { ...values, [id]: value }),
   });
   const push = () => app.host.send("settings", values as never);
-  const expand = async () => {
-    await app.press("label:在哪都展开");
-    await push();
-  };
   /** 系统窗口里选好了：加在打开它的那一项上。 */
   const chosen = async (slot: string, id: string) => {
     values = { ...values, [slot]: [...((values[slot] as string[]) ?? []), id] };
@@ -173,13 +172,70 @@ test("选应用时切到别的片段：选好的记在原来那条上", async ()
   await app.press("role:option[签名]");
   await app.type("id:keyword", ";qm");
   await app.press("role:option[地址]");
-  await expand();
+  await app.press("role:button[更多]");
+  await push();
   await app.press("role:option[签名]");
   await chosen("editing", "a.mail");
   expect([by("1").apps, by("2").apps]).toEqual(["a.mail", ""]);
   // 那条也展开了这一格，还是各记各的
-  await expand();
+  await app.press("role:button[更多]");
+  await push();
   await chosen("editing", "b.notes");
   await chosen("editing-2", "c.web");
   expect([by("1").apps, by("2").apps]).toEqual(["a.mail\nb.notes", "c.web"]);
+});
+
+test("↩ 打开，⌘↩ 放进刚才的应用，esc 回到对照表", async () => {
+  const did: unknown[] = [];
+  const { app } = await shown(undefined, { "text.insert": async (data: unknown) => (did.push(data), { copied: false }) });
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  await app.waitFor("id:body");
+  expect(did).toEqual([]);
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => app.count("id:body") === 0);
+  await app.keyboard.press("mod+enter");
+  await app.waitUntil(() => did.length === 1);
+});
+
+test("变量显示成名字，存的还是代码；整块删得掉", async () => {
+  const { app, by } = await shown([row("1", "地址", "到 {date}", { keyword: ";dz" })]);
+  await app.press("role:option[地址]");
+  expect(app.value("id:body")).toBe("到 ⟦日期⟧");
+  await app.type("id:body", "，好");
+  await app.wait(700);
+  expect(by("1").body).toBe("到 {date}，好");
+  await app.press("role:button[剪贴板]");
+  await app.wait(700);
+  expect(by("1").body).toBe("到 {date}，好{clipboard}");
+  expect(app.value("id:body")).toBe("到 ⟦日期⟧，好⟦剪贴板⟧");
+  await app.keyboard.press("backspace");
+  await app.wait(700);
+  expect([by("1").body, app.value("id:body")]).toEqual(["到 {date}，好", "到 ⟦日期⟧，好"]);
+});
+
+test("安全输入：不说是谁挡的，说怎么办", async () => {
+  const { app } = await shown();
+  await app.host.send("text.state", { listening: true, secure: "终端" } as never);
+  await app.waitFor("text:/它打开时在用的应用是“终端”/");
+  expect(app.shows("text:/占/")).toBe(false);
+  expect(app.shows("text:/先离开密码框/")).toBe(true);
+});
+
+test("放进去以后教一句缩写，最多三次；没放进去就说在剪贴板里", async () => {
+  let copied = false;
+  const { app, by } = await shown(undefined, { "text.insert": async () => ({ copied }) });
+  const said = () => app.host.calls().filter((one) => one.name === "ui.toast").map((one) => JSON.stringify(one.data));
+  await app.press("role:option[地址]");
+  for (let time = 0; time < 4; time++) {
+    await app.keyboard.press("mod+enter");
+    await app.wait(150);
+  }
+  expect(said().filter((one) => one.includes("下次直接打 ;dz")).length).toBe(3);
+  const before = by("1").used;
+  expect(before).toBeGreaterThan(0);
+  copied = true;
+  await app.keyboard.press("mod+enter");
+  await app.waitUntil(() => said().some((one) => one.includes("没有放进去，内容已复制")));
+  expect(by("1").used).toBe(before);
 });

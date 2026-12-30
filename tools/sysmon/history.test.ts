@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { sizeText } from "../shared/units";
-import { alarm, averager, cells, curve, DAY, nearest, over, pieces, roundTop, type Sample, slots } from "./history";
+import { alarm, averager, cells, curve, DAY, type DiskTold, diskTell, nearest, over, pieces, roundTop, type Sample, slots } from "./history";
 
 const sample = (cpu: number): Sample => ({ cpu, cores: [], gpu: null, memory: { used: 5, all: 10, compressed: 0, swap: 0, pressure: 1 }, read: 0, write: 0, down: cpu * 2, up: 0, free: 0, size: 0, fans: [], heat: null, power: null, address: null, disks: [] });
 
@@ -29,11 +29,11 @@ test("在线上来回晃，不一遍遍提醒", () => {
   expect(check(true, 0, 4)).toBe(true);
 });
 test("越线：没设的、没读到的不算，磁盘是低于才算", () => {
-  const none = { cpu: 0, memory: false, heat: 0, free: 0 };
+  const none = { cpu: 0, memory: false, heat: 0, free: 0, battery: 0 };
   const hot = { ...sample(90), heat: 97, free: 19e9, size: 500e9, memory: { ...sample(0).memory, pressure: 4 } };
-  expect(over(hot, none)).toEqual({ cpu: false, memory: false, heat: false, free: false });
-  expect(over(hot, { cpu: 80, memory: true, heat: 95, free: 20 })).toEqual({ cpu: true, memory: true, heat: true, free: true });
-  expect(over(sample(80), { cpu: 80, memory: true, heat: 95, free: 20 })).toEqual({ cpu: false, memory: false, heat: false, free: false });
+  expect(over(hot, none)).toEqual({ cpu: false, memory: false, heat: false, free: false, battery: false });
+  expect(over(hot, { cpu: 80, memory: true, heat: 95, free: 20, battery: 0 })).toEqual({ cpu: true, memory: true, heat: true, free: true, battery: false });
+  expect(over(sample(80), { cpu: 80, memory: true, heat: 95, free: 20, battery: 0 })).toEqual({ cpu: false, memory: false, heat: false, free: false, battery: false });
 });
 test("分格：取得慢时接着用前一格，断开太久就空着", () => {
   const list = [0, 10_000, 60_000].map((at) => ({ ...sample(at / 1000), at }));
@@ -53,4 +53,21 @@ test("画曲线：太密的合成一点，隔太久的断开，没记录的不�
   expect(pieces([], 10)).toEqual([]);
   expect([nearest(list, 29_000, 5000)?.at, nearest(list, 15_000, 5000), nearest([], 0, 5)]).toEqual([30_000, null, null]);
   expect([0, 1, 12, 50, 51, 7_300_000].map(roundTop)).toEqual([1, 1, 20, 50, 100, 10_000_000]);
+});
+
+test("磁盘：跌破说一次；还在变少最多六小时一次；跌破一半马上说；回升一成重新算", () => {
+  const H = 60 * 60_000;
+  let told: DiskTold | null = null;
+  const at = (hours: number, gb: number) => { const next = diskTell(told, gb * 1e9, 20e9, hours * H); told = next.told; return next.tell; };
+  expect([at(0, 25), at(1, 19), at(2, 17), at(6.9, 15), at(7, 14)]).toEqual([null, "low", null, null, "less"]);
+  expect([at(8, 9.9), at(9, 8), at(13.9, 7), at(14, 7)]).toEqual(["half", null, null, "less"]);
+  // 没再变少就不说；在线上晃一下不算腾出来
+  expect([at(30, 7), at(31, 21), at(32, 6.9), at(33, 23), at(34, 19)]).toEqual([null, null, null, null, "low"]);
+  told = null;
+  expect([at(0, 5), at(1, 4), at(2, 30), diskTell(null, 1, 0, 0).tell]).toEqual(["half", null, null, null]);
+});
+test("电池太热：没设线、没有电池都不算", () => {
+  const limits = { cpu: 0, memory: false, heat: 0, free: 0, battery: 40 };
+  const pack = { cycles: 1, watts: 0, plugged: true, charging: true };
+  expect([over({ ...sample(0), battery: { ...pack, heat: 41 } }, limits).battery, over({ ...sample(0), battery: { ...pack, heat: 41 } }, { ...limits, battery: 0 }).battery, over(sample(0), limits).battery]).toEqual([true, false, false]);
 });

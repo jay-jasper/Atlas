@@ -1,5 +1,5 @@
 // 文字片段的设置：拿用户自己的一条片段演给他看，打的时候什么样、展开以后什么样。
-import { accent, AppsSetting, BAR, fade, page, say, saveSetting, setting, SettingGroup, Shortcuts, Symbol, Toggle, Tune } from "atlas-sdk";
+import { accent, Act, AppsSetting, BAR, fade, page, say, saveSetting, setting, SettingGroup, SettingRow, Shortcuts, Symbol, Toggle, Tune } from "atlas-sdk";
 import { type JSX, Scroll, Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { alive } from "./store";
@@ -8,7 +8,7 @@ type When = "now" | "keep" | "drop";
 const WAYS: When[] = ["now", "keep", "drop"];
 const NAMES: Record<When, () => string> = { now: () => say("打完马上", "Right away"), keep: () => say("按空格后，留下空格", "After a space, keep it"), drop: () => say("按空格后，去掉空格", "After a space, drop it") };
 
-export function Habits() {
+export function Habits(props: { load: () => unknown; save: () => unknown }) {
   /** 有缩写的第一条；一条都没有就举个例子。字母开头的总要等空格，演不出“马上”。 */
   const sample = () => {
     const own = alive().find((s) => s.keyword && !/^[\p{L}\p{N}]/u.test(s.keyword) && s.body.trim() && !s.body.includes("{"));
@@ -75,6 +75,10 @@ export function Habits() {
             </View>
             <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("刚展开完按一次退格，换回你打的缩写。展开后 10 秒内、还没按别的键时有效", "Press Delete right after it expands to get your keyword back. Works within 10 seconds, before you press any other key")}</Text>
           </View>
+          <SettingGroup title={say("搬进来，搬出去", "Import and export")}>
+            <SettingRow title={say("从别的软件导入", "Import from another app")} note={say("Raycast、TextExpander、Alfred、Espanso，和系统的“文本替换”", "Raycast, TextExpander, Alfred, Espanso, and the system’s Text Replacements")}><Act title={say("选文件", "Choose a file")} onPress={props.load} /></SettingRow>
+            <SettingRow title={say("导出全部片段", "Export all snippets")} note={say("存成一个文件，能再导回来，Raycast 也能读", "Saves one file you can import again. Raycast reads it too")}><Act title={say("导出", "Export")} disabled={!alive().length} onPress={props.save} /></SettingRow>
+          </SettingGroup>
           <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
         </View>
       </Scroll>

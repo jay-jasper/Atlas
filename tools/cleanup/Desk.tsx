@@ -1,0 +1,124 @@
+// 空间清理的大窗口，两页：能清的缓存，和“系统数据里有什么”。
+import { accent, Act, Desk, DeskBar, fade, Nothing, page, perform, say, Segments, Symbol } from "atlas-sdk";
+import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
+import { AlertDialog } from "nsh/base";
+import { Check } from "../shared/Controls";
+import { sizeText } from "../shared/units";
+import type { Found } from "./data";
+import { Grown } from "./Grown";
+import { Inside } from "./Inside";
+import { allRules, busy, can, chosen, clean, type Cleaned, isPicked, looker, only, openTrash, pick, ready, reveal, type Rule, setOnly, stopScan, total, trouble } from "./store";
+
+const here = { when: "always", scope: "window" } as const;
+const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
+
+type Page = "clean" | "data" | "grown";
+export function Room(props: { at?: string }) {
+  const at = signal<Page>(props.at === "data" || props.at === "grown" ? props.at : "clean");
+  const only = signal<Found | undefined>(undefined);
+  // 换页接着量，关了窗口才停
+  cleanup(() => { setOnly(null); stopScan(); });
+  const go = (to: Page) => { only.set(undefined); at.set(to); };
+  keymap.bind("mod+1", () => go("clean"), here);
+  keymap.bind("mod+2", () => go("data"), here);
+  keymap.bind("mod+3", () => go("grown"), here);
+  return (
+    <Desk>
+      <DeskBar clear title={say("空间清理", "Free up space")}>
+        <Segments label={say("看哪一页", "Page")} value={at()} options={[{ value: "clean" as Page, title: say("能清的缓存", "Caches to clear") }, { value: "data" as Page, title: say("系统数据里有什么", "What’s in System Data") }, { value: "grown" as Page, title: say("什么变大了", "What grew") }]} onChange={go} />
+      </DeskBar>
+      <If when={at() === "clean"}><Clean toData={() => go("data")} /></If>
+      <If when={at() === "data"}><Inside only={only()} toClean={(id) => { setOnly(id); go("clean"); }} /></If>
+      <If when={at() === "grown"}><Grown open={(item) => { only.set(item); at.set("data"); }} /></If>
+    </Desk>
+  );
+}
+
+/** 每一类写明删了会怎样。只有最上面那个按钮会动手。 */
+function Clean(props: { toData: () => void }) {
+  const result = signal<Cleaned | null>(null);
+  looker.enter();
+  cleanup(looker.leave);
+  void looker.start();
+  const able = () => allRules().filter((r) => !r.look);
+  const watched = () => allRules().filter((r) => r.look);
+  const biggest = () => Math.max(1, ...allRules().map((r) => r.size));
+  const go = async () => {
+    if (busy() || !ready() || !chosen().length) return;
+    const { action } = await AlertDialog.show({
+      title: say(`把 ${sizeText(total())} 移到废纸篓？`, `Move ${sizeText(total())} to the Trash?`), description: say(`一共 ${chosen().length} 类缓存。清空废纸篓以后才真的腾出空间，在那以前都拿得回来`, `${chosen().length} groups of caches. Space is freed once you empty the Trash. Until then you can get everything back`), closeOnEscape: true,
+      actions: [{ id: "no", label: say("取消", "Cancel"), role: "cancel" }, { id: "yes", label: say("移到废纸篓", "Move to Trash") }],
+    });
+    if (action !== "yes") return;
+    result.set(null);
+    result.set(await clean());
+  };
+  keymap.bind("mod+r", () => { if (!busy()) void looker.start(); }, here);
+  keymap.bind("mod+enter", () => void perform(go), here);
+  const carried = () => allRules().find((r) => r.id === only());
+  const title = () => (busy() ? say("正在移到废纸篓…", "Moving to the Trash…") : !ready() ? say("正在量…", "Measuring…") : chosen().length ? say(`能腾出 ${sizeText(total())}`, `Free up ${sizeText(total())}`) : say("一项都没勾", "Nothing is ticked"));
+  const note = () => (carried() ? say(`只勾了“${carried()!.name}”`, `Only “${carried()!.name}” is ticked`) : ready() ? say("都是能自动重建的，登录、密码和你的文件都不动", "All of it rebuilds itself. Sign-ins, passwords and your files stay") : say("量好一项出一项", "Items appear as they’re measured"));
+  return (
+    <If when={!trouble()} else={<Nothing symbol="exclamationmark.triangle" title={say("没量成", "Couldn’t measure")} note={trouble()}><Act title={say("再试一次", "Try again")} onPress={looker.start} /></Nothing>}>
+      <If when={!ready() || able().length} else={
+        <Nothing symbol="checkmark.seal" title={say("没有能清的缓存", "No caches to clear")} note={say("空间还是不够的话，看看“系统数据”里都是什么", "Still short on space? See what’s in System Data")}><Act strong title={say("系统数据里有什么", "What’s in System Data")} onPress={props.toData} /></Nothing>
+      }>
+        <View style={{ flex: 1 }}>
+          <View style={{ paddingHorizontal: 26, paddingTop: 4, paddingBottom: 16, gap: 12, flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text role="header" accessibilityLiveRegion="polite" style={{ fontSize: 22, lineHeight: 28, fontWeight: 700, numberOfLines: 1, color: page().text }}>{title()}</Text>
+              <Text style={{ ...small(), numberOfLines: 1 }}>{note()}</Text>
+            </View>
+            <If when={carried()}><Act title={say("能放心清的都勾上", "Tick everything safe")} onPress={() => setOnly(null)} /></If>
+            <Act strong symbol="trash" title={say("移到废纸篓", "Move to Trash")} disabled={busy() || !ready() || !chosen().length} onPress={() => perform(go)} />
+          </View>
+          <If when={result()}>
+            {(done) => (
+              <View role="alert" style={{ marginHorizontal: 14, marginBottom: 14, paddingVertical: 11, paddingLeft: 14, paddingRight: 10, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.12) }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 600, color: page().text }}>{done().done ? say(`${sizeText(done().freed)} 进了废纸篓，清空以后腾出空间`, `${sizeText(done().freed)} is in the Trash. Empty it to free the space`) : say("什么都没有移走", "Nothing was moved")}</Text>
+                  <Each of={done().skipped}>{(line) => <Text style={small()}>{line()}</Text>}</Each>
+                </View>
+                <If when={done().done}><Act title={say("打开废纸篓", "Open Trash")} onPress={() => perform(openTrash)} /></If>
+                <Act bare symbol="xmark" title={say("知道了", "Dismiss")} onPress={() => result.set(null)} />
+              </View>
+            )}
+          </If>
+          <Scroll style={{ flex: 1, borderTopWidth: 1, borderColor: page().shore }}>
+            <View style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: 24 }}>
+              <Each of={able()} key={(r) => r.id}>{(rule) => <Line rule={rule()} biggest={biggest()} />}</Each>
+              <If when={watched().length}>
+                <View style={{ height: 40, marginTop: 10, paddingHorizontal: 12, gap: 10, flexDirection: "row", alignItems: "center" }}>
+                  <Text role="header" style={{ fontSize: 14, fontWeight: 700, color: page().text }}>{say("占地方，但不在这里清", "Large, but not cleared here")}</Text>
+                  <View style={{ flex: 1 }} />
+                  <Act title={say("看全部系统数据", "See all of System Data")} onPress={props.toData} />
+                </View>
+                <Each of={watched()} key={(r) => r.id}>{(rule) => <Line rule={rule()} biggest={biggest()} />}</Each>
+              </If>
+            </View>
+          </Scroll>
+        </View>
+      </If>
+    </If>
+  );
+}
+
+function Line(props: { rule: Rule; biggest: number }) {
+  const rule = () => props.rule;
+  const on = () => isPicked(rule());
+  const able = () => can(rule()) && !busy();
+  return (
+    <View onPress={able() ? () => pick(rule().id, !on()) : undefined} hoverStyle={able() ? { backgroundColor: fade(page().text, 0.05) } : undefined} style={{ minHeight: 50, paddingHorizontal: 12, gap: 12, borderRadius: 12, flexDirection: "row", alignItems: "center" }}>
+      <View style={{ width: 18, alignItems: "center" }}>
+        <If when={!rule().look} else={<Symbol name="eye" size={13} />}><Check disabled={!able()} on={on()} label={rule().name} onChange={(to) => pick(rule().id, to)} /></If>
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 500, numberOfLines: 1, color: page().text }}>{rule().name}</Text>
+        <Text style={{ ...small(), numberOfLines: 2 }}>{rule().busy ? say(`${rule().busy} 开着，先关掉它`, `${rule().busy} is open. Close it first`) : rule().what}</Text>
+      </View>
+      <View style={{ width: 72, height: 5, borderRadius: 3, overflow: "hidden", backgroundColor: fade(page().text, 0.09) }}><View style={{ height: 5, width: `${Math.max(rule().size ? 3 : 0, (100 * rule().size) / props.biggest)}%`, borderRadius: 3, backgroundColor: on() ? accent() : fade(page().text, 0.3) }} /></View>
+      <Text style={{ width: 70, fontSize: 12, textAlign: "right", fontVariant: ["tabular-nums"], color: page().text }}>{rule().missed && !rule().size ? say("读不到", "Unavailable") : sizeText(rule().size)}</Text>
+      <Act bare symbol="folder" title={say(`在访达里显示 ${rule().name}`, `Show ${rule().name} in Finder`)} onPress={() => perform(() => reveal(rule().id))} />
+    </View>
+  );
+}

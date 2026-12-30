@@ -1,7 +1,9 @@
 import { clipboard, closePanel, openCommand, openWindow, program, results, say, selection, toast, tool, working } from "atlas-sdk";
 import { lookUp } from "./dict";
-import { askAi, asked, go, now, options, put } from "./engine";
+import { aim, askAi, asked, languageOf, now, options, put, translate, used } from "./engine";
 import { gist } from "./entry";
+import { keepBar } from "./bar";
+import { Prefs } from "./Prefs";
 import { Quick, Word } from "./Quick";
 import { TranslateDesk } from "./TranslateDesk";
 
@@ -60,17 +62,24 @@ tool({
   look: { run: async (input) => openCommand("word", await given(input.text)) },
   word: { view: (input) => <Word text={input.text} /> },
   desk: {
-    window: { title: () => say("翻译台", "Translation desk"), width: 1140, height: 700, minWidth: 860, minHeight: 480, view: (input) => <TranslateDesk settings={input.id === "settings"} /> },
+    window: { title: () => say("翻译台", "Translation desk"), width: 1140, height: 700, minWidth: 860, minHeight: 480, view: () => <TranslateDesk picture={shot} /> },
   },
+  // 清单里没有它：只从翻译台、小窗和 Atlas 的“设置”打开
+  prefs: { window: { title: () => say("翻译设置", "Translation settings"), width: 620, height: 700, minWidth: 520, minHeight: 440, view: () => <Prefs /> } },
   replace: {
     async run(input) {
       const text = input.text ?? (await selection.read()).text ?? "";
       if (!text.trim()) return toast(say("没有选中文字", "No text is selected"), true);
       await options.ready;
-      const engine = now().engines[0] ?? "system";
-      const done = await working(say("正在翻译", "Translating"), go(engine, text, ""));
-      await put(done.text);
+      // 翻完一次放进去，不一个字一个字往别人的框里写；没下语言包的，用户按了这条就是要翻，直接去下
+      const job = translate(now().engines[0] ?? "system", text, "", { download: true });
+      const done = await working(say("正在翻译，翻好就换掉", "Translating, then replacing"), job.done, job.stop).catch((error: Error) => { if (error.message) throw error; });
+      if (!done) return;
+      used(done);
+      if (await put(done.text)) toast(say(`换成了${languageOf(done.to)}`, `Replaced with ${languageOf(done.to)}`));
     },
   },
-  setup: { run: () => openWindow("desk", { id: "settings" }) },
-}, undefined, undefined, () => openWindow("desk", { id: "settings" }));
+  // 菜单栏的“平时翻成”
+  into: { run: async (input) => { await options.ready; if (input.text) await aim(input.text); } },
+  setup: { run: () => openWindow("prefs") },
+}, keepBar, undefined, () => openWindow("prefs"));

@@ -5,12 +5,12 @@
     "en": "Window management"
   },
   "summary": {
-    "zh": "用快捷键、拖到边缘或点菜单栏摆窗口，整套窗口也能存下来一起放回去",
-    "en": "Place windows with shortcuts, screen edges or the menu bar, and bring back whole sets at once"
+    "zh": "用快捷键、拖到屏幕边或点菜单栏摆窗口，键和屏幕边都能自己定，整套窗口也能存下来一起放回去",
+    "en": "Place windows with shortcuts, screen edges or the menu bar. Set your own keys and edges, and bring back whole sets at once"
   },
   "about": {
-    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位，也可以把窗口拖到屏幕边上。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n把一整套窗口存成布局，起个名字、设个快捷键，以后一下全部回到原位，没开的应用也会打开。打开开关以后，插拔显示器，窗口也会自己回去。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
-    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. It puts everything back and opens apps that aren’t running. It can also put windows back when you plug displays in or out.\n\nComing from Rectangle? Import your shortcuts."
+    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位。打开就能看到你的窗口和你设的每个键，点一下试试，点键就能改。想不起来是哪个键，叫出键位图，再按一个键就放好。\n\n也可以把窗口拖到屏幕边上。每条边、每个角放什么自己定，一条边最多分四段，两块屏幕相接的那条边也能用。还能打开居中线，或者按住 ⇧ 拖进你自己画的位置。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n把一整套窗口存成布局，起个名字、设个快捷键，以后一下全部回到原位，没开的应用也会打开。打开开关以后，插拔显示器，窗口也会自己回去。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
+    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. Open it to see your window next to every shortcut you’ve set. Click a position to try it, or click a shortcut to change it. Can’t remember one? Bring up the key map and press a single key.\n\nYou can also drag windows to the screen edges. Choose what each edge and corner does, split an edge into up to four parts, and use the edge between two displays too. Turn on center lines, or hold ⇧ to drop a window into a position you drew.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. It puts everything back and opens apps that aren’t running. It can also put windows back when you plug displays in or out.\n\nComing from Rectangle? Import your shortcuts."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -106,16 +106,36 @@
     {
       "id": "studio",
       "title": {
-        "zh": "布局工作台",
-        "en": "Layout studio"
+        "zh": "窗口管理",
+        "en": "Window management"
       },
       "mode": "window",
-      "icon": "assets/custom.svg",
+      "icon": "assets/studio.svg",
       "keywords": [
         "自定义位置",
-        "管理",
+        "快捷键",
+        "屏幕边",
+        "贴边",
         "layout",
-        "editor"
+        "shortcuts",
+        "snap",
+        "edges"
+      ]
+    },
+    {
+      "id": "keys",
+      "title": {
+        "zh": "叫出键位图",
+        "en": "Show the key map"
+      },
+      "icon": "assets/keys.svg",
+      "hotkey": "ctrl+alt+/",
+      "keywords": [
+        "快捷键",
+        "忘了键",
+        "两步",
+        "shortcuts",
+        "cheat sheet"
       ]
     },
     {
@@ -885,6 +905,41 @@
       "default": true
     },
     {
+      "id": "center",
+      "type": "switch",
+      "title": {
+        "zh": "拖窗口时显示居中线",
+        "en": "Show center lines while dragging"
+      },
+      "note": {
+        "zh": "靠近屏幕正中时出线，松手就对准",
+        "en": "Lines appear near the middle of the screen. Let go to line up"
+      },
+      "default": false
+    },
+    {
+      "id": "areas",
+      "type": "switch",
+      "title": {
+        "zh": "按住 ⇧ 拖，放进自己画的位置",
+        "en": "Hold ⇧ while dragging to use your own positions"
+      },
+      "default": false
+    },
+    {
+      "id": "hold",
+      "type": "switch",
+      "title": {
+        "zh": "按住 ⌃⌥ 不动，显示键位图",
+        "en": "Hold ⌃⌥ still to show the key map"
+      },
+      "note": {
+        "zh": "读屏软件开着时不启用",
+        "en": "Off while a screen reader is on"
+      },
+      "default": false
+    },
+    {
       "id": "throw",
       "type": "switch",
       "title": {
@@ -1059,61 +1114,40 @@
     }
   },
   "menuBar": {
+    "icon": "assets/bar.svg",
     "note": {
       "zh": "点开是一张小屏幕，点哪放哪，拖一块就占那一块",
       "en": "Opens a small screen: click where the window should go, or drag out an area"
     },
     "suggested": false,
     "menu": [
-      {
-        "command": "left",
-        "symbol": "rectangle.lefthalf.filled"
-      },
-      {
-        "command": "right",
-        "symbol": "rectangle.righthalf.filled"
-      },
-      {
-        "command": "top",
-        "symbol": "rectangle.tophalf.filled"
-      },
-      {
-        "command": "bottom",
-        "symbol": "rectangle.bottomhalf.filled"
-      },
+      "left",
+      "right",
+      "top",
+      "bottom",
       "-",
-      {
-        "command": "fill",
-        "symbol": "rectangle.fill"
-      },
-      {
-        "command": "center",
-        "symbol": "rectangle.center.inset.filled"
-      },
-      {
-        "command": "restore",
-        "symbol": "arrow.uturn.backward"
-      },
+      "fill",
+      "center",
+      "restore",
       "-",
       {
         "title": {
           "zh": "四个角",
           "en": "Corners"
         },
-        "symbol": "rectangle.inset.topleft.filled",
         "items": [
           "top-left",
           "top-right",
           "bottom-left",
           "bottom-right"
-        ]
+        ],
+        "icon": "assets/top-left.svg"
       },
       {
         "title": {
           "zh": "三等分",
           "en": "Thirds"
         },
-        "symbol": "rectangle.split.3x1",
         "items": [
           "third-left",
           "third-center",
@@ -1122,24 +1156,16 @@
           "two-thirds-left",
           "two-thirds-center",
           "two-thirds-right"
-        ]
+        ],
+        "icon": "assets/third-left.svg"
       },
-      {
-        "command": "next-screen",
-        "symbol": "rectangle.on.rectangle"
-      },
+      "next-screen",
       "-",
-      {
-        "command": "layouts",
-        "symbol": "rectangle.3.group"
-      },
-      {
-        "command": "layout-save",
-        "symbol": "square.and.arrow.down"
-      },
+      "layouts",
+      "layout-save",
       {
         "command": "studio",
-        "symbol": "macwindow"
+        "icon": "assets/bar.svg"
       }
     ]
   }

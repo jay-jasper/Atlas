@@ -1,13 +1,16 @@
-// 切换器自己的窗口：上面画着按住 ⌥ 出来的那一排，点旁边的键就照着动；下面画着程序坞和它的预览。
-import { accent, Act, AppsSetting, Desk, DeskBar, fade, inkOn, page, perform, program, say, saveSetting, Segments, setting, Symbol, Toggle } from "atlas-sdk";
-import { type JSX, resource, Scroll, signal, Text, View } from "nsh";
+// 切换器自己的窗口：上面画着按住 ⌥ 出来的那一排，点旁边的键就照着动，换个数看窗口多了怎么变；下面画着程序坞和它的预览。
+import { accent, Act, AppsSetting, call, Desk, DeskBar, fade, inkOn, page, perform, program, say, saveSetting, Segments, setting, SettingRow, Symbol, Toggle } from "atlas-sdk";
+import { Image, type JSX, resource, Scroll, signal, Text, View } from "nsh";
 import { windowState } from "nsh/desktop";
+import { type Chosen, split } from "./yield";
 
 interface Card {
   app: () => string;
   title: () => string;
   symbol: string;
   find: string;
+  /** 右下角的小图标：在别的桌面、全屏。 */
+  mark?: string;
 }
 /** 画里的窗口都是编的。 */
 const NOTES: Card = { app: () => say("备忘录", "Notes"), title: () => say("第三章 初稿", "Chapter three"), symbol: "note.text", find: "beiwanglu bwl notes" };
@@ -15,8 +18,11 @@ const CARDS: Card[] = [
   { app: () => say("浏览器", "Browser"), title: () => say("城市漫步路线", "City walks"), symbol: "safari", find: "liulanqi" },
   NOTES,
   { ...NOTES, title: () => say("购物清单", "Shopping list") },
-  { app: () => say("邮件", "Mail"), title: () => say("收件箱", "Inbox"), symbol: "envelope", find: "youjian" },
+  { app: () => say("邮件", "Mail"), title: () => say("收件箱", "Inbox"), symbol: "envelope", find: "youjian", mark: "square.on.square" },
 ];
+/** 窗口多了自己变小，画里换个数看看。 */
+const MANY = { "5": 4, "20": 20, "60": 60 } as const;
+type Many = keyof typeof MANY;
 interface Scene {
   cards: Card[];
   chosen: number;
@@ -33,6 +39,7 @@ export function Setup() {
   const scene = signal(first());
   // 去系统设置里打开以后回来，马上看得到
   const again = signal(0);
+  const many = signal<Many>("5");
   const pictures = resource(() => `${windowState()?.focused} ${again()}`, () => program.json<boolean>("switcher", ["pictures"], { seconds: 10 }).catch(() => true));
   const askPictures = async () => {
     await program.json("switcher", ["pictures", "ask"], { seconds: 60 });
@@ -66,9 +73,19 @@ export function Setup() {
         <View style={{ paddingHorizontal: 24, paddingBottom: 28, gap: 26 }}>
           <Half
             title={say("按住键，换窗口", "Hold a key, switch windows")}
-            note={say(`按住 ${mod()} 再按 Tab，松手就切过去。点下面的键，左边会照着动`, `Hold ${mod()}, press Tab, and let go to switch. Click a key below to see what it does`)}
+            note={mod() === "⌘"
+              ? say("按住 ⌘ 再按 Tab，松手就切过去，现在就能试。输密码时会换回系统自己的", "Hold ⌘, press Tab, and let go to switch. Try it now. While you’re typing a password, the system’s own appears instead")
+              : say("按住 ⌥ 再按 Tab，松手就切过去，现在就能试。输密码时也能切", "Hold ⌥, press Tab, and let go to switch. Try it now. It works while you’re typing a password too")}
             on={on()} label={say("按住键换窗口", "Switch windows with a key")} change={(next) => void saveSetting("on", next)}
-            picture={<Overlay scene={scene()} pictures={pictures() !== false} pick={(chosen) => scene.set({ ...scene(), chosen, note: "" })} />}
+            picture={
+              <View style={{ flex: 1 }}>
+                <If when={many() === "5"} else={<Crowd many={many()} pictures={pictures() !== false} />}><Overlay scene={scene()} pictures={pictures() !== false} pick={(chosen) => scene.set({ ...scene(), chosen, note: "" })} /></If>
+                <View style={{ paddingBottom: 14, gap: 10, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontSize: 12, color: page().sub }}>{say("窗口多了自己变小", "Shrinks as windows pile up")}</Text>
+                  <Segments label={say("有几个窗口", "How many windows")} value={many()} options={(Object.keys(MANY) as Many[]).map((value) => ({ value, title: value }))} onChange={many.set} />
+                </View>
+              </View>
+            }
           >
             <View style={{ alignItems: "flex-start" }}>
               <Segments label={say("用哪个键", "Shortcut")} value={String(setting("key") ?? "alt")} options={[{ value: "alt", title: "⌥ Tab" }, { value: "cmd", title: say("⌘ Tab，代替系统的", "⌘ Tab, instead of the system’s") }]} onChange={(next) => void saveSetting("key", next)} />
@@ -76,7 +93,7 @@ export function Setup() {
             <View style={{ marginHorizontal: -8 }}>
               <Each of={KEYS} key="index">
                 {(one) => (
-                  <View role="button" accessibilityLabel={`${one().keys()} ${one().does()}`} onPress={() => one().run()} hoverStyle={{ backgroundColor: page().selected }} style={{ minHeight: 28, paddingHorizontal: 8, paddingVertical: 3, gap: 10, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
+                  <View role="button" accessibilityLabel={`${one().keys()} ${one().does()}`} onPress={() => { many.set("5"); one().run(); }} hoverStyle={{ backgroundColor: page().selected }} style={{ minHeight: 28, paddingHorizontal: 8, paddingVertical: 3, gap: 10, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
                     <View style={{ width: 52, height: 21, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.16)}, 0 1.5px 0 ${fade(page().text, 0.2)}` }}><Text style={{ fontSize: 11, fontWeight: 600, color: page().text }}>{one().keys()}</Text></View>
                     <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: page().text }}>{one().does()}</Text>
                   </View>
@@ -84,14 +101,33 @@ export function Setup() {
               </Each>
             </View>
           </Half>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: page().water }}>
+            <SettingRow title={say("也列别的桌面和全屏的窗口", "Include other desktops and full-screen windows")} note={say("右下角有小图标。选了它，系统会换到那个桌面。这种窗口要先切过去才能关", "Marked with a small icon. Picking one moves you to its desktop. Switch to it before closing it")}>
+              <Toggle bare label={say("也列别的桌面和全屏的窗口", "Include other desktops and full-screen windows")} value={setting("away") !== false} onChange={(next) => void saveSetting("away", next)} />
+            </SettingRow>
+            <View style={{ height: 1, backgroundColor: page().shore }} />
+            <SettingRow title={say("也列没有窗口的应用", "Include apps with no windows")} note={say("开着、窗口却都关了的，排在最后。选了它和点程序坞一样，会开一个新窗口", "Apps still open after their windows were closed. They come last, and picking one works like clicking it in the Dock")}>
+              <Toggle bare label={say("也列没有窗口的应用", "Include apps with no windows")} value={setting("bare") !== false} onChange={(next) => void saveSetting("bare", next)} />
+            </SettingRow>
+            <View style={{ height: 1, backgroundColor: page().shore }} />
+            <SettingRow title={say("鼠标指到就选中", "Select by pointing")} note={say("鼠标要真的挪了才算。关掉以后只认点一下", "Only counts once the pointer really moves. When off, click to pick")}>
+              <Toggle bare label={say("鼠标指到就选中", "Select by pointing")} value={setting("point") !== false} onChange={(next) => void saveSetting("point", next)} />
+            </SettingRow>
+          </View>
           <Half
             title={say("程序坞预览", "Dock previews")}
             note={say("鼠标停在程序坞的图标上，列出它的窗口。点一个就切过去", "Rest the pointer on a Dock icon to see its windows. Click one to switch to it")}
             on={dock()} label={say("程序坞预览", "Dock previews")} change={(next) => void saveSetting("dock", next)}
             picture={<Peek pictures={pictures() !== false} />}
           >
-            <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("左上角的叉关掉那个窗口，用鼠标中键点也行。关着的时候什么都不运行", "The cross in the corner closes a window, and so does a middle click. Nothing runs while this is off")}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("左上角的叉关掉那个窗口，用鼠标中键点也行。鼠标正往预览上挪时不会半路收掉。关着的时候什么都不运行", "The cross in the corner closes a window, and so does a middle click. Previews stay put while you move toward them. Nothing runs while this is off")}</Text>
           </Half>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: page().water }}>
+            <SettingRow title={say("再点一次图标就隐藏应用", "Click the icon again to hide the app")} note={say("应用已经在最前面时，点它的程序坞图标就收起来，再点又回来。没开预览也能用", "When an app is already in front, clicking its Dock icon hides it. Click once more to bring it back. Works without previews")}>
+              <Toggle bare label={say("再点一次图标就隐藏应用", "Click the icon again to hide the app")} value={setting("again") === true} onChange={(next) => void saveSetting("again", next)} />
+            </SettingRow>
+          </View>
+          <Yielding />
           <View style={{ gap: 18, flexDirection: "row", alignItems: "flex-start" }}>
             <View style={{ flex: 1, gap: 9 }}>
               <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("不出现的应用", "Apps to leave out")}</Text>
@@ -100,13 +136,50 @@ export function Setup() {
             </View>
             <View style={{ flex: 1, gap: 9, alignItems: "flex-start" }}>
               <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("窗口的小图", "Window pictures")}</Text>
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("现在只显示图标和标题。要看到窗口里的样子，得让 Atlas 录屏；图只在切换时用，不存下来", "You see icons and titles for now. To show what’s inside each window, Atlas needs screen recording. Pictures are used only while switching and never saved") : say("已经能看到窗口里的样子。图只在切换时用，不存下来", "You can see what’s inside each window. Pictures are used only while switching and never saved")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("现在只显示图标和标题。要看到窗口里的样子，得让 Atlas 录屏。图只留在内存里，最多十分钟，锁屏就清掉", "You see icons and titles for now. To show what’s inside each window, Atlas needs screen recording. Pictures stay in memory for ten minutes at most and are cleared when you lock the screen") : say("已经能看到窗口里的样子。图只留在内存里，最多十分钟，锁屏就清掉", "You can see what’s inside each window. Pictures stay in memory for ten minutes at most and are cleared when you lock the screen")}</Text>
               <If when={pictures() === false}><Act title={say("让 Atlas 录屏", "Allow screen recording")} onPress={() => perform(askPictures)} /></If>
             </View>
           </View>
         </View>
       </Scroll>
     </Desk>
+  );
+}
+
+/** 全屏时让出按键的应用。装了的排出来，没装的收着：一长串没见过的名字，多数人用不上。 */
+function Yielding() {
+  const ids = () => setting<string[] | undefined>("yield") ?? [];
+  const known = resource(() => ids().join(), () => call<Chosen[]>("settings.apps", { id: "yield" }).catch(() => []));
+  const all = () => split(ids(), known() ?? []);
+  const open = signal(false);
+  const add = () => call("settings.addApps", { id: "yield" }).catch((error: unknown) => console.warn(String(error)));
+  const chip = { height: 30, paddingHorizontal: 11, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center" } as const;
+  return (
+    <View style={{ gap: 9 }}>
+      <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("全屏时让出按键的应用", "Apps that keep the shortcut in full screen")}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("远程桌面和虚拟机全屏时，按键交给里面的系统，由它换自己的窗口。不是全屏时照常", "When a remote desktop or virtual machine is full screen, the shortcut goes to the system inside it. Otherwise it works as usual")}</Text>
+      <View role="group" accessibilityLabel={say("全屏时让出按键的应用", "Apps that keep the shortcut in full screen")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+        <Each of={[...all().here, ...(open() ? all().missing : [])]} key={(app) => app.id}>
+          {(app) => (
+            <View style={{ ...chip, paddingLeft: 7, paddingRight: 4, backgroundColor: page().selected }}>
+              <If when={app().icon} else={<Symbol name="app.dashed" size={14} />}>{(icon) => <Image src={icon()} style={{ width: 18, height: 18 }} />}</If>
+              <Text style={{ maxWidth: 200, fontSize: 12, numberOfLines: 1, color: page().text }}>{app().name}</Text>
+              <View role="button" accessibilityLabel={say(`去掉 ${app().name}`, `Remove ${app().name}`)} onPress={() => void saveSetting("yield", ids().filter((id) => id !== app().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="xmark" size={8} color={page().sub} /></View>
+            </View>
+          )}
+        </Each>
+        <If when={known() && all().missing.length}>
+          <View role="button" accessibilityState={{ expanded: open() }} onPress={() => open.set(!open())} hoverStyle={{ backgroundColor: page().shore }} style={{ ...chip, backgroundColor: page().selected }}>
+            <Text style={{ fontSize: 12, color: page().text }}>{open() ? say("收起没装的", "Hide the rest") : say(`还有 ${all().missing.length} 个常见的，装上就算`, `${all().missing.length} more, once installed`)}</Text>
+            <Symbol name={open() ? "chevron.up" : "chevron.down"} size={9} />
+          </View>
+        </If>
+        <View role="button" accessibilityLabel={say("加应用，全屏时让出按键", "Add apps that keep the shortcut")} onPress={() => void add()} hoverStyle={{ backgroundColor: page().shore }} style={{ ...chip, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5) }}>
+          <Symbol name="plus" size={10} color={page().text} />
+          <Text style={{ fontSize: 12, color: page().text }}>{say("加应用", "Add apps")}</Text>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -135,7 +208,7 @@ function Icon(props: { symbol: string; size: number }) {
 /** 真的那一排长什么样，就画成什么样。 */
 function Mini(props: { card: Card; chosen: boolean; pictures: boolean; cross?: boolean; pick?: () => void }) {
   return (
-    <View role={props.pick ? "button" : undefined} accessibilityLabel={props.pick ? `${props.card.app()} ${props.card.title()}` : undefined} onPress={props.pick} style={{ flex: 1, maxWidth: 128, padding: 7, gap: 7, borderRadius: 9, backgroundColor: props.chosen ? fade(page().text, 0.14) : "transparent" }}>
+    <View role={props.pick ? "button" : undefined} accessibilityLabel={props.pick ? `${props.card.app()} ${props.card.title()}` : undefined} onPress={props.pick} style={{ flex: 1, maxWidth: 128, padding: 7, gap: 7, borderRadius: 9, backgroundColor: props.chosen ? page().selected : "transparent", boxShadow: props.chosen ? `inset 0 0 0 1.5px ${accent()}` : "none" }}>
       <View style={{ height: 66, alignItems: "center", justifyContent: "center" }}>
         <If when={props.pictures} else={<Icon symbol={props.card.symbol} size={38} />}>
           <View style={{ width: "100%", height: 66, borderRadius: 5, overflow: "hidden", backgroundColor: page().panel, boxShadow: `0 0 0 0.5px ${fade(page().text, 0.3)}, 0 2px 6px rgba(0, 0, 0, 0.14)` }}>
@@ -148,8 +221,12 @@ function Mini(props: { card: Card; chosen: boolean; pictures: boolean; cross?: b
         </If>
       </View>
       <View style={{ gap: 5, flexDirection: "row", alignItems: "center" }}>
-        <Icon symbol={props.card.symbol} size={14} />
-        <Text style={{ flex: 1, fontSize: 11, numberOfLines: 1, color: page().text }}>{props.card.title()}</Text>
+        <Icon symbol={props.card.symbol} size={15} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 11, lineHeight: 14, numberOfLines: 1, fontWeight: 500, color: page().text }}>{props.card.title()}</Text>
+          <Text style={{ fontSize: 10, lineHeight: 13, numberOfLines: 1, color: page().sub }}>{props.card.app()}</Text>
+        </View>
+        <If when={props.card.mark}>{(name) => <Symbol name={name()} size={9} />}</If>
       </View>
       <If when={props.cross}><View style={{ position: "absolute", left: 1, top: 1, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0, 0, 0, 0.66)" }}><Symbol name="xmark" size={8} color="#FFFFFF" /></View></If>
     </View>
@@ -166,6 +243,39 @@ function Overlay(props: { scene: Scene; pictures: boolean; pick: (at: number) =>
         </View>
         <Text style={{ fontSize: 12, textAlign: "center", numberOfLines: 1, color: page().text }}>{props.scene.note || hint()}</Text>
       </View>
+    </View>
+  );
+}
+/** 二十个是小图，六十个是一列字加一张大预览。画里只画个意思，字用灰条代替。 */
+function Crowd(props: { many: Many; pictures: boolean }) {
+  const bar = (width: number | `${number}%`, height: number, color: string) => <View style={{ width, height, borderRadius: height / 2, backgroundColor: color }} />;
+  const grey = () => fade(page().text, 0.2);
+  const Thumb = (one: { n: number }) => (
+    <View style={{ width: 46, padding: 3, gap: 4, borderRadius: 6, backgroundColor: one.n === 6 ? page().selected : "transparent", boxShadow: one.n === 6 ? `inset 0 0 0 1.5px ${accent()}` : "none" }}>
+      <View style={{ height: 25, alignItems: "center", justifyContent: "center" }}>
+        <If when={props.pictures} else={<Icon symbol={CARDS[one.n % 4]!.symbol} size={18} />}><View style={{ width: "100%", height: 25, padding: 4, gap: 3, borderRadius: 3, backgroundColor: page().panel, boxShadow: `0 0 0 0.5px ${fade(page().text, 0.3)}` }}>{bar("50%", 3, fade(accent(), 0.8))}{bar("85%", 2, grey())}{bar("70%", 2, grey())}</View></If>
+      </View>
+      <View style={{ gap: 3, flexDirection: "row", alignItems: "center" }}>{bar(6, 6, accent())}{bar(24, 3, grey())}</View>
+    </View>
+  );
+  return (
+    <View testID="crowd" style={{ flex: 1, paddingHorizontal: 24, alignItems: "center", justifyContent: "center" }}>
+      <If when={props.many === "20"} else={
+        <View style={{ ...GLASS, width: 380, height: 210, padding: 12, gap: 14, flexDirection: "row", backgroundColor: page().water }}>
+          <View style={{ width: 150, gap: 5, overflow: "hidden" }}>
+            <Each of={[0, 1, 2]}>{(group) => <>
+              <View style={{ height: 15, gap: 6, flexDirection: "row", alignItems: "center" }}><Icon symbol={CARDS[[0, 1, 3][group()]!]!.symbol} size={13} /><Text style={{ fontSize: 10, fontWeight: 600, color: page().sub }}>{CARDS[[0, 1, 3][group()]!]!.app()}</Text></View>
+              <Each of={[0, 1, 2]}>{(n) => <View style={{ height: 13, paddingLeft: 19, borderRadius: 4, justifyContent: "center", backgroundColor: group() === 1 && n() === 1 ? page().selected : "transparent", boxShadow: group() === 1 && n() === 1 ? `inset 0 0 0 1.5px ${accent()}` : "none" }}>{bar([96, 72, 84][(n() + group()) % 3]!, 3.5, fade(page().text, 0.32))}</View>}</Each>
+            </>}</Each>
+          </View>
+          <View style={{ flex: 1, gap: 10, alignItems: "center", justifyContent: "center" }}>
+            <If when={props.pictures} else={<Icon symbol="note.text" size={56} />}><View style={{ width: "100%", height: 118, padding: 12, gap: 8, borderRadius: 6, backgroundColor: page().panel, boxShadow: `0 0 0 0.5px ${fade(page().text, 0.3)}, 0 2px 6px rgba(0, 0, 0, 0.14)` }}>{bar("46%", 7, fade(accent(), 0.8))}{bar("88%", 4, grey())}{bar("74%", 4, grey())}{bar("82%", 4, grey())}{bar("60%", 4, grey())}</View></If>
+            <Text style={{ fontSize: 11, fontWeight: 600, color: page().text }}>{NOTES.title()}</Text>
+          </View>
+        </View>
+      }>
+        <View style={{ ...GLASS, width: 380, padding: 12, gap: 4, flexDirection: "row", flexWrap: "wrap", backgroundColor: page().water }}><Each of={Array.from({ length: 20 }, (_, n) => n)}>{(n) => <Thumb n={n()} />}</Each></View>
+      </If>
     </View>
   );
 }

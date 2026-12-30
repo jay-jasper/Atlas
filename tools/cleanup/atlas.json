@@ -5,26 +5,156 @@
     "en": "Free up space"
   },
   "summary": {
-    "zh": "清掉能自动重建的缓存，每项写明删了会怎样",
-    "en": "Clear caches that rebuild themselves, with a plain note on what each one means"
+    "zh": "“系统数据”里到底有什么，一项项拆给你看，比上次变大了的排在前面；能自动重建的缓存，看过再清",
+    "en": "See what’s really inside “System Data” item by item, what grew since last time, and clear caches that rebuild themselves"
   },
   "about": {
-    "zh": "只清那些能自动重建的缓存，每一项都写明删了会怎样，你看过再勾。\n\n选中的移到废纸篓，不是直接删掉，清空废纸篓以前都拿得回来。",
-    "en": "It only offers caches that rebuild themselves, and says what happens if you remove each one before you decide.\n\nWhat you pick goes to the Trash, so you can get it back until you empty it."
+    "zh": "打开“储存空间”，常有一大块“系统数据”，却不知道是什么。这里把它拆开：缓存、日志、仿真手机、开发工具、容器和虚拟机、本地 AI 模型、手机备份、应用的数据，每一项写清是什么、谁的、能不能动、要动该去哪动，分成可以放心清、要你判断、别动三种。没认出是谁的大文件夹也列出来。这一页只看，什么都不删；看不到的照实写看不到。\n\n每次量完会记下各项多大，下次就能和上次、一周前、一个月前比，变大最多的排在前面。只记大小和时间，不记文件名，只存在这台电脑上。\n\n要清的时候，只清那些能自动重建的缓存，每一项都写明删了会怎样，你看过再勾。选中的移到废纸篓，不是直接删掉，清空废纸篓以前都拿得回来。",
+    "en": "Storage settings often show a large block called System Data with no way to look inside. This opens it up: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders nobody could be matched to are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this Mac.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "system",
   "platforms": [
     "macos"
   ],
   "color": "teal",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "tile",
+      "name": {
+        "zh": "瓷砖",
+        "en": "Tile"
+      },
+      "light": {
+        "panel": "#f2fafb",
+        "text": "#17292d",
+        "sub": "#4c6268",
+        "selected": "#d3e8ec",
+        "accent": "#08748a"
+      },
+      "dark": {
+        "panel": "#0d181b",
+        "text": "#eaf4f6",
+        "sub": "#9db0b5",
+        "selected": "#1f353b",
+        "accent": "#4cc0d6"
+      }
+    },
+    {
+      "id": "citrus",
+      "name": {
+        "zh": "柠檬",
+        "en": "Lemon"
+      },
+      "light": {
+        "panel": "#fbfaee",
+        "text": "#2a2a12",
+        "sub": "#5f5f42",
+        "selected": "#ebe9c6",
+        "accent": "#6b6a00"
+      },
+      "dark": {
+        "panel": "#17170b",
+        "text": "#f4f3e6",
+        "sub": "#afae96",
+        "selected": "#33331b",
+        "accent": "#d3cf4a"
+      }
+    },
+    {
+      "id": "soap",
+      "name": {
+        "zh": "香皂",
+        "en": "Soap"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fdf6fb",
+        "text": "#30202c",
+        "sub": "#68555f",
+        "selected": "#f1dcea",
+        "accent": "#a8387f"
+      },
+      "dark": {
+        "panel": "#1b1118",
+        "text": "#f7eef4",
+        "sub": "#b7a6b0",
+        "selected": "#3b2734",
+        "accent": "#ee86c4"
+      }
+    }
+  ],
   "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "空间清理",
+        "en": "Free up space"
+      },
+      "mode": "window",
+      "icon": "assets/desk.svg",
+      "keywords": [
+        "cleanup",
+        "clean",
+        "space",
+        "disk",
+        "storage",
+        "清理",
+        "空间",
+        "存储",
+        "磁盘"
+      ]
+    },
+    {
+      "id": "data",
+      "title": {
+        "zh": "系统数据里有什么",
+        "en": "What’s in System Data"
+      },
+      "mode": "action",
+      "icon": "assets/data.svg",
+      "keywords": [
+        "system data",
+        "storage",
+        "other",
+        "snapshot",
+        "simulator",
+        "docker",
+        "系统数据",
+        "储存空间",
+        "其他",
+        "快照",
+        "占用"
+      ]
+    },
+    {
+      "id": "grown",
+      "title": {
+        "zh": "什么变大了",
+        "en": "What grew"
+      },
+      "mode": "action",
+      "icon": "assets/grown.svg",
+      "keywords": [
+        "grow",
+        "bigger",
+        "compare",
+        "storage",
+        "space",
+        "变大",
+        "变多",
+        "对比",
+        "空间",
+        "占用"
+      ]
+    },
     {
       "id": "show",
       "title": {
-        "zh": "清理空间",
-        "en": "Free up space"
+        "zh": "快速清理缓存",
+        "en": "Clear caches quickly"
       },
       "mode": "view",
       "search": false,
@@ -43,8 +173,12 @@
   ],
   "permissions": {
     "program": {
-      "zh": "量缓存有多大，把你选的移到废纸篓",
-      "en": "Measures caches and moves the ones you pick to the Trash"
+      "zh": "量缓存和系统数据里各个文件夹有多大，不读内容；把你选的缓存移到废纸篓",
+      "en": "Measures caches and the folders inside System Data without reading them, and moves the caches you pick to the Trash"
+    },
+    "clipboard.write": {
+      "zh": "复制清理用的命令",
+      "en": "Copies cleanup commands"
     }
   }
 }

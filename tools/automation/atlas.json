@@ -9,8 +9,8 @@
     "en": "When something happens, do something. Switch whole setups by place, time or app"
   },
   "about": {
-    "zh": "两件事，都能交给它：\n\n自动化：当什么发生，就依次做什么。打开或退出应用、挪文件、跑脚本、运行别的工具。有十几条现成的，能先试跑，每次运行都有记录。\n\n场景：到公司接上显示器，自动换一套设置；拔掉回家，自动换回来。按显示器、网络、时间或者开着的应用来判断，能改深色、音量、墙纸，也能打开应用。\n\n只用其中一样也行，没用到的不会在后台跑。",
-    "en": "Two things you can hand over.\n\nAutomations: when something happens, do a few steps in order. Open or quit apps, move files, run scripts or other tools. Start from a ready-made one, try it first, and check the history later.\n\nScenes: plug in at work and your settings change; unplug and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nUse only one if you like. What you don’t use never runs in the background."
+    "zh": "两件事，都能交给它：\n\n自动化：当什么发生，就依次做什么。打开或退出应用、挪文件、跑脚本、运行别的工具。日历里的会快开始、开始或结束时也能触发。还能加上条件，例如只在插着电、只在工作日、只在接着某块屏时才做。有十几条现成的，能先试跑，每次运行都有记录，没做的也写明为什么。\n\n场景：到公司接上显示器，自动换一套设置；拔掉回家，自动换回来。按显示器、网络、时间或者开着的应用来判断，能改深色、音量、墙纸，也能打开应用。\n\n只用其中一样也行，没用到的不会在后台跑。",
+    "en": "Two things you can hand over.\n\nAutomations: when something happens, do a few steps in order. Open or quit apps, move files, run scripts or other tools. Calendar events can set them off too, before, at the start or at the end. Add conditions such as only when plugged in, only on weekdays or only with a certain display. Start from a ready-made one, try it first, and check the history later, including why something was skipped.\n\nScenes: plug in at work and your settings change; unplug and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nUse only one if you like. What you don’t use never runs in the background."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -38,7 +38,11 @@
         "workflow",
         "自动化",
         "规则",
-        "触发"
+        "触发",
+        "calendar",
+        "meeting",
+        "日历",
+        "会议"
       ]
     },
     {
@@ -147,8 +151,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本；换场景时改深色、音量、墙纸",
-      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts. Scenes change appearance, volume and wallpaper"
+      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本；换场景时改深色、音量、墙纸。有日历的自动化才读日历，存好时系统会先问你",
+      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts. Scenes change appearance, volume and wallpaper. Reads your calendar only if an automation uses it, and macOS asks you first"
     },
     "tools.run": {
       "zh": "运行你选的命令，例如锁屏、保持唤醒",

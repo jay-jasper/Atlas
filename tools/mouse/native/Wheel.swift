@@ -53,15 +53,20 @@ final class Wheel: NSObject {
     }
 }
 let wheel = Wheel()
+/// 发事件的设备是哪只鼠标，空的是触控板这些。
 var keys: [UInt64: String] = [:]
+func known(_ id: UInt64) -> String {
+    if keys[id] == nil { keys[id] = mice().first { $0.id == id }?.key ?? "" }
+    return keys[id] ?? ""
+}
+func ordinary(_ id: UInt64) -> Bool { !known(id).isEmpty }
 let rolls = Tap([.scrollWheel]) { _, event in
     // 触控板和妙控鼠标发的是连续的，不碰
     guard event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0, !(wheeling?["skip"] as? [String] ?? []).contains(front.id) else { return event }
-    let id = sender(event)
-    if keys[id] == nil { keys = Dictionary(mice().map { ($0.id, $0.key) }, uniquingKeysWith: { a, _ in a }); keys[id] = keys[id] ?? "" }
+    let key = known(sender(event))
     // 系统只有一个方向设置。用户给这只鼠标选的和系统的不同，就反过来
     let system = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
-    let wanted = (wheeling?["natural"] as? [String: Bool])?[keys[id]!]
+    let wanted = (wheeling?["natural"] as? [String: Bool])?[key]
     let sign = wanted == nil || wanted == system ? 1.0 : -1.0
     let step = wheeling?["speed"] as? Double ?? 60
     // 滚得快时系统给的行数更多，照着放大

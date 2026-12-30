@@ -1,5 +1,7 @@
 import AppKit
 import CoreAudio
+import EventKit
+import IOKit.ps
 import UniformTypeIdentifiers
 
 func real(_ path: String) -> URL { URL(fileURLWithPath: (path as NSString).expandingTildeInPath) }
@@ -112,7 +114,19 @@ let mine = NSPasteboard.PasteboardType("com.atlas.automation")
 
 // MARK: 当……
 
-struct Rule { let id: String, when: [String: Any]; var kind: String { when["kind"] as? String ?? "" } }
+/// 现在的情形，给“只在……才做”用。读不到的写成空的，不猜。
+func situation() -> [String: Any] {
+    let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue()
+    let source = info.flatMap { IOPSGetProvidingPowerSourceType($0)?.takeUnretainedValue() as String? }
+    let screens = NSScreen.screens.compactMap { screen -> [String: Any]? in
+        guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(), let key = CFUUIDCreateString(nil, uuid) as String? else { return nil }
+        return ["id": key, "name": screen.localizedName, "inside": CGDisplayIsBuiltin(id) != 0]
+    }
+    let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+    return ["plugged": source.map { $0 != kIOPSBatteryPowerValue } as Any? ?? NSNull(), "displays": screens.isEmpty ? NSNull() : screens, "front": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? NSNull(), "running": running.isEmpty ? NSNull() : running, "network": network() ?? NSNull()]
+}
+/// `only` 是有附加条件：触发时把情形一起带上，对不对得上由工具判断。
+struct Rule { let id: String, when: [String: Any], only: Bool; var kind: String { when["kind"] as? String ?? "" } }
 final class Engine {
     var rules: [Rule] = [] { didSet { restart() } }
     private var watch: Watch?
@@ -127,8 +141,16 @@ final class Engine {
     /// 每个应用上次在前面是什么时候。
     private var used: [String: Date] = [:]
     private func fire(_ kind: String, _ given: [String: Any] = [:], _ wanted: (([String: Any]) -> Bool)? = nil) {
-        for rule in rules where rule.kind == kind && (wanted?(rule.when) ?? true) { tell(["fire": rule.id, "with": given]) }
+        for rule in rules where rule.kind == kind && (wanted?(rule.when) ?? true) { go(rule, given) }
     }
+    private func go(_ rule: Rule, _ given: [String: Any] = [:]) {
+        var message: [String: Any] = ["fire": rule.id, "with": given]
+        if rule.only { message["now"] = situation() }
+        tell(message)
+    }
+    private var meetings: Meetings?
+    /// 用户刚存好日历规则，可以问要不要让读日历了。
+    func askCalendar() { meetings?.ask() }
     private func has(_ kinds: String...) -> Bool { rules.contains { kinds.contains($0.kind) } }
     private func start() {
         (plugged, displays, net, sounds) = (power().plugged, externalDisplays(), network(), names())
@@ -161,7 +183,7 @@ final class Engine {
             for rule in rules where rule.kind == "battery" {
                 let line = rule.when["percent"] as? Int ?? 20
                 guard let percent = now.percent else { continue }
-                if now.plugged || percent > line + 3 { low.remove(rule.id) } else if percent < line, low.insert(rule.id).inserted { tell(["fire": rule.id, "with": [:] as [String: Any]]) }
+                if now.plugged || percent > line + 3 { low.remove(rule.id) } else if percent < line, low.insert(rule.id).inserted { go(rule) }
             }
         case "network":
             DispatchQueue.global().async { let now = network(); DispatchQueue.main.async { [self] in if now != net { net = now; if let now { fire("network") { $0["network"] as? String == now } } } } }
@@ -199,7 +221,7 @@ final class Engine {
         if has("idle") { every(5) { [self] in
             let quiet = idleSeconds()
             for rule in rules where rule.kind == "idle" {
-                if quiet < 10 { idle.remove(rule.id) } else if quiet >= Double(rule.when["minutes"] as? Int ?? 10) * 60, idle.insert(rule.id).inserted { tell(["fire": rule.id, "with": [:] as [String: Any]]) }
+                if quiet < 10 { idle.remove(rule.id) } else if quiet >= Double(rule.when["minutes"] as? Int ?? 10) * 60, idle.insert(rule.id).inserted { go(rule) }
             }
         } }
         if has("unused") { every(30) { [self] in
@@ -209,10 +231,14 @@ final class Engine {
                 guard let id = app.bundleIdentifier, id != "com.apple.finder" else { continue }
                 if app.isActive || noisy.contains(id) || used[id] == nil { used[id] = Date(); continue }
                 for rule in rules where rule.kind == "unused" && !(rule.when["apps"] as? [String] ?? []).contains(id) && Date().timeIntervalSince(used[id]!) >= Double(rule.when["minutes"] as? Int ?? 30) * 60 {
-                    tell(["fire": rule.id, "with": ["app": id, "name": app.localizedName ?? id]])
+                    go(rule, ["app": id, "name": app.localizedName ?? id])
                     used[id] = Date()
                 }
             }
+        } }
+        if !has("event") { meetings?.stop(); meetings = nil } else if meetings == nil { meetings = Meetings { [weak self] last, now in
+            guard let self, let meetings else { return }
+            for rule in rules where rule.kind == "event" { for one in meetings.due(rule.when, last, now) { go(rule, ["name": one.title, "text": one.title]) } }
         } }
         let wanted = Set(rules.filter { $0.kind == "folder" }.compactMap { $0.when["folder"] as? String })
         for (path, one) in folders where !wanted.contains(path) { one.stop(); folders[path] = nil }
@@ -258,12 +284,17 @@ final class Folder {
 }
 if CommandLine.arguments.dropFirst().first == "stay" {
     let engine = Engine()
-    listen { d in if let all = d["rules"] as? [[String: Any]] { engine.rules = all.map { Rule(id: $0["id"] as? String ?? "", when: $0["when"] as? [String: Any] ?? [:]) } } }
+    listen { d in if let all = d["rules"] as? [[String: Any]] { engine.rules = all.map { Rule(id: $0["id"] as? String ?? "", when: $0["when"] as? [String: Any] ?? [:], only: $0["only"] as? Bool ?? false) } }
+        if d["ask"] != nil { engine.askCalendar() }
+    }
     stay()
 }
 once([
     "apps": { _ in appList() },
     "network": { _ in network() ?? "" },
+    "state": { _ in situation() },
+    // 还没问过的不用去系统设置，问句已经弹了
+    "privacy": { _ in EKEventStore.authorizationStatus(for: .event) == .notDetermined ? "" : try must("/usr/bin/open", ["x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Calendars"]) },
     "shortcuts": { _ in try must("/usr/bin/shortcuts", ["list"]).split(separator: "\n").map(String.init) },
     // {then, with, dry}
     "act": { _ in
@@ -285,6 +316,7 @@ once([
         out["time"] = [fits("work", from: "09:00", to: "18:00", at("2026-12-25T09:00:00")), !fits("work", from: "09:00", to: "18:00", at("2026-12-26T10:00:00")), fits("work", from: "22:00", to: "06:00", at("2026-12-26T05:00:00")), !fits("work", from: "22:00", to: "06:00", at("2026-12-27T05:00:00")), minute("24:00") == nil]
         out["sort"] = ["a.png", "b.mp4", "c.dmg", "d.zip", "e.docx", "f.swift", "g.xyz"].map { sorted(URL(fileURLWithPath: "/\($0)")) }
         out["now"] = ["displays": externalDisplays(), "plugged": power().plugged, "idle": idleSeconds() >= 0, "network": network() != nil] as [String: Any]
+        out["meetings"] = rehearseMeetings()
         return out
     },
 ])

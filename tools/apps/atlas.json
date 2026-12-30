@@ -5,12 +5,12 @@
     "en": "App manager"
   },
   "summary": {
-    "zh": "一张表看每个应用占多大、多久没用、有没有新版本，卸载连留下的东西一起清，能撤销",
-    "en": "See how big each app is, when you last used it and whether it has an update. Uninstall cleanly, and undo it"
+    "zh": "哪些很久没用、哪些有新版本，一眼看到；卸载时每一项写明凭什么说是它的，卸过的能放回去",
+    "en": "See what you no longer use and what has an update. Uninstall cleanly, with a reason for every file, and put things back"
   },
   "about": {
-    "zh": "装了的应用排成一张表：占多大，上次什么时候用，有没有新版本。点一个，就能更新或者卸载。\n\n把应用拖进废纸篓，它的数据和登录项往往还留着。在这里卸载，会先列出跟它有关的东西，你勾哪些就清哪些，确认以前什么都不动。全部移到废纸篓，后悔了可以撤销上次卸载。有些文件系统会要管理员密码。\n\n新版本会问 App Store、应用自己的更新地址、Homebrew 和 GitHub，写明是从哪里查到的。你点了才查，也可以设成一打开就查。它不替你装，会带你到能更新的地方。",
-    "en": "Every app you’ve installed in one table: how big it is, when you last used it, and whether there’s a newer version. Click one to update or uninstall it.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app and choose what goes. Nothing is touched until you confirm. It all moves to the Trash, and you can undo the last uninstall. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself, it takes you to where you can."
+    "zh": "打开先告诉你两件事：多少个应用半年没开过、占了多大；多少个有新版本。点一下就是筛好的表。\n\n把应用拖进废纸篓，它的数据和登录项往往还留着。在这里卸载，会先列出跟它有关的东西，每一项写明凭什么说是它的。认得准的替你勾上；只是名字像的、还有别的应用在用的，不勾。游戏、虚拟机、下载的模型、浏览器的书签和密码永远不替你勾。确认以前什么都不动，全部移到废纸篓，没清空以前随时能放回去。用 Homebrew 装的会认出来，给你卸载命令。有些文件系统会要管理员密码。\n\n新版本会问 App Store、应用自己的更新地址、Homebrew 和 GitHub，写明是从哪里查到的；版本号写法不一样、比不出来的单独列。你点了才查，也可以设成一打开就查。它不替你装，会带你到能更新的地方。",
+    "en": "It opens with two facts: how many apps you haven’t opened in six months and how much they take, and how many have an update. Click either one for the list.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app, each with the reason it’s listed. Sure matches are ticked for you. Anything matched by name only, or shared with another app, isn’t. Games, virtual machines, downloaded models and browser profiles are never ticked for you. Nothing is touched until you confirm. It all moves to the Trash, and you can put it back until you empty it. Apps installed with Homebrew are recognized, and you get the command to uninstall them. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. Versions that can’t be compared are listed separately. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself, it takes you to where you can."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -172,6 +172,15 @@
         "en": "Check for updates when the window opens"
       },
       "default": false
+    },
+    {
+      "id": "ignore",
+      "type": "apps",
+      "title": {
+        "zh": "不看这些应用的更新",
+        "en": "Ignore updates for these apps"
+      },
+      "default": []
     }
   ],
   "permissions": {
@@ -180,8 +189,8 @@
       "en": "Sees which apps are installed and their size. Quits the app you uninstall and moves it and its files to the Trash; some need an admin password. When checking for updates, asks the App Store, each app’s update address, Homebrew and GitHub for version numbers"
     },
     "clipboard.write": {
-      "zh": "复制更新用的命令",
-      "en": "Copies the update command"
+      "zh": "复制更新和卸载用的命令",
+      "en": "Copies the update and uninstall commands"
     }
   }
 }

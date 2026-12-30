@@ -48,6 +48,32 @@ export function capture(open: OpenWindow[], screens: Display[]): Slot[] {
     return [{ app: w.app, name: w.name, title: w.title, screen: screen.id, frame: [four((x - ax) / aw), four((y - ay) / ah), four(width / aw), four(height / ah)] as Rect }];
   });
 }
+/** 拖第 `at` 格的边，变成 `next`；原来贴着这条边的格子跟着让，不留缝也不叠上。 */
+export function reshape(slots: Slot[], at: number, next: Rect): Slot[] {
+  const LEAST = 0.05;
+  const { frame: old, screen } = slots[at]!;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.012;
+  return slots.map((slot, i) => {
+    if (i === at) return { ...slot, frame: next.map(four) as Rect };
+    if (slot.screen !== screen) return slot;
+    const frame = [...slot.frame] as Rect;
+    for (const axis of [0, 1] as const) {
+      const down = (1 - axis) as 0 | 1;
+      const [mine, own] = [slot.frame[down + 2]!, old[down + 2]!];
+      // 至少有一半挨着才算并排
+      if (Math.min(slot.frame[down] + mine, old[down] + own) - Math.max(slot.frame[down], old[down]) <= Math.min(mine, own) / 2) continue;
+      const [start, end] = [slot.frame[axis], slot.frame[axis] + slot.frame[axis + 2]!];
+      const [from, to] = [next[axis], next[axis] + next[axis + 2]!];
+      if (near(start, old[axis] + old[axis + 2]!) && !near(to, start) && end - to >= LEAST) [frame[axis], frame[axis + 2]] = [four(to), four(end - to)];
+      else if (near(end, old[axis]) && !near(from, end) && from - start >= LEAST) frame[axis + 2] = four(from - start);
+    }
+    return { ...slot, frame };
+  });
+}
+/** 两格里的应用对调，格子不动。 */
+export const swap = (slots: Slot[], a: number, b: number): Slot[] =>
+  slots.map((slot, i) => (i === a || i === b ? { ...slots[i === a ? b : a]!, screen: slot.screen, frame: slot.frame } : slot));
+
 export const appsIn = (slots: Slot[]) => [...new Set(slots.filter((s) => s.app).map((s) => s.name))];
 export function nameFor(slots: Slot[]): string {
   const names = appsIn(slots);

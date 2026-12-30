@@ -1,6 +1,7 @@
-import { closePanel, List, program, say, searchText, tool } from "atlas-sdk";
-import { Image, resource } from "nsh";
+import { closePanel, List, program, type Running, say, searchText, tool } from "atlas-sdk";
+import { cleanup, Image, resource, signal } from "nsh";
 import { clickMenu, find, type MenuItem, readMenus } from "../shared/menus";
+import { asking, type Icon, type News, quietLine, type Shown } from "./icons";
 
 function Menus() {
   const found = resource(() => readMenus("menusearch"));
@@ -18,27 +19,40 @@ function Menus() {
     />
   );
 }
-interface Icon {
-  pid: number;
-  n: number;
-  title: string;
-  app: string;
-  icon: string;
-}
+/** 上次看到的，下次打开先摆出来。 */
+let last: Icon[] = [];
 function Icons() {
-  const found = resource(() => program.json<Icon[]>("menusearch", ["icons"], { seconds: 15 }));
+  const now = signal<Shown>({ icons: last, silent: [], done: false });
+  const wrong = signal("");
+  const next = asking(last);
+  let gone = false;
+  let running: Running | undefined;
+  void program.start<News>("menusearch", ["stream"], {
+    message(news) {
+      if (gone) return;
+      now.set(next(news));
+      if (now().done) last = now().icons;
+    },
+    end({ err }) {
+      if (gone || now().done) return;
+      wrong.set(err.trim() === "access" ? say("还没有权限", "Not allowed yet") : err.trim() || say("没读出来，再打开一次", "Couldn’t read the icons. Open this again"));
+      now.set({ ...now(), done: true });
+    },
+  }).then((one) => { running = one; if (gone) void one.stop(); }, (error: Error) => { wrong.set(error.message); now.set({ ...now(), done: true }); });
+  cleanup(() => { gone = true; if (!now().done) void running?.stop(); });
   return (
     <List<Icon>
-      items={(found() ?? []).filter((i) => `${i.app} ${i.title}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
-      loading={found.loading()}
+      items={wrong() ? [] : find(now().icons, searchText())}
+      loading={!now().done && !now().icons.length}
       id={(i) => `${i.pid} ${i.n}`}
-      title={(i) => i.title || i.app}
-      detail={(i) => (i.title && i.title !== i.app ? i.app : "")}
+      title={(i) => i.titles.at(-1)!}
+      detail={(i) => (i.titles.length > 1 ? i.titles[0]! : "")}
       icon={(i) => <Image src={i.icon} style={{ width: 24, height: 24 }} />}
       selectFirst={searchText() !== ""}
+      status={quietLine(now().silent)}
       placeholder={say("找菜单栏图标，被挡住的也在", "Find a menu bar icon, even a hidden one")}
-      empty={found.error() ? String((found.error() as Error).message) : found() ? say("没有找到", "Nothing found") : ""}
-      actions={(i) => [{ title: say("打开", "Open"), run: async () => { closePanel(); await program.json("menusearch", ["open", String(i.pid), String(i.n)], { seconds: 15 }); } }]}
+      empty={wrong() || (now().done ? say("没有找到", "Nothing found") : "")}
+      actions={(i) => [{ title: say("打开", "Open"), run: async () => { closePanel(); await program.json("menusearch", ["open", String(i.pid), String(i.n)], { seconds: 10 }); } }]}
     />
   );
 }

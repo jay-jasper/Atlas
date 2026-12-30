@@ -12,8 +12,13 @@ export interface Shot {
 }
 export const nameOf = (path: string) => path.split("/").at(-1)!;
 
-/** 时间前面那几个字说明是哪个工具存的，例如“长截图”。用户自己放进来的是空的。 */
-export const sourceOf = (s: Shot) => (s.ours && /^(.+?) \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?\.\w+$/.exec(nameOf(s.path))?.[1]) || "";
+/** 时间前面那几个字说明是哪个工具存的，例如“长截图”；后面可能有应用名和编号。用户自己放进来的是空的。 */
+const NAMED = /^(.+?) \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d(?: (.*))?\.\w+$/;
+export const sourceOf = (s: Shot) => (s.ours && NAMED.exec(nameOf(s.path))?.[1]) || "";
+/** 截的是哪个应用。设置里开了“名字里带上应用”才有；重名加的数字不算。 */
+export const appOf = (s: Shot) => (s.ours && NAMED.exec(nameOf(s.path))?.[2]?.replace(/ ?\(?\d+\)?$/, "")) || "";
+/** 滚出来的，或者高得一眼看不完的。 */
+export const isLong = (s: Shot) => !s.video && (/^(长截图|Long|Scroll)/i.test(sourceOf(s)) || s.height > s.width * 2.4);
 
 /** 每个词都要在名字或图上的字里。 */
 export function matching(all: Shot[], texts: Record<string, string>, query: string): Shot[] {
@@ -24,6 +29,11 @@ export function matching(all: Shot[], texts: Record<string, string>, query: stri
     return words.every((w) => text.includes(w));
   });
 }
+
+/** 拼图最多几张，再多就看不清了。 */
+export const MOST = 20;
+/** 和前一张或后一张换。 */
+export const swapped = (all: string[], at: number, by: 1 | -1) => all.map((one, n) => (n === at ? all[at + by] ?? one : n === at + by && all[at] !== undefined ? all[at]! : one));
 
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 export function dayOf(at: number, now = Date.now()): string {

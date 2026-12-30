@@ -5,21 +5,121 @@
     "en": "Teleprompter"
   },
   "summary": {
-    "zh": "稿子贴着摄像头滚，眼睛不用往别处看",
-    "en": "Your script scrolls next to the camera, so your eyes stay on it"
+    "zh": "稿子贴着摄像头，你念到哪它滚到哪",
+    "en": "Your script sits by the camera and keeps pace as you read"
   },
   "about": {
-    "zh": "稿子贴着摄像头滚，看着稿子也像看着镜头。\n\n快一点、慢一点、退回几行，都有命令。字多大、多宽能调。Atlas 录屏时录不进去，别的录屏软件可能会录到。",
-    "en": "Your script scrolls right by the camera, so you look at the lens while you read.\n\nSpeed up, slow down or go back a few lines with a command, and change the text size and width. It doesn’t show in Atlas recordings, though other recorders may pick it up."
+    "zh": "稿子贴着摄像头，看着稿子也像看着镜头。\n\n打开跟读，你念到哪它滚到哪，念过的变淡，停下它也停。漏一句、临场加几句、重念上一句都没关系。在本机听，声音不离开这台电脑。不想用麦克风，就按你定的速度匀速滚；也可以只听有没有声音，出声才走。\n\n写稿就在提词器的窗口里，能看到要讲多久，点一段从那里开始。提词窗能拖、能改大小，点稿子里哪个字就跳到哪。字号、行距、对齐、深浅都能调，用带反光玻璃的提词镜时还能左右反过来。\n\nAtlas 录屏时录不进去，别的录屏软件可能会录到。",
+    "en": "Your script sits right by the camera, so you look at the lens while you read.\n\nTurn on Follow me and it keeps pace with your voice. What you’ve read fades, and when you stop, it stops. Skip a line, add a few words or repeat a sentence and it still finds its place. Speech is recognized on your Mac and the audio never leaves it. Prefer no microphone? It scrolls steadily at the speed you choose. Or let it move only while you’re talking.\n\nWrite in the teleprompter’s own window, see how long it will take and start from any part. Drag or resize the prompter, and click any word to jump there. Change the text size, line spacing, alignment and background, or mirror it for a teleprompter glass.\n\nIt doesn’t show in Atlas recordings, though other recorders may pick it up."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "recording",
   "platforms": [
     "macos"
   ],
   "color": "teal",
+  "looks": [
+    {
+      "id": "backstage",
+      "name": {
+        "zh": "后台",
+        "en": "Backstage"
+      },
+      "light": {
+        "panel": "#f4fbfa",
+        "text": "#152927",
+        "sub": "#4a625f",
+        "selected": "#d3ebe7",
+        "accent": "#0b7d72"
+      },
+      "dark": {
+        "panel": "#0e1716",
+        "text": "#eaf4f2",
+        "sub": "#9cb0ad",
+        "selected": "#213532",
+        "accent": "#4fcfbf"
+      }
+    },
+    {
+      "id": "script",
+      "name": {
+        "zh": "剧本",
+        "en": "Screenplay"
+      },
+      "font": "serif",
+      "light": {
+        "panel": "#fdfaf3",
+        "text": "#2b2519",
+        "sub": "#655c4b",
+        "selected": "#ede4d0",
+        "accent": "#a8402b"
+      },
+      "dark": {
+        "panel": "#1a1610",
+        "text": "#f5f0e6",
+        "sub": "#b2a896",
+        "selected": "#373023",
+        "accent": "#ee8a6d"
+      }
+    },
+    {
+      "id": "newsroom",
+      "name": {
+        "zh": "演播室",
+        "en": "Newsroom"
+      },
+      "light": {
+        "panel": "#f5f8ff",
+        "text": "#1c2438",
+        "sub": "#515b74",
+        "selected": "#d9e2f8",
+        "accent": "#2857c5"
+      },
+      "dark": {
+        "panel": "#0f1422",
+        "text": "#edf1fb",
+        "sub": "#a1aac0",
+        "selected": "#232c45",
+        "accent": "#7da2ff"
+      }
+    }
+  ],
   "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "提词器",
+        "en": "Teleprompter"
+      },
+      "mode": "window",
+      "icon": "assets/desk.svg",
+      "keywords": [
+        "teleprompter",
+        "script",
+        "write",
+        "settings",
+        "提词",
+        "稿子",
+        "写稿",
+        "设置"
+      ]
+    },
+    {
+      "id": "again",
+      "title": {
+        "zh": "开始上次那份提词稿",
+        "en": "Start the last script"
+      },
+      "icon": "assets/again.svg",
+      "keywords": [
+        "teleprompter",
+        "start",
+        "again",
+        "提词",
+        "开始"
+      ]
+    },
     {
       "id": "scripts",
       "title": {
@@ -41,8 +141,6 @@
         "zh": "新写一份提词稿",
         "en": "Write a new script"
       },
-      "mode": "view",
-      "search": false,
       "icon": "assets/edit.svg",
       "keywords": [
         "teleprompter",
@@ -60,6 +158,22 @@
       "keywords": [
         "teleprompter",
         "pause"
+      ]
+    },
+    {
+      "id": "follow",
+      "title": {
+        "zh": "提词跟读，开或关",
+        "en": "Turn Follow me on or off"
+      },
+      "icon": "assets/follow.svg",
+      "keywords": [
+        "teleprompter",
+        "voice",
+        "follow",
+        "speech",
+        "跟读",
+        "语音"
       ]
     },
     {
@@ -111,83 +225,11 @@
       ]
     }
   ],
-  "settings": [
-    {
-      "id": "size",
-      "type": "select",
-      "title": {
-        "zh": "字多大",
-        "en": "Text size"
-      },
-      "default": "28",
-      "options": [
-        {
-          "value": "22",
-          "title": {
-            "zh": "小",
-            "en": "Small"
-          }
-        },
-        {
-          "value": "28",
-          "title": {
-            "zh": "中",
-            "en": "Medium"
-          }
-        },
-        {
-          "value": "36",
-          "title": {
-            "zh": "大",
-            "en": "Large"
-          }
-        },
-        {
-          "value": "48",
-          "title": {
-            "zh": "很大",
-            "en": "Largest"
-          }
-        }
-      ]
-    },
-    {
-      "id": "width",
-      "type": "select",
-      "title": {
-        "zh": "多宽",
-        "en": "Width"
-      },
-      "default": "560",
-      "options": [
-        {
-          "value": "420",
-          "title": {
-            "zh": "窄",
-            "en": "Narrow"
-          }
-        },
-        {
-          "value": "560",
-          "title": {
-            "zh": "中",
-            "en": "Medium"
-          }
-        },
-        {
-          "value": "760",
-          "title": {
-            "zh": "宽",
-            "en": "Wide"
-          }
-        }
-      ]
-    }
-  ],
   "permissions": {
     "program": {
-      "zh": "在屏幕上放一小块字。Atlas 录屏时录不进去，别的录屏软件可能会录到",
-      "en": "Shows a small text window. Atlas leaves it out of recordings, other recorders may not"
+      "zh": "在屏幕上放一小块字。只有你选了跟读或出声才走，才用麦克风听你念；在本机听，不录下来，声音不离开这台电脑。macOS 26 以前的系统，跟读还会多问一次“语音识别”。Atlas 录屏时录不进去这块字，别的录屏软件可能会录到",
+      "en": "Shows a small text window. Uses the microphone only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. Before macOS 26, Follow me also asks for Speech Recognition. Atlas leaves the window out of recordings, other recorders may not"
     }
-  }
+  },
+  "logo": "assets/logo.svg"
 }

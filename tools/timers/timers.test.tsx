@@ -23,9 +23,9 @@ async function shown(settings: object = {}) {
 
 test("专注：写目标、菜单栏先说它、告诉别的工具是哪一段；停掉记下时长", async () => {
   const { run, last, bar } = await shown();
-  expect(bar()).toEqual([{ symbol: "timer" }]);
+  expect(bar()).toEqual([{ icon: "assets/bar.svg" }]);
   await run("new", { time: "3 分钟 泡面" });
-  expect(bar()[0]).toEqual({ symbol: "timer" });
+  expect(bar()[0]).toEqual({ icon: "assets/bar.svg" });
   await run("focus", { goal: "写周报" });
   expect([Object.keys(bar()[0]!), bar()[1]!.text]).toEqual([["meter"], "25:00"]);
   const said = last("activity.set");
@@ -34,7 +34,7 @@ test("专注：写目标、菜单栏先说它、告诉别的工具是哪一段�
   await run("focus");
   expect([bar()[0], "until" in last("activity.set")]).toEqual([{ symbol: "pause" }, false]);
   await run("focus-stop");
-  expect([last("session"), last("activity.set"), bar()[0]]).toEqual([undefined, { id: "clock", title: "" }, { symbol: "timer" }]); // 不到一分钟的不记
+  expect([last("session"), last("activity.set"), bar()[0]]).toEqual([undefined, { id: "clock", title: "" }, { icon: "assets/bar.svg" }]); // 不到一分钟的不记
 });
 test("大窗口：写目标按回车就开始，跳到休息；窗口里也能开计时器", async () => {
   const { app, run, last } = await shown();
@@ -58,4 +58,16 @@ test("小窗打开时没有选中的，也没有焦点", async () => {
   type Node = NonNullable<ReturnType<typeof app.accessibility>>;
   const flat = (node: Node | null): Node[] => (node ? [node, ...(node.children ?? []).flatMap(flat)] : []);
   expect([app.shows("role:button[开始秒表]"), flat(app.accessibility()).filter((n) => n.selected).length]).toEqual([true, 0]);
+});
+test("计时到了：刘海岛里一直留着，按“知道了”才走，按“再一分钟”接着数", async () => {
+  const { app, did, run, last } = await shown();
+  const press = async (id: string, button: string) => { await app.host.send("activityButton", { id, button } as never); await app.wait(60); };
+  await run("new", { time: "1 秒 泡面" });
+  await app.waitUntil(() => last("activity.set")?.waiting === true, { timeout: 4000 });
+  const up = last("activity.set");
+  expect([up.title, up.since <= Date.now(), "until" in up, up.buttons.map((b: { id: string }) => b.id)]).toEqual(["泡面", true, false, ["more", "done"]]);
+  await press(up.id, "more");
+  expect(["waiting" in last("activity.set"), last("activity.set").until > Date.now(), did["notify.close"]!.length]).toEqual([false, true, 1]);
+  await press(up.id, "done");
+  expect(last("activity.set")).toEqual({ id: up.id, title: "" });
 });

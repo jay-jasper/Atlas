@@ -1,0 +1,19 @@
+{
+  "name": "Atlas Coin prices",
+  "id": "atlas.coins",
+  "version": "1.0.0",
+  "build": 1,
+  "locales": ["zh-CN"],
+  "capabilities": {
+    "host": true,
+    "windows": true,
+    "network": {
+      "hosts": ["data-api.binance.vision", "api.coinpaprika.com"]
+    }
+  },
+  "dependencies": {
+    "atlas-sdk": {
+      "path": "../../sdk"
+    }
+  }
+}

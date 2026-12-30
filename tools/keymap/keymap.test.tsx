@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
-const FIRST = { on: false, caps: true, tap: "caps", hold: "hyper" };
-async function start(settings: object = {}, kept: Record<string, unknown> = {}) {
+const FIRST = { on: false, caps: true, tap: "caps", hold: "hyper", quit: "off", close: "off", keepIn: "all", keepApps: [], echo: "0" };
+async function start(settings: object = {}, kept: Record<string, unknown> = {}, more: object = {}) {
   const said: [string, any][] = [];
   const box = new Map(Object.entries(kept).map(([name, value]) => [name, JSON.stringify(value)]));
   let count = 0;
@@ -21,6 +21,7 @@ async function start(settings: object = {}, kept: Record<string, unknown> = {}) 
       if (sql.startsWith("INSERT")) box.set(params[0], params[1]);
       return sql.startsWith("SELECT") && box.has(params[0]) ? [{ value: box.get(params[0]) }] : [];
     }),
+    ...more,
   };
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1060, height: 740, host: { handlers } } as never);
   await app.wait(80);
@@ -42,7 +43,7 @@ test("打开映射才运行，带上记着的；关了就停；⌃⌥⌘⎋ 停�
   const { app, of, change } = await start({}, { apps: { 40: "a.notes" }, swaps: [SWAP] });
   expect(of("start")).toEqual([]);
   await change({ on: true });
-  expect(of("write").at(-1)).toEqual({ on: true, caps: true, tap: "caps", hold: "hyper", apps: { 40: "a.notes" }, swaps: [SWAP] });
+  expect(of("write").at(-1)).toEqual({ on: true, keep: null, echo: 0, caps: true, tap: "caps", hold: "hyper", apps: { 40: "a.notes" }, runs: [], swaps: [SWAP] });
   await app.host.send("program.line", { id: 1, line: '{"stopped":true}' } as never);
   await app.waitUntil(() => of("set").length === 1);
   expect(of("set")).toEqual([{ id: "on", value: false }]);
@@ -70,4 +71,55 @@ test("窗口：点键才有得选；加一条换快捷键，写错了不加；�
   await app.waitUntil(() => kept("swaps").length === 1);
   await app.press("role:radio[F1 到 F12]");
   await app.waitUntil(() => of("run").includes("fnkey toggle"));
+});
+test("只用防误按：不开映射也运行，⌃⌥⌘⎋ 把开着的都关掉", async () => {
+  const { app, of, run, change } = await start();
+  await run("setup");
+  await app.press("role:radio[防误按、滤重复字]");
+  await app.waitFor("⌘Q 退出应用");
+  expect(app.shows("在哪些应用里")).toBe(false);
+  await app.press("role:radio[长按] >> nth=0");
+  expect(of("set")).toEqual([{ id: "quit", value: "hold" }]);
+  await change({ quit: "hold", keepIn: "only", keepApps: ["a.notes"], echo: "50" });
+  const { on, keep, echo } = of("write").at(-1);
+  expect([of("start"), on, keep, echo]).toEqual([["keymap"], false, { quit: "hold", close: "off", place: "only", apps: ["a.notes"] }, 50]);
+  await app.host.send("program.line", { id: 1, line: '{"stopped":true}' } as never);
+  await app.waitUntil(() => of("set").length === 3);
+  expect(of("set").slice(1)).toEqual([{ id: "quit", value: "off" }, { id: "echo", value: "0" }]);
+  await change({});
+  expect(of("stop")).toEqual([1]);
+});
+
+test("访达里的键：打开才启动，改了就告诉它，全关了就停；不带起按键映射", async () => {
+  const { of, app, run, change } = await start();
+  await run("setup");
+  await app.press("role:radio[访达里的键]");
+  await app.press("label:F2 改名");
+  expect(of("set")).toEqual([{ id: "rename", value: true }]);
+  await change({ cut: true });
+  await change({ cut: true, rename: true });
+  await change({});
+  expect([of("start"), of("write"), of("stop")]).toEqual([["finderkeys"], [{ cut: true, rename: false }, { cut: true, rename: true }], [1]]);
+});
+
+const LOCK = { command: "atlas.syscmd/lock", title: "锁屏", tool: "系统命令" };
+test("大写锁定加字母运行命令：选了就不再打开应用；按了就运行，卸了说清楚是哪条", async () => {
+  const ran: string[] = [];
+  let list = [{ id: LOCK.command, title: LOCK.title, tool: LOCK.tool }];
+  const { app, of, run, kept } = await start({ on: true }, { apps: { 40: "a.notes", 37: "a.notes" }, runs: { 37: null } }, { "tools.list": async () => list, "tools.run": async ({ command }: any) => (ran.push(command), list.length > 0) });
+  const press = async (key: number) => { await app.host.send("program.line", { id: 1, line: JSON.stringify({ run: key }) } as never); await app.wait(60); };
+  expect(of("write").at(-1).runs).toEqual([37]);
+  await press(37);
+  expect(of("toast")[0]).toContain("大写锁定加 L 还没选命令");
+  await run("setup");
+  await app.press("label:L，运行命令，还没选");
+  await app.press("label:选一条命令");
+  await app.press("label:锁屏，系统命令");
+  await app.waitUntil(() => Boolean(kept("runs")[37]));
+  expect([kept("runs"), kept("apps")]).toEqual([{ 37: LOCK }, { 40: "a.notes" }]);
+  await press(37);
+  expect(ran).toEqual([LOCK.command]);
+  list = [];
+  await press(37);
+  expect(of("toast").at(-1)).toContain("大写锁定加 L 没能运行“锁屏”：“系统命令”没装或者关了");
 });

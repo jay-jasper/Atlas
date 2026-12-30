@@ -1,15 +1,18 @@
-import { type Action, ask, Button, closePanel, colors, handleKeys, List, look, menuBar, openCommand, openWindow, perform, say, searchText, setChrome, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
+import { accent, type Action, ask, Button, closePanel, colors, handleKeys, List, look, menuBar, openCommand, openWindow, perform, saveSetting, say, searchText, setChrome, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
 import { cleanup, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Check } from "../shared/Controls";
 import { Glance } from "./Bar";
 import { oftenName } from "./bits";
 import { type Beside, barOf, menuOf, joinable, keyOf } from "./flow";
-import { add, allowed, calendars, china, connect, covers, dayInfo, dayName, type Event, events, first, hidden, join, lookAt, monthKey, needMonth, noAccess, now, open, remove, showCalendar, showInCalendar, soon, span, startOf, target, tick, unwant, want } from "./live";
+import { connect as connectReminders, wanted } from "../todo/remind";
+import { add, agenda, allowed, calendars, china, connect, copyLink, covers, dayInfo, dayName, type Event, first, hidden, join, lookAt, monthKey, needMonth, noAccess, now, open, remove, showCalendar, showInCalendar, soon, span, startOf, target, tick, tickOff, unwant, want } from "./live";
 import { Planner } from "./Planner";
 import { Prefs } from "./Prefs";
 import { settle } from "./said";
 
-function Month() {
+function Month(props: { text?: string }) {
+  // 别的工具交来的一句话，填进输入框，用户看过按回车才写进日历
+  if (props.text?.trim()) setSearchText(props.text.trim().split("\n")[0]!);
   const now = new Date();
   const at = signal(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime());
   const key = () => monthKey(at());
@@ -27,7 +30,7 @@ function Month() {
     const total = Math.ceil((lead + count) / 7) * 7;
     return Array.from({ length: total }, (_, i) => { const day = i - lead + 1; return day < 1 || day > count ? null : { day, at: new Date(y, m - 1, day).getTime(), info: dayInfo(new Date(y, m - 1, day).getTime()) }; });
   };
-  const on = (day: number) => events().filter((e) => covers(e, day));
+  const on = (day: number) => agenda().filter((e) => covers(e, day));
   const move = (days: number) => { const d = new Date(at()); d.setDate(d.getDate() + days); at.set(d.getTime()); };
   const turn = (n: number) => { const d = new Date(at()); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); at.set(d.getTime()); };
   const typed = () => settle(searchText(), { start: at(), end: at(), allDay: true, repeat: "" });
@@ -68,7 +71,7 @@ function Month() {
                   {(c) => (
                     <View role="button" accessibilityLabel={[new Date(c().at).toLocaleDateString(), c().info?.full, c().info?.term, c().info?.off === true ? say("放假", "Day off") : c().info?.off === false ? say("调休上班", "Work day") : "", on(c().at).length ? say(`${on(c().at).length} 件事`, `${on(c().at).length} events`) : ""].filter(Boolean).join(" ")} onPress={() => at.set(c().at)}
                       style={{ width: 53, height: 50, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: c().at === at() ? colors().selected : "transparent" }}>
-                      <Text style={{ fontSize: 15, fontWeight: c().at === startOf(Date.now()) ? 700 : 400, color: c().at === startOf(Date.now()) ? "#e5484d" : colors().text }}>{String(c().day)}</Text>
+                      <Text style={{ fontSize: 15, fontWeight: c().at === startOf(Date.now()) ? 700 : 400, color: c().at === startOf(Date.now()) ? accent() : colors().text }}>{String(c().day)}</Text>
                       <Text style={{ fontSize: 10, color: colors().sub, numberOfLines: 1 }}>{`${c().info?.off === true ? "休 " : c().info?.off === false ? "班 " : ""}${c().info?.term ?? c().info?.moon ?? ""}`}</Text>
                       <View style={{ height: 4, marginTop: 1, flexDirection: "row", gap: 2 }}><Each of={[...new Set(on(c().at).map((e) => e.color))].slice(0, 4)}>{(color) => <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color() }} />}</Each></View>
                     </View>
@@ -100,8 +103,10 @@ function Month() {
                     <Text style={small}>{[span(e()), e().place.startsWith("http") ? "" : e().place].filter(Boolean).join("  ")}</Text>
                     <View style={{ flexDirection: "row", gap: 6, paddingTop: 3 }}>
                       <If when={e().link}>{(link) => <Button title={say("入会", "Join")} onPress={() => { closePanel(); void open(link()); }} />}</If>
-                      <Button title={say("在日历里看", "Show in Calendar")} onPress={() => { closePanel(); void perform(() => showInCalendar(e())); }} />
-                      <Button title={say("删除", "Delete")} onPress={() => void drop(e())} />
+                      <If when={e().done === undefined} else={<Button title={e().done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done")} onPress={() => void perform(() => tickOff(e()))} />}>
+                        <Button title={say("在日历里看", "Show in Calendar")} onPress={() => { closePanel(); void perform(() => showInCalendar(e())); }} />
+                        <If when={e().writable}><Button title={say("删除", "Delete")} onPress={() => void drop(e())} /></If>
+                      </If>
                     </View>
                   </View>
                 </View>
@@ -158,12 +163,17 @@ function bar(): void {
   });
   effect(() => { if (menuBar.on()) menuBar.menu(menuOf(soon(), now(), setting("plain") === true)); });
   menuBar.panel(() => <Glance />, { width: 320 });
-  menuBar.onItem((id) => { if (id.startsWith("join ")) return join(id.slice(5)); });
+  menuBar.onItem((id) => {
+    if (id.startsWith("join ")) return join(id.slice(5));
+    if (id.startsWith("copy ")) return copyLink(soon().find((e) => keyOf(e) === id.slice(5)) ?? {});
+    if (id === "new") return openWindow("desk", { id: "new" });
+    if (id === "plain") return saveSetting("plain", setting("plain") !== true);
+  });
 }
 widget.onPick((id) => { const e = soon().find((one) => keyOf(one) === id); return e?.link ? open(e.link) : openCommand("desk", e ? { id: `event ${id}` } : {}); });
 tool({
   desk: { window: { title: () => say("日历", "Calendar"), width: 1120, height: 760, minWidth: 780, minHeight: 480, view: (input) => <Planner id={input.id} /> } },
-  month: { view: () => <Month /> },
+  month: { view: (input) => <Month text={input.text} /> },
   soon: { view: (input) => <Coming which={input.id === "join"} /> },
   join: { run: (input) => join(input.id) },
   calendars: { view: () => <Calendars /> },
@@ -171,6 +181,7 @@ tool({
   settings: { window: { title: () => say("日历的设置", "Calendar settings"), width: 720, height: 720, minWidth: 600, minHeight: 460, view: () => <Prefs /> } },
 }, () => {
   void connect();
+  if (wanted()) void connectReminders().catch((error: unknown) => console.warn(String(error)));
   bar();
   setInterval(tick, 15_000);
 }, undefined, () => openWindow("settings"));

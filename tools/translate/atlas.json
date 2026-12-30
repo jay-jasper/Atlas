@@ -5,12 +5,12 @@
     "en": "Translate"
   },
   "summary": {
-    "zh": "选中句子就翻，选中单词先出释义，屏幕上框一块也能翻",
-    "en": "Translate selected text, look up a word, or pick an area of the screen"
+    "zh": "选中句子边翻边看，选中单词先出释义，屏幕上框一块也能翻",
+    "en": "Translate selected text as you watch, look up a word, or pick an area of the screen"
   },
   "about": {
-    "zh": "选中文字，按一下，译文就在光标旁边。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，翻完可以直接换掉原文。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或者你接好的 AI，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，翻过的收在旁边。",
-    "en": "Select text, press a key, and the translation appears by your cursor. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you, and can put the translation right where the original was.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or the AI you connected only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left, the result on the right, and your history beside them."
+    "zh": "选中文字，按一下，译文就在光标旁边，一边翻一边出字。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，认错了点一下原文的语言就能改。翻完可以直接换掉原文。\n\n从 PDF 复制来的半句话会先接成一段再翻。很长的文章分成几份一起翻，先翻好的先看。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或者你接好的 AI，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，一段对一段，一起滚。翻过的收在旁边，删错了能撤销。\n\n拿不准时，可以把译文翻回来和原文对着看，只作参考。喜欢的句子在小窗里就能收藏，全部收藏能存成文件，导进 Anki 背，或者用表格软件打开。",
+    "en": "Select text, press a key, and the translation appears by your cursor as it’s being written. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you. If it guesses the original’s language wrong, click it and choose. The translation can go right where the original was.\n\nText copied from a PDF is put back into paragraphs first. Long pieces are translated in parts at the same time, so you can start reading right away.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or the AI you connected only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right, matched paragraph by paragraph and scrolling together. Your history sits beside them, and you can undo a delete.\n\nNot sure about a result? Translate it back and compare it with the original, as a rough check. Star sentences right in the small window, then save them all to a file for Anki or a spreadsheet."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -87,6 +87,226 @@
     }
   ],
   "results": "^\\s*[\\p{L}][\\p{L}'’ -]{0,39}\\s*$",
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "translate",
+    "note": {
+      "zh": "点一下翻选中的字，右键能框一块翻、换语言",
+      "en": "Click to translate the selection. Right-click to pick an area or change the language"
+    },
+    "menu": [
+      {
+        "command": "translate",
+        "symbol": "character.bubble"
+      },
+      {
+        "command": "shot",
+        "symbol": "rectangle.dashed"
+      },
+      {
+        "command": "replace",
+        "symbol": "text.insert"
+      },
+      {
+        "command": "look",
+        "symbol": "character.book.closed"
+      },
+      "-",
+      {
+        "command": "desk",
+        "symbol": "book"
+      },
+      {
+        "title": {
+          "zh": "平时翻成",
+          "en": "Usually translate to"
+        },
+        "symbol": "globe",
+        "items": [
+          {
+            "command": "into",
+            "text": "zh-Hans",
+            "title": {
+              "zh": "简体中文",
+              "en": "简体中文"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "zh-Hant",
+            "title": {
+              "zh": "繁體中文",
+              "en": "繁體中文"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "en",
+            "title": {
+              "zh": "English",
+              "en": "English"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "ja",
+            "title": {
+              "zh": "日本語",
+              "en": "日本語"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "ko",
+            "title": {
+              "zh": "한국어",
+              "en": "한국어"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "fr",
+            "title": {
+              "zh": "Français",
+              "en": "Français"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "de",
+            "title": {
+              "zh": "Deutsch",
+              "en": "Deutsch"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "es",
+            "title": {
+              "zh": "Español",
+              "en": "Español"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "pt",
+            "title": {
+              "zh": "Português",
+              "en": "Português"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "it",
+            "title": {
+              "zh": "Italiano",
+              "en": "Italiano"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "ru",
+            "title": {
+              "zh": "Русский",
+              "en": "Русский"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "ar",
+            "title": {
+              "zh": "العربية",
+              "en": "العربية"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "nl",
+            "title": {
+              "zh": "Nederlands",
+              "en": "Nederlands"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "pl",
+            "title": {
+              "zh": "Polski",
+              "en": "Polski"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "tr",
+            "title": {
+              "zh": "Türkçe",
+              "en": "Türkçe"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "uk",
+            "title": {
+              "zh": "Українська",
+              "en": "Українська"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "id",
+            "title": {
+              "zh": "Bahasa Indonesia",
+              "en": "Bahasa Indonesia"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "th",
+            "title": {
+              "zh": "ไทย",
+              "en": "ไทย"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "vi",
+            "title": {
+              "zh": "Tiếng Việt",
+              "en": "Tiếng Việt"
+            },
+            "symbol": "character.bubble"
+          },
+          {
+            "command": "into",
+            "text": "hi",
+            "title": {
+              "zh": "हिन्दी",
+              "en": "हिन्दी"
+            },
+            "symbol": "character.bubble"
+          }
+        ]
+      }
+    ]
+  },
   "commands": [
     {
       "id": "translate",
@@ -219,6 +439,15 @@
         "selection",
         "替换"
       ]
+    },
+    {
+      "id": "into",
+      "title": {
+        "zh": "换平时翻成的语言",
+        "en": "Change the usual language"
+      },
+      "icon": "assets/translate.svg",
+      "hidden": true
     },
     {
       "id": "setup",

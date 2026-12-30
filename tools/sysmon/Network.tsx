@@ -1,8 +1,9 @@
-// 监控台的“网络”：上面是总的网速，下面是各应用用了多少。按应用记要一直开着一个程序，所以没打开时只有上面。
+// 监控台的“网络”：先说网络好不好，再是总的网速，下面是各应用用了多少。按应用记要一直开着一个程序，所以没打开时只有上面。
 import { accent, Act, fade, Nothing, page, perform, say, saveSetting, SearchBox, Segments, setting, Sheet, Symbol } from "atlas-sdk";
 import { cleanup, computed, effect, Image, type InputRef, keymap, resource, Scroll, signal, Text, View } from "nsh";
 import { sizeText, speedText } from "../shared/units";
 import { ago, Big, Pair, Plot, text, type Time, second } from "./Desk";
+import { Health } from "./Health";
 import type { Timed } from "./history";
 import { busy, hosts, icons, month, recording, since, stopped, today, using } from "./net";
 import type { Use } from "./usage";
@@ -10,7 +11,8 @@ import type { Use } from "./usage";
 const sum = (all: Use[]) => all.reduce((n, one) => ({ down: n.down + one.down, up: n.up + one.up }), { down: 0, up: 0 });
 const SHOWN = 60;
 
-export function Network(props: { time: Time; now: Timed }) {
+/** `find` 是从别处点“只看它的网络”带来的应用名。 */
+export function Network(props: { time: Time; now: Timed; find: string }) {
   const { range, line, read, plot } = props.time;
   const down = () => text(read((s) => s.down, (m) => m.down), speedText);
   const up = () => text(read((s) => s.up, (m) => m.up), speedText);
@@ -33,6 +35,7 @@ export function Network(props: { time: Time; now: Timed }) {
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
+        <Health />
         <View style={{ flexDirection: "row", gap: 14 }}>
           <Sheet style={{ flex: 1, height: 250, padding: 18, gap: 12 }}>
             <View style={{ width: 300 }}><Pair one={[say("下载", "Down"), down()]} two={[say("上传", "Up"), up()]} /></View>
@@ -60,7 +63,7 @@ export function Network(props: { time: Time; now: Timed }) {
             </Nothing>
           </Sheet>
         }>
-          <Apps months={months()} />
+          <Apps months={months()} find={props.find} />
         </If>
       </View>
     </Scroll>
@@ -69,9 +72,9 @@ export function Network(props: { time: Time; now: Timed }) {
 
 type Span = "now" | "today" | "month";
 const SPANS: Span[] = ["now", "today", "month"];
-function Apps(props: { months: Use[] }) {
+function Apps(props: { months: Use[]; find: string }) {
   const span = signal<Span>("today");
-  const words = signal("");
+  const words = signal(props.find);
   const open = signal<string | null>(null);
   let box: InputRef | undefined;
   const here = { when: "always", scope: "window" } as const;

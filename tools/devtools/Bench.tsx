@@ -1,13 +1,16 @@
 // 工作台。一页看：贴什么进来，时间、解开、哈希、编码一次全摆出来，不用先挑工具。一页生成：编号和占位文本。
-import { accent, Act, copyText, Desk, DeskBar, fade, files, page, perform, type Result, say, Segments, Sheet, Symbol, working } from "atlas-sdk";
-import { type InputRef, keymap, platform, resource, Scroll, signal, Text, View } from "nsh";
+import { accent, Act, copyText, Desk, DeskBar, fade, files, page, perform, say, Segments, Sheet, Symbol, working } from "atlas-sdk";
+import { type InputRef, keymap, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { nameOf, pathOf, run } from "../shared/files";
 import { times } from "./clock";
+import { isCurl } from "./curl";
 import { encoded, opened } from "./guess";
 import { KINDS } from "./ids";
 import { exactly, type Kind, paragraphs } from "./lorem";
 import { expected, hashes, NAMES } from "./md5";
+import { Group, Lines, MONO, Title } from "./parts";
+import { Unpack } from "./Unpack";
 
 // 窗口关了再开，刚才的还在
 const at = signal<"look" | "make">("look");
@@ -16,7 +19,6 @@ const text = signal("");
 const file = signal("");
 const wanted = signal("");
 const fileHashes = signal<{ name: string; value: string }[]>([]);
-const MONO = platform.os === "macos" ? "Menlo" : "Consolas";
 let round = 0;
 const read = (path: string) =>
   perform(async () => {
@@ -75,7 +77,7 @@ function Inspect() {
             <Input
               testID="text" ref={(node) => (box = node)} multiline autoFocus autoCorrect={false} autoCapitalize="none"
               accessibilityLabel={say("要看的内容", "What to inspect")}
-              placeholder={say("贴点什么进来\n\n时间戳、时区、cron\nBase64、网址、JWT、Unicode\n任何要算哈希的文字", "Paste something\n\nTimestamps, time zones, cron\nBase64, URLs, JWT, Unicode\nAny text to hash")}
+              placeholder={say("贴点什么进来\n\n时间戳、时区、cron\nBase64、网址、JWT、Unicode\ncurl 命令\n任何要算哈希的文字", "Paste something\n\nTimestamps, time zones, cron\nBase64, URLs, JWT, Unicode\nA curl command\nAny text to hash")}
               value={text()} onChange={({ value }) => text.set(value)}
               style={{ flex: 1, paddingHorizontal: 18, paddingVertical: 16, fontSize: 13, lineHeight: 21, fontFamily: MONO, color: page().text, placeholderColor: page().sub }}
             />
@@ -87,51 +89,24 @@ function Inspect() {
           </View>
         </Sheet>
       </View>
-      <Scroll style={{ flex: 1 }}>
-        <View style={{ paddingBottom: 8, gap: 16 }}>
-          <Each of={groups()} key={(group) => group.title}>{(group) => <Group title={group().title} symbol={group().symbol} rows={group().rows} />}</Each>
-          <If when={sums().length}>
-            <View style={{ gap: 8 }}>
-              <Title symbol="number" title={say("哈希", "Hashes")}>
-                <Text testID="says" accessibilityLiveRegion="polite" style={{ fontSize: 12, fontWeight: 600, color: match() ? accent() : page().text }}>{verdict()}</Text>
-                <Input accessibilityLabel={say("期望的哈希", "Expected hash")} placeholder={say("粘贴期望值，直接对比", "Paste the expected value")} autoCorrect={false} autoCapitalize="none" value={wanted()} onChange={({ value }) => wanted.set(value)} style={{ width: 200, height: 26, paddingHorizontal: 11, borderRadius: 13, fontSize: 12, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
-              </Title>
-              <Lines rows={sums().map((row) => ({ title: row.value, note: row.name }))} marked={match()?.name} />
-            </View>
-          </If>
+      <If when={file() || !isCurl(text())} else={<Unpack text={text()} />}>
+        <Scroll style={{ flex: 1 }}>
+          <View style={{ paddingBottom: 8, gap: 16 }}>
+            <Each of={groups()} key={(group) => group.title}>{(group) => <Group title={group().title} symbol={group().symbol} rows={group().rows} />}</Each>
+            <If when={sums().length}>
+              <View style={{ gap: 8 }}>
+                <Title symbol="number" title={say("哈希", "Hashes")}>
+                  <Text testID="says" accessibilityLiveRegion="polite" style={{ fontSize: 12, fontWeight: 600, color: match() ? accent() : page().text }}>{verdict()}</Text>
+                  <Input accessibilityLabel={say("期望的哈希", "Expected hash")} placeholder={say("粘贴期望值，直接对比", "Paste the expected value")} autoCorrect={false} autoCapitalize="none" value={wanted()} onChange={({ value }) => wanted.set(value)} style={{ width: 200, height: 26, paddingHorizontal: 11, borderRadius: 13, fontSize: 12, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+                </Title>
+                <Lines rows={sums().map((row) => ({ title: row.value, note: row.name }))} marked={match()?.name} />
+              </View>
+            </If>
           <If when={!file() && text().trim()}><Group title={say("编码成", "Encoded")} symbol="chevron.left.forwardslash.chevron.right" rows={encoded(text())} /></If>
         </View>
       </Scroll>
+      </If>
     </View>
-  );
-}
-function Title(props: { symbol: string; title: string; children?: unknown }) {
-  return (
-    <View style={{ minHeight: 26, paddingHorizontal: 4, gap: 8, flexDirection: "row", alignItems: "center" }}>
-      <Symbol name={props.symbol} size={12} color={accent()} />
-      <Text role="header" style={{ flex: 1, fontSize: 13, fontWeight: 600, color: page().text }}>{props.title}</Text>
-      {props.children as never}
-    </View>
-  );
-}
-const Group = (props: { title: string; symbol: string; rows: Result[] }) => <View style={{ gap: 8 }}><Title symbol={props.symbol} title={props.title} /><Lines rows={props.rows} /></View>;
-/** 一行一个答案，点了就复制。 */
-function Lines(props: { rows: Result[]; marked?: string }) {
-  return (
-    <Sheet style={{ paddingVertical: 4 }}>
-      <Each of={props.rows} key="index">
-        {(row) => {
-          const on = () => props.marked !== undefined && props.marked === row().note;
-          return (
-            <View role="button" accessibilityLabel={say(`复制 ${row().note ?? ""}`, `Copy ${row().note ?? ""}`)} onPress={() => void perform(() => copyText(row().copy ?? row().title))} hoverStyle={{ backgroundColor: page().selected }} style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 14, flexDirection: "row", backgroundColor: on() ? fade(accent(), 0.16) : "transparent" }}>
-              <Text style={{ width: 128, fontSize: 12, lineHeight: 19, numberOfLines: 2, color: page().sub }}>{row().note ?? ""}</Text>
-              <Text style={{ flex: 1, fontSize: 12, lineHeight: 19, numberOfLines: 4, fontFamily: MONO, color: page().text }}>{row().title.slice(0, 1500)}</Text>
-              <View style={{ height: 19, justifyContent: "center" }}><Symbol name={on() ? "checkmark" : "doc.on.doc"} size={11} color={on() ? accent() : page().sub} /></View>
-            </View>
-          );
-        }}
-      </Each>
-    </Sheet>
   );
 }
 

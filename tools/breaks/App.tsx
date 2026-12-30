@@ -1,5 +1,5 @@
 import { activity, closePanel, program, type Running, say, setting, toast, tool, widget } from "atlas-sdk";
-import { effect } from "nsh";
+import { effect, untracked } from "nsh";
 import { saved } from "../shared/saved";
 
 const on = saved("on", true);
@@ -14,14 +14,19 @@ const connect = () =>
     keep: true,
     first: () => ({ on: on(), focus, ...rest() }),
   }));
-const send = async (message: object) => (await connect()).send(message);
-const now = async () => { closePanel(); await send({ now: true }); };
+/** 关着又没开过程序，就不为了说一句设置把它开起来。 */
+const send = async (message: object) => { if (helper || on()) await (await connect()).send(message); };
+const off = () => widget.set({ rows: [], empty: say("提醒关着", "Reminders are off") });
+const now = async () => { closePanel(); await (await connect()).send({ now: true }); };
 widget.onPick(now);
 tool({
   now: { run: now },
   toggle: { async run() { await on.ready; await on.set(!on()); await send({ on: on() }); toast(on() ? say("开始提醒休息", "Break reminders on") : say("不再提醒休息", "Break reminders off")); } },
 }, () => {
-  void on.ready.then(() => send({ on: on() }));
-  activity.watch((all) => { focus = all.some((one) => one.tool === "atlas.timers" && one.id === "clock" && one.until !== undefined); void send({ focus }); });
-  effect(() => void send(rest()));
+  // 读到开关以后再说话，免得关着的也被开起来
+  void on.ready.then(() => {
+    if (!on()) off();
+    effect(() => { const next = rest(); void untracked(() => send(next)); });
+  });
+  activity.watch((all) => { focus = all.some((one) => one.tool === "atlas.timers" && one.id === "clock" && one.until !== undefined); void on.ready.then(() => send({ focus })); });
 });

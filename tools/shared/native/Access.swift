@@ -30,8 +30,12 @@ func press(_ key: CGKeyCode, _ flags: CGEventFlags = []) {
 }
 
 /// 听键盘鼠标。返回 `nil` 就是吃掉这个事件。系统嫌慢把它关掉时自己再开。
+///
+/// 用户关掉“辅助功能”以后，系统还把事件交过来，却不收还回去的，整台电脑的按键和点击就都没反应了。
+/// 所以权限一有变动就先松手，确认还准才接着听。
 final class Tap {
     private var port: CFMachPort?
+    private var wanted = false
     private let handle: (CGEventType, CGEvent) -> CGEvent?
     private let kinds: [CGEventType]
     init(_ kinds: [CGEventType], _ handle: @escaping (CGEventType, CGEvent) -> CGEvent?) {
@@ -40,24 +44,65 @@ final class Tap {
     var on: Bool {
         get { port.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
         set {
+            wanted = newValue
+            Watch.all.removeAll { $0 === self }
+            if newValue { Watch.all.append(self); Watch.start() }
             if newValue, port == nil { open() }
             if let port { CGEvent.tapEnable(tap: port, enable: newValue) }
         }
     }
-    private func open() {
-        let mask = kinds.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
-        port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, event, me in
-            let tap = Unmanaged<Tap>.fromOpaque(me!).takeUnretainedValue()
+    private static func make(_ mask: CGEventMask, _ me: UnsafeMutableRawPointer?) -> CFMachPort? {
+        CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, event, me in
+            guard let me else { return Unmanaged.passUnretained(event) }
+            let tap = Unmanaged<Tap>.fromOpaque(me).takeUnretainedValue()
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                tap.port.map { CGEvent.tapEnable(tap: $0, enable: true) }
+                if Tap.allowed { tap.port.map { CGEvent.tapEnable(tap: $0, enable: true) } }
                 return Unmanaged.passUnretained(event)
             }
             if event.getIntegerValueField(.eventSourceUserData) == ours { return Unmanaged.passUnretained(event) }
             guard let next = tap.handle(type, event) else { return nil }
             return next === event ? Unmanaged.passUnretained(event) : Unmanaged.passRetained(next)
-        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+        }, userInfo: me)
+    }
+    /// `AXIsProcessTrusted` 关掉以后可能还说准，试着建一个什么都不听的才准，一次不到 0.1 毫秒。
+    static var allowed: Bool {
+        guard let probe = make(0, nil) else { return false }
+        CFMachPortInvalidate(probe)
+        return true
+    }
+    private func open() {
+        port = Tap.make(kinds.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }, Unmanaged.passUnretained(self).toOpaque())
         guard let port else { return }
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+    }
+    private func letGo() { port.map { CGEvent.tapEnable(tap: $0, enable: false) } }
+    private func drop() { port.map { CFMachPortInvalidate($0) }; port = nil }
+
+    /// 一直开着的那几个，隔一秒看一次；权限有变动时系统会说一声，马上看。
+    private final class Watch: NSObject {
+        static var all: [Tap] = []
+        static var had = true
+        private static let one = Watch()
+        static func start() { _ = one }
+        override init() {
+            super.init()
+            DistributedNotificationCenter.default().addObserver(self, selector: #selector(changed), name: .init("com.apple.tcc.access.changed"), object: nil, suspensionBehavior: .deliverImmediately)
+            let timer = Timer(timeInterval: 1, repeats: true) { _ in Watch.look() }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+        }
+        @objc private func changed() {
+            Watch.all.forEach { $0.letGo() }
+            // 刚变的时候系统自己也还没定下来
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Watch.look() }
+        }
+        static func look() {
+            guard !all.isEmpty else { return }
+            let may = Tap.allowed
+            for tap in all where !may { tap.letGo(); tap.drop() }
+            for tap in all where may && tap.wanted && !tap.on { tap.drop(); tap.open() }
+            if may != had { had = may; tell(["access": may]) }
+        }
     }
 }
 

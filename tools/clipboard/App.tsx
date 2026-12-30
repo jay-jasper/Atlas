@@ -12,7 +12,7 @@ import {
 } from "./history";
 import { pasteKept, renameKey } from "./keys";
 import { Library } from "./Library";
-import { hasText, Icon, KIND_NAMES, Preview, thumbnail, titleOf, WHEN_NAMES } from "./look";
+import { hasText, Icon, KIND_NAMES, Preview, seen, thumbnail, titleOf, WHEN_NAMES } from "./look";
 
 const PAUSED = "paused";
 const HOUR = 3_600_000;
@@ -195,9 +195,10 @@ function Edit(props: { item: Item; done: () => void }) {
   );
 }
 
-const RANGES: { minutes: number | null; zh: string; en: string }[] = [
+const RANGES: { minutes: number | null; all?: boolean; zh: string; en: string }[] = [
   { minutes: 5, zh: "最近 5 分钟", en: "Last 5 minutes" }, { minutes: 30, zh: "最近 30 分钟", en: "Last 30 minutes" }, { minutes: 60, zh: "最近 1 小时", en: "Last hour" },
-  { minutes: 1440, zh: "最近 1 天", en: "Last day" }, { minutes: null, zh: "全部，包括置顶和分组里的", en: "Everything, including pinned and grouped" },
+  { minutes: 1440, zh: "最近 1 天", en: "Last day" }, { minutes: null, zh: "全部，留下特意留着的", en: "Everything except what you’ve kept" },
+  { minutes: null, all: true, zh: "全部，一条不留", en: "Everything, including what you’ve kept" },
 ];
 function Clear() {
   const sure = signal<string | null>(null);
@@ -206,6 +207,7 @@ function Clear() {
       items={RANGES.filter((r) => say(r.zh, r.en).toLowerCase().includes(searchText().toLowerCase()))}
       id={(range) => range.en}
       title={(range) => (sure() === range.en ? say(`再按一次，删除${range.zh}`, `Press again to delete: ${range.en}`) : say(range.zh, range.en))}
+      detail={(range) => (range.all ? say("置顶、分组、起了名字的也删", "Pinned, grouped and named too") : say("置顶、分组、起了名字的留下", "Pinned, grouped and named stay"))}
       selectFirst={searchText() !== ""}
       placeholder={say("删除哪段时间的记录", "Which items to delete")}
       empty={say("没有找到", "Nothing found")}
@@ -215,7 +217,7 @@ function Clear() {
           // 删了找不回来，全部删除要按两次
           if (range.minutes === null && sure() !== range.en) return void sure.set(range.en);
           sure.set(null);
-          const count = await clear(range.minutes);
+          const count = await clear(range.minutes, range.all);
           toast(say(`已删除 ${count} 条`, `Deleted ${count} items`));
         },
       }]}
@@ -228,7 +230,7 @@ async function showRecent(): Promise<void> {
   const row = async (item: Item): Promise<WidgetRow> => ({
     id: item.id, title: titleOf(item).slice(0, 100), note: ago(item.at),
     ...(item.kind === "color" ? { color: item.text.trim() } : { icon: `assets/kind-${item.kind}.svg` }),
-    image: item.kind === "image" ? ((await thumbnail(item.id)) ?? undefined) : undefined,
+    image: seen(item) ? ((await thumbnail(item.id)) ?? undefined) : undefined,
   });
   widget.set({
     rows: await Promise.all((await recent(5)).map(row)), empty: emptyText(false),
@@ -306,13 +308,13 @@ async function begin(): Promise<void> {
   effect(() => {
     if (!menuBar.on()) return;
     // 不写内容就只有工具的图标
-    menuBar.set(paused() ? { parts: [{ icon: "assets/history.svg" }, { symbol: "pause.fill" }], tip: say("剪贴板历史，已暂停记录", "Clipboard history, paused") } : { tip: say("剪贴板历史", "Clipboard history") });
+    menuBar.set(paused() ? { parts: [{ icon: "assets/bar.svg" }, { symbol: "pause.fill" }], tip: say("剪贴板历史，已暂停记录", "Clipboard history, paused") } : { tip: say("剪贴板历史", "Clipboard history") });
     menuBar.menu([
       { command: "history", symbol: "clock.arrow.circlepath" }, { command: "library", symbol: "macwindow" }, "-",
-      { command: "pause", title: say("记录复制的内容", "Record what you copy"), on: !paused() }, { command: "skip", symbol: "eye.slash", off: paused() }, "-",
+      { command: "pause", title: say("记录复制的内容", "Record what you copy"), symbol: "record.circle", on: !paused() }, { command: "skip", symbol: "eye.slash", off: paused() }, "-",
       { title: say("排队粘贴", "Paste in order"), symbol: "list.number", off: paused(), items: ["queue", "paste-next", "stop-queue"] }, {
         title: say("清理", "Clear"), symbol: "trash",
-        items: [...RANGES.filter((r) => r.minutes).map((r) => ({ id: `clear ${r.minutes}`, title: say(r.zh, r.en) })), "-", { command: "clear", title: say("更多…", "More…") }],
+        items: [...RANGES.filter((r) => r.minutes).map((r) => ({ symbol: "clock.badge.xmark", id: `clear ${r.minutes}`, title: say(r.zh, r.en) })), "-", { command: "clear", title: say("更多…", "More…"), symbol: "ellipsis.circle" }],
       },
     ]);
   });

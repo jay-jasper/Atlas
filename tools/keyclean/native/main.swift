@@ -48,7 +48,8 @@ for screen in NSScreen.screens {
 }
 let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
     let held = pressed.map { Date().timeIntervalSince($0) } ?? 0
-    if held >= hold || Date() >= end { finish() }
+    // 权限没了就锁不住了，别留一屏黑
+    if held >= hold || Date() >= end || !Tap.allowed { finish() }
     for (_, big, small) in covers {
         big.stringValue = "\(Int(end.timeIntervalSinceNow.rounded(.up)))"
         small.stringValue = held > 0.2 ? say("再按住 \(Int((hold - held).rounded(.up))) 秒", "Keep holding for \(Int((hold - held).rounded(.up))) s")

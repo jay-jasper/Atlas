@@ -233,6 +233,7 @@
   },
   "logo": "assets/logo.svg",
   "menuBar": {
+    "icon": "assets/bar.svg",
     "note": {
       "zh": "写着最要紧的那个还剩多久：到了的、专注、最快到的计时器；按住图标往下拖，松手就定好时间",
       "en": "Shows what matters most: a timer that’s up, your focus session, or the next one due. Hold the icon and drag down to set a timer"
@@ -252,7 +253,8 @@
             "title": {
               "zh": "3 分钟",
               "en": "3 minutes"
-            }
+            },
+            "symbol": "3.circle"
           },
           {
             "command": "new",
@@ -260,7 +262,8 @@
             "title": {
               "zh": "5 分钟",
               "en": "5 minutes"
-            }
+            },
+            "symbol": "5.circle"
           },
           {
             "command": "new",
@@ -268,7 +271,8 @@
             "title": {
               "zh": "10 分钟",
               "en": "10 minutes"
-            }
+            },
+            "symbol": "10.circle"
           },
           {
             "command": "new",
@@ -276,7 +280,8 @@
             "title": {
               "zh": "15 分钟",
               "en": "15 minutes"
-            }
+            },
+            "symbol": "15.circle"
           },
           {
             "command": "new",
@@ -284,7 +289,8 @@
             "title": {
               "zh": "30 分钟",
               "en": "30 minutes"
-            }
+            },
+            "symbol": "30.circle"
           },
           {
             "command": "new",
@@ -292,7 +298,8 @@
             "title": {
               "zh": "60 分钟",
               "en": "60 minutes"
-            }
+            },
+            "symbol": "clock"
           },
           "-",
           {
@@ -300,7 +307,8 @@
             "title": {
               "zh": "自己写时间…",
               "en": "Type a time…"
-            }
+            },
+            "symbol": "pencil"
           }
         ]
       },

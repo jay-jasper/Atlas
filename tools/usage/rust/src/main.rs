@@ -1,4 +1,7 @@
 //! Claude Code 和 Codex 每天用了多少。只读它们自己写在本机的记录，只数个数，不看聊了什么。
+mod line;
+mod status;
+
 use std::{
     collections::{BTreeMap, HashMap},
     fs::{self, File},
@@ -226,6 +229,10 @@ fn cost(model: &str, used: Used, table: &Value) -> Option<f64> {
     Some(used.fresh as f64 * input + used.out as f64 * output + used.read as f64 * price("cache_read_input_token_cost").unwrap_or(input) + used.write as f64 * write + used.long as f64 * price("cache_creation_input_token_cost_above_1hr").unwrap_or(write))
 }
 fn main() {
+    if std::env::args().len() > 1 {
+        tool::once(&[("read", line::read), ("write", line::write), ("trouble", status::trouble)]);
+    }
+    line::refresh();
     let store = scan(fs::read(data_folder().join("usage.json")).ok().and_then(|data| serde_json::from_slice(&data).ok()).unwrap_or_default());
     save("usage.json", &serde_json::to_vec(&store).unwrap_or_default());
     let table = &prices();
@@ -237,6 +244,8 @@ fn main() {
         one
     })).collect();
     let mut out = json!({ "priced": table.as_object().is_some_and(|table| !table.is_empty()), "rows": rows });
+    out["claude"] = json!(line::limits(&data_folder()));
+    out["linked"] = json!(line::script().exists());
     if let Some(limits) = store.limits {
         out["limits"] = json!({ "at": limits.at, "plan": limits.plan.unwrap_or_default(), "rows": limits.rows.iter().map(|one| json!({ "used": one.used, "minutes": one.minutes, "resets": one.resets.unwrap_or(0.0) * 1000.0 })).collect::<Vec<_>>() });
     }

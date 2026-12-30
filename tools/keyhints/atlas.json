@@ -5,12 +5,12 @@
     "en": "Shortcut cheat sheet"
   },
   "summary": {
-    "zh": "按住 ⌘，看当前应用的全部快捷键",
-    "en": "Hold ⌘ to see every shortcut in the current app"
+    "zh": "按住 ⌘，看当前应用和系统的全部快捷键",
+    "en": "Hold ⌘ to see every shortcut in the current app and macOS"
   },
   "about": {
-    "zh": "按住 ⌘ 等一下，当前应用的全部快捷键就列出来，看到了点一下也能执行。\n\n还能查出哪些快捷键重复了。按住多久才出现，可以调，也可以关掉。",
-    "en": "Hold ⌘ for a moment to see every shortcut in the current app, and click one to run it.\n\nIt can also find shortcuts that clash. Change how long you hold, or turn that part off."
+    "zh": "按住 ⌘ 等一下，当前应用的全部快捷键就列出来，最后一组是系统自己的。看到了点一下也能执行；太多放不下时，滚一下看后面的。再按住 ⇧、⌥ 或 ⌃，只亮用得上的那些。\n\n怕误触，可以改成连按两下 ⌘ 并按住才出来。按住多久可以调，也可以关掉。\n\n在 Atlas 里还能搜快捷键，拼音和首字母都行，也能查出哪些重复了。",
+    "en": "Hold ⌘ for a moment to see every shortcut in the current app, with the ones macOS uses at the end. Click one to run it, or scroll when there are too many to fit. Hold ⇧, ⌥ or ⌃ as well to light up only the ones that match.\n\nIf it appears when you don’t want it, switch to pressing ⌘ twice and holding. You can change how long to hold, or turn it off.\n\nYou can also search shortcuts in Atlas and find the ones that clash."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -56,19 +56,48 @@
   ],
   "settings": [
     {
+      "id": "way",
+      "type": "select",
+      "title": {
+        "zh": "怎么叫出来",
+        "en": "How to bring it up"
+      },
+      "options": [
+        {
+          "value": "hold",
+          "title": {
+            "zh": "按住 ⌘",
+            "en": "Hold ⌘"
+          }
+        },
+        {
+          "value": "double",
+          "title": {
+            "zh": "连按两下 ⌘ 并按住",
+            "en": "Press ⌘ twice and hold"
+          }
+        }
+      ],
+      "default": "hold"
+    },
+    {
       "id": "hold",
       "type": "number",
       "title": {
         "zh": "按住 ⌘ 几秒后出现，0 是不出现",
         "en": "Seconds to hold ⌘ before it appears. 0 turns it off"
       },
-      "default": 1
+      "default": 1,
+      "note": {
+        "zh": "连按两下的不用等这么久，按住就出来",
+        "en": "Pressing twice doesn’t wait this long"
+      }
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读当前应用的菜单，替你点你选的那一条",
-      "en": "Reads the current app’s menus and clicks the item you pick"
+      "zh": "读当前应用的菜单和系统设置里的快捷键，留意 ⌘ 有没有按住，替你点你选的那一条",
+      "en": "Reads the current app’s menus and your system shortcuts, notices when ⌘ is held, and clicks the item you pick"
     }
   }
 }

@@ -1,79 +1,27 @@
 import AppKit
 
-if CommandLine.arguments.dropFirst().first != "stay" { once(menuJobs) }
-
-var options: [String: Any] = [:]
-var pid: pid_t = 0
-
-/// 按菜单分组，一列一列排下来。点一条就执行。
-final class Board: NSView {
-    var groups: [(name: String, items: [MenuItem])] = []
-    private var rows: [(CGRect, MenuItem)] = []
-    private var over: Int?
-    override var isFlipped: Bool { true }
-    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
-
-    private let (line, wide, pad): (CGFloat, CGFloat, CGFloat) = (22, 250, 24)
-    /// 几列、多高。放不下的就不画，总比字小得看不清好。
-    func size(_ most: CGSize) -> CGSize {
-        let count = groups.reduce(0) { $0 + $1.items.count + 2 }
-        let columns = max(1, Int((most.width - pad * 2) / wide))
-        let height = min(most.height, max(CGFloat(count) * line / CGFloat(columns) * 1.12, 180) + pad * 2)
-        let used = min(columns, Int((CGFloat(count) * line / (height - pad * 2)).rounded(.up)) + 1)
-        return CGSize(width: CGFloat(used) * wide + pad * 2, height: height)
-    }
-    override func draw(_: NSRect) {
-        rows = []
-        var at = CGPoint(x: pad, y: pad)
-        let text = { (string: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, box: CGRect, right: Bool) in
-            let style = NSMutableParagraphStyle()
-            (style.lineBreakMode, style.alignment) = (.byTruncatingTail, right ? .right : .left)
-            (string as NSString).draw(in: box, withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: style])
-        }
-        func next(_ need: CGFloat) -> Bool {
-            if at.y + need > bounds.height - pad { at = CGPoint(x: at.x + wide, y: pad) }
-            return at.x + wide <= bounds.width - pad + 1
-        }
-        for (name, items) in groups {
-            guard next(line * 2.4) else { return }
-            text(name, 13, .semibold, .labelColor, CGRect(x: at.x + 8, y: at.y + 3, width: wide - 24, height: line), false)
-            at.y += line
-            for item in items {
-                guard next(line) else { return }
-                let box = CGRect(x: at.x, y: at.y, width: wide - 12, height: line)
-                if over == rows.count {
-                    NSColor.labelColor.withAlphaComponent(0.12).setFill()
-                    NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
-                }
-                let color = item.on ? NSColor.labelColor : .tertiaryLabelColor
-                text(item.keys, 13, .medium, color, CGRect(x: box.maxX - 78, y: at.y + 3, width: 70, height: line), true)
-                text(item.title, 13, .regular, item.on ? .secondaryLabelColor : .tertiaryLabelColor, CGRect(x: at.x + 8, y: at.y + 3, width: box.width - 92, height: line), false)
-                rows.append((box, item))
-                at.y += line
-            }
-            at.y += line * 0.6
-        }
-    }
-    private func row(_ event: NSEvent) -> Int? {
-        let point = convert(event.locationInWindow, from: nil)
-        return rows.firstIndex { $0.0.contains(point) }
-    }
-    override func updateTrackingAreas() {
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
-    }
-    override func mouseMoved(with event: NSEvent) {
-        let now = row(event)
-        if now != over { (over, needsDisplay) = (now, true) }
-    }
-    override func mouseUp(with event: NSEvent) {
-        guard let n = row(event) else { return }
-        let item = rows[n].1
-        hide()
-        if item.on { item.element.act(kAXPressAction) }
-    }
-    func reset() { over = nil }
+switch CommandLine.arguments.dropFirst().first {
+case "stay": break
+case "check": tell(checkRules()); exit(0)
+case "draw": draw(Array(CommandLine.arguments.dropFirst(2)))
+default:
+    once(menuJobs.merging([
+        "menus": findableMenus,
+        "system": { _ in
+            var finder = Finder()
+            return systemKeys().map { ["path": "system \($0.id)", "titles": [say("系统", "System"), $0.name], "keys": $0.keys, "on": $0.code != 0xFFFF, "checked": false, "find": finder.names([say("系统", "System"), $0.name])] as [String: Any] }
+        },
+        "press": { args in
+            try needAccess()
+            guard let one = systemKeys().first(where: { "\($0.id)" == args.first }) else { throw Problem("这个快捷键关掉了", "This shortcut is turned off") }
+            // 等搜索面板收起来，焦点回到原来的应用
+            usleep(150_000)
+            one.run()
+            return true
+        },
+    ]) { $1 })
 }
+
 let board = Board()
 let window = Cover(.zero, level: .statusBar)
 let glass = NSVisualEffectView()
@@ -85,42 +33,41 @@ glass.addSubview(board)
 window.contentView = glass
 window.hasShadow = true
 
-func hide() { window.orderOut(nil) }
+var options: [String: Any] = [:]
+var trigger = Trigger()
+var round = 0
+var started = false
+
+/// 等着出来，或者已经开着。平时每按一个键都会走到 `cancel`，没事就什么都不做。
+var busy = false
+func cancel() {
+    guard busy else { return }
+    (busy, round) = (false, round + 1)
+    window.orderOut(nil)
+    wheel.on = false
+}
 func show(_ app: NSRunningApplication, _ items: [MenuItem]) {
-    guard !items.isEmpty else { return }
+    guard !items.isEmpty else { return cancel() }
     let pins = (options["pins"] as? [String: [String]])?[app.bundleIdentifier ?? ""] ?? []
-    let first = items.filter { pins.contains($0.titles.joined(separator: " › ")) }
-    var groups: [(name: String, items: [MenuItem])] = first.isEmpty ? [] : [(say("常用", "Pinned"), first)]
-    for item in items {
-        if let n = groups.lastIndex(where: { $0.name == item.titles[0] }), n >= (first.isEmpty ? 0 : 1) { groups[n].items.append(item) } else { groups.append((item.titles[0], [item])) }
-    }
-    board.groups = groups
-    board.reset()
+    let lines = items.map { one in Line(title: one.title, group: one.titles[0], full: one.titles.joined(separator: " › "), keys: one.keys, on: one.on) { one.element.act(kAXPressAction) } }
+    board.groups = grouped(lines + systemLines(), pins: pins)
     let screen = mouseScreen.visibleFrame
-    let size = board.size(CGSize(width: screen.width * 0.92, height: screen.height * 0.86))
+    let size = board.arrange(CGSize(width: screen.width * 0.92, height: screen.height * 0.86))
     window.setFrame(CGRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height), display: true)
     board.frame = glass.bounds
     board.needsDisplay = true
     window.orderFrontRegardless()
 }
-
-/// 只按着 ⌘ 够久才出现。中间按了别的键或点了鼠标，就是在用快捷键，不出来。
-var round = 0
-var waiting = false
-func cancel() {
-    round += 1
-    waiting = false
+board.picked = { line in
+    cancel()
+    if line.on { line.run() }
 }
-func flags(_ event: NSEvent) {
-    let now = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-    guard now == .command, let hold = options["hold"] as? Double, hold > 0 else {
-        cancel()
-        return hide()
-    }
-    guard !waiting, let app = front.app else { return }
-    waiting = true
-    round += 1
+
+func wait(_ hold: Double) {
+    guard let app = front.app else { return }
+    (busy, round) = (true, round + 1)
     let mine = round
+    wheel.on = true // 按着 ⌘ 滚是在缩放，不出来
     DispatchQueue.main.asyncAfter(deadline: .now() + hold * 0.6) {
         guard mine == round else { return }
         DispatchQueue.global(qos: .userInteractive).async {
@@ -130,15 +77,37 @@ func flags(_ event: NSEvent) {
         }
     }
 }
+let keys = Tap([.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown]) { type, event in
+    if type == .flagsChanged {
+        let mods = Mods(event.flags)
+        let said = trigger.flags(mods, at: ProcessInfo.processInfo.systemUptime)
+        // 开着时再按 ⇧、⌥、⌃：只亮对得上的，不收
+        if window.isVisible, mods.contains(.command) { board.mods = mods } else if case let .wait(hold) = said { wait(hold) } else { cancel() }
+        return event
+    }
+    // 点在板子上的交给板子
+    if type != .keyDown, window.isVisible, window.frame.contains(NSEvent.mouseLocation) { return event }
+    _ = trigger.other()
+    cancel()
+    return event
+}
+/// 平时不听滚轮，等着出来和开着时才听。
+let wheel = Tap([.scrollWheel]) { _, event in
+    guard window.isVisible, board.plan.more else { _ = trigger.other(); cancel(); return event }
+    board.scroll(event)
+    return nil
+}
 listen { message in
     options = message
-    allowed {
-        guard !started else { return }
-        started = true
-        NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: flags)
-        NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { _ in cancel(); hide() }
+    let hold = message["hold"] as? Double ?? 1
+    if trigger.hold != hold || trigger.double != (message["way"] as? String == "double") {
+        trigger = Trigger(double: message["way"] as? String == "double", hold: hold)
+        cancel()
     }
+    if started { return keys.on = hold > 0 }
+    guard hold > 0 else { return }
+    started = true
+    allowed { keys.on = trigger.hold > 0 }
 }
-var started = false
-front.changed.append { cancel(); hide() }
+front.changed.append(cancel)
 stay()

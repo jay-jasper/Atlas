@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { barOf, menuOf, due, joinable, keyOf, type Showing } from "./flow";
+import { barOf, menuOf, upcoming, due, joinable, keyOf, type Showing } from "./flow";
 
 const MIN = 60_000;
 /** 周一上午十点。 */
@@ -42,6 +42,14 @@ test("菜单栏写什么：时间在前，快开始变红，正在开写还剩�
 });
 test("右键能进的只列快到的，不写标题时也不露名字", () => {
   const all = [make("评审", 0, 60, "https://a"), make("晚上的会", 600, 660, "https://b")];
-  const items = (minutes: number, plain = false) => menuOf(all, ten + minutes * MIN, plain).flatMap((i) => (typeof i === "object" && i.id ? [i.title] : []));
-  expect([items(-20), items(20), items(100), items(-20, true)]).toEqual([["加入“评审”"], ["加入“评审”"], [], ["加入会议"]]);
+  const items = (minutes: number, plain = false) => menuOf(all, ten + minutes * MIN, plain).flatMap((i) => (typeof i === "object" && i.id && !["new", "plain"].includes(i.id) ? [i.title] : []));
+  expect([items(-20), items(20), items(100), items(-20, true)]).toEqual([["加入“评审”", "复制会议链接"], ["加入“评审”", "复制会议链接"], [], ["加入会议", "复制会议链接"]]);
+  // 每一项都有图标；没有会的时候不多出分隔线
+  for (const minutes of [-20, 100]) expect(menuOf(all, ten + minutes * MIN, false).every((i) => i === "-" || (typeof i === "object" && Boolean(i.symbol)))).toBe(true);
+  expect(menuOf([], ten, false)[0]).not.toBe("-");
+  expect(menuOf([], ten, true).find((i) => typeof i === "object" && i.id === "plain")).toEqual({ id: "plain", title: "菜单栏不写标题", symbol: "eye.slash", on: true });
+});
+test("接下来：一小时内的最多三场，没有就写再往后最近的一场", () => {
+  const all = [make("一", -10, 20), make("二", 10, 40), make("三", 30, 60), make("四", 50, 80), make("晚", 600, 660)];
+  expect([names(upcoming(all, ten)), names(upcoming(all, ten + 200 * MIN)), names(upcoming([], ten))]).toEqual([["一", "二", "三"], ["晚"], []]);
 });

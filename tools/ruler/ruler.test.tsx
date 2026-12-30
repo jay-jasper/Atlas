@@ -1,13 +1,13 @@
 import { expect, open, test } from "nsh/test";
 
-async function start({ allowed = true } = {}) {
+async function start({ allowed = true, out = (): string => '"24 × 16"' } = {}) {
   const sent: any[] = [];
   const did: string[] = [];
   const state = { allowed };
   const handlers = {
     "tool.ready": null, "ui.set": null, "ui.window": null, "ui.toast": null, "ui.close": null, "settings.all": { unit: "pixels", lines: "none" },
     "clipboard.write": async ({ text }: any) => (did.push(`复制 ${text}`), null),
-    "program.run": async ({ name, args }: any) => (did.push(`${name} ${args}`), { code: 0, out: '"24 × 16"', err: "" }),
+    "program.run": async ({ name, args }: any) => (did.push(`${name} ${args}`), { code: 0, out: out(), err: "" }),
     "program.start": async ({ name }: any) => { if (!state.allowed) throw new Error("denied"); did.push(name); return 1; },
     "program.write": async ({ text }: any) => (sent.push(JSON.parse(text)), true),
     "program.stop": async () => (did.push("停"), null),
@@ -21,6 +21,18 @@ test("量完就复制，用设好的单位", async () => {
   await app.host.send("run", { command: "measure", input: null });
   await app.waitUntil(() => did.length === 2);
   expect(did).toEqual(["ruler pixels", "复制 24 × 16"]);
+});
+test("连着量了几段，一行一段一起复制；什么都没留就不碰剪贴板", async () => {
+  let out = '"24 × 16\\n8 × 40"';
+  const { app, did } = await start({ out: () => out });
+  await app.host.send("run", { command: "measure", input: null });
+  await app.waitUntil(() => did.length === 2);
+  expect(did[1]).toBe("复制 24 × 16\n8 × 40");
+  await app.waitUntil(() => JSON.stringify(app.host.calls().filter((one) => one.name === "ui.toast")).includes("已复制 2 段"));
+  out = "null";
+  await app.host.send("run", { command: "measure", input: null });
+  await app.wait(80);
+  expect(did.slice(2)).toEqual(["ruler pixels"]);
 });
 test("画参考框；换里面的线马上重画；一条命令收起", async () => {
   const { app, sent, did } = await start();

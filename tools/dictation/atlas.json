@@ -9,8 +9,8 @@
     "en": "Hold to talk, let go and it’s typed. Works offline"
   },
   "about": {
-    "zh": "按住说话，松开，字就打在光标那里，在哪个应用里都行。\n\n在本机听写，声音不离开这台电脑。说过的话能翻回来再用。\n\n想要更通顺，可以打开“说完用 AI 整理”，用你在 Atlas 里接好的 AI 去掉口头语、补好标点。",
-    "en": "Hold to talk, let go, and the words appear at the cursor in whatever app you’re using.\n\nSpeech is recognized on your computer and the audio never leaves it. You can look back at what you said before.\n\nFor cleaner text, turn on Tidy up with AI. It uses the AI you connected in Atlas to remove filler words and fix punctuation."
+    "zh": "按住说话，松开，字就打在光标那里，在哪个应用里都行。要说得长，把那个键连按两下就不用一直按着，再按一下结束。\n\n在本机听写，声音不离开这台电脑。说过的话能翻回来再用。总听错的词写一次，以后每次都改对。\n\n想要更通顺，可以打开“说完用 AI 整理”，用你在 Atlas 里接好的 AI 去掉口头语、补好标点。它要是动了数字或者改得不像原话，就照你说的打。等的时候换了应用也不会打错地方，字会放进剪贴板。",
+    "en": "Hold to talk, let go, and the words appear at the cursor in whatever app you’re using. For longer dictation, press the key twice to go hands-free and once more to finish.\n\nSpeech is recognized on your computer and the audio never leaves it. You can look back at what you said before. List the words it always gets wrong and they’re corrected every time.\n\nFor cleaner text, turn on Tidy up with AI. It uses the AI you connected in Atlas to remove filler words and fix punctuation. If it changes a number or strays from what you said, your own words are typed instead. If you switch apps while it works, the text is copied rather than typed in the wrong place."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",

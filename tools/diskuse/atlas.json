@@ -5,21 +5,88 @@
     "en": "Disk usage"
   },
   "summary": {
-    "zh": "什么东西占了地方，一层层点进去看",
-    "en": "See what takes up space, and drill in"
+    "zh": "什么东西占了地方，一层层点进去看；还能找出重复的文件和很久没动的大文件",
+    "en": "See what takes up space and drill in, then find duplicates and large files you’ve forgotten"
   },
   "about": {
-    "zh": "磁盘满了，先看是什么占了地方。从大到小排，一层层点进去，直到找到那个文件夹。\n\n选中的移到废纸篓，不直接删。",
-    "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one to blame.\n\nWhat you select goes to the Trash rather than being deleted outright."
+    "zh": "磁盘满了，先看是什么占了地方。从大到小排，一层层点进去，直到找到那个文件夹。\n\n再选一个文件夹，找出里面内容一模一样的文件：先比大小，再比开头，最后比全部内容。每组至少留一份，移走以前再核对一遍。应用、照片图库里面的，还有没下载到本机的，都不碰。\n\n很久没动的大文件也能列出来，写清是上次打开还是上次修改，系统没记的就说不知道。\n\n什么都不会替你先勾上。选中的移到废纸篓，不直接删。",
+    "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one to blame.\n\nChoose a folder to find files with exactly the same content. It compares size, then the beginning, then everything. One copy of each always stays, and files are checked again before they move. Anything inside apps and photo libraries, or not downloaded to this computer, is left alone.\n\nIt also lists large files you haven’t touched in a long time, and says whether that’s when they were last opened or last modified. If the system has no record, it says so.\n\nNothing is ticked for you. What you select goes to the Trash rather than being deleted outright."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.4",
   "category": "system",
   "platforms": [
     "macos",
     "windows"
   ],
   "color": "purple",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "plum",
+      "name": {
+        "zh": "李子",
+        "en": "Plum"
+      },
+      "light": {
+        "panel": "#f9f6ff",
+        "text": "#29223a",
+        "sub": "#5f5673",
+        "selected": "#e6ddf8",
+        "accent": "#6f47c5"
+      },
+      "dark": {
+        "panel": "#17131f",
+        "text": "#f2eff9",
+        "sub": "#aca4bc",
+        "selected": "#322a43",
+        "accent": "#b497f7"
+      }
+    },
+    {
+      "id": "carton",
+      "name": {
+        "zh": "纸箱",
+        "en": "Carton"
+      },
+      "light": {
+        "panel": "#fbf6ef",
+        "text": "#2c2317",
+        "sub": "#665842",
+        "selected": "#efe1cc",
+        "accent": "#8a5a12"
+      },
+      "dark": {
+        "panel": "#1b150c",
+        "text": "#f6f0e6",
+        "sub": "#b4a792",
+        "selected": "#392d1b",
+        "accent": "#e2a651"
+      }
+    },
+    {
+      "id": "cabinet",
+      "name": {
+        "zh": "档案柜",
+        "en": "Cabinet"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#f4faf6",
+        "text": "#1c2a22",
+        "sub": "#4f6257",
+        "selected": "#d6e8dc",
+        "accent": "#1f7a4d"
+      },
+      "dark": {
+        "panel": "#0f1813",
+        "text": "#ecf4ef",
+        "sub": "#a0b0a6",
+        "selected": "#22362a",
+        "accent": "#5fc48d"
+      }
+    }
+  ],
   "commands": [
     {
       "id": "show",
@@ -41,12 +108,61 @@
         "空间",
         "存储"
       ]
+    },
+    {
+      "id": "desk",
+      "title": {
+        "zh": "找重复的文件",
+        "en": "Find duplicate files"
+      },
+      "mode": "window",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/desk.svg",
+      "keywords": [
+        "duplicate",
+        "copy",
+        "same",
+        "space",
+        "disk",
+        "重复",
+        "一样",
+        "副本",
+        "腾空间",
+        "磁盘"
+      ]
+    },
+    {
+      "id": "old",
+      "title": {
+        "zh": "很久没动的大文件",
+        "en": "Large untouched files"
+      },
+      "mode": "action",
+      "accepts": [
+        "files"
+      ],
+      "icon": "assets/old.svg",
+      "keywords": [
+        "large",
+        "big",
+        "old",
+        "unused",
+        "space",
+        "disk",
+        "大文件",
+        "旧文件",
+        "很久没用",
+        "腾空间",
+        "磁盘"
+      ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读每个文件夹有多大，把你选的移到废纸篓",
-      "en": "Reads folder sizes and moves what you pick to the Trash"
+      "zh": "读文件夹和文件有多大、上次什么时候用过；你选了文件夹找重复时，比较里面的文件内容；把你选的移到废纸篓",
+      "en": "Reads sizes and when files were last used, compares file contents in a folder you choose when looking for duplicates, and moves what you pick to the Trash"
     }
   }
 }

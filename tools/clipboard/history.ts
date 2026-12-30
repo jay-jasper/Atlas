@@ -47,6 +47,8 @@ export interface Item {
 }
 
 const DAY = 86_400_000;
+/** 自动清理不碰的：用户置顶、放进分组、起过名字的。所有会自己删东西的地方都用这一句。 */
+const KEPT = "(pinned = 1 OR group_id != '' OR name != '')";
 /** 每条最多拿多少字来搜。 */
 const SEARCHED = 20_000;
 const STORED = 1_000_000;
@@ -155,6 +157,17 @@ async function share(ids: string[], made?: number): Promise<void> {
   if (items.length) await sync.put(items.map((item) => (made === undefined ? item : { ...item, made })));
 }
 
+/** 和 `KEPT` 一样，看的是一条，不是数据库。 */
+export const lasting = (item: { pinned: number; group?: string; name: string }) => Boolean(item.pinned || item.group || item.name);
+/** 它为什么一直留着，或者留到哪天；没设期限是空的。 */
+export function stays(item: Item): string {
+  if (item.pinned) return say("一直留着，因为置顶了", "Always, because it’s pinned");
+  if (item.group) return say("一直留着，因为在分组里", "Always, because it’s in a group");
+  if (item.name) return say("一直留着，因为起了名字", "Always, because it has a name");
+  const days = Number(setting("keep") ?? 90);
+  return days ? dateOf(item.at + days * DAY) : "";
+}
+
 /** 过了本机的保留时间，不拿过来。 */
 const tooOld = (made: number, now: number) => {
   const days = Number(setting("keep") ?? 90);
@@ -170,7 +183,7 @@ export async function receive(changes: SyncChange[], now = Date.now()): Promise<
     return deleted ? ungroup(id) : [{ sql: "INSERT INTO item_groups (id, name, at) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET name = ?2", params: [id, (value as { name: string }).name, made] }];
   }));
   await drop(ofItems.filter((c) => c.deleted).map((c) => c.key));
-  const wanted = ofItems.filter((c) => !c.deleted && ((c.value as Shared).pinned || (c.value as Shared).group || !tooOld(c.made, now)));
+  const wanted = ofItems.filter((c) => !c.deleted && (lasting(c.value as Shared) || !tooOld(c.made, now)));
   await db.run(wanted.map(({ key, value, made }) => {
     const v = value as Shared;
     const search = searchable(v.name, v.sourceName, v.kind === "image" ? "" : v.text);
@@ -370,26 +383,31 @@ async function drop(ids: string[]): Promise<void> {
   touch();
 }
 
-/** 删掉最近 `minutes` 分钟的；`null` 是全部。马上删，不能撤销。返回删了几条。 */
-export async function clear(minutes: number | null, now = Date.now()): Promise<number> {
+/** 删掉最近 `minutes` 分钟的；`null` 是不管什么时候的。`all` 是连特意留着的也删。马上删，不能撤销。返回删了几条。 */
+export async function clear(minutes: number | null, all = false, now = Date.now()): Promise<number> {
   const since = minutes === null ? 0 : now - minutes * 60_000;
-  const old = await db.query<{ id: string }>("SELECT id FROM items WHERE at >= ?", [since]);
+  // 用过一次时间就变成刚才，所以“最近 5 分钟”里也会有很久以前留下的
+  const old = await db.query<{ id: string }>(`SELECT id FROM items WHERE at >= ?${all ? "" : ` AND NOT ${KEPT}`}`, [since]);
   const ids = old.map((x) => x.id);
   if (ids.length) await sync.put(ids.map((key) => ({ key, deleted: true })));
   await drop(ids);
   return ids.length;
 }
 
-/** 过期的和放不下的，从最旧的删起。置顶的和分组里的不删。 */
-export async function trim(now = Date.now()): Promise<void> {
-  const days = Number(setting("keep") ?? 90);
-  const limit = Math.max(1, Number(setting("limit")) || 1024) * 1_048_576;
+/** 照这样留，哪些要删：过期的，和放不下的，从最旧的算起。`days` 是 `0` 就不看时间，`mega` 是最多多少 MB。 */
+export async function extra(days: number, mega: number, now = Date.now()): Promise<string[]> {
   const old = await db.query<{ id: string }>(
-    `SELECT id FROM (SELECT id, at, kept, sum(size) OVER (ORDER BY kept DESC, at DESC, id) AS total FROM (SELECT id, at, size, pinned = 1 OR group_id != '' AS kept FROM items))
+    `SELECT id FROM (SELECT id, at, kept, sum(size) OVER (ORDER BY kept DESC, at DESC, id) AS total FROM (SELECT id, at, size, ${KEPT} AS kept FROM items))
      WHERE kept = 0 AND (at < ?1 OR total > ?2)`,
-    [days ? now - days * DAY : 0, limit],
+    [days ? now - days * DAY : 0, mega * 1_048_576],
   );
-  const ids = old.map((x) => x.id);
+  return old.map((x) => x.id);
+}
+export const limits = () => ({ days: Number(setting("keep") ?? 90), mega: Math.max(1, Number(setting("limit")) || 1024) });
+/** 按设置清掉该清的。 */
+export async function trim(now = Date.now()): Promise<void> {
+  const { days, mega } = limits();
+  const ids = await extra(days, mega, now);
   if (!ids.length) return;
   await sync.forget(ids);
   await drop(ids);
@@ -440,6 +458,11 @@ export function dayOf(at: number, now = Date.now()): string {
   const days = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime()) / DAY);
   if (days <= 0) return say("今天", "Today");
   if (days === 1) return say("昨天", "Yesterday");
+  return dateOf(at, now);
+}
+/** 几月几日，不是今年的带年份。 */
+function dateOf(at: number, now = Date.now()): string {
+  const [then, today] = [new Date(at), new Date(now)];
   const date = say(`${then.getMonth() + 1} 月 ${then.getDate()} 日`, then.toDateString().slice(4, 10));
   return then.getFullYear() === today.getFullYear() ? date : say(`${then.getFullYear()} 年 ${date}`, `${date}, ${then.getFullYear()}`);
 }

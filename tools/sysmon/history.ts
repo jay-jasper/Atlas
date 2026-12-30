@@ -93,6 +93,8 @@ export interface Limits {
   heat: number;
   /** 磁盘剩不到多少 GB。 */
   free: number;
+  /** 电池多热算热，摄氏度。 */
+  battery: number;
 }
 /** 哪几样越过线了。没设线的、没读到的都不算。 */
 export const over = (s: Sample, limits: Limits): Record<keyof Limits, boolean> => ({
@@ -100,6 +102,7 @@ export const over = (s: Sample, limits: Limits): Record<keyof Limits, boolean> =
   memory: limits.memory && s.memory.pressure >= 4,
   heat: limits.heat > 0 && s.heat !== null && s.heat > limits.heat,
   free: limits.free > 0 && s.size > 0 && s.free < limits.free * 1e9,
+  battery: limits.battery > 0 && (s.battery?.heat ?? 0) > limits.battery,
 });
 /** 连着几分钟都超过才提醒一次，降下来以后重新算。`calm` 是真的降下来了；在线上来回晃的不算，免得一遍遍提醒。 */
 export function alarm() {
@@ -116,6 +119,25 @@ export function alarm() {
     told = true;
     return true;
   };
+}
+
+/** 上次提醒磁盘时剩多少、什么时候、说没说过“只剩一半”。存着，重开 Atlas 也不会又说一遍。 */
+export interface DiskTold {
+  at: number;
+  free: number;
+  half: boolean;
+}
+export const AGAIN = 6 * 60 * 60_000;
+/** 磁盘该不该说：刚跌破线说一次；跌破一半马上再说；还在变少的，最多六小时再说一次。回升一成才算腾出来了，重新算。 */
+export function diskTell(old: DiskTold | null, free: number, line: number, now: number): { told: DiskTold | null; tell: "low" | "half" | "less" | null } {
+  if (line <= 0 || free > line * 1.1) return { told: null, tell: null };
+  if (free >= line) return { told: old, tell: null };
+  const half = free < line / 2;
+  const say = (tell: "low" | "half" | "less") => ({ told: { at: now, free, half: half || old?.half === true }, tell });
+  if (!old) return say(half ? "half" : "low");
+  if (half && !old.half) return say("half");
+  // 差一点点的是正常起伏，少了线的百分之二才算还在变少
+  return now - old.at >= AGAIN && free < old.free - line * 0.02 ? say("less") : { told: old, tell: null };
 }
 
 /** 最近的几次按时间分成 `count` 格，每格取平均。取得慢时有的格是空的，接着用前一格；断开太久才是 `null`。 */

@@ -1,9 +1,11 @@
 // 日历的状态：和本地程序说话、提醒、改和撤销。面板、菜单栏和大窗口都从这里拿。
-import { activity, closePanel, look, notify, openCommand, openWindow, program, type Running, say, setting, toast, widget } from "atlas-sdk";
-import { signal } from "nsh";
+import { activity, closePanel, copyText, look, notify, openCommand, openWindow, program, type Running, say, setting, toast, widget } from "atlas-sdk";
+import { computed, signal } from "nsh";
 import { saved } from "../shared/saved";
 import { due, joinable, keyOf, near, subject } from "./flow";
 import type { Often } from "./said";
+import { all as chores, tick as tickReminder } from "../todo/remind";
+import { dateOf } from "../shared/when";
 
 export interface Event {
   id: string;
@@ -26,6 +28,10 @@ export interface Event {
   guests: number;
   /** 备注太长，这里只有开头。 */
   cut: boolean;
+  /** 提醒事项里的才有：做完了没有。 */
+  done?: boolean;
+  /** 提醒事项晚了几天。 */
+  late?: number;
 }
 export interface Calendar {
   id: string;
@@ -45,7 +51,7 @@ export interface Day {
   off?: boolean;
   holiday?: string;
 }
-type Message = { hello?: boolean; allowed?: boolean; asked?: boolean; calendars?: Calendar[]; events?: Event[]; soon?: Event[]; month?: string; days?: Day[]; first?: number; done?: number; failed?: string; busy?: string; found?: Event[]; for?: number };
+type Message = { hello?: boolean; allowed?: boolean; asked?: boolean; calendars?: Calendar[]; events?: Event[]; soon?: Event[]; month?: string; days?: Day[]; first?: number; least?: number; done?: number; failed?: string; busy?: string; found?: Event[]; for?: number };
 export const hidden = saved<string[]>("hidden", []);
 /** 还不知道是 `null`。 */
 export const allowed = signal<boolean | null>(null);
@@ -55,6 +61,22 @@ export const events = signal<Event[]>([]);
 export const soon = signal<Event[]>([]);
 export const months = signal<Record<string, Day[]>>({});
 export const first = signal(1);
+/** 一年的第一周至少要有几天在那一年，周数照它算。 */
+export const least = signal(4);
+const REMINDER = "reminder ";
+/** 到期的提醒事项，摆成日程的样子。过期没做的跟到今天，免得留在前几天看不见。 */
+export const reminders = computed((): Event[] => chores().flatMap((one) => {
+  if (!one.day) return [];
+  const today = startOf(now());
+  const day = dateOf(one.day).getTime();
+  const late = one.done === undefined && day < today ? Math.round((today - day) / 86_400_000) : 0;
+  const start = late ? today : one.time === undefined ? day : new Date(day).setHours(0, one.time);
+  const allDay = late > 0 || one.time === undefined;
+  return [{ id: REMINDER + one.id, title: one.title, start, end: allDay ? start : start + 1_800_000, allDay, calendar: one.list, calendarId: "", color: one.color, place: "", notes: one.notes, writable: false, repeats: false, repeat: "", guests: 0, cut: false, done: one.done !== undefined, ...(late ? { late } : {}) }];
+}));
+/** 格子里要画的：日程，加上到期的提醒事项。 */
+export const agenda = computed((): Event[] => [...events(), ...reminders()]);
+export const tickOff = (e: Pick<Event, "id">) => tickReminder(e.id.slice(REMINDER.length));
 /** 每 15 秒走一次，菜单栏跟着它。 */
 export const now = signal(Date.now());
 let helper: Promise<Running> | undefined;
@@ -66,7 +88,7 @@ export const connect = () =>
       if (m.calendars) calendars.set(m.calendars);
       if (m.events) events.set(m.events);
       if (m.soon) { soon.set(m.soon); show(); }
-      if (m.month) { months.set({ ...months(), [m.month]: m.days! }); first.set(m.first ?? 1); }
+      if (m.month) { months.set({ ...months(), [m.month]: m.days! }); first.set(m.first ?? 1); least.set(m.least ?? 4); }
       if (m.found && m.for === seeking) found.set(m.found);
       if (m.done !== undefined) { const one = waiting.get(m.done); waiting.delete(m.done); if (m.failed) one?.no(new Error(m.failed)); else one?.ok(); }
       // 正在开会，整屏的换成普通通知
@@ -208,6 +230,8 @@ export async function showCalendar(id: string, on: boolean): Promise<void> {
   await hidden.set(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
   await send({ hidden: hidden() });
 }
+/** 复制给别人看的：“12月30日 周三 14:00–15:30”。 */
+export const copyLink = async (e: Pick<Event, "link">) => { if (e.link) { await copyText(e.link); toast(say("复制了会议链接", "Meeting link copied")); } };
 /** 没有权限时怎么说，按钮做什么。 */
 export const noAccess = () => ({
   text: asked() ? say("系统没让 Atlas 读日历。到“系统设置 › 隐私与安全性 › 日历”里打开，几秒后这里就有了", "macOS isn’t letting Atlas read your calendars. Turn it on in System Settings › Privacy & Security › Calendars and they’ll show up here") : say("要看到你的日程、到点提醒、把新的写进去，得先允许读日历。日程不会发到别处", "To show your events, remind you and add new ones, this needs to read your calendars. Your events aren’t sent anywhere"),

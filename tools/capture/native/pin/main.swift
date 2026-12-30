@@ -41,6 +41,7 @@ func file(_ id: String) -> URL { folder.appendingPathComponent("\(id).png") }
 func look(_ folder: String?) throws {
     guard let folder, let image = card(say("周三上午十点开会\n带上电脑", "Meeting on Wednesday at ten\nBring the laptop")) else { return }
     let size = CGSize(width: image.width / 2, height: image.height / 2)
+    if let ink = inkCard("#3A9188") { try writePNG(ink, URL(fileURLWithPath: folder).appendingPathComponent("pin-ink.png"), scale: 2) }
     for (name, small, aimed) in [("plain", false, false), ("aimed", false, true), ("small", true, true)] {
         var note = Note(id: name, x: 0, y: 0, width: size.width, height: size.height)
         if small { note.fold(at: .zero) }
@@ -66,6 +67,14 @@ func check() -> [String] {
     note.frame = CGRect(x: 0, y: 0, width: 20, height: 500)
     note.fold(at: CGPoint(x: 0, y: 0))
     same(note.frame, CGRect(x: -20, y: 0, width: 60, height: 60), "比小块还窄的图")
+    // 色号才贴成色卡；往右转，左上角的到右上角
+    for (text, want) in [("#FF8800", [255, 136, 0]), (" #f80\n", [255, 136, 0]), ("rgb(1, 2,3)", [1, 2, 3]), ("rgb(300,0,0)", nil), ("#ff88", nil), ("123456", nil), ("看 #FF8800", nil)] as [(String, [Int]?)] where inkIn(text) != want { wrong.append("色号认错了：\(text)") }
+    let dot = CGContext(data: nil, width: 30, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    dot.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+    dot.fill(CGRect(x: 0, y: 10, width: 10, height: 10))
+    if let image = dot.makeImage(), let right = try? Shot(turned(image, 1), scale: 1), let left = try? Shot(turned(image, -1), scale: 1) {
+        if [right.width, right.height, right.pixel(15, 5).r, right.pixel(5, 5).r, left.pixel(5, 25).r] != [20, 30, 255, 0, 255] { wrong.append("转错了方向") }
+    } else { wrong.append("转不了") }
     return wrong
 }
 
@@ -247,6 +256,9 @@ final class PinView: NSView {
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
         switch (event.keyCode, event.charactersIgnoringModifiers ?? "") {
         case (53, _), (51, _), (_, "x"): pin.dismiss()
+        case (49, _): annotate()
+        case (_, "1"): turnLeft()
+        case (_, "2"): turnRight()
         case (123, _): shift(-step, 0)
         case (124, _): shift(step, 0)
         case (125, _): shift(0, -step)
@@ -288,16 +300,33 @@ final class PinView: NSView {
     }
     @objc func annotate() { tell(["act": "a", "id": pin.id, "file": file(pin.id).path]) }
     @objc func read() { tell(["act": "t", "id": pin.id, "file": file(pin.id).path]) }
+    @objc func turnLeft() { turn(-1) }
+    @objc func turnRight() { turn(1) }
+    private func turn(_ way: CGFloat) {
+        guard !pin.small, let n = notes.firstIndex(where: { $0.id == pin.id }) else { return }
+        do {
+            let (url, old) = (file(pin.id), pin.frame)
+            try writePNG(turned(bitmap(Data(contentsOf: url)), way), url, scale: scaleOf(url))
+            // 绕着中心转
+            notes[n].frame = CGRect(x: old.midX - old.height / 2, y: old.midY - old.width / 2, width: old.height, height: old.width)
+            save()
+            pin.pass(false)
+            pin.orderOut(nil)
+            show(notes[n])
+            pins[notes[n].id]?.makeKey()
+        } catch { tell(["problem": explain(error)]) }
+    }
     @objc func fold() { pin.fold(at: middle) }
     @objc func half() { pin.alphaValue = pin.alphaValue < 0.9 ? 1 : 0.5; pin.remember() }
     @objc func dismissAll() { pins.values.forEach { $0.dismiss() } }
     @objc func gone() { pin.dismiss() }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        for (title, action, key) in [(say("标注", "Annotate"), #selector(annotate), ""), (say("认字", "Read text"), #selector(read), ""), (say("复制", "Copy"), #selector(copyImage), "c"), (say("保存", "Save"), #selector(store), "s"), (pin.small ? say("还原", "Restore") : say("缩成小块", "Shrink to a small block"), #selector(fold), ""), (say("原来的大小", "Actual size"), #selector(actual), ""), (say("半透明", "Half transparent"), #selector(half), ""), (say("让鼠标穿过", "Let clicks pass through"), #selector(through), ""), (say("关掉", "Close"), #selector(gone), "w"), (say("全部关掉", "Close all"), #selector(dismissAll), "")] {
+        for (title, action, key, symbol) in [(say("标注", "Annotate"), #selector(annotate), "", "pencil.tip.crop.circle"), (say("认字", "Read text"), #selector(read), "", "text.viewfinder"), (say("复制", "Copy"), #selector(copyImage), "c", "doc.on.doc"), (say("保存", "Save"), #selector(store), "s", "square.and.arrow.down"), (pin.small ? say("还原", "Restore") : say("缩成小块", "Shrink to a small block"), #selector(fold), "", pin.small ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"), (say("原来的大小", "Actual size"), #selector(actual), "", "1.magnifyingglass"), (say("往左转", "Rotate left"), #selector(turnLeft), "", "rotate.left"), (say("往右转", "Rotate right"), #selector(turnRight), "", "rotate.right"), (say("半透明", "Half transparent"), #selector(half), "", "circle.lefthalf.filled"), (say("让鼠标穿过", "Let clicks pass through"), #selector(through), "", "cursorarrow.rays"), (say("关掉", "Close"), #selector(gone), "w", "xmark"), (say("全部关掉", "Close all"), #selector(dismissAll), "", "xmark.square")] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = self
-            if pin.small, action == #selector(actual) { continue }
+            picture(item, symbol)
+            if pin.small, [#selector(actual), #selector(turnLeft), #selector(turnRight)].contains(action) { continue }
             menu.addItem(item)
         }
         return menu
@@ -334,6 +363,40 @@ func add(_ image: CGImage, _ scale: CGFloat, at: [CGFloat]?, instead: String? = 
     save()
     show(note)
 }
+/// 转 90 度，1 是往右。
+func turned(_ image: CGImage, _ way: CGFloat) throws -> CGImage {
+    let (w, h) = (image.height, image.width)
+    guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("图片太大", "The image is too large") }
+    context.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
+    context.rotate(by: -way * .pi / 2)
+    context.draw(image, in: CGRect(x: -CGFloat(h) / 2, y: -CGFloat(w) / 2, width: CGFloat(h), height: CGFloat(w)))
+    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    return made
+}
+/// 文字只是一个色号：`#RGB`、`#RRGGBB`、`rgb(1, 2, 3)`。
+func inkIn(_ text: String) -> [Int]? {
+    let text = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if text.wholeMatch(of: #/#([0-9a-f]{3}|[0-9a-f]{6})/#) != nil {
+        let full = text.count == 4 ? text.dropFirst().map { "\($0)\($0)" }.joined() : String(text.dropFirst())
+        return Int(full, radix: 16).map { [$0 >> 16, $0 >> 8 & 255, $0 & 255] }
+    }
+    guard let m = text.wholeMatch(of: #/rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/#) else { return nil }
+    let parts = [m.1, m.2, m.3].compactMap { Int($0) }
+    return parts.allSatisfy { $0 < 256 } ? parts : nil
+}
+/// 色号贴成一张色卡：一大块颜色，下面两种写法。
+func inkCard(_ text: String) -> CGImage? {
+    guard let c = inkIn(text), let context = CGContext(data: nil, width: 360, height: 320, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    context.scaleBy(x: 2, y: 2)
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    NSColor.white.setFill()
+    CGRect(x: 0, y: 0, width: 180, height: 160).fill()
+    NSColor(srgbRed: CGFloat(c[0]) / 255, green: CGFloat(c[1]) / 255, blue: CGFloat(c[2]) / 255, alpha: 1).setFill()
+    CGRect(x: 0, y: 50, width: 180, height: 110).fill()
+    NSAttributedString(string: String(format: "#%02X%02X%02X", c[0], c[1], c[2]), attributes: [.font: NSFont.monospacedSystemFont(ofSize: 15, weight: .semibold), .foregroundColor: NSColor.black]).draw(at: CGPoint(x: 12, y: 24))
+    NSAttributedString(string: "rgb(\(c[0]), \(c[1]), \(c[2]))", attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor(white: 0.4, alpha: 1)]).draw(at: CGPoint(x: 12, y: 8))
+    return context.makeImage()
+}
 /// 文字排成一张卡片。
 func card(_ text: String) -> CGImage? {
     let words = NSAttributedString(string: String(text.prefix(4000)), attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.black])
@@ -364,7 +427,7 @@ listen { message in
             let board = NSPasteboard.general
             if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let picture = try? Picture(url) { try add(picture.image(), scaleOf(url), at: nil) }
             else if let data = board.data(forType: .png) ?? board.data(forType: .tiff) { try add(bitmap(data), NSScreen.main?.backingScaleFactor ?? 2, at: nil) }
-            else if let text = board.string(forType: .string), !text.isEmpty, let image = card(text) { try add(image, 2, at: nil) }
+            else if let text = board.string(forType: .string), !text.isEmpty, let image = inkCard(text) ?? card(text) { try add(image, 2, at: nil) }
             else { throw Problem("剪贴板里没有图片或文字", "There’s no image or text on the clipboard") }
         case "back":
             guard let n = notes.indices.filter({ notes[$0].closed != nil }).max(by: { notes[$0].closed! < notes[$1].closed! }) else { throw Problem("没有关掉的贴图", "No closed pins") }

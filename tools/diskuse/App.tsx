@@ -1,6 +1,7 @@
-import { ask, colors, files, handleBack, List, program, type Running, say, searchText, setSearchText, toast, tool } from "atlas-sdk";
+import { ask, colors, files, handleBack, List, openCommand, program, type Running, say, searchText, setSearchText, toast, tool } from "atlas-sdk";
 import { cleanup, signal, Text, View } from "nsh";
 import { sizeText } from "../shared/units";
+import { Room } from "./Desk";
 
 interface Row {
   name: string;
@@ -51,6 +52,8 @@ function Show(props: { path?: string }) {
     void helper?.send({ up: true });
     return true;
   });
+  /** 正看着哪个文件夹，就在哪个里找；还在最外面就让用户再选。 */
+  const find = (id: string) => openCommand("desk", { id, ...(state() && !state()!.top ? { files: [state()!.path] } : {}) });
   const most = () => state()?.rows[0]?.size ?? 1;
   return (
     <List
@@ -89,10 +92,16 @@ function Show(props: { path?: string }) {
         },
       ]}
       always={[
+        { title: say("找重复的文件", "Find duplicate files"), run: () => find("twins") },
+        { title: say("看很久没动的大文件", "See large untouched files"), run: () => find("old") },
         { title: say("只看一个文件夹", "Scan one folder"), shortcut: "mod+o", run: async () => { const [path] = await files.pick({ folders: true, files: false }); if (path) await helper?.send({ scan: path }); } },
         ...(state()?.blocked ? [{ title: say("让 Atlas 能读全部文件", "Let Atlas read every folder"), run: () => helper?.send({ privacy: true }) }] : []),
       ]}
     />
   );
 }
-tool({ show: { view: (input) => <Show path={(input as { files?: string[] }).files?.[0]} /> } });
+tool({
+  show: { view: (input) => <Show path={(input as { files?: string[] }).files?.[0]} /> },
+  desk: { window: { title: () => say("占地方的文件", "Files taking up space"), width: 940, height: 680, minWidth: 780, minHeight: 480, view: (input) => <Room at={input.id} path={(input as { files?: string[] }).files?.[0]} /> } },
+  old: { run: (input) => openCommand("desk", { ...input, id: "old" }) },
+});

@@ -45,14 +45,31 @@ func given() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
 func listen(_ handle: @escaping ([String: Any]) -> Void, end: @escaping () -> Void = {}) {
     Thread.detachNewThread {
         while let line = readLine() {
-            guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
-            DispatchQueue.main.async { handle(message) }
+            // 这条线不会结束，不自己放掉，收过的每一条都会留在内存里
+            autoreleasepool {
+                guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return }
+                DispatchQueue.main.async { handle(message) }
+            }
         }
         DispatchQueue.main.async {
             end()
             exit(0)
         }
     }
+}
+
+/// 一行行读别的程序写的，读到它关掉为止。空行不给。每读一次就放掉临时的东西，读多久都不会越占越多。
+func eachLine(_ file: FileHandle, _ use: (Data) -> Void) {
+    var rest = Data()
+    while autoreleasepool(invoking: {
+        let part = file.availableData
+        guard !part.isEmpty else { return false }
+        rest.append(part)
+        guard let end = rest.lastIndex(of: 10) else { return true }
+        for line in rest[..<end].split(separator: 10) { use(Data(line)) }
+        rest = Data(rest[(end + 1)...])
+        return true
+    }) {}
 }
 
 /// 有窗口、要收系统通知的程序：不进程序坞，不抢焦点。

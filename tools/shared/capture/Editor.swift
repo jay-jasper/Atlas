@@ -8,11 +8,12 @@ struct Goal {
 let goals: [Goal] = [
     Goal(key: "c", symbol: "doc.on.doc", name: say("复制", "Copy")),
     Goal(key: "s", symbol: "square.and.arrow.down", name: say("保存", "Save")),
+    Goal(key: "e", symbol: "folder.badge.plus", name: say("另存为…", "Save as…")),
     Goal(key: "p", symbol: "pin", name: say("贴在屏幕上", "Pin to screen")),
     Goal(key: "t", symbol: "text.viewfinder", name: say("认出文字", "Read text")),
     Goal(key: "l", symbol: "character.bubble", name: say("翻译", "Translate")),
     Goal(key: "x", symbol: "eye.slash", name: say("自动打码", "Redact")),
-    Goal(key: "b", symbol: "photo.artframe", name: say("美化", "Beautify")),
+    Goal(key: "b", symbol: "macwindow.on.rectangle", name: say("在窗口里编辑，加背景", "Edit in a window, add a background")),
     Goal(key: "u", symbol: "icloud.and.arrow.up", name: say("上传", "Upload")),
     Goal(key: "q", symbol: "bubble.left.and.text.bubble.right", name: say("拿它问 AI", "Ask AI about it")),
     Goal(key: "w", symbol: "arrow.up.and.down.text.horizontal", name: say("滚动截图", "Scrolling capture")),
@@ -41,8 +42,15 @@ final class Editor: NSView, NSTextViewDelegate {
     static var single = false
     /// 单独拍一个窗口，拿不到是空的。
     static var grab: (CGWindowID, @escaping (CGImage?) -> Void) -> Void = { $1(nil) }
+    /// 这一点上的界面元素，里面的在前，整个桌面的坐标。没有辅助功能权限就是空的。另一头很慢也不能让这边等。
+    static var parts: ((CGPoint, CGWindowID, @escaping ([CGRect]) -> Void) -> Void)?
     /// 以前框过的地方，新的在前，整个桌面的坐标，左上角起。
     static var regions: [CGRect] = []
+    /// 还没框的时候能先挑别的做法：延时、录屏，还有先定好去处。单独的命令和借去用的没有。
+    static var modes = false
+    static var later: () -> Void = {}
+    /// 录屏工具装了才有。
+    static var record: (() -> Void)?
     private static var turn = -1
     private static let penFile = dataFolder.appendingPathComponent("pens.json")
     private static var pens = (try? Data(contentsOf: penFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [Int]] } ?? [:]
@@ -50,21 +58,87 @@ final class Editor: NSView, NSTextViewDelegate {
     private static func pen(_ kind: Kind?) -> (NSColor, CGFloat) {
         let first = kind == .light ? [2, 6] : kind == .hide ? [5, 3] : [0, 3]
         let last = kind.flatMap { pens[$0.key] } ?? first
-        guard last.count == 2, inks.indices.contains(last[0]), (1...20).contains(last[1]) else { return (inks[first[0]], CGFloat(first[1])) }
+        guard last.count >= 2, inks.indices.contains(last[0]), (1...20).contains(last[1]) else { return (inks[first[0]], CGFloat(first[1])) }
         return (inks[last[0]], CGFloat(last[1]))
     }
+    static var plate: Bool { (pens[Kind.text.key]?.count ?? 0) > 2 }
     private func keepPen() {
         guard let kind = tool ?? picked?.kind, let at = inks.firstIndex(of: ink) else { return }
-        Editor.pens[kind.key] = [at, Int(width)]
+        Editor.pens[kind.key] = [at, Int(width)] + (kind == .text && plate ? [1] : [])
         try? JSONSerialization.data(withJSONObject: Editor.pens).write(to: Editor.penFile)
     }
 
     let image: CGImage
     /// 屏幕的像素，放大镜用。改已有的图片时没有。
     let shot: Shot?
-    /// 图画在哪，一点几个像素。截屏时就是整块屏幕。
-    let place: CGRect
-    let scale: CGFloat
+    /// 图画在哪，一点几个像素。截屏时就是整块屏幕；改已有的图时能滚、能放大。
+    private(set) var place: CGRect
+    private(set) var scale: CGFloat
+    /// 图挪了、放大了，垫在下面的那张跟着走。
+    var moved: (CGRect) -> Void = { _ in }
+    /// 放在编辑窗口里：工具条停在上面不跟着框走，图随窗口大小重新摆。
+    var docked = false { didSet { refit() } }
+    /// 框或者标注变了。
+    var touched: () -> Void = {}
+    /// 外面垫着背景，不用再压暗裁掉的。
+    var dressed = false { didSet { if dressed != oldValue { needsDisplay = true } } }
+    /// 垫上背景以后是图的几倍大，留出地方。
+    var spread = CGSize(width: 1, height: 1) { didSet { if spread != oldValue { refit() } } }
+    private var top: CGFloat?
+    /// 用户自己放大过，就不替他改大小。
+    private var zoomed = false
+    /// 正在拉边裁。
+    var cutting: Bool { isDragging }
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        if docked { refit() }
+    }
+    private func refit() {
+        guard docked, bounds.width > 100, bounds.height > 160, drag == nil else { return }
+        // 原来就在最上面的，留着看最上面
+        let first = top.map { abs(place.minY - $0) < 1 } ?? true
+        defer { if first { pan(0, place.height); top = place.minY } }
+        if zoomed { pan(0, 0) } else {
+            let (w, h) = (CGFloat(image.width) * spread.width, CGFloat(image.height) * spread.height)
+            let across = max(scaleFirst, w / (bounds.width - 80)), all = max(across, h / (bounds.height - 104))
+            zoom(to: all > across * 1.6 ? across : all, at: CGPoint(x: bounds.midX, y: 0))
+        }
+        arrange()
+    }
+    /// 图里和这一块写着同样的字的地方，都按图的像素。没人接就没有这个按钮。
+    static var twins: ((CGImage, CGRect) throws -> [CGRect])?
+    /// 找到了、还没遮的，先画出来给用户看。点一下去掉一处。
+    private(set) var twins: [CGRect] = [] { didSet { needsDisplay = true } }
+    /// 第一下是找，第二下才遮。
+    private func echo() {
+        guard Editor.twins != nil, let one = covering else { return }
+        if !twins.isEmpty {
+            remember()
+            for box in twins {
+                let made = one.copy()
+                made.points = [box.origin, CGPoint(x: box.maxX, y: box.maxY)]
+                marks.append(made)
+            }
+            (twins, tool, picked) = ([], nil, nil)
+            return note(nil)
+        }
+        do {
+            let ground = ground, dots = CGFloat(ground.image.width) / ground.place.width
+            let box = one.rect.offsetBy(dx: -ground.place.minX, dy: -ground.place.minY)
+            let found = try Editor.twins?(ground.image, CGRect(x: box.minX * dots, y: box.minY * dots, width: box.width * dots, height: box.height * dots)) ?? []
+            twins = found.map { CGRect(x: $0.minX / dots + ground.place.minX, y: $0.minY / dots + ground.place.minY, width: $0.width / dots, height: $0.height / dots) }
+                .filter { box in chosen?.intersects(box) == true && !marks.contains { $0.kind == one.kind && $0.rect.insetBy(dx: -2, dy: -2).contains(box) } }
+            note(twins.isEmpty ? say("没有认出别的同样的字，发出去前自己再看一遍", "No other matching text found. Check it yourself before you share") : say("还有 \(twins.count) 处，可能有漏的，看一遍。回车遮住，点一下去掉一处，Esc 不遮", "\(twins.count) more. Some may be missed, so check. Return covers them, click one to skip it, Esc to cancel"))
+        } catch { note(explain(error)) }
+    }
+    /// 选中的，或者刚画的那块遮挡。
+    private var covering: Mark? { (picked ?? (tool == nil ? nil : marks.last { $0.kind == tool })).flatMap { [.hide, .mosaic].contains($0.kind) ? $0 : nil } }
+    /// 编号旁边写的话。撤销时一起回去。
+    func write(_ text: String, on mark: Mark) {
+        if noting !== mark { remember(); noting = mark }
+        mark.text = text
+    }
+    private var noting: Mark?
     /// 能吸附的窗口，前面的在前。`box` 可能有一截在屏幕外。
     var snaps: [(box: CGRect, id: CGWindowID)] = []
     /// 这块屏幕的左上角在整个桌面的哪里。
@@ -81,27 +155,68 @@ final class Editor: NSView, NSTextViewDelegate {
     var marks: [Mark] = []
     private var undone: [[Mark]] = []
     private var past: [[Mark]] = []
-    private var tool: Kind? { didSet { if let tool { (ink, width) = Editor.pen(tool) }; bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 9", "A mosaic can be undone. For text and numbers use Cover up, press 9") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
+    private var tool: Kind? { didSet { if let tool { (ink, width) = Editor.pen(tool); plate = Editor.plate }; bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 \(Kind.hide.typed)", "A mosaic can be undone. For text and numbers use Cover up, press \(Kind.hide.typed)") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
     private var (ink, width): (NSColor, CGFloat) = Editor.pen(nil)
+    private var plate = Editor.plate
     private var active: Mark?
     private var picked: Mark? { didSet {
         needsDisplay = true
         guard picked !== oldValue else { return }
-        if let picked { (ink, width) = (inks.first { $0 == picked.color } ?? ink, picked.width) }
-        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil)
+        if let picked { (ink, width) = (inks.first { $0 == picked.color } ?? ink, picked.width); if picked.kind == .text { plate = picked.plate } }
+        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate)
         arrange()
     } }
     /// 画过、改过，关掉会丢。
-    private var dirty: Bool { !past.isEmpty && !marks.isEmpty }
+    private var dirty: Bool { altered || !past.isEmpty && !marks.isEmpty }
+    /// 编辑窗口里换过背景。
+    var altered = false
     private enum Drag { case new(CGPoint), move(CGPoint), edge(Int), draw, mark(CGPoint, Bool), end(Int) }
     private var drag: Drag?
     private var mouse: CGPoint?
     /// 放大镜看哪里：找位置和拖边的时候才有。
     private var looking: CGPoint?
+    /// 按了 Tab：吸附的是界面元素。`chain` 是鼠标下面那几层，里面的在前，`level` 是用到第几层。
+    private var (fine, chain, level): (Bool, [CGRect], Int) = (false, [], 0)
+    private var asking = false
+    private var part: CGRect? { fine && chain.indices.contains(level) && mouse.map(chain[level].contains) == true ? chain[level] : nil }
+    /// 拖到屏幕边上，长图自己接着滚。
+    private var rolling: Timer?
     /// 拖着框时按住空格，整块挪。
     private var holding = false
     private var typing: NSTextView?
     private var bar: Bar?
+    /// 下面那条，只在鼠标所在的屏幕上有。
+    private(set) var strip: Ways?
+    /// `lift` 是离屏幕底多高，让开程序坞。
+    func offer(lift: CGFloat) {
+        let made = Ways(Set(["a", "d", "w", "t", "x"] + (Editor.regions.isEmpty ? [] : ["r"]) + (Editor.record == nil ? [] : ["v"]))) { [weak self] in self?.begin($0) }
+        let size = made.fittingSize
+        made.frame = CGRect(x: (bounds.midX - size.width / 2).rounded(), y: bounds.maxY - lift - size.height, width: size.width, height: size.height)
+        addSubview(made)
+        strip = made
+    }
+    private func hint() {
+        let all = Editor.all.isEmpty ? [self] : Editor.all
+        let idle = all.allSatisfy { $0.chosen == nil && $0.drag == nil }
+        for one in all { one.strip?.show(idle, goal: Editor.preset?.key) }
+    }
+    /// 还没框就按了键，或者点了下面那条。
+    @discardableResult private func begin(_ key: String) -> Bool {
+        guard chosen == nil else { return false }
+        switch key {
+        case "a": chosen = place; go()
+        case "r": recall(1)
+        case "d" where Editor.modes: Editor.later()
+        case "v" where Editor.modes: Editor.record?()
+        case "t", "w", "x":
+            guard Editor.modes, Editor.allow.contains(key) else { return false }
+            Editor.preset = Editor.preset?.key == key ? nil : goals.first { $0.key == key }
+            needsDisplay = true
+            hint()
+        default: return false
+        }
+        return true
+    }
 
     init(_ image: CGImage, place: CGRect, scale: CGFloat, size: CGSize, whole: Bool, shot: Shot? = nil) {
         self.shot = shot
@@ -114,25 +229,39 @@ final class Editor: NSView, NSTextViewDelegate {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+    /// 改已有的图一打开就有工具条，不用先点一下。
+    override func viewDidMoveToWindow() { if whole, window != nil { arrange() } }
     override func resetCursorRects() { addCursorRect(bounds, cursor: tool == .text ? .iBeam : .crosshair) }
 
     // MARK: 画
 
     private func backing() -> [CGRect] {
-        guard let c = chosen else { return [] }
-        return [CGPoint(x: c.minX, y: c.minY), CGPoint(x: c.midX, y: c.minY), CGPoint(x: c.maxX, y: c.minY), CGPoint(x: c.maxX, y: c.midY), CGPoint(x: c.maxX, y: c.maxY), CGPoint(x: c.midX, y: c.maxY), CGPoint(x: c.minX, y: c.maxY), CGPoint(x: c.minX, y: c.midY)]
+        guard let c = chosen.map({ grown(from: $0) }) else { return [] }
+        // 比屏幕还长的，边上中间那个点放在看得见的地方
+        let seen = c.intersection(bounds)
+        let middle = seen.isNull ? c : seen
+        return [CGPoint(x: c.minX, y: c.minY), CGPoint(x: middle.midX, y: c.minY), CGPoint(x: c.maxX, y: c.minY), CGPoint(x: c.maxX, y: middle.midY), CGPoint(x: c.maxX, y: c.maxY), CGPoint(x: middle.midX, y: c.maxY), CGPoint(x: c.minX, y: c.maxY), CGPoint(x: c.minX, y: middle.midY)]
             .map { CGRect(x: $0.x - 4, y: $0.y - 4, width: 8, height: 8) }
     }
     private var hover: (box: CGRect, id: CGWindowID)? { mouse.flatMap { p in snaps.first { $0.box.contains(p) } } }
     private var ground: Ground { alone.flatMap { image in under.map { Ground(image: image, place: $0.box) } } ?? Ground(image: image, place: place) }
     override func draw(_: NSRect) {
-        let light = chosen ?? hover.map { $0.box.intersection(place) }
+        let light = chosen.map { grown(from: $0) } ?? part?.intersection(place) ?? hover.map { $0.box.intersection(place) }
         let shade = NSBezierPath(rect: bounds)
         if let light, alone == nil { shade.append(NSBezierPath(rect: light)) }
         shade.windingRule = .evenOdd
-        NSColor.black.withAlphaComponent(whole ? 0 : 0.38).setFill()
+        NSColor.black.withAlphaComponent(whole ? cropped && !dressed ? 0.5 : 0 : 0.38).setFill()
         shade.fill()
+        if whole, let light, light != chosen {
+            // 画到图外的，那几边先把加的边画出来
+            let edge = NSBezierPath(rect: light)
+            edge.append(NSBezierPath(rect: place))
+            edge.windingRule = .evenOdd
+            (NSColor(cgColor: rim).map { $0.alphaComponent < 0.5 ? NSColor(white: 0.5, alpha: 0.35) : $0 } ?? .white).setFill()
+            edge.fill()
+        }
         defer { magnify() }
+        if docked { DispatchQueue.main.async { [weak self] in self?.touched() } }
         guard let light else { return }
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: light).addClip()
@@ -142,12 +271,20 @@ final class Editor: NSView, NSTextViewDelegate {
         }
         drawMarks((marks + (active.map { [$0] } ?? [])).filter { $0 !== editing }, on: ground)
         NSGraphicsContext.restoreGraphicsState()
-        if !whole {
+        if !whole || tool == nil {
             NSColor.white.setStroke()
             let edge = NSBezierPath(rect: light.insetBy(dx: -0.5, dy: -0.5))
             edge.lineWidth = 1
             edge.stroke()
             if chosen != nil, tool == nil { for box in backing() { NSColor.white.setFill(); NSBezierPath(ovalIn: box).fill(); NSColor.controlAccentColor.setStroke(); NSBezierPath(ovalIn: box).stroke() } }
+        }
+        for box in twins {
+            NSColor.systemOrange.withAlphaComponent(0.3).setFill()
+            box.fill()
+            NSColor.systemOrange.setStroke()
+            let ring = NSBezierPath(rect: box)
+            ring.lineWidth = 1.5
+            ring.stroke()
         }
         if let picked {
             NSColor.controlAccentColor.setStroke()
@@ -157,17 +294,37 @@ final class Editor: NSView, NSTextViewDelegate {
         }
         if sizes?.isHidden != false, active == nil || chosen == nil { size(light) }
     }
+    private lazy var rim = edgeColor(image)
+    /// 改已有的图，裁掉了一些。
+    private var cropped: Bool { whole && chosen.map { !(flush($0.minX, place.minX) && flush($0.minY, place.minY) && flush($0.maxX, place.maxX) && flush($0.maxY, place.maxY)) } == true }
+    /// 贴着边。框会落到整像素上，和图边差不到一点。
+    private func flush(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 1 }
+    /// 标注画到了图外面，那几边要加多少。裁过的边不加，超出去的就是不要的。
+    func grown(from box: CGRect) -> CGRect {
+        guard whole else { return box }
+        var (x0, y0, x1, y1) = (box.minX, box.minY, box.maxX, box.maxY)
+        for mark in marks + (active.map { [$0] } ?? []) where ![.hide, .mosaic, .spot].contains(mark.kind) {
+            let (core, all) = (mark.core, mark.spill)
+            if flush(box.minX, place.minX), core.minX < place.minX - 6 { x0 = min(x0, all.minX) }
+            if flush(box.minY, place.minY), core.minY < place.minY - 6 { y0 = min(y0, all.minY) }
+            if flush(box.maxX, place.maxX), core.maxX > place.maxX + 6 { x1 = max(x1, all.maxX) }
+            if flush(box.maxY, place.maxY), core.maxY > place.maxY + 6 { y1 = max(y1, all.maxY) }
+        }
+        let whole = { (v: CGFloat) in (v * self.scale).rounded(.up) / self.scale }
+        return CGRect(x: box.minX - whole(box.minX - x0), y: box.minY - whole(box.minY - y0), width: 0, height: 0).union(CGRect(x: box.maxX + whole(x1 - box.maxX), y: box.maxY + whole(y1 - box.maxY), width: 0, height: 0))
+    }
     private func pixel(_ p: CGPoint) -> (Int, Int) { (Int((p.x - place.minX) * scale), Int((p.y - place.minY) * scale)) }
     private func magnify() {
         guard let shot, let p = looking else { return }
         let (x, y) = pixel(p)
         // 放在鼠标右下，靠边就换到另一侧，不挡住要看的地方
         let far: CGFloat = 94
-        let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + (Editor.hint.isEmpty ? 104 : 138) > bounds.maxY ? p.y - far : p.y + far)
+        let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + ((told ?? Editor.hint).isEmpty ? 104 : 138) > bounds.maxY ? p.y - far : p.y + far)
         let box = lens(shot, x, y, center: center)
         if let goal = Editor.preset { label(goal.name, near: CGPoint(x: box.midX - 62, y: box.maxY - 10)); return }
         label(shot.hex(x, y), near: CGPoint(x: box.midX - 62, y: box.maxY - 10), swatch: shot.color(x, y))
-        if chosen == nil, drag == nil, !Editor.hint.isEmpty { label(Editor.hint, near: CGPoint(x: box.midX - 62, y: box.maxY + 24)) }
+        let hint = told ?? Editor.hint
+        if chosen == nil, drag == nil, !hint.isEmpty { label(hint, near: CGPoint(x: box.midX - 62, y: box.maxY + 24)) }
     }
     private func size(_ box: CGRect) {
         let words = NSAttributedString(string: "\(Int((box.width * scale).rounded())) × \(Int((box.height * scale).rounded()))", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
@@ -180,25 +337,27 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     private func arrange() {
         needsDisplay = true
+        hint()
+        if docked { touched() }
         guard let chosen, !isDragging else { bar?.isHidden = true; sizes?.isHidden = true; return }
         if bar == nil {
             let made = Bar(Editor.allow, whole: whole, changed: { [weak self] in self?.arrange() }) { [weak self] in self?.pressed($0) }
             bar = made
             addSubview(made)
-            made.show(tool ?? picked?.kind, ink, width, using: tool != nil)
+            made.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate)
         }
         guard let bar else { return }
         bar.isHidden = false
         bar.show(only: under == nil ? nil : alone != nil)
-        if !whole, sizes == nil {
+        if !whole || cropped, sizes == nil {
             let made = Sizes { [weak self] in self?.resize($0) } lock: { [weak self] in self?.lock($0) } changed: { [weak self] in self?.arrange() } done: { [weak self] in self?.focus() }
             sizes = made
             addSubview(made)
         }
-        sizes?.isHidden = whole || alone != nil
+        sizes?.isHidden = whole && !cropped || alone != nil
         sizes?.show(CGSize(width: (chosen.width * scale).rounded(), height: (chosen.height * scale).rounded()), ratio)
-        let spots = barPlaces(chosen, in: bounds, bar: bar.fittingSize, sizes: sizes?.isHidden == false ? sizes!.fittingSize : .zero)
-        bar.frame = spots.bar
+        let spots = barPlaces(grown(from: chosen), in: bounds, bar: bar.fittingSize, sizes: sizes?.isHidden == false ? sizes!.fittingSize : .zero)
+        bar.frame = docked ? CGRect(x: ((bounds.width - bar.fittingSize.width) / 2).rounded(), y: 10, width: bar.fittingSize.width, height: bar.fittingSize.height) : spots.bar
         sizes?.frame = spots.sizes
     }
     /// 工具条里的一句话。
@@ -213,7 +372,7 @@ final class Editor: NSView, NSTextViewDelegate {
 
     // MARK: 鼠标
 
-    override func mouseMoved(with event: NSEvent) { if chosen == nil { let p = convert(event.locationInWindow, from: nil); (mouse, looking, needsDisplay) = (p, inside(p), true) } }
+    override func mouseMoved(with event: NSEvent) { if chosen == nil { let p = convert(event.locationInWindow, from: nil); if let strip, strip.on, strip.frame.contains(p) { (mouse, looking, needsDisplay) = (nil, nil, true); return }; (mouse, looking, needsDisplay) = (p, inside(p), true); probe() } }
     override func mouseEntered(with _: NSEvent) { if chosen == nil, Editor.all.allSatisfy({ $0.chosen == nil }) { focus() } }
     override func mouseExited(with _: NSEvent) { if drag == nil { (mouse, looking, needsDisplay) = (nil, nil, true) } }
     /// 还没放出来的窗口不去抢焦点，自检里就是这样。
@@ -224,27 +383,41 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     private func inside(_ p: CGPoint) -> CGPoint { CGPoint(x: min(max(p.x, place.minX), place.maxX), y: min(max(p.y, place.minY), place.maxY)) }
 
+    /// 改已有的图时能画到图外面。刚出去一点的多半是想贴着边，拉回来；要遮的东西都在图里，不出去。
+    private func free(_ p: CGPoint, _ kind: Kind?) -> CGPoint {
+        let near = inside(p)
+        guard whole, let kind, ![.hide, .mosaic, .spot].contains(kind) else { return near }
+        return CGPoint(x: abs(p.x - near.x) < 10 ? near.x : p.x, y: abs(p.y - near.y) < 10 ? near.y : p.y)
+    }
+
     override func mouseDown(with event: NSEvent) {
-        let p = inside(convert(event.locationInWindow, from: nil))
+        let raw = convert(event.locationInWindow, from: nil)
+        let p = tool == nil ? whole ? raw : inside(raw) : free(raw, tool)
         finishTyping()
+        if !twins.isEmpty {
+            if let n = twins.lastIndex(where: { $0.contains(raw) }) { twins.remove(at: n) } else { twins = [] }
+            return note(twins.isEmpty ? nil : say("还有 \(twins.count) 处。回车遮住，Esc 不遮", "\(twins.count) more. Return covers them, Esc to cancel"))
+        }
         // 别的屏幕上正画着，点错地方不能把它清掉
         if let other = Editor.all.first(where: { $0 !== self && $0.dirty }) { return other.focus() }
         focus()
         for other in Editor.all where other !== self { other.reset() }
-        if chosen == nil { drag = .new(p); return }
-        if let tool, chosen!.contains(p) {
+        if chosen == nil { drag = .new(p); hint(); return }
+        if let tool, whole && !cropped || chosen!.contains(p) {
             remember()
             if tool == .text {
                 let mark = marks.last { $0.kind == .text && $0.hit(p) } ?? Mark(.text, CGPoint(x: p.x, y: p.y - (10 + width * 3.2) * 0.6), ink, width)
+                if !marks.contains(where: { $0 === mark }) { mark.plate = plate }
                 return type(mark)
             }
             let mark = Mark(tool, p, ink, width)
-            if tool == .number { mark.number = nextNumber }
+            if tool == .number { mark.number = numbered() }
             (active, drag) = (mark, .draw)
             needsDisplay = true
             return
         }
-        if let picked, [.box, .oval, .arrow, .line, .hide, .mosaic, .spot].contains(picked.kind), let n = picked.points.firstIndex(where: { hypot($0.x - p.x, $0.y - p.y) < 9 }) {
+        // 编号的头是整个挪，只有箭头那一端能单独拉
+        if let picked, [.box, .oval, .arrow, .line, .hide, .mosaic, .spot, .loupe].contains(picked.kind) || picked.tip != nil, let n = picked.points.lastIndex(where: { hypot($0.x - p.x, $0.y - p.y) < 9 }), picked.kind != .number || n == 1 {
             remember()
             drag = .end(n)
             return
@@ -255,14 +428,35 @@ final class Editor: NSView, NSTextViewDelegate {
             return
         }
         picked = nil
-        guard !whole else { return }
-        if event.clickCount == 2, chosen!.contains(p) { return finish("c") }
-        if let edge = backing().firstIndex(where: { $0.insetBy(dx: -6, dy: -6).contains(p) }) { drag = .edge(edge) } else if chosen!.contains(p) { drag = .move(p) } else { drag = .new(p) }
+        let edge = backing().firstIndex(where: { $0.insetBy(dx: -6, dy: -6).contains(p) })
+        // 已有的图只能拉边来裁，裁过的能整块挪；点别处不会把裁好的弄没
+        guard !whole || edge != nil || cropped && chosen!.contains(p) else { return }
+        if !whole, event.clickCount == 2, chosen!.contains(p) { return finish("c") }
+        if let edge { drag = .edge(edge) } else if chosen!.contains(p) { drag = .move(p) } else { drag = .new(p) }
         arrange()
     }
     override func mouseDragged(with event: NSEvent) {
-        let p = inside(convert(event.locationInWindow, from: nil))
-        let shift = event.modifierFlags.contains(.shift)
+        let raw = convert(event.locationInWindow, from: nil)
+        dragged(raw, event.modifierFlags)
+        roll(raw, event.modifierFlags)
+    }
+    /// 拖到上下边上：长图接着滚，手不动也一直滚。
+    private func roll(_ raw: CGPoint, _ flags: NSEvent.ModifierFlags) {
+        let edge: CGFloat = 36
+        let by = raw.y < edge ? edge - raw.y : raw.y > bounds.maxY - edge ? bounds.maxY - edge - raw.y : 0
+        rolling?.invalidate()
+        rolling = nil
+        guard whole, drag != nil, by != 0, tall else { return }
+        rolling = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] timer in
+            guard let self, self.drag != nil else { return timer.invalidate() }
+            self.pan(0, by * 0.5)
+            self.dragged(raw, flags)
+        }
+    }
+    private func dragged(_ raw: CGPoint, _ flags: NSEvent.ModifierFlags) {
+        let kind: Kind? = switch drag { case .draw: active?.kind; case .mark, .end: picked?.kind; default: nil }
+        let p = free(raw, kind)
+        let shift = flags.contains(.shift)
         let was = looking ?? p
         switch drag { case .new, .edge: looking = p; default: looking = nil }
         switch drag {
@@ -301,13 +495,13 @@ final class Editor: NSView, NSTextViewDelegate {
             if active.kind == .pen || active.kind == .light {
                 // 按着 ⇧ 是直线
                 if shift { active.points = [active.points[0], active.points[0], p] } else { active.points.append(p) }
-            } else if active.kind == .number { active.points = [p, p] } else { active.points[1] = straight(active, p, shift) }
+            } else { active.points[1] = straight(active, p, shift) }
         case .mark(let from, let moved):
             if !moved {
                 remember()
                 // 按着 ⌥ 是复制一个，原来的留在那里
-                if event.modifierFlags.contains(.option), let one = picked?.copy() {
-                    if one.kind == .number { one.number = nextNumber }
+                if flags.contains(.option), let one = picked?.copy() {
+                    if one.kind == .number { one.number = numbered() }
                     marks.append(one)
                     picked = one
                 }
@@ -320,12 +514,27 @@ final class Editor: NSView, NSTextViewDelegate {
         }
         needsDisplay = true
     }
-    private var nextNumber: Int { (marks.filter { $0.kind == .number }.map(\.number).max() ?? 0) + 1 }
+    /// 选着一个编号再点“编号”，新的插在它后面。
+    private var behind: Int?
+    /// 下一个编号。插在中间的，后面的都往后让一个。
+    private func numbered() -> Int {
+        let last = marks.filter { $0.kind == .number }.map(\.number).max() ?? 0
+        guard let at = behind, at < last else { behind = nil; return last + 1 }
+        for mark in marks where mark.kind == .number && mark.number > at { mark.number += 1 }
+        behind = at + 1
+        return at + 1
+    }
+    /// 删掉一个，后面的补上来。
+    private func close(up mark: Mark) {
+        guard mark.kind == .number, !marks.contains(where: { $0.kind == .number && $0.number == mark.number }) else { return }
+        for one in marks where one.kind == .number && one.number > mark.number { one.number -= 1 }
+    }
+    func pick(_ mark: Mark) { (tool, picked) = (nil, mark); needsDisplay = true }
     private func straight(_ mark: Mark, _ p: CGPoint, _ shift: Bool) -> CGPoint {
         guard shift else { return p }
         let a = mark.points[0]
         let (dx, dy) = (p.x - a.x, p.y - a.y)
-        if mark.kind == .arrow || mark.kind == .line {
+        if [.arrow, .line, .number].contains(mark.kind) {
             let (angle, length) = ((atan2(dy, dx) / (.pi / 4)).rounded() * (.pi / 4), hypot(dx, dy))
             return CGPoint(x: a.x + cos(angle) * length, y: a.y + sin(angle) * length)
         }
@@ -339,20 +548,138 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     override func mouseUp(with event: NSEvent) {
         let was = drag
+        rolling?.invalidate()
         (drag, looking, holding) = (nil, nil, false)
         switch was {
         case .new:
             // 没有拖，就是要鼠标下面那个窗口；没有窗口就是整块屏幕
-            if chosen == nil { take(hover) }
+            if chosen == nil { aim() }
             go(stay: event.modifierFlags.contains(.option))
         case .draw:
+            // 没拖出多远的编号就是单独一个编号
+            if let active, active.kind == .number, active.tip == nil { active.points[1] = active.points[0] }
             if let active, !active.empty { marks.append(active) } else { past.removeLast() }
             active = nil
         default: break
         }
         arrange()
     }
+    override func scrollWheel(with event: NSEvent) {
+        let by = event.hasPreciseScrollingDeltas ? 1 : CGFloat(16)
+        if whole {
+            if event.modifierFlags.contains(.command) { return magnify(exp(event.scrollingDeltaY * by / 200), at: convert(event.locationInWindow, from: nil)) }
+            return pan(event.scrollingDeltaX * by, event.scrollingDeltaY * by)
+        }
+        // 往上滚换外面一层，往下滚换里面一层
+        guard chosen == nil, fine, !chain.isEmpty, abs(event.scrollingDeltaY) > 0 else { return }
+        rolled += event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 24)
+        guard abs(rolled) >= 24 else { return }
+        level = min(max(level + (rolled > 0 ? 1 : -1), 0), chain.count - 1)
+        (rolled, needsDisplay) = (0, true)
+    }
+    private var rolled: CGFloat = 0
+    override func magnify(with event: NSEvent) { if whole { magnify(1 + event.magnification, at: convert(event.locationInWindow, from: nil)) } }
     override func rightMouseDown(with _: NSEvent) { escape(byMouse: true) }
+
+    // MARK: 滚和放大，只有改已有的图时
+
+    private var tall: Bool { place.height > bounds.height - 60 || place.width > bounds.width - 60 }
+    /// 整张图连同标注挪一下。上下各留一点空，工具条不会一直压着最后几行。
+    private func pan(_ dx: CGFloat, _ dy: CGFloat) {
+        let to = held(CGRect(origin: CGPoint(x: place.minX + dx, y: place.minY + dy), size: place.size))
+        shift(to.minX - place.minX, to.minY - place.minY)
+    }
+    private func held(_ box: CGRect) -> CGRect {
+        let fit = { (at: CGFloat, size: CGFloat, room: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat in size <= room - low - high ? low + (room - low - high - size) / 2 : min(max(at, room - high - size), low) }
+        // 垫的背景也要看得见
+        let (dx, dy) = (box.width * (spread.width - 1) / 2, box.height * (spread.height - 1) / 2)
+        return CGRect(x: fit(box.minX, box.width, bounds.width, 40 + dx, 40 + dx), y: fit(box.minY, box.height, bounds.height, (docked ? 68 : 44) + dy, (docked ? 36 : 104) + dy), width: box.width, height: box.height)
+    }
+    private func shift(_ dx: CGFloat, _ dy: CGFloat) {
+        guard dx != 0 || dy != 0 else { return moved(place) }
+        every { $0.move(dx, dy) }
+        if !twins.isEmpty { twins = twins.map { $0.offsetBy(dx: dx, dy: dy) } }
+        typing?.setFrameOrigin(CGPoint(x: typing!.frame.minX + dx, y: typing!.frame.minY + dy))
+        // 手里拖着的那一点还在鼠标下面
+        switch drag {
+        case .new(let p): drag = .new(CGPoint(x: p.x + dx, y: p.y + dy))
+        case .move(let p): drag = .move(CGPoint(x: p.x + dx, y: p.y + dy))
+        case .mark(let p, let on): drag = .mark(CGPoint(x: p.x + dx, y: p.y + dy), on)
+        default: break
+        }
+        place = place.offsetBy(dx: dx, dy: dy)
+        chosen = chosen?.offsetBy(dx: dx, dy: dy)
+        moved(place)
+    }
+    /// 图上的和撤销里存着的，每个标注只动一次。
+    private func every(_ change: (Mark) -> Void) {
+        var seen = Set<ObjectIdentifier>()
+        for mark in marks + (past + undone).flatMap({ $0 }) + [active, picked, editing].compactMap({ $0 }) where seen.insert(ObjectIdentifier(mark)).inserted { change(mark) }
+    }
+    /// 放大缩小，`p` 下面那一点不动。最小是整张都看得见，最大是一个像素三个点。
+    private func magnify(_ by: CGFloat, at p: CGPoint) {
+        guard drag == nil else { return }
+        finishTyping()
+        let all = max(CGFloat(image.width) * spread.width / (bounds.width - 80), CGFloat(image.height) * spread.height / (bounds.height - (docked ? 104 : 148)))
+        zoomed = true
+        zoom(to: min(max(scale / by, 1 / 3), max(all, scaleFirst)), at: p)
+    }
+    private func zoom(to next: CGFloat, at p: CGPoint) {
+        let ratio = scale / next
+        guard abs(ratio - 1) > 0.0001 else { return pan(0, 0) }
+        let was = place
+        let part = chosen.map { CGRect(x: ($0.minX - was.minX) * ratio, y: ($0.minY - was.minY) * ratio, width: $0.width * ratio, height: $0.height * ratio) }
+        let uncut = !cropped
+        let to = held(CGRect(x: p.x - (p.x - was.minX) * ratio, y: p.y - (p.y - was.minY) * ratio, width: CGFloat(image.width) / next, height: CGFloat(image.height) / next))
+        every { mark in
+            mark.points = mark.points.map { CGPoint(x: to.minX + ($0.x - was.minX) * ratio, y: to.minY + ($0.y - was.minY) * ratio) }
+            mark.zoom *= ratio
+        }
+        (place, scale) = (to, next)
+        chosen = uncut ? place : part?.offsetBy(dx: to.minX, dy: to.minY)
+        moved(place)
+    }
+    /// 图原来的大小。
+    private(set) lazy var scaleFirst = scale
+
+    // MARK: 界面元素
+
+    /// 放大镜下面临时说一句。
+    private var told: String?
+    /// 在“整个窗口”和“窗口里的一块”之间换。
+    private func refine() {
+        guard Editor.parts != nil else {
+            told = say("吸附按钮和栏目要“辅助功能”权限，在截图的设置里打开", "Snapping to buttons and panes needs Accessibility access. Turn it on in Capture settings")
+            needsDisplay = true
+            return
+        }
+        for one in Editor.all.isEmpty ? [self] : Editor.all {
+            (one.fine, one.chain, one.level, one.needsDisplay) = (!one.fine, [], 0, true)
+            one.told = one.fine ? say("吸附窗口里的一块   滚轮换大小   Tab 换回窗口", "Snapping inside windows   Scroll for size   Tab for windows") : nil
+        }
+        probe()
+    }
+    /// 问鼠标下面有什么。一次只问一句；没答完鼠标又走了，答完接着问。
+    private func probe() {
+        guard fine, chosen == nil, !asking, let p = mouse, let window = hover else { return }
+        asking = true
+        Editor.parts?(CGPoint(x: p.x + origin.x, y: p.y + origin.y), window.id) { [weak self] found in
+            guard let self else { return }
+            asking = false
+            let kept = part
+            chain = found.map { $0.offsetBy(dx: -self.origin.x, dy: -self.origin.y).intersection(window.box) }.filter { min($0.width, $0.height) >= 8 }.reduce(into: []) { all, one in if all.last != one { all.append(one) } }
+            // 滚轮换到的那一层还在就不变
+            level = level > 0 ? kept.flatMap { self.chain.firstIndex(of: $0) } ?? 0 : 0
+            needsDisplay = true
+            if let now = mouse, hypot(now.x - p.x, now.y - p.y) > 1 { probe() }
+        }
+    }
+    /// 没有拖，就是要鼠标下面那一块。
+    private func aim() {
+        guard let part else { return take(hover) }
+        leave()
+        chosen = snap(part.intersection(place))
+    }
 
     // MARK: 选区
 
@@ -413,7 +740,7 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     /// ⌘ 加方向键：右边和下边动，一次一个像素。
     private func stretch(_ x: CGFloat, _ y: CGFloat) {
-        guard !whole, var box = chosen else { return }
+        guard var box = chosen else { return }
         leave()
         box.size = CGSize(width: min(max(box.width + x / scale, 4), place.maxX - box.minX), height: min(max(box.height + y / scale, 4), place.maxY - box.minY))
         chosen = snap(box)
@@ -448,6 +775,7 @@ final class Editor: NSView, NSTextViewDelegate {
         editing = mark
         let box = NSTextView(frame: CGRect(x: mark.points[0].x, y: mark.points[0].y, width: max(40, bounds.maxX - mark.points[0].x - 10), height: mark.font.pointSize * 1.6))
         (box.font, box.textColor, box.insertionPointColor, box.drawsBackground, box.isRichText) = (mark.font, mark.color, mark.color, false, false)
+        if mark.plate { (box.drawsBackground, box.backgroundColor, box.textColor, box.insertionPointColor) = (true, mark.color, mark.inked, mark.inked) }
         (box.textContainerInset, box.textContainer!.lineFragmentPadding, box.string, box.delegate, box.allowsUndo) = (.zero, 0, mark.text, self, true)
         box.isVerticallyResizable = true
         addSubview(box)
@@ -479,6 +807,7 @@ final class Editor: NSView, NSTextViewDelegate {
     /// 存一份现在的样子，撤销时换回来。
     private func remember() {
         past.append(marks.map { $0.copy() })
+        noting = nil
         undone = []
     }
     private func undo(_ back: Bool) {
@@ -490,13 +819,16 @@ final class Editor: NSView, NSTextViewDelegate {
     func reset() {
         finishTyping()
         leave()
+        (fine, chain, level, told) = (false, [], 0, nil)
         (chosen, marks, past, undone, tool, picked, mouse, looking) = (whole ? chosen : nil, [], [], [], nil, nil, nil, nil)
         arrange()
     }
     /// 一层层退：先放下工具，再取消选中，最后才关。右键容易手滑，画了东西就不关。
     private func escape(byMouse: Bool = false) {
+        if !twins.isEmpty { twins = []; return note(nil) }
         if tool != nil { tool = nil; needsDisplay = true; return }
         if picked != nil { picked = nil; return }
+        if Editor.modes, chosen == nil, Editor.preset != nil { Editor.preset = nil; needsDisplay = true; return hint() }
         if !(byMouse && dirty) { quit() }
     }
     private func quit() {
@@ -521,6 +853,9 @@ final class Editor: NSView, NSTextViewDelegate {
         case "c":
             if chosen == nil, let shot, let looking { let (x, y) = pixel(looking); Editor.color(shot.hex(x, y)) } else { finish("c") }
         case "s": finish("s")
+        case "=", "+": if whole { magnify(1.25, at: CGPoint(x: bounds.midX, y: bounds.midY)) }
+        case "-": if whole { magnify(0.8, at: CGPoint(x: bounds.midX, y: bounds.midY)) }
+        case "0": if whole { magnify(scale == scaleFirst ? 0.0001 : scale / scaleFirst, at: CGPoint(x: bounds.midX, y: 0)) }
         case "a": if chosen == nil { chosen = place }
         default: return false
         }
@@ -532,19 +867,25 @@ final class Editor: NSView, NSTextViewDelegate {
         case 49: if case .new = drag { holding = true }
         case 53: escape()
         case 36, 76:
-            if chosen == nil { take(hover) } else if Editor.preset == nil { return finish("c") }
+            if !twins.isEmpty { return echo() }
+            if chosen == nil { aim() } else if Editor.preset == nil { return finish("c") }
             go()
         case 48:
             // 有标注时挑下一个，没有才去填宽高
-            guard chosen != nil else { return }
-            if marks.isEmpty { sizes?.begin(); return }
+            guard chosen != nil else { return refine() }
+            if marks.isEmpty { if sizes?.isHidden == false { sizes?.begin() }; return }
             tool = nil
             picked = marks[((marks.firstIndex { $0 === picked } ?? -1) + 1) % marks.count]
         case 51, 117:
             guard let picked else { return }
             remember()
             marks.removeAll { $0 === picked }
+            close(up: picked)
             self.picked = nil
+        case 116 where whole: pan(0, bounds.height * 0.8)
+        case 121 where whole: pan(0, -bounds.height * 0.8)
+        case 115 where whole: pan(0, place.height)
+        case 119 where whole: pan(0, -place.height)
         case 123: nudge(-step, 0)
         case 124: nudge(step, 0)
         case 125: nudge(0, step)
@@ -552,7 +893,7 @@ final class Editor: NSView, NSTextViewDelegate {
         default:
             if event.modifierFlags.contains(.shift), let n = [18, 19, 20, 21, 23, 22, 26].firstIndex(of: Int(event.keyCode)) { return pressed("ink\(n)") }
             guard let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty else { return }
-            if key == "a", chosen == nil { chosen = place; go() } else if key == "r" { recall(event.modifierFlags.contains(.shift) ? -1 : 1) } else { pressed(key) }
+            if key == "r" { recall(event.modifierFlags.contains(.shift) ? -1 : 1) } else if !begin(key) { pressed(Int(key) == nil || key == "0" ? key : Kind.shown.first { $0.typed == key }?.key ?? "") }
         }
     }
     override func keyUp(with event: NSEvent) { if event.keyCode == 49 { holding = false } }
@@ -560,24 +901,34 @@ final class Editor: NSView, NSTextViewDelegate {
         if chosen == nil { return crawl(x, y) }
         // 刚画完的，不用先选中就能挪
         if picked == nil, tool != nil, let last = marks.last { tool = nil; picked = last }
-        if let picked { remember(); picked.move(x, y); needsDisplay = true } else if !whole, let box = chosen {
+        if let picked { remember(); picked.move(x, y); arrange() } else if whole, !cropped { pan(-x * 40, -y * 40) } else if let box = chosen {
             let moved = box.offsetBy(dx: x / scale, dy: y / scale)
             if place.contains(moved) { leave(); chosen = moved }
         }
     }
-    /// 工具条和键盘说的是同一种话：数字、M、F 是标注，别的字母是去向，`ink3`、`width5` 是颜色粗细。
+    /// 工具条和键盘说的是同一种话，按下的数字先换成标注自己的编号（见 `Kind.typed`）：数字、M、F 是标注，别的字母是去向，`ink3`、`width5` 是颜色粗细。
     func pressed(_ key: String) {
         guard chosen != nil else { return }
+        if key != "v" { twins = [] }
+        let written = editing
         finishTyping()
         if window?.firstResponder is NSText { window?.makeFirstResponder(self) }
         if key == "0" || Kind.allCases.contains(where: { $0.key == key }) {
             let next = Kind.allCases.first { $0.key == key }
             tool = tool == next ? nil : next
+            behind = next == .number && picked?.kind == .number ? picked?.number : nil
             picked = nil
         } else if key.hasPrefix("ink"), let n = Int(key.dropFirst(3)) {
             ink = inks[n]
             if let picked { remember(); picked.color = ink }
             keepPen()
+        } else if key == "d" {
+            // 文字垫不垫底色。刚打的字、选中的字马上换
+            guard tool == .text || picked?.kind == .text else { return }
+            plate.toggle()
+            if let mark = picked ?? written, mark.kind == .text, marks.contains(where: { $0 === mark }) { remember(); mark.plate = plate }
+            keepPen()
+        } else if key == "v" { return echo()
         } else if key == "o" { return single()
         } else if key == "g" { return tighten()
         } else if let n = key == "[" ? Int(width) - 1 : key == "]" ? Int(width) + 1 : key.hasPrefix("width") ? Int(key.dropFirst(5)) : nil {
@@ -585,18 +936,23 @@ final class Editor: NSView, NSTextViewDelegate {
             if let picked { remember(); picked.width = width }
             keepPen()
         } else if key == "undo" { undo(true) } else if key == "close" { return quit() } else if Editor.allow.contains(key) { return finish(key) }
-        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil)
+        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate)
         needsDisplay = true
     }
     /// 现在的样子：成品、一点几个像素、在屏幕上的位置、还能再改的标注。
     private func compose() throws -> (CGImage, CGFloat, CGRect, Layers?) {
-        let chosen = chosen ?? place
+        let chosen = grown(from: chosen ?? place)
         // 标注的坐标跟着图走
-        let ground = ground
+        var ground = ground
         let moved = marks.map { $0.copy() }
+        if whole, !place.contains(chosen) {
+            let more = { (v: CGFloat) in max(0, Int((v * self.scale).rounded())) }
+            let (left, top, right, bottom) = (more(place.minX - chosen.minX), more(place.minY - chosen.minY), more(chosen.maxX - place.maxX), more(chosen.maxY - place.maxY))
+            ground = Ground(image: try widened(image, left: left, top: top, right: right, bottom: bottom), place: CGRect(x: place.minX - CGFloat(left) / scale, y: place.minY - CGFloat(top) / scale, width: place.width + CGFloat(left + right) / scale, height: place.height + CGFloat(top + bottom) / scale))
+        }
         moved.forEach { $0.move(-ground.place.minX, -ground.place.minY) }
         let dots = CGFloat(ground.image.width) / ground.place.width
-        let crop = alone == nil ? chosen.offsetBy(dx: -place.minX, dy: -place.minY) : CGRect(origin: .zero, size: ground.place.size)
+        let crop = alone == nil ? chosen.offsetBy(dx: -ground.place.minX, dy: -ground.place.minY) : CGRect(origin: .zero, size: ground.place.size)
         let made = try render(ground.image, scale: dots, crop: crop, marks: moved)
         let (baked, loose) = settled(moved, in: crop)
         let layers = loose.isEmpty ? nil : Layers(base: try render(ground.image, scale: dots, crop: crop, marks: baked), marks: loose, scale: dots, corner: crop.origin)
@@ -718,21 +1074,22 @@ extension NSVisualEffectView {
     }
 }
 
-/// 框下面的工具条。平时一排：几样标注、撤销、几个去处。别的收在“更多”里，点开在下面多一排；颜色粗细拿起工具才有。
-/// 收起来的，键照样能按。
+/// 框下面的工具条。左边标注，右边去处，复制是唯一的亮色按钮。别的收在“更多”里，点开在下面多一排；颜色粗细拿起工具才有。
+/// 键不写在图标下面，停上去才说；收起来的，键照样能按。
 final class Bar: NSVisualEffectView {
-    /// 直接摆出来的标注和去处，用户能换。
-    static var tools = "31789", front = "csp"
+    /// 直接摆出来的标注和去处，用户能换。标注按摆的位置是 1、2、3……，复制总在最右边，不用写。
+    static var tools = "31789", front = "ps"
     private enum More { case tools, goals }
-    private var open: More? { didSet { show(kind, ink, width, using: using); changed() } }
-    private var (kind, ink, width, using): (Kind?, NSColor, CGFloat, Bool) = (nil, .systemRed, 3, false)
+    private var open: More? { didSet { show(kind, ink, width, using: using, plate: plate); changed() } }
+    private var (kind, ink, width, using, plate): (Kind?, NSColor, CGFloat, Bool, Bool) = (nil, .systemRed, 3, false, false)
     private var kinds: [(kind: Kind, button: NSButton)] = []
     private var dots: [NSButton] = []
     private var widths: [Int: NSButton] = [:]
     private let changed: () -> Void
     private let (thick, words) = (NSTextField(labelWithString: ""), NSTextField(wrappingLabelWithString: ""))
-    private var only, moreTools, moreGoals: NSButton!
+    private var only, moreTools, moreGoals, backed, same: NSButton!
     private var extraTools, extraGoals, colors, sizes, paints: NSStackView!
+    private let flag = Flag()
     init(_ allow: Set<String>, whole: Bool, changed: @escaping () -> Void = {}, _ send: @escaping (String) -> Void) {
         self.changed = changed
         super.init(frame: .zero)
@@ -742,60 +1099,91 @@ final class Bar: NSVisualEffectView {
             (stack.orientation, stack.spacing) = (.horizontal, 2)
             return stack
         }
-        let line = { () -> NSView in
-            let v = NSView()
-            v.wantsLayer = true
-            v.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
-            v.widthAnchor.constraint(equalToConstant: 1).isActive = true
-            v.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            return v
+        /// 只有图标的按钮，名字和键停上去才出来。
+        let icon = { [weak self] (symbol: String, key: String, name: String, run: @escaping () -> Void) -> Push in
+            let made = tile(symbol, "", name, tall: 30, run) as! Push
+            made.toolTip = nil
+            made.constraints.first { $0.firstAttribute == .width }?.constant = 30
+            made.hovered = { [weak self, unowned made] on in self?.tell(on ? made : nil, name, key) }
+            return made
         }
-        kinds = Kind.allCases.map { kind in (kind, tile(kind.symbol, kind.key.uppercased(), kind.name) { [weak self] in self?.open = nil; send(kind.key) }) }
-        let front = kinds.filter { Bar.tools.contains($0.kind.key) }.sorted { Bar.tools.firstIndex(of: Character($0.kind.key))! < Bar.tools.firstIndex(of: Character($1.kind.key))! }
+        kinds = Kind.shown.map { kind in (kind, icon(kind.symbol, kind.typed.uppercased(), kind.name) { [weak self] in self?.open = nil; send(kind.key) }) }
+        let front = kinds.filter { Bar.tools.contains($0.kind.key) }
         extraTools = row(kinds.filter { !Bar.tools.contains($0.kind.key) }.map(\.button))
-        let places = goals.filter { allow.contains($0.key) && !(whole && $0.key == "w") }
-        let goal = { (one: Goal) in tile(one.symbol, one.key.uppercased(), one.name) { send(one.key) } }
-        extraGoals = row(places.filter { !Bar.front.contains($0.key) }.map(goal))
-        moreTools = tile("ellipsis", "", say("更多标注", "More marks")) { [weak self] in self?.open = self?.open == .tools ? nil : .tools }
-        moreGoals = tile("ellipsis", "", say("更多去处", "More actions")) { [weak self] in self?.open = self?.open == .goals ? nil : .goals }
-        only = tile("macwindow", "O", say("只拍这个窗口，不带挡住它的", "This window only, without what covers it")) { send("o") }
+        let places = goals.filter { $0.key != "c" && allow.contains($0.key) && !(whole && $0.key == "w") }
+        let goal = { (one: Goal) in icon(one.symbol, one.key.uppercased(), one.name) { send(one.key) } }
+        extraGoals = row(places.filter { !Bar.front.contains($0.key) }.map(goal) + [icon("xmark", "esc", say("关掉", "Close")) { send("close") }])
+        moreTools = icon("ellipsis", "", say("更多标注", "More marks")) { [weak self] in self?.open = self?.open == .tools ? nil : .tools }
+        moreGoals = icon("chevron.down", "", say("更多去处", "More actions")) { [weak self] in self?.open = self?.open == .goals ? nil : .goals }
+        only = icon("macwindow", "O", say("只拍这个窗口，不带挡住它的", "This window only, without what covers it")) { send("o") }
         only.isHidden = true
-        (moreTools.isHidden, moreGoals.isHidden) = (extraTools.arrangedSubviews.isEmpty, extraGoals.arrangedSubviews.isEmpty)
+        moreTools.isHidden = extraTools.arrangedSubviews.isEmpty
 
         dots = inks.enumerated().map { n, color in
-            let made = tile("circle.fill", "", say("颜色 \(n + 1)", "Color \(n + 1)") + "  ⇧\(n + 1)", tall: 26) { send("ink\(n)") }
+            let made = icon("circle.fill", "⇧\(n + 1)", say("颜色 \(n + 1)", "Color \(n + 1)")) { send("ink\(n)") }
             made.contentTintColor = color
             return made
         }
-        colors = row(dots)
         let steps = [(2, "smallcircle.filled.circle", say("细", "Thin")), (3, "circle.circle", say("中", "Medium")), (6, "largecircle.fill.circle", say("粗", "Thick"))].map { n, symbol, name in
-            let made = tile(symbol, "", name + "  [ ]", tall: 26) { send("width\(n)") }
+            let made = icon(symbol, "[ ]", name) { send("width\(n)") }
             widths[n] = made
             return made
         }
+        for small in dots + steps {
+            small.constraints.first { $0.firstAttribute == .width }?.constant = 24
+            small.constraints.first { $0.firstAttribute == .height }?.constant = 26
+        }
+        colors = row(dots)
         (thick.font, thick.textColor, thick.alignment, thick.toolTip) = (.monospacedDigitSystemFont(ofSize: 11, weight: .medium), NSColor.white.withAlphaComponent(0.8), .center, say("粗细  [ ]", "Thickness  [ ]"))
         thick.widthAnchor.constraint(equalToConstant: 20).isActive = true
         sizes = row(steps + [thick])
-        paints = row([colors, sizes])
+        backed = icon("a.square.fill", "D", say("文字垫底色", "Fill behind text")) { send("d") }
+        same = icon("text.magnifyingglass", "V", say("图里同样的字也遮", "Cover the same text elsewhere")) { send("v") }
+        paints = row([colors, sizes, backed, same])
         paints.spacing = 10
         (words.font, words.textColor, words.isHidden) = (.systemFont(ofSize: 12), .white, true)
 
-        let undo = tile("arrow.uturn.backward", "", say("撤销", "Undo") + "  ⌘Z") { send("undo") }, close = tile("xmark", "", say("关掉", "Close") + "  esc") { send("close") }
-        let handy: [NSView] = places.filter { Bar.front.contains($0.key) }.map(goal)
-        let left: [NSView] = front.map(\.button) + [moreTools, line(), undo, line(), only]
-        let first = row(left + handy + [moreGoals, line(), close])
-        first.spacing = 3
+        let undo = icon("arrow.uturn.backward", "⌘Z", say("撤销", "Undo")) { send("undo") }
+        let handy: [NSView] = Bar.front.compactMap { key in places.first { $0.key == String(key) } }.map(goal)
+        let first = row(front.map(\.button) + [moreTools, hair(), undo, hair(), only] + handy + [moreGoals, main { send("c") }])
+        first.setCustomSpacing(8, after: moreGoals)
         let stack = NSStackView(views: [first, extraTools, extraGoals, paints, words])
         (stack.orientation, stack.alignment, stack.spacing) = (.vertical, .leading, 4)
-        stack.edgeInsets = NSEdgeInsets(top: 4, left: 6, bottom: 5, right: 6)
+        stack.edgeInsets = NSEdgeInsets(top: 5, left: 6, bottom: 5, right: 6)
         fill(stack)
         words.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -16).isActive = true
+        for one in [first, extraTools!, extraGoals!, paints!] { one.trailingAnchor.constraint(lessThanOrEqualTo: stack.trailingAnchor, constant: -6).isActive = true }
         show(nil, ink, width, using: false)
     }
     required init?(coder: NSCoder) { nil }
     /// 点在工具条空白处，不要落到下面的图上。
     override func mouseDown(with _: NSEvent) {}
     override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
+    override var isHidden: Bool { didSet { if isHidden { flag.removeFromSuperview() } } }
+
+    /// 复制：最常用，写着字，回车就是它。
+    private func main(_ run: @escaping () -> Void) -> NSButton {
+        let made = Push(run)
+        let title = NSMutableAttributedString(string: say("复制", "Copy"), attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.black])
+        title.append(NSAttributedString(string: "  ↩", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.black.withAlphaComponent(0.5)]))
+        (made.isBordered, made.refusesFirstResponder, made.wantsLayer, made.attributedTitle) = (false, true, true, title)
+        made.setAccessibilityLabel(say("复制", "Copy"))
+        made.layer?.cornerRadius = 8
+        made.layer?.backgroundColor = NSColor.white.cgColor
+        made.widthAnchor.constraint(equalToConstant: ceil(title.size().width) + 26).isActive = true
+        made.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        made.hovered = { [weak self, unowned made] on in self?.tell(on ? made : nil, say("复制", "Copy"), "C  ↩") }
+        return made
+    }
+    /// 停在一个按钮上：旁边写出它的名字和键。放在工具条外面，不挡别的按钮。
+    private func tell(_ button: NSView?, _ name: String, _ key: String) {
+        guard let button, let room = superview, !isHidden else { return flag.removeFromSuperview() }
+        let (at, size) = (button.convert(button.bounds, to: room), flag.show(name, key))
+        let below = frame.maxY + 6
+        let y = below + size.height < room.bounds.maxY - 4 ? below : frame.minY - size.height - 6
+        flag.frame = CGRect(x: min(max(at.midX - size.width / 2, 6), room.bounds.maxX - size.width - 6), y: y, width: size.width, height: size.height)
+        room.addSubview(flag)
+    }
 
     func note(_ text: String?) { (words.stringValue, words.isHidden) = (text ?? "", text == nil) }
     /// 点中的是一个窗口才有这个按钮，`on` 是正单独拍着它。
@@ -804,8 +1192,11 @@ final class Bar: NSVisualEffectView {
         mark(only, on == true)
     }
     /// `kind` 是手里的工具，或者选中的那个标注；`using` 是手里真拿着。
-    func show(_ kind: Kind?, _ ink: NSColor, _ width: CGFloat, using: Bool) {
-        (self.kind, self.ink, self.width, self.using) = (kind, ink, width, using)
+    func show(_ kind: Kind?, _ ink: NSColor, _ width: CGFloat, using: Bool, plate: Bool = false) {
+        (self.kind, self.ink, self.width, self.using, self.plate) = (kind, ink, width, using, plate)
+        backed.isHidden = kind != .text
+        same.isHidden = Editor.twins == nil || kind != .hide && kind != .mosaic
+        mark(backed, plate)
         for one in kinds { mark(one.button, using && one.kind == kind) }
         // 拿的是收起来的那几样，“更多”就换成它的样子
         let away = using ? kind.flatMap { Bar.tools.contains($0.key) ? nil : $0 } : nil
@@ -822,9 +1213,89 @@ final class Bar: NSVisualEffectView {
         sizes.isHidden = kind == .hide
         paints.isHidden = open != nil || kind == nil || kind == .spot
     }
-    private func mark(_ button: NSButton, _ on: Bool) {
-        button.layer?.backgroundColor = on ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
-        button.setAccessibilityValue(on ? say("已选", "Selected") : "")
+}
+extension Kind {
+    /// 工具条上的先后：直接摆出来的在前，收起来的在后。
+    static var shown: [Kind] { let front = Bar.tools.compactMap { key in allCases.first { $0.key == String(key) } }; return front + allCases.filter { !front.contains($0) } }
+    /// 按哪个键：数字跟着摆的位置走，从 1 数起；马赛克、聚光灯、放大镜总是字母。
+    var typed: String { Int(key) == nil ? key : "\((Kind.shown.filter { Int($0.key) != nil }.firstIndex(of: self) ?? 0) + 1)" }
+}
+/// 按钮选中了没有。
+private func mark(_ button: NSButton, _ on: Bool) {
+    button.layer?.backgroundColor = on ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
+    button.setAccessibilityValue(on ? say("已选", "Selected") : "")
+}
+private func hair() -> NSView {
+    let v = NSView()
+    v.wantsLayer = true
+    v.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
+    v.widthAnchor.constraint(equalToConstant: 1).isActive = true
+    v.heightAnchor.constraint(equalToConstant: 18).isActive = true
+    return v
+}
+/// 停在按钮上时写的那句：名字，后面淡一点的是键。鼠标穿过它。
+private final class Flag: NSView {
+    private var words = NSAttributedString()
+    override var isFlipped: Bool { true }
+    override func hitTest(_: NSPoint) -> NSView? { nil }
+    func show(_ name: String, _ key: String) -> CGSize {
+        let made = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
+        if !key.isEmpty { made.append(NSAttributedString(string: "   " + key, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.white.withAlphaComponent(0.65)])) }
+        (words, needsDisplay) = (made, true)
+        return CGSize(width: ceil(made.size().width) + 18, height: 26)
+    }
+    override func draw(_: NSRect) {
+        NSColor(white: 0.08, alpha: 0.94).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
+        words.draw(at: CGPoint(x: 9, y: (bounds.height - words.size().height) / 2))
+    }
+}
+/// 还没框的时候，屏幕下面那条：不拖、不点窗口，还能干什么。开始拖就淡出。
+final class Ways: NSVisualEffectView {
+    private var buttons: [String: NSButton] = [:]
+    /// 亮着才接鼠标。
+    private(set) var on = true
+    /// `keys` 是能用的几样，`v` 是录屏，没有键。
+    init(_ keys: Set<String>, _ send: @escaping (String) -> Void) {
+        super.init(frame: .zero)
+        glass()
+        let groups: [[(String, String, String)]] = [
+            [("a", "display", say("整屏", "Screen")), ("r", "arrow.counterclockwise", say("上次那块", "Last area")), ("d", "timer", say("延时", "Delay"))],
+            [("w", "arrow.up.and.down.text.horizontal", say("长图", "Scrolling")), ("t", "text.viewfinder", say("认字", "Read text")), ("x", "eye.slash", say("打码", "Redact"))],
+            [("v", "record.circle", say("录屏", "Record"))],
+        ]
+        var views: [NSView] = []
+        for group in groups.map({ $0.filter { keys.contains($0.0) } }) where !group.isEmpty {
+            if !views.isEmpty { views.append(hair()) }
+            for (key, symbol, name) in group {
+                let made = Push { send(key) }
+                let title = NSMutableAttributedString(string: " " + name, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white])
+                if key != "v" { title.append(NSAttributedString(string: "  " + key.uppercased(), attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.white.withAlphaComponent(0.55)])) }
+                made.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+                (made.isBordered, made.refusesFirstResponder, made.wantsLayer, made.contentTintColor, made.imagePosition, made.imageHugsTitle, made.attributedTitle) = (false, true, true, .white, .imageLeading, true, title)
+                made.setAccessibilityLabel(name)
+                made.layer?.cornerRadius = 8
+                made.widthAnchor.constraint(equalToConstant: ceil(title.size().width) + 42).isActive = true
+                made.heightAnchor.constraint(equalToConstant: 32).isActive = true
+                buttons[key] = made
+                views.append(made)
+            }
+        }
+        let stack = NSStackView(views: views)
+        (stack.orientation, stack.spacing, stack.edgeInsets) = (.horizontal, 4, NSEdgeInsets(top: 6, left: 7, bottom: 6, right: 7))
+        fill(stack)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func mouseDown(with _: NSEvent) {}
+    override func resetCursorRects() { if on { addCursorRect(bounds, cursor: .arrow) } }
+    override func hitTest(_ point: NSPoint) -> NSView? { on ? super.hitTest(point) : nil }
+    /// `goal` 是先挑好的去处，框完直接去。
+    func show(_ on: Bool, goal: String?) {
+        for (key, button) in buttons { mark(button, key == goal) }
+        guard on != self.on else { return }
+        self.on = on
+        window?.invalidateCursorRects(for: self)
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.14; animator().alphaValue = on ? 1 : 0 }
     }
 }
 /// 图标在上、键在下的一个小按钮。工具条和角上的卡片都用。
@@ -850,6 +1321,12 @@ func tile(_ symbol: String, _ key: String, _ name: String, tall: CGFloat = 38, _
 }
 final class Push: NSButton {
     private var run: () -> Void = {}
+    /// 鼠标停上来、走开。
+    var hovered: ((Bool) -> Void)? { didSet { if oldValue == nil { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)) } } }
+    /// 系统照图标的大小留边，高矮就不一样了；写多大就是多大。
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+    override func mouseEntered(with event: NSEvent) { hovered?(true) }
+    override func mouseExited(with event: NSEvent) { hovered?(false) }
     convenience init(_ run: @escaping () -> Void) {
         self.init(title: "", target: nil, action: nil)
         self.run = run
@@ -868,4 +1345,45 @@ final class Backdrop: NSView {
         layer?.contentsGravity = .resize
         layer?.contents = image
     }
+}
+/// 改已有的图时垫在下面的那张。长图切成几段交给显卡：整张太高，显卡收不下。
+final class Paper: NSView {
+    private var strips: [(layer: CALayer, from: CGFloat, to: CGFloat)] = []
+    init(_ image: CGImage) {
+        super.init(frame: .zero)
+        layer = CALayer()
+        wantsLayer = true
+        let (step, tall) = (2048, CGFloat(image.height))
+        for y in stride(from: 0, to: image.height, by: step) {
+            let height = min(step, image.height - y)
+            let one = CALayer()
+            (one.contents, one.contentsGravity) = (image.cropping(to: CGRect(x: 0, y: y, width: image.width, height: height)), .resize)
+            layer?.addSublayer(one)
+            strips.append((one, CGFloat(y) / tall, CGFloat(y + height) / tall))
+        }
+    }
+    required init?(coder: NSCoder) { nil }
+    /// 只露出这一块，空的是整张。
+    func cut(_ shape: CGPath?) {
+        guard let shape else { layer?.mask = nil; return }
+        let mask = layer?.mask as? CAShapeLayer ?? CAShapeLayer()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mask.path = shape
+        layer?.mask = mask
+        CATransaction.commit()
+    }
+    /// `place` 从左上角起，`height` 是外面那层有多高。
+    func move(to place: CGRect, in height: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        frame = CGRect(x: place.minX, y: height - place.maxY, width: place.width, height: place.height)
+        for one in strips { one.layer.frame = CGRect(x: 0, y: place.height * (1 - one.to), width: place.width, height: place.height * (one.to - one.from)) }
+        CATransaction.commit()
+    }
+}
+/// 改已有的图时先画多大：能按原来的大小就按原来的。太长的按宽来，上下滚着看，不缩成一条线。
+func opening(_ width: Int, _ height: Int, scale: CGFloat, in room: CGSize) -> CGFloat {
+    let across = max(scale, CGFloat(width) / (room.width * 0.86)), all = max(across, CGFloat(height) / (room.height * 0.78))
+    return all > across * 1.6 ? across : all
 }

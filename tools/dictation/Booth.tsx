@@ -3,7 +3,8 @@ import { accent, Act, ai, AiLine, AiTrouble, copyText, Desk, DeskBar, fade, inkO
 import { List, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Device } from "../shared/Device";
-import { change, clear, forget, now, type Said, saidWith, spoken, trouble, whenOf } from "./voice";
+import { FixTable } from "../shared/FixTable";
+import { change, changeFixes, clear, fixes, forget, now, type Said, saidWith, spoken, trouble, whenOf } from "./voice";
 
 /** 键盘最下面一排，从左到右。有 `key` 的能选。 */
 const KEYS: { face: string; wide: number; key?: string }[] = [
@@ -104,7 +105,7 @@ function Controls() {
             }}
           </Each>
         </View>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{now().key ? say("亮着的键都能选，再点一下是不用。说的时候按 Esc 取消", "Pick any of the raised keys. Click it again to use none. Press Esc while talking to cancel") : say("点一个键，以后按住它就能说", "Click a key to hold it while you talk")}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{now().key ? say("说得长就连按两下，不用一直按着，再按一下结束。按 Esc 取消。上面亮着的键都能选，再点一下是不用", "For longer dictation, press it twice to keep listening hands-free, then once more to finish. Esc cancels. Pick any of the raised keys, or click the chosen one again to use none") : say("点一个键，以后按住它就能说", "Click a key to hold it while you talk")}</Text>
       </View>
       <View>
         <SettingRow title={say("说的是", "Spoken language")}><Device label={say("说的是", "Spoken language")} value={spoken()} options={listed()} onChange={(language) => void perform(() => change({ language }))} /></SettingRow>
@@ -126,6 +127,13 @@ function Controls() {
           </Each>
         </View>
         <Input testID="terms" autoCorrect={false} accessibilityLabel={say("加一个词", "Add a term")} placeholder={say("写一个，回车加上。听写时会往这些字上靠", "Type one and press Return. Dictation leans towards these")} value={typed()} onChange={({ value }) => typed.set(value)} onSubmit={add} onBlur={add} style={{ height: 34, paddingHorizontal: 12, borderRadius: 10, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().water }} />
+      </View>
+      <View style={{ gap: 10 }}>
+        <View style={{ gap: 3 }}>
+          {head(say("总听错的词", "Words it keeps getting wrong"))}
+          <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("写一次，以后每次都改对", "Add it once and it’s corrected every time")}</Text>
+        </View>
+        <FixTable fixes={fixes()} onChange={(next) => perform(() => changeFixes(next))} />
       </View>
       <View style={{ gap: 4 }}>{head(say("快捷键", "Shortcuts"))}<Shortcuts /></View>
     </View>

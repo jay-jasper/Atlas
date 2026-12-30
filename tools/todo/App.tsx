@@ -1,12 +1,15 @@
-import { type Action, colors, copyText, List, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
+import { type Action, colors, copyText, List, menuBar, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
 import { effect, resource, Scroll, Storage, Text, untracked } from "nsh";
 import { goneOf, openSource, reveal, take } from "./inbox";
-import { due, inInbox, stale, type Todo, untimed } from "./plan";
+import { barNow, menuOf } from "./bar";
+import { able, CALENDAR, look as lookAround, toCalendar } from "./deeds";
+import { openNote, pickNote } from "./Edit";
+import { Glance } from "./Glance";
+import { due, inInbox, stale, type Todo, understand, untimed } from "./plan";
 import { connect, everything, flip, isReminder, wanted } from "./reminders";
 import { fromText, isLink, kindOf } from "./source";
-import { add, byId, change, clock, follow, last, load, loaded, mark, remove, sweep, today, todos, tomorrow, undo } from "./store";
-import { openNote, pickNote, Timeline } from "./Timeline";
-import { read } from "../shared/when";
+import { add, byId, change, clock, follow, last, load, loaded, mark, move, putOff, remove, sweep, tidy, today, todos, tomorrow, undo } from "./store";
+import { Timeline } from "./Timeline";
 import { lateDays, timeText, whenText } from "./words";
 
 const back = (): Action[] => (last() ? [{ title: say("撤销", "Undo"), shortcut: "mod+z", run: undo }] : []);
@@ -55,9 +58,10 @@ const actionsOf = (t: Todo): Action[] => [
 ];
 const ownActions = (t: Todo): Action[] => [
   ...back(),
-  ...(t.done === null ? [{ title: t.day === tomorrow() ? say("改到今天", "Move to today") : say("改到明天", "Move to tomorrow"), shortcut: "mod+e", run: () => change(t.id, { day: t.day === tomorrow() ? today() : tomorrow() }) }] : []),
+  ...(t.done === null ? [{ title: t.day === tomorrow() ? say("改到今天", "Move to today") : say("改到明天", "Move to tomorrow"), shortcut: "mod+e", run: () => move([t.id], { day: t.day === tomorrow() ? today() : tomorrow() }) }] : []),
   { title: say("在时间轴里改", "Edit in the timeline"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
   t.note ? { title: say("打开关联的笔记", "Open the linked note"), run: () => openNote(t) } : { title: say("关联一条笔记", "Link a note"), run: () => pickNote(t) },
+  ...(t.done === null && able().includes(CALENDAR) ? [{ title: say("放进日历", "Add to Calendar"), run: () => toCalendar(t) }] : []),
   { title: say("删掉", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
 ];
 
@@ -69,13 +73,13 @@ function New(props: { text?: string }) {
   let memo = first === whole ? "" : whole;
   if (props.text) setSearchText(first);
   const typed = () => searchText().trim();
-  const said = () => read(typed(), new Date(clock()));
+  const said = () => understand(typed(), new Date(clock()));
   type Line = { id: string; title: string; note: string; actions: Action[] };
   const lines = (): Line[] => {
     if (!typed()) return todos().filter((t) => t.done === null && fresh.has(t.id)).sort((a, b) => b.made - a.made).map((t) => ({ id: t.id, title: t.title, note: whenText(t), actions: actionsOf(t) }));
     const one = said();
     if (!one.title) return [];
-    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("记下", "Add"), run: async () => { fresh.add((await add(one, { memo })).id); memo = ""; setSearchText(""); toast(say(`记下了，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
+    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("记下", "Add"), run: async () => { fresh.add((await add(one, { memo, minutes: one.minutes })).id); memo = ""; setSearchText(""); toast(say(`记下了，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
   };
   return (
     <List
@@ -170,6 +174,18 @@ async function link(text: string | undefined): Promise<void> {
   toast(say(`“${todo.title}”关联上笔记了`, `Note linked to “${todo.title}”`));
 }
 
+/** 图标没放出来就什么都不算。 */
+function bar(): void {
+  menuBar.panel(() => <Glance />, { width: 320 });
+  menuBar.onItem((id) => {
+    const at = id.indexOf(" ");
+    const [what, which] = at < 0 ? [id, ""] : [id.slice(0, at), id.slice(at + 1)];
+    return what === "done" ? flip(which) : what === "later" ? putOff(which) : what === "late" ? tidy() : undefined;
+  });
+  effect(() => { if (menuBar.on()) menuBar.set(barNow(everything(), today(), clock())); });
+  effect(() => { if (menuBar.on()) menuBar.menu(menuOf(everything(), today(), clock())); });
+}
+
 const ready = load();
 widget.onPick(async (id) => { await ready; await flip(id); });
 tool({
@@ -183,6 +199,8 @@ tool({
   await ready;
   effect(() => { everything(); today(); untracked(show); });
   follow();
+  lookAround();
+  bar();
   if (wanted()) void perform(connect);
   await beat();
   setInterval(() => void perform(beat), 15_000);

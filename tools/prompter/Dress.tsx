@@ -1,0 +1,56 @@
+// 提词窗长什么样、听哪种话。大窗口里点“字和样子”弹出来的，和设置页里的，是同一套。
+import { Act, fade, page, perform, program, say, SettingGroup, SettingRow, SettingsPage, Segments, Toggle } from "atlas-sdk";
+import { resource, Text, View } from "nsh";
+import { Slide } from "../shared/Controls";
+import { Device } from "../shared/Device";
+import { change, now, type Options, recheck } from "./prompter";
+
+const set = (next: Partial<Options>) => void perform(() => change(next));
+/** 一根拉杆，右边写着现在是多少。 */
+function Pull(props: { title: string; from: number; to: number; step: number; value: number; show: string; onChange: (value: number) => void }) {
+  const wide = () => props.to - props.from;
+  return (
+    <SettingRow title={props.title}>
+      <View style={{ width: 190, gap: 10, flexDirection: "row", alignItems: "center" }}>
+        <Slide label={props.title} value={(props.value - props.from) / wide()} step={props.step / wide()} onChange={(part) => props.onChange(Math.round((props.from + part * wide()) / props.step) * props.step)} />
+        <Text style={{ width: 38, fontSize: 12, textAlign: "right", fontVariant: ["tabular-nums"], color: page().sub }}>{props.show}</Text>
+      </View>
+    </SettingRow>
+  );
+}
+export function Dress() {
+  return (
+    <>
+      <Pull title={say("字多大", "Text size")} from={16} to={72} step={2} value={now().size} show={String(now().size)} onChange={(size) => set({ size })} />
+      <SettingRow title={say("行距", "Line spacing")}><Segments label={say("行距", "Line spacing")} value={String(now().gap)} options={[{ value: "1.2", title: say("紧", "Tight") }, { value: "1.4", title: say("中", "Normal") }, { value: "1.7", title: say("松", "Loose") }]} onChange={(gap) => set({ gap: Number(gap) })} /></SettingRow>
+      <SettingRow title={say("对齐", "Alignment")}><Segments label={say("对齐", "Alignment")} value={now().align} options={[{ value: "left", title: say("靠左", "Left") }, { value: "center", title: say("居中", "Center") }]} onChange={(align) => set({ align })} /></SettingRow>
+      <Pull title={say("底色多深", "Background")} from={0.3} to={1} step={0.05} value={now().back} show={`${Math.round(now().back * 100)}%`} onChange={(back) => set({ back })} />
+      <SettingRow title={say("左右反过来", "Mirror")} note={say("给带反光玻璃的提词镜用", "For a teleprompter with a mirror glass")}><Toggle bare label={say("左右反过来", "Mirror")} value={now().mirror} onChange={(mirror) => set({ mirror })} /></SettingRow>
+      <SettingRow title={say("开始前倒数 3 秒", "Count down 3 seconds")}><Toggle bare label={say("开始前倒数 3 秒", "Count down 3 seconds")} value={now().count} onChange={(count) => set({ count })} /></SettingRow>
+      <If when={!now().docked}><SettingRow title={say("提词窗被拖开了", "The prompter was moved")}><Act title={say("放回摄像头旁边", "Back to the camera")} onPress={() => set({ docked: true })} /></SettingRow></If>
+    </>
+  );
+}
+const FIRST_LANGUAGES = ["zh-CN", "en-US", "yue-CN", "zh-TW", "ja-JP", "ko-KR"];
+/** 工具的设置页：样子、快捷键由 Atlas 的零件画，中间是自己的。 */
+export function Prefs() {
+  const list = (what: string) => resource(() => program.json<{ id: string; name: string }[]>("prompter", [what]).catch(() => []));
+  const [languages, mics] = [list("languages"), list("mics")];
+  const rank = (id: string) => (FIRST_LANGUAGES.indexOf(id) + 1 || FIRST_LANGUAGES.length + 1);
+  /** 选过的拔掉了、没列出来，也写着，不然看着像没选。 */
+  const options = (first: string, all: { id: string; name: string }[] | undefined, chosen: string) => {
+    const made = [{ value: "", title: first }, ...(all ?? []).map((one) => ({ value: one.id, title: one.name }))];
+    return made.some((one) => one.value === chosen) ? made : [...made, { value: chosen, title: all ? say("选过的那个，现在没接上", "Your choice, not connected") : chosen }];
+  };
+  return (
+    <SettingsPage>
+      <SettingGroup title={say("跟读", "Following your voice")}>
+        <SettingRow title={say("念的是", "Spoken language")}><Device label={say("念的是", "Spoken language")} value={now().language} options={options(say("看稿子定", "From the script"), [...(languages() ?? [])].sort((a, b) => rank(a.id) - rank(b.id)), now().language)} onChange={(language) => void perform(async () => { await change({ language }); recheck(); })} /></SettingRow>
+        <SettingRow title={say("麦克风", "Microphone")} note={now().mic ? null : say("连着蓝牙耳机时用电脑的，听得更清楚", "Uses the Mac’s own with Bluetooth headsets, for clearer sound")}><Device label={say("麦克风", "Microphone")} value={now().mic} options={options(say("自动", "Automatic"), mics(), now().mic)} onChange={(mic) => set({ mic })} /></SettingRow>
+      </SettingGroup>
+      <SettingGroup title={say("提词窗", "The prompter")}><Dress /></SettingGroup>
+    </SettingsPage>
+  );
+}
+/** 弹出来的那块用的底。 */
+export const popup = () => ({ width: 380, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.1)}, 0 16px 44px rgba(0, 0, 0, 0.28)` });

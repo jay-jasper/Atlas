@@ -1,23 +1,109 @@
 {
   "id": "atlas.json",
   "name": {
-    "zh": "JSON",
-    "en": "JSON"
+    "zh": "表格和 JSON",
+    "en": "Tables and JSON"
   },
   "summary": {
-    "zh": "排版、压缩、找错，数字和顺序原样保留",
-    "en": "Format, minify and check, keeping numbers and key order as written"
+    "zh": "打开 CSV、TSV 和 JSON，排序、筛选、换格式，长编号一位不变",
+    "en": "Open CSV, TSV and JSON. Sort, filter and convert, with long numbers kept exact"
   },
   "about": {
-    "zh": "乱糟糟的一行 JSON，马上排整齐，也能压回一行。写错了，指出错在哪。\n\n很长的数字和键的顺序都原样保留，不会悄悄变掉。",
-    "en": "Turn a messy line of JSON into something readable, or squeeze it back into one line. If it’s broken, you see where.\n\nLong numbers and the order of keys are kept exactly as they were."
+    "zh": "把 CSV、TSV 或 JSON 文件拖进来，马上是一张能排序、筛选、查找的表格，几十万行也不卡。中文乱码、分号还是逗号，都自动认好。\n\n一格、一行、一整块都能复制，也能整张换成 CSV、JSON 或 Markdown。身份证号、订单号这样的长数字一位不变。只看不改，原来的文件不会动。\n\n乱糟糟的一行 JSON，粘贴进来马上排整齐，也能压回一行。写错了，指出错在哪。",
+    "en": "Drop in a CSV, TSV or JSON file and get a table you can sort, filter and search, even with hundreds of thousands of rows. Encoding and delimiter are worked out for you.\n\nCopy a cell, a row or a block, or turn the whole thing into CSV, JSON or Markdown. Long IDs keep every digit. It only reads, so your file stays as it is.\n\nPaste a messy line of JSON to tidy it up or squeeze it back into one line. If it’s broken, you see where."
   },
   "version": "1.0.0",
-  "atlasApi": "1.1",
+  "atlasApi": "1.4",
   "category": "developer",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
   "color": "indigo",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "ink",
+      "name": {
+        "zh": "蓝墨水",
+        "en": "Blue ink"
+      },
+      "light": {
+        "panel": "#f6f8ff",
+        "text": "#212638",
+        "sub": "#565d74",
+        "selected": "#dce3fa",
+        "accent": "#4659d6"
+      },
+      "dark": {
+        "panel": "#131622",
+        "text": "#eff1fa",
+        "sub": "#a5aabd",
+        "selected": "#292f47",
+        "accent": "#8c9bff"
+      }
+    },
+    {
+      "id": "ledger",
+      "name": {
+        "zh": "账簿",
+        "en": "Ledger"
+      },
+      "light": {
+        "panel": "#f4fcf0",
+        "text": "#1e2b17",
+        "sub": "#53644a",
+        "selected": "#d7ebcd",
+        "accent": "#418032"
+      },
+      "dark": {
+        "panel": "#121a0d",
+        "text": "#eef4ea",
+        "sub": "#a3af9d",
+        "selected": "#28371f",
+        "accent": "#77b868"
+      }
+    },
+    {
+      "id": "night",
+      "name": {
+        "zh": "夜读",
+        "en": "Night"
+      },
+      "dark": {
+        "panel": "#101726",
+        "text": "#ecf2fe",
+        "sub": "#a0abc2",
+        "selected": "#24314d",
+        "accent": "#8b9bff"
+      }
+    }
+  ],
   "results": "^\\s*[\\[{][\\s\\S]*[\\]}]\\s*$",
   "commands": [
+    {
+      "id": "look",
+      "title": {
+        "zh": "打开表格或 JSON",
+        "en": "Open a table or JSON"
+      },
+      "mode": "window",
+      "accepts": [
+        "files",
+        "text"
+      ],
+      "icon": "assets/table.svg",
+      "keywords": [
+        "csv",
+        "tsv",
+        "json",
+        "table",
+        "excel",
+        "表格",
+        "打开",
+        "数据"
+      ]
+    },
     {
       "id": "open",
       "title": {
@@ -46,6 +132,10 @@
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
+    },
+    "program": {
+      "zh": "读你打开的文件，排成表格；导出时存到你选的文件夹。不改原来的文件，也不上传",
+      "en": "Reads the file you open and shows it as a table, and saves exports to the folder you pick. Never changes or uploads your file"
     }
   }
 }

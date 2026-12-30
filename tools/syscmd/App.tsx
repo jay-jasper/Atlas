@@ -3,6 +3,7 @@ import { computed, Image } from "nsh";
 import { Board } from "./Board";
 import { deeds } from "./deeds";
 import { find, load, openPage, pages } from "./pages";
+import { Apps, Disks } from "./Pick";
 import { flip } from "./switches";
 
 function Pages() {
@@ -28,6 +29,8 @@ tool(
   {
     toggles: { window: { title: () => say("快捷开关", "Quick toggles"), width: 1000, height: 660, minWidth: 900, minHeight: 500, view: (input) => <Board settings={input.id === "settings"} /> } },
     pages: { view: () => <Pages /> },
+    quit: { view: () => <Apps /> },
+    disks: { view: () => <Disks /> },
     dark: { run: () => flip("dark") },
     mic: { run: () => flip("mic") },
     desktop: { run: () => flip("desktop") },

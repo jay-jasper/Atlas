@@ -23,14 +23,7 @@ final class Watch {
         try process.run()
         close(its)
         Thread.detachNewThread {
-            var rest = Data()
-            while case let more = out.availableData, !more.isEmpty {
-                rest += more
-                while let end = rest.firstIndex(of: 10) {
-                    self.line(String(decoding: rest[rest.startIndex..<end], as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
-                    rest = rest[rest.index(after: end)...]
-                }
-            }
+            eachLine(out) { self.line(String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
     }
     func line(_ text: String) {
@@ -42,7 +35,10 @@ final class Watch {
     }
     func finish() {
         guard !now.isEmpty else { return }
-        defer { (last, now, first) = (now, [:], false) }
+        defer {
+            names = names.filter { now[$0.key] != nil } // 退出了的进程不用再记
+            (last, now, first) = (now, [:], false)
+        }
         guard !first else { return } // 第一轮是以前累计的，不知道是哪天用的
         var (sums, icons) = ([String: (Double, Double)](), [String: String]())
         for (key, total) in now {

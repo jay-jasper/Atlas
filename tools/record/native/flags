@@ -1,1 +1,1 @@
-../shared/capture/Shots.swift ../shared/capture/Pick.swift ../shared/film/Camera.swift ../shared/film/Movie.swift ../shared/film/Keys.swift
+../shared/capture/Shots.swift ../shared/capture/Marks.swift ../shared/capture/Editor.swift ../shared/capture/Card.swift ../shared/capture/Viewer.swift ../shared/capture/Choice.swift ../shared/film/Camera.swift ../shared/film/Movie.swift ../shared/film/Keys.swift

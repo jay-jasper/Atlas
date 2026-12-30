@@ -1,5 +1,5 @@
 // 每条命令该把窗口放哪。只算，不碰系统。
-import type { Direction, Edge, FrontWindow, Moved, Place, Rect } from "atlas-sdk";
+import type { Direction, FrontWindow, Moved, Place, Rect } from "atlas-sdk";
 
 const T = 1 / 3;
 /** 连按同一个半屏键，依次是这几种宽度。 */
@@ -15,12 +15,6 @@ export const FRAMES: Record<string, Rect> = {
   comfortable: [0.2, 0.2, 0.6, 0.6],
   "two-thirds-left": [0, 0, 2 * T, 1], "two-thirds-center": [T / 2, 0, 2 * T, 1], "two-thirds-right": [T, 0, 2 * T, 1],
 };
-
-const EDGES: Record<Edge, string> = {
-  left: "left", right: "right", top: "fill", topLeft: "top-left", topRight: "top-right", bottomLeft: "bottom-left", bottomRight: "bottom-right",
-  bottom1: "third-left", bottom2: "third-center", bottom3: "third-right",
-};
-export const ZONES = (Object.entries(EDGES) as [Edge, string][]).map(([at, id]) => ({ at, frame: FRAMES[id]! }));
 
 /** 甩窗口：每个方向放到哪。 */
 export const THROWS: Record<Direction, Rect> = {
@@ -172,6 +166,17 @@ export function previewOf(saved: Saved, area: Rect): Rect {
   const [x, y, w, h] = (to as { bounds: Rect }).bounds;
   const part = (n: number, of: number) => Math.min(1, Math.max(0, n / of));
   return [part(x - area[0], area[2]), part(y - area[1], area[3]), part(w, area[2]), part(h, area[3])];
+}
+
+/** 一条命令会把窗口放到屏幕的哪一块，先给用户看影子。没什么可放的是 `null`。 */
+export function landing(command: string, front: FrontWindow, seen?: Memory): Rect | null {
+  if (FRAMES[command]) return FRAMES[command]!;
+  const to = plan(command, front, seen, 0, 0)?.to;
+  // 去别的屏的，这块屏上画不出来
+  if (!to || "frame" in to || /screen$/.test(command)) return null;
+  const { area } = front.screens[front.screen]!;
+  const [x, y, w, h] = to.bounds;
+  return [(x - area[0]) / area[2], (y - area[1]) / area[3], w / area[2], h / area[3]];
 }
 
 /** 把 `count` 个窗口排满一块屏：每个占哪。最后一行不满时，那一行的平分整行。 */

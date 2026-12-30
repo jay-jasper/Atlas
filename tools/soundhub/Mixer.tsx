@@ -1,10 +1,10 @@
 // 调音台。上面一排推子：左边是正在用声音的应用，右边是总音量和麦克风；下面是接着的设备，谁排前面谁先用。
-import { accent, Act, BAR, Desk as Whole, DeskBar, fade, inkOn, Looks, Nothing, openInAtlas, page, perform, say, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, toast } from "atlas-sdk";
+import { accent, Act, BAR, Choices, Desk as Whole, DeskBar, fade, inkOn, Looks, Nothing, openInAtlas, page, perform, say, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, toast } from "atlas-sdk";
 import { Image, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Slider, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { Slide } from "../shared/Controls";
-import { adjusted, type App, apps, change, current, type Device, devices, loaded, lock, moveUp, of, outputs, percent, resetAll, setDevice, setLock, toggleMic, tooOld, type Want, watchApps, type Way } from "./sound";
+import { adjusted, type App, apps, change, current, type Device, devices, loaded, lock, moveUp, of, outputs, percent, resetAll, setDevice, setLock, setSoft, soft, toggleMic, tooOld, type Want, watchApps, type Way } from "./sound";
 
 const KINDS: Record<string, string> = { bluetooth: "headphones", "built-in": "laptopcomputer", usb: "cable.connector", display: "display", airplay: "airplayaudio", aggregate: "square.stack.3d.up" };
 const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
@@ -212,6 +212,11 @@ function Prefs(props: { back: () => void }) {
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 28, gap: 24 }}>
           <Looks width={118} />
+          <SettingGroup title={say("耳机断开时", "When headphones disconnect")}>
+            <SettingRow title={say("外放的音量", "Speaker volume")} note={say("耳机没电、拔掉、走远了，声音会突然从喇叭出来。只在断开那一下压低，本来就更小的不动，之后你怎么调都听你的", "When headphones run out, unplug or go out of range, sound jumps to the speakers. It’s turned down once at that moment, never up, and after that it’s all yours")}>
+              <Choices label={say("耳机断开时，外放的音量", "Speaker volume when headphones disconnect")} value={String(soft())} options={[{ value: "-1", title: say("不变", "Leave it") }, { value: "0.3", title: say("压到 30%", "Down to 30%") }, { value: "0.15", title: say("压到 15%", "Down to 15%") }, { value: "0", title: say("压到没声音", "Down to silent") }]} onChange={(to) => void perform(() => setSoft(Number(to)))} />
+            </SettingRow>
+          </SettingGroup>
           <SettingGroup title={say("记着的应用音量", "Remembered app volumes")}>
             <Each of={kept()} key={(one) => one.id}>
               {(one) => <SettingRow title={one().name ?? one().id} note={said(one())}><Act title={say("恢复原样", "Reset")} onPress={() => perform(() => change(one().id, { volume: 1, muted: false, device: "" }))} /></SettingRow>}

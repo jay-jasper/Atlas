@@ -5,12 +5,12 @@
     "en": "Calendar"
   },
   "summary": {
-    "zh": "下一场还有多久、一键入会；农历、节气、放假调休；写一句话就能新建",
-    "en": "Countdown to your next event with one-click join, and add events by typing a sentence"
+    "zh": "下一场还有多久、一键入会；按住拖一段就新建，写一句话也行；农历、节气、放假调休",
+    "en": "Countdown to your next event with one-click join. Drag out a time or type a sentence to add one"
   },
   "about": {
-    "zh": "菜单栏里直接看到今天几号、下一场还有多久，点开是月历和今天的日程；到点前提醒，会议链接点一下就进。日、周、月历有自己的窗口，拖一下就改时间，改错了能撤销，全部日程都能搜；农历、节气和放假调休都标在格子里。\n\n新建不用填表：打一句“明天下午三点 和小林对方案”或“每周一早上九点 站会”，时间、重复和标题自动分开。\n\n日程读的是系统日历，你在“日历”里加过的账号都能看到，不用再登录一次。",
-    "en": "See the date and how long until your next event right in the menu bar, open it for the month and today’s events, get a reminder before each one, and join the call with one click. Day, week and month views have their own window: drag to reschedule, undo mistakes, and search everything.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
+    "zh": "打开先看到接下来是什么、还有多久，会议链接点一下就进。菜单栏里也一直写着今天几号和下一场。\n\n日、周、月历有自己的窗口。按住空白拖出一段就新建，拖日程就改时间，拖到边上停一下能翻到下一周，改错了能撤销。看不见的日程，格子边上会写还有几件。方向键也能一场场走，按问号看全部的键。\n\n新建不用填表：打一句“明天下午三点 和小林对方案”或“每周一早上九点 站会”，时间、重复和标题自动分开。\n\n农历、节气和放假调休都标在格子里，今明两年的放假安排随包带着，没联网也有。还能显示周数，和系统“提醒事项”里到期的，直接打勾。\n\n日程读的是系统日历，你在“日历”里加过的账号都能看到，不用再登录一次。",
+    "en": "See what’s next and how long you have, and join the call with one click. The menu bar keeps the date and your next event in view too.\n\nDay, week and month views have their own window. Drag across empty space to add an event, drag an event to move it, hold it at the edge to reach the next week, and undo mistakes. If events are scrolled out of sight, the edge tells you how many. Arrow keys walk through your events, and ? lists every shortcut.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nOptionally show week numbers, Chinese lunar dates and public holidays, and due items from Apple Reminders that you can tick off right there.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -89,11 +89,36 @@
   "background": true,
   "widget": "list",
   "menuBar": {
+    "icon": "assets/bar.svg",
     "note": {
-      "zh": "日期一直在，快开会时写还有几分钟；点开是月历和今天的日程",
-      "en": "Always shows the date, counts down before meetings, and opens a month and today’s events"
+      "zh": "日期一直在，快开会时写还有几分钟；点开先看接下来是什么，再是这一周",
+      "en": "Always shows the date and counts down before meetings. Open it for what’s next and this week"
     },
-    "suggested": true
+    "suggested": true,
+    "menu": [
+      {
+        "command": "join",
+        "symbol": "video"
+      },
+      "-",
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "month",
+        "symbol": "calendar"
+      },
+      {
+        "command": "soon",
+        "symbol": "clock"
+      },
+      "-",
+      {
+        "command": "calendars",
+        "symbol": "checklist"
+      }
+    ]
   },
   "commands": [
     {
@@ -309,16 +334,42 @@
           }
         }
       ]
+    },
+    {
+      "id": "reminders",
+      "type": "switch",
+      "title": {
+        "zh": "显示到期的提醒事项",
+        "en": "Show due reminders"
+      },
+      "note": {
+        "zh": "打开时系统会问能不能读写提醒事项",
+        "en": "macOS asks for access when you turn this on"
+      },
+      "default": false
+    },
+    {
+      "id": "weeks",
+      "type": "switch",
+      "title": {
+        "zh": "显示周数",
+        "en": "Show week numbers"
+      },
+      "default": false
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读写你的日历，打开会议链接，从 GitHub 下载放假安排",
-      "en": "Reads and adds to your calendars, opens meeting links and downloads public holidays from GitHub"
+      "zh": "读写你的日历，打开会议链接，从 GitHub 更新放假安排；你打开时，也读提醒事项、打勾",
+      "en": "Reads and adds to your calendars, opens meeting links and updates public holidays from GitHub. If you turn it on, reads and ticks off Reminders too"
     },
     "notifications": {
       "zh": "日程快开始时提醒你",
       "en": "Reminds you before an event starts"
+    },
+    "clipboard.write": {
+      "zh": "复制会议链接和日程的时间",
+      "en": "Copies meeting links and event times"
     }
   }
 }

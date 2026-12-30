@@ -33,7 +33,7 @@ CATEGORIES = set(
     "launcher capture recording clipboard-text monitor desktop input files system audio speech ai productivity color developer automation".split()
 )
 SENSITIVE = {"clipboard.read", "text.insert", "text.triggers", "windows.control", "selection.read", "screen.capture", "program", "ai.ask"}
-NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open", "links.open"}
+NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open", "links.open", "rates.read"}
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")

@@ -26,14 +26,8 @@ log.terminationHandler = { _ in give(up: say("系统日志读不了，看不到�
 onLeave { log.terminationHandler = nil; log.terminate() }
 do { try log.run() } catch { give(up: explain(error)) }
 Thread.detachNewThread {
-    var rest = Data()
-    while case let part = pipe.fileHandleForReading.availableData, !part.isEmpty {
-        rest.append(part)
-        while let end = rest.firstIndex(of: 10) {
-            let line = rest[rest.startIndex..<end]
-            rest = Data(rest[(end + 1)...])
-            if let d = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let now = (d["eventMessage"] as? String).flatMap(read) { tell(["now": now]) }
-        }
+    eachLine(pipe.fileHandleForReading) { line in
+        if let d = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let now = (d["eventMessage"] as? String).flatMap(read) { tell(["now": now]) }
     }
 }
 listen { _ in }

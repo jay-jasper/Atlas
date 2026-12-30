@@ -1,28 +1,27 @@
-// 主窗口：照片墙，图是主角，按天分段，每行一样高、铺满整行。双击或空格看大图。设置是它的一页。
-import { accent, Act, BAR, Desk, DeskBar, fade, files, Nothing, page, perform, say, SearchBox, SideHead, SideItem, Symbol, toast } from "atlas-sdk";
+// 主窗口：照片墙，图是主角，按天分段，每行一样高、铺满整行。没有侧栏，顶上一条搜索和筛选。双击或空格看大图。设置是它的一页。
+import { accent, Act, BAR, Desk, DeskBar, fade, files, Nothing, page, perform, say, SearchBox, setting, Symbol, toast, Tune } from "atlas-sdk";
 import { computed, Image, type InputRef, keymap, List, type ListRef, type PressEvent, resource, signal, Text, View } from "nsh";
 import { AlertDialog, Slider, TitleBar } from "nsh/base";
 import { currentWindow, Menu } from "nsh/desktop";
 import { type Goal, hand, open as openGoals } from "../shared/hand";
 import { saved } from "../shared/saved";
 import { sizeText } from "../shared/units";
-import { beautify, edit, pin, readText, redact, shoot } from "./flow";
+import { combine, edit, pin, readText, redact, shoot } from "./flow";
 import { Setup } from "./Setup";
 import { ask, load, picture, putBack, shots, stars, texts, toggleStar, trash, trashed, unread } from "./shots";
-import { beside, layOut, matching, nameOf, type Shot, sourceOf, type Tile } from "./wall";
+import { appOf, beside, isLong, layOut, matching, MOST, nameOf, type Shot, sourceOf, type Tile } from "./wall";
 
 const GAP = 8;
 const EDGE = 18;
 const WEEK = 7 * 86_400_000;
 const height = saved("height", 190);
 
-/** 侧栏里挑的：固定的几样，或者 `from:` 加来源。 */
+/** 顶上直接摆出来的几样；`from:` 加来源、`app:` 加应用、`recent` 在“来源”里。 */
 const KINDS = {
-  all: { title: () => say("全部", "All"), symbol: "photo.on.rectangle.angled", has: () => true },
-  recent: { title: () => say("最近 7 天", "Last 7 days"), symbol: "clock", has: (s: Shot) => s.at > Date.now() - WEEK },
-  starred: { title: () => say("收藏", "Starred"), symbol: "star", has: (s: Shot) => stars().includes(s.path) },
-  image: { title: () => say("图片", "Images"), symbol: "photo", has: (s: Shot) => !s.video },
-  video: { title: () => say("录像", "Videos"), symbol: "video", has: (s: Shot) => s.video },
+  all: { title: () => say("全部", "All"), has: () => true },
+  starred: { title: () => say("收藏", "Starred"), has: (s: Shot) => stars().includes(s.path) },
+  long: { title: () => say("长图", "Long"), has: isLong },
+  video: { title: () => say("录像", "Videos"), has: (s: Shot) => s.video },
 } as const;
 type Kind = keyof typeof KINDS;
 const kinds = Object.keys(KINDS) as Kind[];
@@ -50,9 +49,9 @@ const WAYS: (readonly [title: () => string, run: () => unknown])[] = [
   [() => say("打码屏幕上的一块", "Redact part of the screen"), () => shoot("area", { goal: "x" })],
 ];
 const SETTINGS = "settings";
-/** 名字开头是我们自己起的，中英文都认；别的（用户改过名字开头的）用相机。 */
-const MADE: [RegExp, string][] = [[/^(长截图|Long|Scroll)/i, "arrow.up.and.down.text.horizontal"], [/^(美化|Beaut)/i, "wand.and.stars"], [/^(已打码|Redact)/i, "eye.slash"], [/^(录屏|Record|Screen rec)/i, "record.circle"], [/^$/, "tray.and.arrow.down"]];
-const symbolOf = (name: string) => MADE.find(([like]) => like.test(name))?.[1] ?? "camera.viewfinder";
+/** 比这窄就不放调大小的滑块，按 ⌘+、⌘- 也能调。 */
+const ROOMY = 960;
+const size = (by: number) => void height.set(Math.min(340, Math.max(110, height() + by)));
 
 export function Gallery(props: { settings?: boolean }) {
   const place = signal<string>(props.settings ? SETTINGS : "all");
@@ -72,17 +71,13 @@ export function Gallery(props: { settings?: boolean }) {
   currentWindow().on("focusChange", ({ focused }) => focused && void refresh());
 
   const all = () => shots() ?? [];
-  const sources = computed(() => {
+  const counted = (of: (s: Shot) => string) => {
     const counts = new Map<string, number>();
-    for (const s of all()) counts.set(sourceOf(s), (counts.get(sourceOf(s)) ?? 0) + 1);
-    return [...counts].map(([name, n]) => ({ name, n })).sort((a, b) => Number(!a.name) - Number(!b.name) || b.n - a.n);
-  });
-  const found = computed(() => {
-    const at = place();
-    if (at === SETTINGS) return [];
-    const has = at.startsWith("from:") ? (s: Shot) => sourceOf(s) === at.slice(5) : KINDS[at as Kind].has;
-    return matching(all().filter(has), text() ? texts() : {}, text());
-  });
+    for (const s of all()) if (of(s)) counts.set(of(s), (counts.get(of(s)) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  };
+  const has = (at: string) => (at in KINDS ? KINDS[at as Kind].has : at === "recent" ? (s: Shot) => s.at > Date.now() - WEEK : at.startsWith("from:") ? (s: Shot) => sourceOf(s) === at.slice(5) : (s: Shot) => appOf(s) === at.slice(4));
+  const found = computed(() => (place() === SETTINGS ? [] : matching(all().filter(has(place())), text() ? texts() : {}, text())));
   const lines = computed(() => layOut(found(), Math.max(200, width() - EDGE * 2), height(), GAP));
   const chosen = computed(() => {
     const on = new Set(picked());
@@ -90,7 +85,20 @@ export function Gallery(props: { settings?: boolean }) {
   });
   const open = computed(() => found().find((s) => s.path === viewing()));
   const targets = () => (open() ? [open()!] : chosen());
-  const title = () => (place() === SETTINGS ? say("设置", "Settings") : place().startsWith("from:") ? place().slice(5) || say("其他来源", "Other sources") : KINDS[place() as Kind].title());
+  /** 从“来源”里挑了一样，按钮就写它的名字。 */
+  const narrowed = () => (place() in KINDS || place() === SETTINGS ? "" : place() === "recent" ? say("最近 7 天", "Last 7 days") : place().slice(place().indexOf(":") + 1) || say("其他来源", "Other sources"));
+  const narrow = () => {
+    const entry = (label: string, to: string) => ({ type: "checkbox" as const, label, checked: place() === to, onSelect: () => go(place() === to ? "all" : to) });
+    const [apps, made] = [counted(appOf).slice(0, 20), counted(sourceOf)];
+    const others = all().filter((s) => !sourceOf(s)).length;
+    void Menu.popup([
+      entry(say("最近 7 天", "Last 7 days"), "recent"),
+      { type: "separator" as const },
+      ...made.map(([name, n]) => entry(`${name}  ${n}`, `from:${name}`)),
+      ...(others ? [entry(say(`其他来源  ${others}`, `Other sources  ${others}`), "from:")] : []),
+      ...(apps.length ? [{ type: "separator" as const }, ...apps.map(([name, n]) => entry(`${name}  ${n}`, `app:${name}`))] : []),
+    ]);
+  };
 
   const go = (to: string) => {
     place.set(to);
@@ -160,32 +168,35 @@ export function Gallery(props: { settings?: boolean }) {
     const own = (id: string, title: string, symbol: string, run: () => unknown) => (one ? [{ id, title, symbol, run }] : []);
     const other = (id: Goal, title: string, symbol: string) => (goals()?.includes(id) ? [{ id, title, symbol, run: () => hand(id, all.map((s) => s.path)) }] : []);
     return [
-      { id: "copy", title: say("复制", "Copy"), symbol: "doc.on.doc", key: "mod+c", run: async () => { await ask("copy", ...all.map((s) => s.path)); toast(say("已复制", "Copied")); } },
-      ...own("edit", say("标注", "Annotate"), "pencil.tip.crop.circle", () => edit(path)),
+      { id: "copy", title: say("复制", "Copy"), symbol: "doc.on.doc", key: "mod+c", run: async () => { await ask(setting("plain") === true ? "copy-plain" : "copy", ...all.map((s) => s.path)); toast(say("已复制", "Copied")); } },
+      ...own("edit", say("编辑", "Edit"), "pencil.tip.crop.circle", () => edit(path)),
+      // 先点的排前面
+      ...(all.length > 1 && all.length <= MOST && all.every((s) => !s.video) ? [{ id: "combine", title: say("拼成一张", "Combine"), symbol: "rectangle.split.2x1", run: () => combine(picked().filter((p) => all.some((s) => s.path === p))) }] : []),
       { id: "save", title: say("存到别处", "Save to…"), symbol: "folder", key: "mod+s", run: () => save(all) },
       { id: "star", title: all.every((s) => stars().includes(s.path)) ? say("取消收藏", "Unstar") : say("收藏，不会被清掉", "Star, never clean up"), symbol: all.every((s) => stars().includes(s.path)) ? "star.fill" : "star", key: "mod+d", run: () => toggleStar(all.map((s) => s.path)) },
       ...own("pin", say("贴在屏幕上", "Pin to screen"), "pin", () => pin(path)),
       ...own("text", say("认出文字", "Read text"), "text.viewfinder", () => readText([path])),
       ...own("redact", say("自动打码", "Redact"), "eye.slash", () => redact(path)),
-      ...own("beautify", say("美化", "Beautify"), "wand.and.stars", () => beautify(path)),
       ...(one ? other("l", say("翻译", "Translate"), "character.bubble") : []),
       ...other("q", say("拿去问 AI", "Ask AI"), "bubble.left.and.text.bubble.right"),
       ...other("u", say("上传", "Upload"), "icloud.and.arrow.up"),
       ...(all.length === 1 ? [{ id: "open", title: say("用默认应用打开", "Open in default app"), symbol: "arrow.up.forward.app", key: "mod+o", run: () => ask("open", all[0]!.path) }] : []),
       { id: "reveal", title: say("在访达里显示", "Show in Finder"), symbol: "magnifyingglass", key: "mod+shift+f", run: () => ask("reveal", ...all.map((s) => s.path)) },
+      { id: "path", title: say("复制文件位置", "Copy file path"), symbol: "link", run: async () => { await ask("copy-path", ...all.map((s) => s.path)); toast(say("已复制", "Copied")); } },
       { id: "trash", title: say("移到废纸篓", "Move to Trash"), symbol: "trash", key: "mod+backspace", run: () => drop(all) },
     ];
   };
   const menu = (all: Shot[], at?: { x: number; y: number }) =>
     void Menu.popup(deeds(all).flatMap((d) => [...(d.id === "trash" ? [{ type: "separator" as const }] : []), { label: d.title, onSelect: () => void perform(d.run) }]), at);
-  const Deeds = () => {
-    const outside = ["copy", "edit", "save"];
+  /** `strong` 是看大图时：墙上最亮的只有“截图”。 */
+  const Deeds = (props: { strong?: boolean }) => {
+    const outside = ["copy", "edit", "combine", "save"];
     const now = () => deeds(targets());
     const find = (id: string) => now().find((d) => d.id === id)!;
     return (
       <If when={targets().length}>
         <Each of={now().filter((d) => outside.includes(d.id))} key={(d) => d.id}>
-          {(d) => <Act title={d().title} symbol={d().symbol} strong={d().id === "copy"} onPress={() => perform(() => find(d().id).run())} />}
+          {(d) => <Act title={d().title} symbol={d().symbol} strong={props.strong && d().id === "copy"} onPress={() => perform(() => find(d().id).run())} />}
         </Each>
         <Act bare title={find("star").title} symbol={find("star").symbol} onPress={() => perform(() => find("star").run())} />
         <Act bare title={say("移到废纸篓", "Move to Trash")} symbol="trash" onPress={() => perform(() => find("trash").run())} />
@@ -203,44 +214,37 @@ export function Gallery(props: { settings?: boolean }) {
     }, here);
   }
   keymap.bind("mod+a", () => viewing() || place() === SETTINGS || picked.set(found().map((s) => s.path)), here);
+  for (const [key, by] of [["mod+=", 20], ["mod+-", -20]] as const) keymap.bind(key, () => size(by), here);
   keymap.bind("mod+z", () => trashed().length && void perform(putBack), here);
   keymap.bind("mod+f", () => { if (place() === SETTINGS) go("all"); viewing.set(null); box?.focus(); }, { scope: "window", when: "always" });
-  keymap.bind("escape", () => (viewing() ? viewing.set(null) : picked().length ? picked.set([]) : text.set("")), { scope: "window", when: "always" });
+  keymap.bind("escape", () => (viewing() ? viewing.set(null) : place() === SETTINGS ? go("all") : picked().length ? picked.set([]) : text.set("")), { scope: "window", when: "always" });
   keymap.bind("space", () => (viewing() ? viewing.set(null) : chosen().length && viewing.set(chosen().at(-1)!.path)), { ...quiet, overFocused: "pointer" });
   for (const [key, by] of [["left", -1], ["right", 1]] as const) keymap.bind(key, () => step(by), { ...quiet, repeat: true });
   for (const [key, by] of [["up", -1], ["down", 1]] as const) keymap.bind(key, () => climb(by), { ...quiet, repeat: true });
 
   const note = () => {
-    if (!shots()) return "";
+    if (!shots() || place() === "all" && !text()) return "";
     const count = say(`${found().length} 张`, `${found().length} items`);
     return text() && unread() ? say(`${count}，还有 ${unread()} 张没认完字`, `${count}, still reading text in ${unread()}`) : count;
   };
   return (
     <View style={{ flex: 1 }}>
-      <Desk
-        sideWidth={186}
-        side={
-          <>
-            <View role="tablist" style={{ gap: 2 }}>
-              <Each of={kinds}>{(kind) => <SideItem title={KINDS[kind()].title()} symbol={KINDS[kind()].symbol} count={shots() ? all().filter(KINDS[kind()].has).length : undefined} on={place() === kind()} onPress={() => go(kind())} />}</Each>
+      <Desk>
+        <If when={place() !== SETTINGS} else={<Setup back={() => go("all")} />}>
+          <TitleBar style={{ height: BAR, paddingLeft: 98, paddingRight: 16, gap: 10, alignItems: "center" }}>
+            <View style={{ flex: 1, minWidth: 120, maxWidth: 250 }}><SearchBox handle={(node) => (box = node)} label={say("搜图里的字、应用、日期", "Search text, apps, dates")} value={text()} onChange={(v) => { text.set(v); picked.set([]); }} /></View>
+            <View role="tablist" style={{ gap: 2, flexDirection: "row" }}>
+              <Each of={kinds}>{(kind) => <Chip title={KINDS[kind()].title()} on={place() === kind()} onPress={() => go(kind())} />}</Each>
+              <Chip more title={narrowed() || say("来源", "Source")} on={narrowed() !== ""} onPress={narrow} />
             </View>
-            <If when={sources().length > 1}>
-              <SideHead>{say("从哪来的", "Made by")}</SideHead>
-              <Each of={sources()} key={(one) => one.name}>
-                {(one) => <SideItem title={one().name || say("其他来源", "Other sources")} symbol={symbolOf(one().name)} count={one().n} on={place() === `from:${one().name}`} onPress={() => go(`from:${one().name}`)} />}
-              </Each>
-            </If>
-            <View style={{ marginTop: 14 }}><SideItem title={say("设置", "Settings")} symbol="gearshape" on={place() === SETTINGS} onPress={() => go(SETTINGS)} /></View>
-          </>
-        }
-      >
-        <If when={place() !== SETTINGS} else={<><DeskBar title={title()} /><Setup /></>}>
-          <DeskBar title={title()} note={note()}>
-            <Zoom />
-            <SearchBox handle={(node) => (box = node)} label={say("搜图里的字", "Search text in images")} width={190} value={text()} onChange={(v) => { text.set(v); picked.set([]); }} />
-            <Act strong title={say("截图", "Capture")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} />
-            <Act bare title={say("别的截法", "Other ways to capture")} symbol="chevron.down" onPress={() => void Menu.popup(WAYS.map(([name, run]) => ({ label: name(), onSelect: () => void perform(run) })))} />
-          </DeskBar>
+            <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{note()}</Text>
+            <If when={width() >= ROOMY}><Zoom /></If>
+            <Tune />
+            <View style={{ gap: 2, flexDirection: "row" }}>
+              <Act strong title={say("截图", "Capture")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} />
+              <Act bare title={say("别的截法", "Other ways to capture")} symbol="chevron.down" onPress={() => void Menu.popup(WAYS.map(([name, run]) => ({ label: name(), onSelect: () => void perform(run) })))} />
+            </View>
+          </TitleBar>
           <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
             <If when={lines().length} else={
               <If when={shots() || failed()}>
@@ -269,6 +273,7 @@ export function Gallery(props: { settings?: boolean }) {
                           {(tile) => (
                             <Photo
                               tile={tile()} height={row()?.height ?? 0} on={picked().includes(tile().shot.path)} starred={stars().includes(tile().shot.path)}
+                              deeds={() => deeds([tile().shot])}
                               press={(event) => press(tile().shot, event)}
                               menu={(at) => {
                                 if (!picked().includes(tile().shot.path)) picked.set([tile().shot.path]);
@@ -318,7 +323,7 @@ export function Gallery(props: { settings?: boolean }) {
                 <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{nameOf(shot().path)}</Text>
                 <Text style={{ fontSize: 11, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`第 ${found().indexOf(shot()) + 1} 张，共 ${found().length} 张   ${[shapeOf(shot()), sizeText(shot().size)].filter(Boolean).join("   ")}`, `${found().indexOf(shot()) + 1} of ${found().length}   ${[shapeOf(shot()), sizeText(shot().size)].filter(Boolean).join("   ")}`)}</Text>
               </View>
-              <Deeds />
+              <Deeds strong />
             </TitleBar>
             <View style={{ flex: 1, paddingHorizontal: 14, paddingBottom: 20, gap: 14, flexDirection: "row", alignItems: "center" }}>
               <Act bare disabled={found()[0] === shot()} title={say("上一张", "Previous")} symbol="chevron.left" onPress={() => step(-1)} />
@@ -328,6 +333,24 @@ export function Gallery(props: { settings?: boolean }) {
           </View>
         )}
       </If>
+    </View>
+  );
+}
+
+/** 顶上筛选的一样。选中的是深色，红的只有“截图”。 */
+function Chip(props: { title: string; on: boolean; more?: boolean; onPress: () => void }) {
+  const ink = () => (props.on ? page().panel : page().text);
+  return (
+    <View
+      role={props.more ? "button" : "tab"}
+      accessibilityLabel={props.title}
+      accessibilityState={props.more ? undefined : { selected: props.on }}
+      onPress={props.onPress}
+      hoverStyle={props.on ? undefined : { backgroundColor: page().selected }}
+      style={{ height: 28, maxWidth: 130, paddingHorizontal: 11, gap: 5, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: props.on ? page().text : "transparent" }}
+    >
+      <Text style={{ flexShrink: 1, fontSize: 13, numberOfLines: 1, fontWeight: props.on ? 600 : 400, color: ink() }}>{props.title}</Text>
+      <If when={props.more}><Symbol name="chevron.down" size={8} color={ink()} /></If>
     </View>
   );
 }
@@ -344,7 +367,7 @@ function Zoom() {
         style={{ width: 92 }}
         trackStyle={{ height: 20, justifyContent: "center" }}
         indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: page().shore }}
-        rangeStyle={{ borderRadius: 2, backgroundColor: accent() }}
+        rangeStyle={{ borderRadius: 2, backgroundColor: page().sub }}
         thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: page().land, boxShadow: `0 0 0 1px ${fade(page().text, 0.2)}, 0 1px 3px rgba(0, 0, 0, 0.2)` }}
       />
       <Symbol name="photo" size={15} />
@@ -352,8 +375,11 @@ function Zoom() {
   );
 }
 
-function Photo(props: { tile: Tile; height: number; on: boolean; starred: boolean; press: (event: PressEvent) => void; menu: (at: { x: number; y: number }) => void }) {
+function Photo(props: { tile: Tile; height: number; on: boolean; starred: boolean; deeds: () => Deed[]; press: (event: PressEvent) => void; menu: (at: { x: number; y: number }) => void }) {
   const shot = () => props.tile.shot;
+  const over = signal(false);
+  /** 鼠标停上去能直接做的，窄图放不下就少放。选中了的看底下那条。 */
+  const quick = () => (over() && !props.on && props.height >= 110 ? props.deeds().filter((d) => ["copy", "edit", "pin"].includes(d.id)).slice(0, Math.floor((props.tile.width - 12) / 36)) : []);
   const src = resource(() => picture(props.tile.shot.path));
   const mark = () => ({ position: "absolute", left: 7, height: 20, paddingHorizontal: 6, borderRadius: 10, flexDirection: "row", alignItems: "center", backgroundColor: page().water }) as const;
   return (
@@ -363,6 +389,8 @@ function Photo(props: { tile: Tile; height: number; on: boolean; starred: boolea
       accessibilityState={{ selected: props.on }}
       onPress={props.press}
       onContextMenu={({ pagePosition }) => props.menu(pagePosition)}
+      onMouseEnter={() => over.set(true)}
+      onMouseLeave={() => over.set(false)}
       hoverStyle={{ boxShadow: props.on ? `0 0 0 3px ${accent()}` : "0 6px 18px rgba(0, 0, 0, 0.2)" }}
       style={{ width: props.tile.width, height: props.height, borderRadius: 7, overflow: "hidden", backgroundColor: page().water, boxShadow: props.on ? `0 0 0 3px ${accent()}` : `0 0 0 1px ${fade(page().text, 0.08)}` }}
     >
@@ -372,7 +400,12 @@ function Photo(props: { tile: Tile; height: number; on: boolean; starred: boolea
         {(data) => <Image src={data()} fadeDuration={120} style={{ width: props.tile.width, height: props.height, objectFit: "cover", objectPosition: "top" }} />}
       </If>
       <If when={shot().video}><View style={{ ...mark(), bottom: 7 }}><Symbol name="play.fill" size={9} color={page().text} /></View></If>
-      <If when={props.starred}><View style={{ ...mark(), top: 7 }}><Symbol name="star.fill" size={9} color={accent()} /></View></If>
+      <If when={props.starred}><View style={{ ...mark(), top: 7 }}><Symbol name="star.fill" size={9} color={page().text} /></View></If>
+      <If when={quick().length}>
+        <View style={{ position: "absolute", right: 7, bottom: 7, padding: 3, gap: 2, borderRadius: 17, flexDirection: "row", backgroundColor: page().water, boxShadow: "0 2px 10px rgba(0, 0, 0, 0.25)" }}>
+          <Each of={quick()} key={(d) => d.id}>{(d) => <Act bare title={d().title} symbol={d().symbol} onPress={() => perform(d().run)} />}</Each>
+        </View>
+      </If>
     </View>
   );
 }

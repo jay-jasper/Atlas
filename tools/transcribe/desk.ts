@@ -1,9 +1,11 @@
 // 转写和字幕共用的东西：手上的录音和字幕、各自做到哪了。转好的字幕一按就到字幕那一页接着调。
 import { openWindow, program, say, selection } from "atlas-sdk";
-import { signal } from "nsh";
-import { type Made, run } from "../shared/files";
+import { computed, signal } from "nsh";
+import { type Made, nameOf, run } from "../shared/files";
+import type { Fix } from "../shared/fixes";
 import { saved } from "../shared/saved";
 import { type Doc, rates } from "./cues";
+import { type Format, type Heard, written } from "./script";
 
 export type Page = "make" | "subtitles";
 export const SOUNDS = ["mp3", "m4a", "wav", "aac", "aiff", "caf", "flac", "mp4", "mov", "m4v"];
@@ -21,8 +23,8 @@ export function leftText(at: number, spent: number): string {
   return seconds < 60 ? say(`大约还要 ${seconds} 秒`, `About ${seconds} s left`) : say(`大约还要 ${Math.ceil(seconds / 60)} 分钟`, `About ${Math.ceil(seconds / 60)} min left`);
 }
 
-/** 一列文件和做它们的程序。做成的记着，再加新的只做新的；改了选项就都重做。 */
-function batch(name: string, options: () => Record<string, unknown>, problem: () => string) {
+/** 一列文件和做它们的程序。做成的记着，再加新的只做新的。`after` 是做完一批接着做什么。 */
+function batch(name: string, options: () => Record<string, unknown>, problem: () => string, after?: (made: Made[]) => Promise<void>) {
   const files = signal<string[]>([]);
   const picked = signal<string | null>(null);
   const results = signal<Record<string, Made>>({});
@@ -59,8 +61,7 @@ function batch(name: string, options: () => Record<string, unknown>, problem: ()
       failed.set("");
     },
     cancel: () => stop?.(),
-    async go() {
-      const now = todo();
+    async go(now = todo()) {
       if (busy() || !now.length) return;
       failed.set(problem());
       if (failed()) return;
@@ -71,6 +72,7 @@ function batch(name: string, options: () => Record<string, unknown>, problem: ()
       try {
         const made = await work.done;
         results.update((all) => ({ ...all, ...Object.fromEntries(made.map((m) => [m.file, m])) }));
+        await after?.(made);
       } catch (error) {
         failed.set((error as Error).message);
       }
@@ -80,12 +82,59 @@ function batch(name: string, options: () => Record<string, unknown>, problem: ()
   };
 }
 
-export const options = saved("options", { language: "", format: "txt", hints: "" });
-export const sounds = batch(
+export const options = saved("options", { language: "", format: "txt" as Format, hints: "" });
+/** 听错的词固定改成什么。 */
+export const fixes = saved<Fix[]>("fixes", []);
+/** 听到的话留着，换格式、改错词都不用再听。`asked` 是照哪些设置听的。 */
+const heard = signal<Record<string, Heard & { asked: string }>>({});
+/** 哪个录音的哪种格式存在哪，存的是什么字。 */
+const kept = signal<Record<string, Partial<Record<Format, { out: string; text: string }>>>>({});
+const asked = () => JSON.stringify([options().language, options().hints]);
+const all = batch(
   "transcribe",
-  () => ({ language: options().language, format: options().format, hints: options().hints.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean) }),
+  () => ({ language: options().language, hints: options().hints.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean) }),
   () => "",
+  async (made) => {
+    const good = made.filter((m) => !m.failed);
+    heard.update((old) => ({ ...old, ...Object.fromEntries(good.map((m) => [m.file, { ...(JSON.parse(m.note!) as Heard), asked: asked() }])) }));
+    await fixes.ready.catch(() => {});
+    await save(good.map((m) => m.file)).catch((error: Error) => all.failed.set(say(`转好了，但没存成：${error.message}`, `Transcribed, but not saved: ${error.message}`)));
+  },
 );
+export const sounds = {
+  ...all,
+  outs: () => all.files().flatMap((path) => Object.values(kept()[path] ?? {}).map((one) => one.out)),
+  clear() {
+    all.clear();
+    heard.set({});
+    kept.set({});
+  },
+};
+/** 现在这种格式的稿子，每个转好的都有。 */
+const scripts = computed(() => {
+  const [format, words] = [options().format, fixes()];
+  return Object.fromEntries(all.files().filter((path) => heard()[path]).map((path) => [path, written(heard()[path]!, format, nameOf(path).replace(/\.[^.]+$/, ""), words)]));
+});
+/** 这个录音转成了什么：稿子、听到的语言，存过的话存在哪。 */
+export function script(path: string) {
+  const one = heard()[path];
+  if (!one) return null;
+  const old = kept()[path]?.[options().format];
+  return { text: scripts()[path] ?? "", language: one.language, out: old?.out, saved: old?.text === scripts()[path] };
+}
+/** 转好了，但现在这种格式还没存过，或者存完又改了错词。 */
+export const unsaved = () => all.files().filter((path) => script(path)?.saved === false);
+/** 听过以后又换了语言、添了术语的，要重听才管用。 */
+export const outdated = () => all.files().filter((path) => heard()[path] && heard()[path]!.asked !== asked());
+export async function save(paths = unsaved()): Promise<void> {
+  const format = options().format;
+  const texts = Object.fromEntries(paths.map((path) => [path, scripts()[path]!]));
+  if (!paths.length) return;
+  const made = await program.json<Made[]>("transcribe", ["write"], { input: JSON.stringify({ format, texts }) });
+  kept.update((old) => ({ ...old, ...Object.fromEntries(made.filter((m) => m.out).map((m) => [m.file, { ...old[m.file], [format]: { out: m.out!, text: texts[m.file]! } }])) }));
+  const bad = made.find((m) => m.failed);
+  if (bad) throw new Error(bad.failed);
+}
 
 export const shift = signal("");
 export const speed = signal(rates()[0]!.value);

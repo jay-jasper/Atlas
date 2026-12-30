@@ -9,8 +9,8 @@
     "en": "Remembers what you copied so you can find and paste it again"
   },
   "about": {
-    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。像密钥的内容会打码显示。\n\n常用的放进分组、置顶，自动清理不会删它们。",
-    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager. Things that look like secrets are hidden on screen.\n\nPin what you reuse or put it in a group, and automatic cleanup leaves it alone."
+    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。像密钥的内容会打码显示。\n\n常用的置顶、放进分组，或者起个名字，自动清理不会删它们。",
+    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager. Things that look like secrets are hidden on screen.\n\nPin what you reuse, put it in a group or give it a name, and automatic cleanup leaves it alone."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -27,6 +27,7 @@
   ],
   "widget": "list",
   "menuBar": {
+    "icon": "assets/bar.svg",
     "note": {
       "zh": "点开看最近复制的 5 条，点一条就粘贴",
       "en": "See your last 5 copies and click one to paste it"
@@ -254,8 +255,8 @@
         "en": "Keep for"
       },
       "note": {
-        "zh": "置顶的和分组里的一直留着",
-        "en": "Pinned and grouped items are always kept"
+        "zh": "置顶的、分组里的、起了名字的一直留着",
+        "en": "Pinned, grouped and named items are always kept"
       },
       "default": "90",
       "options": [
@@ -311,8 +312,8 @@
         "en": "Use at most"
       },
       "note": {
-        "zh": "单位是 MB，满了删最旧的",
-        "en": "In MB. The oldest items go first"
+        "zh": "单位是 MB，满了删最旧的。置顶的、分组里的、起了名字的不删",
+        "en": "In MB. The oldest items go first. Pinned, grouped and named ones stay"
       },
       "default": 1024
     },
@@ -384,6 +385,15 @@
         "en": "Done on this computer while it’s idle, so you can find images by their text"
       },
       "default": true
+    },
+    {
+      "id": "plainAll",
+      "type": "switch",
+      "title": {
+        "zh": "从历史里粘贴，总是用纯文本",
+        "en": "Always paste from the history as plain text"
+      },
+      "default": false
     },
     {
       "id": "plainFrom",

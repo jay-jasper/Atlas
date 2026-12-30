@@ -1,0 +1,160 @@
+{
+  "id": "atlas.skills",
+  "name": {
+    "zh": "编程助手的技能",
+    "en": "Agent skills"
+  },
+  "summary": {
+    "zh": "Claude Code、Codex 和 Grok Build 各装了哪些技能和 MCP，一张表对着看",
+    "en": "See which skills and MCP servers Claude Code, Codex and Grok Build each have, side by side"
+  },
+  "about": {
+    "zh": "一个技能装在哪几家、是不是几家共用、开着还是停用，一张表就看清。点一行，看它的说明、放在哪、能做什么和原文。\n\n放了几份的、内容不一样的、快捷方式断了的、能不问就运行命令的，会挑出来请你看一眼。上次看过以后新来的、改过的、没了的也会标出来。这些只是提醒，不代表别的都没问题。\n\nMCP 也在这里：叫什么、哪家的、开没开。密钥只告诉你有没有写在文件里，不显示，也不保存。\n\n这个工具只读。它不改任何设置，不运行技能和 MCP，也不联网。项目和放在别处的配置文件夹由你自己选。",
+    "en": "One table shows which agents have a skill, whether they share it, and whether it’s on. Click a row for its description, where it lives, what it can do and the original text.\n\nSkills with several copies, copies that differ, broken links and skills that can run commands without asking are picked out for you to look at. So is anything new, changed or gone since last time. These are pointers, not a promise that everything else is fine.\n\nMCP servers are here too: their names, whose they are and whether they’re on. For keys, you only see whether one is written in the file. They are never shown or saved.\n\nThis tool only reads. It changes no settings, runs no skills or MCP servers, and stays off the network. You choose which projects and other config folders to include."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.4",
+  "category": "ai",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "yellow",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "punch",
+      "name": {
+        "zh": "打孔卡",
+        "en": "Punch card"
+      },
+      "light": {
+        "panel": "#fbf7ea",
+        "text": "#2b2612",
+        "sub": "#655d41",
+        "selected": "#ece3c5",
+        "accent": "#8a5a00"
+      },
+      "dark": {
+        "panel": "#191608",
+        "text": "#f5f0df",
+        "sub": "#b1a98c",
+        "selected": "#363019",
+        "accent": "#e2b04a"
+      }
+    },
+    {
+      "id": "patch",
+      "name": {
+        "zh": "配线板",
+        "en": "Patch bay"
+      },
+      "light": {
+        "panel": "#f4f7fb",
+        "text": "#1b2532",
+        "sub": "#525e70",
+        "selected": "#dae3f0",
+        "accent": "#2b62b8"
+      },
+      "dark": {
+        "panel": "#10151d",
+        "text": "#ecf1f8",
+        "sub": "#a1abba",
+        "selected": "#253043",
+        "accent": "#82adff"
+      }
+    },
+    {
+      "id": "berry",
+      "name": {
+        "zh": "莓果",
+        "en": "Berry"
+      },
+      "font": "rounded",
+      "light": {
+        "panel": "#fdf6f8",
+        "text": "#321f27",
+        "sub": "#6b5560",
+        "selected": "#f3dce4",
+        "accent": "#b03a68"
+      },
+      "dark": {
+        "panel": "#1c1216",
+        "text": "#f8eef2",
+        "sub": "#b8a5ad",
+        "selected": "#3e2832",
+        "accent": "#f285ac"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "id": "desk",
+      "title": {
+        "zh": "编程助手的技能",
+        "en": "Agent skills"
+      },
+      "mode": "window",
+      "icon": "assets/desk.svg",
+      "keywords": [
+        "skill",
+        "skills",
+        "agent",
+        "claude",
+        "codex",
+        "cursor",
+        "mcp",
+        "SKILL.md",
+        "技能",
+        "编程助手",
+        "智能体"
+      ]
+    },
+    {
+      "id": "mcp",
+      "title": {
+        "zh": "编程助手的 MCP",
+        "en": "Agent MCP servers"
+      },
+      "mode": "action",
+      "icon": "assets/mcp.svg",
+      "keywords": [
+        "mcp",
+        "server",
+        "claude",
+        "codex",
+        "cursor",
+        "服务器"
+      ]
+    },
+    {
+      "id": "find",
+      "title": {
+        "zh": "找一个技能",
+        "en": "Find an agent skill"
+      },
+      "mode": "view",
+      "icon": "assets/find.svg",
+      "keywords": [
+        "skill",
+        "find",
+        "claude",
+        "codex",
+        "cursor",
+        "SKILL.md",
+        "技能",
+        "查找"
+      ]
+    }
+  ],
+  "permissions": {
+    "program": {
+      "zh": "读 Claude Code、Codex、Grok Build 的技能和 MCP 设置，不改动。密钥只看有没有，不显示、不保存",
+      "en": "Reads the skills and MCP settings of Claude Code, Codex and Grok Build without changing them. For keys it only checks whether one is there, and never shows or saves it"
+    },
+    "clipboard.write": {
+      "zh": "复制技能的位置，和停用它的写法",
+      "en": "Copies where a skill is, and the lines that turn it off"
+    }
+  }
+}

@@ -11,15 +11,19 @@ import { typed, type When } from "./typed";
 export const sample = (draft: Pick<Draft, "body" | "rich">, uuid = "0000-0000") =>
   preview(draft, { now: new Date(), chinese: look().chinese, clipboard: say("现在复制着的文字", "what you copied last"), uuid: () => uuid, snippet: byName }, say("插入前填的", "what you fill in"));
 
-export function TryBox(props: { label: string; all: () => { keyword: string; draft: Pick<Draft, "body" | "rich" | "cased"> }[]; done?: () => void }) {
+export function TryBox(props: { label: string; all: () => { keyword: string; draft: Pick<Draft, "body" | "rich" | "cased"> }[]; done?: () => void; /** 占满预览那一块；点到外面就叫它。 */ leave?: () => void }) {
   const now = signal("");
   const focused = signal(false);
+  /** 刚展开，底色亮一下，让人看见它变了。 */
+  const lit = signal(false);
   const change = (value: string) => {
     for (const { keyword, draft } of props.all()) {
       const hit = typed(value, keyword, setting<When | undefined>("when") ?? "now", setting("inside") === true);
       if (!hit) continue;
       try {
         now.set(hit.before + recase(sample(draft).plain, draft.cased ? hit.manner : "as") + hit.tail);
+        lit.set(true);
+        setTimeout(() => lit.set(false), 180);
         return props.done?.();
       } catch {
         break; // 片段互相套成圈，上面的预览已经说了
@@ -27,10 +31,12 @@ export function TryBox(props: { label: string; all: () => { keyword: string; dra
     }
     now.set(value);
   };
+  const whole = props.leave !== undefined;
   return (
     <Input
       testID="try"
       multiline
+      autoFocus={whole}
       autoCorrect={false}
       autoCapitalize="none"
       accessibilityLabel={props.label}
@@ -38,8 +44,14 @@ export function TryBox(props: { label: string; all: () => { keyword: string; dra
       value={now()}
       onChange={({ value }) => change(value)}
       onFocus={() => focused.set(true)}
-      onBlur={() => focused.set(false)}
-      style={{ height: 58, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, fontSize: 14, lineHeight: 20, color: page().text, placeholderColor: page().sub, backgroundColor: page().panel, boxShadow: `0 0 0 ${focused() ? 2 : 1}px ${focused() ? fade(accent(), 0.55) : page().shore}` }}
+      onBlur={() => {
+        focused.set(false);
+        props.leave?.();
+      }}
+      style={{
+        ...(whole ? { flex: 1, minHeight: 0, paddingHorizontal: 32, paddingTop: 8, paddingBottom: 14, lineHeight: 23 } : { height: 58, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, lineHeight: 20, boxShadow: `0 0 0 ${focused() ? 2 : 1}px ${focused() ? fade(accent(), 0.55) : page().shore}` }),
+        fontSize: 14, color: page().text, placeholderColor: page().sub, backgroundColor: lit() ? fade(accent(), 0.22) : whole ? fade(accent(), 0) : page().panel, transitionProperty: "background-color", transitionDuration: 260,
+      }}
     />
   );
 }

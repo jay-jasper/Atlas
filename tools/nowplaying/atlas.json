@@ -9,11 +9,11 @@
     "en": "Cover, position and controls for whatever is playing, and which app it comes from"
   },
   "about": {
-    "zh": "看封面和进度，暂停、换歌、拖进度，不用切回播放器。\n\n写明现在是哪个应用在放，网页里的也算。",
-    "en": "See the cover and progress, pause, skip or drag to another point without going back to the player.\n\nIt tells you which app is playing."
+    "zh": "看封面和进度，暂停、换歌、拖进度，不用切回播放器。\n\n写明现在是哪个应用在放，网页里的也算。\n\n装了“刘海岛”，还能让在放的歌出现在刘海旁边，在那里暂停和换歌。默认关着。",
+    "en": "See the cover and progress, pause, skip or drag to another point without going back to the player.\n\nIt tells you which app is playing.\n\nWith Notch island installed, the current song can appear beside the notch, where you can pause and skip. It’s off until you turn it on."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.5",
   "category": "audio",
   "platforms": [
     "macos"
@@ -84,6 +84,21 @@
         "music",
         "上一首"
       ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "island",
+      "type": "switch",
+      "title": {
+        "zh": "放歌时显示在刘海岛",
+        "en": "Show the song in Notch island"
+      },
+      "note": {
+        "zh": "要先装“刘海岛”。能看封面、暂停和换歌，暂停 10 秒后收起；有别的事时让开",
+        "en": "Needs Notch island. Shows the cover with pause and skip, hides 10 seconds after you pause, and makes way for anything else"
+      },
+      "default": false
     }
   ],
   "permissions": {

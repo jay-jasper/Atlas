@@ -5,12 +5,12 @@
     "en": "Cloud upload"
   },
   "summary": {
-    "zh": "传到你自己的存储，链接直接复制好",
-    "en": "Uploads to your own storage and copies the link"
+    "zh": "传到你自己的云存储或图床，链接直接复制好",
+    "en": "Uploads to your own storage or image host and copies the link"
   },
   "about": {
-    "zh": "图片、文件传到你自己的存储，传完链接已经复制好，直接贴出去。\n\n传到哪里由你填，不经过 Atlas 的服务器。传过的都能找回链接。",
-    "en": "Send pictures and files to your own storage. When it’s done, the link is already copied.\n\nYou decide where things go, and nothing passes through an Atlas server. Links to earlier uploads are easy to find again."
+    "zh": "图片、文件传到你自己的地方，传完链接已经复制好，直接贴出去。\n\nCloudflare R2、阿里云 OSS、腾讯云 COS 这类云存储都行，也能用兰空、Chevereto、SM.MS、ImgBB 或者别的图床，填网址和密钥就好。\n\n传到哪里由你填，不经过 Atlas 的服务器。密钥加密存在这台电脑上，不进备份，也不同步。传过的都能找回链接。",
+    "en": "Send pictures and files to a place of your own. When it’s done, the link is already copied.\n\nUse cloud storage such as Cloudflare R2 or Amazon S3, or an image host such as Lsky Pro, Chevereto, SM.MS or ImgBB. All it needs is the address and a key.\n\nYou decide where things go, and nothing passes through an Atlas server. Keys are encrypted on this computer, and they’re never backed up or synced. Links to earlier uploads are easy to find again."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -69,7 +69,9 @@
         "upload",
         "settings",
         "s3",
-        "设置"
+        "设置",
+        "图床",
+        "image host"
       ]
     }
   ],

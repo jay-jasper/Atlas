@@ -30,7 +30,7 @@ async function start(saved: Record<string, unknown> = {}, command?: string) {
 test("只有一个后台程序；没调过应用就什么都不接，开着窗口才勤快地看", async () => {
   const { app, programs, sent } = await start({}, "show");
   expect(programs).toEqual(["soundhub"]);
-  expect(sent).toEqual([{ to: 1, order: { out: [], in: [] }, lock: "", wants: {}, look: false }, { to: 1, look: true }]);
+  expect(sent).toEqual([{ to: 1, order: { out: [], in: [] }, lock: "", soft: -1, wants: {}, look: false }, { to: 1, look: true }]);
   await app.window("desk-show").pressClose();
   await app.wait(80);
   expect(sent.at(-1)).toEqual({ to: 1, look: false });
@@ -46,12 +46,12 @@ test("调一个应用只说那一个；调回原样就不再记它", async () =>
 });
 test("程序意外重启以后，先后、固定的麦克风、应用音量都再说一遍", async () => {
   const wants = { "a.music": { volume: 0.5, muted: false, device: "" } };
-  const { app, sent, line } = await start({ wants, options: { order: { out: ["bt", "spk"], in: [] }, lock: "mic", names: {} } });
+  const { app, sent, line } = await start({ wants, options: { order: { out: ["bt", "spk"], in: [] }, lock: "mic", names: {}, soft: 0.3 } });
   await app.host.send("program.end", { id: 1, code: 1, err: "" });
   await app.wait(80);
   await line({ ready: true }, 2);
   await app.wait(50);
-  expect(sent.at(-1)).toEqual({ to: 2, order: { out: ["bt", "spk"], in: [] }, lock: "mic", wants, look: false });
+  expect(sent.at(-1)).toEqual({ to: 2, order: { out: ["bt", "spk"], in: [] }, lock: "mic", soft: 0.3, wants, look: false });
 });
 test("往前排、固定麦克风；首页卡片有设备也有在出声的应用", async () => {
   const { app, sent, cards } = await start({}, "show");

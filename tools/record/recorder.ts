@@ -1,23 +1,47 @@
-// 录屏本身：同一份设置、同一个正在录的程序。命令和录像库都从这里走。
-import { activity, closePanel, openWindow, program, type Running, say, toast } from "atlas-sdk";
+// 录屏本身：同一份设置、同一个正在录的程序。命令、录像库、菜单栏都从这里走。
+import { activity, closePanel, menuBar, openWindow, program, type Running, say, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import { saved } from "../shared/saved";
+import { join } from "./clips";
 
-export const options = saved("options", { mic: "", camera: "", sound: true, fps: 60, wait: 3, after: "edit" });
+export type What = "area" | "window" | "screen";
+/** `area` 是上次框的那块，屏幕坐标，下次原样摆出来。 */
+export const options = saved("options", { mic: "", camera: "", sound: true, fps: 60, wait: 3, after: "edit", what: "area" as What, area: null as number[] | null });
 export type Options = ReturnType<typeof options>;
 export const change = (next: Partial<Options>) => void options.set({ ...options(), ...next });
 
-/** 正在录的这一段。`since` 是扣掉暂停以后从什么时候算起；停着的时候 `held` 是录了几秒。 */
-export const live = signal<{ since: number; held: number | null; path: string } | null>(null);
+/** 正在录的这一段。`since` 是扣掉暂停以后从什么时候算起；停着的时候 `held` 是录了几秒。`making` 是录完了，正在合上摄像头。 */
+export const live = signal<{ since: number; held: number | null; path: string; making?: boolean } | null>(null);
 /** 存好了几段，录像库跟着它重新看。 */
 export const made = signal(0);
 /** 录像库开着的窗口。录的时候要让开，不然自己也录进去。 */
 export const studio: { window?: { hide: () => void; show: () => void } } = {};
 
+interface Word {
+  /** 开录前那条上最后选的，下次照旧。 */
+  chose?: Partial<Options>;
+  began?: boolean;
+  path?: string;
+  paused?: boolean;
+  at?: number;
+  /** 写文件出了错，这一段先存成这个，后面录进了 `path`。 */
+  part?: string;
+  /** 录完了，正在合上摄像头。 */
+  making?: boolean;
+  /** 这一段不要了。 */
+  over?: boolean;
+  said?: string;
+  problem?: string;
+  file?: string;
+  because?: string;
+  /** 在角上的小图里点了剪辑。 */
+  edit?: string;
+}
 let helper: Running | undefined;
 let starting = false;
 
-export async function start(what: "area" | "screen"): Promise<void> {
+/** 摆出开录前那条；正在录就停。`quick` 是照上次的直接录。 */
+export async function start(what?: What, quick = false): Promise<void> {
   if (helper) return stop();
   if (starting) return;
   starting = true;
@@ -27,46 +51,71 @@ export async function start(what: "area" | "screen"): Promise<void> {
     // 要剪的，光标单独存，到剪辑台再画；不剪就直接画进去
     const edit = o.after === "edit";
     let next = "";
-    helper = await program.start<{ began?: boolean; path?: string; paused?: boolean; at?: number; said?: string; problem?: string; file?: string; because?: string } | null>("record", ["record"], {
+    const parts: string[] = [];
+    let mine: Running | undefined;
+    let away = true;
+    const idle = () => {
+      live.set(null);
+      activity.end("record");
+    };
+    /** 录完了，或者没录成。录完的小图还在角上，那个程序留着，再录就另开一个。 */
+    const back = () => {
+      if (!away) return;
+      away = false;
+      if (helper === mine) helper = undefined;
+      idle();
+      studio.window?.show();
+    };
+    mine = helper = await program.start<Word | null>("record", ["record"], {
       message(m) {
         if (!m) return;
+        if (m.chose) change(m.chose);
         if (m.began) {
           live.set({ since: Date.now(), held: null, path: m.path ?? "" });
           activity.set({ id: "record", title: say("正在录屏", "Recording the screen"), since: Date.now(), command: "stop" });
+        }
+        if (m.part) {
+          parts.push(m.part);
+          live.update((now) => now && { ...now, path: m.path ?? "" });
+          made.update((n) => n + 1);
+          toast(say("写文件时出了错，刚才几秒可能没录上。前面的留着，正接着录进一个新文件", "There was a problem writing the file, so the last few seconds may be missing. Earlier video is kept, and recording continues in a new file"), true);
         }
         if (m.paused !== undefined) {
           const since = Date.now() - (m.at ?? 0) * 1000;
           live.update((now) => now && { ...now, since, held: m.paused ? (m.at ?? 0) : null });
           activity.set({ id: "record", title: m.paused ? say("录屏暂停了", "Recording paused") : say("正在录屏", "Recording the screen"), since: m.paused ? undefined : since, command: "stop" });
         }
+        if (m.making) {
+          live.update((now) => now && { ...now, held: m.at ?? 0, making: true });
+          activity.set({ id: "record", title: say("正在合上摄像头", "Adding the camera") });
+        }
+        if (m.over) idle();
         if (m.said) toast(m.said);
         if (m.problem) toast(m.problem, true);
-        if (m.file) { if (edit) next = m.file; void done(m.file, m.because ?? "", edit); }
+        if (m.edit) openWindow("edit", { files: [m.edit] });
+        if (m.file) {
+          made.update((n) => n + 1);
+          if (parts.length) toast(say(`这次录成了 ${parts.length + 1} 段，都在录像库里`, `This recording is in ${parts.length + 1} parts, all in the library`));
+          if (m.because) toast(say(`录屏停了：${m.because}。前面的已经存好`, `Recording stopped: ${m.because}. What was recorded is saved`), true);
+          if (edit) {
+            next = m.file;
+            // 先去剪，后面慢慢合。没合成的，录像库里用到时会再试
+            join(m.file).catch(() => {});
+          } else back();
+          for (const part of parts) join(part).catch(() => {}); // 录完才合，录着的时候不和它抢
+        }
       },
       end({ err }) {
-        helper = undefined;
-        live.set(null);
-        activity.end("record");
-        studio.window?.show();
+        back();
         if (next) openWindow("edit", { files: [next] }); // 录像库回来以后再开，才在最前面
         if (err.trim()) toast(err.trim(), true);
       },
     });
     studio.window?.hide();
-    await helper.send({ do: "start", what, ...o, drawn: !edit });
+    await helper.send({ do: "start", ...o, what: what ?? o.what, quick, drawn: !edit, bar: menuBar.on() });
   } finally {
     starting = false;
   }
-}
-async function done(file: string, because: string, edit: boolean): Promise<void> {
-  live.set(null);
-  activity.end("record");
-  made.update((n) => n + 1);
-  if (because) toast(say(`录屏停了：${because}。前面的已经存好`, `Recording stopped: ${because}. What was recorded is saved`), true);
-  if (edit) return;
-  if (!because) toast(say("已存好", "Saved"));
-  // 录像库开着，新的一段就在最上面，不用再打开访达
-  if (!studio.window) await program.json("record", ["reveal", file]);
 }
 export const stop = async () => void (await helper?.send({ do: "stop" }));
 export const need = (what: string) => async () => {

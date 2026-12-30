@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 const area = [0, 25, 1440, 875];
-async function studio(more: Record<string, unknown> = {}) {
+async function studio(more: Record<string, unknown> = {}, platform = "macos") {
   const said: [string, any][] = [];
   const note = (name: string, answer: unknown) => async (data: unknown) => (said.push([name, data]), answer);
   const handlers = {
@@ -12,9 +12,9 @@ async function studio(more: Record<string, unknown> = {}) {
     "ui.toast": note("toast", null), "windows.move": note("move", { before: [0, 25, 800, 600], bounds: area, target: area }),
     "commands.save": note("save", true), "commands.delete": note("delete", true), ...more,
   };
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1120, height: 740, storage: { started: "yes" }, host: { handlers } } as never);
+  const app = await open("./App.tsx", { platform, locale: "zh-CN", width: 1120, height: 740, storage: { started: "yes" }, host: { handlers } } as never);
   await app.host.send("run", { command: "studio", input: null });
-  await app.waitFor("id:board");
+  await app.waitFor("role:radio[布局]");
   const of = (name: string) => said.filter(([one]) => one === name).map(([, data]) => data);
   /** 从屏幕的一处拖到另一处，都用比例写。 */
   const pull = async (from: [number, number], to: [number, number]) => {
@@ -22,71 +22,160 @@ async function studio(more: Record<string, unknown> = {}) {
     const at = ([x, y]: [number, number]) => ({ x: x * width, y: y * height });
     await app.touch([{ id: 1, actions: [{ type: "down", target: "id:board", position: at(from) }, { type: "move", position: at(to) }, { type: "up" }] }]);
   };
-  const kept = () => JSON.parse(app.storage().saved ?? "[]") as { title: string; frame: number[] }[];
+  const kept = () => JSON.parse(app.storage().saved ?? "[]") as { id: string; title: string; frame: number[] }[];
   return { app, of, pull, kept };
 }
 const round = (frame: number[]) => frame.map((n) => Math.round(n * 1000) / 1000);
 
-test("刚打开什么都没选；拖一块，起名，存成命令；再拖边改大小，存回同一条", async () => {
+test("第一页：写的是用户现在的键；点一格，动的是大窗口后面的窗口，不是 Atlas 自己，也不是不管的应用", async () => {
+  const { app, of } = await studio({ "commands.hotkeyList": [{ id: "left", title: "左半屏", keys: "ctrl+alt+h", problem: null }, { id: "right", title: "右半屏", keys: "ctrl+alt+right", problem: "和“别的”撞了" }] });
+  await app.waitFor("现在动的是“备忘录”");
+  expect(app.shows("⌃⌥H")).toBe(true);
+  expect(app.shows("⌃⌥←")).toBe(false);
+  expect(app.shows("“右半屏”的键用不了：和“别的”撞了")).toBe(true);
+  expect(app.shows("id:shadow")).toBe(false);
+  await app.press("role:button[右半屏]");
+  expect(of("move")).toEqual([{ id: 3, frame: [0.5, 0, 0.5, 1], gap: 0, margin: 0, screen: 0 }]);
+});
+test("第一页：方向键走格子，回车放过去；一开始没有选中的", async () => {
+  const { app, of } = await studio();
+  await app.waitFor("现在动的是“备忘录”");
+  await app.keyboard.press("enter");
+  expect(of("move")).toEqual([]);
+  await app.keyboard.press("down");
+  await app.keyboard.press("right");
+  await app.keyboard.press("enter");
+  expect(of("move").map((m) => m.frame)).toEqual([[0, 0, 1, 0.5]]);
+});
+test("第一页：点键就录，换的是同一份快捷键", async () => {
+  const { app, of } = await studio({ "commands.setHotkey": async (data: unknown) => (keyed.push(data), true) }, "linux"); // 离屏的 Mac 不把按键交给录键框
+  const keyed: unknown[] = [];
+  await app.waitFor("现在动的是“备忘录”");
+  await app.press("label:左半屏的快捷键");
+  await app.keyboard.press("ctrl+alt+h");
+  await app.waitUntil(() => keyed.length > 0);
+  expect(keyed).toEqual([{ id: "left", keys: "ctrl+alt+h" }]);
+  expect(of("move")).toEqual([]);
+});
+test("没有权限：整页说清楚，点“去允许”就去问；允许了自己回来", async () => {
+  let allowed = "none";
+  let asked = 0;
+  const { app } = await studio({
+    "windows.status": () => ({ allowed, systemSnap: false }),
+    "windows.front": () => {
+      asked++;
+      if (allowed === "none") throw new Error("system:accessibility");
+      return { id: 1, app: "dev.atlas.app", name: "Atlas", bounds: [100, 100, 900, 600], screen: 0, screens: [{ frame: [0, 0, 1440, 900], area }] };
+    },
+  });
+  await app.waitFor("先让 Atlas 能动窗口");
+  expect(app.shows("role:button[左半屏]")).toBe(false);
+  await app.press("label:去允许");
+  expect(asked).toBe(1);
+  await app.press("role:radio[拖动]");
+  expect(app.shows("label:去允许")).toBe(true);
+  await app.press("role:radio[位置]");
+  allowed = "all";
+  await app.waitFor("现在动的是“备忘录”");
+});
+
+test("画一个新位置：拖一块，起名，存下来就回到第一页；再改大小，存回同一条；能删", async () => {
   const { app, of, pull, kept } = await studio();
+  await app.press("label:画一个新位置");
   expect(app.shows("id:area")).toBe(false);
   await pull([0.02, 0.05], [0.4, 0.95]);
-  await app.press("label:存成命令");
+  await app.press("label:存下来");
   expect(of("save")).toEqual([]);
   expect(of("toast").at(-1).text).toBe("先起个名字");
   await app.type("label:名字", "左窄");
-  await app.press("label:存成命令");
+  await app.press("label:存下来");
   expect(round(of("save")[0].preview.frame)).toEqual([0, 0, 0.417, 1]);
+  await app.press("label:改“左窄”");
   await pull([0.415, 0.5], [0.5, 0.5]);
   await app.press("label:保存修改");
   expect(of("save")[1].id).toBe(of("save")[0].id);
   expect(kept().map((one) => [one.title, ...round(one.frame)])).toEqual([["左窄", 0, 0, 0.5, 1]]);
+  await app.press("label:改“左窄”");
   await app.press("label:删除");
   await app.press("label:删掉");
-  expect([of("delete").length, kept(), app.shows("id:area")]).toEqual([1, [], false]);
-});
-test("自带的拖一下就是新位置，点空白处放下", async () => {
-  const { app, of, pull } = await studio();
-  await app.press("role:option[左半屏]");
-  expect(app.shows("⌃⌥←")).toBe(true);
-  expect(app.shows("label:删除")).toBe(false);
-  await pull([0.25, 0.5], [0.5, 0.5]);
-  expect(app.shows("label:存成命令")).toBe(true);
-  await pull([0.95, 0.5], [0.95, 0.5]);
-  expect([app.shows("id:area"), of("save").length]).toEqual([false, 0]);
-});
-test("放过去的是工作台后面的窗口，不是 Atlas 自己，也不是不管的应用", async () => {
-  const { app, of } = await studio();
-  await app.press("role:option[右半屏]");
-  await app.press("label:把“备忘录”放过来");
-  expect(of("move")).toEqual([{ id: 3, frame: [0.5, 0, 0.5, 1], gap: 0, margin: 0, screen: 0 }]);
+  expect([of("delete").length, kept(), app.shows("label:改“左窄”")]).toEqual([1, [], false]);
+  // 删错了能拿回来，编号不变，快捷键和屏幕边上选的才接得上
+  await app.press("label:撤销");
+  expect(kept().map((one) => [one.id, one.title])).toEqual([[of("save")[0].id, "左窄"]]);
+  expect([app.shows("label:改“左窄”"), app.shows("label:撤销")]).toEqual([true, false]);
 });
 test("Atlas 没答应存：说清楚怎么办，画好的还在", async () => {
   const { app, of, pull, kept } = await studio({ "commands.save": false });
+  await app.press("label:画一个新位置");
   await pull([0.02, 0.05], [0.4, 0.95]);
   await app.type("label:名字", "左窄");
-  await app.press("label:存成命令");
+  await app.press("label:存下来");
   expect(of("toast").at(-1).text).toContain("没存成");
   expect([kept(), app.shows("id:area")]).toEqual([[], true]);
 });
-test("没有权限也能画，只是没有放过去的按钮", async () => {
-  const { app, pull } = await studio({ "windows.status": { allowed: "none", systemSnap: false } });
-  await pull([0.02, 0.05], [0.4, 0.95]);
-  expect([app.shows("id:area"), app.shows("label:把“备忘录”放过来")]).toEqual([true, false]);
+
+test("拖动：点一条边改它放什么，能分段；恢复以后能反悔；马上告诉 Atlas", async () => {
+  const snaps: any[] = [];
+  const db = table();
+  const { app } = await studio({ "db.run": db.run, "windows.snap": (data: any) => void snaps.push(data), "settings.all": { gap: 0, margin: 0, ignore: [], edge: true, center: true } });
+  const at = (edge: string) => snaps.at(-1).zones.filter((z: any) => z.at === edge).map((z: any) => [z.part ?? null, ...round(z.frame)]);
+  await app.press("role:radio[拖动]");
+  expect([snaps.at(-1).center, at("top")]).toEqual([true, [[null, 0, 0, 1, 1]]]);
+  expect(app.shows("role:radiogroup[放到哪]")).toBe(false);
+  await app.press("id:edge-top-0");
+  await app.press("role:radiogroup[这条边分几段] >> role:radio[2]");
+  await app.press("id:edge-top-1");
+  await app.press("role:radiogroup[放到哪] >> role:radio[合适大小]");
+  await app.waitUntil(() => at("top").length === 2 && at("top")[1][1] === 0.2);
+  expect(at("top")).toEqual([[[0, 0.5], 0, 0, 0.5, 1], [[0.5, 1], 0.2, 0.2, 0.6, 0.6]]);
+  await app.press("role:radiogroup[放到哪] >> role:radio[不放]");
+  await app.waitUntil(() => at("top").length === 1);
+  await app.press("label:全部恢复成原来的");
+  await app.waitUntil(() => at("top")[0]?.[0] === null);
+  await app.press("label:换回我的");
+  await app.waitUntil(() => at("top")[0]?.[0] !== null);
+  expect(JSON.parse(db.rows.edges!).top).toEqual(["left", ""]);
 });
 
-test("手感：开关和间距都存；只列常用的键；能回去画位置", async () => {
-  const { app } = await studio();
+test("键位图：再按一个键就放好先前那个窗口，数字是自己的；再叫一次就收起", async () => {
+  const front = { id: 3, app: "a.notes", name: "备忘录", bounds: [0, 25, 800, 600], screen: 0, screens: [{ frame: [0, 0, 1440, 900], area }] };
+  const { app, of } = await studio({ "windows.front": front, "commands.hotkeyList": [{ id: "left", title: "左半屏", keys: "ctrl+alt+h", problem: null }] });
+  await app.host.send("run", { command: "keys", input: null });
+  await app.waitUntil(() => app.windowIds().includes("keymap"));
+  await app.keyboard.press("h");
+  await app.waitUntil(() => of("move").length === 1);
+  expect(of("move")[0]).toEqual({ id: 3, frame: [0, 0, 0.5, 1], gap: 0, margin: 0 });
+  await app.waitUntil(() => !app.windowIds().includes("keymap"));
+  await app.host.send("run", { command: "keys", input: null });
+  await app.waitUntil(() => app.windowIds().includes("keymap"));
+  await app.host.send("run", { command: "keys", input: null });
+  await app.waitUntil(() => !app.windowIds().includes("keymap"));
+});
+test("按住 ⌃⌥：键位图出来，松开就收；松得比它出来还快就不出", async () => {
+  const { app } = await studio({ "commands.hotkeyList": [{ id: "left", title: "左半屏", keys: "ctrl+alt+left", problem: null }] });
+  const there = () => app.windowIds().includes("keymap");
+  await app.host.send("windows.hold", { on: true } as never);
+  await app.waitUntil(there);
+  await app.host.send("windows.hold", { on: false } as never);
+  await app.waitUntil(() => !there());
+  await app.host.send("windows.hold", { on: true } as never);
+  await app.host.send("windows.hold", { on: false } as never);
+  await app.wait(200);
+  expect(there()).toBe(false);
+});
+
+test("手感：开关和间距都存；这里只列不是位置的键", async () => {
+  const { app } = await studio({ "commands.hotkeyList": [["left", "左半屏"], ["grid", "选一块地方放窗口"]].map(([id, title]) => ({ id, title, keys: "", problem: null })) });
   const saved = () => app.host.calls().filter((one) => one.name === "settings.set").map((one) => one.data);
   await app.host.send("configure", null as never);
   await app.waitFor("label:窗口之间");
   await app.press("role:switch[一起调大小]");
+  await app.press("role:switch[按住 ⌃⌥ 看键位]");
   await app.press("role:radio[⌥⌘]");
-  expect(saved()).toEqual([{ id: "link", value: true }, { id: "drag", value: "cmd+alt" }]);
-  expect(app.shows("左半屏")).toBe(true);
-  expect(app.shows("左上")).toBe(false);
+  expect(saved()).toEqual([{ id: "link", value: true }, { id: "hold", value: true }, { id: "drag", value: "cmd+alt" }]);
+  expect([app.shows("选一块地方放窗口"), app.shows("左半屏")]).toEqual([true, false]);
   await app.press("role:radio[位置]");
-  expect(app.shows("id:board")).toBe(true);
+  await app.waitFor("role:button[左半屏]");
 });
 
 const screens = [{ id: "A", frame: [0, 0, 1440, 900], area }];
@@ -134,6 +223,8 @@ test("布局：存下现在的窗口，换一格成任意窗口，放回去时�
   await app.press("label:删除");
   await app.press("label:删掉");
   expect(saved()).toEqual([]);
+  await app.press("label:撤销");
+  expect(saved().map((one) => one.title)).toEqual(["写作"]);
 });
 test("布局的命令：没开的应用在后台打开，等到窗口再放；没装的说清楚", async () => {
   let opened = false;
@@ -205,6 +296,22 @@ test("第一次打开：先动一下后面的窗口，能放回去，跳过以�
   expect(moved[1]).toEqual({ id: 3, bounds: [0, 25, 800, 600] });
   expect([app.shows("⌃⌥←"), app.shows("label:打开系统设置")]).toEqual([true, true]);
   await app.press("label:跳过");
-  expect(app.shows("id:board")).toBe(true);
+  await app.waitFor("role:button[左半屏]");
   expect(app.storage().started).toBe("yes");
+});
+test("布局图上直接拖：拖边两格一起变，拖到另一格上对调", async () => {
+  const { app, saved } = await layouts({ "windows.list": () => [[3, "a.notes", "备忘录", 0], [4, "b.mail", "邮件", 720]].map(([id, name, title, x]) => ({ id, app: name, name: title, title: "", bounds: [x, 25, 720, 875], screen: 0 })) });
+  await app.waitFor("role:button[邮件]");
+  const mine = "role:group[屏幕和窗口] >> role:button[备忘录]";
+  await app.type("label:名字", "写作");
+  await app.press("label:存成布局");
+  const box = app.layout(mine)!;
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => app.touch([{ id: 1, actions: [{ type: "down", target: mine, position: from }, { type: "move", position: to }, { type: "up" }] }] as never);
+  await drag({ x: box.width - 3, y: 200 }, { x: box.width - 3 + box.width / 2, y: 200 });
+  await app.press("label:保存修改");
+  expect((saved()[0]!.windows as any[]).map((w) => [w.app, ...w.frame])).toEqual([["a.notes", 0, 0, 0.75, 1], ["b.mail", 0.75, 0, 0.25, 1]]);
+  const wide = app.layout(mine)!.width;
+  await drag({ x: 60, y: 200 }, { x: wide + 40, y: 200 });
+  await app.press("label:保存修改");
+  expect((saved()[0]!.windows as any[]).map((w) => [w.app, ...w.frame])).toEqual([["b.mail", 0, 0, 0.75, 1], ["a.notes", 0.75, 0, 0.25, 1]]);
 });

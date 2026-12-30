@@ -1,9 +1,10 @@
 // 待办存在数据库里。这里管存、撤销、同步，不管界面。
 import { db, say, sync, type SyncChange, type SyncItem, type Value } from "atlas-sdk";
 import { computed, signal } from "nsh";
-import { current, finish, LATER, listsOf, momentOf, postpone, type Todo } from "./plan";
+import { current, type Drop, finish, LATER, listsOf, momentOf, postpone, type Todo } from "./plan";
 import { saved } from "../shared/saved";
 import { keyOf, plus, type Said } from "../shared/when";
+import { dayText, timeText } from "./words";
 
 const rows = signal<Todo[] | null>(null);
 /** 过了半夜会变，见 `beat`。 */
@@ -15,14 +16,15 @@ export const todos = computed(() => (rows() ?? []).map((t) => current(t, today()
 export const loaded = () => rows() !== null;
 export const byId = (id: string) => todos().find((t) => t.id === id);
 
-const COLUMNS = ["id", "title", "day", "time", "repeat", "first", "note", "noteTitle", "done", "made", "changed", "told", "list", "memo", "steps", "source", "sourceName"] as const;
+const COLUMNS = ["id", "title", "day", "time", "repeat", "first", "note", "noteTitle", "done", "made", "changed", "told", "list", "memo", "steps", "source", "sourceName", "minutes", "rank"] as const;
 const put = (t: Todo) => ({ sql: `INSERT OR REPLACE INTO todos (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`, params: COLUMNS.map((c): Value => t[c]) });
 const make = db.run([{ sql: `CREATE TABLE IF NOT EXISTS todos (id TEXT PRIMARY KEY, title TEXT NOT NULL, day TEXT, time INTEGER, repeat TEXT NOT NULL DEFAULT '', first TEXT,
-  note TEXT, noteTitle TEXT NOT NULL DEFAULT '', done INTEGER, made INTEGER NOT NULL, changed INTEGER NOT NULL, told TEXT, list TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '', steps TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', sourceName TEXT NOT NULL DEFAULT '')` }]);
+  note TEXT, noteTitle TEXT NOT NULL DEFAULT '', done INTEGER, made INTEGER NOT NULL, changed INTEGER NOT NULL, told TEXT, list TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '', steps TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', sourceName TEXT NOT NULL DEFAULT '', minutes INTEGER, rank REAL)` }]);
 const ready = make.then(async () => {
-  // 有清单以前建的表
+  // 以前建的表，少哪几项补哪几项
   const columns = await db.query<{ name: string }>("PRAGMA table_info(todos)");
-  if (columns.length && !columns.some((one) => one.name === "sourceName")) await db.run(Object.keys(LATER).map((name) => ({ sql: `ALTER TABLE todos ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''` })));
+  const missing = Object.entries(LATER).filter(([name]) => !columns.some((one) => one.name === name));
+  if (columns.length && missing.length) await db.run(missing.map(([name, empty]) => ({ sql: `ALTER TABLE todos ADD COLUMN ${name} ${empty === null ? "REAL" : "TEXT NOT NULL DEFAULT ''"}` })));
 });
 export async function load(): Promise<void> {
   await ready;
@@ -93,6 +95,27 @@ export async function later(id: string, day: string, time: number | null): Promi
   const todo = byId(id);
   if (todo) await act(say(`“${short(todo.title)}”推迟了`, `Postponed “${short(todo.title)}”`), postpone(todo, day, time));
 }
+/** 挪到哪天几点、换先后，几件算一步。重复的只挪这一次。 */
+export async function move(ids: string[], to: Drop & { minutes?: number }): Promise<void> {
+  const all = ids.flatMap((id) => byId(id) ?? []).filter((t) => t.done === null);
+  const moved = all.flatMap((t): Todo[] => {
+    const time = to.day === null ? null : to.time === undefined ? t.time : to.time;
+    const more = { ...(to.rank === undefined ? {} : { rank: to.rank }), ...(to.minutes === undefined ? {} : { minutes: to.minutes }) };
+    if (to.day === t.day && time === t.time) return Object.keys(more).length ? [{ ...t, ...more }] : [];
+    if (to.day === null) return [{ ...t, day: null, time: null, repeat: "", first: null, ...more }];
+    const next = postpone(t, to.day, time);
+    return [...next.slice(0, -1), { ...next.at(-1)!, ...more }];
+  });
+  if (!moved.length) return;
+  const where = to.day === null ? say("没定日子", "no date") : [dayText(to.day), typeof to.time === "number" ? timeText(to.time) : ""].filter(Boolean).join(" ");
+  const same = all.every((t) => t.day === to.day && (to.time === undefined || to.time === t.time));
+  const name = all.length > 1 ? say(`${all.length} 件`, `${all.length} to-dos`) : say(`“${short(all[0]!.title)}”`, `“${short(all[0]!.title)}”`);
+  await act(same ? say(`${name}换了位置`, `Reordered ${name}`) : say(`${name}挪到${where}了`, `Moved ${name} to ${where}`), moved);
+}
+/** 到点了没空，往后推 10 分钟。 */
+export const putOff = (id: string) => { const at = new Date(Date.now() + 600_000); return later(id, keyOf(at), at.getHours() * 60 + at.getMinutes()); };
+/** 过期的都挪到今天，算一步。 */
+export const tidy = () => move(todos().filter((t) => t.done === null && t.day !== null && t.day < today()).map((t) => t.id), { day: today() });
 /** 一次收好几件，算一步。 */
 export async function collect(all: { title: string; memo: string; source: string; sourceName: string }[]): Promise<void> {
   const now = Date.now();

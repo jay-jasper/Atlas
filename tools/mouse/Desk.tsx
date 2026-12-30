@@ -1,41 +1,90 @@
 // 鼠标自己的窗口：左边画着一只鼠标，每个键做什么就写在线的另一头；右边画着滚三格会怎么走。
-import { accent, AppsSetting, Desk as Frame, DeskBar, fade, page, program, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Toggle, Choices } from "atlas-sdk";
-import { Canvas, type JSX, resource, Scroll, signal, Text, View } from "nsh";
+import { accent, Act, AppsSetting, Desk as Frame, DeskBar, fade, page, perform, program, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Symbol, toast, Toggle, Choices } from "atlas-sdk";
+import { Canvas, cleanup, effect, type JSX, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { ShortcutInput } from "nsh/base";
+import { Menu, windowState } from "nsh/desktop";
+import { appName, apps } from "../shared/apps";
+import { Slide } from "../shared/Controls";
+import { type Combo, parseKeys } from "../shared/keys";
 import { saved } from "../shared/saved";
+import { type Chosen, follow, Picker, RunRow } from "./commands";
+import { spell } from "./spell";
 
 /** 每只鼠标的方向，按它的编号。没写的和系统一样。 */
 export const natural = saved<Record<string, boolean>>("natural", {});
-const ACTIONS = () => [
+/** 每只鼠标的指针比原来快几倍。没写的不改。 */
+export const speeds = saved<Record<string, number>>("speeds", {});
+/** 选了“按一个快捷键”的键，按的是哪个。 */
+export const combos = saved<Record<string, Combo>>("combos", {});
+/** 选了“运行一条命令”的键，运行的是哪条。 */
+export const runs = saved<Record<string, Chosen>>("runs", {});
+/** 第 5 个以后的键各做什么，按系统给它的编号。用户按一下加进来的。 */
+export const more = saved<Record<string, string>>("more", {});
+/** 正等着用户按一下要加的键。 */
+export const learning = signal(false);
+/** 用户给某个应用挑的后退前进的发法，没写的由 `native/Rules.swift` 的 `way` 决定。 */
+export const ways = saved<Record<string, "swipe" | "raw" | "keys">>("ways", {});
+const ACTIONS = (id: string) => [
   { value: "none", title: say("不管它", "Leave alone") }, { value: "back", title: say("后退", "Back") }, { value: "forward", title: say("前进", "Forward") },
+  ...(id === "middle" ? [{ value: "auto", title: say("自动滚动", "Auto scroll") }] : []),
   { value: "drag", title: say("按住拖动切换桌面", "Drag to switch desktops") }, { value: "windows", title: say("看所有窗口", "Show all windows") },
   { value: "app", title: say("看这个应用的窗口", "Show this app’s windows") }, { value: "left", title: say("左边的桌面", "Desktop to the left") }, { value: "right", title: say("右边的桌面", "Desktop to the right") },
   { value: "copy", title: say("复制", "Copy") }, { value: "paste", title: say("粘贴", "Paste") }, { value: "close", title: say("关闭标签或窗口", "Close tab or window") },
+  { value: "keys", title: say("按一个快捷键", "Press a shortcut") }, { value: "run", title: say("运行一条命令", "Run a command") },
+  { value: "play", title: say("播放或暂停", "Play or pause") }, { value: "previous", title: say("上一首", "Previous track") }, { value: "next", title: say("下一首", "Next track") },
+  { value: "louder", title: say("大声一点", "Volume up") }, { value: "quieter", title: say("小声一点", "Volume down") }, { value: "mute", title: say("静音", "Mute") },
 ];
-/** `at` 是这个键在画里的高度，线和下拉菜单都对着它。 */
-const BUTTONS = [
-  { id: "middle", at: 58, name: () => say("中键", "Middle button") },
-  { id: "front", at: 124, name: () => say("侧键，靠前的", "Side button, front") },
-  { id: "rear", at: 190, name: () => say("侧键，靠后的", "Side button, rear") },
+/** `at` 是这个键在画里的高度，线和下拉菜单都对着它；`number` 是系统给它的编号。 */
+export const BUTTONS = [
+  { id: "middle", number: "2", at: 58, name: () => say("中键", "Middle button") },
+  { id: "front", number: "4", at: 124, name: () => say("侧键，靠前的", "Side button, front") },
+  { id: "rear", number: "3", at: 190, name: () => say("侧键，靠后的", "Side button, rear") },
 ] as const;
-const does = (id: string) => String(setting(id) ?? "none");
+/** 全部能设的键：编号和它做什么。第 5 个以后的直接拿编号当名字。 */
+export const buttons = () => [...BUTTONS.map(({ id, number }) => ({ id: id as string, number: number as string })), ...Object.keys(more()).map((id) => ({ id, number: id }))];
+export const does = (id: string) => more()[id] ?? String(setting(id) ?? "none");
+export const nameOf = (id: string) => BUTTONS.find((b) => b.id === id)?.name() ?? say(`第 ${Number(id) + 1} 个键`, `Button ${Number(id) + 1}`);
+/** 写在一句话里的叫法。 */
+export const calledOf = (id: string) => (id === "front" ? say("靠前的侧键", "Front side button") : id === "rear" ? say("靠后的侧键", "Rear side button") : nameOf(id));
+const put = (id: string, what: string) => void perform(() => (id in more() ? more.set({ ...more(), [id]: what }) : saveSetting(id, what)));
+/** 程序说按了一个能加的键。 */
+export async function learned(number: number): Promise<void> {
+  learning.set(false);
+  const id = String(number);
+  if (id in more()) return toast(say(`${nameOf(id)}已经加过了`, `${nameOf(id)} is already in the list`));
+  await more.set({ ...more(), [id]: "none" });
+}
 
 export function Desk() {
   const mice = resource(() => program.json<{ key: string; name: string }[]>("mouse", ["mice"], { seconds: 10 }).catch(() => []));
   const names = () => (mice() ?? []).map((m) => m.name);
+  const picking = signal<string | null>(null);
+  /** 选了“运行一条命令”就马上接着挑。 */
+  const change = (id: string, what: string) => { put(id, what); if (what === "run") picking.set(id); };
+  follow(() => picking() !== null || buttons().some(({ id }) => does(id) === "run"));
   const [on, wheel, smooth] = [() => setting("on") === true, () => setting("wheel") === true, () => setting("smooth") !== false];
   return (
+    <View style={{ flex: 1 }}>
     <Frame>
       <DeskBar clear title={say("鼠标", "Mouse")} note={names().length ? say(`接着 ${names().join("、")}`, `Connected: ${names().join(", ")}`) : mice() ? say("现在没有接普通鼠标。触控板和妙控鼠标不受影响", "No ordinary mouse connected. Trackpads and Magic Mouse aren’t affected") : ""} />
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 28, gap: 28, flexDirection: "row", alignItems: "stretch" }}>
-          <Half title={say("按键和指针", "Buttons and pointer")} label={say("鼠标增强", "Mouse buttons")} id="on" command="toggle" on={on()} picture={<Mouse lit={on()} />}>
-            <If when={BUTTONS.some(({ id }) => does(id) === "drag")}>
+          <Half title={say("按键和指针", "Buttons and pointer")} label={say("鼠标增强", "Mouse buttons")} id="on" on={on()} picture={<Mouse lit={on()} change={change} />}>
+            <If when={buttons().some(({ id }) => does(id) === "drag")}>
               <Text style={{ paddingVertical: 8, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("按住那个键往左推，右边的桌面过来；往右推，左边的过来；往上看所有窗口，往下看这个应用的窗口。只点一下也是看所有窗口", "Hold the button and push left for the desktop on the right, or right for the one on the left. Push up to see all windows, down for just this app’s. A single click shows all windows")}</Text>
             </If>
+            <If when={does("middle") === "auto"}>
+              <Text style={{ paddingVertical: 8, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("按住中键推开，页面就朝那边一直滚，推得越远越快，松手就停。点一下也行，再点一下停。点在链接上还是打开链接", "Hold the middle button and push: the page keeps scrolling that way, faster the farther you push, until you let go. A click starts it too, and another click stops it. Links still open as usual")}</Text>
+            </If>
+            <Each of={BUTTONS.map((b) => b.id)}>{(id) => <Detail id={id()} choose={() => picking.set(id())} />}</Each>
+            <Each of={Object.keys(more())}>{(id) => <Another id={id()} change={(what) => change(id(), what)} choose={() => picking.set(id())} />}</Each>
+            <Learn on={on()} />
+            <Each of={mice() ?? []} key={(m) => m.key}>{(mouse) => <Speed id={mouse().key} name={mouse().name} />}</Each>
+            <If when={mice()?.length === 0}><SettingRow title={say("指针速度", "Pointer speed")} note={say("插上普通鼠标以后，能给每只单独调", "Plug in an ordinary mouse to set its speed")} /></If>
             <SettingRow title={say("关掉指针加速度", "Turn off pointer acceleration")} note={say("手移多远，指针就移多远。关掉鼠标增强就改回来", "The pointer moves exactly as far as your hand. Turn mouse buttons off and it goes back")}>
               <Toggle bare label={say("关掉指针加速度", "Turn off pointer acceleration")} value={setting("linear") === true} onChange={(next) => void saveSetting("linear", next)} />
             </SettingRow>
-            <Skip id="skip" label={say("在这些应用里不管按键", "Leave buttons alone in these apps")} />
+            <Rest />
           </Half>
           <View style={{ width: 1, backgroundColor: fade(page().text, 0.1) }} />
           <Half title={say("滚轮", "Wheel")} label={say("平滑滚动", "Smooth scrolling")} id="wheel" command="scroll" on={wheel()} picture={<Glide smooth={smooth()} speed={Number(setting("speed") ?? 60)} />}>
@@ -54,10 +103,12 @@ export function Desk() {
         </View>
       </Scroll>
     </Frame>
+    <If when={picking()}>{(id) => <Picker title={say(`${calledOf(id())}运行哪条命令`, `Command for ${calledOf(id()).toLowerCase()}`)} now={runs()[id()]?.command} pick={(one) => runs.set({ ...runs(), [id()]: one })} close={() => picking.set(null)} />}</If>
+    </View>
   );
 }
 
-function Half(props: { title: string; label: string; id: string; command: string; on: boolean; picture: JSX.Element; children?: JSX.Element }) {
+function Half(props: { title: string; label: string; id: string; command?: string; on: boolean; picture: JSX.Element; children?: JSX.Element }) {
   return (
     <View style={{ flex: 1, gap: 12 }}>
       <View style={{ minHeight: 30, gap: 12, flexDirection: "row", alignItems: "center" }}>
@@ -68,7 +119,7 @@ function Half(props: { title: string; label: string; id: string; command: string
       <View style={{ height: 268, borderRadius: 16, overflow: "hidden", backgroundColor: page().shore }}>{props.picture}</View>
       <View>
         {props.children}
-        <Shortcuts only={[props.command]} />
+        <If when={props.command}>{(command) => <Shortcuts only={[command()]} />}</If>
       </View>
     </View>
   );
@@ -93,8 +144,150 @@ function Direction(props: { id: string; name: string }) {
   );
 }
 
+/** 选了“按一个快捷键”“运行一条命令”的键，还要再说是哪个。 */
+function Detail(props: { id: string; choose: () => void }) {
+  return (
+    <View>
+      <If when={does(props.id) === "keys"}><Press id={props.id} name={nameOf(props.id)} /></If>
+      <If when={does(props.id) === "run"}><RunRow title={say(`${calledOf(props.id)}运行的命令`, `Command for ${calledOf(props.id).toLowerCase()}`)} one={runs()[props.id]} choose={props.choose} /></If>
+    </View>
+  );
+}
+/** 第 5 个以后的一个键。 */
+function Another(props: { id: string; change: (what: string) => void; choose: () => void }) {
+  const drop = () => {
+    const { [props.id]: _, ...rest } = more();
+    return more.set(rest);
+  };
+  return (
+    <View>
+      <SettingRow title={nameOf(props.id)}>
+        <Choices label={nameOf(props.id)} value={does(props.id)} options={ACTIONS(props.id)} onChange={props.change} />
+        <Act bare symbol="xmark" title={say(`去掉${nameOf(props.id)}`, `Remove ${nameOf(props.id).toLowerCase()}`)} onPress={() => perform(drop)} />
+      </SettingRow>
+      <Detail id={props.id} choose={props.choose} />
+    </View>
+  );
+}
+/** 键多的鼠标：按一下，就知道是哪个。 */
+function Learn(props: { on: boolean }) {
+  // 切到别的窗口、关了窗口、关了开关，都不再等，免得吃掉用户后来按的
+  effect(() => { if ((!props.on || windowState()?.focused === false) && untracked(learning)) learning.set(false); });
+  cleanup(() => learning.set(false));
+  const note = () => (!props.on ? say("先打开鼠标增强，才认得出你按的是哪个", "Turn on mouse buttons first so it can tell which one you press")
+    : learning() ? say("现在按一下那个键。没反应的，是鼠标自己的软件在管它", "Press that button now. If nothing happens, the mouse’s own software controls it")
+    : say("键多的鼠标，除了中键和两个侧键，别的也能用", "For mice with more than a middle and two side buttons"));
+  return (
+    <SettingRow title={say("更多的键", "More buttons")} note={note()}>
+      <Act symbol={learning() ? undefined : "plus"} disabled={!props.on} title={learning() ? say("不加了", "Cancel") : say("加一个键", "Add a button")} onPress={() => learning.set(!learning())} />
+    </SettingRow>
+  );
+}
+/** 录是哪个快捷键。 */
+function Press(props: { id: string; name: string }) {
+  const focused = signal(false);
+  const now = () => combos()[props.id];
+  const label = () => say(`${props.name} 按的快捷键`, `Shortcut for ${props.name.toLowerCase()}`);
+  const record = (text: string) => {
+    const { [props.id]: _, ...rest } = combos();
+    if (!text) return void perform(() => combos.set(rest));
+    const combo = parseKeys(text);
+    if (!combo) return toast(say("这个键认不出来，换一个", "Couldn’t read that key. Try another"), true);
+    void perform(() => combos.set({ ...rest, [props.id]: combo }));
+  };
+  return (
+    <SettingRow title={label()} note={now() ? null : say("还没录，按了没反应", "Not recorded yet, so the button does nothing")}>
+      <ShortcutInput
+        accessibilityLabel={label()}
+        placeholder={say("录快捷键", "Record")}
+        value={now() ? spell(now()!) : ""}
+        onChange={({ value }) => record(value)}
+        onFocus={() => focused.set(true)}
+        onBlur={() => focused.set(false)}
+        class="text-sm"
+        style={{ ...{ color: now() ? page().text : page().sub }, minWidth: 104, height: 28, paddingHorizontal: 10, borderRadius: 8, justifyContent: "center", backgroundColor: page().selected, boxShadow: focused() ? `0 0 0 2px ${accent()}` : "none" }}
+      />
+    </SettingRow>
+  );
+}
+/** 拉杆中间是不改，两头是 0.4 倍和 2.5 倍，往两边一样远的感觉一样。 */
+const SPREAD = Math.log2(2.5) * 2;
+const timesAt = (at: number) => Math.round(2 ** ((at - 0.5) * SPREAD) * 10) / 10;
+function Speed(props: { id: string; name: string }) {
+  const times = () => speeds()[props.id] ?? 1;
+  const label = () => say(`${props.name} 的速度`, `Speed of ${props.name}`);
+  const change = (next: number) => {
+    const { [props.id]: _, ...rest } = speeds();
+    if (next !== times()) void perform(() => speeds.set(next === 1 ? rest : { ...rest, [props.id]: next }));
+  };
+  return (
+    <SettingRow title={label()} note={times() === 1 ? say("和系统设置一样", "Same as System Settings") : say(`原来的 ${times()} 倍`, `${times()} times the usual`)}>
+      <If when={times() !== 1}><Act bare symbol="arrow.counterclockwise" title={say(`${props.name} 改回原来的速度`, `Reset speed of ${props.name}`)} onPress={() => change(1)} /></If>
+      <View style={{ width: 150 }}><Slide label={label()} step={0.05} value={Math.log2(times()) / SPREAD + 0.5} onChange={(at) => change(timesAt(at))} /></View>
+    </SettingRow>
+  );
+}
+
+/** 不常改的收在一起，收着时也看得出改过什么。 */
+function Rest() {
+  const open = signal(false);
+  const skipped = () => (setting<string[] | undefined>("skip") ?? []).length;
+  const changed = () => [
+    Number(setting("bounce") ?? 0) ? say("滤掉连点", "filtering clicks") : "",
+    skipped() ? say(`${skipped()} 个应用不管`, `${skipped()} ${skipped() === 1 ? "app" : "apps"} left alone`) : "",
+    Object.keys(ways()).length ? say("改过后退前进", "back and forward changed") : "",
+  ].filter(Boolean);
+  const note = () => (changed().length ? say(`现在：${changed().join("、")}`, `Now: ${changed().join(", ")}`) : say("鼠标旧了点一下变两下、某个应用后退没反应", "Clicks that double, apps where Back does nothing"));
+  return (
+    <View>
+      <View role="button" accessibilityLabel={say("连点、后退前进和例外", "Clicks, back and forward, exceptions")} accessibilityState={{ expanded: open() }} onPress={() => open.set(!open())} hoverStyle={{ opacity: 0.75 }} style={{ minHeight: 44, paddingVertical: 9, gap: 14, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontSize: 13, color: page().text }}>{say("连点、后退前进和例外", "Clicks, back and forward, exceptions")}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{note()}</Text>
+        </View>
+        <Symbol name={open() ? "chevron.up" : "chevron.down"} size={11} color={page().text} />
+      </View>
+      <If when={open()}>
+        <SettingRow title={say("滤掉连点", "Fix accidental double clicks")} note={say("旧鼠标点一下变成两下时打开。还会多点就调重", "For an old mouse that clicks twice. Go stronger if it still does")}>
+          <Segments label={say("滤掉连点", "Fix accidental double clicks")} value={String(setting("bounce") ?? "0")} options={[{ value: "0", title: say("关", "Off") }, { value: "40", title: say("轻", "Light") }, { value: "70", title: say("中", "Mid") }, { value: "100", title: say("重", "Strong") }]} onChange={(next) => void saveSetting("bounce", next)} />
+        </SettingRow>
+        <Ways />
+        <Skip id="skip" label={say("在这些应用里不管按键", "Leave buttons alone in these apps")} />
+        <Shortcuts only={["toggle"]} />
+      </If>
+    </View>
+  );
+}
+function Ways() {
+  const add = () => Menu.popup(apps("mouse").filter((a) => !ways()[a.id]).map((a) => ({ label: a.name, onSelect: () => void perform(() => ways.set({ ...ways(), [a.id]: "keys" })) })));
+  const drop = (id: string) => {
+    const { [id]: _, ...rest } = ways();
+    return ways.set(rest);
+  };
+  // 先读好，点“加应用”时马上就有
+  apps("mouse");
+  return (
+    <View style={{ paddingVertical: 9, gap: 9 }}>
+      <View style={{ gap: 3 }}>
+        <Text style={{ fontSize: 13, color: page().text }}>{say("后退和前进没反应的应用", "Apps where back and forward do nothing")}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("平时会按应用自己选。哪个没反应，加进来换一种", "Mouse picks what suits each app. Add one that doesn’t respond and try another way")}</Text>
+      </View>
+      <Each of={Object.keys(ways())} key={(id) => id}>
+        {(id) => (
+          <View style={{ minHeight: 30, gap: 8, flexDirection: "row", alignItems: "center" }}>
+            <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{appName("mouse", id())}</Text>
+            <Choices label={say(`${appName("mouse", id())} 里怎么后退`, `How to go back in ${appName("mouse", id())}`)} value={ways()[id()] ?? "keys"} options={[{ value: "keys", title: say("按 ⌘[ 和 ⌘]", "Press ⌘[ and ⌘]") }, { value: "swipe", title: say("像两指轻扫", "Like a swipe") }, { value: "raw", title: say("侧键原样给它", "Pass the button on") }]} onChange={(next) => void perform(() => ways.set({ ...ways(), [id()]: next }))} />
+            <Act bare symbol="xmark" title={say(`去掉 ${appName("mouse", id())}`, `Remove ${appName("mouse", id())}`)} onPress={() => perform(() => drop(id()))} />
+          </View>
+        )}
+      </Each>
+      <View style={{ flexDirection: "row" }}><Act symbol="plus" title={say("加应用", "Add app")} onPress={add} /></View>
+    </View>
+  );
+}
+
 /** 从上面看的一只鼠标。做事的键涂成强调色，线连到左边写着做什么的地方。 */
-function Mouse(props: { lit: boolean }) {
+function Mouse(props: { lit: boolean; change: (id: string, what: string) => void }) {
   /** 每个下拉菜单多宽，线从它的右边开始。 */
   const wide = signal<Record<string, number>>({});
   return (
@@ -125,7 +318,7 @@ function Mouse(props: { lit: boolean }) {
           <View style={{ position: "absolute", left: 18, top: button().at - 31, gap: 4 }}>
             <Text style={{ fontSize: 12, color: page().sub }}>{button().name()}</Text>
             <View style={{ alignSelf: "flex-start", maxWidth: 200 }} onLayout={({ bounds }) => wide.set({ ...wide(), [button().id]: bounds.size.width })}>
-              <Choices label={button().name()} value={does(button().id)} options={ACTIONS()} onChange={(next) => void saveSetting(button().id, next)} />
+              <Choices label={button().name()} value={does(button().id)} options={ACTIONS(button().id)} onChange={(next) => props.change(button().id, next)} />
             </View>
           </View>
         )}

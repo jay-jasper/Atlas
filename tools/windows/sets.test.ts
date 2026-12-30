@@ -1,6 +1,6 @@
 import type { OpenWindow, Rect } from "atlas-sdk";
 import { expect, test } from "nsh/test";
-import { assign, capture, sayDone, type Slot } from "./sets";
+import { assign, capture, reshape, sayDone, type Slot, swap } from "./sets";
 
 const w = (id: number, app: string, title: string, bounds: Rect = [0, 25, 100, 100], screen = 0): OpenWindow => ({ id, app, name: app, title, bounds, screen });
 const slot = (app: string, title = ""): Slot => ({ app, name: app, title, screen: "A", frame: [0, 0, 1, 1] });
@@ -18,4 +18,16 @@ test("先配标题一样的，再按顺序，任意窗口拿剩下最前面的",
 test("没放好的写出是谁、为什么，太多就说还有几个", () => {
   const missed = [1, 2, 3].map((at) => ({ at, slot: { ...slot("a"), name: `应用${at}` }, why: "没开" }));
   expect(sayDone({ moved: 2, missed })).toBe("2 个放好了。应用1：没开；应用2：没开；还有 1 个，在“布局”页里看");
+});
+test("拖一格的边：贴着的跟着让；不挨着的、别的屏的不动；挤得太小就不让了", () => {
+  const at = (app: string, frame: Rect, screen = "A"): Slot => ({ ...slot(app), frame, screen });
+  const all = [at("a", [0, 0, 0.6, 1]), at("b", [0.6, 0, 0.4, 0.5]), at("c", [0.6, 0.5, 0.4, 0.5]), at("d", [0.6, 0, 0.4, 1], "B")];
+  expect(reshape(all, 0, [0, 0, 0.75, 1]).map((s) => s.frame)).toEqual([[0, 0, 0.75, 1], [0.75, 0, 0.25, 0.5], [0.75, 0.5, 0.25, 0.5], [0.6, 0, 0.4, 1]]);
+  expect(reshape(all, 1, [0.5, 0, 0.5, 0.5]).map((s) => s.frame[2])).toEqual([0.5, 0.5, 0.4, 0.4]);
+  expect(reshape(all, 1, [0.6, 0, 0.4, 0.75])[2]!.frame).toEqual([0.6, 0.75, 0.4, 0.25]);
+  expect(reshape(all, 0, [0, 0, 1, 1])[1]!.frame).toEqual([0.6, 0, 0.4, 0.5]);
+});
+test("对调的是应用，格子留在原处", () => {
+  const all = [{ ...slot("a", "甲"), frame: [0, 0, 0.5, 1] as Rect }, { ...slot("b", "乙"), frame: [0.5, 0, 0.5, 1] as Rect, screen: "B" }];
+  expect(swap(all, 0, 1).map((s) => [s.app, s.title, s.screen, s.frame[0]])).toEqual([["b", "乙", "A", 0], ["a", "甲", "B", 0.5]]);
 });

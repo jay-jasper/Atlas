@@ -1,0 +1,118 @@
+// 颜文字。大家聊天常打的那些，自己挑、自己起名和写关键词，没有抄哪个词库。
+import type { Emoji } from "./find";
+
+/** 每行：样子、中文名、英文名、关键词。 */
+const FACES: [group: [string, string], all: [string, string, string, string][]][] = [
+  [["开心", "Happy"], [
+    ["(＾▽＾)", "开心", "happy", "高兴 笑 哈哈 smile joy"],
+    ["(≧▽≦)", "太开心了", "very happy", "开心 高兴 激动 excited yay"],
+    ["(´▽`)", "舒心地笑", "content", "开心 满足 微笑 smile"],
+    ["(*^▽^*)", "笑眯眯", "beaming", "开心 高兴 微笑 smile"],
+    ["(๑•̀ㅂ•́)و✧", "加油", "you got it", "开心 努力 奋斗 棒 fighting go"],
+    ["ヽ(✿ﾟ▽ﾟ)ノ", "撒花", "hooray", "开心 庆祝 恭喜 好耶 celebrate"],
+    ["٩(ˊᗜˋ*)و", "好耶", "yay", "开心 高兴 庆祝 hooray"],
+    ["(o゜▽゜)o☆", "真棒", "great", "开心 赞 厉害 nice"],
+    ["o(*￣▽￣*)ブ", "兴奋", "excited", "开心 激动 高兴"],
+    ["( ﾟ∀ﾟ)", "哈哈", "haha", "大笑 开心 lol laugh"],
+    ["(｡･ω･｡)", "乖巧", "sweet", "可爱 萌 cute"],
+    ["(๑¯∀¯๑)", "得意", "smug", "骄傲 嘿嘿 proud"],
+    ["(￣▽￣)", "嘿嘿", "hehe", "得意 坏笑 grin"],
+  ]],
+  [["喜欢", "Love"], [
+    ["(｡♥‿♥｡)", "爱了", "in love", "喜欢 爱心 heart love"],
+    ["(づ￣3￣)づ", "亲亲", "kiss", "么么哒 喜欢 爱 抱抱 love"],
+    ["(っ´▽`)っ", "抱抱", "hug", "拥抱 安慰 喜欢 cuddle"],
+    ["(つ≧▽≦)つ", "要抱抱", "come here", "拥抱 喜欢 hug"],
+    ["(´ε｀ )", "啾", "smooch", "亲亲 么么哒 kiss"],
+    ["♡(˃͈ દ ˂͈ ༶ )", "心动", "smitten", "喜欢 爱 heart love"],
+    ["(❤ω❤)", "眼里有爱心", "heart eyes", "喜欢 爱 花痴 love"],
+    ["(/▽＼)", "害羞", "shy", "脸红 不好意思 blush"],
+    ["(*/ω＼*)", "羞羞", "bashful", "害羞 捂脸 脸红 shy"],
+    ["(〃'▽'〃)", "脸红", "blushing", "害羞 开心 shy blush"],
+  ]],
+  [["难过", "Sad"], [
+    ["(╥﹏╥)", "大哭", "crying", "哭 难过 伤心 cry sad"],
+    ["(ಥ_ಥ)", "流泪", "tears", "哭 难过 伤心 感动 cry sad"],
+    ["(T_T)", "哭", "sob", "难过 伤心 cry sad"],
+    ["QAQ", "委屈", "sniffle", "哭 难过 可怜 cry sad"],
+    ["(｡•́︿•̀｡)", "难过", "sad", "委屈 伤心 upset"],
+    ["(´；ω；`)", "眼泪汪汪", "teary", "哭 委屈 难过 cry sad"],
+    ["o(╥﹏╥)o", "哭惨了", "bawling", "大哭 难过 cry sad"],
+    ["_(:з」∠)_", "躺平", "lying flat", "累 瘫 不想动 颓废 tired lazy"],
+    ["(っ˘̩╭╮˘̩)っ", "求安慰", "need a hug", "难过 委屈 抱抱 sad"],
+    ["orz", "跪了", "kneeling", "佩服 失意 膜拜 认输 bow"],
+  ]],
+  [["生气", "Angry"], [
+    ["(╯°□°）╯︵ ┻━┻", "掀桌", "table flip", "生气 愤怒 崩溃 flip angry rage"],
+    ["┬─┬ノ( º _ ºノ)", "把桌子放好", "put the table back", "冷静 掀桌 calm unflip table"],
+    ["(ノಠ益ಠ)ノ彡┻━┻", "怒掀桌", "furious table flip", "生气 愤怒 掀桌 angry rage"],
+    ["(｀⌒´メ)", "生气", "angry", "愤怒 火大 mad"],
+    ["(╬ Ò﹏Ó)", "气炸了", "fuming", "生气 愤怒 angry mad"],
+    ["(｀へ´)", "哼", "hmph", "生气 傲娇 不理你 angry"],
+    ["(¬_¬)", "斜眼", "side eye", "鄙视 怀疑 不信 suspicious"],
+    ["( ˘•ω•˘ )", "不高兴", "grumpy", "生气 闷闷不乐 pout"],
+  ]],
+  [["惊讶、无奈", "Surprised and helpless"], [
+    ["Σ(°△°|||)︴", "吓一跳", "startled", "惊讶 震惊 害怕 shock scared"],
+    ["(⊙_⊙)", "目瞪口呆", "stunned", "惊讶 震惊 呆 wow surprised"],
+    ["(°ー°〃)", "呆住", "frozen", "惊讶 发呆 愣 blank"],
+    ["w(ﾟДﾟ)w", "天哪", "omg", "惊讶 震惊 shock surprised"],
+    ["(・_・;)", "冒汗", "sweating", "尴尬 紧张 无语 awkward nervous"],
+    ["(￣_￣|||)", "无语", "speechless", "黑线 尴尬 无奈 awkward"],
+    ["¯\\_(ツ)_/¯", "摊手", "shrug", "无奈 不知道 随便 耸肩 whatever idk"],
+    ["╮(╯▽╰)╭", "没办法", "oh well", "无奈 摊手 叹气 shrug sigh"],
+    ["ㄟ( ▔, ▔ )ㄏ", "无所谓", "whatever", "无奈 摊手 随便 shrug"],
+    ["(ーー゛)", "头疼", "ugh", "无语 无奈 烦 annoyed"],
+    ["(・∀・)?", "嗯？", "huh", "疑问 不懂 问号 question"],
+    ["(？_？)", "疑惑", "confused", "疑问 不懂 问号 question"],
+    ["(⊙﹏⊙)", "慌了", "uh oh", "紧张 害怕 尴尬 nervous"],
+  ]],
+  [["打招呼", "Greetings"], [
+    ["( ´ ▽ ` )ﾉ", "你好", "hello", "打招呼 嗨 挥手 hi wave"],
+    ["(｡･∀･)ﾉﾞ", "嗨", "hi", "打招呼 你好 挥手 hello wave"],
+    ["ヾ(￣▽￣)", "拜拜", "bye", "再见 挥手 goodbye wave"],
+    ["(^_^)/~~", "再见", "goodbye", "拜拜 挥手 bye wave"],
+    ["m(_ _)m", "拜托", "please", "抱歉 对不起 谢谢 鞠躬 sorry thanks bow"],
+    ["<(_ _)>", "鞠躬", "bow", "谢谢 抱歉 对不起 thanks sorry"],
+    ["(人´∀`)", "谢谢", "thank you", "感谢 拜托 thanks please"],
+    ["(￣ー￣)ゞ", "收到", "roger", "敬礼 好的 明白 ok salute"],
+    ["(。-ω-)zzz", "睡着了", "sleeping", "晚安 困 睡觉 sleep night"],
+    ["(～﹃～)~zZ", "困", "sleepy", "晚安 睡觉 累 sleep tired"],
+  ]],
+  [["动作", "Doing things"], [
+    ["(•_•) ( •_•)>⌐■-■ (⌐■_■)", "戴上墨镜", "sunglasses", "酷 帅 deal with it cool"],
+    ["(⌐■_■)", "酷", "cool", "墨镜 帅 sunglasses"],
+    ["(ง •_•)ง", "来打一架", "fight me", "加油 努力 奋斗 fight"],
+    ["(๑•̀ㅁ•́ฅ)", "冲", "charge", "加油 出发 努力 go"],
+    ["ε=ε=ε=┌(;*´Д`)ﾉ", "快跑", "running", "逃跑 溜了 赶时间 run late"],
+    ["┬┴┬┴┤(･_├┬┴┬┴", "偷看", "peeking", "躲着 暗中观察 围观 lurking wall"],
+    ["|ω・)", "探头", "peek", "偷看 躲着 暗中观察 lurking"],
+    ["(～￣▽￣)～", "晃来晃去", "swaying", "跳舞 悠闲 dance"],
+    ["♪(´▽｀)", "哼歌", "humming", "音乐 唱歌 开心 music sing"],
+    ["(っ˘ڡ˘ς)", "好吃", "yummy", "美味 吃饭 饿 delicious food"],
+    ["( ˘▽˘)っ♨", "请喝茶", "have some tea", "热茶 咖啡 tea coffee"],
+    ["φ(．．)", "记下来", "taking notes", "写字 学习 笔记 write note"],
+    ["(°∀°)b", "点赞", "thumbs up", "棒 赞 好 good nice"],
+    ["(๑•̀ㅂ•́)و", "握拳", "fist pump", "加油 努力 没问题 fighting"],
+  ]],
+  [["动物", "Animals"], [
+    ["(=^･ω･^=)", "猫", "cat", "喵 猫咪 可爱 meow kitty"],
+    ["ฅ^•ﻌ•^ฅ", "猫爪", "cat paws", "喵 猫咪 可爱 meow kitty"],
+    ["(=｀ω´=)", "傲娇猫", "grumpy cat", "喵 猫咪 生气 meow"],
+    ["ʕ•ᴥ•ʔ", "熊", "bear", "小熊 可爱 cute"],
+    ["U・ᴥ・U", "狗", "dog", "汪 小狗 可爱 puppy woof"],
+    ["(・⊝・)", "小鸟", "bird", "鸡 企鹅 chick penguin"],
+    ["(\\_/)", "兔子耳朵", "bunny ears", "兔子 rabbit"],
+    ["(・(ェ)・)", "熊脸", "bear face", "小熊 bear"],
+    ["<コ:彡", "鱿鱼", "squid", "章鱼 海鲜 octopus"],
+    ["><(((º>", "鱼", "fish", "小鱼 海鲜 sea"],
+  ]],
+];
+export const faces = (chinese: boolean): Emoji[] =>
+  FACES.flatMap(([group, all]) => all.map(([text, zh, en, words]) => ({ text, zh, en, words: `${group[0]} ${words}`, tones: false, group: group[chinese ? 0 : 1], pinyin: "" })));
+
+/** 在表情里打“颜文字”，或者“颜文字 开心”，也找得到。不是找颜文字就是空的。 */
+export function askedFaces(query: string): string | null {
+  const found = /^\s*(颜文字|顏文字|kaomoji|yanwenzi)\s*(.*)$/i.exec(query);
+  return found ? found[2]! : null;
+}

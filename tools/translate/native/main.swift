@@ -1,24 +1,40 @@
 import AppKit
 import Foundation
 
-guard CommandLine.arguments.dropFirst().first == "go", let d = try? JSONSerialization.jsonObject(with: given()) as? [String: Any] else { give(up: "go") }
-let word = { (key: String) in d[key] as? String ?? "" }
-var (from, to) = (languageOf(word("text")), word("to"))
-if to.isEmpty { (from, to) = directions(word("text"), mine: word("mine"), other: word("other")) }
-if word("engine") == "system" {
-    translate(word("text").components(separatedBy: "\n"), from: from, to: to) { result in
-        switch result {
-        case .success(let lines): tell(["from": from ?? "", "to": to, "text": lines.joined(separator: "\n")]); exit(0)
-        case .failure(let error): give(up: explain(error))
+/// 拖进来的文字文件。太大的、不是文字的是空的。
+func read(_ path: String) throws -> Any {
+    let url = URL(fileURLWithPath: path)
+    guard size(url) <= 2_000_000, let data = try? Data(contentsOf: url), !data.contains(0) || data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) else { return NSNull() }
+    let chinese = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
+    let wide = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+    return (wide ? String(data: data, encoding: .utf16) : String(data: data, encoding: .utf8) ?? String(data: data, encoding: chinese)) ?? NSNull()
+}
+func pack(_ way: (from: String?, to: String)) -> [String: Any] { ["from": way.from ?? "", "to": way.to] }
+
+switch CommandLine.arguments.dropFirst().first {
+case "go":
+    // 第一行是要翻什么，里面有密钥，不放在参数里。先说方向，再翻好一段说一段；对方关了就停
+    var started = false
+    listen { d in
+        guard !started else { return }
+        started = true
+        let (from, to) = way(d)
+        tell(pack((from, to)))
+        Task { @MainActor in
+            do {
+                let texts = d["texts"] as? [String] ?? []
+                if d["engine"] as? String == "system" {
+                    try await stream(texts, from: from, to: to, download: d["download"] as? Bool ?? false) { tell(["n": $0, "text": $1]) }
+                } else {
+                    let ask = Ask(text: texts.first ?? "", to: to, key: d["key"] as? String ?? "", from: d["from"] as? String, context: d["context"] as? String ?? "")
+                    tell(["n": 0, "text": try await go(ask) { tell(["wait": $0]) }])
+                }
+            } catch { tell(["why": whyOf(error), "text": explain(error)]) }
+            exit(0)
         }
     }
-} else if word("engine") == "ai" {
-    // 只认语言、定方向，字由 Atlas 交给 AI
-    tell(["from": from ?? "", "to": to, "text": ""])
-    exit(0)
-} else {
-    Task {
-        do { tell(["from": from ?? "", "to": to, "text": try await go(Ask(text: word("text"), to: to, key: word("key")))]); exit(0) } catch { give(up: explain(error)) }
-    }
+    stay()
+case "way": once(["way": { _ in pack(way((try? JSONSerialization.jsonObject(with: given()) as? [String: Any]) ?? [:])) }])
+case "check": check()
+default: once(["read": { try read($0.first ?? "") }])
 }
-stay()

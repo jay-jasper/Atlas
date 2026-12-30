@@ -1,5 +1,5 @@
 // 菜单栏图标里放哪几样、写成什么。只算内容，画由 Atlas 画。
-import { type BarPart, say } from "atlas-sdk";
+import { type BarItem, type BarPart, say } from "atlas-sdk";
 import { sizeText, speedText } from "../shared/units";
 import { type Battery, cells, type Limits, over, type Timed } from "./history";
 
@@ -77,6 +77,17 @@ export function partOf(piece: Piece, live: Timed[], limits: Limits): BarPart | n
     case "free": return text(now.size > 0 ? short(now.free) : null, "888 M", line.free);
   }
 }
+/** 越线时跟在数字前面的名字，例如 `Aurora 134%`。名字太长的截短，菜单栏地方小。 */
+export function culprit(name: string, cpu: number): BarPart {
+  const letters = [...name];
+  return { text: `${letters.length > 10 ? `${letters.slice(0, 9).join("")}…` : name} ${percent(cpu)}`, alert: true };
+}
+/** 右键菜单。网络、电源、蓝牙都在监控台里，不占地方；搜索里仍找得到。 */
+export const menuOf = (quietUntil: string | null): BarItem[] => [
+  { command: "processes", title: say("谁最忙", "What’s busiest"), symbol: "flame" }, { command: "desk", title: say("打开监控台", "Open the monitor desk"), symbol: "macwindow" }, "-",
+  { id: "bar", title: say("菜单栏显示什么…", "What the menu bar shows…"), symbol: "menubar.rectangle" },
+  { id: "quiet", title: quietUntil ? say(`${quietUntil} 以前不提醒`, `No alerts until ${quietUntil}`) : say("一小时内别提醒", "No alerts for an hour"), symbol: quietUntil ? "bell.slash.fill" : "bell.slash", on: quietUntil !== null },
+];
 /** 一样东西现在多少，写成一句。 */
 export function said(item: Item, s: Timed): string {
   if (item === "left") return s.battery ? state(s.battery) : "";
@@ -96,6 +107,8 @@ export interface Eyes {
   setup: number;
   /** 几处要看程序列表。 */
   list: number;
+  /** 出事了，要看一眼是谁。 */
+  proof?: number;
 }
 /** 现在要多勤快：快的几秒一次，慢的每样几秒一次，程序列表几秒一次。没写的取样程序不读。 */
 export function planOf(eyes: Eyes, bar: Piece[], heatLimit: boolean) {
@@ -112,6 +125,6 @@ export function planOf(eyes: Eyes, bar: Piece[], heatLimit: boolean) {
       ...(eyes.desk ? every(1) : {}),
       ...(eyes.glance || eyes.desk ? { battery: 5 } : {}),
     } as Record<string, number>,
-    list: eyes.list ? 3 : 0,
+    list: eyes.list || eyes.proof ? 3 : 0,
   };
 }

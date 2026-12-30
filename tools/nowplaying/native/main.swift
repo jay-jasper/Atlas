@@ -52,19 +52,15 @@ func watch() {
     do { try process.run() } catch { return tell(["problem": explain(error)]) }
     let began = Date()
     Thread.detachNewThread {
-        var rest = Data()
-        while true {
-            let part = pipe.fileHandleForReading.availableData
-            guard !part.isEmpty else { break }
-            rest.append(part)
-            while let end = rest.firstIndex(of: 10) {
-                let line = Data(rest[rest.startIndex..<end])
-                rest = Data(rest[rest.index(after: end)...])
-                guard var one = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-                if let cover = one["cover"] as? String { one["cover"] = cover.isEmpty ? "" : Data(base64Encoded: cover).flatMap(NSImage.init(data:)).flatMap { picture($0, 320) } ?? "" }
-                if let id = one["app"] as? String { if known[id] == nil { known[id] = about(id) }; one["from"] = known[id] }
-                tell(["now": one])
+        eachLine(pipe.fileHandleForReading) { line in
+            guard var one = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
+            if let cover = one["cover"] as? String {
+                let image = cover.isEmpty ? nil : Data(base64Encoded: cover).flatMap(NSImage.init(data:))
+                // 小的那张给刘海岛
+                (one["cover"], one["thumb"]) = (image.flatMap { picture($0, 320) } ?? "", image.flatMap { picture($0, 96) } ?? "")
             }
+            if let id = one["app"] as? String { if known[id] == nil { known[id] = about(id) }; one["from"] = known[id] }
+            tell(["now": one])
         }
         // 一小时换一个新的，免得越用越占内存；刚开就停的说明读不了，慢慢再试
         DispatchQueue.main.asyncAfter(deadline: .now() + (Date().timeIntervalSince(began) < 10 ? 30 : 0.1)) { watch() }

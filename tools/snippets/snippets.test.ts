@@ -2,9 +2,11 @@ import { expect, test } from "nsh/test";
 import { argumentsOf, type Around, fill, format, nest, placeCursor, recase, strangers } from "./fill";
 import { plist, readFile, rows } from "./imports";
 import { protect, render } from "./markdown";
-import { preview } from "./preview";
+import { glance, preview } from "./preview";
 import { belongs, clash } from "./store";
+import { adopt, blanks, edit, toBody, toShown } from "./tokens";
 import { mannerOf, typed } from "./typed";
+import { ago } from "./words";
 
 const now = new Date(2026, 0, 31, 9, 5, 7);
 const around = (more: Partial<Around> = {}): Around => ({ now, chinese: true, clipboard: "剪贴", uuid: () => "ID", snippet: () => undefined, values: {}, ...more });
@@ -118,4 +120,54 @@ test("试打框和真的展开是同一套规则", () => {
 
 test("同一个缩写：应用有重叠才算重了", () => {
   expect([clash("", ""), clash("a", "a\nb"), clash("a", "b"), clash("a", "")]).toEqual([true, true, false, false]);
+});
+
+const shown = (body: string) => { const names = new Map<string, string>(); return { names, text: toShown(body, names) }; };
+test("输入框里写名字，存的是代码", () => {
+  const body = '{argument name="称呼"}，{date offset="+1d"} 前回复{cursor}。{date}{date format="yyyy"} {selection} {return}';
+  const { names, text } = shown(body);
+  expect(text).toBe("⟦称呼⟧，⟦明天⟧ 前回复⟦光标⟧。⟦日期⟧⟦日期 2⟧ {selection} {return}");
+  expect(toBody(text, names)).toBe(body);
+  expect(shown('{time offset="+2h"}{date offset="-3M"}{snippet name="签名"}{argument}').text).toBe("⟦2 小时后的时间⟧⟦3 个月前的日期⟧⟦片段 签名⟧⟦要填的⟧");
+  // 内容里本来就有这种括号，不碰
+  expect(shown("⟦日期⟧{date}").text).toBe("⟦日期⟧{date}");
+  expect(edit("⟦日期⟧{date}", "⟦日期⟧{date}!", new Map()).body).toBe("⟦日期⟧{date}!");
+});
+
+test("改字时小块要么整个在，要么整个不在", () => {
+  const body = '好 {argument name="称呼"} 见 {date}。';
+  const { names, text } = shown(body);
+  const now = (after: string) => edit(body, after, names);
+  expect(text).toBe("好 ⟦称呼⟧ 见 ⟦日期⟧。");
+  // 删掉右括号，整块都去掉
+  expect(now("好 ⟦称呼⟧ 见 ⟦日期。")).toEqual({ body: '好 {argument name="称呼"} 见 。', shown: "好 ⟦称呼⟧ 见 。", caret: 9 });
+  // 在要填的里面改名；在日期里面打字不算
+  expect(now("好 ⟦称x呼⟧ 见 ⟦日期⟧。")).toEqual({ body: '好 {argument name="称x呼"} 见 {date}。', shown: "好 ⟦称x呼⟧ 见 ⟦日期⟧。", caret: 5 });
+  expect(now("好 ⟦称呼⟧ 见 ⟦日x期⟧。")).toEqual({ body, shown: text, caret: 13 });
+  // 撤销和自己打的代码都认得
+  expect(edit("好  见 。", "好 ⟦称呼⟧ 见 。", names).body).toBe('好 {argument name="称呼"} 见 。');
+  expect(edit("a", "a{time}", names)).toEqual({ body: "a{time}", shown: "a⟦时间⟧", caret: 5 });
+  expect(edit("a", "a⟦日期⟧⟦姓名⟧", new Map()).body).toBe('a{date}{argument name="姓名"}');
+  // 在一块前面再放一块、只删前面那块，都不碰后面的
+  expect(edit("{date}", "⟦剪贴板⟧⟦日期⟧", new Map([["剪贴板", "{clipboard}"], ["日期", "{date}"]])).body).toBe("{clipboard}{date}");
+  expect(edit("{clipboard}{date}", "⟦日期⟧", new Map()).body).toBe("{date}");
+  // 名字删空了再打，还是那一处
+  const empty = edit('{argument name="名" options="甲, 乙"}', "⟦⟧", new Map([["名", '{argument name="名" options="甲, 乙"}']]));
+  expect(empty.body).toBe('{argument name="" options="甲, 乙"}');
+});
+
+test("认出别的软件的写法：链接、勾选框和代码里的方括号不算", () => {
+  expect(blanks("[名字]，{{ name }} 好 [看板](https://a.com) - [x] a[index] [1] ![图片] {date}")).toEqual(["[名字]", "{{ name }}"]);
+  expect(adopt("[名字]，{{ name }}{date}[x](a)")).toBe('{argument name="名字"}，{argument name="name"}{date}[x](a)');
+});
+
+test("列表里的一行：换行变空格，带格式的去掉记号，变量是一小块", () => {
+  const row = (body: string, rich = false) => glance(body, (text) => preview({ body: text, rich }, around(), "").pieces).map((p) => `${p.kind}:${p.text}`);
+  expect(row('\n{argument name="称呼"}，您好：\n\n{cursor}收到')).toEqual(["value:称呼", "plain:，您好： ", "plain:收到"]);
+  expect(row("# 本周\n- **做完了**：{date}", true)).toEqual(["plain:本周 • 做完了：", "value:2026年1月31日"]);
+});
+
+test("上次用是什么时候", () => {
+  const at = (day: number, hour: number) => new Date(2026, 4, day, hour).getTime();
+  expect([at(20, 9), at(20, 1), at(19, 23), at(18, 1), at(1, 8)].map((then) => ago(then, at(20, 9)))).toEqual(["刚刚", "今天", "昨天", "2 天前", "19 天前"]);
 });

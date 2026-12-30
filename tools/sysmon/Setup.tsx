@@ -1,10 +1,11 @@
 // 系统监控的设置：上面是一条真的菜单栏，放上什么马上看到；下面是提醒，一行一句话。
-import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, openInAtlas, page, say, saveSetting, Segments, setting, SettingGroup, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, openInAtlas, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
 import { type JSX, Scroll, signal, Text, View } from "nsh";
 import { type Item, itemOf, ITEMS, MOST, partOf, type Piece, readPieces, STANDARD, type Style, styleOf } from "./bar";
 import { over } from "./history";
 import { asking } from "./devices";
 import { recording } from "./net";
+import { quietText } from "./quiet";
 import { latest, limits, live, readable, watch } from "./sampler";
 
 const RED = "#E5484D";
@@ -117,6 +118,9 @@ function Strip() {
           <Act title={say("去打开", "Open Atlas")} onPress={openInAtlas} />
         </View>
       </If>
+      <SettingRow title={say("越线时，在图标旁写上是谁", "Name the app when a line is crossed")} note={say("例如 Aurora 134%，降下来就收走。要先在下面打开处理器或内存的提醒", "For example Aurora 134%. It goes away when things calm down. Needs the CPU or memory alert below")}>
+        <Toggle bare label={say("越线时写上是谁", "Name the app over the line")} value={setting("blame") === true} onChange={(next) => void saveSetting("blame", next)} />
+      </SettingRow>
     </View>
   );
 }
@@ -163,7 +167,7 @@ function Rules() {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("提醒我", "Tell me when")}</Text>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("越过线的那一样，在菜单栏里会变红", "Whatever crosses its line turns red in the menu bar")}</Text>
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{quietText() ? say(`${quietText()} 以前都不提醒`, `No alerts until ${quietText()}`) : say("会写上是哪个应用。磁盘还在变少的，最多六小时再说一次", "Says which app. If the disk keeps filling up, you’re told again at most every six hours")}</Text>
       </View>
       <Sheet style={{ paddingHorizontal: 16, paddingVertical: 3 }}>
         <Rule id="cpu" first={80} title={say("处理器超过", "CPU stays above")} name={say("处理器", "CPU")} options={[50, 60, 70, 80, 90, 95]} text={(n) => `${n}%`} minutes="minutes" red={now()?.cpu} />
@@ -171,6 +175,7 @@ function Rules() {
         <If when={readable("heat")}><Rule id="heat" first={95} title={say("处理器温度超过", "CPU temperature stays above")} name={say("温度", "Temperature")} options={[80, 85, 90, 95, 100, 105]} text={(n) => `${n}°`} minutes="heatMinutes" red={now()?.heat} /></If>
         <Rule id="deviceLow" needs="devices" first={20} title={say("蓝牙设备的电量低过", "A Bluetooth device drops below")} name={say("设备电量", "Device battery")} options={[5, 10, 15, 20, 30]} text={(n) => `${n}%`} />
         <Rule id="free" first={20} title={say("磁盘剩不到", "Free disk space drops below")} name={say("磁盘剩余", "Disk space")} options={[5, 10, 20, 50, 100]} text={(n) => `${n} GB`} red={now()?.free} />
+        <If when={readable("battery")}><Rule id="batteryHeat" first={40} title={say("电池温度超过", "Battery temperature stays above")} name={say("电池温度", "Battery temperature")} options={[35, 38, 40, 42, 45]} text={(n) => `${n}°`} minutes="batteryMinutes" long={10} red={now()?.battery} /></If>
       </Sheet>
     </View>
   );
@@ -203,7 +208,7 @@ function Extras() {
     </View>
   );
 }
-interface RuleProps { id: string; title: string; name: string; /** 第一次打开时用多少；不写就只有开和关。 */ first?: number; options?: number[]; text?: (n: number) => string; minutes?: string; red?: boolean; /** 要先打开哪个开关；打开这一行就一起打开。 */ needs?: string }
+interface RuleProps { id: string; title: string; name: string; /** 第一次打开时用多少；不写就只有开和关。 */ first?: number; options?: number[]; text?: (n: number) => string; minutes?: string; /** 没设过时要持续几分钟。 */ long?: number; red?: boolean; /** 要先打开哪个开关；打开这一行就一起打开。 */ needs?: string }
 function Rule(props: RuleProps) {
   const value = () => setting<number | boolean | undefined>(props.id);
   const on = () => Boolean(value()) && (!props.needs || setting(props.needs) === true);
@@ -218,7 +223,7 @@ function Rule(props: RuleProps) {
   };
   const choose = (all: number[], now: number, text: (n: number) => string) => [...new Set([...all, now])].sort((a, b) => a - b).map((n) => ({ value: String(n), title: text(n) }));
   const word = (text: string) => <Text style={{ fontSize: 13, numberOfLines: 1, color: page().text }}>{text}</Text>;
-  const long = () => Math.max(1, Number(setting(props.minutes ?? "") ?? 5));
+  const long = () => Math.max(1, Number(setting(props.minutes ?? "") ?? props.long ?? 5));
   return (
     <View style={{ minHeight: 46, gap: 8, flexDirection: "row", alignItems: "center" }}>
       <View style={{ flex: 1, minHeight: 28, gap: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", opacity: on() ? 1 : 0.62 }}>

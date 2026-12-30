@@ -3,7 +3,8 @@ import { accent, Act, ask, Desk, DeskBar, fade, Nothing, page, perform, say, Sea
 import { type InputRef, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { because, choose, current, manual, raise, scenes, sceneOf, update } from "./director";
-import { app, change, log, once, rules } from "./engine";
+import { allowCalendar, app, calendar, change, log, once, rules, wantsCalendar } from "./engine";
+import { type Done, sayOnly } from "./only";
 import { Tag } from "./parts";
 import { closeRule, editRule, isNewRule, nameRule, ruleChanged, RuleEditor, ruleHint, ruleName, ruleOpen, THEN_SYMBOLS, WHEN_SYMBOLS } from "./RuleEditor";
 import { lacks, type Rule, sayThen, sayWhen, TEMPLATES } from "./rules";
@@ -80,16 +81,19 @@ export function Board() {
 const Body = (props: { children: JSX.Element }) => <Scroll style={{ flex: 1 }}><View style={{ paddingHorizontal: 22, paddingBottom: 24, gap: 10 }}>{props.children}</View></Scroll>;
 const None = () => <Nothing symbol="magnifyingglass" title={say("没有找到", "Nothing found")} />;
 /** 当什么，就依次做什么。 */
-function Line(props: { rule: Pick<Rule, "when" | "then"> }) {
+function Line(props: { rule: Pick<Rule, "when" | "only" | "then"> }) {
   return (
     <View style={{ rowGap: 6, columnGap: 7, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
       <Tag strong symbol={WHEN_SYMBOLS[props.rule.when.kind]} text={sayWhen(props.rule.when, app)} />
+      <Each of={props.rule.only ?? []} key="index">{(c) => <Tag symbol={KINDS.find((k) => k.value === c().kind)!.symbol} text={sayOnly(c(), app)} />}</Each>
       <Each of={props.rule.then} key="index">
         {(step) => <View style={{ gap: 7, flexDirection: "row", alignItems: "center" }}><Symbol name="arrow.right" size={10} /><Tag symbol={THEN_SYMBOLS[step().kind]} text={sayThen(step(), app)} /></View>}
       </Each>
     </View>
   );
 }
+/** 记录里那一条是什么结果。 */
+const outcome = (one: Done) => (one.skip ? say(`${when(one.at)} 没做，${one.text}`, `Skipped ${when(one.at)}. ${one.text}`) : one.ok ? say(`${when(one.at)} 做过`, `Ran ${when(one.at)}`) : say(`${when(one.at)} 没做成`, `Failed ${when(one.at)}`));
 const when = (time: number) => {
   const date = new Date(time);
   const same = date.toDateString() === new Date().toDateString();
@@ -97,7 +101,7 @@ const when = (time: number) => {
 };
 
 function Rules() {
-  const shown = () => rules().filter((rule) => fits(`${rule.name} ${sayWhen(rule.when, app)} ${rule.then.map((step) => sayThen(step, app)).join(" ")}`));
+  const shown = () => rules().filter((rule) => fits(`${rule.name} ${sayWhen(rule.when, app)} ${(rule.only ?? []).map((c) => sayOnly(c, app)).join(" ")} ${rule.then.map((step) => sayThen(step, app)).join(" ")}`));
   const last = (rule: Rule) => log().find((one) => one.name === rule.name);
   return (
     <If when={rules().length} else={
@@ -108,13 +112,20 @@ function Rules() {
     }>
       <If when={shown().length} else={<None />}>
         <Body>
+          <If when={wantsCalendar() && calendar() === false}>
+            <View role="alert" style={{ paddingHorizontal: 16, paddingVertical: 11, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.12) }}>
+              <Symbol name="calendar.badge.exclamationmark" size={15} color={accent()} />
+              <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say("还不能读日历，看日程的自动化先不会跑", "Atlas can’t read your calendar yet, so automations that use it won’t run")}</Text>
+              <Act strong title={say("允许读日历", "Allow calendar access")} onPress={() => perform(allowCalendar)} />
+            </View>
+          </If>
           <Each of={shown()} key={(rule) => rule.id}>
             {(rule) => (
               <Sheet style={{ flexDirection: "row", alignItems: "center", opacity: rule().on ? 1 : 0.62 }}>
                 <View role="button" accessibilityLabel={say(`修改 ${rule().name}`, `Edit ${rule().name}`)} onPress={() => void openRule(rule())} hoverStyle={{ backgroundColor: page().selected }} style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 16, gap: 9 }}>
                   <View style={{ gap: 10, flexDirection: "row", alignItems: "center" }}>
                     <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: 600, numberOfLines: 1, color: page().text }}>{rule().name}</Text>
-                    <If when={last(rule())}>{(one) => <Text style={{ fontSize: 12, color: page().sub }}>{one().ok ? say(`${when(one().at)} 做过`, `Ran ${when(one().at)}`) : say(`${when(one().at)} 没做成`, `Failed ${when(one().at)}`)}</Text>}</If>
+                    <If when={last(rule())}>{(one) => <Text style={{ flexShrink: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{outcome(one())}</Text>}</If>
                   </View>
                   <Line rule={rule()} />
                 </View>
@@ -155,17 +166,17 @@ const structuredCloneOf = <T,>(one: T): T => JSON.parse(JSON.stringify(one)) as 
 function Log() {
   const shown = () => log().filter((one) => fits(`${one.name} ${one.text}`)).slice(0, 200);
   return (
-    <If when={shown().length} else={<If when={log().length} else={<Nothing symbol="list.bullet.rectangle" title={say("还没有运行过", "Nothing has run yet")} note={say("每次做了什么、为什么没做成，都记在这里", "What ran, and why something failed, shows up here")} />}><None /></If>}>
+    <If when={shown().length} else={<If when={log().length} else={<Nothing symbol="list.bullet.rectangle" title={say("还没有运行过", "Nothing has run yet")} note={say("每次做了什么、为什么没做，都记在这里", "What ran, and why something was skipped or failed, shows up here")} />}><None /></If>}>
       <Body>
         <Sheet style={{ paddingVertical: 4 }}>
           <Each of={shown()} key={(one) => `${one.at}${one.name}`}>
             {(one) => (
               <View style={{ paddingHorizontal: 16, paddingVertical: 9, gap: 12, flexDirection: "row", alignItems: "flex-start" }}>
                 <Text style={{ width: 86, fontSize: 12, lineHeight: 18, fontVariant: ["tabular-nums"], color: page().sub }}>{when(one().at)}</Text>
-                <View style={{ height: 18, justifyContent: "center" }}><Symbol name={one().ok ? "checkmark.circle" : "exclamationmark.triangle.fill"} size={12} color={one().ok ? page().sub : accent()} /></View>
+                <View style={{ width: 16, height: 18, alignItems: "center", justifyContent: "center" }}><Symbol name={one().skip ? "forward.end" : one().ok ? "checkmark.circle" : "exclamationmark.triangle.fill"} size={12} color={one().ok ? page().sub : accent()} /></View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 600, color: page().text }}>{one().ok ? one().name : say(`没成：${one().name}`, `Failed: ${one().name}`)}</Text>
-                  <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{one().text}</Text>
+                  <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 600, color: page().text }}>{one().skip ? say(`没做：${one().name}`, `Skipped: ${one().name}`) : one().ok ? one().name : say(`没成：${one().name}`, `Failed: ${one().name}`)}</Text>
+                  <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{one().text + ((one().times ?? 1) > 1 ? say(`。连着 ${one().times} 次都是这样`, `. Same reason ${one().times} times in a row`) : "")}</Text>
                 </View>
               </View>
             )}

@@ -5,12 +5,12 @@
     "en": "Window switcher"
   },
   "summary": {
-    "zh": "按住 ⌥ 按 Tab，准确切到某一个窗口；鼠标停在程序坞图标上，看它的所有窗口",
-    "en": "Hold ⌥ and press Tab to reach the exact window, or rest the pointer on a Dock icon to see its windows"
+    "zh": "按住 ⌥ 按 Tab，准确切到某一个窗口，全屏和别的桌面的也在；鼠标停在程序坞图标上，看它的所有窗口",
+    "en": "Hold ⌥ and press Tab to reach the exact window, even full screen or on another desktop. Or rest the pointer on a Dock icon to see its windows"
   },
   "about": {
-    "zh": "⌘Tab 只能切到应用，这个能准确切到某一个窗口：按住 ⌥ 按 Tab，松手就到。不松手接着打字，马上只剩对得上的，中文名打拼音也行。\n\n看到不要的窗口，按 W 关掉，M 最小化，H 隐藏，Q 按两下退出那个应用。\n\n还能打开程序坞预览：鼠标停在图标上，那个应用的窗口全列出来，点哪个去哪个，不要的直接关掉。",
-    "en": "⌘Tab only gets you to an app. Hold ⌥, press Tab, and let go on the exact window. Keep holding and type to narrow the list.\n\nPress W to close a window you don’t need, M to minimize, H to hide, or Q twice to quit the app.\n\nTurn on Dock previews to see all of an app’s windows when you rest the pointer on its Dock icon. Click one to switch, or close it right there."
+    "zh": "⌘Tab 只能切到应用，这个能准确切到某一个窗口：按住 ⌥ 按 Tab，松手就到。全屏的、别的桌面上的也列着。不松手接着打字，马上只剩对得上的，中文名打拼音也行，还记得你上次选了谁。开着却没有窗口的应用排在最后，选它就打开。\n\n窗口多了自己变小，再多就变成一列，旁边一张大图。有应用卡死了也拖不住它，正在输密码时照样能切。\n\n看到不要的窗口，按 W 关掉，M 最小化，H 隐藏，Q 按两下退出那个应用。\n\n还能打开程序坞预览：鼠标停在图标上，那个应用的窗口全列出来，点哪个去哪个，不要的直接关掉。想再点一次图标就隐藏应用，也能打开。\n\n远程桌面和虚拟机全屏时，按键让给里面的系统。常见的已经在名单里，可以自己加减。",
+    "en": "⌘Tab only gets you to an app. Hold ⌥, press Tab, and let go on the exact window, including full-screen ones and those on other desktops. Keep holding and type to narrow the list; it remembers what you picked last time. Apps that are open with no windows come last; pick one to open it.\n\nWindows shrink as they pile up, then turn into a list with one large preview. A frozen app can’t hold it up, and it works while you’re typing a password.\n\nPress W to close a window you don’t need, M to minimize, H to hide, or Q twice to quit the app.\n\nTurn on Dock previews to see all of an app’s windows when you rest the pointer on its Dock icon. Click one to switch, or close it right there. You can also have a second click on the icon hide the app.\n\nWhen a remote desktop or virtual machine is full screen, the shortcut goes to the system inside it. Common apps are already listed, and you can change the list."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -174,11 +174,47 @@
       ]
     },
     {
+      "id": "away",
+      "type": "switch",
+      "title": {
+        "zh": "也列别的桌面和全屏的窗口",
+        "en": "Include other desktops and full-screen windows"
+      },
+      "default": true
+    },
+    {
+      "id": "bare",
+      "type": "switch",
+      "title": {
+        "zh": "也列没有窗口的应用",
+        "en": "Include apps with no windows"
+      },
+      "default": true
+    },
+    {
+      "id": "point",
+      "type": "switch",
+      "title": {
+        "zh": "鼠标指到就选中",
+        "en": "Select by pointing"
+      },
+      "default": true
+    },
+    {
       "id": "dock",
       "type": "switch",
       "title": {
         "zh": "程序坞预览",
         "en": "Dock previews"
+      },
+      "default": false
+    },
+    {
+      "id": "again",
+      "type": "switch",
+      "title": {
+        "zh": "再点一次程序坞图标就隐藏应用",
+        "en": "Click a Dock icon again to hide the app"
       },
       "default": false
     },
@@ -190,12 +226,43 @@
         "en": "Apps to leave out"
       },
       "default": []
+    },
+    {
+      "id": "yield",
+      "type": "apps",
+      "title": {
+        "zh": "全屏时让出按键的应用",
+        "en": "Apps that keep the shortcut in full screen"
+      },
+      "default": [
+        "com.microsoft.rdc.macos",
+        "com.apple.ScreenSharing",
+        "com.apple.RemoteDesktop",
+        "com.parallels.desktop.console",
+        "com.vmware.fusion",
+        "com.utmapp.UTM",
+        "org.virtualbox.app.VirtualBoxVM",
+        "com.omnissa.horizon.client.mac",
+        "com.vmware.horizon",
+        "com.citrix.receiver.icaviewer.mac",
+        "com.teamviewer.TeamViewer",
+        "com.philandro.anydesk",
+        "com.carriez.rustdesk",
+        "com.p5sys.jump.mac.viewer.web",
+        "com.lemonmojo.RoyalTSX.App",
+        "com.realvnc.vncviewer",
+        "com.nomachine.nxplayer",
+        "com.moonlight-stream.Moonlight",
+        "tv.parsec.www",
+        "com.youqu.todesk.mac",
+        "com.oray.sunlogin.macclient"
+      ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读有哪些窗口，把你选的叫到前面、关掉或收起来；打开程序坞预览以后，还看鼠标停在哪个图标上",
-      "en": "Reads which windows are open and brings forward, closes or hides the one you pick. With Dock previews on, it also sees which icon you point at"
+      "zh": "读有哪些窗口，把你选的叫到前面、关掉或收起来；打开程序坞预览以后，还看鼠标停在哪个图标上；打开“再点一次就隐藏”以后，还看你点了程序坞的哪个图标",
+      "en": "Reads which windows are open and brings forward, closes or hides the one you pick. With Dock previews on, it also sees which icon you point at. With click again to hide on, it sees which Dock icon you click"
     }
   }
 }

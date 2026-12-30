@@ -1,0 +1,183 @@
+{
+  "id": "atlas.coins",
+  "name": {
+    "zh": "币价",
+    "en": "Coin prices"
+  },
+  "summary": {
+    "zh": "看自选的币现在多少钱、涨了还是跌了，到了你定的价就提醒一次",
+    "en": "See what your coins are worth and which way they’re moving, and get one alert at the price you set"
+  },
+  "about": {
+    "zh": "把关心的币排成一张表：现在多少钱、24 小时涨了还是跌了、这一天怎么走的。点一个就地展开，看 24 小时、7 天、30 天的走势，还有最高、最低和成交额。\n\n写一个价，涨到或跌到那里时发一条系统通知，响一次就自动关掉。\n\n在 Mac 上可以放进菜单栏，图标旁写一到三个币的价格或涨跌，也能只留图标。没人在看、菜单栏没写价、也没有提醒时，它不联网。\n\n价格来自 Binance 的公开行情，按 USDT 算，当成美元，两者差得很少。默认显示美元，也能换成人民币、港元、欧元等，用的是欧洲央行的参考汇率，会写明是哪天的，不是交易所的人民币价。到价提醒一直按你设的时候那种货币算。\n\nBinance 在你那里用不了时换成 CoinPaprika，约 10 分钟更新一次，会写清楚。不用注册，也不能买卖。",
+    "en": "Keep the coins you care about in one list, with the price now, the change over 24 hours and how the day went. Click one to open it in place for 24-hour, 7-day and 30-day charts, the high, the low and the volume.\n\nType a price and get one notification when it’s reached. The alert then turns itself off.\n\nOn a Mac you can put it in the menu bar with the price or change of one to three coins next to the icon, or just the icon. With nothing open, no prices in the menu bar and no alerts, it stays off the network.\n\nPrices are Binance’s public market data in USDT, treated as US dollars, which is very close. They’re shown in US dollars, or in yuan, euros and other currencies at the European Central Bank’s reference rate, with its date. That isn’t an exchange’s own price in that currency. Alerts keep the currency you set them in.\n\nIf Binance isn’t available where you are, it switches to CoinPaprika, updated about every 10 minutes, and says so. No account needed, and no trading."
+  },
+  "version": "1.0.0",
+  "atlasApi": "1.5",
+  "category": "productivity",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "color": "indigo",
+  "logo": "assets/logo.svg",
+  "looks": [
+    {
+      "id": "ledger",
+      "name": {
+        "zh": "账本",
+        "en": "Ledger"
+      },
+      "light": {
+        "panel": "#fbf8f1",
+        "text": "#27231a",
+        "sub": "#635c4c",
+        "selected": "#ebe4d3",
+        "accent": "#86600f"
+      },
+      "dark": {
+        "panel": "#181610",
+        "text": "#f3efe4",
+        "sub": "#aea791",
+        "selected": "#342e20",
+        "accent": "#d8ae4f"
+      }
+    },
+    {
+      "id": "harbor",
+      "name": {
+        "zh": "夜航",
+        "en": "Harbor"
+      },
+      "light": {
+        "panel": "#f5f7fd",
+        "text": "#1c2236",
+        "sub": "#555d78",
+        "selected": "#dfe5f6",
+        "accent": "#3d57c4"
+      },
+      "dark": {
+        "panel": "#10131f",
+        "text": "#eef0f8",
+        "sub": "#a3a9bf",
+        "selected": "#282e47",
+        "accent": "#93a6ff"
+      }
+    },
+    {
+      "id": "terminal",
+      "name": {
+        "zh": "终端",
+        "en": "Terminal"
+      },
+      "font": "mono",
+      "light": {
+        "panel": "#f6f8f5",
+        "text": "#1c211d",
+        "sub": "#545f57",
+        "selected": "#dde4dd",
+        "accent": "#22694f"
+      },
+      "dark": {
+        "panel": "#0f1311",
+        "text": "#e8f0ea",
+        "sub": "#9aa79e",
+        "selected": "#242d28",
+        "accent": "#7cd0a8"
+      }
+    }
+  ],
+  "background": true,
+  "commands": [
+    {
+      "id": "board",
+      "title": {
+        "zh": "币价",
+        "en": "Coin prices"
+      },
+      "mode": "window",
+      "icon": "assets/board.svg",
+      "keywords": [
+        "crypto",
+        "coin",
+        "bitcoin",
+        "btc",
+        "eth",
+        "price",
+        "chart",
+        "alert",
+        "币价",
+        "比特币",
+        "以太坊",
+        "加密货币",
+        "行情",
+        "走势",
+        "到价提醒"
+      ]
+    },
+    {
+      "id": "list",
+      "title": {
+        "zh": "看自选币价",
+        "en": "Check my coins"
+      },
+      "mode": "view",
+      "icon": "assets/list.svg",
+      "keywords": [
+        "crypto",
+        "coin",
+        "bitcoin",
+        "btc",
+        "price",
+        "copy",
+        "币价",
+        "自选",
+        "比特币",
+        "复制价格"
+      ]
+    }
+  ],
+  "permissions": {
+    "network:data-api.binance.vision": {
+      "zh": "取公开的币价和走势，不带你的任何信息",
+      "en": "Gets public prices and charts. Nothing about you is sent"
+    },
+    "network:api.coinpaprika.com": {
+      "zh": "取币的名单，Binance 用不了时也从这里取价",
+      "en": "Gets the list of coins, and prices when Binance isn’t available"
+    },
+    "rates.read": {
+      "zh": "把美元价换成你选的货币",
+      "en": "Converts dollar prices to the currency you pick"
+    },
+    "notifications": {
+      "zh": "到了你定的价时告诉你",
+      "en": "Tells you when a price you set is reached"
+    },
+    "clipboard.write": {
+      "zh": "复制你点的那个价格",
+      "en": "Copies the price you pick"
+    },
+    "links.open": {
+      "zh": "你点 CoinPaprika 的名字时，用浏览器打开它的网站",
+      "en": "Opens CoinPaprika’s website when you click its name"
+    }
+  },
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "图标旁写一到三个币的价格或涨跌，也能只留图标。点开看自选和走势",
+      "en": "Shows the price or change of one to three coins next to the icon, or just the icon. Click it for your list"
+    },
+    "menu": [
+      {
+        "command": "board",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "list",
+        "symbol": "magnifyingglass"
+      }
+    ]
+  }
+}

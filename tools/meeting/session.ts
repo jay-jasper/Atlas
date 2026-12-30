@@ -1,11 +1,14 @@
 // 正在记的这一场，和存下来的那些。字边出边存，中途断了前面的都在。
 import { activity, db, notify, openWindow, program, type Running, say, toast } from "atlas-sdk";
 import { signal } from "nsh";
+import { type Fix, fixed } from "../shared/fixes";
 import { saved } from "../shared/saved";
 import type { Meeting, Said, Who } from "./text";
 
 /** `app`：空的是电脑里所有声音，`none` 不听。`mic`：空的是系统现在用的，`none` 不听。`agreed` 是用户说过会先征得同意。 */
 export const options = saved("options", { language: "", app: "", mic: "", words: "", agreed: false });
+/** 听错的词固定改成什么。记的时候就改好，以后搜得到。 */
+export const fixes = saved<Fix[]>("fixes", []);
 export interface Live {
   id: string;
   began: number;
@@ -72,7 +75,7 @@ export async function start(): Promise<void> {
   const o = await options.ready;
   if (!o.agreed) return void openWindow("desk");
   if (o.app === "none" && o.mic === "none") throw new Error(say("先选要听谁的", "Choose who to listen to first"));
-  await ready;
+  await Promise.all([ready, fixes.ready]);
   const began = Date.now();
   const id = String(began);
   const time = new Date(began).toLocaleTimeString(say("zh-CN", "en-US"), { hour: "2-digit", minute: "2-digit" });
@@ -104,8 +107,8 @@ export async function start(): Promise<void> {
         if (m.loading !== undefined) update({ loading: m.loading });
         if (m.began) { update({ on: true, loading: null }); void show(live()!); }
         if (m.levels) update({ levels: m.levels });
-        if (m.part) update({ parts: { ...live()?.parts, [m.part.who]: m.part.text } });
-        if (m.line) keep("INSERT OR REPLACE INTO lines (meeting, id, who, at, text) VALUES (?, ?, ?, ?, ?)", [id, m.line.id, m.line.who, Math.round(m.line.at), m.line.text]);
+        if (m.part) update({ parts: { ...live()?.parts, [m.part.who]: fixed(m.part.text, fixes()) } });
+        if (m.line) keep("INSERT OR REPLACE INTO lines (meeting, id, who, at, text) VALUES (?, ?, ?, ?, ?)", [id, m.line.id, m.line.who, Math.round(m.line.at), fixed(m.line.text, fixes())]);
         if (m.drop) keep("DELETE FROM lines WHERE meeting = ? AND id = ?", [id, m.drop]);
         if (m.paused !== undefined) { update({ paused: m.paused, levels: {} }); void show(live()!); }
         if (m.stopping) update({ stopping: true });

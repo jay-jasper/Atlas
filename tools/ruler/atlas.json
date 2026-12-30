@@ -9,8 +9,8 @@
     "en": "Measure gaps on screen, or draw a frame such as 16:9 to see what fits"
   },
   "about": {
-    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。拖一下能量一块的大小，按 P 随时换单位。核对设计稿时很快。\n\n录竖屏视频、做封面时，先把 16:9、9:16 这样的框画在屏幕上，知道东西会不会出界。也能自己写，例如 1200x630。框只有你看得见，录屏里没有，框里还能再画三分线、中线或安全区。",
-    "en": "Put the pointer between two things and read the gap, with no lines to drag. Drag to measure an area, and press P to change units. It’s a fast way to check a design.\n\nRecording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
+    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。拖一下能量一块的大小，按 P 随时换单位。\n\n点一下就留在屏幕上，接着量下一段，量完一起复制，按 esc 一下全清掉。淡淡的分隔线量不到时，滚一下滚轮调灵敏。\n\n录竖屏视频、做封面时，先把 16:9、9:16 这样的框画在屏幕上，知道东西会不会出界。也能自己写，例如 1200x630。框只有你看得见，录屏里没有，框里还能再画三分线、中线或安全区。",
+    "en": "Put the pointer between two things and read the gap, with no lines to drag. Drag to measure an area, and press P to change units.\n\nClick to keep a measurement on screen and go on to the next, then copy them all at once, or press Esc to clear them. If it misses a faint divider, scroll to make it more sensitive.\n\nRecording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -144,8 +144,8 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制量到的尺寸",
+      "en": "Copies the sizes you measured"
     },
     "program": {
       "zh": "看清屏幕上的像素，在屏幕最上层画一个框",

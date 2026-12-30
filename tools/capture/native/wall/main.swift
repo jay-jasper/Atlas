@@ -58,7 +58,17 @@ func beside(_ url: URL) -> [URL] {
     let name = url.deletingPathExtension().lastPathComponent
     return ["atlas", "edit"].map { url.deletingLastPathComponent().appendingPathComponent(".\(name).\($0).json") }.filter { FileManager.default.fileExists(atPath: $0.path) }
 }
-once(dressing.merging([
+/// 复制成图片，`plain` 是不带文件地址。
+func copy(_ args: [String], plain: Bool) throws -> Bool {
+    copyPlain = plain
+    let files = args.map { URL(fileURLWithPath: $0) }
+    if files.count == 1, !isVideo(files[0]) { try copyShot(Picture(files[0]).image(), scale: scaleOf(files[0])) } else {
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.writeObjects(files as [NSURL]) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
+    }
+    return true
+}
+let jobs: [String: ([String]) throws -> Any] = [
     "list": { _ in
         each(try all()) { url in
             let (a, s) = (about(url), shape(url))
@@ -75,12 +85,12 @@ once(dressing.merging([
         }
     },
     // 一张图放图本身，几张或者录像放文件
-    "copy": { args in
-        let files = args.map { URL(fileURLWithPath: $0) }
-        if files.count == 1, !isVideo(files[0]) { try copyShot(Picture(files[0]).image(), scale: scaleOf(files[0])) } else {
-            NSPasteboard.general.clearContents()
-            guard NSPasteboard.general.writeObjects(files as [NSURL]) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
-        }
+    "copy": { args in try copy(args, plain: false) },
+    "copy-plain": { args in try copy(args, plain: true) },
+    // 文件在哪，一行一个
+    "copy-path": { args in
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setString(args.joined(separator: "\n"), forType: .string) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
         return true
     },
     // 存到别处：第一个是文件夹，重名的加编号
@@ -124,4 +134,5 @@ once(dressing.merging([
         return true
     },
     "open": { args in NSWorkspace.shared.open(URL(fileURLWithPath: args[0])) },
-]) { $1 })
+]
+once(collaging.merging(jobs) { $1 })

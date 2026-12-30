@@ -1,9 +1,11 @@
-//! 把文件传到用户自己的存储，凡是认 S3 写法的都行：R2、MinIO、OSS、COS、B2、AWS。
+//! 把文件传到用户自己的存储：认 S3 写法的（R2、MinIO、OSS、COS、B2、AWS），和自己的图床（见 `web.rs`）。
+mod web;
+
 use std::{
     fs::File,
     io::{self, Read},
     path::Path,
-    sync::{atomic::{AtomicU64, Ordering}, mpsc::{Sender, channel}},
+    sync::{atomic::{AtomicU64, Ordering}, mpsc::{Receiver, Sender, channel}},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -13,10 +15,12 @@ use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tool::{
-    Made, Problem, Result, each_many, files_tool, given,
+    Made, Problem, Result, each_many, files_tool, given, name_of,
     net::{body, client, reqwest::{Method, Url, blocking::{Body, RequestBuilder}}},
     say, temporary,
 };
+
+use web::Web;
 
 struct Store {
     end: Url,
@@ -101,15 +105,9 @@ impl Store {
     fn put(&self, name: &str, kind: &str, file: &Path, step: &mut dyn FnMut(f64)) -> std::result::Result<(), Failed> {
         let size = std::fs::metadata(file).map_err(Problem::from)?.len();
         let (said, heard) = channel();
-        let body = Body::sized(Counted { file: File::open(file).map_err(Problem::from)?, sent: 0, said }, size);
+        let body = Body::sized(Counted { from: File::open(file).map_err(Problem::from)?, sent: 0, said }, size);
         let ask = self.ask(Method::PUT, name, &[("content-type", kind)])?.body(body);
-        thread::scope(|scope| {
-            let job = scope.spawn(|| send(ask));
-            for sent in heard {
-                step(sent as f64 / size.max(1) as f64);
-            }
-            job.join().expect("上传的线程")
-        })
+        watched(|| send(ask), &heard, size, step)
     }
     /// 网络断了一下，等等再来，最多三次；密钥不对这种不重来。
     fn patient(&self, name: &str, kind: &str, file: &Path, step: &mut dyn FnMut(f64)) -> Result<()> {
@@ -138,15 +136,25 @@ impl From<Failed> for Problem {
         problem
     }
 }
+/// 另开一条线去传，这边说传到哪了。
+fn watched<T: Send>(job: impl FnOnce() -> T + Send, heard: &Receiver<u64>, size: u64, step: &mut dyn FnMut(f64)) -> T {
+    thread::scope(|scope| {
+        let job = scope.spawn(job);
+        for sent in heard {
+            step(sent as f64 / size.max(1) as f64);
+        }
+        job.join().expect("上传的线程")
+    })
+}
 /// 边读边说读到哪了。
-struct Counted {
-    file: File,
+struct Counted<R> {
+    from: R,
     sent: u64,
     said: Sender<u64>,
 }
-impl Read for Counted {
+impl<R: Read> Read for Counted<R> {
     fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        let count = self.file.read(into)?;
+        let count = self.from.read(into)?;
         self.sent += count as u64;
         let _ = self.said.send(self.sent);
         Ok(count)
@@ -189,7 +197,15 @@ fn main() {
     files_tool(
         // 真的写一个小文件再删掉，读写都通才算通
         &[("test", |_| {
-            let store = Store::new(&serde_json::from_str(&given()?)?)?;
+            let input = serde_json::from_str(&given()?)?;
+            if web::wanted(&input) {
+                let web = Web::new(&input)?;
+                let file = temporary(&std::env::temp_dir().join("atlas"));
+                std::fs::write(&file, include_bytes!("test.png"))?;
+                let link = web.put("atlas-test.png", "image/png", &file, &mut |_| ())?;
+                return Ok(json!(say(format!("通了。试着传了一张小图，在 {link}"), format!("It works. A tiny test picture is at {link}"))));
+            }
+            let store = Store::new(&input)?;
             let name = place(&store.path, Path::new("/atlas-test.txt"), Local::now());
             let file = temporary(&std::env::temp_dir().join("atlas"));
             std::fs::write(&file, "Atlas")?;
@@ -200,6 +216,13 @@ fn main() {
             }))
         })],
         |files, input| {
+            if web::wanted(input) {
+                let web = Web::new(input)?;
+                return Ok(each_many(files, 2, |file, step| {
+                    let kind = mime_guess::from_path(file).first_or_octet_stream();
+                    Ok(Made { note: web.patient(&name_of(file), kind.essence_str(), file, step)?, out: None })
+                }));
+            }
             let store = Store::new(input)?;
             Ok(each_many(files, 2, |file, step| {
                 let name = place(&store.path, file, Local::now());

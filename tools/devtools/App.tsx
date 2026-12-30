@@ -2,6 +2,7 @@ import { Answers, clipboard, colors, copyText, List, openWindow, results, say, s
 import { Scroll, signal, Text } from "nsh";
 import { arrive, Bench } from "./Bench";
 import { times } from "./clock";
+import { isCurl } from "./curl";
 import { both, guess } from "./guess";
 import { KINDS } from "./ids";
 import { exactly, type Kind, paragraphs } from "./lorem";
@@ -90,6 +91,8 @@ tool({
     ),
   },
   hash: { run: async (input) => { const given = input.text || input.files ? input : (await selection.read().catch(() => null)) ?? {}; openWindow("desk", { id: "hash", text: given.text, files: given.files }); } },
+  // 选中的不是 curl 就只打开，不把别的内容塞进去
+  curl: { run: async (input) => { const text = input.text ?? (await selection.read().catch(() => null))?.text; openWindow("desk", { id: "look", text: text && isCurl(text) ? text : undefined }); } },
   ids: { view: () => <Ids /> },
   lorem: { view: () => <Filler /> },
 });

@@ -58,6 +58,51 @@ func find(_ image: CGImage, faces: Bool) throws -> [Found] {
     for one in out { if let n = merged.firstIndex(where: { $0.box.intersects(one.box) }) { merged[n].box = merged[n].box.union(one.box) } else { merged.append(one) } }
     return merged
 }
+/// `box` 里写的是什么，图里别处还有没有。英文不分大小写。认字可能漏，所以先给用户看，不直接遮。
+func twins(_ image: CGImage, _ box: CGRect) throws -> [CGRect] {
+    let words = VNRecognizeTextRequest()
+    words.recognitionLanguages = ["zh-Hans", "en-US"]
+    words.usesLanguageCorrection = false
+    try VNImageRequestHandler(cgImage: image).perform([words])
+    let (w, h) = (CGFloat(image.width), CGFloat(image.height))
+    let lines = (words.results ?? []).compactMap { line in line.topCandidates(1).first.map { (line, $0) } }
+    let place = { (line: VNRecognizedTextObservation, text: VNRecognizedText, range: Range<String.Index>) -> CGRect in
+        let b = (try? text.boundingBox(for: range))?.boundingBox ?? line.boundingBox
+        return CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h)
+    }
+    // 中间落在框里的字才算框住了
+    var wanted: Set<[Character]> = []
+    for (line, text) in lines where place(line, text, text.string.startIndex..<text.string.endIndex).intersects(box) {
+        let inside = text.string.indices.filter { at in let one = place(line, text, at..<text.string.index(after: at)); return one.width > 0 && box.contains(CGPoint(x: one.midX, y: one.midY)) }
+        guard let first = inside.first, let last = inside.last else { continue }
+        let said = plainly(text.string[first...last]).map(\.0)
+        if said.count > 1 { wanted.insert(said) }
+    }
+    var found: [CGRect] = []
+    for (line, text) in lines {
+        let all = plainly(text.string[...])
+        for said in wanted {
+            var n = 0
+            while n + said.count <= all.count {
+                // 认字会看错个别字母，每五个让它错一个
+                let off = zip(said, all[n...]).count { $0 != $1.0 }
+                guard off <= said.count / 5 else { n += 1; continue }
+                let at = place(line, text, all[n].1..<text.string.index(after: all[n + said.count - 1].1))
+                if !box.contains(CGPoint(x: at.midX, y: at.midY)) { found.append(at.insetBy(dx: -4, dy: -3)) }
+                n += said.count
+            }
+        }
+    }
+    return found
+}
+/// 去掉空格和标点，长得像的算一个，留着原来在第几个字。
+private func plainly(_ text: Substring) -> [(Character, String.Index)] {
+    let alike: [Character: Character] = ["i": "l", "1": "l", "|": "l", "o": "0"]
+    return text.indices.compactMap { at in
+        let one = Character(text[at].lowercased().first.map(String.init) ?? " ")
+        return one.isLetter || one.isNumber || one == "|" ? (alike[one] ?? one, at) : nil
+    }
+}
 /// 实心盖住，原来的像素不在新图里了。
 func covered(_ image: CGImage, _ found: [Found]) throws -> CGImage {
     try paint(image) {

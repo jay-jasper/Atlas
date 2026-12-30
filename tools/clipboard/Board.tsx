@@ -6,7 +6,7 @@ import downIcon from "./assets/down.svg";
 import pinIcon from "./assets/pin.svg";
 import rightIcon from "./assets/right.svg";
 import { ago, bytes, FILTERS, fullText, type Group, type Item, narrowed, type Scope, type Source, WHENS } from "./history";
-import { hasText, KIND_NAMES, KindIcon, thumbnail, titleOf, WHEN_NAMES } from "./look";
+import { hasText, KIND_NAMES, KindIcon, seen, thumbnail, titleOf, WHEN_NAMES } from "./look";
 import { isOpen, isSecret, shown } from "./secret";
 
 const accent = () => accentColor() ?? "#0A66D6";
@@ -202,6 +202,7 @@ function Row(props: OneProps) {
     >
       {kind === "image" ? <Picture item={item()} width={92} height={54} radius={6} />
         : kind === "color" ? <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: colors().selected, backgroundColor: item().text.trim() }} />
+        : kind === "file" ? <FileFace item={item()} size={24} color={sub()} />
         : <KindIcon kind={kind} color={sub()} />}
       <Text style={{ numberOfLines: 1, flex: 1, fontSize: kind === "image" ? 13 : 14, color: props.on ? "#FFFFFF" : colors().text }}>{titleOf(item())}</Text>
       <Small color={sub()}>{digit(props.n)}</Small>
@@ -229,7 +230,7 @@ function Card(props: OneProps & { across: boolean }) {
           : kind === "color" ? <Swatch text={item().text.trim()} height={height} />
           : (
             <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", gap: 8 }}>
-              {kind === "text" ? null : <KindIcon kind={kind} />}
+              {kind === "text" ? null : kind === "file" ? <FileFace item={item()} size={across ? 40 : 22} /> : <KindIcon kind={kind} />}
               <Text style={{ flex: 1, numberOfLines: across ? 5 : kind === "text" ? 2 : 1, fontSize: 14, lineHeight: 21, color: colors().text }}>{titleOf(item())}</Text>
             </View>
           )}
@@ -259,12 +260,18 @@ function Picture(props: { item: Item; width: number; height: number; radius: num
   return <If when={src()} else={<View style={{ ...size, backgroundColor: colors().shore }} />}>{(found) => <Image src={found()} style={{ ...size, objectFit: "cover" }} />}</If>;
 }
 
+/** 文件的小图，拿不到就画线条图标。 */
+function FileFace(props: { item: Item; size: number; color?: string }) {
+  const src = resource(() => thumbnail(props.item.id, props.size * 2).catch(() => null));
+  return <If when={src()} else={<KindIcon kind="file" color={props.color} />}>{(found) => <Image src={found()} style={{ width: props.size, height: props.size, borderRadius: 4, objectFit: "contain" }} />}</If>;
+}
+
 const INSIDE = 296;
 /** 选中的一条的大预览。 */
 function Big(props: { item: Item }) {
   const { item } = props;
   const text = resource(() => (hasText(item) ? fullText(item.id) : ""));
-  const picture = resource(() => (item.kind === "image" ? clipboard.image(item.id, 1000) : null));
+  const picture = resource(() => (seen(item) ? clipboard.image(item.id, 1000).catch(() => null) : null));
   const files = resource(() => (item.kind === "file" ? clipboard.files(item.id) : []));
   const tall = Math.min(Math.max(item.width && item.height ? (INSIDE * item.height) / item.width : 185, 60), 210);
   const facts = () => [
@@ -284,6 +291,7 @@ function Big(props: { item: Item }) {
         <View style={{ borderRadius: 10, overflow: "hidden" }}><Swatch text={item.text.trim()} height={120} /></View>
       ) : (
         <Scroll style={{ maxHeight: 230 }}>
+          <If when={picture()}>{(src) => <Image src={src()} style={{ width: INSIDE, height: 130, marginBottom: 8, objectFit: "scale-down" }} />}</If>
           <If when={item.kind === "file"} else={<Text style={{ paddingHorizontal: 4, fontSize: 13, lineHeight: 20, color: colors().text }}>{shown(item.id, (text() ?? "").slice(0, 5000))}</Text>}>
             <Each of={files() ?? []} key={(file) => file.path}>
               {(file) => (

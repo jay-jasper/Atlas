@@ -1,17 +1,18 @@
 // 窗口管理的“手感”：左边一块真比例的屏幕，拉间距马上看到；右边是每种摆法的小图，点一下开关。
-import { accent, AppsSetting, fade, type FrontWindow, page, say, saveSetting, Segments, setting, SettingGroup, Shortcuts, SideHead, Symbol, Toggle } from "atlas-sdk";
-import { type JSX, Scroll, signal, Text, View, type ViewStyle } from "nsh";
+import { accent, AppsSetting, fade, type FrontWindow, page, say, saveSetting, Segments, setting, SettingGroup, Shortcuts, SideHead } from "atlas-sdk";
+import { type JSX, platform, Scroll, signal, Text, View } from "nsh";
 import { Slider } from "nsh/base";
+import { Card } from "./Card";
 
 const EDGE = 30;
-const OFTEN = ["left", "right", "fill", "center", "restore", "next-screen", "grid", "tile"];
+/** 不是位置的那些，第一页上没有它们的键。 */
+const OTHERS = ["keys", "grid", "next-screen", "previous-screen", "tile", "columns", "flip", "full-screen", "stash", "unstash", "minimize-all", "layout-save", ...(platform.os === "windows" ? ["on-top", "on-top-clear"] : [])];
 const KEYS = [["off", "不用", "Off"], ["cmd+ctrl", "⌃⌘", "⌃⌘"], ["cmd+alt", "⌥⌘", "⌥⌘"], ["ctrl+shift", "⌃⇧", "⌃⇧"]] as const;
 const AGAIN: Record<string, () => string> = {
   size: () => say("半屏会依次变成二分之一、三分之二、三分之一", "Halves go to one half, two thirds, then one third"),
   screen: () => say("摆法不变，搬到下一块屏幕。只有一块屏时不动", "Keeps the same place on the next display. Does nothing with one display"),
   same: () => say("按多少次都是同一个位置", "Always the same place"),
 };
-type Gesture = "edge" | "throw" | "assist" | "link" | "swipe";
 
 export function Feel(props: { screen: FrontWindow["screens"][number] }) {
   const size = signal({ width: 600, height: 400 });
@@ -48,16 +49,16 @@ export function Feel(props: { screen: FrontWindow["screens"][number] }) {
         <Scroll style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 14, paddingBottom: 26 }}>
             <SideHead>{say("怎么摆", "Ways to place")}</SideHead>
-            <Card id="edge" title={say("拖到屏幕边", "Drag to an edge")} note={say("碰到边上松手就位。系统自己的贴靠开着时，以系统的为准", "Let go at an edge. If the system’s own tiling is on, it is used instead")} />
             <Card id="throw" title={say("按住 ⌃⌥ 甩", "Hold ⌃⌥ and flick")} note={say("朝左右、上下或四角移动指针，再松开。读屏软件开着时不启用", "Move toward a side or corner, then let go. Off while a screen reader is on")} />
             <Card id="swipe" title={say("标题栏上两指轻扫", "Swipe on the title bar")} note={say("左右是半屏，上是铺满，下是最小化。会和浏览器的标签栏冲突", "Sides for halves, up to fill, down to minimize. Clashes with browser tab bars")} />
+            <SideHead>{say("忘了键的时候", "When you forget a shortcut")}</SideHead>
+            <Card id="hold" title={say("按住 ⌃⌥ 看键位", "Hold ⌃⌥ to see your keys")} note={say("按住不动一会儿，屏幕上摆出每个键会放到哪，松开就收起。读屏软件开着时不启用", "Hold still for a moment and a map of your shortcuts appears. Let go to hide it. Off while a screen reader is on")} />
             <SideHead>{say("连按同一个键", "Press the same shortcut again")}</SideHead>
             <View style={{ paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: "flex-start" }}>
               <Segments label={say("连按同一个键", "Press the same shortcut again")} value={String(setting("again") ?? "size")} options={[{ value: "size", title: say("换大小", "Change size") }, { value: "screen", title: say("去下一块屏", "Next display") }, { value: "same", title: say("不变", "Stay") }]} onChange={(next) => void saveSetting("again", next)} />
               <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{AGAIN[String(setting("again") ?? "size")]!()}</Text>
             </View>
             <SideHead>{say("摆好以后", "After placing")}</SideHead>
-            <Card id="assist" title={say("帮我填另一半", "Fill the other half")} note={say("贴到半屏后，选另一半放哪个窗口", "Choose a window for the other half")} />
             <Card id="link" title={say("一起调大小", "Resize together")} note={say("拉并排窗口中间的线，两边一起变", "Drag the line between two windows and both change")} />
             <SideHead>{say("从窗口任意处拖动", "Drag from anywhere in a window")}</SideHead>
             <View style={{ paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: "flex-start" }}>
@@ -66,7 +67,7 @@ export function Feel(props: { screen: FrontWindow["screens"][number] }) {
             </View>
             <SideHead>{say("不管的应用", "Apps to leave alone")}</SideHead>
             <View style={{ paddingHorizontal: 10, paddingVertical: 6 }}><AppsSetting id="ignore" label={say("不管的应用", "Apps to leave alone")} /></View>
-            <View style={{ marginTop: 18, paddingHorizontal: 10 }}><SettingGroup title={say("常用的键", "Everyday shortcuts")}><Shortcuts only={OFTEN} /></SettingGroup></View>
+            <View style={{ marginTop: 18, paddingHorizontal: 10 }}><SettingGroup title={say("别的动作的键", "Other shortcuts")}><Shortcuts only={OTHERS} /></SettingGroup></View>
           </View>
         </Scroll>
       </View>
@@ -90,37 +91,6 @@ function Dial(props: { label: string; most: number; value: number; move: (n: num
         thumbStyle={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#FFFFFF", boxShadow: "0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.3)" }}
       />
       <Text style={{ width: 52, fontSize: 13, textAlign: "right", fontVariant: ["tabular-nums"], color: page().sub }}>{say(`${props.value} 点`, `${props.value} pt`)}</Text>
-    </View>
-  );
-}
-
-function Card(props: { id: Gesture; title: string; note: string }) {
-  const on = () => setting(props.id) === true;
-  return (
-    <View style={{ padding: 10, gap: 13, flexDirection: "row", alignItems: "center" }}>
-      <Picture of={props.id} on={on()} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{props.title}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: page().sub }}>{props.note}</Text>
-      </View>
-      <Toggle bare label={props.title} value={on()} onChange={(next) => void saveSetting(props.id, next)} />
-    </View>
-  );
-}
-
-/** 每种摆法画一小块屏幕，开着的用强调色。 */
-function Picture(props: { of: Gesture; on: boolean }) {
-  const main = () => (props.on ? accent() : fade(page().text, 0.4));
-  const pale = () => (props.on ? fade(accent(), 0.26) : fade(page().text, 0.13));
-  const box = (style: ViewStyle, color: string): JSX.Element => <View style={{ position: "absolute", borderRadius: 3, backgroundColor: color, ...style }} />;
-  const sign = (name: string, style: ViewStyle): JSX.Element => <View style={{ position: "absolute", ...style }}><Symbol name={name} size={12} color={main()} /></View>;
-  return (
-    <View style={{ width: 68, height: 46, borderRadius: 8, overflow: "hidden", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.12)}` }}>
-      <If when={props.of === "edge"}>{box({ left: 0, top: 0, bottom: 0, width: 34 }, pale())}{box({ left: 0, top: 0, bottom: 0, width: 4 }, main())}{sign("cursorarrow", { left: 8, top: 17 })}</If>
-      <If when={props.of === "throw"}>{box({ right: 4, top: 4, bottom: 4, width: 28 }, pale())}{box({ left: 7, top: 15, width: 20, height: 16 }, main())}{sign("arrow.right", { left: 34, top: 17 })}</If>
-      <If when={props.of === "swipe"}>{box({ left: 12, right: 12, top: 7, bottom: 7 }, pale())}{box({ left: 12, right: 12, top: 7, height: 11 }, main())}{sign("arrow.left.and.right", { left: 27, top: 24 })}</If>
-      <If when={props.of === "assist"}>{box({ left: 4, top: 4, bottom: 4, width: 28 }, main())}{box({ right: 4, top: 4, width: 13, height: 17 }, pale())}{box({ right: 19, top: 4, width: 13, height: 17 }, pale())}{box({ right: 4, bottom: 4, width: 13, height: 17 }, pale())}{box({ right: 19, bottom: 4, width: 13, height: 17 }, pale())}</If>
-      <If when={props.of === "link"}>{box({ left: 4, top: 4, bottom: 4, width: 36 }, pale())}{box({ right: 4, top: 4, bottom: 4, width: 20 }, pale())}{box({ left: 41, top: 10, bottom: 10, width: 3 }, main())}</If>
     </View>
   );
 }

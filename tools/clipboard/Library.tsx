@@ -5,9 +5,9 @@ import { Input, Tooltip } from "nsh/base";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { KeyBox } from "../shared/KeyBox";
 import { type Deed, deedsFor, openIt, paste, reveal, toAi, toSnippet, undoDeed } from "./actions";
-import { addGroup, ago, bytes, dayOf, type Filter, find, fullText, type Group, groups, type Item, KINDS, movePin, narrowed, newerThan, PAGE, pin, putIn, removeGroup, rename, renameGroup, type Scope, type Totals, totals, undoable, version, WHENS } from "./history";
+import { addGroup, ago, bytes, dayOf, type Filter, find, fullText, type Group, groups, type Item, KINDS, movePin, narrowed, newerThan, PAGE, pin, putIn, removeGroup, rename, renameGroup, type Scope, stays, type Totals, totals, undoable, version, WHENS } from "./history";
 import { dropKey, keyOf, renameKey, setKey } from "./keys";
-import { hasText, KIND_NAMES, thumbnail, titleOf, WHEN_NAMES } from "./look";
+import { hasText, KIND_NAMES, seen, thumbnail, titleOf, WHEN_NAMES } from "./look";
 import { Rules, Shapes } from "./Rules";
 import { flip, isOpen, isSecret, shown } from "./secret";
 
@@ -449,12 +449,17 @@ const Hint = (props: { children: string }) => (
 function Large(props: { item: Item }) {
   const { item } = props;
   const text = resource(() => (hasText(item) ? fullText(item.id) : item.text));
-  const picture = resource(() => (item.kind === "image" ? clipboard.image(item.id, 1800) : null));
+  const picture = resource(() => (seen(item) ? clipboard.image(item.id, 1800).catch(() => null) : null));
   return (
     <View style={{ ...(hasText(item) || item.kind === "file" ? { maxHeight: "100%" } : { flex: 1 }), borderRadius: 16, overflow: "hidden", backgroundColor: item.kind === "color" ? item.text.trim() : page().water, boxShadow: "0 12px 40px rgba(0, 0, 0, 0.22)" }}>
       {item.kind === "image" ? <If when={picture()}>{(src) => <Image src={src()} style={{ flex: 1, margin: 16, objectFit: "contain" }} />}</If>
         : item.kind === "color" ? null
-        : <Scroll style={{ flexShrink: 1 }}><Text style={{ padding: 24, fontSize: 15, lineHeight: 24, userSelect: "text", color: page().text }}>{shown(item.id, (text() ?? "").slice(0, 20_000))}</Text></Scroll>}
+        : item.kind === "file" ? (
+          <View style={{ padding: 24, gap: 16, alignItems: "center" }}>
+            <If when={picture()}>{(src) => <Image src={src()} style={{ width: "100%", height: 320, objectFit: "scale-down" }} />}</If>
+            <Text style={{ fontSize: 14, lineHeight: 21, numberOfLines: 6, userSelect: "text", color: page().text }}>{item.text}</Text>
+          </View>
+        ) : <Scroll style={{ flexShrink: 1 }}><Text style={{ padding: 24, fontSize: 15, lineHeight: 24, userSelect: "text", color: page().text }}>{shown(item.id, (text() ?? "").slice(0, 20_000))}</Text></Scroll>}
     </View>
   );
 }
@@ -511,7 +516,7 @@ interface CardProps {
 function Card(props: CardProps) {
   const item = () => props.item;
   const { kind, id } = props.item; // 内容相同编号才相同，所以种类不会变
-  const picture = resource(() => (kind === "image" ? thumbnail(id, 480) : null));
+  const picture = resource(() => (seen(props.item) ? thumbnail(id, 480).catch(() => null) : null));
   const body = () => shown(id, item().text).trim();
   const low = () => props.height === CARD.low;
   const color = kind === "color" && /^#[0-9a-f]{6}$/i.test(props.item.text.trim()) ? props.item.text.trim() : null;
@@ -523,6 +528,7 @@ function Card(props: CardProps) {
       onPress={props.press}
       onContextMenu={props.menu}
       dragValue={props.carried}
+      onTouchStart={() => clipboard.drag(props.carried)}
       dragPreview={<View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: page().water, boxShadow: "0 6px 18px rgba(0, 0, 0, 0.24)" }}><Text style={{ maxWidth: 200, fontSize: 13, numberOfLines: 1, color: page().text }}>{props.carried.length > 1 ? say(`${props.carried.length} 条`, `${props.carried.length} items`) : titleOf(item())}</Text></View>}
       canDrop={(value) => props.drop !== undefined && (value as string[]).length === 1}
       onDrop={({ value }) => props.drop?.((value as string[])[0]!)}
@@ -539,7 +545,9 @@ function Card(props: CardProps) {
             </View>
           ) : kind === "file" ? (
             <View style={{ flex: 1, paddingHorizontal: 14, paddingTop: low() ? 0 : 14, gap: 10, flexDirection: low() ? "row" : "column", alignItems: low() ? "center" : "flex-start" }}>
-              <Symbol name="doc.fill" size={low() ? 22 : 30} color={fade(accent(), 0.75)} />
+              <If when={picture()} else={<Symbol name="doc.fill" size={low() ? 22 : 30} color={fade(accent(), 0.75)} />}>
+                {(src) => <Image src={src()} style={{ width: low() ? 40 : 60, height: low() ? 44 : 60, borderRadius: 4, objectFit: "contain" }} />}
+              </If>
               <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: 500, numberOfLines: 2, color: page().text }}>{titleOf(item())}</Text>
             </View>
           ) : (
@@ -579,13 +587,14 @@ function Inspector(props: InspectorProps) {
   const { id, kind } = props.item;
   const name = signal(props.item.name);
   const text = resource(() => (kind === "file" ? "" : fullText(id)));
-  const picture = resource(() => (kind === "image" ? clipboard.image(id, 900) : null));
+  const picture = resource(() => (seen(props.item) ? clipboard.image(id, 900).catch(() => null) : null));
   const files = resource(() => (kind === "file" ? clipboard.files(id) : []));
   const facts = (): [string, string][] => [
     [say("来自", "From"), item().sourceName], [say("时间", "Copied"), ago(item().at)],
-    kind === "image" ? [say("尺寸", "Dimensions"), `${item().width ?? "?"} × ${item().height ?? "?"}`] : [say("字数", "Characters"), String(text()?.length ?? 0)],
+    kind === "image" ? [say("尺寸", "Dimensions"), `${item().width ?? "?"} × ${item().height ?? "?"}`] : kind === "file" ? [say("文件", "Files"), String(files()?.length || 1)] : [say("字数", "Characters"), String(text()?.length ?? 0)],
     [say("大小", "Size"), bytes(item().size)],
     ...(props.group ? [[say("分组", "Group"), props.group] as [string, string]] : []),
+    ...(stays(item()) ? [[say("留到", "Kept until"), stays(item())] as [string, string]] : []),
   ];
   const save = async () => {
     await rename(item(), name());
@@ -602,14 +611,14 @@ function Inspector(props: InspectorProps) {
             ref={(node) => props.handle(node)}
             autoCorrect={false}
             accessibilityLabel={say("名字", "Name")}
-            placeholder={say("起个名字，以后好找", "Name it to find it later")}
+            placeholder={say("起个名字，就一直留着", "Name it to keep it for good")}
             value={name()}
             onChange={({ value }) => name.set(value)}
             onBlur={() => name() === item().name || void perform(save)}
             onSubmit={() => void perform(save)}
             style={{ height: 30, fontSize: 15, fontWeight: 600, color: page().text, placeholderColor: page().sub }}
           />
-          <If when={picture()}>{(src) => <Sheet><Image src={src()} style={{ width: SIDE - 36, height: 190, objectFit: "contain" }} /></Sheet>}</If>
+          <If when={picture()}>{(src) => <Sheet><Image src={src()} style={{ width: SIDE - 36, height: 190, objectFit: kind === "file" ? "scale-down" : "contain" }} /></Sheet>}</If>
           <If when={kind === "color"}><View style={{ height: 110, borderRadius: 14, backgroundColor: item().text.trim() }} /></If>
           <If when={!props.editing} else={
             <View style={{ gap: 8 }}>

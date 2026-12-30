@@ -1,6 +1,6 @@
 import type { FrontWindow, Rect } from "atlas-sdk";
 import { expect, test } from "nsh/test";
-import { leftover, type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles, underneath } from "./moves";
+import { landing, leftover, type Memory, otherHalf, placeSaved, plan, previewOf, remember, shortfall, tiles, underneath } from "./moves";
 import { fromRectangle } from "./rectangle";
 
 const main: Rect = [0, 34, 2056, 1218];
@@ -141,4 +141,11 @@ test("旁边剩多少：上下也算；被盖住的、没贴满的、正好一�
   expect(leftover("right", me, [{ id: 2, bounds: [0, 34, 1028, 1218] }], 0, 0)).toBe(null);
   expect(leftover("left", me, [third], 0, 0)).toBe(null);
   expect(leftover("right", { ...me, id: 2 }, [third], 0, 0)).toBe(null);
+});
+test("影子画在哪：比例的直接用，靠边、居中的照现在的窗口算，去别的屏的没有", () => {
+  const at = front([1028, 34, 514, 609]);
+  expect(landing("third-left", at)).toEqual([0, 0, 1 / 3, 1]);
+  expect(landing("center", at)!.map((n) => Math.round(n * 1000) / 1000)).toEqual([0.375, 0.25, 0.25, 0.5]);
+  expect(landing("move-left", at)).toEqual([0, 0, 0.25, 0.5]);
+  expect([landing("next-screen", at), landing("restore", at), landing("tile", at)]).toEqual([null, null, null]);
 });

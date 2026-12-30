@@ -11,6 +11,7 @@ func follow(_ options: [String: Any]) {
     }
     if let type = options["type"] as? String, formats[type] != nil { shotType = type }
     if let name = options["name"] as? String { shotName = name }
+    if let plain = options["plain"] as? Bool { copyPlain = plain }
 }
 /// 告诉工具做完了：去向，文件，在屏幕上原来的位置。
 func report(_ to: String, _ made: (url: URL, kept: Bool)?, _ frame: CGRect, more: [String: Any] = [:]) -> Never {

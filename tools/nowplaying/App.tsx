@@ -1,22 +1,9 @@
-import { Button, colors, openCommand, program, type Running, say, setChrome, setProblem, toast, tool, widget } from "atlas-sdk";
+import { activity, Button, colors, openCommand, program, type Running, say, setChrome, setProblem, setting, toast, tool, widget } from "atlas-sdk";
 import { cleanup, effect, Image, signal, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { clock } from "../shared/units";
+import { card, type Now, restingSince, stays } from "./song";
 
-interface Now {
-  none?: boolean;
-  title?: string | null;
-  artist?: string | null;
-  album?: string | null;
-  length?: number | null;
-  /** 在 `when`（秒）那一刻放到第几秒。 */
-  at?: number | null;
-  when?: number | null;
-  rate?: number;
-  app?: string | null;
-  cover?: string;
-  from?: { name?: string; icon?: string };
-}
 const now = signal<Now | null>(null);
 const tick = signal(Date.now());
 const playing = () => (now()?.rate ?? 0) > 0;
@@ -30,7 +17,7 @@ let helper: Promise<Running> | undefined;
 const connect = () =>
   (helper ??= program.start<{ now?: Now; problem?: string }>("nowplaying", ["stay"], {
     message(m) {
-      if (m.now) { now.set(m.now.none ? m.now : { ...m.now, cover: m.now.cover ?? now()?.cover }); show(); }
+      if (m.now) { now.set(m.now.none ? m.now : { ...m.now, cover: m.now.cover ?? now()?.cover, thumb: m.now.thumb ?? now()?.thumb }); show(); }
       if (m.problem) toast(m.problem, true);
     },
     end({ err }) { helper = undefined; if (err.trim()) setProblem(err.trim()); },
@@ -43,6 +30,23 @@ function show(): void {
   const n = now();
   widget.set({ rows: n?.title ? [{ id: "toggle", title: n.title, note: [n.artist, playing() ? "" : say("暂停了", "Paused")].filter(Boolean).join("  "), image: n.cover || n.from?.icon || undefined }, { id: "next", title: say("下一首", "Next track") }] : [], empty: say("没有在播放", "Nothing playing") });
 }
+/** 刘海岛里的那一条。用户打开了才说，没变就不重复说。 */
+let resting: number | null = 0;
+let told = "";
+let hide: ReturnType<typeof setTimeout> | undefined;
+function tellIsland(): void {
+  const n = now();
+  const wanted = setting<boolean>("island") === true;
+  clearTimeout(hide);
+  resting = restingSince(n, resting, Date.now());
+  const left = stays(resting, Date.now());
+  const next = wanted && n?.title && left > 0 ? card(n) : null;
+  const text = next ? JSON.stringify(next) : "";
+  if (text !== told) next ? activity.set(next) : activity.end("song");
+  told = text;
+  if (next && left < Infinity) hide = setTimeout(tellIsland, left);
+}
+activity.onButton((_, button) => void press(button === "next" ? 4 : button === "previous" ? 5 : 2)());
 function Show() {
   void connect();
   const timer = setInterval(() => tick.set(Date.now()), 500);
@@ -92,4 +96,4 @@ function seek(at: number): void {
   later = setTimeout(() => void send({ seek: at }), 200);
 }
 widget.onPick((id) => (id === "next" ? press(4)() : id === "toggle" ? press(2)() : openCommand("show")));
-tool({ show: { view: () => <Show /> }, toggle: { run: press(2) }, next: { run: press(4) }, previous: { run: press(5) } }, () => void connect());
+tool({ show: { view: () => <Show /> }, toggle: { run: press(2) }, next: { run: press(4) }, previous: { run: press(5) } }, () => { void connect(); effect(tellIsland); });

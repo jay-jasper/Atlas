@@ -1,6 +1,8 @@
-import { type Action, Button, colors, copyText, db, List, openCommand, say, searchText, setChrome, toast, tool, tools, widget } from "atlas-sdk";
+import { type Action, Button, clipboard, colors, db, List, openCommand, say, searchText, setChrome, toast, tool, tools, widget } from "atlas-sdk";
 import { cleanup, effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
 import { Input, TextView } from "nsh/base";
+import { READ, tasks, toHtml } from "./rich";
+import { onReturn, toggle } from "./writing";
 
 interface Note {
   id: string;
@@ -30,6 +32,11 @@ async function change(sql: string, params: (string | number | null)[]): Promise<
   void show();
 }
 const titleOf = (text: string) => text.trim().split("\n")[0]!.replace(/^#+\s*|^[-*]\s+/, "").slice(0, 80) || say("空白", "Blank");
+/** 邮件和文稿里贴出来是排好的，代码编辑器里贴出来是原文。 */
+async function copy(text: string): Promise<void> {
+  await clipboard.write({ text, html: toHtml(text) });
+  toast(say("已复制，贴到邮件里是排好的", "Copied. It pastes formatted into email"));
+}
 const bin = (id: string) => change("UPDATE notes SET gone = ? WHERE id = ?", [Date.now(), id]);
 async function show(): Promise<void> {
   const top = await ask("gone IS NULL", [], 5);
@@ -66,6 +73,26 @@ function Write(props: { id?: string; text?: string }) {
     clearTimeout(timer);
     timer = setTimeout(() => void store(), 400);
   };
+  /** 输入法正在选字。这时的回车是上屏，不是换行。 */
+  let composing = false;
+  let caret = 0;
+  const typed = (next: string) => {
+    const before = text() ?? "";
+    type(next);
+    if (composing || next.length !== before.length + 1) return;
+    // 有的系统先说文字变了，光标后到，等它到了再看
+    setTimeout(() => {
+      const edit = !composing && text() === next ? onReturn(before, next, caret) : null;
+      if (!edit) return;
+      if (edit.from !== edit.to) input?.setSelection(edit.from, edit.to);
+      input?.insertText(edit.text);
+    }, 0);
+  };
+  const tick = (index: number, checked: boolean) => {
+    const next = toggle(text()!, tasks(text()!), index, checked);
+    if (next === null) toast(say("这个方框要到原文里改，按“接着写”", "Edit this one in the text. Choose Edit"), true);
+    else type(next);
+  };
   cleanup(() => void store());
   void ask("id = ?", [id]).then(([found]) => {
     old.set(found ?? null);
@@ -83,7 +110,7 @@ function Write(props: { id?: string; text?: string }) {
         ...(has ? [
           { title: reading() ? say("接着写", "Edit") : say("看排好的样子", "Preview"), shortcut: "mod+shift+p", run: () => reading.set(!reading()) },
           { title: pinned ? say("不置顶了", "Unpin") : say("置顶", "Pin to top"), run: async () => { await store(); await change("UPDATE notes SET pinned = ? WHERE id = ?", [pinned ? 0 : 1, id]); old.set((await ask("id = ?", [id]))[0] ?? null); } },
-          { title: say("复制全部", "Copy all"), shortcut: "mod+shift+c", run: () => copyText(text()!) },
+          { title: say("复制全部", "Copy all"), shortcut: "mod+shift+c", run: () => copy(text()!) },
           { title: say("删除，30 天内能找回", "Delete. Recoverable for 30 days"), shortcut: "mod+shift+backspace", run: async () => { await store(); await bin(id); await openCommand("list"); } },
         ] : []),
         { title: say("全部笔记", "All notes"), shortcut: "mod+l", run: () => openCommand("list") },
@@ -93,8 +120,8 @@ function Write(props: { id?: string; text?: string }) {
   return (
     <View style={{ flex: 1 }}>
       <If when={text() !== null}>
-        <If when={!reading()} else={<Scroll style={{ flex: 1 }}><View style={{ padding: 20 }}><TextView markdown={text()!} options={{ html: false }} selectable styles={{ root: { fontSize: 15, lineHeight: 23, color: colors().text } }} /></View></Scroll>}>
-          <Input ref={(node: InputRef) => (input = node)} testID="note" multiline autoFocus autoCorrect={false} accessibilityLabel={say("笔记", "Note")} placeholder={say("写点什么", "Write something")} value={text()!} onChange={(event: { value: string }) => type(event.value)}
+        <If when={!reading()} else={<Scroll style={{ flex: 1 }}><View style={{ padding: 20 }}><TextView markdown={text()!} options={READ} selectable onTaskPress={({ index, checked }) => tick(index, checked)} styles={{ root: { fontSize: 15, lineHeight: 23, color: colors().text } }} /></View></Scroll>}>
+          <Input ref={(node: InputRef) => (input = node)} testID="note" multiline autoFocus autoCorrect={false} accessibilityLabel={say("笔记", "Note")} placeholder={say("写点什么", "Write something")} value={text()!} onChange={(event: { value: string }) => typed(event.value)} onSelectionChange={({ end }) => (caret = end)} onCompositionChange={(event) => (composing = event.composing)}
             style={{ flex: 1, padding: 20, fontSize: 15, lineHeight: 23, color: colors().text, outlineWidth: 0 }} />
         </If>
       </If>
@@ -112,7 +139,7 @@ function All(props: { gone?: boolean }) {
     { title: say("彻底删除", "Delete for good"), run: () => change("DELETE FROM notes WHERE id = ?", [n.id]) },
   ] : [
     { title: say("打开", "Open"), run: () => openCommand("write", { id: n.id }) },
-    { title: say("复制全部", "Copy all"), shortcut: "mod+shift+c", run: () => copyText(n.text) },
+    { title: say("复制全部", "Copy all"), shortcut: "mod+shift+c", run: () => copy(n.text) },
     { title: n.pinned ? say("不置顶了", "Unpin") : say("置顶", "Pin to top"), run: () => change("UPDATE notes SET pinned = ? WHERE id = ?", [n.pinned ? 0 : 1, n.id]) },
     { title: say("删除，30 天内能找回", "Delete. Recoverable for 30 days"), shortcut: "mod+backspace", run: () => bin(n.id) },
   ];

@@ -4,7 +4,7 @@ import { effect, type JSX, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input, TimeField } from "nsh/base";
 import { longDay, OFTEN, oftenName, tint, whenText } from "./bits";
 import { atMinute, endAt, plusDays } from "./grid";
-import { add, calendars, clock, edit, type Event, events, type Fields, open, remove, showInCalendar, startOf } from "./live";
+import { add, agenda, calendars, clock, edit, type Event, type Fields, open, remove, showInCalendar, startOf, tickOff } from "./live";
 import { type Often, settle, type Slot } from "./said";
 
 export const CARD = 308;
@@ -14,7 +14,7 @@ export const meant = (d: Draft) => (d.literal ? { ...d.base, title: d.words.trim
 /** 重复的日程，等用户说改哪几次。`set` 是 `null` 就是要删。 */
 export interface Asked { event: Event; set: Partial<Fields> | null }
 /** `x`、`y` 是点在哪。 */
-export type Card = { x: number; y: number } & ({ event: { id: string; start: number } } | { draft: Draft } | { ask: Asked });
+export type Card = { x: number; y: number } & ({ event: { id: string; start: number }; /** 一打开就问删不删。 */ drop?: boolean } | { draft: Draft } | { ask: Asked });
 
 const field = () => ({ paddingHorizontal: 8, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }) as const;
 const fromText = (value: string) => { const [h, m] = value.split(":").map(Number) as [number, number]; return h * 60 + m; };
@@ -29,7 +29,7 @@ export function Pop(props: { card: Card; size: { width: number; height: number }
       <View role="button" accessibilityLabel={say("关掉", "Close")} onPress={props.close} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
       <View role="dialog" class={look().font} onPress={() => {}} onLayout={({ bounds }) => height.set(bounds.size.height)} style={{ position: "absolute", left: left(), top: top(), width: CARD, maxHeight: props.size.height - 20, borderRadius: 14, overflow: "hidden", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.1)}, 0 14px 40px rgba(0, 0, 0, 0.28)` }}>
         <If when={"draft" in card}><Compose draft={(props.card as { draft: Draft }).draft} change={props.change} close={props.close} /></If>
-        <If when={"event" in card}><Details at={(card as { event: { id: string; start: number } }).event} close={props.close} /></If>
+        <If when={"event" in card}><Details at={(card as { event: { id: string; start: number } }).event} drop={(card as { drop?: boolean }).drop} close={props.close} /></If>
         <If when={"ask" in card}><View style={{ padding: 16 }}><Which {...(card as { ask: Asked }).ask} done={props.close} cancel={props.close} /></View></If>
       </View>
     </View>
@@ -84,14 +84,23 @@ function Rest(props: { value: Omit<Fields, "title">; /** 备注太长，这里�
   );
 }
 
+const why = (error: unknown) => (error instanceof Error && error.message ? error.message : say("没写进去，再试一次", "That didn’t go through. Try again"));
+/** 出错写在卡片里，不是弹一条就没了。 */
+const Wrong = (props: { text: string }) => <If when={props.text}>{(text) => <View role="alert" style={{ padding: 10, gap: 8, borderRadius: 9, flexDirection: "row", backgroundColor: page().selected }}><Symbol name="exclamationmark.triangle.fill" size={12} color={accent()} /><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().text }}>{text()}</Text></View>}</If>;
+
 function Compose(props: { draft: Draft; change: (draft: Draft) => void; close: () => void }) {
   const d = () => props.draft;
   const e = () => meant(d());
-  const put = () => perform(async () => {
+  /** 没写进去的原因。写好的字留着，改一下还能再试。 */
+  const wrong = signal("");
+  const put = async () => {
     const { found: _, ...one } = e();
-    await add({ ...one, title: one.title || say("新日程", "New event"), calendar: d().calendar, place: d().place.trim(), notes: d().notes });
-    props.close();
-  });
+    wrong.set("");
+    try {
+      await add({ ...one, title: one.title || say("新日程", "New event"), calendar: d().calendar, place: d().place.trim(), notes: d().notes });
+      props.close();
+    } catch (error) { wrong.set(why(error)); }
+  };
   const change = ({ calendar, place, notes, ...time }: Partial<Omit<Fields, "title">>) => {
     const rest = { calendar: calendar ?? d().calendar, place: place ?? d().place, notes: notes ?? d().notes };
     // 亲手改了时间，就把认出来的几个字收走，免得又变回去
@@ -111,6 +120,7 @@ function Compose(props: { draft: Draft; change: (draft: Draft) => void; close: (
           </If>
         </View>
         <Rest value={{ ...e(), calendar: d().calendar, place: d().place, notes: d().notes }} change={change} />
+        <Wrong text={wrong()} />
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
           <Act title={say("不加了", "Cancel")} onPress={props.close} />
           <Act strong title={say("加进日历", "Add")} onPress={put} />
@@ -125,7 +135,8 @@ function Which(props: Asked & { done: () => void; cancel: () => void }) {
   const { event, set } = props;
   /** 换日历、换重复方式，没法只对一次做。 */
   const whole = set !== null && (set.calendar !== undefined || set.repeat !== undefined);
-  const go = (rest: boolean) => perform(async () => { await (set ? edit(event, set, rest) : remove(event, rest)); props.done(); });
+  const wrong = signal("");
+  const go = async (rest: boolean) => { wrong.set(""); try { await (set ? edit(event, set, rest) : remove(event, rest)); props.done(); } catch (error) { wrong.set(why(error)); } };
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
@@ -137,6 +148,7 @@ function Which(props: Asked & { done: () => void; cancel: () => void }) {
         <Act title={set ? say("以后都改", "This and all later") : say("以后都删", "Delete this and all later")} onPress={() => go(true)} />
         <Act title={say("算了", "Cancel")} onPress={props.cancel} />
       </View>
+      <Wrong text={wrong()} />
     </View>
   );
 }
@@ -150,21 +162,23 @@ export function changed(e: Event, next: Fields): Partial<Fields> {
   return next.start !== old.start || next.end !== old.end || next.allDay !== old.allDay ? { ...set, start: next.start, end: next.end, allDay: next.allDay } : set;
 }
 
-function Details(props: { at: { id: string; start: number }; close: () => void }) {
-  const found = () => events().find((e) => e.id === props.at.id && e.start === props.at.start);
+export function Details(props: { at: { id: string; start: number }; drop?: boolean; close: () => void }) {
+  const found = () => agenda().find((e) => e.id === props.at.id && e.start === props.at.start);
   /** 正在改的；`null` 是没在改。 */
   const next = signal<Fields | null>(null);
-  const asking = signal<Asked | null>(null);
-  const sure = signal(false);
+  const now = untracked(() => (props.drop ? found() : undefined));
+  const asking = signal<Asked | null>(now?.repeats ? { event: now, set: null } : null);
+  const sure = signal(Boolean(now?.guests && !now.repeats));
+  const wrong = signal("");
   // 在别处删掉、改掉了，卡片也跟着收起
   effect(() => { if (!found()) untracked(() => props.close()); });
-  const save = (e: Event) => perform(async () => {
+  const save = async (e: Event) => {
     const set = changed(e, next()!);
+    wrong.set("");
     if (!Object.keys(set).length) return next.set(null);
     if (e.repeats) return asking.set({ event: e, set });
-    await edit(e, set);
-    props.close();
-  });
+    try { await edit(e, set); props.close(); } catch (error) { wrong.set(why(error)); }
+  };
   const drop = (e: Event) => perform(async () => {
     if (e.repeats) return asking.set({ event: e, set: null });
     // 能撤销就不用问；参加人撤销带不回来，才问一句
@@ -175,6 +189,7 @@ function Details(props: { at: { id: string; start: number }; close: () => void }
   return (
     <If when={found()}>
       {(e) => (
+        <If when={e().done === undefined} else={<Chore event={e()} close={props.close} />}>
         <If when={!asking()} else={<View style={{ padding: 16 }}><Which {...asking()!} done={props.close} cancel={() => asking.set(null)} /></View>}>
           <Scroll>
             <If when={next()} else={
@@ -204,6 +219,7 @@ function Details(props: { at: { id: string; start: number }; close: () => void }
                 <View style={{ padding: 16, gap: 12 }}>
                   <Input autoCorrect={false} accessibilityLabel={say("标题", "Title")} placeholder={say("没有名字", "Untitled")} value={now().title} onChange={({ value }) => next.set({ ...now(), title: value })} onSubmit={() => void save(e())} style={{ ...field(), height: 34, fontSize: 15, fontWeight: 600 }} />
                   <Rest value={now()} cut={e().cut} custom={e().repeat === "other"} change={(more) => next.set({ ...now(), ...more })} />
+                  <Wrong text={wrong()} />
                   <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
                     <Act title={say("不改了", "Cancel")} onPress={() => next.set(null)} />
                     <Act strong title={say("改好了", "Save")} onPress={() => save(e())} />
@@ -213,7 +229,26 @@ function Details(props: { at: { id: string; start: number }; close: () => void }
             </If>
           </Scroll>
         </If>
+        </If>
       )}
     </If>
+  );
+}
+/** 提醒事项：看和打勾，要改去那边。 */
+function Chore(props: { event: Event; close: () => void }) {
+  const e = () => props.event;
+  return (
+    <View style={{ padding: 16, gap: 12 }}>
+      <View style={{ gap: 5 }}>
+        <Text style={{ userSelect: "text", fontSize: 17, lineHeight: 23, fontWeight: 600, numberOfLines: 5, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{e().late ? say(`晚了 ${e().late} 天`, `${e().late} days late`) : e().allDay ? longDay(e().start) : `${longDay(e().start)} ${clock(e().start)}`}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{[say("提醒事项", "Reminders"), e().calendar].filter(Boolean).join(say("，", ", "))}</Text>
+      </View>
+      <If when={e().notes}>{(notes) => <Text style={{ userSelect: "text", fontSize: 12, lineHeight: 18, numberOfLines: 8, color: page().sub }}>{notes()}</Text>}</If>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Act strong title={e().done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done")} symbol={e().done ? "arrow.uturn.backward" : "checkmark"} onPress={() => perform(async () => { await tickOff(e()); props.close(); })} />
+        <Act title={say("去提醒事项里改", "Edit in Reminders")} onPress={() => perform(() => open("reminders"))} />
+      </View>
+    </View>
   );
 }

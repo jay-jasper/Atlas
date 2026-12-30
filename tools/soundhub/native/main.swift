@@ -54,10 +54,23 @@ func show() -> [String: Any] {
     return out
 }
 if CommandLine.arguments.dropFirst().first == "show" { tell(show()); exit(0) }
+if CommandLine.arguments.dropFirst().first == "check" { tell(checkSofter()); exit(0) }
 
 var order: [String: [String]] = ["out": [], "in": []]
 /// 不管谁来抢，输入一直用这个。
 var lock = ""
+/// 耳机断开时外放压到多少，不写就是不压。
+var soft: Double?
+var softer = Softer()
+/// 设备或默认设备变了就看一眼。关着也看，打开时才知道原来从哪放。
+func soften() {
+    let way = ways["out"]!
+    let id = usual(way)
+    guard softer.see(spot(id), here: Set(devices(way).map(uid)), at: ProcessInfo.processInfo.systemUptime) else { return }
+    let volume = Property(id, loud, way.scope)
+    guard volume.writable, let now = volume.read(Float32(0)), let next = softened(now, to: soft) else { return }
+    volume.write(next)
+}
 var (watched, waiting) = (Set<AudioObjectID>(), false)
 var present: [String: Set<String>] = [:]
 /// 我们自己刚换的，不当成用户换的。
@@ -83,20 +96,27 @@ func refresh() {
 func watch() {
     for way in ways.values { for id in devices(way) where watched.insert(id).inserted {
         for w in ways.values { for selector in [loud, kAudioDevicePropertyMute] { let p = Property(id, selector, w.scope); if p.exists { p.watch(refresh) } } }
+        // 耳机孔和喇叭是同一台设备的，拔了只有它会变
+        let source = Property(id, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput)
+        if source.exists { source.watch(soften) }
     } }
 }
 Property(audioSystem, kAudioHardwarePropertyDevices).watch {
     // 蓝牙耳机连上以后，系统隔一会儿才把默认换过去，换完再看一次
     arrange()
+    soften()
     for wait in [0.6, 2.0] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { hold(); refresh() } }
 }
-for way in ways.values { Property(audioSystem, way.usual).watch { if way.name == "in" { hold() }; refresh() } }
+for way in ways.values { Property(audioSystem, way.usual).watch { if way.name == "in" { hold() } else { soften() }; refresh() } }
 startMixer()
+soften()
+watch()
 listen { d in
     mixer(d)
     // 只说应用的事，设备没变
     if d["wants"] != nil && d.count == 1 { return }
     if let o = d["order"] as? [String: [String]] { order = o; if present.isEmpty { for way in ways.values { present[way.name] = Set(devices(way).map(uid)) } } }
+    if let to = d["soft"] as? Double { soft = to < 0 ? nil : to }
     if let id = d["lock"] as? String { lock = id; hold() }
     if let name = d["way"] as? String, let way = ways[name], let id = find(d["id"] as? String ?? "", way) {
         if d["use"] != nil { if name == "in", !lock.isEmpty { lock = uid(id); tell(["lock": lock]) }; use(id, way) }

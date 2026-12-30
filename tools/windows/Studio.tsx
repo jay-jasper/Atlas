@@ -1,58 +1,49 @@
-// 布局工作台：像在制图桌上画图。中间是按真实比例画的屏幕，拖一块就是一个新位置；右边是全部位置的小图。
-import { accent, Act, Desk, DeskBar, fade, type FrontWindow, inkOn, page, perform, type Rect, say, Segments, SideHead, toast } from "atlas-sdk";
-import { Canvas, cleanup, computed, effect, keymap, PanResponder, resource, Scroll, signal, Storage, Text, untracked, View, type ViewStyle } from "nsh";
+// 窗口管理的大窗口：先看到你的窗口和你的键位；拖动、整套布局、手感各一页。
+import { Desk, DeskBar, type FrontWindow, type Rect, say, Segments, windows } from "atlas-sdk";
+import { cleanup, effect, resource, signal, Storage } from "nsh";
 import { windowState } from "nsh/desktop";
-import { parseKeys, showKeys } from "../shared/keys";
-import manifest from "./atlas.json";
+import { loadSaved } from "./Custom";
+import { Drag } from "./Drag";
+import { Draw } from "./Draw";
 import { Feel } from "./Feel";
-import { type Cells, drag, grab, type Group, groupOf, type Hold, same } from "./board";
-import { allSaved, forget, keep, loadSaved } from "./Custom";
+import { refreshKeys } from "./keys";
 import { Layouts } from "./Layouts";
-import { FRAMES, previewOf, type Saved } from "./moves";
-import { Box, NameBox } from "./parts";
+import type { Saved } from "./moves";
+import { Allow } from "./parts";
+import { Places } from "./Places";
 import { Start, type StartProps } from "./Start";
 
-/** 屏幕有多大，和大窗口后面那个窗口。 */
+/** 屏幕有多大，和大窗口后面的窗口。 */
 export interface Around {
   screens: FrontWindow["screens"];
   /** 用户在哪块屏。 */
   screen: number;
+  /** 会动的那个：大窗口后面最靠前的。 */
   behind: FrontWindow | null;
+  /** 其他窗口占着哪，只为了画得像。 */
+  others: { screen: number; frame: Rect }[];
+  /** macOS 自己的贴靠开着。 */
+  system: boolean;
 }
-interface Entry {
-  id: string;
-  title: string;
-  frame: Rect;
-  keys?: string;
-  own?: Saved;
-}
-
-const RULER = { left: 34, top: 28 };
-const EDGE = 26;
-const DRAWER = 356;
-const MOST = 24;
 /** 没有权限时不知道屏幕多大，先按这个画。 */
 const PLAIN: FrontWindow["screens"][number] = { frame: [0, 0, 1440, 900], area: [0, 25, 1440, 875] };
-const GROUPS: [Group, string, string][] = [["halves", "半屏", "Halves"], ["thirds", "三分", "Thirds"], ["quarters", "四分", "Quarters"], ["others", "其他", "Others"]];
-const CURSORS: Record<string, ViewStyle["cursor"]> = { "0,0": "move", "-1,0": "ew-resize", "1,0": "ew-resize", "0,-1": "ns-resize", "0,1": "ns-resize", "-1,-1": "nwse-resize", "1,1": "nwse-resize", "1,-1": "nesw-resize", "-1,1": "nesw-resize" };
-const HANDLES = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]] as const;
+/** 没有权限时，隔多久看一次有没有允许。 */
+const LOOK_MS = 1500;
 
-const builtIn: Omit<Entry, "title">[] = manifest.commands.filter((one) => FRAMES[one.id]).map((one) => ({ id: one.id, frame: FRAMES[one.id]!, keys: "hotkey" in one ? one.hotkey : undefined }));
-const titleOf = (id: string) => {
-  const { zh, en } = manifest.commands.find((one) => one.id === id)!.title;
-  return say(zh, en);
-};
-const keyText = (keys: string) => {
-  const combo = parseKeys(keys);
-  const text = combo ? showKeys(combo) : keys;
-  return say(text, text);
-};
-const percent = (n: number) => `${+(n * 100).toFixed(1)}%`;
-
-export type Page = "draw" | "layouts" | "feel";
-export function Studio(props: { /** 一打开就到哪一页，不写是“位置”。 */ open?: Page; ignored: string[]; look: () => Promise<Around | null>; place: (saved: Saved, screen: number) => Promise<void> } & Omit<StartProps, "look">) {
+export type Page = "places" | "drag" | "layouts" | "feel";
+export interface StudioProps extends Omit<StartProps, "look"> {
+  /** 一打开就到哪一页，不写是“位置”。 */
+  open?: Page;
+  ignored: string[];
+  /** 没有权限是 `null`。 */
+  look: () => Promise<Around | null>;
+  /** 对后面那个窗口运行一条命令。 */
+  run: (command: string) => Promise<unknown>;
+}
+export function Studio(props: StudioProps) {
   void loadSaved();
-  const where = signal<Page>(props.open ?? "draw");
+  const where = signal<Page>(props.open ?? "places");
+  const drawing = signal<{ own?: Saved; remove?: boolean } | null>(null);
   /** 第一次打开。还没查到是 `null`；指明要去哪一页的不拦。 */
   const fresh = signal<boolean | null>(props.open ? false : null);
   if (!props.open) void Storage.getItem("started").then((seen) => fresh.set(!seen), () => fresh.set(false));
@@ -60,417 +51,59 @@ export function Studio(props: { /** 一打开就到哪一页，不写是“位�
     fresh.set(false);
     void Storage.setItem("started", "yes").catch((error: unknown) => console.warn(String(error)));
   };
-  // 切回来时，后面的窗口可能换了。工作台不在最前面时看不出谁在它后面，留着上次的
-  const around = resource(() => (windowState()?.focused ? "front" : "away"), async (focus): Promise<Around | null> => {
-    const before = untracked(() => around()?.behind) ?? null;
-    const now = await props.look().catch(() => null);
-    return now && focus === "away" ? { ...now, behind: before } : now;
+  const moves = signal(0);
+  // 切回来时，后面的窗口可能换了。大窗口不在最前面时看不出谁在它后面，留着上次的
+  let before: Around | null | undefined;
+  const around = resource(() => `${windowState()?.focused ? "front" : "away"} ${moves()}`, async (now): Promise<Around | null> => {
+    // 问不到时（例如最前面的应用没有窗口）不能当成没有权限
+    const next = await props.look().catch(() => before ?? { screens: [PLAIN], screen: 0, behind: null, others: [], system: false });
+    before = next && before && now.startsWith("away") ? { ...next, behind: before.behind, others: before.others } : next;
+    return before;
   });
-  const chosenScreen = signal<number | null>(null);
-  const screens = () => (around()?.screens.length ? around()!.screens : [PLAIN]);
-  const at = () => Math.min(chosenScreen() ?? around()?.screen ?? 0, screens().length - 1);
-  const screen = () => screens()[at()]!;
-
-  const cells = signal<Cells>([12, 6]);
-  const picked = signal<string | null>(null);
-  const frame = signal<Rect | null>(null);
-  const name = signal("");
-  const sure = signal(false);
-  const own = computed((): Entry[] => allSaved().map((one) => ({ id: one.id, title: one.title, frame: previewOf(one, screen().area), own: one })));
-  const entry = computed((): Entry | undefined => {
-    const id = picked();
-    const kept = own().find((one) => one.id === id) ?? builtIn.find((one) => one.id === id);
-    return kept && { title: titleIn(kept), ...kept };
-  });
-  /** 能改完存回去的：自己做的。 */
-  const mine = () => entry()?.own;
-  const draft = () => frame() !== null && !entry();
-  const dirty = () => {
-    const one = entry();
-    return !!one?.own && (name().trim() !== one.title || !same(frame()!, one.frame));
-  };
-  const show = (one: Entry | null) => {
-    picked.set(one?.id ?? null);
-    frame.set(one?.frame ?? null);
-    name.set(one?.own ? one.title : "");
-    sure.set(false);
-  };
-  /** 图上改了：自己按比例做的接着改，其他的从这里开始是一个新位置。 */
-  const redraw = (next: Rect) => {
-    if (frame() && same(next, frame()!)) return;
-    if (entry() && !(entry()!.own && "frame" in entry()!.own!)) {
-      picked.set(null);
-      name.set("");
+  /** 动完再看一眼，图上画的就是它真正停在哪。 */
+  const then = async (job: Promise<unknown>) => {
+    try {
+      await job;
+    } finally {
+      moves.set(moves() + 1);
     }
-    frame.set(next);
-    sure.set(false);
   };
-  const saved = (): Saved => {
-    const old = mine();
-    const title = name().trim();
-    // 按点定大小的，只改名时不变成比例
-    if (old && "size" in old) return { ...old, title };
-    return { id: old?.id ?? `custom-${Date.now().toString(36)}`, title, frame: frame()! };
-  };
-  const save = async () => {
-    if (!draft() && !dirty()) return;
-    if (!name().trim()) return toast(say("先起个名字", "Give it a name first"), true);
-    const next = saved();
-    if (!(await keep(next, screen().area))) {
-      return toast(
-        allSaved().length >= 100
-          ? say("最多存 100 个位置，先删掉几个", "You can keep 100 positions. Delete a few first")
-          : say("没存成，再按一次试试，画好的还在", "Not saved. Try again; your drawing is still here"),
-        true,
-      );
-    }
-    picked.set(next.id);
-    toast(say(`已存好“${next.title}”，在 Atlas 里能搜到`, `Saved “${next.title}”. You can search for it in Atlas`));
-  };
-  const remove = async () => {
-    const one = entry()!;
-    if (!(await forget(one.id))) return toast(say("没删成，再按一次试试", "Not deleted. Try again"), true);
-    show(null);
-  };
-  const place = () => {
-    const now = frame();
-    if (!now || !around()?.behind) return;
-    const old = mine();
-    return props.place(old && "size" in old ? old : { id: entry()?.id ?? "studio", title: "", frame: now }, at());
-  };
-
-  const nudge = (dx: number, dy: number, resize: boolean) => () => {
-    const [columns, rows] = cells();
-    const now = frame();
-    redraw(now ? drag(resize ? [dx ? 1 : 0, dy ? 1 : 0] : [0, 0], now, [0, 0], [dx / columns, dy / rows], cells()) : [0, 0, 1 / columns, 1 / rows]);
-  };
-  const steps = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
-  const here = { when: "always", scope: "window" } as const;
-  // 只在这一页用，别的页有自己的
+  // 用户可能在 Atlas 里改过键
+  effect(() => { if (windowState()?.focused) void refreshKeys(); });
+  const denied = () => around() === null;
   effect(() => {
-    if (where() !== "draw" || fresh() !== false) return;
-    const off = [
-      keymap.bind("mod+s", () => void perform(save), here),
-      keymap.bind("mod+enter", () => void perform(place), here),
-      keymap.bind("escape", () => show(null), here),
-    ];
-    for (const [key, [dx, dy]] of Object.entries(steps)) {
-      // 在名字框里，方向键还是移光标
-      off.push(keymap.bind(key, nudge(dx, dy, false), { scope: "window", repeat: true }), keymap.bind(`shift+${key}`, nudge(dx, dy, true), { scope: "window", repeat: true }));
-    }
-    cleanup(() => off.forEach((stop) => stop()));
+    if (!denied()) return;
+    const timer = setInterval(() => void windows.status().then((now) => { if (now.allowed !== "none") moves.set(moves() + 1); }, () => {}), LOOK_MS);
+    cleanup(() => clearInterval(timer));
   });
+
+  const chosen = signal<number | null>(null);
+  const screens = () => (around()?.screens.length ? around()!.screens : [PLAIN]);
+  const at = () => Math.min(chosen() ?? around()?.screen ?? 0, screens().length - 1);
+  const screen = () => screens()[at()]!;
+  const draw = (own?: Saved, remove?: boolean) => drawing.set({ own, remove });
 
   return (
     <Desk>
       <If when={fresh()}><Start look={props.look} place={props.place} back={props.back} rectangle={props.rectangle} done={started} /></If>
-      <If when={fresh() === false}>
-      <DeskBar clear title={say("布局工作台", "Layout studio")} note={where() === "feel" ? "" : around() === null ? say("屏幕先按 16:10 画。在“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，才能照真的画、才能放窗口", "Drawn at 16:10 for now. Allow Atlas in System Settings › Privacy & Security › Accessibility to use your real display") : ""}>
-        <If when={where() !== "layouts" && screens().length > 1}>
-          <Segments label={say("哪块屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosenScreen.set(Number(i))} />
-        </If>
-        <If when={where() === "draw"}>
-        <Stepper unit={[say("列", "columns"), say("一列", "one column")]} value={cells()[0]} onChange={(n) => cells.set([n, cells()[1]])} />
-        <Stepper unit={[say("行", "rows"), say("一行", "one row")]} value={cells()[1]} onChange={(n) => cells.set([cells()[0], n])} />
-        </If>
-        <Segments label={say("看哪一页", "Page")} value={where()} options={[{ value: "draw", title: say("位置", "Positions") }, { value: "layouts", title: say("布局", "Layouts") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={where.set} />
-      </DeskBar>
-      <If when={where() === "layouts"}><Layouts ignored={props.ignored} /></If>
-      <If when={where() === "feel"}><Feel screen={screen()} /></If>
-      <If when={where() === "draw"}>
-      <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
-        <Board screen={screen()} cells={cells()} frame={frame()} title={entry()?.title ?? name()} onChange={redraw} onClear={() => show(null)} />
-        <View style={{ width: DRAWER, borderLeftWidth: 1, borderColor: page().shore }}>
-          <Scroll style={{ flex: 1 }}>
-            <View style={{ paddingHorizontal: 12, paddingBottom: 18 }}>
-              <SideHead>{say("自己做的", "Yours")}</SideHead>
-              <If when={own().length} else={
-                <View style={{ marginHorizontal: 10, marginTop: 4, padding: 14, borderRadius: 10, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5) }}>
-                  <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("在屏幕图上拖一块，起个名字存下来，就会放在这里。", "Drag an area on the display, name it, and it’s kept here.")}</Text>
-                </View>
-              }>
-                <Thumbs of={own()} screen={screen()} picked={picked()} pick={show} />
-              </If>
-              <Each of={GROUPS} key={([id]) => id}>
-                {(group) => (
-                  <>
-                    <SideHead>{say(group()[1], group()[2])}</SideHead>
-                    <Thumbs of={builtIn.filter((one) => groupOf(one.id) === group()[0]).map((one) => ({ ...one, title: titleOf(one.id) }))} screen={screen()} picked={picked()} pick={show} />
-                  </>
-                )}
-              </Each>
-            </View>
-          </Scroll>
-        </View>
-      </View>
-
-      <View style={{ height: 84, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
-        <If when={frame()} else={
-          <View style={{ flex: 1, paddingHorizontal: 22, gap: 4, justifyContent: "center" }}>
-            <Text style={{ fontSize: 14, fontWeight: 600, color: page().text }}>{say("在屏幕上拖出一块，就是一个新位置", "Drag out an area to make a new position")}</Text>
-            <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("也可以从右边点一个，看看它在哪。方向键挪一格，按住 ⇧ 改大小", "Or pick one on the right to see where it lands. Arrow keys move it, hold ⇧ to resize")}</Text>
-          </View>
-        }>
-          {(now) => (
-            <>
-              <Box flex caption={draft() ? say("新位置的名字", "New position") : mine() ? say("名字", "Name") : say("Atlas 自带的位置", "Built-in position")}>
-                <If when={draft() || mine()} else={<Text style={{ height: 28, lineHeight: 28, fontSize: 15, fontWeight: 600, numberOfLines: 1, color: page().text }}>{entry()?.title ?? ""}</Text>}>
-                  <NameBox hint={say("起个名字，例如“左边窄条”", "Name it, for example “Narrow left”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
-                </If>
-              </Box>
-              <Box width={176} caption={say("宽和高", "Size")}>
-                <Text style={{ fontSize: 14, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{`${percent(now()[2])} × ${percent(now()[3])}`}</Text>
-                <Text style={{ fontSize: 11, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`${Math.round(now()[2] * screen().area[2])} × ${Math.round(now()[3] * screen().area[3])} 点`, `${Math.round(now()[2] * screen().area[2])} × ${Math.round(now()[3] * screen().area[3])} pt`)}</Text>
-              </Box>
-              <If when={!draft()}>
-                <Box width={188} caption={entry()?.keys ? say("自带的快捷键", "Default shortcut") : say("快捷键", "Shortcut")}>
-                  <If when={entry()?.keys}>{(keys) => <Text style={{ fontSize: 15, fontWeight: 600, letterSpacing: 1.5, color: page().text }}>{keyText(keys())}</Text>}</If>
-                  <Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: entry()?.keys ? 1 : 2, color: page().sub }}>{entry()?.keys ? say("在 Atlas 设置的“快捷键”里改", "Change it in Atlas settings") : say("没有自带的。在 Atlas 设置的“快捷键”里给它设一个", "None by default. Set one in Atlas settings")}</Text>
-                </Box>
-              </If>
-              <View style={{ paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
-                <If when={sure()} else={
-                  <>
-                    <If when={around()?.behind}>{(behind) => <Act title={say(`把“${short(behind().name)}”放过来`, `Move ${short(behind().name)} here`)} strong={!draft() && !dirty()} onPress={() => perform(place)} />}</If>
-                    <If when={mine()}><Act title={say("删除", "Delete")} onPress={() => sure.set(true)} /></If>
-                    <If when={draft() || dirty()}><Act strong title={draft() ? say("存成命令", "Save") : say("保存修改", "Save changes")} onPress={() => perform(save)} /></If>
-                  </>
-                }>
-                  <Text style={{ maxWidth: 170, fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().text }}>{say("快捷键也会一起删掉", "Its shortcut goes too")}</Text>
-                  <Act title={say("留着", "Keep")} onPress={() => sure.set(false)} />
-                  <Act strong title={say("删掉", "Delete")} onPress={() => perform(remove)} />
-                </If>
-              </View>
-            </>
-          )}
-        </If>
-      </View>
+      <If when={fresh() === false ? drawing() : null}>
+        {(one) => <Draw screen={screen()} own={one().own} remove={one().remove} behind={around()?.behind?.name} place={(saved) => then(props.place(saved, at()))} back={() => drawing.set(null)} />}
       </If>
+      <If when={fresh() === false && !drawing()}>
+        <DeskBar clear title={say("窗口管理", "Window management")}>
+          <If when={(where() === "places" || where() === "drag") && screens().length > 1}>
+            <Segments label={say("哪块屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosen.set(Number(i))} />
+          </If>
+          <Segments label={say("看哪一页", "Page")} value={where()} options={[{ value: "places", title: say("位置", "Positions") }, { value: "drag", title: say("拖动", "Dragging") }, { value: "layouts", title: say("布局", "Layouts") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={where.set} />
+        </DeskBar>
+        <If when={denied() && where() !== "places"}><Allow slim /></If>
+        <If when={where() === "places"}>
+          <If when={denied()} else={<If when={around()}>{(now) => <Places around={now()} at={at()} place={(saved, screen) => then(props.place(saved, screen))} run={(command) => then(props.run(command))} draw={draw} />}</If>}><Allow /></If>
+        </If>
+        <If when={where() === "drag"}><Drag screen={screen()} system={around()?.system === true} draw={() => draw()} /></If>
+        <If when={where() === "layouts"}><Layouts ignored={props.ignored} /></If>
+        <If when={where() === "feel"}><Feel screen={screen()} /></If>
       </If>
     </Desk>
-  );
-}
-const titleIn = (one: Omit<Entry, "title"> & { title?: string }) => one.title ?? titleOf(one.id);
-/** 应用的名字太长时，按钮不能撑开。 */
-const short = (name: string) => (name.length > 12 ? `${name.slice(0, 11)}…` : name);
-
-function Stepper(props: { unit: [many: string, one: string]; value: number; onChange: (value: number) => void }) {
-  const button = (sign: string, label: string, by: number) => {
-    const off = () => props.value + by < 1 || props.value + by > MOST;
-    return (
-      <View role="button" accessibilityLabel={label} disabled={off()} onPress={() => props.onChange(props.value + by)} hoverStyle={{ backgroundColor: page().shore }} activeStyle={{ opacity: 0.6 }} disabledStyle={{ opacity: 0.35 }} style={{ width: 26, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: 15, lineHeight: 18, color: page().text }}>{sign}</Text>
-      </View>
-    );
-  };
-  return (
-    <View role="group" accessibilityLabel={`${props.value} ${props.unit[0]}`} style={{ flexShrink: 0, height: 28, padding: 2, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
-      {button("−", say(`少${props.unit[1]}`, `Remove ${props.unit[1]}`), -1)}
-      <Text style={{ minWidth: 34, textAlign: "center", fontSize: 12, fontWeight: 500, fontVariant: ["tabular-nums"], color: page().text }}>{`${props.value} ${props.unit[0]}`}</Text>
-      {button("+", say(`多${props.unit[1]}`, `Add ${props.unit[1]}`), 1)}
-    </View>
-  );
-}
-
-function Thumbs(props: { of: Entry[]; screen: FrontWindow["screens"][number]; picked: string | null; pick: (one: Entry) => void }) {
-  // 竖着的屏幕也放得下
-  const size = () => {
-    const [, , w, h] = props.screen.area;
-    const scale = Math.min(60 / w, 52 / h);
-    return [w * scale, h * scale] as const;
-  };
-  return (
-    <View role="listbox" style={{ flexDirection: "row", flexWrap: "wrap" }}>
-      <Each of={props.of} key={(one) => one.id}>
-        {(one) => {
-          const on = () => props.picked === one().id;
-          return (
-            <View
-              role="option"
-              accessibilityLabel={one().title}
-              accessibilityState={{ selected: on() }}
-              onPress={() => props.pick(one())}
-              hoverStyle={{ backgroundColor: page().selected }}
-              style={{ width: (DRAWER - 25) / 4, paddingVertical: 8, gap: 6, borderRadius: 10, alignItems: "center", backgroundColor: on() ? fade(accent(), 0.16) : "transparent" }}
-            >
-              <View style={{ width: size()[0], height: size()[1], borderRadius: 5, borderWidth: 1, borderColor: on() ? accent() : fade(page().sub, 0.45), backgroundColor: page().water }}>
-                <View style={{ position: "absolute", left: 2 + one().frame[0] * (size()[0] - 6), top: 2 + one().frame[1] * (size()[1] - 6), width: Math.max(2, one().frame[2] * (size()[0] - 6)), height: Math.max(2, one().frame[3] * (size()[1] - 6)), borderRadius: 2.5, backgroundColor: on() ? accent() : fade(accent(), 0.55) }} />
-              </View>
-              <Text style={{ paddingHorizontal: 1, fontSize: 11, lineHeight: 14, numberOfLines: 2, textAlign: "center", fontWeight: on() ? 600 : 400, color: page().text }}>{one().title}</Text>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
-  );
-}
-
-function Board(props: { screen: FrontWindow["screens"][number]; cells: Cells; frame: Rect | null; title: string; onChange: (frame: Rect) => void; onClear: () => void }) {
-  const size = signal({ width: 0, height: 0 });
-  const over = signal<Hold>("new");
-  /** 屏幕和里面能放窗口的部分，在板上占哪。 */
-  const spots = computed(() => {
-    const [fx, fy, fw, fh] = props.screen.frame;
-    const [ax, ay, aw, ah] = props.screen.area;
-    const [width, height] = [size().width - RULER.left - EDGE * 2, size().height - RULER.top - EDGE * 2];
-    const scale = Math.max(0, Math.min(width / fw, height / fh));
-    const [left, top] = [RULER.left + EDGE + (width - fw * scale) / 2, RULER.top + EDGE + (height - fh * scale) / 2];
-    return { screen: [left, top, fw * scale, fh * scale] as Rect, area: [left + (ax - fx) * scale, top + (ay - fy) * scale, aw * scale, ah * scale] as Rect };
-  });
-  let held: { hold: Hold; start: Rect | null; from: [number, number]; moved: boolean } | null = null;
-  const share = (x: number, y: number): [number, number] => [x / spots().area[2], y / spots().area[3]];
-  // 拖出板外也接着算，所以按移动了多远，不看指针在哪个控件上
-  const pan = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: ({ locationX: x, locationY: y }) => {
-      held = { hold: grab(props.frame, [x, y], [spots().area[2], spots().area[3]]), start: props.frame, from: [x, y], moved: false };
-    },
-    onPanResponderMove: (_, { dx, dy }) => {
-      if (!held || (!held.moved && Math.hypot(dx, dy) < 4)) return;
-      held.moved = true;
-      const [x, y] = held.from;
-      props.onChange(drag(held.hold, held.start, share(x, y), share(x + dx, y + dy), props.cells));
-    },
-    onPanResponderRelease: () => {
-      if (held && !held.moved && held.hold === "new") props.onClear();
-      held = null;
-    },
-    onPanResponderTerminate: () => void (held = null),
-  });
-  const cursor = () => (over() === "new" ? "crosshair" : CURSORS[String(over())]);
-  return (
-    <View style={{ flex: 1, overflow: "hidden" }} onLayout={({ bounds }) => size.set(bounds.size)}>
-      <Canvas
-        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "none" }}
-        draw={(cx, { width, height }) => {
-          const { screen: [sx, sy, sw, sh], area: [ax, ay, aw, ah] } = spots();
-          const [text, sub, tint] = [page().text, page().sub, accent()];
-          const line = (x1: number, y1: number, x2: number, y2: number) => {
-            cx.beginPath();
-            cx.moveTo(x1, y1);
-            cx.lineTo(x2, y2);
-            cx.stroke();
-          };
-          cx.lineWidth = 1;
-          // 图纸的细格
-          for (let n = 0, x = RULER.left; x < width; x += 13, n++) {
-            cx.strokeStyle = fade(text, n % 5 ? 0.035 : 0.075);
-            line(x + 0.5, RULER.top, x + 0.5, height);
-          }
-          for (let n = 0, y = RULER.top; y < height; y += 13, n++) {
-            cx.strokeStyle = fade(text, n % 5 ? 0.035 : 0.075);
-            line(RULER.left, y + 0.5, width, y + 0.5);
-          }
-          // 屏幕，菜单栏和程序坞占的地方暗一点
-          cx.shadowColor = "rgba(0, 0, 0, 0.22)";
-          cx.shadowBlur = 22;
-          cx.shadowOffsetY = 8;
-          cx.fillStyle = page().water;
-          cx.beginPath();
-          cx.roundRect(sx, sy, sw, sh, 8);
-          cx.fill();
-          cx.shadowColor = "transparent";
-          cx.save();
-          cx.beginPath();
-          cx.roundRect(sx, sy, sw, sh, 8);
-          cx.clip();
-          cx.fillStyle = fade(text, 0.1);
-          cx.fillRect(sx, sy, sw, ay - sy);
-          cx.fillRect(sx, ay + ah, sw, sy + sh - ay - ah);
-          cx.fillRect(sx, ay, ax - sx, ah);
-          cx.fillRect(ax + aw, ay, sx + sw - ax - aw, ah);
-          cx.restore();
-          cx.strokeStyle = fade(text, 0.28);
-          cx.beginPath();
-          cx.roundRect(sx, sy, sw, sh, 8);
-          cx.stroke();
-          // 能吸附的格线，和尺子上的刻度
-          const [columns, rows] = props.cells;
-          for (let i = 0; i <= columns; i++) {
-            const x = ax + (aw * i) / columns;
-            cx.strokeStyle = fade(sub, 0.3);
-            if (i && i < columns) line(x, ay, x, ay + ah);
-            cx.strokeStyle = fade(sub, 0.7);
-            line(x, RULER.top - ((2 * i) % columns ? 5 : 9), x, RULER.top);
-          }
-          for (let i = 0; i <= rows; i++) {
-            const y = ay + (ah * i) / rows;
-            cx.strokeStyle = fade(sub, 0.3);
-            if (i && i < rows) line(ax, y, ax + aw, y);
-            cx.strokeStyle = fade(sub, 0.7);
-            line(RULER.left - ((2 * i) % rows ? 5 : 9), y, RULER.left, y);
-          }
-          cx.strokeStyle = fade(text, 0.14);
-          line(0, RULER.top + 0.5, width, RULER.top + 0.5);
-          line(RULER.left + 0.5, 0, RULER.left + 0.5, height);
-          // 尺子上的字：没选时标出全长，选了就标这一块
-          const [x, y, w, h] = props.frame ?? [0, 0, 1, 1];
-          const ink = props.frame ? tint : sub;
-          cx.font = "tabular-nums 600 11px system-ui";
-          cx.textAlign = "center";
-          cx.textBaseline = "middle";
-          const across = (from: number, to: number, label: string) => {
-            if (props.frame) {
-              cx.fillStyle = fade(tint, 0.16);
-              cx.fillRect(from, 0, to - from, RULER.top);
-              cx.strokeStyle = tint;
-              line(from, 0, from, RULER.top);
-              line(to, 0, to, RULER.top);
-            }
-            cx.fillStyle = ink;
-            if (cx.measureText(label).width < to - from) cx.fillText(label, (from + to) / 2, 10);
-          };
-          across(ax + x * aw, ax + (x + w) * aw, String(Math.round(w * props.screen.area[2])));
-          cx.save();
-          cx.translate(0, height);
-          cx.rotate(-Math.PI / 2);
-          // 转了以后从下往上量；宽度换成左边尺子的
-          const [from, to] = [height - (ay + (y + h) * ah), height - (ay + y * ah)];
-          if (props.frame) {
-            cx.fillStyle = fade(tint, 0.16);
-            cx.fillRect(from, 0, to - from, RULER.left);
-            cx.strokeStyle = tint;
-            line(from, 0, from, RULER.left);
-            line(to, 0, to, RULER.left);
-          }
-          cx.fillStyle = ink;
-          const tall = String(Math.round(h * props.screen.area[3]));
-          if (cx.measureText(tall).width < to - from) cx.fillText(tall, (from + to) / 2, 12);
-          cx.restore();
-        }}
-      />
-      <View
-        testID="board"
-        accessibilityLabel={say(`屏幕图，${props.cells[0]} 列 ${props.cells[1]} 行。用方向键挪，按住 ⇧ 改大小`, `Display, ${props.cells[0]} columns by ${props.cells[1]} rows. Arrow keys move the area, hold ⇧ to resize`)}
-        {...pan.panHandlers}
-        onMouseMove={(e) => {
-          if (!held) over.set(grab(props.frame, [e.position.x, e.position.y], [spots().area[2], spots().area[3]]));
-        }}
-        style={{ position: "absolute", left: spots().area[0], top: spots().area[1], width: spots().area[2], height: spots().area[3], cursor: cursor() }}
-      >
-        <If when={props.frame}>
-          {(now) => {
-            const [w, h] = [() => now()[2] * spots().area[2], () => now()[3] * spots().area[3]];
-            return (
-              <View
-                testID="area"
-                role="status"
-                accessibilityLabel={say(`离左边 ${percent(now()[0])}，离上边 ${percent(now()[1])}，宽 ${percent(now()[2])}，高 ${percent(now()[3])}`, `${percent(now()[0])} from the left, ${percent(now()[1])} from the top, ${percent(now()[2])} wide, ${percent(now()[3])} tall`)}
-                style={{ position: "absolute", pointerEvents: "none", left: now()[0] * spots().area[2], top: now()[1] * spots().area[3], width: w(), height: h(), alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: accent(), backgroundColor: fade(accent(), 0.2) }}
-              >
-                <If when={w() > 90 && h() > 44}>
-                  <Text style={{ maxWidth: Math.max(0, w() - 24), fontSize: Math.min(20, 11 + w() / 50), fontWeight: 600, numberOfLines: 1, color: page().text }}>{props.title}</Text>
-                  <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().text }}>{`${percent(now()[2])} × ${percent(now()[3])}`}</Text>
-                </If>
-                <Each of={HANDLES} key="index">
-                  {(handle) => <View style={{ position: "absolute", left: handle()[0] * w() - 6, top: handle()[1] * h() - 6, width: 8, height: 8, borderRadius: 2, borderWidth: 1.5, borderColor: accent(), backgroundColor: inkOn(accent()) }} />}
-                </Each>
-              </View>
-            );
-          }}
-        </If>
-      </View>
-    </View>
   );
 }

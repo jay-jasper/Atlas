@@ -1,7 +1,7 @@
 import { closePanel, files, type Input, openWindow, say, selection, setting, tool } from "atlas-sdk";
 import { Browse } from "./Browse";
-import { Dress } from "./Dress";
-import { card, edit, pin, readText, redact, shoot, showPins, tellPins } from "./flow";
+import { Collage } from "./Collage";
+import { beautify, card, edit, pin, readText, redact, shoot, showPins, tellPins } from "./flow";
 import { Gallery } from "./Gallery";
 import { Hello } from "./Hello";
 import { ask, stars } from "./shots";
@@ -18,6 +18,11 @@ const placeOf = (text?: string): number[] | undefined => {
     return undefined;
   }
 };
+async function pinAll(input: Input): Promise<void> {
+  closePanel();
+  const all = (await pictures(input, true)).slice(0, 10);
+  for (const file of all) await pin(file, all.length === 1 ? placeOf(input.text) : undefined);
+}
 const pinned = (what: string) => ({ run: () => (closePanel(), tellPins(what)) });
 
 /** 每天清一次过期的。收藏没读出来就不清。 */
@@ -37,25 +42,21 @@ tool(
     recall: { run: () => (closePanel(), card({ back: true })) },
     edit: { run: async (input) => { const [file] = await pictures(input); if (file) await edit(file); } },
     scroll: { run: () => shoot("area", { goal: "w" }) },
-    text: { run: () => shoot("area", { goal: "t" }) },
+    // 交了图来就认那几张，没有就去框
+    text: { run: (input) => (input.files?.length ? readText(input.files) : shoot("area", { goal: "t" })) },
     "text-file": { run: async (input) => { const all = await pictures(input, true); if (all.length) await readText(all); } },
-    redact: { run: () => shoot("area", { goal: "x" }) },
+    redact: { run: (input) => (input.files?.[0] ? redact(input.files[0]) : shoot("area", { goal: "x" })) },
     "redact-file": { run: async (input) => { const [file] = await pictures(input); if (file) await redact(file); } },
-    pin: pinned("clipboard"),
-    "pin-file": {
-      async run(input) {
-        closePanel();
-        const all = (await pictures(input, true)).slice(0, 10);
-        for (const file of all) await pin(file, all.length === 1 ? placeOf(input.text) : undefined);
-      },
-    },
+    pin: { run: (input) => (input.files?.length ? pinAll(input) : (closePanel(), tellPins("clipboard"))) },
+    "pin-file": { run: (input) => pinAll(input) },
     "pin-back": pinned("back"),
     "pin-click": pinned("click"),
     "pin-hide": pinned("hide"),
-    beautify: { window: { title: () => say("美化截图", "Beautify a capture"), width: 940, height: 620, minWidth: 720, minHeight: 460, view: (input) => <Dress file={input.files?.[0]} /> } },
+    beautify: { run: async (input) => { const [file] = await pictures(input); if (file) await beautify(file); } },
     browse: { view: () => <Browse /> },
     wall: { window: { title: () => say("截图", "Capture"), width: 1140, height: 740, minWidth: 780, view: (input) => <Gallery settings={input.id === "settings"} /> } },
     // 不是命令，只由工具自己打开
+    collage: { window: { title: () => say("拼成一张", "Combine images"), width: 960, height: 640, minWidth: 720, minHeight: 460, view: (input) => <Collage files={input.files ?? []} /> } },
     hello: { window: { title: () => say("开始截图", "Before your first capture"), width: 760, height: 440, minWidth: 700, minHeight: 420, view: () => <Hello start={() => shoot("area")} /> } },
   },
   () => {

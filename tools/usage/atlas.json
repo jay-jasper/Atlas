@@ -5,12 +5,12 @@
     "en": "AI usage"
   },
   "summary": {
-    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱、额度还剩多少",
-    "en": "What Claude Code and Codex used each day, what it would cost and what’s left"
+    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，额度还剩多少、撑不撑得到重置",
+    "en": "What Claude Code and Codex used each day, what it would cost, and whether your limits will last"
   },
   "about": {
-    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，一眼看清。Codex 还能看到额度剩多少；Claude 不把额度写在记录里，这里读不到。\n\n只读记录里的用量数字，不读对话。价格表是公开的，从 GitHub 下载。",
-    "en": "See how much you use Claude Code and Codex each day, and what it would cost. For Codex you also see how much quota is left. Claude doesn’t keep that in its records, so it can’t be shown.\n\nIt reads only the usage numbers in their records, never the conversations. The public price list comes from GitHub."
+    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，一眼看清。\n\n订阅额度还剩多少、多久以后重置、照现在的速度撑不撑得到，都写在最上面。剩 20% 时提醒你一次。官方那边出故障时也会写明，免得以为是自己的问题。\n\nCodex 的额度直接就有。Claude 的在 Mac 上从 Claude Code 的状态行读，要你先点一下连上：会给你看改哪几行，先备份，已有的状态行接着显示，随时能还原。\n\n只读记录里的用量数字，不读对话，也不读登录信息。价格表和状态页都是公开的。",
+    "en": "See how much you use Claude Code and Codex each day, and what it would cost.\n\nAt the top you’ll find how much of each subscription limit is left, when it resets and whether it will last at your current pace. You’re told once when 20% is left. If the service itself is having trouble, it says so.\n\nCodex limits show up by themselves. Claude’s are read from Claude Code’s status line on a Mac, after you connect it: you see the exact lines that change, a backup is made, your own status line keeps showing, and you can restore it any time.\n\nIt reads only usage numbers, never your conversations or sign-in. The price list and status pages are public."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -43,12 +43,53 @@
         "费用",
         "额度"
       ]
+    },
+    {
+      "id": "claude",
+      "title": {
+        "zh": "从 Claude Code 读额度",
+        "en": "Read limits from Claude Code"
+      },
+      "mode": "view",
+      "search": false,
+      "platforms": [
+        "macos"
+      ],
+      "icon": "assets/claude.svg",
+      "keywords": [
+        "claude",
+        "limit",
+        "status line",
+        "额度",
+        "状态行",
+        "连接"
+      ]
     }
   ],
   "permissions": {
     "program": {
-      "zh": "读 Claude Code 和 Codex 记录里的用量数字，不读对话；从 GitHub 下载公开的价格表",
-      "en": "Reads the usage numbers in Claude Code and Codex logs, not your conversations, and downloads a public price list from GitHub"
+      "zh": "读 Claude Code 和 Codex 记录里的用量数字，不读对话；下载公开的价格表，看官方状态页有没有故障；你点了以后，在 Claude Code 的设置里改状态行那一项",
+      "en": "Reads the usage numbers in Claude Code and Codex logs, not your conversations. Downloads a public price list and checks the official status pages. If you choose to, changes the status line entry in Claude Code’s settings"
+    },
+    "notifications": {
+      "zh": "额度快用完时告诉你",
+      "en": "Tells you when a limit is almost used up"
     }
-  }
+  },
+  "leave": true,
+  "settings": [
+    {
+      "id": "low",
+      "type": "switch",
+      "title": {
+        "zh": "额度剩 20% 时提醒",
+        "en": "Alert when 20% of a limit is left"
+      },
+      "note": {
+        "zh": "每段额度只说一次，重置以后重新算",
+        "en": "Once per limit, and again after it resets"
+      },
+      "default": true
+    }
+  ]
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
-import { move, resize, room, stepOf } from "./cut";
+import { carve, gaps, heal, move, partAt, resize, room, split, stepOf, stretch, total, trim } from "./cut";
 const z = (from: number, to: number) => ({ from, to, x: 0.5, y: 0.5, scale: 2 });
+const p = (from: number, to: number, speed = 1) => ({ from, to, speed });
 test("放大的段落不重叠、不出头", () => {
   const all = [z(1, 3), z(5, 7)];
   expect(room(all, 2, 10)).toBe(null);
@@ -12,5 +13,32 @@ test("放大的段落不重叠、不出头", () => {
   expect(move(all, 0, all[0]!, -9, 10)).toEqual(z(0, 2));
   expect(resize(all, 0, all[0]!, 9, 10)).toEqual(z(1, 5));
   expect(resize(all, 1, all[1]!, -9, 10)).toEqual(z(5, 5.5));
+  expect(resize(all, 1, all[1]!, -9, 10, "from")).toEqual(z(3, 7));
+  expect(resize(all, 1, all[1]!, 9, 10, "from")).toEqual(z(6.5, 7));
   expect(stepOf(60, 900)).toBe(5);
+});
+test("剪开、去掉、放回来", () => {
+  const whole = [p(0, 10)];
+  const two = split(whole, 4)!;
+  expect(two).toEqual([p(0, 4), p(4, 10)]);
+  expect(split(whole, 0.05)).toBe(null);
+  expect(split([p(0, 2), p(5, 9)], 3)).toBe(null);
+  expect(partAt(two, 4)).toBe(1);
+  expect(partAt(two, 10)).toBe(1);
+  expect(trim(two, 6, "from")).toEqual([p(0, 4), p(6, 10)]);
+  expect(trim(two, 2, "to")).toEqual([p(0, 2), p(4, 10)]);
+  expect(total([p(0, 4), p(6, 10, 2)])).toBe(6);
+  expect(stretch([p(0, 4), p(6, 10)], 1, "from", 1, 12)).toEqual([p(0, 4), p(4, 10)]);
+  expect(stretch([p(0, 4), p(6, 10)], 1, "to", 99, 12)).toEqual([p(0, 4), p(6, 12)]);
+  const holes = gaps([p(1, 4), p(6, 10)], 12);
+  expect(holes.map((g) => [g.from, g.to])).toEqual([[0, 1], [4, 6], [10, 12]]);
+  expect(heal([p(1, 4), p(6, 10)], holes[0]!)).toEqual([p(0, 4), p(6, 10)]);
+  expect(heal([p(1, 4), p(6, 10)], holes[1]!)).toEqual([p(1, 10)]);
+  expect(heal([p(1, 4), p(6, 10, 2)], holes[1]!)).toEqual([p(1, 6), p(6, 10, 2)]);
+  expect(heal([p(1, 4), p(6, 10)], holes[2]!)).toEqual([p(1, 4), p(6, 12)]);
+});
+test("剪掉停顿", () => {
+  expect(carve([p(0, 10)], [[2, 4], [6, 7]])).toEqual([p(0, 2), p(4, 6), p(7, 10)]);
+  expect(carve([p(0, 3), p(5, 10, 2)], [[2, 6]])).toEqual([p(0, 2), p(6, 10, 2)]);
+  expect(carve([p(1, 3)], [[0, 9]])).toEqual([p(1, 3)]);
 });

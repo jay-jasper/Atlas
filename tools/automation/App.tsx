@@ -33,7 +33,7 @@ const show = () => effect(() => {
   widget.set({
     rows: [
       ...(scene ? [{ id: "scenes", title: scene.name, note: say("场景", "Scene") }] : []),
-      ...log().slice(0, scene ? 3 : 4).map((one) => ({ id: `log ${one.at}`, title: one.name, note: one.ok ? say("做了", "Done") : say("没成", "Failed") })),
+      ...log().slice(0, scene ? 3 : 4).map((one) => ({ id: `log ${one.at}`, title: one.name, note: one.skip ? say("没做", "Skipped") : one.ok ? say("做了", "Done") : say("没成", "Failed") })),
     ],
     empty: rules().length || scenes().length ? say("还没有运行过", "Nothing has run yet") : say("还没有自动化", "No automations yet"),
   });
@@ -50,7 +50,7 @@ tool(
     pause: { run: pauseAll },
   },
   () => {
-    void Promise.all([rules.ready, log.ready]).then(tellHelper);
+    void Promise.all([rules.ready, log.ready]).then(() => tellHelper());
     void startScenes();
     show();
   },

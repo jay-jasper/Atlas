@@ -9,11 +9,11 @@
     "en": "Hidden until something’s running or waiting for you"
   },
   "about": {
-    "zh": "平时看不见。计时、录制在进行，或者有谁在等你时，才在刘海旁边出现。\n\n里面显示什么，看你装了哪些工具。",
-    "en": "Hidden most of the time. It appears beside the notch when a timer or a recording is running, or something is waiting for you.\n\nWhat it shows depends on the tools you’ve installed."
+    "zh": "平时看不见。计时、录制在进行，或者有谁在等你时，才在刘海旁边出现。\n\n鼠标停一下就展开，路过不会。也能按快捷键展开：上下键选，回车打开，Esc 收起。计时到了，在这里按“知道了”就行。\n\n里面显示什么，看你装了哪些工具。装了“正在播放”，还能让在放的歌也出现在这里。别的应用全屏时，它会让开。",
+    "en": "Hidden most of the time. It appears beside the notch when a timer or a recording is running, or something is waiting for you.\n\nRest the pointer on it and it opens. Passing over it doesn’t. You can also open it with a shortcut: arrow keys to choose, Return to open, Esc to close. When a timer is up, dismiss it right there.\n\nWhat it shows depends on the tools you’ve installed. With Now playing, it can show the current song too. It gets out of the way when another app is full screen."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.5",
   "category": "desktop",
   "platforms": [
     "macos"
@@ -21,6 +21,24 @@
   "color": "gray",
   "background": true,
   "commands": [
+    {
+      "id": "open",
+      "title": {
+        "zh": "展开或收起刘海岛",
+        "en": "Expand or collapse the notch island"
+      },
+      "icon": "assets/open.svg",
+      "hotkey": "ctrl+alt+o",
+      "keywords": [
+        "notch",
+        "dynamic",
+        "island",
+        "expand",
+        "刘海",
+        "灵动岛",
+        "展开"
+      ]
+    },
     {
       "id": "toggle",
       "title": {
@@ -46,6 +64,56 @@
         "en": "On"
       },
       "default": true
+    },
+    {
+      "id": "wait",
+      "type": "select",
+      "title": {
+        "zh": "鼠标停多久展开",
+        "en": "Open after resting the pointer for"
+      },
+      "note": {
+        "zh": "移开以后，过一小会儿才收起",
+        "en": "It closes a moment after you move away"
+      },
+      "options": [
+        {
+          "value": "0.15",
+          "title": {
+            "zh": "很快",
+            "en": "A moment"
+          }
+        },
+        {
+          "value": "0.3",
+          "title": {
+            "zh": "0.3 秒",
+            "en": "0.3 seconds"
+          }
+        },
+        {
+          "value": "0.6",
+          "title": {
+            "zh": "0.6 秒",
+            "en": "0.6 seconds"
+          }
+        },
+        {
+          "value": "1",
+          "title": {
+            "zh": "1 秒",
+            "en": "1 second"
+          }
+        },
+        {
+          "value": "click",
+          "title": {
+            "zh": "点了才展开",
+            "en": "Only when clicked"
+          }
+        }
+      ],
+      "default": "0.3"
     }
   ],
   "permissions": {

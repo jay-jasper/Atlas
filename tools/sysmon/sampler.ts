@@ -1,11 +1,17 @@
 // 取样程序：一直开着，读到的都放在这里。谁在看、菜单栏里放了什么，决定它多勤快。
 import { db, menuBar, notify, program, type Running, say, setting, widget } from "atlas-sdk";
 import { cleanup, computed, effect, signal, untracked } from "nsh";
+import { windowState } from "nsh/desktop";
+import { saved } from "../shared/saved";
 import { sizeText, speedText } from "../shared/units";
 import { type Eyes, percent, planOf, readPieces, type Slow, state } from "./bar";
-import { alarm, averager, type Battery, DAY, type Limits, type Minute, over, type Sample, type Timed } from "./history";
-import type { App, Process } from "./processes";
+import { alarm, averager, type Battery, DAY, type DiskTold, diskTell, type Limits, type Minute, over, type Sample, type Timed } from "./history";
+import { blame, blamed, type Cause, type Incident, keep, merged, recall, spotter } from "./incidents";
+import { quiet } from "./quiet";
+import { type App, merge, type Process, type Row } from "./rows";
+import { follow, isSlow } from "./slow";
 import { dayOf } from "./usage";
+import { judge, steady, type Verdict } from "./verdict";
 
 /** 监控台最多看最近十五分钟的。 */
 const KEEP = 15 * 60_000;
@@ -18,21 +24,51 @@ export const has = signal<Slow[]>([]);
 export const listing = signal<{ programs?: Process[]; apps?: App[]; failed?: string } | null>(null);
 /** 每个应用的图标只传一次，这里留着。 */
 export const icons = signal<Record<string, string>>({});
+export const rows = computed(() => {
+  const now = listing();
+  return now?.programs ? merge(now.programs, now.apps ?? [], icons()) : null;
+});
 export const pressure = (level: number) => (level >= 4 ? say("很紧", "Critical") : level >= 2 ? say("有点紧", "Under pressure") : say("正常", "Normal"));
 
-export const limits = (): Limits => ({ cpu: Number(setting("cpu") ?? 0), memory: setting("memory") === true, heat: Number(setting("heat") ?? 0), free: Number(setting("free") ?? 0) });
+export const limits = (): Limits => ({ cpu: Number(setting("cpu") ?? 0), memory: setting("memory") === true, heat: Number(setting("heat") ?? 0), free: Number(setting("free") ?? 0), battery: Number(setting("batteryHeat") ?? 0) });
 /** 读得到的才放。 */
 export const readable = (slow?: Slow) => !slow || has().includes(slow);
 
-const eyes = signal<Eyes>({ desk: 0, glance: 0, setup: 0, list: 0 });
-/** 界面开着时用：开着勤快些，关了就慢下来。 */
-export function watch(what: keyof Eyes): void {
-  const add = (n: number) => eyes.update((all) => ({ ...all, [what]: all[what] + n }));
-  untracked(() => add(1));
-  cleanup(() => {
-    untracked(() => add(-1));
-    if (what === "list" && !untracked(eyes).list) listing.set(null); // 旧的列表下次别拿出来
+const eyes = signal<Eyes>({ desk: 0, glance: 0, setup: 0, list: 0, proof: 0 });
+/** 窗口收起来、藏起来了就没人在看。 */
+export const seen = () => { const state = windowState(); return !state || (state.visible && !state.minimized); };
+/** 界面开着时用：开着勤快些，关了、收起来了就慢下来。 */
+export function watch(what: "desk" | "glance" | "setup" | "list"): void {
+  const add = (n: number) => untracked(() => eyes.update((all) => ({ ...all, [what]: all[what] + n })));
+  const visible = computed(seen);
+  effect(() => {
+    if (!visible()) return;
+    add(1);
+    cleanup(() => {
+      add(-1);
+      if (what !== "list" || untracked(eyes).list) return;
+      // 旧的列表和那句话下次别拿出来
+      listing.set(null);
+      settle = steady();
+      told.set(null);
+    });
   });
+}
+
+/** 那句话：谁在拖慢电脑。有界面在看才算。 */
+const told = signal<Verdict | null>(null);
+let settle = steady();
+function decide(s: Timed): void {
+  const all = untracked(rows);
+  if (!untracked(eyes).list || (!all && !untracked(listing)?.failed)) return;
+  told.set(settle(judge(s, all ?? [], limits(), isSlow), s.at, all ?? []));
+}
+/** 刚打开时不知道它忙了多久；出事时记过的，从那时算起。 */
+export function verdict(): Verdict | null {
+  const now = told();
+  const cause: Cause | null = now?.kind === "hog" ? "cpu" : now?.kind === "memory" ? "memory" : null;
+  const open = cause && spot.open(cause);
+  return now && open && open.at < now.since && (cause === "memory" || open.who[0]?.name === now.row?.name) ? { ...now, since: open.at } : now;
 }
 
 const helper = signal<Running | null>(null);
@@ -58,17 +94,66 @@ function card(s: Timed): void {
   });
 }
 
-const alarms = { cpu: alarm(), memory: alarm(), heat: alarm(), free: alarm() };
+const spot = spotter();
+/** 正在出的事里，处理器或内存那件是谁。菜单栏上写名字用。 */
+export const current = signal<Incident | null>(null);
+/** 看是谁要列两次：第一次没有上回可减，是系统给的一段平均。 */
+let proof: { left: number; until: number } | null = null;
+let proved = 0;
+const AGAIN = 5 * 60_000;
+function prove(at: number): void {
+  if (proof) return;
+  proof = { left: 2, until: at + 15_000 };
+  proved = at;
+  eyes.update((all) => ({ ...all, proof: 1 }));
+}
+function enough(): void {
+  proof = null;
+  eyes.update((all) => ({ ...all, proof: 0 }));
+}
+const point = () => { const one = spot.open("cpu") ?? spot.open("memory"); current.set(one ? { ...one } : null); };
+/** 列到了：把还没过去的几件都记上名字。 */
+function learn(all: Row[]): void {
+  if (!proof || --proof.left > 0) return;
+  enough();
+  for (const cause of ["cpu", "memory", "heat", "disk"] as const) {
+    const one = spot.open(cause);
+    if (!one) continue;
+    one.who = merged(cause, one.who, blame(cause, all));
+    void keep(one, untracked(icons)).catch((error: unknown) => console.warn(String(error)));
+  }
+  point();
+}
+function investigate(s: Timed): void {
+  const { begin, end } = spot.see(s, limits());
+  for (const one of [...begin, ...end]) void keep(one).catch((error: unknown) => console.warn(String(error)));
+  if (begin.length || end.length) point();
+  const open = (["cpu", "memory", "heat", "disk"] as const).some((cause) => spot.open(cause));
+  // 名字写在菜单栏上时，一分钟看一次还是不是它
+  if (begin.length || (open && s.at - proved > (setting("blame") === true && menuBar.on() ? 60_000 : AGAIN))) prove(s.at);
+  if (proof && s.at > proof.until) enough(); // 屏幕黑着时不列，不一直等
+}
+
+const alarms = { cpu: alarm(), memory: alarm(), heat: alarm(), battery: alarm() };
+const disk = saved<DiskTold | null>("diskTold", null);
+let diskReady = false;
+disk.ready.then(() => (diskReady = true), () => {});
 function warn(s: Timed): void {
+  if (quiet(s.at)) return;
   const set = limits();
   const now = over(s, set);
-  const long = (id: string) => Math.max(1, Number(setting(id) ?? 5));
-  const tell = (id: string, title: string, command = "processes") => void notify({ id, title, command });
-  if (alarms.cpu(now.cpu, long("minutes"), s.at)) tell("cpu", say(`处理器已经 ${long("minutes")} 分钟高过 ${set.cpu}%`, `CPU has been above ${set.cpu}% for ${long("minutes")} minutes`));
-  if (alarms.memory(now.memory, long("memoryMinutes"), s.at)) tell("memory", say("内存很紧，关掉几个应用会快些", "Memory is running out. Quitting a few apps will help"));
-  if (alarms.heat(now.heat, long("heatMinutes"), s.at)) tell("heat", say(`处理器已经 ${long("heatMinutes")} 分钟高过 ${set.heat}°`, `The CPU has been above ${set.heat}° for ${long("heatMinutes")} minutes`));
-  // 多出一成才算真的腾出来了
-  if (alarms.free(now.free, 0, s.at, s.free > set.free * 1.1e9)) tell("free", say(`磁盘只剩 ${sizeText(s.free)} 了`, `Only ${sizeText(s.free)} of disk space left`), "desk");
+  const long = (id: string, first = 5) => Math.max(1, Number(setting(id) ?? first));
+  const tell = (id: string, title: string, body = "", command = "processes") => void notify({ id, title, ...(body ? { body } : {}), command });
+  const who = (cause: Cause) => blamed(spot.open(cause));
+  if (alarms.cpu(now.cpu, long("minutes"), s.at)) tell("cpu", say(`处理器已经 ${long("minutes")} 分钟高过 ${set.cpu}%`, `CPU has been above ${set.cpu}% for ${long("minutes")} minutes`), who("cpu"));
+  if (alarms.memory(now.memory, long("memoryMinutes"), s.at)) tell("memory", say("内存很紧，关掉几个应用会快些", "Memory is running out. Quitting a few apps will help"), who("memory"));
+  if (alarms.heat(now.heat, long("heatMinutes"), s.at)) tell("heat", say(`处理器已经 ${long("heatMinutes")} 分钟高过 ${set.heat}°`, `The CPU has been above ${set.heat}° for ${long("heatMinutes")} minutes`), who("heat"));
+  if (alarms.battery(now.battery, long("batteryMinutes", 10), s.at, (s.battery?.heat ?? 0) < set.battery - 1)) tell("battery", say(`电池已经 ${long("batteryMinutes", 10)} 分钟高过 ${set.battery}°`, `The battery has been above ${set.battery}° for ${long("batteryMinutes", 10)} minutes`), say("一直这么热会老得快。先别充电，挪到凉快的地方", "Staying this hot ages it faster. Stop charging and move it somewhere cooler"), "power");
+  if (!diskReady || !s.size) return;
+  const old = untracked(disk);
+  const next = diskTell(old, s.free, set.free * 1e9, s.at);
+  if (JSON.stringify(next.told) !== JSON.stringify(old)) void disk.set(next.told).catch((error: unknown) => console.warn(String(error)));
+  if (next.tell) tell("free", next.tell === "less" ? say(`磁盘还在变少，只剩 ${sizeText(s.free)} 了`, `Disk space is still shrinking, ${sizeText(s.free)} left`) : say(`磁盘只剩 ${sizeText(s.free)} 了`, `Only ${sizeText(s.free)} of disk space left`), who("disk"), "desk");
 }
 
 /** 满电能装多少，每天记一次，曲线从装上那天开始。 */
@@ -85,7 +170,9 @@ async function take(sample: Sample): Promise<void> {
   problem.set("");
   live.update((all) => [...all.filter((one) => one.at > s.at - KEEP), s]);
   card(s);
+  investigate(s);
   warn(s);
+  decide(s);
   if (s.battery) void note(s.battery);
   const done = average(s, s.at);
   if (!done) return;
@@ -105,16 +192,39 @@ function hear(message: Message): void {
     return void setTimeout(() => born.update((n) => n + 1), 0);
   }
   if (message.icons && Object.keys(message.icons).length) icons.update((all) => ({ ...all, ...message.icons }));
+  if (proof && message.programs) learn(merge(message.programs, message.apps ?? [], icons()));
   if (!eyes().list) return;
   // 这次没读到就留着刚才的
   listing.update((old) => (message.failed ? { ...old, failed: message.failed } : { programs: message.programs, apps: message.apps }));
+  const s = untracked(latest);
+  if (s) decide(s);
+}
+async function launch(): Promise<void> {
+  helper.set(await program.start<Message>("sysmon", [], { message: hear, end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true }));
+}
+/** 取数的程序停了，用户点“重新开始”。 */
+export async function restart(): Promise<void> {
+  const old = untracked(helper);
+  helper.set(null);
+  await old?.stop().catch(() => {}); // 多半已经没了
+  await launch();
+  problem.set("");
 }
 export async function start(): Promise<void> {
   effect(() => {
     born();
     void helper()?.send(plan());
   });
+  // 放慢的应用又开了新的进程，跟着放慢
+  effect(() => { const all = rows(); if (all) void untracked(() => follow(all)); });
   await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }, { sql: "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, full INTEGER, cycles INTEGER)" }]);
   minutes.set(await db.query<Record<string, number>>("SELECT * FROM minutes ORDER BY at") as unknown as Minute[]);
-  helper.set(await program.start<Message>("sysmon", [], { message: hear, end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true }));
+  for (const one of await recall()) {
+    if (one.until) continue;
+    // 上次没等到它过去 Atlas 就关了：隔得不久就接着，久了就当那时过去的
+    const last = (untracked(minutes).at(-1)?.at ?? 0) * 60_000;
+    if (Date.now() - last < 10 * 60_000) spot.resume({ ...one });
+    else await keep({ ...one, until: Math.max(one.at, last) });
+  }
+  await launch();
 }

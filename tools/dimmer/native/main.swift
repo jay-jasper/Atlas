@@ -45,12 +45,19 @@ func follow() {
 front.changed.append { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: follow) }
 NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in build() }
 NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in follow() }
-// 同一个应用里换窗口没有通知，不要权限的办法就是看一眼
-Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in if on { follow() } }
+// 同一个应用里换窗口没有通知，不要权限的办法就是看一眼。关着就不看
+var looking: Timer?
+func watch() {
+    guard on != (looking != nil) else { return }
+    looking?.invalidate()
+    looking = on ? .scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in follow() } : nil
+    looking?.tolerance = 0.05
+}
 listen { message in
     let was = dark
     (on, dark) = (message["on"] as? Bool ?? false, message["dark"] as? Double ?? 0.45)
     if was != dark { last = 0 }
+    watch()
     build()
 }
 stay()

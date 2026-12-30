@@ -1,13 +1,15 @@
 // 一张图从截下来到有去处。命令、角上的小图、截图墙都走这里。
-import { activity, closePanel, openWindow, program, say, setting, toast } from "atlas-sdk";
+import { activity, closePanel, openWindow, program, say, setting, toast, tools } from "atlas-sdk";
 import { type Goal, hand, open } from "../shared/hand";
 import { helper } from "../shared/helper";
 
 /** 自己就能去的地方：复制、保存、贴住、认字、打码、美化、滚动。翻译、上传和问 AI 是别的工具，装了才有。 */
-const OWN = "csptxbw";
+const OWN = "cseptxbw";
+/** 截图时下面那条的“录屏”，装了录屏工具才有。 */
+const RECORD = "atlas.record/record";
 interface Done {
-  /** `draft` 是画了一半就关掉的。 */
-  to: "c" | "s" | "p" | "b" | "w" | "draft" | Goal;
+  /** `draft` 是画了一半就关掉的，`a` 是滚完接着标注。 */
+  to: "record" | "c" | "s" | "p" | "b" | "w" | "a" | "draft" | Goal;
   file: string;
   /** 留在库里了，不是临时图。 */
   kept: boolean;
@@ -21,13 +23,15 @@ interface Done {
   text?: number;
   /** 没框，只取了颜色。 */
   color?: string;
+  /** 截的是哪个应用，滚动截图接着用。 */
+  app?: string;
   /** 还缺录屏权限。 */
   need?: string;
 }
 /** 标注久了 Atlas 会忘记这是用户开的头，不让接着打开翻译、上传和问 AI；过了这么久就说一声还在忙。 */
 const LONG_MS = 40_000;
 const DAY_S = 86_400;
-const saving = () => ({ name: setting<string>("name") ?? "", type: setting<string>("type") ?? "png", folder: setting<string>("folder") ?? "" });
+const saving = () => ({ name: setting<string>("name") ?? "", type: setting<string>("type") ?? "png", folder: setting<string>("folder") ?? "", plain: setting("plain") === true });
 const keeping = () => setting("keep") !== false;
 
 /** 角上的小图。上面的标注、贴住、上传回到这里做。 */
@@ -37,7 +41,7 @@ const cards = helper<{ act?: "a" | "p" | "u"; file: string; frame: number[] }>("
 });
 export async function card(what: { add: string; kept: boolean; said: string; frame: number[] } | { back: true }): Promise<void> {
   const goals = await open();
-  const buttons = [...(setting<string>("buttons") ?? "csapud")].filter((key) => key !== "u" || goals.includes("u")).join("");
+  const buttons = [...(setting<string>("buttons") ?? "aps")].filter((key) => key !== "u" || goals.includes("u")).join("");
   await cards.send({ ...what, ...saving(), buttons, corner: setting("corner") ?? "br", seconds: Number(setting("hold") ?? 5) });
 }
 
@@ -60,14 +64,14 @@ export async function showPins(): Promise<void> {
 
 /** 截一张，或者处理已有的图。`goal` 是先定好的去处，框完直接去。 */
 /** `pinned` 是从哪张贴图上来的，标注完再贴住就换掉它。 */
-export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number } = {}, pinned?: string): Promise<void> {
+export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number; dress?: boolean } = {}, pinned?: string): Promise<void> {
   closePanel();
-  const goals = await open();
+  const [goals, films] = await Promise.all([open(), tools.can([RECORD])]);
   const long = setTimeout(() => activity.set({ id: "marking", title: say("截图还没做完", "Working on a capture") }), LONG_MS);
   const options = {
     ...saving(), ...more, goals: OWN + goals.join(""), keep: keeping(), delay: more.delay ?? (Number(setting("delay")) || 3), pointer: setting("pointer") === true, clear: setting("clear") !== false,
     after: setting<string>("after") ?? "copy", faces: setting("faces") !== false,
-    quick: setting("then") === "copy", tools: setting<string | undefined>("tools"), front: setting<string | undefined>("front"),
+    app: setting("app") === true, quick: setting("then") === "copy", strip: setting("strip") !== false, record: films.includes(RECORD), tools: setting<string | undefined>("tools"), front: setting<string | undefined>("front"),
   };
   const done = await program.json<Done | null>("capture", [mode, JSON.stringify(options)], { seconds: DAY_S }).finally(() => {
     clearTimeout(long);
@@ -79,10 +83,17 @@ export async function shoot(mode: string, more: { goal?: string; file?: string; 
 export const edit = (file: string) => shoot("edit", { file });
 export const redact = (file: string) => shoot("redact-file", { files: [file] });
 export const readText = (files: string[]) => shoot("text-file", { files });
-export const beautify = (file: string) => openWindow("beautify", { files: [file] });
+/** 几张拼成一张，先看效果。 */
+export const combine = (files: string[]) => openWindow("collage", { files });
+/** 同一个编辑窗口，一打开就垫上背景。 */
+export const beautify = (file: string) => shoot("edit", { file, dress: true });
 
 async function follow(done: Done): Promise<void> {
   if (done.need) return openWindow("hello");
+  if (done.to === "record") {
+    if (!(await tools.open(RECORD, {}))) toast(say("没能打开录屏", "Couldn’t open Screen recording"), true);
+    return;
+  }
   if (done.color) return toast(say(`已复制 ${done.color}`, `Copied ${done.color}`));
   if (done.astray) toast(say("你选的文件夹写不进去，这张存到了 图片/Atlas", "Couldn’t write to your folder, so this one is in Pictures/Atlas"), true);
   if (done.text !== undefined) return done.text ? toast(say(`已复制 ${done.text} 个字`, `Copied ${done.text} characters`)) : toast(say("没有认出文字，剪贴板没动", "No text found. The clipboard is unchanged"), true);
@@ -90,11 +101,12 @@ async function follow(done: Done): Promise<void> {
   switch (done.to) {
     case "c": return show(done.said ?? say("已复制", "Copied"));
     case "s": return show(done.said ?? say("已存好", "Saved"));
-    case "draft": return show(say("没画完，点一下接着画", "Unfinished. Click to continue"));
+    case "draft": return show(done.said ?? say("没画完，点一下接着画", "Unfinished. Click to continue"));
+    case "a": return edit(done.file);
     case "p": return pin(done.file, done.frame, !done.kept);
     case "b": return beautify(done.file);
     case "w": {
-      const long = await program.json<Done | null>("scroll", [JSON.stringify({ ...saving(), keep: keeping(), frame: done.frame })], { seconds: DAY_S });
+      const long = await program.json<Done | null>("scroll", [JSON.stringify({ ...saving(), keep: keeping(), frame: done.frame, app: done.app ?? "" })], { seconds: DAY_S });
       return long ? follow(long) : undefined;
     }
     default:

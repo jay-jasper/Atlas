@@ -5,15 +5,15 @@
     "en": "Screen recorder"
   },
   "summary": {
-    "zh": "录一块或整屏，录完就能剪，点过的地方自动放大",
-    "en": "Record an area or the whole screen, then edit it with automatic zooms"
+    "zh": "录一块、一个窗口或整屏，录完剪一剪，点过的地方自动放大",
+    "en": "Record an area, a window or the whole screen, then edit it with automatic zooms"
   },
   "about": {
-    "zh": "框一块或者录整块屏幕，能带上电脑的声音、麦克风和摄像头。中途可以暂停，随手记下章节。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n录完直接进剪辑台：剪掉头尾，点过的地方自动放大，光标画大一点，再换个背景。原来的录像不动，成片存在旁边。\n\n录过的都在录像库里，随时回去再剪。",
-    "en": "Record an area or a whole screen, with system sound, microphone and camera if you want them. Pause any time and drop chapter marks as you go.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nWhen you finish, the editor opens: trim the ends, zoom in automatically where you clicked, enlarge the pointer and change the backdrop. The original stays untouched and the finished video is saved next to it.\n\nEverything you’ve recorded is in the library, ready to edit again."
+    "zh": "按快捷键，屏幕上摆出上次框的那块，下面一条能换成窗口或整屏、挑麦克风和摄像头，看得到麦克风有没有声音。按回车开始，倒计时的时候按 Esc 还能反悔。\n\n只录一个窗口时，它被别的窗口挡住、被挪走都照样录，也能带上摄像头。中途可以暂停、记章节，说错了就重来，不要的那段进废纸篓，找得回来。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n剪辑台里，中间哪段不要就剪掉，没动静的停顿一键收紧，慢的地方快放；点过的地方自动放大，光标画大一点，再换个背景。预览有声音，原来的录像不动，成片存在旁边。\n\n摄像头单独存一份，录完还能换地方、换大小、换形状，或者藏起一段。电脑的声音和麦克风各调各的。不想让人看到的地方，遮住一块，模糊或者实色都行。\n\n录过的都在录像库里，随时回去再剪。",
+    "en": "Press the shortcut and the last area you recorded is laid out on screen. A small bar lets you switch to a window or the whole screen and pick a microphone and camera, with a live level so you know it’s working. Press Return to start. During the countdown, Esc still calls it off.\n\nA single window keeps recording even when it’s covered or moved, and you can add your camera to it. Pause, add chapters or start over as you go. Takes you discard go to the Trash, so you can get them back.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nIn the editor, cut out any part you don’t want, tighten silent pauses in one click and speed up the slow bits. It zooms in where you clicked, enlarges the pointer and changes the backdrop. The preview has sound, the original stays untouched and the finished video is saved next to it.\n\nThe camera is saved separately, so you can move it, resize it, change its shape or hide it for a while afterwards. Computer audio and your microphone each have their own volume. Cover anything private with a blur or a solid color.\n\nEverything you’ve recorded is in the library, ready to edit again."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "recording",
   "color": "red",
   "logo": "assets/logo.svg",
@@ -72,14 +72,64 @@
       }
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "record",
+    "note": {
+      "zh": "点一下选录哪里，录着时写着时间，再点一下停",
+      "en": "Click to choose what to record. While recording it shows the time, and a click stops it"
+    },
+    "menu": [
+      {
+        "command": "area",
+        "symbol": "rectangle.dashed"
+      },
+      {
+        "command": "window",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "screen",
+        "symbol": "display"
+      },
+      {
+        "command": "again",
+        "symbol": "arrow.counterclockwise"
+      },
+      "-",
+      {
+        "command": "studio",
+        "symbol": "film.stack"
+      },
+      {
+        "command": "edit",
+        "symbol": "slider.horizontal.below.rectangle"
+      }
+    ]
+  },
   "commands": [
+    {
+      "id": "record",
+      "title": {
+        "zh": "录屏",
+        "en": "Record the screen"
+      },
+      "hotkey": "cmd+shift+6",
+      "icon": "assets/record.svg",
+      "keywords": [
+        "record",
+        "screen",
+        "video",
+        "录像",
+        "屏幕"
+      ]
+    },
     {
       "id": "area",
       "title": {
-        "zh": "录一块",
+        "zh": "录一块区域",
         "en": "Record an area"
       },
-      "hotkey": "cmd+shift+6",
       "icon": "assets/area.svg",
       "keywords": [
         "record",
@@ -87,6 +137,22 @@
         "video",
         "录像",
         "录屏"
+      ]
+    },
+    {
+      "id": "window",
+      "title": {
+        "zh": "录一个窗口",
+        "en": "Record a window"
+      },
+      "icon": "assets/window.svg",
+      "keywords": [
+        "record",
+        "window",
+        "app",
+        "录像",
+        "窗口",
+        "应用"
       ]
     },
     {
@@ -102,6 +168,94 @@
         "screen",
         "录像",
         "全屏"
+      ]
+    },
+    {
+      "id": "again",
+      "title": {
+        "zh": "照上次的再录",
+        "en": "Record the same again"
+      },
+      "icon": "assets/again.svg",
+      "keywords": [
+        "record",
+        "repeat",
+        "last",
+        "录像",
+        "重复",
+        "上次"
+      ]
+    },
+    {
+      "id": "stop",
+      "title": {
+        "zh": "停止录屏",
+        "en": "Stop recording"
+      },
+      "icon": "assets/stop.svg",
+      "keywords": [
+        "record",
+        "stop",
+        "停止"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "暂停或继续录屏",
+        "en": "Pause or resume recording"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "record",
+        "pause",
+        "暂停"
+      ]
+    },
+    {
+      "id": "mark",
+      "title": {
+        "zh": "录屏时记一个章节",
+        "en": "Add a chapter while recording"
+      },
+      "icon": "assets/mark.svg",
+      "keywords": [
+        "chapter",
+        "marker",
+        "章节",
+        "打点"
+      ]
+    },
+    {
+      "id": "restart",
+      "title": {
+        "zh": "重来，不要刚录的",
+        "en": "Start the recording over"
+      },
+      "icon": "assets/restart.svg",
+      "keywords": [
+        "record",
+        "restart",
+        "retake",
+        "重录",
+        "重来"
+      ]
+    },
+    {
+      "id": "drop",
+      "title": {
+        "zh": "不要正在录的这段",
+        "en": "Discard this recording"
+      },
+      "icon": "assets/drop.svg",
+      "keywords": [
+        "record",
+        "cancel",
+        "discard",
+        "trash",
+        "放弃",
+        "取消",
+        "丢掉"
       ]
     },
     {
@@ -152,47 +306,12 @@
         "剪辑台",
         "放大",
         "背景",
-        "成片"
-      ]
-    },
-    {
-      "id": "stop",
-      "title": {
-        "zh": "停止录屏",
-        "en": "Stop recording"
-      },
-      "icon": "assets/stop.svg",
-      "keywords": [
-        "record",
-        "stop",
-        "停止"
-      ]
-    },
-    {
-      "id": "pause",
-      "title": {
-        "zh": "暂停或继续录屏",
-        "en": "Pause or resume recording"
-      },
-      "icon": "assets/pause.svg",
-      "keywords": [
-        "record",
-        "pause",
-        "暂停"
-      ]
-    },
-    {
-      "id": "mark",
-      "title": {
-        "zh": "录屏时记一个章节",
-        "en": "Add a chapter while recording"
-      },
-      "icon": "assets/mark.svg",
-      "keywords": [
-        "chapter",
-        "marker",
-        "章节",
-        "打点"
+        "成片",
+        "blur",
+        "volume",
+        "遮住",
+        "打码",
+        "音量"
       ]
     }
   ],

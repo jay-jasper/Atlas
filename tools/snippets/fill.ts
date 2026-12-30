@@ -27,8 +27,9 @@ export interface Around {
 const HOLDER = /\{([a-z-]+)((?:\s+[a-z]+=(?:"[^"]*"|[^\s"|}]+))*)\s*((?:\|\s*[a-z-]+\s*)*)\}/g;
 const FOREIGN = ["selection", "calculator", "browser-tab"];
 const DATES = ["date", "time", "datetime", "day"];
+const KNOWN = [...DATES, "clipboard", "cursor", "uuid", "argument", "snippet"];
 
-interface Holder {
+export interface Holder {
   all: string;
   name: string;
   args: Record<string, string>;
@@ -41,6 +42,22 @@ function read(all: string, name: string, args: string, changes: string): Holder 
   return { all, name, args: found, changes: changes.split("|").map((c) => c.trim()).filter(Boolean) };
 }
 const holders = (text: string) => [...text.matchAll(HOLDER)].map((m) => read(m[0], m[1]!, m[2]!, m[3]!));
+/** 切成一段段：普通文字，和能用的变量。认不出来的变量算普通文字。 */
+export function split(text: string): (string | Holder)[] {
+  const odd = new Set(strangers(text));
+  const parts: (string | Holder)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(HOLDER)) {
+    const holder = read(m[0], m[1]!, m[2]!, m[3]!);
+    if (odd.has(holder.all) || !KNOWN.includes(holder.name)) continue;
+    parts.push(text.slice(last, m.index), holder);
+    last = m.index + m[0].length;
+  }
+  return [...parts, text.slice(last)].filter((part) => part !== "");
+}
+/** 写回代码。引号没法转义，换成弯的。 */
+export const written = ({ name, args, changes }: Pick<Holder, "name" | "args" | "changes">) =>
+  `{${[name, ...Object.entries(args).map(([key, value]) => `${key}="${value.replaceAll('"', "”")}"`)].join(" ")}${changes.map((one) => ` | ${one}`).join("")}}`;
 
 const CHANGES: Record<string, (value: string) => string> = {
   uppercase: (v) => v.toUpperCase(),
@@ -55,7 +72,7 @@ const CHANGES: Record<string, (value: string) => string> = {
 export function strangers(text: string): string[] {
   const odd = holders(text).filter(({ name, args, changes }) => {
     if (FOREIGN.includes(name)) return true;
-    const known = [...DATES, "clipboard", "cursor", "uuid", "argument", "snippet"].includes(name);
+    const known = KNOWN.includes(name);
     if (!known) return false; // 不像变量，多半就是一段代码
     return "locale" in args || (name === "clipboard" && "offset" in args) || !shift(new Date(0), args.offset ?? "") || changes.some((c) => !CHANGES[c]);
   });
@@ -68,7 +85,7 @@ export function argumentsOf(text: string): Argument[] {
   let n = 0;
   for (const { name, args } of holders(text)) {
     if (name !== "argument") continue;
-    const key = args.name ?? `#${++n}`;
+    const key = args.name || `#${++n}`;
     const options = (args.options ?? "").split(",").map((o) => o.trim()).filter(Boolean);
     const type = options.length ? (args.type === "many" ? "many" : "options") : args.type === "date" ? "date" : args.type === "multiline" ? "lines" : "line";
     if (!found.has(key)) found.set(key, { name: key, type, options, default: args.default });
@@ -160,7 +177,7 @@ export function fill(text: string, around: Around): string {
       return first ? CURSOR : "";
     } else if (name === "clipboard") value = around.clipboard;
     else if (name === "uuid") value = around.uuid();
-    else if (name === "argument") value = around.values[holder.args.name ?? `#${++n}`] ?? holder.args.default ?? "";
+    else if (name === "argument") value = around.values[holder.args.name || `#${++n}`] ?? holder.args.default ?? "";
     else if (DATES.includes(name)) {
       const at = shift(around.now, holder.args.offset ?? "")!;
       value = format(at, holder.args.format ?? PATTERNS[name]![around.chinese ? 0 : 1], around.chinese);

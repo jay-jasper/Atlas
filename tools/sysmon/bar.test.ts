@@ -4,7 +4,7 @@ import type { Timed } from "./history";
 
 const G = 1024 ** 3;
 const sample = (more: Partial<Timed> = {}): Timed => ({ at: 1000, cpu: 0, cores: [], gpu: 0, memory: { used: 0, all: 36 * G, compressed: 0, swap: 0, pressure: 1 }, read: 0, write: 0, down: 0, up: 0, free: 1e9, size: 5e12, fans: [0], heat: 20, power: 0, address: null, disks: [], ...more });
-const none = { cpu: 0, memory: false, heat: 0, free: 0 };
+const none = { cpu: 0, memory: false, heat: 0, free: 0, battery: 0 };
 const pack = { level: 82, cycles: 1, watts: -9, plugged: false, charging: false };
 /** 大概多宽：等宽数字算 1，点和空格窄，M 和 W 最宽。 */
 const wide = (text: string) => [...text].reduce((sum, c) => sum + (c === "." || c === " " ? 0.45 : /[MW]/.test(c) ? 1.4 : 1), 0);

@@ -103,14 +103,7 @@ enum Swipe {
     }
 }
 /// 系统自己的“向左/向右移动一个空间”。用户关掉了就没有。
-func shortcut(right: Bool) -> (key: CGKeyCode, flags: CGEventFlags)? {
-    let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any]
-    let one = all?[right ? "81" : "79"] as? [String: Any]
-    if one?["enabled"] as? Bool == false { return nil }
-    let keys = (one?["value"] as? [String: Any])?["parameters"] as? [Int]
-    guard let keys, keys.count == 3, keys[1] >= 0, keys[1] < 256 else { return (right ? 124 : 123, [.maskControl, .maskSecondaryFn, .maskNumericPad]) }
-    return (CGKeyCode(keys[1]), CGEventFlags(rawValue: UInt64(keys[2])))
-}
+func shortcut(right: Bool) -> (key: CGKeyCode, flags: CGEventFlags)? { (right ? SystemKey.right : .left).now }
 
 /// 往哪边走几步；不在一块屏上就没有。
 func way(_ row: Row, to id: Int) -> Int? {

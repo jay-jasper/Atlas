@@ -1,7 +1,7 @@
 // 剪贴板自己的设置页：打开成什么样、留多久、留多少、哪些不记。能画出来的都画出来。
-import { accent, AppsSetting, DeskBar, fade, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
-import { Scroll, Text, View } from "nsh";
-import { bytes, type Kind, KINDS, type Totals } from "./history";
+import { accent, Act, AppsSetting, DeskBar, fade, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { Scroll, signal, Text, View } from "nsh";
+import { bytes, extra, type Kind, KINDS, limits, type Totals } from "./history";
 import { KIND_NAMES } from "./look";
 import { mask } from "./secret";
 
@@ -11,21 +11,44 @@ const SHAPE_NAMES: Record<Shape, () => string> = {
   caret: () => say("光标旁小窗", "By the cursor"), bottom: () => say("底边横条", "Bottom shelf"), side: () => say("侧边竖条", "Side strip"), panel: () => say("搜索面板", "Atlas panel"),
 };
 /** 天数，`0` 是不限；柱子多高。 */
-const KEEPS: [days: string, zh: string, en: string, height: number][] = [["1", "1 天", "1 day", 14], ["7", "1 周", "1 week", 24], ["30", "1 个月", "1 month", 36], ["90", "3 个月", "3 months", 50], ["365", "1 年", "1 year", 66], ["0", "不限", "Forever", 84]];
+const KEEPS: [days: string, zh: string, en: string, height: number][] = [["1", "1 天", "1 day", 14], ["7", "1 周", "1 week", 24], ["30", "1 个月", "1 mo", 36], ["90", "3 个月", "3 mo", 50], ["365", "1 年", "1 year", 66], ["0", "不限", "Forever", 84]];
 const LIMITS = [256, 512, 1024, 2048, 5120];
 const mega = (n: number) => (n >= 1024 ? `${Math.round((n / 1024) * 10) / 10} GB` : `${n} MB`);
 const SHADES: Record<Kind, number> = { image: 1, file: 0.76, text: 0.55, link: 0.38, color: 0.24 };
 
 export function Rules(props: { sums?: Totals }) {
+  /** 改短、改小会删东西，先说会删几条。 */
+  const asking = signal<{ id: string; value: string | number; count: number } | null>(null);
+  const less = async (id: string, value: string | number, days: number, mega: number) => {
+    asking.set(null);
+    const count = (await extra(days, mega)).length;
+    if (count) asking.set({ id, value, count });
+    else await saveSetting(id, value);
+  };
   return (
     <>
       <DeskBar title={say("设置", "Settings")} note={props.sums ? say(`现在存着 ${props.sums.kinds.all ?? 0} 条`, `${props.sums.kinds.all ?? 0} items kept now`) : ""} />
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 22, paddingTop: 6, paddingBottom: 30, gap: 26 }}>
           <Shapes />
-          <View style={{ flexDirection: "row", gap: 16 }}>
-            <Keep />
-            <Room sums={props.sums} />
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 16 }}>
+              <Keep choose={(days) => less("keep", days, Number(days), limits().mega)} />
+              <Room sums={props.sums} choose={(mega) => less("limit", mega, limits().days, mega)} />
+            </View>
+            <If when={asking()}>
+              {(ask) => (
+                <Sheet style={{ paddingVertical: 12, paddingHorizontal: 18, gap: 8, flexDirection: "row", alignItems: "center" }}>
+                  <Text role="alert" style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say(`这样改会马上删掉 ${ask().count} 条，找不回来`, `This deletes ${ask().count} ${ask().count === 1 ? "item" : "items"} right away, for good`)}</Text>
+                  <Act title={say("不改了", "Cancel")} onPress={() => asking.set(null)} />
+                  <Act strong title={say("改，并删掉", "Change and delete")} onPress={() => { asking.set(null); return saveSetting(ask().id, ask().value); }} />
+                </Sheet>
+              )}
+            </If>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Symbol name="lock" size={12} color={accent()} />
+              <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("置顶的、分组里的、起了名字的，到期或放满了都不会自动删", "Pinned, grouped and named items are never removed automatically, even when old or out of room")}</Text>
+            </View>
           </View>
           <View style={{ gap: 8 }}>
             <Head>{say("哪些不记", "What not to record")}</Head>
@@ -114,7 +137,7 @@ function Sketch(props: { shape: Shape; on: boolean }) {
 }
 
 /** 留多久：柱子越高留得越久，点哪根就到哪根。 */
-function Keep() {
+function Keep(props: { choose: (days: string) => unknown }) {
   const now = () => String(setting("keep") ?? "90");
   const at = () => KEEPS.findIndex(([days]) => days === now());
   return (
@@ -123,20 +146,20 @@ function Keep() {
       <View role="radiogroup" accessibilityLabel={say("留多久", "Keep for")} style={{ height: 112, flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
         <Each of={KEEPS} key={([days]) => days}>
           {(one, i) => (
-            <View role="radio" accessibilityLabel={say(one()[1], one()[2])} accessibilityState={{ checked: i() === at() }} onPress={() => void saveSetting("keep", one()[0])} hoverStyle={{ opacity: 0.8 }} style={{ flex: 1, height: 112, gap: 7, justifyContent: "flex-end", alignItems: "center" }}>
+            <View role="radio" accessibilityLabel={say(one()[1], one()[2])} accessibilityState={{ checked: i() === at() }} onPress={() => void props.choose(one()[0])} hoverStyle={{ opacity: 0.8 }} style={{ flex: 1, height: 112, gap: 7, justifyContent: "flex-end", alignItems: "center" }}>
               <View style={{ width: "100%", height: one()[3], borderRadius: 7, backgroundColor: i() <= at() ? fade(accent(), 0.35 + (0.65 * (i() + 1)) / (at() + 1)) : page().selected }} />
               <Text style={{ fontSize: 11, numberOfLines: 1, fontWeight: i() === at() ? 700 : 400, color: i() === at() ? page().text : page().sub }}>{say(one()[1], one()[2])}</Text>
             </View>
           )}
         </Each>
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{now() === "0" ? say("不会因为旧就删掉", "Nothing is removed for being old") : say(`比 ${KEEPS[at()]?.[1] ?? ""}更早的自动删掉。置顶的和分组里的一直留着`, `Older items are removed. Pinned and grouped ones always stay`)}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{now() === "0" ? say("不会因为旧就删掉", "Nothing is removed for being old") : say(`比 ${KEEPS[at()]?.[1] ?? ""}更早的自动删掉`, `Older items are removed`)}</Text>
     </Sheet>
   );
 }
 
 /** 占多少：一条长条是上限，里面按类型分段。 */
-function Room(props: { sums?: Totals }) {
+function Room(props: { sums?: Totals; choose: (mega: number) => unknown }) {
   const limit = () => Math.max(1, Number(setting("limit")) || 1024);
   const used = () => props.sums?.size ?? 0;
   const kinds = () => KINDS.filter((kind) => props.sums?.sizes[kind]).sort((a, b) => SHADES[b] - SHADES[a]);
@@ -161,14 +184,15 @@ function Room(props: { sums?: Totals }) {
           )}
         </Each>
       </View>
-      <View style={{ flexDirection: "row" }}><Segments label={say("最多占多少", "Use at most")} value={String(limit())} options={options()} onChange={(next) => void saveSetting("limit", Number(next))} /></View>
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("满了先删最旧的，置顶的和分组里的不删", "When it’s full, the oldest go first. Pinned and grouped ones stay")}</Text>
+      <View style={{ flexDirection: "row" }}><Segments label={say("最多占多少", "Use at most")} value={String(limit())} options={options()} onChange={(next) => void props.choose(Number(next))} /></View>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("满了先删最旧的", "When it’s full, the oldest go first")}</Text>
     </Sheet>
   );
 }
 
 /** 从哪复制、贴到哪，中间变成纯文本。 */
 function Plain() {
+  const every = () => say("不管哪个应用，从历史里粘贴都去掉格式", "Whatever the app, paste from the history without formatting");
   const side = (id: string, title: string) => (
     <View style={{ flex: 1, gap: 10 }}>
       <Text style={{ fontSize: 13, color: page().text }}>{title}</Text>
@@ -178,13 +202,21 @@ function Plain() {
   return (
     <View style={{ gap: 8 }}>
       <Head>{say("总是用纯文本", "Always plain text")}</Head>
-      <Sheet style={{ padding: 16, gap: 18, flexDirection: "row", alignItems: "center" }}>
+      <Sheet style={{ padding: 16, gap: 14 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{every()}</Text>
+          <Toggle bare label={every()} value={setting("plainAll") === true} onChange={(on) => void saveSetting("plainAll", on)} />
+        </View>
+        <If when={setting("plainAll") !== true}>
+        <View style={{ paddingTop: 14, gap: 18, borderTopWidth: 1, borderColor: page().shore, flexDirection: "row", alignItems: "center" }}>
         {side("plainFrom", say("从这些应用复制的", "Copied from these apps"))}
         <View style={{ alignItems: "center", gap: 5 }}>
           <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: fade(accent(), 0.14) }}><Symbol name="textformat" size={15} color={accent()} /></View>
           <Text style={{ fontSize: 11, color: page().sub }}>{say("去掉格式", "No formatting")}</Text>
         </View>
         {side("plainTo", say("粘贴到这些应用的", "Pasted into these apps"))}
+        </View>
+        </If>
       </Sheet>
     </View>
   );

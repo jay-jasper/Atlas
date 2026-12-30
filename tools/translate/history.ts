@@ -51,27 +51,69 @@ export function continues(before: string, after: string): boolean {
   return (head + tail) * 2 > short;
 }
 
+/** 收藏的是不是正在看的这份译文。几家翻的不一样，只亮收藏了的那份；空行排得不同不算。 */
+export const isStarred = (entry: Entry | null | undefined, made?: string) => Boolean(entry?.starred && made !== undefined && entry.made.replace(/\s+/g, "") === made.replace(/\s+/g, ""));
+/** 这句翻成这种语言，记过没有。 */
+export async function held(text: string, target: string): Promise<Entry | null> {
+  await open();
+  return (await db.query<Entry>(`SELECT ${ALL} FROM history WHERE text = ? AND target = ?`, [text, target]))[0] ?? null;
+}
+export async function read(id: string): Promise<Entry | null> {
+  await open();
+  return (await db.query<Entry>(`SELECT ${ALL} FROM history WHERE id = ?`, [id]))[0] ?? null;
+}
+/** 全部收藏，先收的在前。存成文件用，不设上限。 */
+export async function stars(): Promise<Entry[]> {
+  await open();
+  return db.query<Entry>(`SELECT ${ALL} FROM history WHERE starred = 1 ORDER BY at`);
+}
+
 let writing: Promise<unknown> = Promise.resolve();
 /** 记下一条。边写边翻时一直改同一条，不会每停一下就多一条；收藏了的不改。`last` 到写的时候才问，前一条可能刚记好。返回记在哪一条。 */
 export function keep(typed: string, engine: Engine, made: Made, last: () => Entry | null, starred = 0): Promise<Entry> {
   const done = writing.then(async () => {
-    await open();
-    const [had] = await db.query<Pick<Entry, "id" | "starred">>("SELECT id, starred FROM history WHERE text = ? AND target = ?", [typed, made.to]);
-    const before = last();
+    const had = await held(typed, made.to);
+    // 收藏的是那一份译文，再翻一次、换一家翻都不盖掉它，除非又点了收藏
+    if (had?.starred && !starred) return had;
+    const old = last();
+    // 可能刚在另一个窗口收藏了，重新看一眼
+    const before = old && (await read(old.id));
     const again = before && !before.starred && before.target === made.to && continues(before.text, typed) ? before : undefined;
     const entry: Entry = {
-      id: had?.id ?? again?.id ?? crypto.randomUUID(), text: typed, made: made.text, source: made.from, target: made.to, engine, at: Date.now(), starred: starred || (had?.starred ?? 0),
+      id: had?.id ?? again?.id ?? crypto.randomUUID(), text: typed, made: made.text, source: made.from, target: made.to, engine, at: Date.now(), starred,
     };
-    await change(
-      "INSERT OR REPLACE INTO history (id, text, made, source, target, engine, at, starred, search) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [entry.id, entry.text, entry.made, entry.source, entry.target, entry.engine, entry.at, entry.starred, `${typed}\n${made.text}`.toLowerCase()],
-    );
+    const { sql, params } = add(entry);
+    await change(sql, params);
     return entry;
   });
   writing = done.catch(() => undefined);
   return done;
 }
 export const star = (id: string, on: boolean) => change("UPDATE history SET starred = ?2 WHERE id = ?1", [id, Number(on)]);
-export const forget = (id: string) => change("DELETE FROM history WHERE id = ?", [id]);
+const ALL = "id, text, made, source, target, engine, at, starred";
+const add = (entry: Entry) => ({
+  sql: `INSERT OR REPLACE INTO history (${ALL}, search) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  params: [entry.id, entry.text, entry.made, entry.source, entry.target, entry.engine, entry.at, entry.starred, `${entry.text}\n${entry.made}`.toLowerCase()],
+});
+/** 刚删掉的，还能放回来。只在内存里，窗口关了就没了。 */
+export const gone = signal<Entry[]>([]);
+let fading: ReturnType<typeof setTimeout> | undefined;
+/** 删掉以后多久还能撤销。 */
+const REGRET = 12_000;
+async function take(where: string, params: string[] = []): Promise<void> {
+  await open();
+  const all = await db.query<Entry>(`SELECT ${ALL} FROM history WHERE ${where}`, params);
+  await change(`DELETE FROM history WHERE ${where}`, params);
+  gone.set(all);
+  clearTimeout(fading);
+  fading = setTimeout(() => gone.set([]), REGRET);
+}
+export const forget = (id: string) => take("id = ?", [id]);
 /** 收藏的留下。 */
-export const clear = () => change("DELETE FROM history WHERE starred = 0");
+export const clear = () => take("starred = 0");
+export async function restore(): Promise<void> {
+  const all = gone();
+  gone.set([]);
+  await db.run(all.map(add));
+  changed.update((n) => n + 1);
+}

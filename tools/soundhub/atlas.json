@@ -9,8 +9,8 @@
     "en": "A mixer for every app and device, a microphone that stays put, and one-key mute"
   },
   "about": {
-    "zh": "像调音台一样，正在出声的应用一个一根推子，总音量和麦克风在旁边。开会时把音乐调小，不动会议的声音；也能让某个应用从另一台设备放出来，最大能放大到两倍。\n\n几台设备都连着时谁优先用，排一次就记住。蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。\n\n只处理你调过的应用，声音不录下来。第一次调某个应用时，系统会问要不要让 Atlas 听系统的声音；只调设备不会问。",
-    "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call, send an app to a different output, or boost it to twice its volume.\n\nDecide once which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nOnly the apps you adjust are affected, and nothing is recorded. The first time you adjust an app, macOS asks to let Atlas hear system audio. Adjusting devices never asks."
+    "zh": "像调音台一样，正在出声的应用一个一根推子，总音量和麦克风在旁边。开会时把音乐调小，不动会议的声音；也能让某个应用从另一台设备放出来，最大能放大到两倍。\n\n几台设备都连着时谁优先用，排一次就记住。蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。\n\n怕耳机没电时突然外放，可以在设置里定好：耳机一断开，外放先压低。平时默认不管。\n\n只处理你调过的应用，声音不录下来。第一次调某个应用时，系统会问要不要让 Atlas 听系统的声音；只调设备不会问。",
+    "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call, send an app to a different output, or boost it to twice its volume.\n\nDecide once which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nWorried about sound blasting out when your headphones die? Choose a level in settings and the speakers are turned down the moment they disconnect. It’s off to begin with.\n\nOnly the apps you adjust are affected, and nothing is recorded. The first time you adjust an app, macOS asks to let Atlas hear system audio. Adjusting devices never asks."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",

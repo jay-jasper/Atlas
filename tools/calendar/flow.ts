@@ -75,12 +75,18 @@ export function barOf(all: Timed[], now: number, { how, plain, allowed }: Showin
     alert: one?.urgent ?? false,
   };
 }
+/** 小窗最上面的“接下来”：一小时内的都列，最多三场；一小时内没有，就写再往后最近的一场。 */
+export const upcoming = <T extends Timed>(all: T[], now: number): T[] => { const close = near(all, now).slice(0, 3); return close.length ? close : left(all, now).slice(0, 1); };
 /** 右键菜单：最上面是快到的、能进的会。 */
 export function menuOf(all: Timed[], now: number, plain: boolean): BarItem[] {
   const near = joinable(all, now).filter((e) => e.start - now <= HOUR);
   const name = (e: Timed, n: number) => (!plain ? say(`加入“${short(e.title, 32)}”`, `Join “${short(e.title, 32)}”`) : near.length > 1 ? say(`加入第 ${n + 1} 场`, `Join meeting ${n + 1}`) : say("加入会议", "Join meeting"));
   return [
-    ...near.map((e, n) => ({ id: `join ${keyOf(e)}`, title: name(e, n), symbol: "video" })), "-",
-    { command: "desk", symbol: "macwindow" }, { command: "month", symbol: "calendar" }, { command: "soon", symbol: "clock" }, "-", { command: "calendars", symbol: "checklist" },
+    ...near.map((e, n) => ({ id: `join ${keyOf(e)}`, title: name(e, n), symbol: "video" })),
+    ...near.map((e, n) => ({ id: `copy ${keyOf(e)}`, title: near.length > 1 ? (plain ? say(`复制第 ${n + 1} 场的链接`, `Copy link ${n + 1}`) : say(`复制“${short(e.title)}”的链接`, `Copy the link to “${short(e.title)}”`)) : say("复制会议链接", "Copy the meeting link"), symbol: "link" })),
+    ...(near.length ? ["-"] : []),
+    { id: "new", title: say("新建日程", "New event"), symbol: "plus.circle" }, "-",
+    { command: "desk", symbol: "macwindow" }, { command: "month", symbol: "calendar" }, { command: "soon", symbol: "clock" }, "-",
+    { id: "plain", title: say("菜单栏不写标题", "Leave out titles"), symbol: "eye.slash", on: plain }, { command: "calendars", symbol: "checklist" },
   ];
 }

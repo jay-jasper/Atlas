@@ -11,7 +11,7 @@ async function shown(start = items, more: Record<string, unknown> = {}) {
   let gone: typeof start = [];
   let keys: { id: string; keys: string; problem: null }[] = [];
   let made: { id: string; name: string; at: number; n: number }[] = [];
-  const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "widget.set", "clipboard.keepOnly", "clipboard.image", "clipboard.icons", "menuBar.menu", "sync.follow", "sync.put", "sync.pull", "sync.forget", "sync.applied"].map((name) => [name, null]));
+  const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "widget.set", "clipboard.keepOnly", "clipboard.drag", "clipboard.image", "clipboard.icons", "menuBar.menu", "sync.follow", "sync.put", "sync.pull", "sync.forget", "sync.applied"].map((name) => [name, null]));
   const handlers = {
     ...nothing, "settings.all": { look: "caret", keep: "90", limit: 1024, ocr: false, ignore: ["pw"] }, "clipboard.watch": { access: "ok" }, "settings.set": null, "settings.addApps": null, "commands.hotkeyList": async () => keys,
     "commands.save": async (data: unknown) => (did.push(`命令 ${JSON.stringify(data)}`), true), "commands.delete": async (data: unknown) => ((keys = []), did.push(`去掉 ${JSON.stringify(data)}`), true),
@@ -136,7 +136,7 @@ test("不准替用户粘贴时，放进剪贴板再说明", async () => {
   await app.keyboard.press("enter");
   await app.waitUntil(() => did.length > 0);
   expect(did.map((one) => one.slice(0, 9))).toEqual(['{"id":"1"']);
-  expect(JSON.stringify(app.host.calls().filter((one) => one.name === "ui.toast"))).toContain("先复制好了，按 ⌘V");
+  expect(JSON.stringify(app.host.calls().filter((one) => one.name === "ui.toast"))).toContain("已经复制好了，按 ⌘V");
 });
 
 test("右键和小窗能做的一样；放进新分组", async () => {
@@ -208,4 +208,41 @@ test("取消置顶，它的快捷键一起去掉", async () => {
   await app.press("role:button[取消置顶]");
   await app.waitUntil(() => did.length > 0);
   expect(did).toEqual(['去掉 {"id":"paste-1"}']);
+});
+
+test("改短保留时间：会删东西就先说几条，点了才改；不删的直接改", async () => {
+  const base = { "settings.all": { look: "caret", keep: "90", limit: 1024 } };
+  const { app } = await shown(items, {
+    ...base, "db.run": async (data: unknown) => (data as { sql: string; params: number[] }[]).map(({ sql, params }) =>
+      sql.includes("sum(size) OVER") ? (params[0]! > Date.now() - 8 * 86_400_000 ? [{ id: "1" }, { id: "2" }] : []) : sql.includes("substr(text") ? items : []),
+  });
+  const saved = () => app.host.calls().filter((one) => one.name === "settings.set").map((one) => one.data);
+  await app.host.send("configure", null as never);
+  await app.waitFor("role:radio[1 周]");
+  await app.press("role:radio[1 周]");
+  await app.waitFor("text:这样改会马上删掉 2 条，找不回来");
+  expect(saved()).toEqual([]);
+  await app.press("role:button[不改了]");
+  await app.press("role:radio[1 年]");
+  await app.waitUntil(() => saved().length === 1);
+  await app.press("role:radio[1 周]");
+  await app.press("role:button[改，并删掉]");
+  await app.waitUntil(() => saved().length === 2);
+  expect(saved()).toEqual([{ id: "keep", value: "365" }, { id: "keep", value: "7" }]);
+});
+
+test("总是纯文本：文字去掉格式，几条一起也算；图片和文件不动", async () => {
+  const mixed = [make("1", "text", "第一条"), make("2", "text", "第二条"), make("3", "file", "/a/表.pdf")];
+  const { app, did } = await shown(mixed, { "settings.all": { look: "caret", plainAll: true } });
+  await app.press("role:option[第一条]");
+  await app.keyboard.press("enter");
+  await app.press("role:option[表.pdf]");
+  await app.keyboard.press("enter");
+  await app.press("role:option[第一条]");
+  await app.keyboard.down("mod");
+  await app.press("role:option[第二条]");
+  await app.keyboard.up("mod");
+  await app.press("role:button[合并粘贴]");
+  await app.waitUntil(() => did.length === 3);
+  expect(did.map((one) => (JSON.parse(one.slice(3)) as { plain?: boolean }).plain ?? false)).toEqual([true, false, true]);
 });

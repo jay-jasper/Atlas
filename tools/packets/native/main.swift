@@ -106,13 +106,17 @@ func start(_ filter: String) throws {
     into = show
     Thread.detachNewThread {
         var rest = Data()
-        while case let part = b.fileHandleForReading.availableData, !part.isEmpty {
+        // 一次给一批，包多的时候不一行行排队；每批放掉一次临时的东西
+        while autoreleasepool(invoking: {
+            let part = b.fileHandleForReading.availableData
+            guard !part.isEmpty else { return false }
             rest.append(part)
-            guard let end = rest.lastIndex(of: 10) else { continue }
+            guard let end = rest.lastIndex(of: 10) else { return true }
             let lines = String(decoding: rest[rest.startIndex..<end], as: UTF8.self).split(separator: "\n").map(String.init)
             rest = Data(rest[(end + 1)...])
             DispatchQueue.main.async { lines.forEach(take) }
-        }
+            return true
+        }) {}
     }
     let fd = reader
     Thread.detachNewThread {

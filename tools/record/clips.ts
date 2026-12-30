@@ -1,6 +1,7 @@
 // 录过的每一段：列表、封面、改名、删除。文件都在“图片/Atlas”，没有另外记。
 import { program, say } from "atlas-sdk";
 import { signal } from "nsh";
+import { run } from "../shared/files";
 
 export interface Clip {
   path: string;
@@ -9,6 +10,8 @@ export interface Clip {
   seconds: number;
   width: number;
   height: number;
+  /** 摄像头还没合进这个文件。 */
+  bare?: boolean;
 }
 const ask = <T,>(...args: string[]) => program.json<T>("record", args, { seconds: 60 });
 export const clips = signal<Clip[] | null>(null);
@@ -36,6 +39,34 @@ export function load(): Promise<void> {
 }
 export const play = (path: string) => ask("play", path);
 export const reveal = (path: string) => ask("reveal", path);
+/** 正在把摄像头合进去的那段，和合到哪了。 */
+export const joining = signal<{ path: string; at: number } | null>(null);
+const joins = new Map<string, Promise<void>>();
+let queue: Promise<unknown> = Promise.resolve();
+/** 把摄像头合进看得见的那个文件，一次一段。同一段只做一次；没做成的，用到它时再试。 */
+export function join(path: string): Promise<void> {
+  const old = joins.get(path);
+  if (old) return old;
+  const mine = queue.then(async () => {
+    joining.set({ path, at: 0 });
+    try {
+      const [one] = await run("recedit", { files: [path], join: true }, { step: (at) => joining.set({ path, at }) }).done;
+      if (one?.failed) throw new Error(one.failed);
+      clips.update((all) => all && all.map((c) => (c.path === path ? { ...c, bare: false } : c)));
+    } finally {
+      joining.set(null);
+    }
+  });
+  joins.set(path, mine);
+  queue = mine.catch(() => {});
+  return mine;
+}
+/** 要把文件交出去以前：里面得有摄像头。 */
+export async function whole(clip: Clip): Promise<void> {
+  if (!clips()?.find((c) => c.path === clip.path)?.bare) return;
+  // 前面没做成的，再试一次
+  await join(clip.path).catch(() => { joins.delete(clip.path); return join(clip.path); });
+}
 /** 返回新的位置。 */
 export async function rename(path: string, name: string): Promise<string> {
   const next = await ask<string>("rename", path, name);

@@ -7,10 +7,12 @@ tool({
   measure: {
     async run() {
       closePanel();
-      const size = await program.json<string | null>("ruler", [setting<string>("unit") ?? "points"], { seconds: 3600 });
-      if (!size) return;
-      await clipboard.write({ text: size });
-      toast(say(`已复制 ${size}`, `Copied ${size}`));
+      // 连着量了几段就是一行一段
+      const sizes = await program.json<string | null>("ruler", [setting<string>("unit") ?? "points"], { seconds: 3600 });
+      if (!sizes) return;
+      await clipboard.write({ text: sizes });
+      const count = sizes.split("\n").length;
+      toast(count > 1 ? say(`已复制 ${count} 段，一行一段`, `Copied ${count} measurements, one per line`) : say(`已复制 ${sizes}`, `Copied ${sizes}`));
     },
   },
   frame: { view: () => <Frames /> },

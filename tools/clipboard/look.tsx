@@ -26,6 +26,9 @@ export const titleOf = (item: Item) => {
 };
 export const hasText = (item: Item) => item.kind !== "image" && item.kind !== "file";
 
+/** 能给小图的：图片，和文件的第一页或者图标。 */
+export const seen = (item: Item) => item.kind === "image" || item.kind === "file";
+
 const thumbnails = new Map<string, string>();
 /** 最长边 `size` 个像素的小图。 */
 export async function thumbnail(id: string, size = 56): Promise<string | null> {
@@ -44,14 +47,15 @@ export function Icon(props: { item: Item }) {
   const { item } = props;
   if (item.kind === "color") return <View style={{ width: 28, height: 28, borderRadius: 7, borderWidth: 1, borderColor: colors().selected, backgroundColor: item.text.trim() }} />;
   const picture = resource(async () => {
-    if (item.kind !== "image") return null;
-    return thumbnail(item.id);
+    if (!seen(item)) return null;
+    // 文件的小图拿不到就还是线条图标，不算出错
+    return thumbnail(item.id).catch(() => null);
   });
   const kind = item.kind;
   return (
     <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
       <If when={picture()} else={<KindIcon kind={kind} />}>
-        {(src) => <Image src={src()} style={{ width: 28, height: 28, borderRadius: 5, objectFit: "cover" }} />}
+        {(src) => <Image src={src()} style={{ width: 28, height: 28, borderRadius: 5, objectFit: kind === "file" ? "contain" : "cover" }} />}
       </If>
     </View>
   );
@@ -62,7 +66,7 @@ export function Preview(props: { item: Item }) {
   const { item } = props;
   // 图片是认出来的字
   const text = resource(() => (item.kind === "file" ? "" : fullText(item.id)));
-  const picture = resource(() => (item.kind === "image" ? clipboard.image(item.id, 1200) : null));
+  const picture = resource(() => (seen(item) ? clipboard.image(item.id, 1200).catch(() => null) : null));
   const files = resource(() => (item.kind === "file" ? clipboard.files(item.id) : []));
   const facts = () => {
     const length = text()?.length ?? 0;
@@ -75,7 +79,7 @@ export function Preview(props: { item: Item }) {
         <If when={item.kind === "color"}>
           <View style={{ height: 120, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: colors().selected, backgroundColor: item.text.trim() }} />
         </If>
-        <If when={picture()}>{(src) => <Image src={src()} style={{ width: 388, height: 300, objectFit: "contain" }} />}</If>
+        <If when={picture()}>{(src) => <Image src={src()} style={{ width: 388, height: item.kind === "file" ? 200 : 300, objectFit: "scale-down" }} />}</If>
         <Each of={files() ?? []} key={(f) => f.path}>
           {(file) => (
             <View style={{ paddingVertical: 4 }}>

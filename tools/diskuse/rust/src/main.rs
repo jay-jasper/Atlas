@@ -1,7 +1,8 @@
-//! 磁盘占用：八个线程一起扫，边扫边说，一层层点进去看。
+//! 磁盘占用：八个线程一起扫，边扫边说，一层层点进去看。找重复和旧文件的在 `find.rs`。
 
 #[cfg_attr(windows, path = "disk_win.rs")]
 mod disk;
+mod find;
 
 use std::{
     collections::HashSet,
@@ -240,6 +241,9 @@ fn main() {
         let tree = scan.more.wait_while(scan.tree(), |tree| !tree.done).unwrap();
         tell(&json!({ "size": tree.nodes[0].size, "files": tree.files, "blocked": tree.blocked, "seconds": start.elapsed().as_secs_f64() }));
         exit(0)
+    }
+    if args.first().is_some_and(|word| word == "find") {
+        return find::stay();
     }
     let look = Arc::new(Mutex::new(Look::default()));
     let seen = look.clone();

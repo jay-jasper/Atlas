@@ -5,12 +5,12 @@
     "en": "Dev tools"
   },
   "summary": {
-    "zh": "编码、哈希、时间戳、UUID、占位文本，贴进来就认得",
-    "en": "Encoding, hashes, timestamps, UUIDs and filler text in one place"
+    "zh": "编码、哈希、时间戳、UUID，还能把 curl 换成代码，贴进来就认得",
+    "en": "Encoding, hashes, timestamps, UUIDs, and curl turned into code"
   },
   "about": {
-    "zh": "不用先想该用哪个小工具。贴进来，它自己认：\n\n一串时间戳，告诉你是哪天；一条 cron，告诉你下几次什么时候跑；Base64、JWT、网址参数，直接解开；任何文字和文件，都算好 MD5 和 SHA，粘贴期望值就说对不对。\n\n还能生成 UUID、短编号和中英文占位文本，要多少给多少。\n\n都在这台电脑上算，令牌这类内容不用贴到网站上。",
-    "en": "No need to pick a tool first. Paste something and it works out what it is.\n\nA timestamp becomes a date. A cron line shows its next runs. Base64, JWTs and URL parameters are decoded. Any text or file gets its MD5 and SHA, and pasting the expected value tells you whether they match.\n\nIt also makes UUIDs, short IDs and filler text, as many as you need.\n\nEverything happens on your computer, so tokens never go into a website."
+    "zh": "不用先想该用哪个小工具。贴进来，它自己认：\n\n一串时间戳，告诉你是哪天；一条 cron，告诉你下几次什么时候跑；Base64、JWT、网址参数，直接解开；任何文字和文件，都算好 MD5 和 SHA，粘贴期望值就说对不对。\n\n贴一条 curl，拆成网址、参数、头和正文，换成 fetch、Python 或 Go 的代码。只拆不发，密码和令牌默认遮住，带不带由你定。\n\n还能生成 UUID、短编号和中英文占位文本，要多少给多少。\n\n都在这台电脑上算，令牌这类内容不用贴到网站上。",
+    "en": "No need to pick a tool first. Paste something and it works out what it is.\n\nA timestamp becomes a date. A cron line shows its next runs. Base64, JWTs and URL parameters are decoded. Any text or file gets its MD5 and SHA, and pasting the expected value tells you whether they match.\n\nPaste a curl command to see its URL, parameters, headers and body, and turn it into fetch, Python or Go. Nothing is sent, and passwords and tokens stay hidden unless you choose to include them.\n\nIt also makes UUIDs, short IDs and filler text, as many as you need.\n\nEverything happens on your computer, so tokens never go into a website."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
@@ -117,6 +117,26 @@
         "html",
         "unicode",
         "十六进制"
+      ]
+    },
+    {
+      "id": "curl",
+      "title": {
+        "zh": "拆开 curl 命令",
+        "en": "Take apart a curl command"
+      },
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/curl.svg",
+      "keywords": [
+        "curl",
+        "http",
+        "api",
+        "fetch",
+        "requests",
+        "请求",
+        "接口"
       ]
     },
     {

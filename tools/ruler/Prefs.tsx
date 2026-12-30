@@ -60,7 +60,7 @@ function Units() {
           )}
         </Each>
       </View>
-      <Note>{say("量的时候按 P 随时换。高分屏上一个点是两个像素", "Press P while measuring to switch. On a Retina display one point is two pixels")}</Note>
+      <Note>{say("量的时候按 P 随时换。高分屏上一个点是两个像素。点一下留在屏幕上接着量，按 esc 一下全清掉，双击或回车复制", "Press P while measuring to switch. On a Retina display one point is two pixels. Click to keep a measurement on screen and go on, press Esc to clear them all, double-click or press Return to copy")}</Note>
     </View>
   );
 }

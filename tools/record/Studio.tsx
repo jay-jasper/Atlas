@@ -5,15 +5,14 @@ import { AlertDialog, Input } from "nsh/base";
 import { currentWindow, Menu } from "nsh/desktop";
 import { Device } from "../shared/Device";
 import { clock, sizeText } from "../shared/units";
-import { type Clip, clips, cover, load, nameOf, play, putBack, rename, reveal, trash, trashed, whenOf } from "./clips";
+import { type Clip, clips, cover, join, joining, load, nameOf, play, putBack, rename, reveal, trash, trashed, whenOf, whole } from "./clips";
 import { change, choices, devices, live, made, need, options, start, stop, studio } from "./recorder";
 
 const EDGE = 22;
 const ROW = 104;
 const FRAME = { width: 146, height: 84 };
 const HOLES = [0, 1, 2, 3, 4];
-/** 录什么。只在这个窗口里用，命令本来就分成两条。 */
-const what = signal<"screen" | "area">("screen");
+const what = () => options().what;
 
 interface Deed {
   id: string;
@@ -41,9 +40,12 @@ export function Studio() {
 
   /** 正在录的那段还没写完，先不列出来。 */
   const all = computed(() => (clips() ?? []).filter((c) => c.path !== live()?.path));
+  // 上次没来得及合的，趁没在录补上
+  effect(() => { if (!live()) for (const c of all()) if (c.bare) join(c.path).catch(() => {}); });
   const chosen = () => all().find((c) => c.path === picked());
 
   const hand = async (id: string, clip: Clip) => {
+    await whole(clip);
     if (!(await tools.open(id, { files: [clip.path] }))) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
   };
   const drop = async (clip: Clip) => {
@@ -58,7 +60,7 @@ export function Studio() {
   const deeds = (clip: Clip): Deed[] => {
     const other = (id: string, title: string, symbol: string) => (can()?.includes(id) ? [{ id, title, symbol, run: () => hand(id, clip) }] : []);
     return [
-      { id: "play", title: say("播放", "Play"), symbol: "play.fill", run: () => play(clip.path) },
+      { id: "play", title: say("播放", "Play"), symbol: "play.fill", run: () => whole(clip).then(() => play(clip.path)) },
       { id: "edit", title: say("剪辑", "Edit"), symbol: "slider.horizontal.below.rectangle", run: () => openWindow("edit", { files: [clip.path] }) },
       ...other("atlas.video/gif", say("转 GIF", "Make GIF"), "square.stack.3d.down.right"),
       ...other("atlas.video/shrink", say("压小", "Shrink"), "arrow.down.right.and.arrow.up.left"),
@@ -68,11 +70,11 @@ export function Studio() {
     ];
   };
   const menu = (clip: Clip, at: { x: number; y: number }) =>
-    void Menu.popup(deeds(clip).flatMap((d) => [...(d.id === "trash" ? [{ type: "separator" as const }] : []), { label: d.title, onSelect: () => void perform(d.run) }]), at);
+    void Menu.popup(deeds(clip).flatMap((d) => [...(d.id === "trash" ? [{ type: "separator" as const }] : []), { label: d.title, symbol: d.symbol, onSelect: () => void perform(d.run) }]), at);
   const press = (clip: Clip, event: PressEvent) => {
     if (naming() !== clip.path) naming.set(null);
     picked.set(clip.path);
-    if (event.clickCount === 2) void perform(() => play(clip.path));
+    if (event.clickCount === 2) void perform(() => whole(clip).then(() => play(clip.path)));
   };
   const save = async (clip: Clip, name: string) => {
     if (naming() !== clip.path) return; // 按 Esc 不改了，输入框收走时也会来这里
@@ -147,6 +149,7 @@ function Screen(props: { go: () => void }) {
   });
   const spent = () => { const on = live(); return on ? (on.held ?? Math.max(0, now() - on.since) / 1000) : 0; };
   const area = () => what() === "area";
+  const whole = () => what() === "screen";
   const taken = () => [
     ...(options().sound ? [{ symbol: "speaker.wave.2.fill", title: say("电脑的声音", "Computer audio") }] : []),
     ...(options().mic ? [{ symbol: "mic.fill", title: say("麦克风", "Microphone") }] : []),
@@ -159,12 +162,12 @@ function Screen(props: { go: () => void }) {
           <View style={{ ...size, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: page().panel, boxShadow: `0 0 0 1px ${fade(page().text, 0.16)}, 0 10px 26px rgba(0, 0, 0, 0.16)` }}>
             <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: 11, backgroundColor: fade(page().text, 0.1) }} />
             <View style={{
-              position: "absolute", left: area() ? 52 : 0, right: area() ? 52 : 0, top: area() ? 30 : 0, bottom: area() ? 26 : 0, borderRadius: area() ? 6 : 12,
+              position: "absolute", left: whole() ? 0 : 52, right: whole() ? 0 : 52, top: whole() ? 0 : 30, bottom: whole() ? 0 : 26, borderRadius: area() ? 6 : 12,
               borderWidth: 2, borderStyle: area() ? "dashed" : "solid", borderColor: accent(), backgroundColor: fade(accent(), 0.12),
             }} />
             <View
               role="button"
-              accessibilityLabel={area() ? say("框一块，开始录", "Pick an area and record") : say("录整块屏幕", "Record the whole screen")}
+              accessibilityLabel={say("开始录", "Record")}
               onPress={props.go}
               hoverStyle={{ transform: [{ scale: 1.05 }] }}
               activeStyle={{ transform: [{ scale: 0.96 }] }}
@@ -188,10 +191,10 @@ function Screen(props: { go: () => void }) {
           <>
             <View style={{ gap: 7, flexDirection: "row", alignItems: "center" }}>
               <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: on().held === null ? accent() : page().sub }} />
-              <Text style={{ fontSize: 13, fontWeight: 500, color: page().sub }}>{on().held === null ? say("正在录", "Recording") : say("暂停了", "Paused")}</Text>
+              <Text style={{ fontSize: 13, fontWeight: 500, color: page().sub }}>{on().making ? say("录完了，正在合上摄像头", "Finished. Adding the camera") : on().held === null ? say("正在录", "Recording") : say("暂停了", "Paused")}</Text>
             </View>
             <Text style={{ fontSize: 58, lineHeight: 66, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{clock(spent())}</Text>
-            <View style={{ gap: 8, flexDirection: "row" }}>
+            <View style={{ gap: 8, flexDirection: "row", opacity: on().making ? 0 : 1, pointerEvents: on().making ? "none" : "auto" }}>
               <Act strong title={say("停止", "Stop")} symbol="stop.fill" onPress={() => perform(stop)} />
               <Act title={on().held === null ? say("暂停", "Pause") : say("继续", "Resume")} symbol={on().held === null ? "pause.fill" : "play.fill"} onPress={() => perform(need("pause"))} />
               <Act title={say("记一个章节", "Add chapter")} symbol="bookmark" onPress={() => perform(need("mark"))} />
@@ -217,7 +220,7 @@ function Console() {
     // 录着的时候改不了这一段，先收起来
     <View style={{ pointerEvents: live() ? "none" : "auto", width: 330, height: 272, justifyContent: "space-between", opacity: live() ? 0.4 : 1 }}>
       <Line label={say("录什么", "Record")}>
-        <Segments label={say("录什么", "Record")} value={what()} options={[{ value: "screen", title: say("整块屏幕", "Screen") }, { value: "area", title: say("框一块", "Area") }]} onChange={(v) => what.set(v)} />
+        <Segments label={say("录什么", "Record")} value={what()} options={[{ value: "area", title: say("区域", "Area") }, { value: "window", title: say("窗口", "Window") }, { value: "screen", title: say("屏幕", "Screen") }]} onChange={(v) => change({ what: v })} />
       </Line>
       <Toggle label={say("录电脑的声音", "Record computer audio")} value={options().sound} onChange={(sound) => change({ sound })} />
       <Line label={say("麦克风", "Microphone")}>
@@ -233,7 +236,7 @@ function Console() {
         <Segments label={say("开始前数几秒", "Countdown")} value={String(options().wait)} options={[{ value: "0", title: say("不数", "None") }, { value: "3", title: "3" }, { value: "5", title: "5" }]} onChange={(wait) => change({ wait: Number(wait) })} />
       </Line>
       <Line label={say("录完以后", "When finished")}>
-        <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("去剪辑", "Edit it") }, { value: "file", title: say("直接存好", "Just save") }]} onChange={(after) => change({ after })} />
+        <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("去剪辑", "Edit it") }, { value: "card", title: say("留张小图", "Keep a card") }]} onChange={(after) => change({ after })} />
       </Line>
     </View>
   );
@@ -247,7 +250,8 @@ function Strip(props: { clip: Clip; on: boolean; naming: boolean; deeds: Deed[];
       <Each of={HOLES}>{() => <View style={{ width: 8, height: 11, borderRadius: 2.5, backgroundColor: page().panel }} />}</Each>
     </View>
   );
-  const facts = () => [whenOf(props.clip.at), sizeText(props.clip.size), ...(props.clip.width ? [`${props.clip.width} × ${props.clip.height}`] : [])];
+  const adding = () => { const now = joining(); return now?.path === props.clip.path ? [say(`正在合上摄像头 ${Math.floor(now.at * 100)}%`, `Adding the camera ${Math.floor(now.at * 100)}%`)] : []; };
+  const facts = () => [...adding(), whenOf(props.clip.at), sizeText(props.clip.size), ...(props.clip.width ? [`${props.clip.width} × ${props.clip.height}`] : [])];
   return (
     <View
       role="option"

@@ -1,11 +1,19 @@
 // 待办的设置：左边一条线画出一天里什么时候会提醒，改了马上看到。
 import { accent, Act, fade, page, perform, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
-import { Scroll, Text, View } from "nsh";
+import { keymap, Scroll, Text, View } from "nsh";
 import { allow, allowed, mac, turn, wanted } from "./reminders";
 
 const of = (id: string) => String(setting(id) ?? "");
 const pad = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 const FEET = 15 * 60;
+const KEYS = (): [string, string][] => {
+  const label = (key: string) => keymap.label(key);
+  return [
+    ["↑ ↓", say("选一件事", "Select a to-do")], [say("空格", "Space"), say("做完了", "Mark as done")], [say("回车", "Return"), say("打开它", "Open it")], ["T", say("挪到今天", "Move to today")],
+    ["M", say("挪到明天", "Move to tomorrow")], ["D", say("选日子和几点", "Pick a day and time")], [`${label("ctrl+[")} ${label("ctrl+]")}`, say("提前、推后一天", "A day earlier or later")], [`${label("alt+up")} ${label("alt+down")}`, say("换先后，有钟点的早晚一刻", "Reorder, or shift by 15 min")],
+    ["C", say("放进日历", "Add to Calendar")], [label("backspace"), say("删掉", "Delete")], [label("mod+n"), say("写一件新的", "Write a new one")], [label("mod+z"), say("撤销", "Undo")],
+  ];
+};
 
 export function Habits() {
   const morning = () => Number(of("morning")) || 0;
@@ -55,6 +63,11 @@ export function Habits() {
           <SettingRow title={say("留多久", "Keep for")} note={of("keep") === "all" ? say("一直能翻回来看", "You can always look back") : say("到期的每天清一次，找不回来", "Older ones are cleared daily and can’t be recovered")}>{choice("keep", say("做完的留多久", "Keep finished to-dos"), [["all", "一直留着", "Forever"], ["90", "三个月", "3 months"], ["30", "一个月", "1 month"]])}</SettingRow>
         </SettingGroup>
         <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
+        <SettingGroup title={say("在时间轴里用键盘", "Keyboard in the timeline")}>
+          <View style={{ paddingVertical: 10, flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
+            <Each of={KEYS()} key={(k) => k[1]}>{(k) => <View style={{ width: "50%", paddingRight: 12, gap: 10, flexDirection: "row", alignItems: "center" }}><Text style={{ width: 62, fontSize: 12, fontWeight: 600, color: page().text }}>{k()[0]}</Text><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{k()[1]}</Text></View>}</Each>
+          </View>
+        </SettingGroup>
       </View>
     </Scroll>
   );

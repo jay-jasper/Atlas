@@ -1,7 +1,7 @@
 import { copyText, List, openWindow, say, searchText, tool } from "atlas-sdk";
 import { resource } from "nsh";
 import { Booth } from "./Booth";
-import { clear, forget, listener, options, saidWith, send, whenOf } from "./voice";
+import { clear, fixes, forget, listener, options, saidWith, send, whenOf } from "./voice";
 
 function History() {
   const rows = resource(() => saidWith(searchText()));
@@ -25,7 +25,7 @@ function History() {
   );
 }
 tool({
-  talk: { async run() { await send(); await listener.send({ do: "toggle" }); } },
+  talk: { async run() { await Promise.all([options.ready, fixes.ready]); await send(); await listener.send({ do: "toggle" }); } },
   desk: { window: { title: () => say("语音输入", "Dictation"), width: 980, height: 660, minWidth: 820, minHeight: 540, view: () => <Booth /> } },
   history: { view: () => <History /> },
-}, async () => { await options.ready; await send(); }, undefined, () => openWindow("desk"));
+}, async () => { await Promise.all([options.ready, fixes.ready]); await send(); }, undefined, () => openWindow("desk"));

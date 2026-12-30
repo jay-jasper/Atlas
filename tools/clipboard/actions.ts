@@ -8,13 +8,15 @@ import { flip, isOpen, isSecret } from "./secret";
 
 const apps = (id: "plainFrom" | "plainTo") => setting<string[] | undefined>(id) ?? [];
 /** 按用户定的规则：从哪些应用复制的、粘到哪些应用的，总是纯文本。 */
-const ruled = (content: Content, item?: Item): Content => ({
-  ...content, plainIn: apps("plainTo"), plain: content.plain || (item && hasText(item) && apps("plainFrom").includes(item.source)) || undefined,
+const ruled = (content: Content, items: Item[] = []): Content => ({
+  ...content, plainIn: apps("plainTo"),
+  // 图片和文件没有纯文字，混着的也不动
+  plain: content.plain || (items.length > 0 && items.every((one) => hasText(one) && (setting("plainAll") === true || apps("plainFrom").includes(one.source)))) || undefined,
 });
 
 /** 直接粘贴；没有权限就只放进剪贴板，并说明。用过的移到最前面。 */
-export async function paste(wanted: Content, item?: Item): Promise<void> {
-  const content = ruled(wanted, item);
+export async function paste(wanted: Content, item?: Item, together: Item[] = item ? [item] : []): Promise<void> {
+  const content = ruled(wanted, together);
   const copied = await insert(content).then((r) => r.copied, async (error: unknown) => {
     if (!(error instanceof AtlasError) || error.code !== "denied") throw error;
     await clipboard.write(content);
@@ -22,7 +24,7 @@ export async function paste(wanted: Content, item?: Item): Promise<void> {
   });
   const ids = item ? [item.id] : "ids" in wanted ? wanted.ids ?? [] : [];
   if (ids.length) await used(ids);
-  if (copied) toast(say("Atlas 还不能替你粘贴，先复制好了，按 ⌘V", "Atlas isn’t allowed to paste for you yet. Copied, press ⌘V"));
+  if (copied) toast(say("没有粘贴进去，已经复制好了，按 ⌘V", "It wasn’t pasted. Copied, press ⌘V"));
 }
 
 const copied = () => toast(say("已复制", "Copied"));
@@ -101,8 +103,8 @@ export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
   if (all.length > 1) {
     const ids = all.map((x) => x.id);
     return [
-      { title: say(`合并粘贴 ${all.length} 条`, `Paste ${all.length} together`), run: () => paste({ ids }) },
-      { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(all.map((x) => ruled({ id: x.id }, x))) },
+      { title: say(`合并粘贴 ${all.length} 条`, `Paste ${all.length} together`), run: () => paste({ ids }, undefined, all) },
+      { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(all.map((x) => ruled({ id: x.id }, [x]))) },
       { title: say("合并复制", "Copy together"), shortcut: "mod+enter", run: async () => { await clipboard.write({ ids }); copied(); } },
       gather(all, ways),
       { title: say(`删除 ${all.length} 条`, `Delete ${all.length}`), shortcut: "ctrl+x", part: "drop", run: () => remove(ids) },

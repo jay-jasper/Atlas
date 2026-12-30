@@ -38,6 +38,8 @@ export const KEPT_DAYS = 30;
 const all = signal<Snippet[]>([]);
 export const everything = () => all();
 export const alive = () => all().filter((s) => s.deleted === null);
+/** 最近用过的几条，菜单栏里列。 */
+export const recentOf = (all: Snippet[]) => all.filter((s) => s.used > 0).sort((a, b) => b.used - a.used).slice(0, 5);
 export const byId = (id: string) => all().find((s) => s.id === id);
 export const byName = (name: string) => alive().find((s) => s.name === name)?.body;
 export const tagsOf = (s: Pick<Snippet, "tags">) => s.tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean);

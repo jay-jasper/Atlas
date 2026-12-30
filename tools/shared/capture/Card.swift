@@ -11,6 +11,10 @@ struct CardShot {
     var frame: [Double]
     /// 角上写的一句话，例如“已复制”。
     var said: String
+    /// 录像的封面。有它就是录像：标注换成剪辑，看大图换成播放。
+    var film: CGImage?
+    /// 跟着它的文件，例如录像旁边记着按键的那份，删的时候一起走。
+    var partners: [URL] = []
 }
 /// 卡片放哪，新的最靠角，旧的往里推。左下角起算；放不下的不给位置。
 func cardPlaces(_ sizes: [CGSize], corner: String, in area: CGRect) -> [CGRect] {
@@ -35,10 +39,11 @@ private final class CardPanel: NSPanel {
 
 final class CardView: NSView, NSDraggingSource {
     let image: CGImage
-    var said: String { didSet { needsDisplay = true; describe() } }
+    var said: String { didSet { speak(); describe() } }
     var wrong = false
+    var noun = say("刚截的图", "Your capture")
     /// 鼠标停在上面，按钮才出来。
-    var aimed = false { didSet { (row.isHidden, close.isHidden, needsDisplay) = (!aimed, !aimed, true) } }
+    var aimed = false { didSet { if aimed { fresh = false }; (row.isHidden, close.isHidden, needsDisplay) = (!aimed, !aimed, true) } }
     var file: () -> URL
     var moved: () -> Void = {}
     var left: () -> Void = {}
@@ -46,12 +51,20 @@ final class CardView: NSView, NSDraggingSource {
     var clicked: () -> Void = {}
     var swiped: (NSEvent) -> Void = { _ in }
     /// 右键的菜单：写什么，算按了哪个键。空的是分隔线。
-    var choices: [(name: String, key: String)] = []
+    var choices: [(name: String, key: String, symbol: String)] = []
     private let press: (String) -> Void
     private let row = NSStackView()
     private var close = NSButton()
     private var names: [(String, () -> Void)] = []
     private var from: NSEvent?
+    /// 刚放出来、刚说了新的话：字亮一会儿就收，平时只有图。
+    private var fresh = false
+    private func speak() {
+        fresh = true
+        needsDisplay = true
+        let now = said
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if let self, self.said == now { (self.fresh, self.needsDisplay) = (false, true) } }
+    }
 
     init(_ image: CGImage, said: String, file: @escaping () -> URL, press: @escaping (String) -> Void) {
         (self.image, self.said, self.file, self.press) = (image, said, file, press)
@@ -64,10 +77,11 @@ final class CardView: NSView, NSDraggingSource {
         layer?.borderColor = NSColor.white.withAlphaComponent(0.22).cgColor
         close = tile("xmark", "", say("收起", "Dismiss")) { press("x") }
         close.translatesAutoresizingMaskIntoConstraints = false
-        (row.spacing, row.translatesAutoresizingMaskIntoConstraints) = (2, false)
+        speak()
+        (row.spacing, row.translatesAutoresizingMaskIntoConstraints) = (6, false)
         for view in [row, close] { addSubview(view); view.isHidden = true }
         close.constraints.first { $0.firstAttribute == .height }?.constant = 24
-        NSLayoutConstraint.activate([row.centerXAnchor.constraint(equalTo: centerXAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6), close.topAnchor.constraint(equalTo: topAnchor, constant: 6), close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6)])
+        NSLayoutConstraint.activate([row.centerXAnchor.constraint(equalTo: centerXAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10), close.topAnchor.constraint(equalTo: topAnchor, constant: 6), close.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6)])
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { nil }
@@ -76,15 +90,39 @@ final class CardView: NSView, NSDraggingSource {
 
     func put(_ buttons: [(key: String, symbol: String, name: String)], _ press: @escaping (String) -> Void) {
         row.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for one in buttons { row.addArrangedSubview(tile(one.symbol, one.key == "d" ? "⌫" : one.key.uppercased(), one.name) { press(one.key) }) }
+        for one in buttons { row.addArrangedSubview(knob(one.symbol, one.name, key: one.key == "d" ? "⌫" : one.key.uppercased(), wide: one.key == "a") { press(one.key) }) }
+        // 全放上去也不能出小图的边
+        let tight = buttons.count > 4
+        row.spacing = tight ? 3 : 6
+        row.addArrangedSubview(knob("ellipsis", say("更多", "More")) { [weak self] in self?.more() })
+        if tight { for one in row.arrangedSubviews { one.constraints.first { $0.firstAttribute == .width && $0.constant == 30 }?.constant = 23 } }
         names = choices.filter { !$0.key.isEmpty }.map { one in (one.name, { press(one.key) }) }
         describe()
+    }
+    /// 接着画、接着剪的写着字，别的只有图标，停上去说名字和键。
+    private func knob(_ symbol: String, _ name: String, key: String = "", wide: Bool = false, _ run: @escaping () -> Void) -> NSButton {
+        let made = tile(symbol, "", name, tall: 30, run)
+        made.toolTip = key.isEmpty ? name : "\(name)  \(key)"
+        made.layer?.cornerRadius = 8
+        made.layer?.backgroundColor = (wide ? NSColor.white : NSColor.white.withAlphaComponent(0.24)).cgColor
+        var width: CGFloat = 30
+        if wide {
+            made.attributedTitle = NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .semibold), .foregroundColor: NSColor.black])
+            made.imagePosition = .noImage
+            width = ceil(made.attributedTitle.size().width) + 24
+        }
+        made.constraints.first { $0.firstAttribute == .width }?.constant = width
+        return made
+    }
+    private func more() {
+        guard let event = NSApp.currentEvent, let menu = menu(for: event) else { return }
+        menu.popUp(positioning: nil, at: CGPoint(x: bounds.midX, y: 44), in: self)
     }
     /// 按钮平时藏着，读屏软件从这里拿到同样的几件事。
     private func describe() {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel(say("刚截的图", "Your capture") + (said.isEmpty ? "" : say("，", ", ") + said))
+        setAccessibilityLabel(noun + (said.isEmpty ? "" : say("，", ", ") + said))
         setAccessibilityCustomActions(names.map { name, run in NSAccessibilityCustomAction(name: name) { run(); return true } })
     }
     override func draw(_: NSRect) {
@@ -94,11 +132,12 @@ final class CardView: NSView, NSDraggingSource {
         let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
         NSImage(cgImage: image, size: size).draw(in: CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
         if aimed {
-            NSColor.black.withAlphaComponent(0.3).setFill()
+            NSColor.black.withAlphaComponent(0.34).setFill()
             NSBezierPath(rect: bounds).fill()
+            NSGradient(starting: .clear, ending: NSColor.black.withAlphaComponent(0.6))?.draw(in: CGRect(x: 0, y: bounds.height - 52, width: bounds.width, height: 52), angle: 90)
             NSGradient(starting: NSColor.black.withAlphaComponent(0.72), ending: .clear)?.draw(in: CGRect(x: 0, y: 0, width: bounds.width, height: 76), angle: 90)
         }
-        guard !said.isEmpty else { return }
+        guard !said.isEmpty, aimed || fresh || wrong else { return }
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white, .paragraphStyle: style])
@@ -119,15 +158,9 @@ final class CardView: NSView, NSDraggingSource {
     override func scrollWheel(with event: NSEvent) { if event.phase != [] { swiped(event) } }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        for (n, one) in choices.enumerated() {
-            if one.key.isEmpty { menu.addItem(.separator()); continue }
-            let item = NSMenuItem(title: one.name, action: #selector(choose(_:)), keyEquivalent: "")
-            (item.target, item.tag) = (self, n)
-            menu.addItem(item)
-        }
+        for one in choices { menu.addItem(one.key.isEmpty ? .separator() : Choice(one.name, one.symbol) { [press] in press(one.key) }) }
         return menu
     }
-    @objc private func choose(_ item: NSMenuItem) { press(choices[item.tag].key) }
     override func mouseDragged(with event: NSEvent) {
         guard let start = from, hypot(event.locationInWindow.x - start.locationInWindow.x, event.locationInWindow.y - start.locationInWindow.y) > 4 else { return }
         from = nil
@@ -153,7 +186,7 @@ final class Cards {
         var (travel, home) = (CGPoint.zero, CGPoint.zero)
         init(_ view: CardView, _ panel: NSPanel, _ shot: CardShot, _ screen: NSScreen) { (self.view, self.panel, self.shot, self.screen) = (view, panel, shot, screen) }
     }
-    var corner = "br", seconds = 5.0, buttons = "csad"
+    var corner = "br", seconds = 5.0, buttons = "aps"
     private let ask: (String, CardShot) -> Void
     /// 新的在前。
     private var all: [Card] = []
@@ -171,7 +204,7 @@ final class Cards {
     }
 
     func add(_ shot: CardShot) throws {
-        let image = try Picture(shot.file).image(longest: 640)
+        let image = try shot.film ?? Picture(shot.file).image(longest: 640)
         var press: (String) -> Void = { _ in }
         let view = CardView(image, said: shot.said, file: { shot.file }) { press($0) }
         let panel = CardPanel(contentRect: view.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -180,6 +213,7 @@ final class Cards {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let card = Card(view, panel, shot, mouseScreen)
         press = { [weak self, weak card] key in if let card { self?.press(key, card) } }
+        if shot.film != nil { view.noun = say("刚录的", "Your recording") }
         view.file = { [weak card] in card?.shot.file ?? shot.file }
         view.moved = { [weak self, weak card] in self?.aim(card) }
         view.left = { [weak self, weak card] in if self?.aimed === card { self?.aim(nil) } }
@@ -194,7 +228,7 @@ final class Cards {
         dress(card)
         unfold()
         all.insert(card, at: 0)
-        remember(shot)
+        if shot.film == nil { remember(shot) }
         arrange(new: card)
         count(card)
     }
@@ -211,15 +245,16 @@ final class Cards {
         try? JSONSerialization.data(withJSONObject: ["file": shot.file.path, "kept": shot.kept, "frame": shot.frame]).write(to: lastFile)
     }
     private func dress(_ card: Card) {
+        let film = card.shot.film != nil
         let known: [(key: String, symbol: String, name: String)] = [
             ("c", "doc.on.doc", say("复制", "Copy")),
             card.shot.kept ? ("s", "folder", say("在访达显示", "Show in Finder")) : ("s", "square.and.arrow.down", say("保存", "Save")),
-            ("a", "pencil.tip.crop.circle", say("标注", "Annotate")), ("p", "pin", say("贴在屏幕上", "Pin to screen")), ("u", "icloud.and.arrow.up", say("上传", "Upload")),
+            film ? ("a", "slider.horizontal.below.rectangle", say("剪辑", "Edit")) : ("a", "pencil.tip.crop.circle", say("标注", "Annotate")), ("p", "pin", say("贴在屏幕上", "Pin to screen")), ("u", "icloud.and.arrow.up", say("上传", "Upload")),
             ("d", "trash", say("移到废纸篓", "Move to Trash")),
-        ]
-        let more = known.filter { $0.key != "u" || buttons.contains("u") }.map { ($0.name, $0.key) }
-        card.view.choices = more.dropLast() + [(say("看大图", "View larger"), "v"), ("", ""), (say("收起", "Dismiss"), "x"), (say("全部收起", "Dismiss all"), "all"), ("", "")] + more.suffix(1)
-        card.view.put(known.filter { buttons.contains($0.key) }) { [weak self, weak card] key in if let card { self?.press(key, card) } }
+        ].filter { !film || !"pu".contains($0.0) }
+        let more = known.filter { $0.key != "u" || buttons.contains("u") }.map { ($0.name, $0.key, $0.symbol) }
+        card.view.choices = more.dropLast() + [film ? (say("播放", "Play"), "v", "play") : (say("看大图", "View larger"), "v", "arrow.up.left.and.arrow.down.right"), ("", "", ""), (say("收起", "Dismiss"), "x", "xmark"), (say("全部收起", "Dismiss all"), "all", "xmark.square"), ("", "", "")] + more.suffix(1)
+        card.view.put(buttons.compactMap { key in known.first { $0.key == String(key) } }) { [weak self, weak card] key in if let card { self?.press(key, card) } }
     }
     /// 新的一来，旧的往里让；屏幕放不下的收掉最旧的。
     private func arrange(new: Card? = nil) {
@@ -339,8 +374,12 @@ final class Cards {
             let file = card.shot.file
             if big != nil { shrink(); if key == " " { return } }
             switch key {
-            case " ", "v": try enlarge(card)
+            case " ", "v": if card.shot.film == nil { try enlarge(card) } else { NSWorkspace.shared.open(file) }
             case "all": all.forEach(close)
+            case "c" where card.shot.film != nil:
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.writeObjects([file as NSURL])
+                done(say("已复制", "Copied"))
             case "c":
                 try copyShot(Picture(file).image(), scale: scaleOf(file), file: file)
                 done(say("已复制", "Copied"))
@@ -356,7 +395,8 @@ final class Cards {
                 ask(key, card.shot)
             case "d":
                 if card.shot.kept { try FileManager.default.trashItem(at: file, resultingItemURL: nil) } else { try FileManager.default.removeItem(at: file) }
-                remember(nil)
+                for one in card.shot.partners where FileManager.default.fileExists(atPath: one.path) { try FileManager.default.trashItem(at: one, resultingItemURL: nil) }
+                if card.shot.film == nil { remember(nil) }
                 close(card)
             default: close(card)
             }
@@ -398,11 +438,10 @@ final class StripView: NSView {
     override func mouseUp(with _: NSEvent) { open() }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        for (name, action) in [(say("放回来", "Bring back"), #selector(back)), (say("全部收起", "Dismiss all"), #selector(gone))] { menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self }
+        menu.addItem(Choice(say("放回来", "Bring back"), "arrow.up.square", open))
+        menu.addItem(Choice(say("全部收起", "Dismiss all"), "xmark.square", close))
         return menu
     }
-    @objc private func back() { open() }
-    @objc private func gone() { close() }
     override func draw(_: NSRect) {
         NSColor(white: 0.15, alpha: 0.96).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 15, yRadius: 15).fill()
@@ -415,7 +454,7 @@ final class StripView: NSView {
 }
 
 /// 不带 ⌘ 的键，全局登记一小会儿。不用任何权限，用户在用的应用不会失去焦点。
-private final class LooseKeys {
+final class LooseKeys {
     private var refs: [EventHotKeyRef] = []
     private var names: [String] = []
     private var run: (String) -> Void = { _ in }
@@ -425,7 +464,9 @@ private final class LooseKeys {
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             let keys = Unmanaged<LooseKeys>.fromOpaque(me!).takeUnretainedValue()
-            if keys.names.indices.contains(Int(id.id)) { keys.run(keys.names[Int(id.id)]) }
+            // 一个程序里不止一份，不是自己登记着的就让给别的
+            guard !keys.refs.isEmpty, keys.names.indices.contains(Int(id.id)) else { return OSStatus(eventNotHandledErr) }
+            keys.run(keys.names[Int(id.id)])
             return noErr
         }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), nil)
     }
@@ -435,7 +476,7 @@ private final class LooseKeys {
         let codes = letterCodes()
         for (n, key) in keys.enumerated() {
             var ref: EventHotKeyRef?
-            guard let code = key == "d" ? UInt32(kVK_Delete) : key == " " ? UInt32(kVK_Space) : codes[key], RegisterEventHotKey(code, 0, EventHotKeyID(signature: 0x4154_4C53, id: UInt32(n)), GetApplicationEventTarget(), 0, &ref) == noErr, let ref else { continue }
+            guard let code = key == "d" ? UInt32(kVK_Delete) : key == " " ? UInt32(kVK_Space) : key == "esc" ? UInt32(kVK_Escape) : codes[key], RegisterEventHotKey(code, 0, EventHotKeyID(signature: 0x4154_4C53, id: UInt32(n)), GetApplicationEventTarget(), 0, &ref) == noErr, let ref else { continue }
             refs.append(ref)
         }
     }

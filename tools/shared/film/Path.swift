@@ -10,15 +10,51 @@ struct Zoom {
         self.init(from: from, to: to, x: d["x"] as? Double ?? 0.5, y: d["y"] as? Double ?? 0.5, scale: min(max(d["scale"] as? Double ?? 1.8, 1), 5))
     }
 }
-/// 点击离得近的合成一段：第一下前半秒推近，最后一下过一秒半拉远。
+/// 留下哪几段、各放几倍速。片子里的时间和录像里的时间在这里换。
+struct Cuts {
+    struct Part { var from: Double, to: Double, speed: Double }
+    let parts: [Part]
+    /// 每段在片子里从哪开始。
+    let starts: [Double]
+    let total: Double
+    /// 没写、写错的就是整段。
+    init(_ given: Any?, length: Double) {
+        var end = 0.0
+        let good = (given as? [[String: Any]] ?? []).compactMap { d -> Part? in
+            guard let from = d["from"] as? Double, let to = d["to"] as? Double else { return nil }
+            let part = Part(from: max(from, end), to: min(to, length), speed: min(max(d["speed"] as? Double ?? 1, 0.25), 16))
+            guard part.to - part.from > 0.01 else { return nil }
+            end = part.to
+            return part
+        }
+        parts = good.isEmpty ? [Part(from: 0, to: length, speed: 1)] : good
+        var at = 0.0
+        starts = parts.map { part in defer { at += (part.to - part.from) / part.speed }; return at }
+        total = at
+    }
+    /// 片子第几秒，是录像里的第几秒。
+    func source(_ out: Double) -> Double {
+        let n = max(0, (starts.firstIndex { $0 > out } ?? starts.count) - 1)
+        return min(parts[n].from + max(0, out - starts[n]) * parts[n].speed, parts[n].to)
+    }
+    /// 录像里的第几秒，在片子里是第几秒。剪掉的地方算到下一段开头。
+    func out(_ source: Double) -> Double {
+        guard let n = parts.firstIndex(where: { source < $0.to }) else { return total }
+        return starts[n] + max(0, source - parts[n].from) / parts[n].speed
+    }
+    func has(_ source: Double) -> Bool { parts.contains { $0.from <= source && source < $0.to } }
+}
+/// 点击离得近的合成一段：第一下前半秒推近，最后一下过一秒半拉远。几秒里满屏都在点的不放大，不然镜头乱晃。
 func autoZooms(_ clicks: [[Double]], length: Double, scale: Double = 1.8) -> [Zoom] {
     var out: [Zoom] = []
     var group: [[Double]] = []
     let close = {
         guard let first = group.first, let last = group.last else { return }
         let n = Double(group.count)
+        defer { group = [] }
+        let spread = { (at: Int) in group.map { $0[at] }.max()! - group.map { $0[at] }.min()! }
+        guard max(spread(1), spread(2)) < 1 / scale else { return }
         out.append(Zoom(from: max(0, first[0] - 0.5), to: min(length, last[0] + 1.5), x: group.reduce(0) { $0 + $1[1] } / n, y: group.reduce(0) { $0 + $1[2] } / n, scale: scale))
-        group = []
     }
     for click in clicks where click.count >= 3 && (0...1).contains(click[1]) && (0...1).contains(click[2]) && click[0] <= length {
         if let last = group.last, click[0] - last[0] > 2.5 { close() }

@@ -9,8 +9,8 @@
     "en": "Save text you use often and insert it by typing a short keyword"
   },
   "about": {
-    "zh": "地址、签名、常回的话，存一次，以后打个缩写就换成整段。\n\n片段里能放日期、剪贴板里的内容这类会变的部分。不想用缩写的，搜出来回车也能插入。片段库窗口里能用标签整理，也能从别的工具导入。\n\n它只看光标前有没有打完的缩写，读到的字不保存。",
-    "en": "Save addresses, sign-offs and replies you type all the time, then expand them with a short abbreviation.\n\nSnippets can include parts that change, such as the date or what’s on the clipboard. Prefer not to use abbreviations? Search and press Return. The library window helps you organize with tags, and you can import from other tools.\n\nIt only checks whether an abbreviation was just typed, and never stores what it reads."
+    "zh": "地址、签名、常回的话，存一次，以后打个缩写就换成整段。\n\n片段库像一本对照表：左边是缩写，右边是它变成什么。片段里能放日期、刚复制的内容、插入前再填的空。记不住缩写，搜出来回车也能插入。还能用标签整理，从别的软件搬过来。\n\n它只看光标前有没有打完的缩写，读到的字不保存。",
+    "en": "Save addresses, sign-offs and replies you type all the time, then type a short keyword to get the whole thing.\n\nThe library reads like a lookup table: what you type on the left, what you get on the right. Snippets can include the date, what you just copied, or blanks to fill in first. Can’t remember a keyword? Search and press Return. You can also organize with tags and bring snippets in from other apps.\n\nIt only checks whether a keyword was just typed, and never stores what it reads."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -27,9 +27,10 @@
     "new"
   ],
   "menuBar": {
+    "icon": "assets/bar.svg",
     "note": {
-      "zh": "看缩写在不在展开，点一下就暂停，也能插入最近用过的",
-      "en": "See whether keywords expand, pause them, or insert a recent snippet"
+      "zh": "缩写展不开时图标上有记号。点开能暂停，也能插入最近用过的",
+      "en": "Shows a mark when keywords can’t expand. Click to pause or insert a recent snippet"
     }
   },
   "looks": [
@@ -124,7 +125,7 @@
         "en": "Snippet library"
       },
       "mode": "window",
-      "icon": "assets/search.svg",
+      "icon": "assets/library.svg",
       "keywords": [
         "管理",
         "编辑片段",
@@ -290,8 +291,8 @@
       "en": "Copy snippets to the clipboard"
     },
     "clipboard.read": {
-      "zh": "片段里写了 {clipboard} 时，读现在复制着的文字",
-      "en": "Read what you last copied when a snippet contains {clipboard}"
+      "zh": "片段里放了“剪贴板”，或你要把刚复制的存成片段时，读现在复制着的文字",
+      "en": "Read what you last copied when a snippet includes the clipboard, or when you save it as a snippet"
     }
   },
   "sync": {

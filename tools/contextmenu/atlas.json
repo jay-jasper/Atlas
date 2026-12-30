@@ -5,12 +5,12 @@
     "en": "Right-click menu"
   },
   "summary": {
-    "zh": "在访达右键就能新建文件、复制路径、打开终端",
-    "en": "New file, copy path and open Terminal from Finder’s right-click menu"
+    "zh": "访达右键能新建文件、复制文件名、传到手机、用常用的应用打开",
+    "en": "New file, copy name, send to phone and open in your apps from Finder’s right-click menu"
   },
   "about": {
-    "zh": "在访达里右键，就能新建文件、复制路径、在这里打开终端。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。",
-    "en": "Right-click in Finder to create a file, copy a path or open a terminal there.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use."
+    "zh": "在访达里右键，就能新建文件、复制路径或文件名、在这里打开终端、把文件传到手机。常用的几个应用也能放上去，点一下就用它打开。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。",
+    "en": "Right-click in Finder to create a file, copy a path or name, open a terminal there or send files to your phone. Add the apps you use most and open files in them with one click.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -37,7 +37,9 @@
         "右键",
         "新建文件",
         "终端",
-        "路径"
+        "路径",
+        "复制文件名",
+        "传到手机"
       ]
     }
   ],
@@ -87,6 +89,19 @@
           }
         }
       ]
+    },
+    {
+      "id": "apps",
+      "type": "apps",
+      "title": {
+        "zh": "用这些应用打开",
+        "en": "Open in these apps"
+      },
+      "note": {
+        "zh": "每加一个，右键里就多一条“用它打开”",
+        "en": "Each one gets its own “Open in” menu item"
+      },
+      "default": []
     }
   ],
   "permissions": {

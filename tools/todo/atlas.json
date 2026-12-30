@@ -5,15 +5,15 @@
     "en": "To-do"
   },
   "summary": {
-    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴；看到的文字、网址、文件也能一步收进来",
-    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Selected text, links and files go in with one step"
+    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴，拖一下就改时间；看到的文字、网址、文件也能一步收进来",
+    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Drag to reschedule, and collect selected text, links and files with one step"
   },
   "about": {
-    "zh": "打一句“明天下午三点 交周报”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，过期的不会丢。到点提醒，来不及就推迟到 10 分钟后、今晚或明天。能每天、每周重复，能分清单、写备注、拆成小步骤，还能关联速记板里的笔记。\n\n看到想晚点处理的文字、网址、文件，选中，一步放进收件箱，不打断手上的事。它记着从哪来的，点一下就回去。\n\n在 Mac 上可以把系统“提醒事项”里没做完的也列进来，一起打勾。开了同步，几台电脑上是同一份。",
-    "en": "Type “send the weekly report tomorrow at 3pm” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and overdue ones still in sight. Get reminders, and put them off for ten minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and small steps, and link a note from the scratchpad.\n\nWhen some text, a link or a file can wait, select it and drop it in the inbox with one step. It remembers where it came from, so one click takes you back.\n\nOn a Mac you can also list what’s left in Apple Reminders and tick it off here. Turn on sync to keep the same list on all your computers."
+    "zh": "打一句“明天下午三点 交周报 1小时”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，还看得出中间空多久。勾完的留在原位变淡，过了今天才收走。拖一下就换日子、换钟点、换先后，不用鼠标也行：方向键选，空格勾，T 是今天，M 是明天。过期的能一次都挪到今天，也能一件件看。\n\n到点提醒，来不及就推迟到 10 分钟后、今晚或明天。能每天、每周重复，能分清单、写备注、拆成小步骤，还能关联速记板里的笔记，或者放进日历。\n\n看到想晚点处理的文字、网址、文件，选中，一步放进收件箱，不打断手上的事。它记着从哪来的，点一下就回去。\n\n在 Mac 上，菜单栏能放一个图标，写着今天还剩几件，点开就能勾。右边可以拉开今天的日程，看看还塞得下多少。系统“提醒事项”里没做完的也能列进来，一起打勾。开了同步，几台电脑上是同一份。",
+    "en": "Type “send the weekly report tomorrow 3pm for 1 hour” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and the free gaps marked. Finished ones fade in place until the day is over. Drag to change the day, time or order, or stay on the keyboard: arrows to select, Space to finish, T for today, M for tomorrow. Move everything overdue to today at once, or go through it one by one.\n\nGet reminders, and put them off for ten minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and small steps, link a note from Quick notes, or hand a task to Calendar.\n\nWhen some text, a link or a file can wait, select it and drop it in the inbox with one step. It remembers where it came from, so one click takes you back.\n\nOn a Mac, an optional menu bar icon shows how many are left today and lets you tick them off. Open today’s schedule on the right to see what still fits. You can also list what’s left in Apple Reminders. Turn on sync to keep the same list on all your computers."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "productivity",
   "color": "blue",
   "logo": "assets/logo.svg",
@@ -89,6 +89,32 @@
   ],
   "background": true,
   "widget": "list",
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "今天还剩几件，做完了多少；点开就能记一件、打勾",
+      "en": "How many are left today and how far along you are. Open it to add one or tick them off"
+    },
+    "menu": [
+      {
+        "command": "new",
+        "symbol": "plus.circle"
+      },
+      {
+        "command": "inbox",
+        "symbol": "tray.and.arrow.down"
+      },
+      "-",
+      {
+        "command": "desk",
+        "symbol": "calendar.day.timeline.left"
+      },
+      {
+        "command": "inbox-list",
+        "symbol": "tray"
+      }
+    ]
+  },
   "commands": [
     {
       "id": "desk",
@@ -118,6 +144,7 @@
       "accepts": [
         "text"
       ],
+      "hotkey": "ctrl+alt+n",
       "icon": "assets/new.svg",
       "keywords": [
         "todo",
@@ -210,12 +237,12 @@
       "en": "Reminds you when something you set a time for is due"
     },
     "tools.open": {
-      "zh": "在速记板里选一条笔记关联，或打开关联的那条",
-      "en": "Picks a note to link in Quick notes, or opens the linked one"
+      "zh": "在速记板里选一条笔记关联，打开关联的那条，或者把一件事放进日历",
+      "en": "Picks a note to link in Quick notes, opens the linked one, or hands a to-do to Calendar"
     },
     "program": {
-      "zh": "打开收进来的文件和网页，记下它从哪个应用来；你打开时，也读系统的提醒事项",
-      "en": "Opens the files and pages you collected and remembers which app they came from. If you turn it on, reads Apple Reminders too"
+      "zh": "打开收进来的文件和网页，记下它从哪个应用来；你打开时，也读系统的提醒事项和今天的日程",
+      "en": "Opens the files and pages you collected and remembers which app they came from. If you turn them on, reads Apple Reminders and today’s events too"
     },
     "selection.read": {
       "zh": "把你选中的内容收进来",

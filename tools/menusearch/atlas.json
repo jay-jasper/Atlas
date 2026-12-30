@@ -5,12 +5,12 @@
     "en": "Menu item search"
   },
   "summary": {
-    "zh": "打几个字，点开当前应用菜单里的任何一条",
+    "zh": "打几个字或拼音，点开当前应用菜单里的任何一条",
     "en": "Type a few letters to click any menu item"
   },
   "about": {
-    "zh": "菜单太深，想不起在哪一栏？打几个字，当前应用菜单里的任何一条都能直接点。\n\n菜单栏右边那些图标，也能这样打开。",
-    "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus.\n\nYou can open the icons on the right side of the menu bar the same way."
+    "zh": "菜单太深，想不起在哪一栏？打几个字，当前应用菜单里的任何一条都能直接点。中文菜单用拼音和首字母也找得到，例如“重做”打 cz。\n\n菜单栏右边那些图标，也能这样打开。哪个应用卡住了就先跳过它，不耽误找别的。",
+    "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus. Initials work too: nf finds New Folder.\n\nYou can open the icons on the right side of the menu bar the same way. An app that’s stuck gets skipped, so it won’t hold up the rest."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",

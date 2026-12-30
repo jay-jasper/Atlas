@@ -2,19 +2,23 @@ import {
   AtlasError, Button, Choices, clipboard, colors, Field, files, Form, handleBack, insert, List, look, menuBar, openCommand, say, searchText, setChrome, setProblem,
   setting, TextField, toast, Toggle, tool, triggers, type TriggerState, openWindow, working,
 } from "atlas-sdk";
-import { effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
+import { effect, resource, Scroll, signal, Storage, Text, View } from "nsh";
+import { Input } from "nsh/base";
+import { barOf, menuOf, picked } from "./bar";
+import { codeless } from "./codeless";
 import { type Argument, argumentsOf, fill, format, type Manner, nest, placeCursor, recase, strangers } from "./fill";
 import { type Incoming, readFile, TYPES } from "./imports";
 import { Glance } from "./Glance";
 import { Library } from "./Library";
 import { protect, render } from "./markdown";
 import { loadPause, pause, paused, pauseNote } from "./pause";
+import { Pieces, piecesOf } from "./Pieces";
 import {
   alive, allTags, appsOf, bring, byId, byName, type Draft, draftOf, EMPTY, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
   sort, tagsOf, used,
   follow,
 } from "./store";
-import { explain, keywordNote, refusal, strange, VARIABLES } from "./words";
+import { explain, keywordNote, refusal, strange, USUAL, variables } from "./words";
 
 /** 正等着填表的缩写，和打它时的大小写。 */
 let held: { id: string; manner: Manner } | null = null;
@@ -37,20 +41,45 @@ async function make(snippet: Pick<Snippet, "body" | "rich" | "cased">, values: R
 
 const argsOf = (snippet: Snippet) => argumentsOf(nest(snippet.body, byName));
 
+const taught = "taught";
+/** 从搜索或菜单插入以后教一句缩写，下回就不用找了。一条最多说 3 次。 */
+async function teach({ id, keyword, apps }: Snippet): Promise<void> {
+  if (!keyword || apps || paused() || problem()) return;
+  const times = JSON.parse((await Storage.getItem(taught)) ?? "{}") as Record<string, number>;
+  if ((times[id] ?? 0) >= 3) return;
+  await Storage.setItem(taught, JSON.stringify({ ...times, [id]: (times[id] ?? 0) + 1 }));
+  toast(say(`下次直接打 ${keyword}`, `Next time, just type ${keyword}`));
+}
+
+const LOST = () => say("没有放进去，内容已复制，按 ⌘V 粘贴", "It wasn’t inserted. The text is copied, press ⌘V to paste");
+/** 换掉用户打的缩写。填表时光标挪走了、或者用户换了应用，就不换，内容留在剪贴板里。 */
+async function swap(id: string, content: { text: string; html?: string; cursor?: number }): Promise<boolean> {
+  try {
+    await triggers.expand(id, content);
+    return true;
+  } catch (error) {
+    if (!(error instanceof AtlasError) || !/text:(late|moved|away)/.test(error.detail)) throw error;
+    // `away` 是 Atlas 已经放进剪贴板了
+    if (!error.detail.includes("away")) await clipboard.write(content);
+    toast(LOST(), true);
+    return false;
+  }
+}
+
 async function put(snippet: Snippet, values: Record<string, string>): Promise<void> {
   const waiting = held?.id === snippet.id ? held : null;
   const content = await make(snippet, values, waiting?.manner);
   held = null;
   if (waiting) {
-    // 用户打的缩写还在原处，换掉它
-    await triggers.expand(snippet.id, content);
+    if (!(await swap(snippet.id, content))) return;
   } else {
     const { copied } = await insert({ ...content, restore: true }).catch(async (error: unknown) => {
       if (!(error instanceof AtlasError) || error.code !== "denied") throw error;
       await clipboard.write(content);
       return { copied: true };
     });
-    if (copied) toast(say("已复制，按 ⌘V 粘贴", "Copied. Press ⌘V to paste"));
+    if (copied) return toast(LOST());
+    await teach(snippet);
   }
   await used(snippet.id);
 }
@@ -83,6 +112,7 @@ async function triggered(id: string, manner: Manner): Promise<void> {
   } catch (error) {
     // 用户接着打字了，就当没这回事
     if (error instanceof AtlasError && /text:(late|moved)/.test(error.detail)) return;
+    if (error instanceof AtlasError && error.detail.includes("text:away")) return toast(LOST(), true);
     toast(explain(error), true);
   }
 }
@@ -169,7 +199,7 @@ function Preview(props: { snippet: Snippet }) {
   const odd = strangers(s.body);
   return (
     <View style={{ flex: 1, gap: 12 }}>
-      <Scroll style={{ flex: 1 }}><Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{s.body.slice(0, 20_000)}</Text></Scroll>
+      <Scroll style={{ flex: 1 }}><Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}><Pieces of={piecesOf({ body: s.body.slice(0, 20_000), rich: s.rich })} /></Text></Scroll>
       <If when={odd.length}><Text style={{ fontSize: 12, color: colors().sub }}>{strange(odd)}</Text></If>
       <If when={s.tags}><Text style={{ numberOfLines: 1, fontSize: 12, color: colors().sub }}>{s.tags}</Text></If>
     </View>
@@ -226,8 +256,14 @@ const label = (arg: Argument, all: Argument[]) =>
 function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
   const old = props.snippet;
   const draft = signal<Draft>(old ? draftOf(old) : { ...EMPTY, body: props.text ?? "" });
+  /** 从别处带着字来的：只差一个缩写，别的先收起来。 */
+  const quick = Boolean(props.text);
+  const all = signal(!quick);
+  const typing = signal(false);
+  const every = signal(false);
+  const twin = () => (quick ? alive().find((s) => s.body.trim() === draft().body.trim()) : undefined);
   const set = (part: Partial<Draft>) => draft.update((now) => ({ ...now, ...part }));
-  let body: InputRef | undefined;
+  const text = codeless(() => draft().body, (body) => set({ body }));
   const store = async () => {
     const now = draft();
     if (!now.body) return toast(say("内容是空的", "The text is empty"), true);
@@ -238,21 +274,44 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
     toast(say("已保存", "Saved"));
     props.done();
   };
-  effect(() => setChrome({ title: old ? say("编辑片段", "Edit snippet") : say("新建片段", "New snippet"), search: false, unsaved: true, actions: [{ title: say("保存", "Save"), shortcut: "mod+enter", run: store }] }));
+  effect(() => setChrome({ title: old ? say("编辑片段", "Edit snippet") : say("新建片段", "New snippet"), search: false, unsaved: true, actions: [{ title: say("保存", "Save"), shortcut: typing() ? "enter" : "mod+enter", run: store }] }));
   return (
     <Form>
-      <TextField testID="name" autoFocus label={say("名字", "Name")} note={say("留空就用内容的第一行", "Leave it empty to use the first line")} value={draft().name} onChange={(name) => set({ name })} />
-      <TextField testID="body" lines={8} label={say("内容", "Text")} note={strangers(draft().body).length ? strange(strangers(draft().body)) : undefined} value={draft().body} onChange={(next) => set({ body: next })} handle={(input) => (body = input)} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each of={VARIABLES} key={([code]) => code}>{(v) => <Button title={say(v()[1], v()[2])} onPress={() => body?.insertText(v()[0])} />}</Each>
-      </View>
-      <TextField testID="keyword" label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id, draft().apps)} value={draft().keyword} onChange={(keyword) => set({ keyword })} />
-      <TextField testID="tags" label={say("标签", "Tags")} note={say("几个标签用逗号分开", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
-      <Toggle label={say("带格式", "Formatted")} note={say("用 Markdown 写：**粗体**、*斜体*、[文字](网址)、- 列表", "Write it in Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
-      <If when={/[a-z]/i.test(draft().keyword)}><Toggle label={say("跟着打的大小写变", "Match the case I type")} note={say("缩写第一个字母打成大写，结果开头也大写；全打大写，结果全大写", "Capitalize the keyword to capitalize the text. All caps gives all caps")} value={draft().cased} onChange={(cased) => set({ cased })} /></If>
+      <If when={twin()}>
+        {(one) => (
+          <View role="status" style={{ gap: 8, flexDirection: "row", alignItems: "center" }}>
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: colors().text }}>{one().keyword ? say(`已经有一条一样的，打 ${one().keyword} 就行`, `You already have this one. Type ${one().keyword}`) : say(`已经有一条一样的：“${one().name}”`, `You already have this one: “${one().name}”`)}</Text>
+            <Button title={say("去看看", "Show it")} onPress={() => openWindow("library", { id: one().id })} />
+          </View>
+        )}
+      </If>
+      <If when={all() && !quick}><Name draft={draft()} set={set} first /></If>
+      <TextField testID="body" lines={quick ? 5 : 8} label={say("内容", "Text")} note={strangers(draft().body).length ? strange(strangers(draft().body)) : undefined} value={text.shown()} onChange={text.change} handle={text.handle} />
+      <If when={all()}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Each of={variables().slice(0, every() ? undefined : USUAL)} key={(one) => one.code}>{(one) => <Button title={one().title} onPress={() => text.add(one().code)} />}</Each>
+          <If when={!every()}><Button title={say("更多", "More")} onPress={() => every.set(true)} /></If>
+        </View>
+      </If>
+      <Field label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id, draft().apps) ?? (quick ? say("打完按 ↩ 就存好，空着也行", "Press ↩ to save. You can leave it empty") : undefined)}>
+        <Input
+          testID="keyword" autoFocus={quick} submitBehavior="submit" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("缩写", "Keyword")} placeholder={say("例如 ;dz", "Such as ;addr")}
+          value={draft().keyword} onChange={({ value }) => set({ keyword: value })} onFocus={() => typing.set(true)} onBlur={() => typing.set(false)}
+          style={{ height: 30, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1, borderColor: colors().selected, fontSize: 14, fontFamily: "ui-monospace", color: colors().text, backgroundColor: colors().land, placeholderColor: colors().sub }}
+        />
+      </Field>
+      <If when={all()} else={<View style={{ flexDirection: "row" }}><Button title={say("名字、标签和更多", "Name, tags and more")} onPress={() => all.set(true)} /></View>}>
+        <If when={quick}><Name draft={draft()} set={set} /></If>
+        <TextField testID="tags" label={say("标签", "Tags")} note={say("几个标签用逗号分开", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
+        <Toggle label={say("带格式", "Formatted")} note={say("用 Markdown 写：**粗体**、*斜体*、[文字](网址)、- 列表", "Write it in Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
+        <If when={/[a-z]/i.test(draft().keyword)}><Toggle label={say("跟着打的大小写变", "Match the case I type")} note={say("缩写第一个字母打成大写，结果开头也大写；全打大写，结果全大写", "Capitalize the keyword to capitalize the text. All caps gives all caps")} value={draft().cased} onChange={(cased) => set({ cased })} /></If>
+      </If>
     </Form>
   );
 }
+const Name = (props: { draft: Draft; set: (part: Partial<Draft>) => void; first?: boolean }) => (
+  <TextField testID="name" autoFocus={props.first} label={say("名字", "Name")} note={say("留空就用内容的第一行", "Leave it empty to use the first line")} value={props.draft.name} onChange={(name) => props.set({ name })} />
+);
 
 /** 选好的文件。对话框会让面板收起，再打开时接着用。 */
 const chosen = signal<{ name: string; all: Incoming[] } | null>(null);
@@ -312,7 +371,11 @@ async function exportAll(): Promise<void> {
 
 function stateProblem({ listening, secure }: TriggerState): string | null {
   if (!listening) return say("系统没有让 Atlas 控制其他应用，缩写不能自动展开。仍可以搜索后复制", "macOS hasn’t let Atlas control other apps, so keywords don’t expand. You can still search and copy");
-  if (secure !== null) return say(`${secure || "有应用"} 正占用安全输入，缩写暂时不能用`, `${secure || "An app"} is using secure input, so keywords don’t work right now`);
+  // 系统只说得出打开它时在用哪个应用，不一定是那个应用打开的，所以不说是谁占着
+  if (secure !== null) return say(
+    `“安全输入”开着，缩写暂时展不开。${secure ? `它打开时在用的应用是“${secure}”。` : ""}先离开密码框；还不行，就${secure ? `退出再打开“${secure}”` : "锁一次屏再解锁"}`,
+    `Secure input is on, so keywords can’t expand for now. ${secure ? `${secure} was in use when it turned on. ` : ""}Leave any password field. If that doesn’t help, ${secure ? `quit and reopen ${secure}` : "lock and unlock your screen"}`,
+  );
   return null;
 }
 
@@ -332,14 +395,11 @@ async function begin(): Promise<void> {
   triggers.onState(state.set);
   effect(() => setProblem(problem()));
   menuBar.panel(() => <Glance problem={problem()} insert={insertById} />, { width: 330 });
+  menuBar.onItem((id) => picked(id, insertById));
   effect(() => {
     if (!menuBar.on()) return;
-    // 不写内容就只有工具的图标
-    menuBar.set(paused() ? { parts: [{ icon: "assets/search.svg" }, { symbol: "pause.fill" }], tip: pauseNote() } : { tip: say("文字片段", "Snippets") });
-    menuBar.menu([
-      { command: "search", symbol: "magnifyingglass" }, { command: "new", symbol: "plus" }, { command: "library", symbol: "macwindow" }, "-",
-      { command: "pause", title: say("打缩写就展开", "Expand keywords as you type"), on: !paused() }, "-", "import", "export",
-    ]);
+    menuBar.set(barOf(problem()));
+    menuBar.menu(menuOf(alive()));
   });
   effect(() => {
     const when = setting<string>("when");
@@ -359,7 +419,7 @@ tool(
     library: {
       window: {
         title: () => say("片段库", "Snippet library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
-        view: (input) => <Library habits={input.id === "settings"} exportAll={exportAll} insert={insertById} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich), cased: 0 }, {})); toast(say("已复制", "Copied")); }} />,
+        view: (input) => <Library at={input.id} exportAll={exportAll} insert={insertById} copy={async (draft) => { await clipboard.write(await make({ body: draft.body, rich: Number(draft.rich), cased: 0 }, {})); toast(say("已复制", "Copied")); }} />,
       },
     },
     pause: { run: togglePause },

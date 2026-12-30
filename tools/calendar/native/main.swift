@@ -46,23 +46,6 @@ func moon(_ y: Int, _ m: Int, _ d: Int) -> (short: String, full: String) {
     let eve = next.month == 1 && next.day == 1 ? "除夕" : nil
     return (feast ?? eve ?? (c.day! == 1 ? month : day), month + day + ((feast ?? eve).map { " " + $0 } ?? ""))
 }
-/// 国务院的放假安排，有人整理成公开的表。一年一份，七天看一次有没有变。
-func holidays(_ year: Int) -> [String: [String: Any]] {
-    let file = dataFolder.appendingPathComponent("holidays-\(year).json")
-    let age = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
-    if age.map({ Date().timeIntervalSince($0) > 7 * 86400 }) ?? true, let url = URL(string: "https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/\(year).json") {
-        let wait = DispatchSemaphore(value: 0)
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 6
-        URLSession.shared.dataTask(with: request) { data, answer, _ in
-            if (answer as? HTTPURLResponse)?.statusCode == 200, let data, (try? JSONSerialization.jsonObject(with: data)) != nil { try? data.write(to: file) }
-            wait.signal()
-        }.resume()
-        wait.wait()
-    }
-    let all = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["days"] as? [[String: Any]] ?? []
-    return Dictionary(all.compactMap { d in (d["date"] as? String).map { ($0, d) } }, uniquingKeysWith: { $1 })
-}
 func month(_ year: Int, _ month: Int, china: Bool) -> [[String: Any]] {
     let days = china ? holidays(year) : [:]
     let count = beijing.range(of: .day, in: .month, for: beijing.date(from: DateComponents(year: year, month: month))!)!.count
@@ -71,7 +54,7 @@ func month(_ year: Int, _ month: Int, china: Bool) -> [[String: Any]] {
         let (short, full) = moon(year, month, d)
         var one: [String: Any] = ["day": d, "moon": short, "full": full]
         if let t = term(year, month, d) { one["term"] = t }
-        if let h = days[String(format: "%04d-%02d-%02d", year, month, d)] { one["off"] = h["isOffDay"] as? Bool ?? false; one["holiday"] = h["name"] as? String ?? "" }
+        if let h = days[String(format: "%04d-%02d-%02d", year, month, d)] { one["off"] = h.off; one["holiday"] = h.name }
         return one
     }
 }
@@ -272,12 +255,29 @@ func rehearse() -> [String: Any] {
             "link": [link("A", day(28), repeats: true, allDay: false), link("A", day(28).addingTimeInterval(-9 * 3600), repeats: true, allDay: true, zone: zone), link("A", day(28), repeats: false, allDay: false)].map { $0?.absoluteString ?? "-" },
             "nearest": nearest([("a", day(1)), ("a", day(20)), ("b", day(27)), ("a", day(29)), ("a", day(30)), ("c", day(28))], day(28)).map { "\($0)" }]
 }
+/// 自检：随包带的两年、下载来的坏文件不盖掉好的、好的才换。只碰临时文件夹。
+func rehearseHolidays() -> [String] {
+    let (now, then) = (holidays(2026), holidays(2027))
+    let bad = [Data("[]".utf8), Data("{\"year\":2026,\"days\":[]}".utf8), Data("{\"year\":2025,\"days\":[{\"date\":\"2025-01-01\",\"isOffDay\":true}]}".utf8)].map { parse($0, 2026) == nil }
+    let good = parse(Data("{\"year\":2026,\"days\":[{\"date\":\"2026-01-01\",\"isOffDay\":true,\"name\":\"元旦\"}]}".utf8), 2026)
+    let mark = { (h: Holiday?) in h.map { ($0.off ? "休" : "班") + $0.name } ?? "-" }
+    // 假装网上有一份新的：换上，并且只叫一次
+    let web = FileManager.default.temporaryDirectory.appendingPathComponent("atlas-holidays-\(getpid())"), saved = dataFolder.appendingPathComponent("holidays-2031.json")
+    try? FileManager.default.createDirectory(at: web, withIntermediateDirectories: true)
+    try? Data("{\"year\":2031,\"days\":[{\"date\":\"2031-01-01\",\"isOffDay\":true,\"name\":\"元旦\"}]}".utf8).write(to: web.appendingPathComponent("2031.json"))
+    let told = DispatchSemaphore(value: 0)
+    for _ in 0..<2 { refreshHolidays(2031, from: web.absoluteString) { told.signal() } }
+    let fresh = told.wait(timeout: .now() + 5) == .success && told.wait(timeout: .now() + 0.3) == .timedOut && holidays(2031).count == 1
+    for one in [web, saved] { try? FileManager.default.removeItem(at: one) }
+    return ["\(now.count)", "\(then.count)", mark(now["2026-01-01"]), mark(then["2027-02-06"]), mark(then["2027-02-14"]), mark(then["2027-02-15"]), bad.allSatisfy { $0 } ? "坏的不要" : "坏的收了", mark(good?["2026-01-01"]), "\(holidays(2030).count)", fresh ? "换上了新的" : "没换"]
+}
 let word = CommandLine.arguments.dropFirst().first
 if word == "check" {
     tell(["terms": [term(2026, 2, 4), term(2026, 4, 5), term(2026, 6, 21), term(2026, 12, 22), term(2027, 1, 5), term(2026, 2, 5)].map { $0 ?? "-" }, "moon": [moon(2026, 2, 17), moon(2026, 2, 16), moon(2025, 7, 25), moon(2026, 9, 25), moon(2026, 12, 25)].map(\.full),
-          "room": [room(["https://meeting.tencent.com/dm/abc123 会议号"]), room(["加入 https://us02web.zoom.us/j/123?pwd=x)"]), room(["https://example.com"])].map { $0 ?? "-" }, "holidays": holidays(2026).count].merging(rehearse()) { $1 })
+          "room": [room(["https://meeting.tencent.com/dm/abc123 会议号"]), room(["加入 https://us02web.zoom.us/j/123?pwd=x)"]), room(["https://example.com"])].map { $0 ?? "-" }, "holidays": rehearseHolidays()].merging(rehearse()) { $1 })
     exit(0)
 }
+if word == "open", CommandLine.arguments.last == "reminders" { _ = try? run("/usr/bin/open", ["-b", "com.apple.reminders"]); tell(true); exit(0) }
 if word == "open" { if let url = URL(string: CommandLine.arguments.last ?? ""), ["http", "https", "x-apple.systempreferences"].contains(url.scheme) { NSWorkspace.shared.open(url) }; tell(true); exit(0) }
 
 // MARK: 一直开着
@@ -304,8 +304,9 @@ listen { d in
     if let from = date(d["from"]), let to = date(d["to"]) { span = (from, to); push() }
     if let id = d["month"] as? String, let y = d["y"] as? Int, let m = d["m"] as? Int {
         let china = d["china"] as? Bool ?? true
-        // 先给算得出的，放假安排可能要等网络
-        DispatchQueue.global().async { let days = month(y, m, china: china); tell(["month": id, "days": days, "first": Calendar.current.firstWeekday]) }
+        let give = { tell(["month": id, "days": month(y, m, china: china), "first": Calendar.current.firstWeekday, "least": Calendar.current.minimumDaysInFirstWeek]) }
+        // 先给手上有的，网上的变了再给一次
+        DispatchQueue.global().async { give(); if china { refreshHolidays(y, changed: give) } }
     }
     if let e = d["call"] as? [String: Any] { Call.show(e) }
     if let text = d["find"] as? String { seek(text, d["for"] as? Int ?? 0, hidden) }

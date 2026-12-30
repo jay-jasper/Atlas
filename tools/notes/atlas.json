@@ -9,8 +9,8 @@
     "en": "Press a key and type. Saves by itself, and deleted notes can be restored"
   },
   "about": {
-    "zh": "按快捷键就能写，不用先想存在哪里，自动保存。\n\n全部笔记都能搜。删错了能找回。装了待办清单，还可以把一条笔记和一件事关联起来。",
-    "en": "Press a shortcut and start writing. There’s nothing to name or save.\n\nSearch all your notes and get back ones you deleted by mistake. With the to-do list installed, you can link a note to a task."
+    "zh": "按快捷键就能写，不用先想存在哪里，自动保存。\n\n列表和待办项按回车自动接着往下写，空着再按一次就结束。看排好的样子时，点方框就能打勾。复制出来贴进邮件是排好的，贴进代码编辑器是 Markdown。\n\n全部笔记都能搜。删错了能找回。装了待办清单，还可以把一条笔记和一件事关联起来。",
+    "en": "Press a shortcut and start writing. There’s nothing to name or save.\n\nLists and checkboxes carry on when you press Return, and an empty one ends the list. In the preview, click a box to tick it. Copied notes paste formatted into email and as Markdown into a code editor.\n\nSearch all your notes and get back ones you deleted by mistake. With the to-do list installed, you can link a note to a task."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",

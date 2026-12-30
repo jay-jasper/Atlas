@@ -9,8 +9,8 @@
     "en": "Shake while dragging to open a shelf. Drop things there, then drag them out somewhere else"
   },
   "about": {
-    "zh": "拖着文件晃一晃鼠标，架子就出现。先放上去，换到别的窗口再拖出来，不用把两个窗口摆在一起。\n\n选中的东西也能直接放上去。拖出去以后留不留，由你定。",
-    "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nYou can also send the current selection to it, and choose whether things stay after you drag them out."
+    "zh": "拖着文件晃一晃鼠标，架子就出现。先放上去，换到别的窗口再拖出来，不用把两个窗口摆在一起。\n\n拖出去是复制，原来的文件不动。先按住 ⌘ 再拖，就是移动。\n\n选中的东西也能直接放上去。拖出去以后留不留，由你定。",
+    "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nDragging out makes a copy and leaves the original where it is. Hold ⌘ before you drag to move it instead.\n\nYou can also send the current selection to it, and choose whether things stay after you drag them out."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -85,6 +85,10 @@
       "title": {
         "zh": "拖出去以后还留在架子上",
         "en": "Keep items after dragging them out"
+      },
+      "note": {
+        "zh": "拖出去是复制，原来的文件不动。先按住 ⌘ 再拖，就是移动",
+        "en": "Dragging out makes a copy. Hold ⌘ before you drag to move the original"
       },
       "default": false
     }
