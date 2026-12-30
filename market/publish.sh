@@ -40,7 +40,13 @@ P
       copy market/official .
       copy tools tools
       # 工具里写的是 ../../sdk，所以开发包放在同样的位置
-      git submodule add -q --force $owner/atlas-sdk sdk
+      if git cat-file -e HEAD:.gitmodules 2> /dev/null; then
+        # 已经有了：上面删掉的记录拿回来，再跟到最新
+        git reset -q HEAD -- .gitmodules sdk && git checkout -q -- .gitmodules
+        git submodule update -q --init --remote sdk
+      else
+        git submodule add -q $owner/atlas-sdk sdk
+      fi
       ;;
     plugins)
       [ ! -f blocked.json ] || cp blocked.json $work/blocked.json
