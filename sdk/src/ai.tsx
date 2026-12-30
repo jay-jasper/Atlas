@@ -88,22 +88,17 @@ const asked = <T,>(name: string, data: unknown = null) => call<T>(name, data).ca
 /** 正在答的几次，陆续到的字按编号分给它们。 */
 const answering = new Map<string, (more: string) => void>();
 const changes = signal(0);
-let listening = false;
-function listen(): void {
-  if (listening) return;
-  listening = true;
-  host.on("ai.add", (data) => {
-    const { id, text } = data as unknown as { id: string; text: string };
-    answering.get(id)?.(text);
-  });
-  host.on("ai.changed", () => changes.update((n) => n + 1));
-}
+// 一加载就听，原因见 `program.ts`。
+host.on("ai.add", (data) => {
+  const { id, text } = data as unknown as { id: string; text: string };
+  answering.get(id)?.(text);
+});
+host.on("ai.changed", () => changes.update((n) => n + 1));
 let count = 0;
 
 export const ai = {
   /** 问一次。`more` 是陆续到的字。叫停以后已经到的还在，不算出错。 */
   ask(question: AiQuestion, more?: (text: string) => void): AiJob {
-    listen();
     const id = `${Date.now().toString(36)}-${++count}`;
     let text = "";
     answering.set(id, (add) => {
@@ -133,7 +128,6 @@ export const ai = {
   connect: (usage = false) => post("ai.connect", { manage: usage }),
   /** 用户换了、接了新的就加一。在 `resource` 里读它，就会跟着重读。 */
   changed(): number {
-    listen();
     return changes();
   },
 };

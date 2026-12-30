@@ -10,14 +10,14 @@ import { accent, Line, Symbol, Toggle } from "./parts";
 import { Badge } from "./RowIcon";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
-type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "tools.run" | "program" | "ai.ask";
+type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "tools.run" | "program" | "ai.ask";
 
 export const permissionName = (name: string) =>
   name.startsWith("network:") ? t("permission.network", { host: name.slice(8) }) : t(`permission.${name as Fixed}`);
 
 const SYMBOLS: Record<Fixed, string> = {
   notifications: "bell.fill", "clipboard.write": "doc.on.clipboard", "clipboard.read": "doc.on.clipboard", "text.insert": "character.cursor.ibeam", "text.triggers": "keyboard",
-  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "tools.run": "play.fill", program: "terminal.fill", "ai.ask": "sparkles",
+  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "rates.read": "dollarsign.circle", "tools.run": "play.fill", program: "terminal.fill", "ai.ask": "sparkles",
 };
 /** 工具的图标，右下角是它要的那项权限。 */
 export function Asking(props: { tool?: Tool; permission?: string; colors: Colors }) {

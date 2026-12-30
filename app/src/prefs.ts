@@ -68,7 +68,7 @@ export const PREFS = {
   side: flag(true),
   preview: flag(true),
   // 拿打的字还能去哪
-  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.translate/look", "dict", "files", "atlas.clipboard/history", "atlas.snippets/search", "market"]),
+  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.translate/look", "dict", "files", "inside", "atlas.clipboard/history", "atlas.snippets/search", "market"]),
   /** 搜到了也列在最后；关掉就只在没搜到时列。 */
   always: flag(true),
   engine: one("auto", "google", "bing", "baidu", "duckduckgo", "custom"),
@@ -96,6 +96,10 @@ export const PREFS = {
   hush: flag(false),
   hushFrom: text("22:00", CLOCK),
   hushTo: text("08:00", CLOCK),
+  // 快捷键
+  /** 给常用的命令提快捷键的建议；`noKeys` 是说了不用的。 */
+  offerKeys: flag(true),
+  noKeys: list<string>([]),
   // 连着做
   chains: list<Chain>([], (it) => typeof it.id === "string" && typeof it.name === "string" && Array.isArray(it.steps) && it.steps.every((step) => STEPS.includes(step?.kind) && typeof step.value === "string" && typeof step.title === "string")),
 } satisfies Record<string, Rule<never> | Rule<unknown>>;

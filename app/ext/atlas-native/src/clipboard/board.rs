@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 mod system;
 #[cfg(target_os = "macos")]
 pub use system::draw;
-pub use system::{access, count, marks, pixels, png, read, thumbnail, write};
+pub use system::{access, count, marks, pixels, png, pooled, read, thumbnail, write};
 
 /// 一条内容超过这么多就不记。
 pub const LIMIT: usize = 100 << 20;
@@ -94,7 +94,31 @@ fn to_cf_html(html: &str) -> Vec<u8> {
     format!("{}{BEFORE}{html}{AFTER}\0", head(start, to + AFTER.len(), from, to)).into_bytes()
 }
 
+/// 这一件是哪个文件。
+#[cfg(target_os = "macos")]
+pub fn path_in(formats: &[(String, Vec<u8>)]) -> Option<String> {
+    formats.iter().find(|(kind, _)| kind == FILE).and_then(|(_, url)| path_of(std::str::from_utf8(url).ok()?))
+}
+
 impl Snapshot {
+    /// 拖出去用的：只有图、没有文件的，在 `folder` 里存一份带上，访达和聊天软件才收。
+    #[cfg(target_os = "macos")]
+    pub fn with_files(mut self, folder: &std::path::Path) -> Snapshot {
+        for (n, item) in self.0.iter_mut().enumerate().filter(|(_, item)| path_in(item).is_none()) {
+            // 复制表格也带一张图，那是文字
+            if item.iter().any(|(kind, _)| kind == TEXT) {
+                continue;
+            }
+            let found = IMAGES.iter().zip(["png", "tiff", "jpg", "heic", "gif"]).find_map(|(kind, end)| Some((&item.iter().find(|(k, _)| k == kind)?.1, end)));
+            let Some((data, end)) = found else { continue };
+            let file = folder.join(format!("Atlas {}.{end}", n + 1));
+            if std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, data)).is_ok() {
+                item.push((FILE.into(), system::url_of(&file).into_bytes()));
+            }
+        }
+        self
+    }
+
     pub fn text(text: &str) -> Snapshot {
         Snapshot(vec![vec![(TEXT.into(), text.as_bytes().to_vec())]])
     }
@@ -230,6 +254,21 @@ pub mod tests {
     use objc2_foundation::NSSize;
 
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn dragged_pictures_come_with_a_file() {
+        let folder = std::env::temp_dir().join(format!("atlas-drag-{}", std::process::id()));
+        let picture = Snapshot(vec![vec![("public.png".into(), vec![1, 2, 3])]]).with_files(&folder);
+        let path = picture.files().remove(0);
+        assert_eq!(std::fs::read(&path).unwrap(), [1, 2, 3]);
+        std::fs::remove_dir_all(&folder).unwrap();
+        // 文字、本来就是文件的，和带着图的表格，都不用存
+        for kept in [Snapshot::text("a"), Snapshot(vec![vec![(FILE.into(), b"file:///a.pdf".to_vec()), ("public.tiff".into(), vec![1])]]), Snapshot(vec![vec![(TEXT.into(), b"1\t2".to_vec()), ("public.png".into(), vec![1])]])] {
+            assert_eq!(kept.clone().with_files(&folder), kept);
+        }
+        assert!(!folder.exists());
+    }
 
     #[test]
     fn web_pages_go_both_ways() {

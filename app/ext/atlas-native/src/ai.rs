@@ -23,6 +23,7 @@ use crate::{
     data,
     program::child::{self, Group},
     tools::{calls::Reply, runner, with_store},
+    veil::Veil,
 };
 
 /// 存东西的编号。没有点，不会和工具的重名。
@@ -179,7 +180,11 @@ fn state_of(db: &Connection) -> rusqlite::Result<Value> {
         .query_map([], |row| Ok((row.get::<_, String>(0)?, json!({ "link": row.get::<_, Option<String>>(1)?, "background": row.get::<_, bool>(2)? }))))?
         .collect::<rusqlite::Result<serde_json::Map<_, _>>>()?;
     let spare = fact(db, "spare")?.filter(|id| all.iter().any(|one| one.id == *id));
-    Ok(json!({ "links": shown, "main": main_link(db, &all)?.map(|one| one.id), "spare": spare, "picks": picks, "week": by_tool }))
+    Ok(json!({ "links": shown, "main": main_link(db, &all)?.map(|one| one.id), "spare": spare, "veil": veils(db)?, "picks": picks, "week": by_tool }))
+}
+/// 默认就遮，用户关了才不遮。
+fn veils(db: &Connection) -> rusqlite::Result<bool> {
+    Ok(fact(db, "veil")?.is_none_or(|on| on != "off"))
 }
 /// 哪一天、哪个工具、哪一家、哪个模型用了多少。
 fn usage_of(db: &Connection, days: u32) -> rusqlite::Result<Value> {
@@ -243,6 +248,7 @@ struct Job {
     /// 令牌换新时存到哪一家。
     link: String,
     text: String,
+    veil: Veil,
     finish: Finish,
 }
 struct Later {
@@ -346,7 +352,7 @@ impl Helper {
 }
 
 /// 交给小程序一件事。返回编号，取消用。
-fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, finish: Finish) -> Option<String> {
+fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, finish: Finish) -> Option<String> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
     wanted["id"] = json!(id);
@@ -354,7 +360,7 @@ fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, finish: Finish) ->
     now.used = Some(Instant::now());
     let started = now.start();
     if started.is_ok() && now.write(&wanted) {
-        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), finish });
+        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), veil, finish });
         return Some(id);
     }
     drop(now);
@@ -367,7 +373,11 @@ fn heard(said: &Value) {
     let mut now = helper();
     if let Some(more) = said["add"].as_str() {
         let Some(job) = now.jobs.get_mut(id) else { return };
-        job.text.push_str(more);
+        let more = job.veil.more(more);
+        if more.is_empty() {
+            return;
+        }
+        job.text.push_str(&more);
         let (tool, ask) = (job.tool.clone(), job.ask.clone());
         drop(now);
         if !tool.is_empty() {
@@ -384,13 +394,22 @@ fn heard(said: &Value) {
         }
         return;
     }
-    let Some(job) = now.jobs.remove(id) else { return };
+    let Some(mut job) = now.jobs.remove(id) else { return };
     now.used = Some(Instant::now());
     drop(now);
+    let rest = job.veil.rest();
+    if !rest.is_empty() {
+        job.text.push_str(&rest);
+        if !job.tool.is_empty() {
+            runner::send(job.tool.clone(), "ai.add".into(), json!({ "id": job.ask, "text": rest }));
+        }
+    }
     let done = if said["done"] == true {
         let mut value = said["value"].clone();
         if value.is_object() && !job.text.is_empty() {
             value["text"] = json!(job.text);
+        } else if let Some(text) = value["text"].as_str() {
+            value["text"] = json!(job.veil.show(text));
         }
         Ok(value)
     } else {
@@ -424,7 +443,7 @@ fn turn(tool: &str) {
 /// 等它做完。在工作线程上用。
 fn wait(wanted: Value, link: &str, seconds: u64) -> Result<Value, String> {
     let (to, from) = mpsc::channel();
-    let id = give(wanted, "", "", link, Box::new(move |done| _ = to.send(done)));
+    let id = give(wanted, "", "", link, Veil::default(), Box::new(move |done| _ = to.send(done)));
     let done = from.recv_timeout(Duration::from_secs(seconds)).unwrap_or_else(|_| {
         if let Some(id) = id {
             let mut now = helper();
@@ -523,13 +542,35 @@ fn ask(tool: &str, folder: &Path, data: Value, reply: Reply) {
     now.later.push(Later { tool: tool.into(), ask, go: Box::new(go) });
 }
 
+/// 用户没关、也不是开在这台电脑上的，就先把密钥、密码、邮箱换成代号。图片里的认不出来。
+fn veiled(link: &Link, data: &Value) -> (Veil, Value, Value) {
+    let mut veil = Veil::default();
+    let (mut system, mut turns) = (data["system"].clone(), data["turns"].clone());
+    let near = ["http://127.0.0.1", "http://localhost", "http://[::1]"].iter().any(|at| link.word("base").starts_with(at));
+    if near || !with(veils).unwrap_or(true) {
+        return (veil, system, turns);
+    }
+    let asked = veil.hide(system.as_str().unwrap_or_default());
+    for turn in turns.as_array_mut().into_iter().flatten() {
+        if let Some(text) = turn["text"].as_str() {
+            turn["text"] = json!(veil.hide(text));
+        }
+    }
+    let asked = veil.told(asked);
+    if !asked.is_empty() {
+        system = json!(asked);
+    }
+    (veil, system, turns)
+}
+
 /// 问一家。没成、还没答出字，又有备用的，就再问备用的那家一次。
 fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply) {
     let named = data["link"].as_str().unwrap_or_default();
     // 工具点名的模型、接着聊的编号都是原来那家的，换了家就不能用；整段对话本来就在 `turns` 里
     let own = named.is_empty() || named == link.id;
     let model = data["model"].as_str().filter(|one| own && !one.is_empty()).unwrap_or(link.model(data["size"] == "fast")).to_owned();
-    let wanted = json!({ "do": "ask", "link": link.given(), "model": model, "system": data["system"], "turns": data["turns"], "keep": data["keep"], "session": data["session"] });
+    let (veil, system, turns) = veiled(&link, &data);
+    let wanted = json!({ "do": "ask", "link": link.given(), "model": model, "system": system, "turns": turns, "keep": data["keep"], "session": data["session"] });
     let ask = data["id"].as_str().unwrap_or_default().to_owned();
     let (id, from) = (link.id.clone(), tool.clone());
     let finish: Finish = Box::new(move |done| {
@@ -550,7 +591,7 @@ fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply
             }
         }
     });
-    give(wanted, &from, &ask, &link.id, finish);
+    give(wanted, &from, &ask, &link.id, veil, finish);
 }
 
 // ---- 界面来找 ----
@@ -570,6 +611,9 @@ pub fn set_main(id: &str) -> Result<(), String> {
 /// 默认的用不了时换谁；空的是不换。
 pub fn set_spare(id: Option<&str>) -> Result<(), String> {
     with(|db| set_fact(db, "spare", id.unwrap_or_default()))
+}
+pub fn set_veil(on: bool) -> Result<(), String> {
+    with(|db| set_fact(db, "veil", if on { "on" } else { "off" }))
 }
 pub fn set_pick(tool: &str, link: Option<&str>) -> Result<(), String> {
     with(|db| pick(db, tool, link))
@@ -640,11 +684,13 @@ pub fn remove(id: &str) -> Result<bool, String> {
 pub fn try_out(id: &str, asked: Option<&str>) -> Result<String, String> {
     let one = link(id)?;
     let model = one.model(true).to_owned();
-    let wanted = json!({ "do": "ask", "link": one.given(), "model": model, "turns": [{ "role": "user", "text": asked.unwrap_or("Reply with one short greeting.") }] });
+    let asked = asked.unwrap_or("Reply with one short greeting.");
+    let (veil, system, turns) = veiled(&one, &json!({ "turns": [{ "role": "user", "text": asked }] }));
+    let wanted = json!({ "do": "ask", "link": one.given(), "model": model, "system": system, "turns": turns });
     let done = wait(wanted, id, 90);
     let noted = done.as_ref().map(Value::clone).map_err(|line| Trouble::new(line.split(':').nth(1).unwrap_or("other")));
     note("", id, &model, &noted);
-    Ok(done?["text"].as_str().unwrap_or_default().to_owned())
+    Ok(veil.show(done?["text"].as_str().unwrap_or_default()))
 }
 
 #[cfg(test)]
@@ -711,6 +757,14 @@ mod tests {
         assert_eq!(links(&db).unwrap()[0].secret, "sk-secret-key-3f9a");
         save(&db, Some(&id), &json!({ "base": "https://evil.example.com" }), None).unwrap();
         assert_eq!(links(&db).unwrap()[0].secret, "");
+    }
+
+    #[test]
+    fn hides_by_default_until_turned_off() {
+        let db = book();
+        assert!(veils(&db).unwrap());
+        set_fact(&db, "veil", "off").unwrap();
+        assert_eq!(state_of(&db).unwrap()["veil"], false);
     }
 
     #[test]

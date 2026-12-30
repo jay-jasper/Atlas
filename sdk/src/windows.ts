@@ -30,11 +30,15 @@ export interface Moved {
 /** 屏幕的比例，或者确切的位置。 */
 export type Place = { frame: Rect; gap?: number; margin?: number; screen?: number } | { bounds: Rect };
 
-export type Edge = "left" | "right" | "top" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "bottom1" | "bottom2" | "bottom3";
+/** 屏幕的四条边和四个角。 */
+export type Edge = "left" | "right" | "top" | "bottom" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
 
 export interface Snapping {
-  /** 空的就是关掉。 */
-  zones: { at: Edge; frame: Rect }[];
+  /**
+   * 拖到哪条边、哪个角就放到哪；空的就是关掉。`part` 是只管这条边的一截，从左或从上算的几分之几，例如 `[0, 0.5]`；不写是整条。
+   * 角上没写的，按碰到的那条边算。两块屏之间的边也算，指针停一下才出预览。
+   */
+  zones: { at: Edge; part?: [from: number, to: number]; frame: Rect }[];
   gap: number;
   margin: number;
   /** 不管的应用。 */
@@ -47,13 +51,19 @@ export interface Snapping {
   drag?: string;
   /** 并排放好的两个窗口，拖中间的边时一起变。 */
   link?: boolean;
+  /** 窗口拖到屏幕正中附近时画出中线，松手对准。 */
+  center?: boolean;
+  /** 按住 `⇧` 拖窗口时能放进的几块，用屏幕的比例写。 */
+  areas?: Rect[];
+  /** 用户按住 `⌃⌥` 不动时告诉 `onHold`。读屏软件开着时不会来。 */
+  hold?: boolean;
 }
 
 /** 用手势放好的一个窗口。没放成就只有 `error`。 */
 export interface Snapped extends Partial<Moved> {
   id: number;
-  /** 拖到边缘、甩、轻扫，还是跟着旁边的窗口一起变。 */
-  by?: "edge" | "throw" | "swipe" | "link";
+  /** 拖到边缘或自己的几块里、甩、轻扫、跟着旁边的窗口一起变，还是对准了屏幕正中。 */
+  by?: "edge" | "throw" | "swipe" | "link" | "center";
   error?: string;
 }
 
@@ -102,6 +112,8 @@ export const windows = {
   snap: (rules: Snapping) => call("windows.snap", rules),
   onSnapped: (done: (result: Snapped) => void) =>
     host.on("windows.snapped", (event) => done(event as unknown as Snapped)),
+  /** `snap` 里写了 `hold` 才有：按住 `⌃⌥` 0.8 秒没动是 `true`，松开、动了指针、按了别的键是 `false`。 */
+  onHold: (done: (on: boolean) => void) => host.on("windows.hold", (event) => done((event as { on: boolean }).on)),
   /** `systemSnap` 是 macOS 自己的贴靠开着没有；开着时 Atlas 的不动。 */
   status: () => call<{ allowed: "all" | "some" | "none"; systemSnap: boolean }>("windows.status"),
   /** 打开系统设置里管贴靠的那一页。 */

@@ -1,6 +1,6 @@
 // 剪贴板，和把内容放进用户正在用的应用。
 import { host } from "nsh";
-import { call } from "./host";
+import { call, post } from "./host";
 
 /** 新复制的一份内容。全部格式由 Atlas 加密存着，用 `id` 找。 */
 export interface Copied {
@@ -54,7 +54,7 @@ export const clipboard = {
   /** 下一次复制的不记。 */
   skipNext: () => call("clipboard.skipNext"),
   status: () => call<{ access: Access }>("clipboard.status"),
-  /** 图片缩小到最长边 `size`，返回能直接显示的地址；不是图片就是 `null`。 */
+  /** 图片缩小到最长边 `size`，返回能直接显示的地址；文件是它第一页的样子或者图标。都没有就是 `null`。 */
   image: (id: string, size: number) => call<string | null>("clipboard.image", { id, size }),
   /** 几个应用的图标，能直接当图片地址，编号是 `Copied` 里的 `source`。找不到的不在里面。 */
   icons: (apps: string[]) => call<Record<string, string>>("clipboard.icons", { apps }),
@@ -67,6 +67,8 @@ export const clipboard = {
   save: (id: string, name: string) => call<{ name: string } | null>("clipboard.save", { id, name }),
   /** 现在剪贴板里的文字。 */
   current: () => call<string | null>("clipboard.current"),
+  /** 用户刚按住这几条时调用（`onTouchStart`）：指针拖出窗口，就能放进别的应用。只有 Mac 有。 */
+  drag: (ids: string[]) => post("clipboard.drag", { ids }),
   /** 删掉存着的内容。 */
   forget: (ids: string[]) => call("clipboard.forget", { ids }),
   /** 只留这些，别的都删。 */
@@ -77,7 +79,7 @@ export const clipboard = {
 
 /**
  * 收起面板，放进用户正在用的应用。要 `text.insert`。
- * `restore` 用完把剪贴板还原，`cursor` 是插入以后光标停在第几个字符。系统没让 Atlas 控制其他应用时，只放进剪贴板，返回 `copied: true`。
+ * `restore` 用完把剪贴板还原，`cursor` 是插入以后光标停在第几个字符。系统没让 Atlas 控制其他应用，或者插入前用户换了应用，就只放进剪贴板，返回 `copied: true`。
  */
 export const insert = (content: Content & { restore?: boolean; cursor?: number }) => call<{ copied: boolean }>("text.insert", content);
 

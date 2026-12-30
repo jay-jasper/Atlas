@@ -11,7 +11,8 @@ export { Answers, type AnswersProps, Editor, type EditorProps } from "./Answers"
 export { addAddress, copyText, type Result, results, type Selected, selection } from "./results";
 export { type Notice, notify } from "./notify";
 export { type OtherCommand, tools } from "./tools";
-export { type Activity, activity, type Shown } from "./activity";
+export { type Rates, rates } from "./rates";
+export { type Activity, activity, type ActivityButton, type Shown } from "./activity";
 export { type Ended, program, type Ran, type Running, type RunOptions } from "./program";
 export { ai, type AiAnswer, AiError, type AiJob, type AiLink, type AiNow, type AiQuestion, type AiTurn, AiLine, AiTrouble } from "./ai";
 export { widget, type WidgetRow } from "./widget";

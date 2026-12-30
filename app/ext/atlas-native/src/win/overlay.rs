@@ -84,7 +84,7 @@ fn outside(x: f64, y: f64, w: f64, h: f64, corner: f64) -> f64 {
     dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - corner
 }
 
-/// 窗口会落在哪的框。
+/// 窗口会落在哪的框，很窄的就是一条线。
 #[derive(Default)]
 pub struct Preview(Option<Layer>);
 
@@ -100,7 +100,7 @@ impl Preview {
         }
         let (accent, scale) = (accent(), ax::scale_at(r.x + r.w / 2.0, r.y + r.h / 2.0));
         _ = self.0.as_ref().map(|layer| layer.show(r, |x, y| {
-            let far = outside(x, y, r.w, r.h, 8.0 * scale);
+            let far = outside(x, y, r.w, r.h, (8.0 * scale).min(r.w / 2.0).min(r.h / 2.0));
             // 边上半个像素慢慢变淡，看着才不毛糙
             let edge = (0.5 - far).clamp(0.0, 1.0);
             let border = (0.5 + far + 2.0 * scale).clamp(0.0, 1.0);

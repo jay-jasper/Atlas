@@ -7,6 +7,7 @@ import * as layout from "./home";
 import { EMPTY, type Home, layoutOf, type Style } from "./home";
 import { chainNames, chainOf } from "./chains";
 import { isSetting, settingNames, settingTitle } from "./find";
+import { LOOKS_INSIDE } from "./only";
 import { t } from "./text";
 import { FILES_PAGE, type Row } from "./search";
 import { setBrought, type ToolLook } from "./state";
@@ -225,7 +226,7 @@ export function rowOf(id: string): Row | undefined {
 export function tellSearch(): void {
   const mine = things().filter((one) => one.kind === "app" || one.kind === "system" || one.kind === "file" || one.kind === "folder");
   Search.setCommands([
-    { id: FILES_PAGE, title: placeTitle(FILES_PAGE), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files"], tool: "" },
+    { id: FILES_PAGE, title: placeTitle(FILES_PAGE), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files", ...(LOOKS_INSIDE ? ["文件内容", "File contents"] : [])], tool: "" },
     { id: SUMS_PAGE, title: placeTitle(SUMS_PAGE), alias: "", names: ["Calculator history", "算过的"], keywords: ["计算器", "Calculator"], tool: "" },
     ...installed().filter((tool) => tool.enabled).flatMap((tool) =>
       seen(tool).map((c) => ({ id: c.id, title: c.title, alias: "", names: c.names ?? [], keywords: c.keywords, tool: tool.name })),

@@ -101,30 +101,68 @@ pub fn screen_of(screens: &[Screen], window: Rect) -> usize {
 
 /// 离屏幕边多近算碰到。
 const EDGE: f64 = 5.0;
+/// 挨着另一块屏的边，指针会直接滑过去，要宽一些才停得住。
+const SEAM: f64 = 24.0;
 /// 离角多近算角。
 const CORNER: f64 = 80.0;
 
-/// 指针碰到了屏幕的哪个边或角。
-pub fn edge_at(screen: Rect, x: f64, y: f64) -> Option<&'static str> {
-    let (left, right) = (x - screen.x, screen.right() - x);
-    let (top, bottom) = (y - screen.y, screen.bottom() - y);
-    let (at_left, at_right, at_top, at_bottom) = (left <= EDGE, right <= EDGE, top <= EDGE, bottom <= EDGE);
-    if !(at_left || at_right || at_top || at_bottom) {
-        return None;
-    }
-    let corner = |horizontal: f64, vertical: f64| horizontal <= CORNER && vertical <= CORNER;
-    Some(match () {
-        _ if corner(left, top) => "topLeft",
-        _ if corner(right, top) => "topRight",
-        _ if corner(left, bottom) => "bottomLeft",
-        _ if corner(right, bottom) => "bottomRight",
-        _ if at_left => "left",
-        _ if at_right => "right",
-        _ if at_top => "top",
-        _ if left < screen.w / 3.0 => "bottom1",
-        _ if left < screen.w * 2.0 / 3.0 => "bottom2",
-        _ => "bottom3",
-    })
+/// 指针碰到了屏幕的哪里。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Touch {
+    /// 第几块屏。
+    pub screen: usize,
+    pub corner: Option<&'static str>,
+    pub side: &'static str,
+    /// 从左或从上算，在这条边的几分之几。
+    pub along: f64,
+    /// 这条边那头是另一块屏，指针可能只是路过。
+    pub seam: bool,
+}
+
+/// 指针碰到了哪块屏的哪条边、哪个角。
+pub fn touch(screens: &[Screen], x: f64, y: f64) -> Option<Touch> {
+    let screen = screens.iter().position(|s| s.frame.contains(x, y))?;
+    let f = screens[screen].frame;
+    let other = |x: f64, y: f64| screens.iter().enumerate().any(|(i, s)| i != screen && s.frame.contains(x, y));
+    let sides = [
+        ("left", x - f.x, other(f.x - 1.0, y)),
+        ("right", f.right() - x, other(f.right() + 1.0, y)),
+        ("top", y - f.y, other(x, f.y - 1.0)),
+        ("bottom", f.bottom() - y, other(x, f.bottom() + 1.0)),
+    ];
+    let hit = |&&(_, far, seam): &&(&str, f64, bool)| far <= if seam { SEAM } else { EDGE };
+    // 同时碰到两条，先算真的到头的那条
+    let &(side, _, seam) = sides.iter().filter(hit).min_by_key(|(.., seam)| *seam)?;
+    let [left, right, top, bottom] = sides.map(|(_, far, _)| far <= CORNER);
+    let corner = match () {
+        _ if left && top => Some("topLeft"),
+        _ if right && top => Some("topRight"),
+        _ if left && bottom => Some("bottomLeft"),
+        _ if right && bottom => Some("bottomRight"),
+        _ => None,
+    };
+    let along = if matches!(side, "left" | "right") { (y - f.y) / f.h } else { (x - f.x) / f.w };
+    Some(Touch { screen, corner, side, along, seam })
+}
+
+/// 离正中多近就对准。
+const NEAR: f64 = 8.0;
+
+/// 窗口的中线靠近屏幕的中线：对准以后在哪，和要画的竖线、横线。占满一个方向的，那个方向不算。
+pub fn centered(area: Rect, window: Rect) -> (Rect, [Option<Rect>; 2]) {
+    let (x, y) = (area.x + (area.w - window.w) / 2.0, area.y + (area.h - window.h) / 2.0);
+    let across = (window.x - x).abs() <= NEAR && window.w < area.w - 1.0;
+    let down = (window.y - y).abs() <= NEAR && window.h < area.h - 1.0;
+    let to = Rect { x: if across { x.round() } else { window.x }, y: if down { y.round() } else { window.y }, ..window };
+    let upright = Rect { x: area.x + area.w / 2.0 - 1.0, w: 2.0, ..area };
+    let level = Rect { y: area.y + area.h / 2.0 - 1.0, h: 2.0, ..area };
+    (to, [across.then_some(upright), down.then_some(level)])
+}
+
+/// 指针底下是第几块；叠着的，选正中离指针最近的。
+pub fn under(all: &[Rect], x: f64, y: f64) -> Option<usize> {
+    let far = |r: &Rect| (r.x + r.w / 2.0 - x).hypot(r.y + r.h / 2.0 - y);
+    (0..all.len()).filter(|&i| all[i].contains(x, y)).min_by(|&a, &b| far(&all[a]).total_cmp(&far(&all[b])))
 }
 
 /// 圆环上的八个方向，从右边开始逆时针数。
@@ -243,13 +281,48 @@ mod tests {
 
     #[test]
     fn edges_and_corners() {
-        let screen = r(68.0, -1080.0, 1920.0, 1080.0);
-        let at = |x: f64, y: f64| edge_at(screen, x, y);
+        let screens = [Screen { frame: r(68.0, -1080.0, 1920.0, 1080.0), area: AREA }];
+        let at = |x: f64, y: f64| touch(&screens, x, y).map(|t| t.corner.unwrap_or(t.side));
         assert_eq!(at(1000.0, -500.0), None);
         assert_eq!((at(68.0, -500.0), at(1987.0, -500.0), at(1000.0, -1080.0)), (Some("left"), Some("right"), Some("top")));
         assert_eq!((at(68.0, -1079.0), at(1987.0, -20.0)), (Some("topLeft"), Some("bottomRight")));
-        assert_eq!((at(300.0, -1.0), at(1000.0, -1.0), at(1800.0, -1.0)), (Some("bottom1"), Some("bottom2"), Some("bottom3")));
         // 角落附近但没碰到边，不算
         assert_eq!(at(100.0, -1050.0), None);
+        // 在这条边的哪一截；角上也说得出是哪条边
+        let along = |x: f64, y: f64| touch(&screens, x, y).map(|t| (t.side, t.along));
+        assert_eq!((along(68.0 + 480.0, -1.0), along(68.0, -540.0)), (Some(("bottom", 0.25)), Some(("left", 0.5))));
+        assert_eq!(along(68.0, -1053.0), Some(("left", 0.025)));
+    }
+
+    #[test]
+    fn the_edge_between_two_screens() {
+        // 右边那块矮一些，低 200 点
+        let screens = [r(0.0, 0.0, 1000.0, 1000.0), r(1000.0, 200.0, 800.0, 600.0)].map(|frame| Screen { frame, area: frame });
+        let at = |x: f64, y: f64| touch(&screens, x, y).map(|t| (t.screen, t.corner.unwrap_or(t.side), t.seam));
+        // 两边各自能贴，而且比到头的边宽
+        assert_eq!((at(980.0, 500.0), at(1020.0, 500.0)), (Some((0, "right", true)), Some((1, "left", true))));
+        assert_eq!((at(970.0, 500.0), at(1030.0, 500.0)), (None, None));
+        // 同一条边上没挨着的那截，还是到头的边
+        assert_eq!((at(980.0, 100.0), at(998.0, 100.0)), (None, Some((0, "right", false))));
+        // 角上：上边到头了就不用等
+        assert_eq!((at(1010.0, 201.0), at(1010.0, 240.0)), (Some((1, "topLeft", false)), Some((1, "topLeft", true))));
+    }
+
+    #[test]
+    fn lines_up_with_the_middle() {
+        let area = r(0.0, 40.0, 1000.0, 800.0);
+        let (to, [upright, level]) = centered(area, r(305.0, 100.0, 400.0, 300.0));
+        assert_eq!((to, upright, level), (r(300.0, 100.0, 400.0, 300.0), Some(r(499.0, 40.0, 2.0, 800.0)), None));
+        let (to, [upright, level]) = centered(area, r(100.0, 284.0, 400.0, 300.0));
+        assert_eq!((to, upright, level), (r(100.0, 290.0, 400.0, 300.0), None, Some(r(0.0, 439.0, 1000.0, 2.0))));
+        assert_eq!(centered(area, r(309.0, 100.0, 400.0, 300.0)).1, [None, None]);
+        // 和屏幕一样高的，左右拖时不一直亮着横线
+        assert_eq!(centered(area, r(100.0, 40.0, 400.0, 800.0)).1, [None, None]);
+    }
+
+    #[test]
+    fn overlapping_areas_pick_the_nearest_middle() {
+        let all = [r(0.0, 0.0, 600.0, 800.0), r(400.0, 0.0, 600.0, 800.0)];
+        assert_eq!([(100.0, 10.0), (450.0, 10.0), (550.0, 10.0), (1200.0, 10.0)].map(|(x, y)| under(&all, x, y)), [Some(0), Some(0), Some(1), None]);
     }
 }

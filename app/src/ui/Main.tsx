@@ -3,7 +3,7 @@ import { cleanup, computed, effect, type InputRef, type JSX, keymap, type MouseE
 import { Shell } from "atlas-native";
 import { Input, TitleBar } from "nsh/base";
 import { currentWindow, Window, type WindowRef } from "nsh/desktop";
-import { FINDABLE, type Page, PAGE_IDS, seek } from "../find";
+import { alsoOf, FINDABLE, type Page, PAGE_IDS, seek } from "../find";
 import { hotkeyTroubles } from "../hotkeys";
 import { checkMarket, loadBundled, marketTime, updates } from "../market";
 import { onDock } from "../dock";
@@ -129,10 +129,17 @@ export function Main(props: MainProps) {
     const wanted = text().trim().toLowerCase();
     if (!wanted) return [];
     const fits = (...words: string[]) => words.some((word) => word.toLowerCase().includes(wanted));
-    const settings = PAGE_IDS.flatMap((id) => {
+    // 名字对得上的在前；靠别的叫法找到的在后，整页的先于一项
+    const [named, pages, items] = [[], [], []] as { title: string; page: Page; tool: null; key: string }[][];
+    for (const id of PAGE_IDS) {
+      const page = { title: t(`main.${id}`), page: id, tool: null, key: "" };
       const inside = FINDABLE[id].filter((key) => fits(t(key)));
-      return inside.length ? inside.map((key) => ({ title: t(key), page: id, tool: null, key: key as string })) : fits(t(`main.${id}`)) ? [{ title: t(`main.${id}`), page: id, tool: null, key: "" }] : [];
-    });
+      named!.push(...inside.map((key) => ({ ...page, title: t(key), key })));
+      if (!inside.length && fits(page.title)) named!.push(page);
+      else if (fits(...alsoOf(id))) pages!.push(page);
+      items!.push(...FINDABLE[id].filter((key) => !inside.includes(key) && fits(...alsoOf(key))).map((key) => ({ ...page, title: t(key), key })));
+    }
+    const settings = [...named!, ...pages!, ...items!];
     const mine = tools().filter((tool) => fits(tool.name, tool.summary ?? "", ...tool.commands.map((c) => c.title)));
     return [...mine.map((tool) => ({ title: tool.name, page: "tools" as Page, tool, key: "" })), ...settings].slice(0, 30);
   });

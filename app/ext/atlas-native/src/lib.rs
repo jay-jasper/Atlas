@@ -38,9 +38,12 @@ mod selection;
 mod sync;
 mod syncing;
 #[cfg(target_os = "macos")]
+mod tap;
+#[cfg(target_os = "macos")]
 mod twice;
 mod tools;
 mod typing;
+mod veil;
 mod windows;
 
 use std::{
@@ -403,6 +406,26 @@ impl Search {
         Ok(found.await)
     }
 
+    /// 里面写着这几个字的文件，最近改的在前，`sort` 是 `big` 时大的在前。和 `files` 分开：比按名字找慢，用户要了才问。
+    /// 只有 Mac 有，Windows 上总是空的，界面上也不提。
+    pub async fn files_with(sys: System, text: String, only: Only, sort: String, limit: u32) -> Result<Vec<Hit>, String> {
+        atlas_only(&sys)?;
+        #[cfg(windows)]
+        let found = {
+            _ = (text, only, sort, limit);
+            vec![]
+        };
+        #[cfg(not(windows))]
+        let found = off_thread(move || {
+            let mut all: Vec<_> = files::within(&text, &only.clean(), &file_roots()).into_iter().map(file_hit).map(measured).collect();
+            sort_files(&mut all, if sort.is_empty() { "new" } else { &sort });
+            all.truncate(limit as usize);
+            all
+        })
+        .await;
+        Ok(found)
+    }
+
     /// 最近打开过的文件，刚打开的在前。
     pub async fn recent_files(sys: System, limit: u32) -> Result<Vec<Hit>, String> {
         atlas_only(&sys)?;
@@ -606,16 +629,13 @@ impl Shell {
         Ok(off_thread(move || apps::put_back(&PathBuf::from(from), &PathBuf::from(to))).await)
     }
 
-    /// 把文字贴到用户正在用的应用里，剪贴板还是原来的。没有“辅助功能”权限时做不到，返回 `false`。
+    /// 把文字贴到用户正在用的应用里，剪贴板还是原来的。没有“辅助功能”权限，或者等的时候用户换了应用，就做不到，返回 `false`。
     pub async fn put_text(sys: System, text: String) -> Result<bool, String> {
         atlas_only(&sys)?;
         if windows::ax::allowed() == windows::ax::Allowed::None {
             return Ok(false);
         }
-        Ok(off_thread(move || {
-            typing::insert(&clipboard::board::Snapshot::text(&text), true, 0);
-            true
-        }).await)
+        Ok(off_thread(move || typing::insert(&clipboard::board::Snapshot::text(&text), true, 0)).await)
     }
 
     /// 正在运行的应用在哪。
@@ -1234,6 +1254,12 @@ impl Ai {
     pub async fn set_spare(sys: System, id: Option<String>) -> Result<(), String> {
         atlas_only(&sys)?;
         waited(move || ai::set_spare(id.as_deref())).await
+    }
+
+    /// 发给 AI 前要不要遮住密钥和邮箱。
+    pub async fn set_veil(sys: System, on: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::set_veil(on)).await
     }
 
     /// 一个工具固定用哪家；空的是跟随默认。

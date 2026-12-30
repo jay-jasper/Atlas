@@ -1,4 +1,11 @@
-// 找文件时的条件：`*.pdf 上周 >10MB`。认得出的拿走，剩下的是名字。
+// 找文件时的条件：`*.pdf 上周 >10MB`。认得出的拿走，剩下的是名字。最前面写 `内容:` 的，找的是文件里面的字。
+import { platform } from "nsh";
+
+/** 能不能按文件里面的字找。靠系统的索引，Windows 上没有做，界面上就不提。 */
+export const LOOKS_INSIDE = platform.os === "macos";
+/** `内容:合同`、`content:contract`：要找的是冒号后面的。不是这样写的是 `null`。 */
+export const withinOf = (text: string): string | null => (LOOKS_INSIDE ? (/^\s*(?:内容|content)\s*[:：](.*)$/is.exec(text)?.[1]?.trim() ?? null) : null);
+
 export interface Only {
   ends: string[];
   over?: number;

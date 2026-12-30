@@ -29,7 +29,7 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" => Some(Level::Normal),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" => Some(Level::Normal),
         "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" => Some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
     }
@@ -78,6 +78,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("ui.look", ""),
     ("ui.card", ""),
     ("widget.set", ""),
+    // 不涉及用户的东西，但会让 Atlas 去连欧洲央行，所以要写进清单
+    ("rates.now", "rates.read"),
     ("menuBar.set", ""),
     ("menuBar.menu", ""),
     ("ui.ask", ""),
@@ -102,6 +104,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("activity.set", ""),
     ("activity.watch", "activity.read"),
     ("activity.press", "activity.read"),
+    ("activity.button", "activity.read"),
     ("activity.outcomes", "activity.read"),
     ("ui.guide", "program"),
     ("program.run", "program"),
@@ -122,6 +125,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("queue.start", "text.insert"),
     ("queue.next", "text.insert"),
     ("queue.stop", "text.insert"),
+    ("clipboard.drag", "clipboard.read"),
     ("clipboard.files", "clipboard.read"),
     ("clipboard.forget", "clipboard.read"),
     ("clipboard.icons", "clipboard.read"),
@@ -276,6 +280,13 @@ mod tests {
         for bad in ["file:///etc/passwd", "javascript:alert(1)", "x-apple.systempreferences:", "https://", "example.com", "https://a b"] {
             assert!(!is_link(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn rates_must_be_declared() {
+        assert_eq!((needs("rates.now"), level("rates.read")), (Some("rates.read"), Some(Level::Normal)));
+        let m = parse(&sample().to_string()).unwrap();
+        assert_eq!(check(&m, &Grants::new(), "rates.read"), Verdict::Undeclared);
     }
 
     #[test]

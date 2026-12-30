@@ -237,12 +237,16 @@ fn build(mtm: MainThreadMarker, items: &[Item], press: &Press) -> Retained<NSMen
         let image = match (&item.symbol, &item.icon) {
             (Some(name), _) if !name.is_empty() => NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None),
             (_, Some(path)) => NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(&path.to_string_lossy())).inspect(|image| {
-                image.setSize(NSSize::new(16.0, 16.0));
+                image.setSize(NSSize::new(18.0, 18.0)); // 自带的图标四边留了空，这么大才和系统符号一样
                 image.setTemplate(true);
             }),
             _ => None,
         };
         row.setImage(image.as_deref());
+        // macOS 27 起系统默认把菜单里的图标藏掉，要一项项说明留着
+        if row.respondsToSelector(sel!(setPreferredImageVisibility:)) {
+            let () = unsafe { msg_send![&row, setPreferredImageVisibility: 1_isize] };
+        }
         if let Some(note) = item.note.as_deref().filter(|note| !note.is_empty()) {
             row.setSubtitle(Some(&NSString::from_str(note)));
         }
@@ -487,6 +491,34 @@ mod tests {
         assert!(matches!(&shown.parts[0].what, What::Graph(all) if all.len() == MOST && all.iter().all(|v| *v == 1.0)));
         assert!(matches!(&shown.parts[1].what, What::Text(text) if text.chars().count() == LONG));
         assert_eq!(shown.parts[2].what, What::Meter(0.0));
+    }
+
+    /// 官方工具菜单里的每一项都有图标，名字也没写错。没写的用命令自己的，见 `bar.ts`。
+    #[test]
+    fn every_official_menu_item_has_an_icon() {
+        use crate::tools::manifest::{Entry, Manifest, MenuItem};
+        fn walk(tool: &str, all: &[Entry]) {
+            for one in all {
+                let Entry::Item(item) = one else { continue };
+                let MenuItem { symbol, icon, items, command, id, .. } = &**item;
+                if !symbol.is_empty() {
+                    assert!(NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(symbol), None).is_some(), "{tool}: 没有 {symbol}");
+                }
+                assert!(!symbol.is_empty() || !icon.is_empty() || !command.is_empty() || (id.is_empty() && items.is_empty()), "{tool}: {item:?}");
+                walk(tool, items);
+            }
+        }
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools");
+        let mut seen = 0;
+        for folder in std::fs::read_dir(tools).unwrap().flatten().map(|one| one.path()) {
+            let Ok(text) = std::fs::read_to_string(folder.join("atlas.json")) else { continue };
+            let manifest: Manifest = serde_json::from_str(&text).unwrap();
+            let Some(bar) = manifest.menu_bar else { continue };
+            assert!(bar.icon.is_some_and(|icon| folder.join(icon).is_file()), "{} 要有自己的菜单栏图标", manifest.id);
+            walk(&manifest.id, &bar.menu);
+            seen += 1;
+        }
+        assert!(seen > 6);
     }
 
     #[test]

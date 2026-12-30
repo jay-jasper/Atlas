@@ -71,7 +71,7 @@ export function General() {
         <Line colors={pageColors()} find="settings.login" title={t("settings.login")} note={refused() ? t("settings.loginRefused") : undefined}>
           <Toggle label={t("settings.login")} on={opensAtLogin()} onChange={async (on) => refused.set(!(await openAtLogin(on)))} />
         </Line>
-        <Line colors={pageColors()} find="settings.language" title={t("settings.language")}>
+        <Line colors={pageColors()} find="settings.language" title={t("settings.language")} note={t("settings.languageNote")}>
           <Choice colors={pageColors()} label={t("settings.language")} options={languages()} value={language()} onChange={chooseLanguage} />
         </Line>
         <Line colors={pageColors()} find="settings.menuBar" title={t("settings.menuBar")} note={t("settings.menuBarNote")}>

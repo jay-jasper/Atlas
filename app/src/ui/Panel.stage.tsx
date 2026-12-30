@@ -22,12 +22,14 @@ const many = Array.from({ length: 12 }, (_, i) => make(`many/${i}`, `测试命�
 const maps: Tool = { id: "maps", name: "地图", category: "launcher", enabled: true, commands: [{ ...make("maps/go", "查路线"), arguments: [place] }, { ...make("maps/by", "怎么走"), arguments: [place, way] }] };
 const reader: Tool = { id: "reader", name: "朗读", category: "speech", enabled: true, commands: [{ ...make("reader/go", "念出来"), accepts: ["text"] }, { ...make("reader/shrink", "压小"), accepts: ["files"] }] };
 const chat: Tool = { id: "atlas.chat", name: "AI 对话", category: "ai", enabled: true, commands: [{ ...make("atlas.chat/chat", "问 AI"), mode: "view", accepts: ["text"] }] };
+const manager = (enabled: boolean): Tool => ({ id: "atlas.apps", name: "应用管理", category: "system", enabled, commands: [{ ...make("atlas.apps/desk", "应用管理"), mode: "window" }] });
 const useTools = (stage?: string | null) =>
   setTools([
     { id: "windows", name: "窗口管理", category: "desktop", enabled: true, home: ["windows/right"], widget: ["windows/left", "windows/right"], commands: [{ ...make("windows/left", "左半屏", ["Left Half"]), preview: { frame: [0, 0, 0.5, 1] } }, make("windows/right", "右半屏", ["Right Half"])] },
     ...(stage === "fill" ? [maps] : []),
     ...(stage === "takes" ? [reader] : []),
     ...(stage === "chat" ? [chat] : []),
+    ...(stage === "manager" || stage === "managerOff" ? [manager(stage === "manager")] : []),
     { id: "many", name: "很多命令", category: "developer", enabled: true, home: many.slice(0, 3).map((c) => c.id), commands: many },
     { id: "off", name: "取色", category: "color", enabled: false, commands: [make("off/pick", "吸取颜色")] },
     {

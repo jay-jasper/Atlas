@@ -24,11 +24,11 @@ const FIRST_LOOK: Duration = Duration::from_millis(60);
 const SECOND_LOOK: Duration = Duration::from_millis(80);
 /// 工具最晚多久给出内容，超过就算了。
 const ANSWER: Duration = Duration::from_secs(3);
-/// 多久看一次安全输入和授权。
 /// 展开以后多久还能按退格换回去。
 const REGRET: Duration = Duration::from_secs(10);
 /// 比这长的不换回去，要一个字一个字地删。
 const REGRET_MOST: usize = 300;
+/// 多久看一次安全输入和授权。
 const CHECK: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Deserialize)]
@@ -231,7 +231,7 @@ fn regret(keys: u64) {
             return;
         }
         typing::delete(rest.len());
-        typing::insert(&Snapshot::text(&done.typed), true, 0);
+        typing::insert_into(Some(done.app), &Snapshot::text(&done.typed), true, 0);
         TYPED.store(0, Ordering::Relaxed);
     });
 }
@@ -277,7 +277,7 @@ fn watch() {
             (active.tool.clone(), active.rules.paused)
         };
         let listening = keys::listen();
-        // 点一下密码框也会打开安全输入，连着两次都是同一个应用才算占着
+        // 点一下密码框也会打开安全输入，连着两次都开着、说的也是同一个应用才算
         let now = typing::secure_holder();
         let secure = now.clone().filter(|_| now == blocker);
         blocker = now;
@@ -343,7 +343,10 @@ pub fn call(tool: &str, name: &str, data: Value) -> Result<Value, String> {
             if let Some(html) = order.html {
                 content.0[0].push(("public.html".into(), html.into_bytes()));
             }
-            typing::insert(&content, true, back);
+            // 删掉缩写的工夫用户换了应用：不放，内容在剪贴板里，让工具告诉他
+            if !typing::insert_into(Some(pending.app), &content, true, back) {
+                return Err("text:away".into());
+            }
             let undo = lock(&ACTIVE).as_ref().is_some_and(|a| a.rules.undo);
             if undo && back == 0 && text.graphemes(true).count() <= REGRET_MOST {
                 let typed = hit.typed + &hit.tail.map(String::from).unwrap_or_default();

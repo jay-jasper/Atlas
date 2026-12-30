@@ -12,10 +12,11 @@ import { chainOf } from "../chains";
 import { ai } from "../ai";
 import { canGo, goesTo, goOf, goRows, searchWeb, toggleGo } from "../elsewhere";
 import { settingAt, switchOf } from "../find";
+import { LOOKS_INSIDE, readOnly, withinOf } from "../only";
 import { pref } from "../prefs";
 import { rememberSum, SUMS_PAGE, sumsLike } from "../sums";
 import { canKeep, keepThing } from "../things";
-import { createSearch, FILES_PAGE, type FileSort, findFiles, hide, isPinned, isRunning, learnPick, past, readRunning, recentFiles, recordUse, remember, type Row, togglePin, usedCount } from "../search";
+import { createSearch, FILES_PAGE, type FileSort, findFiles, findWithin, hide, isPinned, isRunning, learnPick, lookedFor, past, readRunning, recentFiles, recordUse, remember, type Row, togglePin, usedCount, WITHIN_DELAY } from "../search";
 import { colors, glass, fontOf, Skinned, skinOf } from "../state";
 import { isPath } from "../spot";
 import { alpha } from "../theme";
@@ -50,6 +51,10 @@ const OFFERS = 3;
 const MARKET = "market";
 /** 在搜索框里问 AI，交给它。 */
 const CHAT = "atlas.chat/chat";
+/** 卸载交给它：列出会清掉什么，用户点了才动手。 */
+const MANAGER = "atlas.apps";
+/** 它管得了的应用。系统自带的、Atlas 自己不在里面；Safari 看着在“应用程序”里，其实是系统的。 */
+const canUninstall = (path: string) => platform.os === "macos" && /^(\/Users\/[^/]+)?\/Applications\/(?!(Safari|Atlas)\.app$)/.test(path);
 
 export interface PanelHandle {
   /** 面板打开了。刚才停在工具里就留在那，否则从头开始。 */
@@ -165,18 +170,22 @@ export function Panel(props: PanelProps) {
   const inSums = () => listing() === SUMS_PAGE && !inside();
   const files = signal<Row[] | null>(null);
   const sort = signal<FileSort>("");
+  /** “文件”那一页按里面写的字找，不按名字。直接写了 `内容:` 的也算。 */
+  const inner = signal(false);
+  const within = () => inner() || withinOf(query()) !== null;
   effect(() => {
     if (!inFiles()) return;
     const text = query().trim();
     let current = true;
     const by = sort();
+    const inside = within();
     const timer = setTimeout(() => {
-      void (text ? findFiles(text, by) : recentFiles()).then((rows) => {
+      void (!text ? recentFiles() : inside ? findWithin(text, by) : findFiles(text, by)).then((rows) => {
         if (!current) return;
         files.set(rows);
         cursor.set(text && rows.length ? 0 : -1);
       });
-    }, text ? 120 : 0);
+    }, !text ? 0 : inside ? WITHIN_DELAY : 120);
     cleanup(() => {
       current = false;
       clearTimeout(timer);
@@ -193,7 +202,7 @@ export function Panel(props: PanelProps) {
     if (handing() && !searching()) return takers().map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
     if (searching() || id === undefined) {
       if (editing()) return found().filter(canPlace);
-      if (!searching() || isPath(query().trim())) return found();
+      if (!searching() || isPath(query().trim()) || withinOf(query()) !== null) return found();
       // 后面接上市场里没装的，和拿这几个字还能去的地方
       const more = missing(query(), OFFERS).map((offer) => ({ id: offer.id, kind: "offer" as const, title: offer.name, value: offer.summary }));
       return [...found(), ...more, ...(pref("always") || !found().length ? goRows() : [])];
@@ -214,8 +223,14 @@ export function Panel(props: PanelProps) {
   const above = (count: number) => count * rowHeight() + heads().slice(0, count).filter(Boolean).length * HEAD;
   /** 列表最高多高。分了组就多一个组名的地方，免得正好切在组名上。 */
   const view = () => shownRows() * rowHeight() + (heads().some(Boolean) ? HEAD : 0);
+  /** 按里面的字找时，找的是哪几个字，不带条件。 */
+  const wantedWords = () => {
+    const text = withinOf(query()) ?? query().trim();
+    return readOnly(text).name || text;
+  };
   const headText = (group: Group) => {
     const text = query().trim();
+    if (group === "files" && withinOf(text) !== null) return t("group.within", { text: wantedWords() });
     if (group === "go") return t(rows().every((row) => row.kind === "go") ? "go.title" : "go.with", { text });
     return t(group === "found" ? "group.found" : group === "files" ? "group.files" : "group.offers");
   };
@@ -298,6 +313,7 @@ export function Panel(props: PanelProps) {
   const goTo = (to: string[]) => {
     type("");
     files.set(null);
+    inner.set(false);
     handing.set(false);
     tool.set(null);
     card.set(null);
@@ -385,12 +401,13 @@ export function Panel(props: PanelProps) {
   const askAi = () => runCommand(CHAT, { text: query().trim(), args: { send: "yes" } });
   const chats = () => commands().get(CHAT)?.tool.enabled === true;
   /** 按 Tab 能不能问：打路径时它进文件夹，命令有格子要填时它走格子。读屏软件要用它换焦点。 */
-  const askable = () => pref("askTab") && searching() && !isPath(query().trim()) && !path().length && !inside() && !asking() && !answering() && !handing() && !editing() && !screenReaderEnabled() && (chats() || ai().links.length > 0);
+  const askable = () => pref("askTab") && searching() && !isPath(query().trim()) && withinOf(query()) === null && !path().length && !inside() && !asking() && !answering() && !handing() && !editing() && !screenReaderEnabled() && (chats() || ai().links.length > 0);
   const goElsewhere = async (id: string) => {
     const text = query().trim();
     if (id === "market") return openMarket(text);
-    if (id === "files") {
+    if (id === "files" || id === "inside") {
       goTo([FILES_PAGE]);
+      inner.set(id === "inside");
       return type(text);
     }
     if (id === CHAT) return askAi();
@@ -487,6 +504,16 @@ export function Panel(props: PanelProps) {
     };
     props.notify(left ? t("trash.failed", { count: left }) : t("trash.done", { count: moved.length }), left > 0, back.length ? { title: t("trash.undo"), run: () => void undo() } : undefined);
   };
+  /** 交给“应用管理”，直接到这个应用的清单。没装就说清楚，带去装。 */
+  const uninstall = (row: Row) => {
+    const manager = toolOf(MANAGER);
+    if (manager?.enabled && commands().has(`${MANAGER}/desk`)) return runCommand(`${MANAGER}/desk`, { id: "clean", text: row.value });
+    props.notify(t(manager ? "app.managerOff" : "app.managerMissing"));
+    if (manager) return openCard(MANAGER);
+    const offer = offers().find((one) => one.id === MANAGER);
+    if (offer) void take(offer);
+    else openMarket(t("app.manager"));
+  };
   const arrangeGo = () => {
     props.close();
     props.openSettings("launcher", "launcher.elsewhere");
@@ -554,7 +581,7 @@ export function Panel(props: PanelProps) {
     if (row.kind === "system") return [open, { title: t("action.copyLink"), run: () => void copy(row.value, t("toast.copied", { text: row.value })) }, ...naming(row), ...placing(row)];
     if (row.kind === "app") {
       const controls = isRunning(row.value) ? [control("app.hide", "hide"), control("app.quit", "quit"), control("app.restart", "restart"), control("app.kill", "kill")] : [];
-      return [open, reveal, copyPath, ...controls, ...naming(row), ...placing(row)];
+      return [open, reveal, copyPath, ...controls, ...naming(row), ...placing(row), ...(canUninstall(row.value) ? [{ title: t("app.uninstall"), run: () => uninstall(row) }] : [])];
     }
     // 拿上了几个，复制、交给工具、移到废纸篓就对几个一起做
     const all = isTaken(row) ? taken() : [row.value];
@@ -815,7 +842,7 @@ export function Panel(props: PanelProps) {
     if (!files) return (selected() ?? holding()?.text ?? "").trim().slice(0, 80);
     return files.length === 1 ? files[0]!.split("/").at(-1)! : t("hold.files", { count: files.length });
   };
-  const hint = () => (inMarket() ? t("market.hint") : inFiles() ? t("files.hint") : inSums() ? t("sums.hint") : null) || (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
+  const hint = () => (inMarket() ? t("market.hint") : inFiles() ? t(inner() ? "files.insideHint" : "files.hint") : inSums() ? t("sums.hint") : null) || (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
   const status = () => {
     const open = tool();
     if (moving()) return t("home.moving");
@@ -838,6 +865,11 @@ export function Panel(props: PanelProps) {
     if (!searching()) return toolOf(listing()!)?.name ?? t("home.all");
     const count = rows().filter((row) => row.kind !== "go" && (inMarket() || row.kind !== "offer")).length;
     if (!count && rows().length) return ""; // 上面已经说了没搜到
+    if (within() && (inFiles() || !path().length)) {
+      if (wantedWords().length < 2) return t("files.withinShort");
+      if (lookedFor() !== query().trim()) return t("files.withinLooking");
+    }
+    if (within() && (inFiles() || !path().length)) return t(count ? "files.withinCount" : "files.withinNone", { count, text: wantedWords() });
     return count ? t("search.count", { count }) : t("search.none", { text: query().trim() });
   };
 
@@ -923,12 +955,27 @@ export function Panel(props: PanelProps) {
             <Text style={{ fontSize: 13, color: colors().sub }}>{t("ai.hint")}</Text>
           </View>
         </If>
+        <If when={inFiles() && LOOKS_INSIDE}>
+          <Choice
+            colors={colors()}
+            label={t("files.by")}
+            value={within() ? "inside" : "name"}
+            options={[{ value: "name", title: t("files.name") }, { value: "inside", title: t("files.inside") }]}
+            onChange={(next) => {
+              // 打了“内容:”的，换成按名字找就把它去掉
+              const plain = withinOf(query());
+              if (next === "name" && plain !== null) type(plain);
+              inner.set(next === "inside");
+              input?.focus();
+            }}
+          />
+        </If>
         <If when={inFiles() && searching()}>
           <Choice
             colors={colors()}
             label={t("files.sort")}
-            value={sort() || "best"}
-            options={[{ value: "best", title: t("files.byName") }, { value: "new", title: t("files.byNew") }, { value: "big", title: t("files.byBig") }]}
+            value={sort() || (within() ? "new" : "best")}
+            options={[...(within() ? [] : [{ value: "best", title: t("files.byName") }]), { value: "new", title: t("files.byNew") }, { value: "big", title: t("files.byBig") }]}
             onChange={(next) => sort.set(next === "best" ? "" : (next as FileSort))}
           />
         </If>

@@ -1,6 +1,6 @@
 // 新手教程：单独一个窗口，左边画着在说的事，右边说和做。挑样子、试快捷键、装工具、看权限，最后真的用一遍。
 import { Shell, Tools } from "atlas-native";
-import { cleanup, Image, type JSX, keymap, resource, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, Image, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import icon from "../../assets/icon.svg";
 import { barFont, plain } from "../launcher";
@@ -9,8 +9,10 @@ import { start } from "../runner";
 import { changeShortcut, languages, loadLoginItem, openAtLogin, opensAtLogin, shortcut, shortcutTaken } from "../settings";
 import { colors, isPlain, pageColors } from "../state";
 import { alpha, THEME_IDS } from "../theme";
-import { agreeKeys, firstKeys } from "../hotkeys";
-import { commands, fromNative, refreshTools, seen, type Tool, toolOf } from "../tools";
+import { agreeKeys, firstKeys, isFree, type Wanted } from "../hotkeys";
+import { checkMarket, during, fetchOffer, listedPicks, loadBundled, marketTime, type Offer, offers, reasonOf, refreshMarket } from "../market";
+import { shelves } from "../picks";
+import { commands, fromNative, refreshTools, type Tool, toolOf, tools } from "../tools";
 import { goTo, knows, lastStep, type Lesson, nextStep, STEPS, welcomeStep } from "../welcome";
 import { NEEDS, openGuide } from "./AccessibilityGuide";
 import { Act, BARE, Close } from "./Dialog";
@@ -23,7 +25,7 @@ import { Texture } from "./Texture";
 
 const SIZE = { width: 860, height: 560 };
 const ART = 320;
-/** 推荐的。带了全部工具的试用版也只推荐这几个。 */
+/** 重看教程、这次没装新的时，看这几个的权限。 */
 const FIRST = ["atlas.clipboard", "atlas.snippets", "atlas.windows"];
 const HISTORY = "atlas.clipboard/";
 
@@ -53,7 +55,7 @@ export function Welcome(props: { close: () => void }) {
         <If when={welcomeStep() === "hello"}><Hello /></If>
         <If when={welcomeStep() === "look"}><Choose /></If>
         <If when={welcomeStep() === "shortcut"}><TryShortcut /></If>
-        <If when={welcomeStep() === "tools"}><Recommend install={(ids) => installed.set(ids)} /></If>
+        <If when={welcomeStep() === "tools"}><Recommend install={(ids) => installed.update((all) => [...new Set([...all, ...ids])])} /></If>
         <If when={welcomeStep() === "permissions"}><Decide tools={installed()} /></If>
         <If when={welcomeStep() === "try"}><Try close={props.close} /></If>
       </View>
@@ -63,7 +65,7 @@ export function Welcome(props: { close: () => void }) {
 }
 
 /** 右边一页：标题、说明、内容，最下面是走到第几步和两个按钮。 */
-function Page(props: { title: string; note: string; next?: string; skip?: string; onNext?: () => void; onSkip?: () => void; children?: JSX.Element }) {
+function Page(props: { title: string; note: string; next?: string; skip?: string; onNext?: () => void; onSkip?: () => void; /** 这一步里面还有一层时，先退这一层。 */ onBack?: () => void; children?: JSX.Element }) {
   const c = pageColors;
   return (
     <View style={{ flex: 1, paddingTop: 48, paddingHorizontal: 36, paddingBottom: 26, gap: 20 }}>
@@ -76,7 +78,7 @@ function Page(props: { title: string; note: string; next?: string; skip?: string
         <View accessible accessibilityLabel={t("welcome.step", { at: STEPS.indexOf(welcomeStep() as never) + 1, of: STEPS.length })} style={{ flex: 1, flexDirection: "row", gap: 6 }}>
           <Each of={STEPS}>{(step) => <View style={{ width: step() === welcomeStep() ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: step() === welcomeStep() ? accent() : alpha(c().text, 0.2) }} />}</Each>
         </View>
-        <If when={welcomeStep() !== "hello"}><Act colors={c()} title={t("welcome.back")} onPress={lastStep} /></If>
+        <If when={welcomeStep() !== "hello"}><Act colors={c()} title={t("welcome.back")} onPress={props.onBack ?? lastStep} /></If>
         <If when={props.skip}>{(skip) => <Act colors={c()} title={skip()} onPress={props.onSkip ?? nextStep} />}</If>
         <If when={props.next}>{(next) => <Act colors={c()} title={next()} strong onPress={props.onNext ?? nextStep} />}</If>
       </View>
@@ -88,7 +90,6 @@ function Page(props: { title: string; note: string; next?: string; skip?: string
 function Art() {
   const system = () => isPlain();
   const ink = () => (system() ? pageColors() : colors());
-  const badges = () => FIRST.map((id) => toolOf(id) ?? known().find((tool) => tool.id === id)).filter((tool) => tool !== undefined);
   return (
     <View
       accessible={false}
@@ -104,7 +105,7 @@ function Art() {
       <If when={welcomeStep() === "shortcut"}><Keys keys={shortcut()} colors={{ ...ink(), land: system() ? pageColors().land : colors().panel }} big /></If>
       <If when={welcomeStep() === "tools"}>
         <View style={{ gap: 14 }}>
-          <Each of={badges()} key={(tool) => tool.id}>{(tool, i) => <View style={{ alignSelf: "flex-start", marginLeft: (i() % 2) * 72, borderRadius: 22, boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)" }}><Badge size={84} color={tool()} /></View>}</Each>
+          <Each of={drawn()} key={(tool) => tool.id}>{(tool, i) => <View style={{ alignSelf: "flex-start", marginLeft: (i() % 2) * 72, borderRadius: 22, boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)" }}><Badge size={84} color={tool()} /></View>}</Each>
         </View>
       </If>
       <If when={welcomeStep() === "permissions"}>
@@ -185,59 +186,142 @@ function TryShortcut() {
   );
 }
 
-/** 推荐的那几个，左边的画也要用。 */
-const known = signal<Tool[]>([]);
+/** 按用途搭好的几组，和正在看的是哪组。左边的画也要用。 */
+const sets = computed(() => shelves(listedPicks(), offers()));
+const opened = signal("");
+/** 只有一组就不用挑了。 */
+const group = () => (sets().length === 1 ? sets()[0] : sets().find((one) => one.title === opened()));
+/** 左边画哪几个工具的图标，跟着右边在看的那一组换。 */
+const drawn = (): Offer[] => (group()?.offers ?? [...new Set(sets().map((one) => one.offers[0]!))]).slice(0, 3);
 
+/** 先挑想用来做什么，再从那一组里挑工具。哪个都不替用户勾；要用到什么，勾之前就看得到。 */
 function Recommend(props: { install: (ids: string[]) => void }) {
-  const off = signal<string[]>([]);
-  const failed = signal("");
   const c = pageColors;
-  const found = resource(languages, async (wanted) => {
-    const official = await Promise.all(Tools.official().map(async (folder) => fromNative(await Tools.inspect(folder, wanted))));
-    known.set(official.filter((tool) => !tool.problem && FIRST.includes(tool.id)));
-    return known();
-  });
-  const all = () => found() ?? [];
+  const picked = signal<string[]>([]);
+  opened.set("");
+  const busy = signal(false);
+  const failed = signal("");
+  refreshMarket();
+  void loadBundled();
+  if (!marketTime()) void checkMarket(); // 没联网时，只有随应用来的那几个
   const has = (id: string) => toolOf(id) !== undefined;
-  const wanted = () => all().filter((tool) => !has(tool.id) && !off().includes(tool.id));
+  const wanted = () => offers().filter((offer) => picked().includes(offer.id) && !has(offer.id));
+  const countIn = (list: Offer[]) => list.filter((offer) => picked().includes(offer.id) && !has(offer.id)).length;
+  const pick = (ids: string[], on: boolean) => picked.update((all) => [...all.filter((id) => !ids.includes(id)), ...(on ? ids : [])]);
   const install = async () => {
-    try {
-      const chosen = firstKeys(wanted());
-      props.install(await Promise.all(wanted().map((tool) => Tools.install(tool.folder!))));
-      agreeKeys(chosen);
-      refreshTools();
-      nextStep();
-    } catch (error) {
-      refreshTools();
-      failed.set((error as Error).message);
+    if (busy()) return;
+    busy.set(true);
+    failed.set("");
+    const lost: string[] = [];
+    const ready: Tool[] = [];
+    for (const offer of wanted()) {
+      try {
+        const tool = fromNative(await Tools.inspect(await during(offer.id, () => fetchOffer(offer)), languages()));
+        if (tool.problem) throw new Error(t(tool.problem.key, { detail: tool.problem.detail }));
+        // 刚才没列出来的权限，不能悄悄带进来
+        if (tool.permissions?.some((p) => !offer.permissions?.some((one) => one.name === p.name))) throw new Error(t("welcome.changed"));
+        ready.push(tool);
+      } catch (error) {
+        lost.push(t("welcome.lost", { name: offer.name, reason: reasonOf(error) }));
+      }
     }
+    const keys = firstKeys(ready);
+    const done: string[] = [];
+    for (const tool of ready) {
+      try {
+        done.push(await Tools.install(tool.folder!));
+      } catch (error) {
+        lost.push(t("welcome.lost", { name: tool.name, reason: reasonOf(error) }));
+      }
+    }
+    agreeKeys(Object.fromEntries(Object.entries(keys).filter(([command]) => done.some((id) => command.startsWith(`${id}/`)))));
+    refreshTools();
+    refreshMarket();
+    props.install(done);
+    busy.set(false);
+    if (lost.length) failed.set(lost.join("\n"));
+    else nextStep();
   };
-  /** 装上会启用哪些键，点安装以前看得到。 */
-  const keysOf = (tool: Tool) => {
-    const chosen = firstKeys(wanted());
-    const mine = seen(tool).filter((c) => chosen[c.id]).map((c) => t("welcome.key", { name: c.title, keys: keymap.label(chosen[c.id]!) }));
+  /** 装上会启用哪些键，被占着的不算。 */
+  const keysOf = (offer: Offer) => {
+    const others = wanted().filter((one) => one.id !== offer.id).flatMap((one) => (one.actions ?? []).flatMap((a): Wanted[] => (a.keys ? [{ command: one.id, title: a.title, keys: a.keys }] : [])));
+    const mine = (offer.actions ?? []).filter((a) => a.keys && isFree(a.keys, offer.id, others)).map((a) => t("welcome.key", { name: a.title, keys: keymap.label(a.keys!) }));
     return mine.length ? t(mine.length > 3 ? "welcome.keysMore" : "welcome.keys", { list: mine.slice(0, 3).join(t("install.and")), count: mine.length }) : "";
   };
+  const needsOf = (offer: Offer) => (offer.permissions?.length ? t("welcome.uses", { list: offer.permissions.map((p) => permissionName(p.name)).join(t("install.and")) }) : t("welcome.usesNone"));
   const some = () => wanted().length > 0;
+  /** 已经有工具的，不装新的也往下走；一个都没有，权限那一步就没东西可看。 */
+  const any = () => tools().length > 0;
   return (
     <Page
-      title={t("welcome.tools")} note={t("welcome.toolsNote")}
-      skip={some() ? t("welcome.none") : undefined} onSkip={() => goTo("try")}
-      next={some() ? t("welcome.install", { count: wanted().length }) : t("welcome.continue")} onNext={some() ? () => void install() : nextStep}
+      title={group()?.title ?? t("welcome.tools")} note={t(group() ? "welcome.groupNote" : "welcome.toolsNote")}
+      onBack={group() && sets().length > 1 ? () => opened.set("") : undefined}
+      skip={some() || !any() ? t("welcome.none") : undefined} onSkip={() => (any() ? nextStep() : goTo("try"))}
+      next={busy() ? t("market.loading") : some() ? t("welcome.install", { count: wanted().length }) : any() ? t("welcome.continue") : undefined} onNext={some() ? () => void install() : nextStep}
     >
-      <Group colors={c()}>
-        <Each of={all()} key={(tool) => tool.id}>
-          {(tool) => (
-            <Line colors={c()} title={tool().name} note={[tool().summary, keysOf(tool())].filter(Boolean).join("\n")} icon={<Badge size={34} color={tool()} />}>
-              <If when={!has(tool().id)} else={<Text style={{ fontSize: 13, color: c().sub }}>{t("market.installed")}</Text>}>
-                <Toggle label={tool().name} on={!off().includes(tool().id)} onChange={(on) => off.update((ids) => (on ? ids.filter((id) => id !== tool().id) : [...ids, tool().id]))} />
-              </If>
-            </Line>
-          )}
-        </Each>
-      </Group>
-      <If when={failed()}><Text accessibilityLiveRegion="polite" style={{ marginTop: 10, fontSize: 13, color: c().text }}>{t("install.failed", { reason: failed() })}</Text></If>
+      <If when={failed()}><Text accessibilityLiveRegion="polite" style={{ marginBottom: 10, fontSize: 13, lineHeight: 19, color: c().text }}>{t("install.failed", { reason: failed() })}</Text></If>
+      <If when={sets().length} else={
+        <View style={{ gap: 12, alignItems: "flex-start" }}>
+          <Text style={{ fontSize: 13, color: c().text }}>{t("market.never")}</Text>
+          <Act colors={c()} title={t("market.retry")} onPress={() => void checkMarket()} />
+        </View>
+      }>
+        <Scroll style={{ flex: 1 }}>
+          <If when={group()} else={
+            <Group colors={c()}>
+              <Each of={sets()} key={(one) => one.title}>
+                {(one) => <Purpose title={one().title} note={one().note} symbol={one().symbol} offers={one().offers} count={countIn(one().offers)} press={() => opened.set(one().title)} />}
+              </Each>
+            </Group>
+          }>
+            {(one) => {
+              const free = () => one().offers.filter((offer) => !has(offer.id)).map((offer) => offer.id);
+              const full = () => free().every((id) => picked().includes(id));
+              return (
+                <View style={{ gap: 10 }}>
+                  <If when={free().length > 1}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Text style={{ flex: 1, fontSize: 12, color: c().sub }}>{t("welcome.picked", { count: countIn(one().offers), of: free().length })}</Text>
+                      <Act small colors={c()} title={t(full() ? "welcome.noneOf" : "welcome.all")} onPress={() => pick(free(), !full())} />
+                    </View>
+                  </If>
+                  <Group colors={c()}>
+                    <Each of={one().offers} key={(offer) => offer.id}>
+                      {(offer) => (
+                        <Line colors={c()} title={offer().name} note={[offer().summary, needsOf(offer()), keysOf(offer())].filter(Boolean).join("\n")} icon={<Badge size={34} color={offer()} />}>
+                          <If when={!has(offer().id)} else={<Text style={{ fontSize: 13, color: c().sub }}>{t("market.installed")}</Text>}>
+                            <Toggle label={offer().name} on={picked().includes(offer().id)} onChange={(on) => pick([offer().id], on)} />
+                          </If>
+                        </Line>
+                      )}
+                    </Each>
+                  </Group>
+                </View>
+              );
+            }}
+          </If>
+        </Scroll>
+      </If>
     </Page>
+  );
+}
+
+/** 一种用途：做什么，有哪几个工具，点开去挑。 */
+function Purpose(props: { title: string; note: string; symbol: string; offers: Offer[]; count: number; press: () => void }) {
+  const c = pageColors;
+  return (
+    <View
+      role="button" accessibilityLabel={props.title} onPress={props.press} hoverStyle={{ backgroundColor: alpha(c().text, 0.04) }}
+      style={{ minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, gap: 12, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: alpha(c().text, 0.1) }}
+    >
+      <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: alpha(accent(), 0.14) }}><Symbol name={props.symbol} size={15} color={accent()} /></View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{props.title}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{props.count ? t("welcome.chose", { count: props.count }) : props.note}</Text>
+      </View>
+      <View accessible={false} style={{ flexDirection: "row", gap: 4 }}><Each of={props.offers.slice(0, 4)} key={(offer) => offer.id}>{(offer) => <Badge size={20} color={offer()} />}</Each></View>
+      <Symbol name="chevron.right" size={10} color={c().sub} or="›" />
+    </View>
   );
 }
 

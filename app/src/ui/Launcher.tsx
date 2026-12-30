@@ -3,7 +3,7 @@ import { type JSX, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
 import { barFont, barHeight, barWidth, chooseShows, HEIGHT, plain, setBarHeight, setBarWidth, SHOWS, type Shows, shows, WIDTH } from "../launcher";
-import { BUILT_IN, canGo, engineNow, goesTo, placeName, toggleGo } from "../elsewhere";
+import { BUILT_IN, canGo, engineNow, goesTo, listed, placeName, toggleGo } from "../elsewhere";
 import { movedTo, pref, setPref, type Source, SOURCES, without, withOne } from "../prefs";
 import { forgetSums, sums } from "../sums";
 import { folders, forgetPast, forgetPicks, past, searches, setFolders, unhide } from "../search";
@@ -116,11 +116,11 @@ function Sources() {
 
 /** 拿打的字还能去哪。 */
 function Elsewhere() {
-  const all = () => pref("elsewhere");
+  const all = listed;
   const engines = (): [string, string][] => [["auto", t("engine.auto")], ["google", "Google"], ["bing", "Bing"], ["baidu", "百度"], ["duckduckgo", "DuckDuckGo"], ["custom", t("engine.custom")]];
   const rest = () => [...BUILT_IN.filter((id) => !goesTo(id)), ...canGo().filter((id) => !goesTo(id))];
   const nameOf = (id: string) => (commands().get(id) ? `${placeName(id)}（${commands().get(id)!.tool.name}）` : placeName(id));
-  const SYMBOL: Record<string, string> = { web: "globe", dict: "character.book.closed", files: "doc", market: "bag" };
+  const SYMBOL: Record<string, string> = { web: "globe", dict: "character.book.closed", files: "doc", inside: "doc.text.magnifyingglass", market: "bag" };
   return (
     <Section title={t("launcher.elsewhere")}>
       <PrefToggle name="always" note={t("pref.alwaysNote")} />

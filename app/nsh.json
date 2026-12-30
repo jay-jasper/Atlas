@@ -11,7 +11,7 @@
     "activationPolicy": "accessory",
     "infoPlist": {
       "NSAppleEventsUsageDescription": "Tools control other apps for you, such as emptying the Trash or reading what’s playing.",
-      "NSMicrophoneUsageDescription": "Used when you record audio or the screen, or dictate.",
+      "NSMicrophoneUsageDescription": "Used when you record audio or the screen, dictate, or have the prompter follow your voice.",
       "NSCameraUsageDescription": "Used for the mirror and the picture-in-picture in recordings.",
       "NSAudioCaptureUsageDescription": "Used to record system audio, caption it, and set the volume of each app.",
       "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
@@ -24,7 +24,7 @@
     "infoPlistStrings": {
       "zh-Hans": {
         "NSAppleEventsUsageDescription": "工具要替你控制别的应用，例如清空废纸篓、读正在播放的歌。",
-        "NSMicrophoneUsageDescription": "录音、录屏和语音输入时用麦克风。",
+        "NSMicrophoneUsageDescription": "录音、录屏、语音输入和提词器跟读时用麦克风。",
         "NSCameraUsageDescription": "手镜和录屏里的画中画用摄像头。",
         "NSAudioCaptureUsageDescription": "录音、字幕和调整单个应用的音量时读取电脑的声音。",
         "NSSpeechRecognitionUsageDescription": "把说的话变成文字，在本机做。",
@@ -36,7 +36,7 @@
       },
       "en": {
         "NSAppleEventsUsageDescription": "Tools control other apps for you, such as emptying the Trash or reading what’s playing.",
-        "NSMicrophoneUsageDescription": "Used when you record audio or the screen, or dictate.",
+        "NSMicrophoneUsageDescription": "Used when you record audio or the screen, dictate, or have the prompter follow your voice.",
         "NSCameraUsageDescription": "Used for the mirror and the picture-in-picture in recordings.",
         "NSAudioCaptureUsageDescription": "Used to record system audio, caption it, and set the volume of each app.",
         "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",

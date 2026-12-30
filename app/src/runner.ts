@@ -6,6 +6,7 @@ import { dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
 import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
+import { ratesForTool } from "./rates";
 import { recordUse } from "./search";
 import { chooseLook } from "./state";
 import type { Bounds } from "nsh";
@@ -167,6 +168,8 @@ const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 /** 问了还没回答。 */
 export const unanswered = (tool: string) => waiting.has(tool);
 const lastUsed = new Map<string, number>();
+/** 哪个工具的粘贴队列还没贴完。 */
+let queuing: string | null = null;
 /** 连着坏了几次，上一次是什么时候。 */
 const restarts = new Map<string, { count: number; at: number }>();
 const STEADY_MS = 10 * 60_000;
@@ -177,6 +180,7 @@ export function stopTool(id: string): void {
   clearTimeout(waiting.get(id));
   waiting.delete(id);
   lastUsed.delete(id);
+  outdated.delete(id);
   chromes.update((all) => without(all, id));
   troubles.update((all) => without(all, id));
   widgets.update((all) => without(all, id));
@@ -290,6 +294,8 @@ export interface Given {
   args?: Record<string, string>;
   /** 先放进它的搜索框的字。 */
   query?: string;
+  /** 打开大窗口的哪一处，由那个工具自己定。 */
+  id?: string;
 }
 export const tell = (tool: string, name: string, data: unknown = null) => send(tool, name, data);
 
@@ -369,11 +375,23 @@ export interface Activity {
   /** 点了打开哪条命令。 */
   command?: string;
   input?: { text?: string; id?: string };
+  /** 小图，例如封面。 */
+  image?: string;
+  /** 不重要的，例如在放的歌：主程序自己不列，只给刘海岛这类工具。 */
+  quiet?: boolean;
+  /** 按了交回给这个工具。 */
+  buttons?: { id: string; title: string; symbol?: string }[];
 }
+/** 图会原样转给每个在看的工具，所以只收内嵌的小图；按钮最多三个。 */
+const tidyActivity = ({ image, buttons, ...rest }: Activity): Activity => ({
+  ...rest,
+  ...(typeof image === "string" && image.startsWith("data:image/") && image.length < 200_000 ? { image } : {}),
+  ...(Array.isArray(buttons) && buttons.length ? { buttons: buttons.filter((b) => b?.id && b.title).slice(0, 3).map((b) => ({ id: String(b.id), title: String(b.title), ...(b.symbol ? { symbol: String(b.symbol) } : {}) })) } : {}),
+});
 /** `asked`：用户开的头。做完那一刻算他刚用过，录完屏才能接着打开编辑器。 */
 const activities = signal<(Activity & { tool: string; name: string; asked: boolean })[]>([]);
 /** 工具正在忙的事，菜单栏和主界面拿去显示。 */
-export const working = () => activities();
+export const working = () => activities().filter((one) => !one.quiet);
 const watchers = new Set<string>();
 const shareActivities = () => watchers.forEach((id) => send(id, "activities", activities()));
 function setActivity(tool: string, next: Activity): void {
@@ -549,7 +567,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return expectAnswer(found.tool.id);
     }
     case "activity":
-      return setActivity(tool, data as Activity);
+      return setActivity(tool, tidyActivity(data as Activity));
     case "outcomes":
       return void listeners.add(tool);
     case "activities":
@@ -560,6 +578,14 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       const found = activities().find((a) => a.tool === of && a.id === id);
       if (found?.command && commands().has(`${of}/${found.command}`)) run(`${of}/${found.command}`, found.input ?? {});
       return;
+    }
+    case "activityButton": {
+      const { of, id, button } = data as { of: string; id: string; button: string };
+      const found = activities().find((a) => a.tool === of && a.id === id);
+      if (!found?.buttons?.some((b) => b.id === button)) return;
+      invite(of, 1); // 用户按的，算他刚用过那个工具
+      lastUsed.set(of, Date.now());
+      return send(of, "activityButton", { id, button });
     }
     case "unnotice":
       return closeNotice(tool, (data as { id: string }).id);
@@ -630,6 +656,8 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       }]);
       return screen.ask();
     }
+    case "rates":
+      return void ratesForTool().then((found) => Tools.choose(tool, (data as { request: number }).request, found));
     case "hotkeyList": {
       const own = toolOf(tool);
       return Tools.choose(tool, (data as { request: number }).request, (own ? seen(own) : []).map((c) => ({ id: c.id.slice(tool.length + 1), title: c.title, keys: c.hotkey ?? "", problem: hotkeyProblem(c.id) ?? null })));
@@ -673,6 +701,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
     case "pickOver":
       return screen.picked(null);
     case "queue":
+      queuing = data ? tool : null;
       return screen.queue(data as QueueState | null);
     case "grid":
     case "assist": {
@@ -694,14 +723,33 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
   }
 }
 
+/** 换语言以前就开着的工具。有些字是工具启动时就定下的，要重开才换。 */
+const outdated = new Set<string>();
+/** 换了语言：闲着的马上重开，正忙的（例如在录屏）等它忙完。 */
+export function relearn(): void {
+  for (const id of lastUsed.keys()) outdated.add(id);
+  for (const tool of tools()) if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) outdated.add(tool.id);
+  setTimeout(renew, 1000); // 等新的语言先交给 Rust
+}
+const inUse = (id: string) => screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || Tools.hasProgram(id);
+export function renew(): void {
+  for (const id of outdated) {
+    const tool = toolOf(id);
+    if (tool?.enabled && (inUse(id) || queuing === id || waiting.has(id) || asked().some((q) => q.tool === id) || activities().some((a) => a.tool === id) || Date.now() - (lastUsed.get(id) ?? 0) < CHECK_MS)) continue;
+    outdated.delete(id);
+    stopTool(id);
+    if (tool?.background && tool.enabled && !tool.problem && !broken()[id]) start(id);
+  }
+}
+
 /** 每分钟：后台的问一声，不用的停掉。 */
 function check(): void {
+  renew();
   for (const tool of tools()) {
     if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) expectAnswer(tool.id);
   }
   for (const [id, at] of lastUsed) {
-    const busy = toolOf(id)?.background || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || Tools.hasProgram(id);
-    if (!busy && Date.now() - at > IDLE_MS) stopTool(id);
+    if (!toolOf(id)?.background && !inUse(id) && Date.now() - at > IDLE_MS) stopTool(id);
   }
 }
 

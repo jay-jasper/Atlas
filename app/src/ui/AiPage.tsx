@@ -11,7 +11,7 @@ import { toolOf } from "../tools";
 import { Connect, KeyForm } from "./AiConnect";
 import { Answer, colorOf, Mark, Note, opened, Part, Said, tab, triedOf, tryOne } from "./AiParts";
 import { askers, Usage, Who } from "./AiUsage";
-import { accent, Button, Buttons, Choice, fieldStyle, Group, Line, Segments, Symbol } from "./parts";
+import { accent, Button, Buttons, Choice, fieldStyle, Group, Line, Segments, Symbol, Toggle } from "./parts";
 import { PrefToggle, Sure } from "./Pref";
 
 /** 从搜索里点过来的那一项在哪一栏。 */
@@ -55,6 +55,9 @@ function Mine(props: { install: (tool: string) => void }) {
             <Choice colors={pageColors()} label={t("ai.spare")} value={others().some((one) => one.id === ai().spare) ? ai().spare! : ""} options={[{ value: "", title: t("ai.spareNone") }, ...others().map((one) => ({ value: one.id, title: one.name }))]} onChange={(id) => void Ai.setSpare(id || null).then(loadAi)} />
           </Line>
         </If>
+        <Line colors={pageColors()} find="ai.veil" title={t("ai.veil")} note={t("ai.veilNote")}>
+          <Toggle label={t("ai.veil")} on={ai().veil !== false} onChange={(on) => void Ai.setVeil(on).then(loadAi)} />
+        </Line>
         <PrefToggle name="askTab" note={t("ai.tabNote")} />
         <If when={!toolOf("atlas.chat")}>
           <Line colors={pageColors()} icon={<Symbol name="bubble.left.and.text.bubble.right" size={16} color={accent()} />} title={t("ai.chat")} note={t("ai.chatNote")}>

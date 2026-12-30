@@ -23,3 +23,10 @@ test("运行时给的换掉清单里的，停了就回去；快捷键跟着用�
   dropMenu("a.b");
   expect(said(itemsOf(one))[0]).toBe("ONE");
 });
+
+test("每一项都有图标：没写的用命令自己的，写了系统符号的不换", () => {
+  const one = { ...tool([{ command: "one" }, { command: "two", symbol: "timer" }, {}]), commands: [command("one", { icon: "/包/assets/one.svg" }), command("two", { icon: "/包/assets/two.svg" })] } as Tool;
+  expect(itemsOf(one)[0]!.icon).toBe("/包/assets/one.svg");
+  expect(itemsOf(one)[1]!.symbol).toBe("timer");
+  expect(itemsOf(one).filter((row) => row.id && !row.icon && !row.symbol)).toEqual([]);
+});

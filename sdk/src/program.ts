@@ -38,30 +38,25 @@ const needAccess = () => {
 };
 /** 程序说得比回答先到的几行。 */
 const early = new Map<number, (() => void)[]>();
-let listening = false;
-function listen(): void {
-  if (listening) return;
-  listening = true;
-  const give = (id: number, use: (one: Live) => void) => {
-    const one = live.get(id);
-    if (one) use(one);
-    else early.set(id, [...(early.get(id) ?? []), () => live.get(id) && use(live.get(id)!)]);
-  };
-  host.on("program.line", (data) => {
-    const { id, line } = data as unknown as { id: number; line: string };
-    give(id, (one) => one.onLine(line));
+const give = (id: number, use: (one: Live) => void) => {
+  const one = live.get(id);
+  if (one) use(one);
+  else early.set(id, [...(early.get(id) ?? []), () => live.get(id) && use(live.get(id)!)]);
+};
+// 一加载就听：等到画界面时才听，那个界面一关，订阅会跟着停，之后程序说的都收不到。
+host.on("program.line", (data) => {
+  const { id, line } = data as unknown as { id: number; line: string };
+  give(id, (one) => one.onLine(line));
+});
+host.on("program.end", (data) => {
+  const { id, ...ended } = data as unknown as { id: number } & Ended;
+  give(id, (one) => {
+    live.delete(id);
+    one.onEnd(ended);
   });
-  host.on("program.end", (data) => {
-    const { id, ...ended } = data as unknown as { id: number } & Ended;
-    give(id, (one) => {
-      live.delete(id);
-      one.onEnd(ended);
-    });
-  });
-}
+});
 
 async function open(name: string, args: string[], one: Live): Promise<number> {
-  listen();
   const id = await call<number>("program.start", { name, args });
   live.set(id, one);
   for (const say of early.get(id) ?? []) say();

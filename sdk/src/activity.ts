@@ -18,6 +18,19 @@ export interface Activity {
   /** 点了打开自己的哪条命令，带什么。 */
   command?: string;
   input?: { text?: string; id?: string };
+  /** 小图，例如封面。只收 `data:image/…`，不到 200 KB，96 像素见方就够。要 `1.5`。 */
+  image?: string;
+  /** 不重要的，例如在放的歌：有别的事时让开，Atlas 自己的“正在忙”里也不列。 */
+  quiet?: boolean;
+  /** 最多三个，按了由 `activity.onButton` 收。要 `1.5`。 */
+  buttons?: ActivityButton[];
+}
+export interface ActivityButton {
+  id: string;
+  /** 旁白读它；没写 `symbol` 时按钮上也写它，要短。 */
+  title: string;
+  /** 系统符号的名字，例如 `forward.fill`。 */
+  symbol?: string;
 }
 export interface Shown extends Activity {
   tool: string;
@@ -27,6 +40,13 @@ export interface Shown extends Activity {
 export const activity = {
   set: (one: Activity) => post("activity.set", one),
   end: (id: string) => post("activity.set", { id, title: "" }),
+  /** 用户按了自己哪件事上的哪个按钮。工具一加载就登记，只登记一次。 */
+  onButton(handle: (id: string, button: string) => void): void {
+    host.on("activityButton", (data) => {
+      const { id, button } = data as unknown as { id: string; button: string };
+      handle(id, button);
+    });
+  },
   /** 看所有工具正在忙什么，有变化就再说一次。要 `activity.read`。 */
   watch(handle: (all: Shown[]) => void): void {
     host.on("activities", (all) => handle(all as unknown as Shown[]));
@@ -39,4 +59,6 @@ export const activity = {
   },
   /** 用户点了其中一个，替他打开。 */
   press: (one: Shown) => post("activity.press", { of: one.tool, id: one.id }),
+  /** 用户按了其中一个上的按钮，交回给原来的工具。要 `activity.read`。 */
+  pressButton: (one: Shown, button: string) => post("activity.button", { of: one.tool, id: one.id, button }),
 };

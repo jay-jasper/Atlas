@@ -2,8 +2,8 @@
 import { Search, Shell } from "atlas-native";
 import { cleanup, computed, effect, localeSettings, signal, Storage } from "nsh";
 import { chainOf } from "./chains";
-import { isSetting } from "./find";
-import { readOnly } from "./only";
+import { isSetting, PLAIN } from "./find";
+import { readOnly, withinOf } from "./only";
 import { pref, setPref, type Source } from "./prefs";
 import { freshRates, ratesChanged } from "./rates";
 import { chinese } from "./settings";
@@ -46,6 +46,8 @@ const WIDE = 30;
 /** 系统设置一页里的分项，最多列几处。 */
 const PARTS = 3;
 const FILE_DELAY = 120;
+/** 按里面的字找要问得久一点，等手停下来再问。 */
+export const WITHIN_DELAY = 300;
 const USAGE_KEY = "usage";
 const LEARNED_KEY = "learned";
 /** 最多记这么多种打法，旧的先忘。 */
@@ -77,6 +79,17 @@ const kept = (rows: Row[]) => (pref("hidden").length ? rows.filter((row) => !isG
 export type FileSort = "" | "new" | "big";
 /** 最近打开过的文件，给"文件"那一页空着的时候。 */
 export const recentFiles = async () => kept((await Search.recentFiles(LIMIT)).map(fileRow));
+/** 按里面的字找，最近一次找完的是哪几个字。还没找完时不能说“没有”。 */
+const looked = signal("");
+export const lookedFor = () => looked();
+/** 里面写着这些字的文件，最近改的在前。 */
+export async function findWithin(text: string, sort: FileSort = "", limit = LIMIT): Promise<Row[]> {
+  const { name, only } = readOnly(withinOf(text) ?? text);
+  if (name.length < 2) return [];
+  const rows = kept((await Search.filesWith(name, only, sort, limit)).map(fileRow));
+  looked.set(text.trim());
+  return rows;
+}
 /** 只找文件，多列一些。 */
 export async function findFiles(text: string, sort: FileSort = ""): Promise<Row[]> {
   const { name, only } = readOnly(text);
@@ -218,13 +231,18 @@ export function createSearch(query: () => string, first?: (row: Row) => boolean)
   effect(() => {
     const text = query().trim();
     const path = isPath(text);
-    if (!path && (text.length < 2 || !searches("file") || linkOf(text) || colorOf(text))) return;
+    const within = withinOf(text) !== null;
+    if (!path && !within && (text.length < 2 || !searches("file") || linkOf(text) || colorOf(text))) return;
     let current = true;
     const timer = setTimeout(async () => {
+      if (within) {
+        const rows = (await findWithin(text, "", WIDE)).map((row) => ({ ...row, note: t("files.matched") }));
+        return void (current && files.set({ text, rows }));
+      }
       const { name, only, any } = readOnly(text);
       const found = path ? await Search.inside(text) : await Search.files(name, only, "", any ? WIDE : FILES);
       if (current) files.set({ text, rows: kept(found.map(fileRow)) });
-    }, path ? 0 : FILE_DELAY);
+    }, path ? 0 : within ? WITHIN_DELAY : FILE_DELAY);
     cleanup(() => {
       current = false;
       clearTimeout(timer);
@@ -242,12 +260,12 @@ export function createSearch(query: () => string, first?: (row: Row) => boolean)
     const text = query().trim();
     if (!text) return [];
     const late = files().text === text ? files().rows : [];
-    if (isPath(text)) return late;
+    if (isPath(text) || withinOf(text) !== null) return late;
     const found = Search.find(text, LIMIT - FILES).map((hit): Row => {
       const mine = hit.kind === "command" ? thingOf(hit.id) : undefined;
       const kind = hit.id === FILES_PAGE || hit.id === SUMS_PAGE ? "place" : isSetting(hit.id) ? "setting" : chainOf(hit.id) ? "chain" : (mine?.kind ?? (hit.kind as Row["kind"]));
       const system = kind === "system";
-      return { id: hit.id, kind, title: hit.title, value: system ? hit.id : (mine?.value ?? hit.path), page: system ? hit.path || undefined : undefined, via: kind === "setting" ? undefined : (hit.via ?? undefined) };
+      return { id: hit.id, kind, title: hit.title, value: system ? hit.id : (mine?.value ?? hit.path), page: system ? hit.path || undefined : undefined, via: hit.via && !(kind === "setting" && PLAIN.includes(hit.via)) ? hit.via : undefined };
     });
     // 起过别名的应用和文件有两条，留靠前的
     const once = [...kept(found).filter((row) => searches(sourceOf(row))), ...late].filter((row, i, all) => all.findIndex((one) => one.id === row.id) === i);

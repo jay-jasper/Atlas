@@ -16,7 +16,7 @@ import { parseLink } from "./src/links";
 import { loadLauncher } from "./src/launcher";
 import { loadBundled, startMarket, updates } from "./src/market";
 import { loadPrefs, pref, setPref } from "./src/prefs";
-import { attach, type Given, pausedNames, run, startAll, tell, unanswered, working } from "./src/runner";
+import { attach, type Given, pausedNames, relearn, run, startAll, tell, unanswered, working } from "./src/runner";
 import { loadRates } from "./src/rates";
 import { loadApps, loadFolders, loadPast, loadUsage, recordUse } from "./src/search";
 import { chinese, inMenuBar, languages, loadGlow, loadLanguage, loadLoginItem, loadMenuBar, shortcut, startShortcut, switchKeyboard } from "./src/settings";
@@ -185,12 +185,12 @@ function Atlas() {
       onClick: ({ bounds }) => (bounds ? toggleMenuBar(bounds, { search: show, run: start, main: openMain, quit: () => void quit() }) : openMain()), // 系统不说图标在哪时，直接开主界面
       tooltip: pausedNames().length ? t("tray.paused", { tools: pausedNames().join(t("guide.and")) }) : "Atlas",
       menu: [
-        { label: t("tray.open"), onSelect: show },
-        { label: t("menubar.main"), onSelect: () => openMain() },
-        { label: updates().length ? `${t("main.store")}，${t("market.count", { count: updates().length })}` : t("main.store"), onSelect: () => openMain("store") },
-        { label: t("menubar.settings"), onSelect: () => openSettings() },
+        { label: t("tray.open"), symbol: "magnifyingglass", onSelect: show },
+        { label: t("menubar.main"), symbol: "macwindow", onSelect: () => openMain() },
+        { label: updates().length ? `${t("main.store")}，${t("market.count", { count: updates().length })}` : t("main.store"), symbol: "bag", onSelect: () => openMain("store") },
+        { label: t("menubar.settings"), symbol: "gearshape", onSelect: () => openSettings() },
         { type: "separator" },
-        { label: t("tray.quit"), onSelect: () => void quit() },
+        { label: t("tray.quit"), symbol: "power", onSelect: () => void quit() },
       ],
     }),
   );
@@ -291,6 +291,13 @@ function Atlas() {
     appsLoadedAt = 0;
     refreshApps();
     untracked(refreshTools);
+  });
+  let spoken = languages().join();
+  effect(() => {
+    const now = languages().join();
+    if (now === spoken) return;
+    spoken = now;
+    untracked(relearn);
   });
   // 搜得多宽、认不认拼音；拼音是放进去的时候算的，换了要重新放
   effect(() => {

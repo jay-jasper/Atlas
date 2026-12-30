@@ -86,3 +86,8 @@ pub fn pointer(_: Main) -> (f64, f64, f64) {
 pub fn pressed() -> bool {
     [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(hooks::down)
 }
+
+/// 正按着 `Shift`。
+pub fn shift() -> bool {
+    hooks::down(VK_SHIFT)
+}

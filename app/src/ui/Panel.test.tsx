@@ -1,10 +1,10 @@
 import { expect, open, test } from "nsh/test";
 import type { Layout, Style } from "../home";
 
-const stage = (storage: Record<string, string> = {}, native: Record<string, unknown> = {}) =>
+const stage = (storage: Record<string, string> = {}, native: Record<string, unknown> = {}, platform: "macos" | "linux" = "macos") =>
   open("./Panel.stage.tsx", {
     storage: { launcher: '{"plain":false}', ...storage }, clock: {}, host: { handlers: {} },
-    platform: "macos", locale: "zh-CN", width: 800, height: 640,
+    platform, locale: "zh-CN", width: 800, height: 640,
     modules: { "atlas-native": { "Search.files": async (text: string) => (text === "左半" ? [{ id: "/a/左半边.txt", kind: "file", title: "左半边.txt", path: "/Users/a/文稿/左半边.txt" }] : []), "Shell.open": async (path: string) => path !== "", "Shell.icon": async () => null, "Shell.selectedText": async () => null, "Shell.selectedFiles": async () => [], ...native, "Shell.frontName": "备忘录", "Shell.screens": [[0, 34, 2000, 1000]], "Tools.choose": null } },
   });
 type App = Awaited<ReturnType<typeof stage>>;
@@ -760,7 +760,7 @@ test("答案贴到光标处；没有权限就复制", async () => {
   await app.type("id:search", "1+1");
   await app.keyboard.press("mod+enter");
   expect(app.clipboard()).toBe("2");
-  expect(app.texts("id:log")[0]).toContain("已复制。要直接贴进去");
+  expect(app.texts("id:log")[0]).toContain("没有贴进去，已经复制好了");
 });
 
 test("“算过的”页里也能交给工具；输入框写着在哪里找", async () => {
@@ -794,4 +794,84 @@ test("打完一句话按 Tab 直接问 AI；打路径时还是进文件夹；关
   await off.type("id:search", "一加一");
   await off.keyboard.press("tab");
   expect([off.shows("id:askAi"), off.shows(asked)]).toEqual([false, false]);
+});
+
+test("应用能卸载：交给“应用管理”打开这个应用的清单；停用了去打开它，没装就带去市场；系统的不给", async () => {
+  const app = await stage({ stage: "manager" }, apps);
+  const uninstall = async (on: App) => {
+    await on.type("id:search", "vs");
+    await on.keyboard.press("mod+k");
+    await on.press("role:menuitem[卸载…]");
+  };
+  await uninstall(app);
+  expect(app.texts("id:log")).toEqual(['执行 atlas.apps/desk {"id":"clean","text":"/Applications/Visual Studio Code.app"}']);
+  const off = await stage({ stage: "managerOff" }, apps);
+  await uninstall(off);
+  expect(off.texts("id:log")[0]).toContain("它现在停用了");
+  expect(off.shows("工具详情")).toBe(true);
+  const none = await stage({}, { ...apps, "Tools.market": { time: 1, tools: [] }, "Search.offers": [] });
+  await uninstall(none);
+  expect(none.texts("id:log")[0]).toContain("卸载要用“应用管理”");
+  expect(none.value("id:search")).toBe("应用管理");
+  const system = await stage({ stage: "manager" }, { "Search.find": [{ id: "/System/Applications/Mail.app", kind: "app", title: "邮件", path: "/System/Applications/Mail.app" }] });
+  await system.type("id:search", "mail");
+  await system.keyboard.press("mod+k");
+  expect(system.shows("role:menuitem[卸载…]")).toBe(false);
+});
+
+const inner = (asked: string[]) => ({
+  "Search.files": async (text: string) => (asked.push(`名字 ${text}`), [{ id: "/a/名.txt", kind: "file", title: "名.txt", path: "/a/名.txt" }]),
+  "Search.filesWith": async (text: string, only: { ends: string[] }) => (asked.push(`里面 ${text} ${only.ends.join()}`), text === "没有的" ? [] : [{ id: "/a/约.pdf", kind: "file", title: "约.pdf", path: "/a/约.pdf" }]),
+  "Search.recentFiles": async () => [],
+});
+test("写了“内容:”才按里面的字找，平时不问；写明是内容对上的", async () => {
+  const asked: string[] = [];
+  const app = await stage({}, inner(asked));
+  await app.type("id:search", "违约金");
+  await app.waitFor("text:名.txt");
+  expect(asked).toEqual(["名字 违约金"]);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "内容：违约金 *.pdf");
+  await app.waitFor("text:约.pdf");
+  expect(asked.slice(1)).toEqual(["里面 违约金 pdf"]);
+  for (const text of ["里面写着“违约金”的文件", "内容里有", "1 个文件里写着“违约金”"]) expect(app.shows(text)).toBe(true);
+  expect(app.shows("名.txt")).toBe(false);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "内容:违");
+  expect(app.shows("再多打一个字")).toBe(true);
+  await app.keyboard.press("escape");
+  await app.type("id:search", "content:没有的");
+  expect([app.shows("正在文件里面找…"), app.shows("没有文件里写着“没有的”")]).toEqual([true, false]); // 没找完不说没有
+  await app.waitFor("text:没有文件里写着“没有的”");
+});
+
+test("从去处到“文件”页按里面的字找；换回按名字就不再问", async () => {
+  const asked: string[] = [];
+  const app = await stage({ prefs: JSON.stringify({ elsewhere: ["inside"] }) }, inner(asked));
+  await app.type("id:search", "违约金");
+  await app.press("role:option[找里面写着它的文件]");
+  await app.waitFor("text:约.pdf");
+  expect(app.value("id:search")).toBe("违约金");
+  await app.nativeEvent("id:choice 按什么找", "change", { value: "name" });
+  await app.waitFor("text:名.txt");
+  expect(asked.at(-1)).toBe("名字 违约金");
+});
+
+test("别的系统上不提按里面的字找", async () => {
+  const asked: string[] = [];
+  const app = await stage({}, inner(asked), "linux");
+  await app.type("id:search", "内容:违约金");
+  await app.waitFor("text:名.txt");
+  expect(asked).toEqual(["名字 内容:违约金"]);
+  expect(app.shows("找里面写着它的文件")).toBe(false);
+});
+
+test("设置认别的叫法：打“热键”找到“快捷键”，写着是哪个词", async () => {
+  const app = await stage();
+  for (const [typed, want] of [["热键", "快捷键"], ["hotkeys", "快捷键"], ["开机启动", "登录时启动"], ["dark mode", "颜色"]] as const) {
+    await app.type("id:search", typed);
+    expect(app.shows(`role:option[${want}]`)).toBe(true);
+    if (typed === "热键") expect([chosen(app), app.shows("热键")]).toEqual([["快捷键"], true]);
+    await app.keyboard.press("escape");
+  }
 });

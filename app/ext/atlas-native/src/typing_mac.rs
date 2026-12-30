@@ -1,22 +1,30 @@
 //! 替用户按键、看输入法，Mac 上的写法。Windows 的在 `win/typing.rs`。
 
-use std::{ffi::c_void, ptr::NonNull, thread::sleep, time::{Duration, Instant}};
+use std::{ffi::c_void, ptr::{NonNull, null}, sync::{Once, atomic::{AtomicU16, Ordering}}, thread::sleep, time::{Duration, Instant}};
 
 use dispatch2::DispatchQueue;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication, NSWorkspace};
-use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
+use objc2_core_foundation::{CFArray, CFBoolean, CFData, CFDictionary, CFNotificationCenter, CFNotificationName, CFNotificationSuspensionBehavior, CFRetained, CFString, CFType};
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGSessionCopyCurrentDictionary};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSNumber, NSString};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Atlas 自己发的按键带上它，自己的监听会跳过。
 pub const OURS: i64 = 0xA71A5;
-/// shortcut: 按键位置，不看键盘布局；Dvorak 这类布局要换成按布局查。
-pub const V: u16 = 9;
-const C: u16 = 8;
+/// `V`、`C` 在美式键盘上的位置，查不到布局时用。别的布局不一定在这，见 `key_now`。
+const US_V: u16 = 9;
+const US_C: u16 = 8;
 const DELETE: u16 = 51;
 const LEFT: u16 = 123;
+
+/// 现在的布局上按哪个键是 `⌘V`。
+static V: AtomicU16 = AtomicU16::new(US_V);
+/// 记着的，收按键的那条线不能等主线程。叫过一次 `keyboard()` 以后跟着布局变。
+pub fn v() -> u16 {
+    V.load(Ordering::Relaxed)
+}
+
 fn press(code: u16, flags: CGEventFlags) {
     let source = CGEventSource::new(CGEventSourceStateID::Private);
     for down in [true, false] {
@@ -27,24 +35,30 @@ fn press(code: u16, flags: CGEventFlags) {
     }
 }
 
-/// 等 Atlas 自己的窗口都让出键盘。面板收起要一点时间。
-/// 从 Atlas 的普通窗口里粘贴时，回到它下面的那个应用。面板不抢焦点，不用管。
-pub fn step_back() {
+/// 最前面的是哪个应用，Atlas 自己也算。
+pub fn front() -> Option<i32> {
+    NSWorkspace::sharedWorkspace().frontmostApplication().map(|app| app.processIdentifier())
+}
+
+/// 从 Atlas 的普通窗口里粘贴时，回到它下面的那个应用。面板不抢焦点，不用管。返回要放进哪个应用。
+pub fn step_back() -> Option<i32> {
     let ours = std::process::id() as i32;
-    let workspace = NSWorkspace::sharedWorkspace();
-    if workspace.frontmostApplication().is_none_or(|app| app.processIdentifier() != ours) {
-        return;
+    let now = front();
+    if now != Some(ours) {
+        return now;
     }
-    let Some(pid) = crate::windows::ax::listed().into_iter().map(|w| w.pid).find(|pid| *pid != ours) else { return };
-    let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) else { return };
+    let pid = crate::windows::ax::listed().into_iter().map(|w| w.pid).find(|pid| *pid != ours)?;
+    let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid)?;
     app.activateWithOptions(NSApplicationActivationOptions::empty());
     // 等它真的到前面，不然会贴回自己
     let start = Instant::now();
     while !app.isActive() && start.elapsed() < Duration::from_millis(800) {
         sleep(Duration::from_millis(15));
     }
+    Some(pid)
 }
 
+/// 等 Atlas 自己的窗口都让出键盘。面板收起要一点时间。
 pub fn wait_until_away() {
     let start = Instant::now();
     loop {
@@ -97,6 +111,11 @@ unsafe extern "C" {
     fn IsSecureEventInputEnabled() -> u8;
     fn TISCopyCurrentKeyboardInputSource() -> Option<NonNull<CFType>>;
     fn TISCopyCurrentASCIICapableKeyboardLayoutInputSource() -> Option<NonNull<CFType>>;
+    fn TISCopyCurrentKeyboardLayoutInputSource() -> Option<NonNull<CFType>>;
+    fn LMGetKbdType() -> u8;
+    fn UCKeyTranslate(layout: *const c_void, code: u16, action: u16, modifiers: u32, kind: u32, options: u32, dead: *mut u32, most: usize, count: *mut usize, out: *mut u16) -> i32;
+    static kTISPropertyUnicodeKeyLayoutData: &'static CFString;
+    static kTISNotifySelectedKeyboardInputSourceChanged: &'static CFString;
     fn TISSelectInputSource(source: &CFType) -> i32;
     fn TISCreateInputSourceList(filter: *const c_void, all: u8) -> Option<NonNull<CFArray>>;
     static kTISPropertyInputSourceID: &'static CFString;
@@ -116,9 +135,53 @@ pub fn modifiers() -> u32 {
     (NSEvent::modifierFlags_class() & (Flags::Command | Flags::Shift | Flags::Option | Flags::Control)).bits() as u32
 }
 
+/// 在一种布局上，按着 `⌘` 时哪个键打出 `letter`。有的布局按着 `⌘` 会换成英文字母，所以要连它一起查。
+fn key_of(layout: &CFType, letter: char) -> Option<u16> {
+    /// `UCKeyTranslate` 里 `⌘` 的写法。
+    const COMMAND: u32 = 1;
+    let data = unsafe { TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData).as_ref() }?.downcast_ref::<CFData>()?;
+    (0..128).find(|code| {
+        let (mut dead, mut count, mut out) = (0, 0, [0u16; 4]);
+        let failed = unsafe { UCKeyTranslate(data.byte_ptr().cast(), *code, 0, COMMAND, LMGetKbdType().into(), 1, &mut dead, out.len(), &mut count, out.as_mut_ptr()) };
+        failed == 0 && char::decode_utf16(out[..count].iter().copied()).eq([Ok(letter)])
+    })
+}
+
+/// 现在按 `⌘` 加这个字母要按哪个键。开着输入法时看它底下的布局，查不到再看英文的。只能在主线程上叫。
+fn key_now(letter: char) -> Option<u16> {
+    let layouts = unsafe { [TISCopyCurrentKeyboardLayoutInputSource(), TISCopyCurrentASCIICapableKeyboardLayoutInputSource()] };
+    let layouts = layouts.map(|one| one.map(|one| unsafe { CFRetained::from_raw(one) }));
+    layouts.iter().flatten().find_map(|layout| key_of(layout, letter))
+}
+
+fn learn() {
+    V.store(key_now('v').unwrap_or(US_V), Ordering::Relaxed);
+}
+
+/// 布局变了就重新记 `V` 在哪。只能在主线程上叫。
+fn follow_layout() {
+    unsafe extern "C-unwind" fn changed(_: *mut CFNotificationCenter, _: *mut c_void, _: *const CFNotificationName, _: *const c_void, _: *const CFDictionary) {
+        learn();
+    }
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        learn();
+        // Atlas 平时不在最前面，不写马上给的话，系统会攒到它到前面才说
+        let now = CFNotificationSuspensionBehavior::DeliverImmediately;
+        _ = CFNotificationCenter::distributed_center().map(|center| unsafe { center.add_observer(null(), Some(changed), Some(kTISNotifySelectedKeyboardInputSourceChanged), null(), now) });
+    });
+}
+
+/// 替用户按 `⌘` 加一个字母。
+fn command(letter: char, usual: u16) {
+    let mut code = None;
+    DispatchQueue::main().exec_sync(|| code = key_now(letter));
+    press(code.unwrap_or(usual), CGEventFlags::MaskCommand);
+}
+
 /// 替用户按一次粘贴。
 pub fn press_paste() {
-    press(V, CGEventFlags::MaskCommand);
+    command('v', US_V);
 }
 
 /// 光标往回退几个字。
@@ -130,7 +193,7 @@ pub fn left(count: usize) {
 
 /// 替用户按一次复制。
 pub fn copy() {
-    press(C, CGEventFlags::MaskCommand);
+    command('c', US_C);
 }
 
 /// 有应用打开了安全输入，谁都收不到按键。
@@ -138,18 +201,21 @@ pub fn secure() -> bool {
     unsafe { IsSecureEventInputEnabled() != 0 }
 }
 
-/// 打开安全输入的应用叫什么；没打开就是 `None`。
+/// 安全输入打开时在用的是哪个应用；没打开就是 `None`。系统只记了这个，不一定是它打开的。
 pub fn secure_holder() -> Option<String> {
     if !secure() {
         return None;
     }
-    let session = CGSessionCopyCurrentDictionary();
-    let pid = session.as_ref().and_then(|s| {
-        let s: &NSDictionary<NSString, AnyObject> = unsafe { &*CFRetained::as_ptr(s).as_ptr().cast() };
-        s.objectForKey(&NSString::from_str("kCGSSessionSecureInputPID"))?.downcast::<NSNumber>().ok()
-    });
-    let app = pid.and_then(|pid| NSRunningApplication::runningApplicationWithProcessIdentifier(pid.intValue()));
-    Some(app.and_then(|a| a.localizedName()).map(|n| n.to_string()).unwrap_or_default())
+    // 听按键的那条线一直开着，要自己放掉系统给的临时对象
+    objc2::rc::autoreleasepool(|_| {
+        let session = CGSessionCopyCurrentDictionary();
+        let pid = session.as_ref().and_then(|s| {
+            let s: &NSDictionary<NSString, AnyObject> = unsafe { &*CFRetained::as_ptr(s).as_ptr().cast() };
+            s.objectForKey(&NSString::from_str("kCGSSessionSecureInputPID"))?.downcast::<NSNumber>().ok()
+        });
+        let app = pid.and_then(|pid| NSRunningApplication::runningApplicationWithProcessIdentifier(pid.intValue()));
+        Some(app.and_then(|a| a.localizedName()).map(|n| n.to_string()).unwrap_or_default())
+    })
 }
 
 #[derive(Default)]
@@ -166,6 +232,7 @@ pub struct Keyboard {
 pub fn keyboard() -> Keyboard {
     let mut found = Keyboard::default();
     DispatchQueue::main().exec_sync(|| {
+        follow_layout();
         found.ours = MainThreadMarker::new().is_some_and(|mtm| NSApplication::sharedApplication(mtm).keyWindow().is_some());
         let Some(source) = (unsafe { TISCopyCurrentKeyboardInputSource() }) else { return };
         let source = unsafe { CFRetained::from_raw(source) };
@@ -227,4 +294,30 @@ pub fn switch(to: Option<String>) {
         BEFORE.with_borrow_mut(|before| _ = before.get_or_insert(now));
         unsafe { TISSelectInputSource(&wanted) };
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 系统自带的一种布局，不用装上也能查。
+    fn layout(id: &str) -> CFRetained<CFType> {
+        let list = unsafe { CFRetained::from_raw(TISCreateInputSourceList(null(), 1).unwrap()) };
+        let list: CFRetained<CFArray<CFType>> = unsafe { CFRetained::cast_unchecked(list) };
+        let named = |one: &CFType| unsafe { TISGetInputSourceProperty(one, kTISPropertyInputSourceID).as_ref() }.and_then(|v| v.downcast_ref::<CFString>()).map(ToString::to_string);
+        list.iter().find(|one| named(one).is_some_and(|name| name == format!("com.apple.{id}"))).unwrap()
+    }
+
+    #[test]
+    fn finds_paste_on_other_layouts() {
+        let keys = |id| (key_of(&layout(id), 'v'), key_of(&layout(id), 'c'));
+        assert_eq!(keys("keylayout.US"), (Some(9), Some(8)));
+        assert_eq!(keys("keylayout.Dvorak"), (Some(47), Some(34)));
+        // 只在按着 ⌘ 时换回美式位置
+        assert_eq!(keys("keylayout.DVORAK-QWERTYCMD"), (Some(9), Some(8)));
+        // 俄文键盘上没有 v，按着 ⌘ 才有
+        assert_eq!(keys("keylayout.Russian"), (Some(9), Some(8)));
+        // 拼音自己没有布局，要看它底下的
+        assert_eq!(keys("inputmethod.SCIM.ITABC"), (None, None));
+    }
 }

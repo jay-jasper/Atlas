@@ -54,7 +54,7 @@ function Plain(props: { name: string; size: number }) {
     </View>
   );
 }
-const GO: Record<string, string> = { web: "globe", dict: "character.book.closed", files: "doc.text.magnifyingglass", market: "bag" };
+const GO: Record<string, string> = { web: "globe", dict: "character.book.closed", files: "doc", inside: "doc.text.magnifyingglass", market: "bag" };
 
 export function RowIcon(props: { row: Row; size?: number }) {
   const { id, kind, value } = props.row;

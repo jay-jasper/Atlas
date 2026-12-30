@@ -1,53 +1,40 @@
 //! 接管 `⌘V`，别的按键一概不看。
 
-use std::{cell::RefCell, ffi::c_void, ptr::{NonNull, null_mut}, sync::{Once, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{ffi::c_void, ptr::{NonNull, null_mut}, sync::{Once, atomic::{AtomicBool, Ordering}}, time::Duration};
 
 use block2::RcBlock;
 use objc2_app_kit::{NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification};
 use objc2_foundation::{NSNotification, NSNotificationCenter};
-use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopDefaultMode};
+use objc2_core_foundation::{CFRunLoop, kCFRunLoopDefaultMode};
 use objc2_core_graphics::{
-    CGEvent, CGEventField, CGEventFlags as Flags, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType,
+    CGEvent, CGEventField, CGEventFlags as Flags, CGEventTapProxy, CGEventType,
 };
 
 use super::caught;
-use crate::typing;
+use crate::{tap::Tap, typing};
 
 const KEYS: Flags = Flags(Flags::MaskCommand.0 | Flags::MaskControl.0 | Flags::MaskAlternate.0 | Flags::MaskShift.0);
 
 thread_local! {
-    static TAP: RefCell<Option<CFRetained<CFMachPort>>> = const { RefCell::new(None) };
+    static TAP: Tap = const { Tap::new() };
 }
 
 unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
     if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
-        TAP.with_borrow(|tap| _ = tap.as_ref().map(|tap| CGEvent::tap_enable(tap, true)));
+        TAP.with(Tap::wake);
         return event.as_ptr();
     }
     let e = Some(unsafe { event.as_ref() });
     let field = |f| CGEvent::integer_value_field(e, f);
     let theirs = field(CGEventField::EventSourceUserData) != typing::OURS;
-    let paste = field(CGEventField::KeyboardEventKeycode) == i64::from(typing::V) && CGEvent::flags(e) & KEYS == Flags::MaskCommand;
+    let paste = field(CGEventField::KeyboardEventKeycode) == i64::from(typing::v()) && CGEvent::flags(e) & KEYS == Flags::MaskCommand;
     if theirs && paste && caught(field(CGEventField::KeyboardEventAutorepeat) != 0) { null_mut() } else { event.as_ptr() }
 }
 
 /// 在这条线上听；系统不让就是 `false`。
 pub fn listen() -> bool {
-    if TAP.with_borrow(Option::is_some) {
-        return true;
-    }
     follow();
-    let tap = unsafe {
-        CGEvent::tap_create(
-            CGEventTapLocation::SessionEventTap, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default,
-            1u64 << CGEventType::KeyDown.0, Some(event), null_mut(),
-        )
-    };
-    let Some(tap) = tap else { return false };
-    let source = CFMachPort::new_run_loop_source(None, Some(&tap), 0);
-    _ = CFRunLoop::current().map(|r| r.add_source(source.as_deref(), unsafe { kCFRunLoopDefaultMode }));
-    TAP.set(Some(tap));
-    true
+    TAP.with(|tap| tap.listen(1u64 << CGEventType::KeyDown.0, Some(event)))
 }
 
 /// Atlas 自己有窗口收着键盘。收按键的那条线不能等主线程，所以跟着通知记下来。
@@ -71,7 +58,7 @@ fn follow() {
 }
 
 pub fn stop() {
-    _ = TAP.take().map(|tap| tap.invalidate());
+    TAP.with(Tap::stop);
 }
 
 /// 收着按键等一会儿。

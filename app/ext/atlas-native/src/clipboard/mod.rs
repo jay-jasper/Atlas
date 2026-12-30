@@ -102,6 +102,7 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         }
         "clipboard.status" => Ok(json!({ "access": board::access() })),
         "clipboard.forget" => {
+            tidy(folder);
             let ids = ids("ids");
             db(&|db| {
                 db.own(|db| {
@@ -113,8 +114,24 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
                 Ok(Value::Null)
             })
         }
+        // 用户正按着这几条，指针出了窗口就能放进别的应用。Windows 上还没有
+        "clipboard.drag" => {
+            #[cfg(target_os = "macos")]
+            {
+                let (tool, folder, ids) = (tool.to_owned(), folder.to_owned(), ids("ids"));
+                runner::on_main(move |mtm| crate::carry::out(mtm, move || {
+                    let all = ids.iter().map(|id| clip(&tool, &folder, id)).collect::<Result<Vec<_>, _>>().ok()?;
+                    let place = folder.join("dragged");
+                    // 上次拖出去的图，对方早就拿走了
+                    _ = std::fs::remove_dir_all(&place);
+                    Some(if all.len() == 1 { all.into_iter().next()? } else { Snapshot::merge(all) }.with_files(&place))
+                }));
+            }
+            Ok(Value::Null)
+        }
         // 工具没记住的内容，留着也没人能看到
         "clipboard.keepOnly" => {
+            tidy(folder);
             let keep = serde_json::to_string(&ids("ids")).unwrap_or_default();
             db(&|db| {
                 db.own(|db| db.execute("DELETE FROM atlas_clips WHERE id NOT IN (SELECT value FROM json_each(?))", [&keep]))?;
@@ -124,7 +141,9 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         "clipboard.image" => {
             let side = data["size"].as_f64().unwrap_or(800.0).clamp(16.0, 2000.0);
             let clip = clip(tool, folder, data["id"].as_str().unwrap_or_default())?;
-            let png = clip.image().and_then(|image| board::thumbnail(image, side));
+            // 文件给第一页的样子；画不出来就用访达复制时带的图标。图片自己就是，不用找文件
+            let page = (clip.kind() == Some("file")).then(|| clip.files().iter().find_map(|path| std::fs::read(crate::files::thumbnail(Path::new(path), &folder.join("looks"))?).ok())).flatten();
+            let png = page.as_deref().or_else(|| clip.image()).and_then(|image| board::thumbnail(image, side));
             Ok(png.map(|png| format!("data:image/png;base64,{}", STANDARD.encode(png))).into())
         }
         // 只在没人用电脑的时候认；有人在用就返回空的，工具过会儿再试
@@ -167,10 +186,22 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
                 }
                 return Ok(json!({ "copied": true }));
             }
-            typing::insert(&content, restore, back);
-            Ok(json!({ "copied": false }))
+            // 等的时候用户换了应用就没放进去，内容留在剪贴板里
+            let done = typing::insert(&content, restore, back);
+            Ok(json!({ "copied": !done }))
         }
         _ => Err(format!("unknown:{name}")),
+    }
+}
+
+/// 记录是加密存的，拖出去的图和文件的小图不是：删记录、重新打开时一起清掉，小图要用再画。
+fn tidy(folder: &Path) {
+    _ = std::fs::remove_dir_all(folder.join("looks"));
+    let dragged = folder.join("dragged");
+    // 刚拖出去的，对方可能还在拿
+    let old = dragged.metadata().and_then(|m| m.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age.as_secs() > 60));
+    if old {
+        _ = std::fs::remove_dir_all(dragged);
     }
 }
 
@@ -221,7 +252,7 @@ fn watch() {
             seen = now;
             continue;
         }
-        match changed(now, empty >= TRIES) {
+        match board::pooled(|| changed(now, empty >= TRIES)) {
             true => (seen, empty) = (now, 0),
             // 来源还没把内容放好，下次再读
             false => empty += 1,
@@ -269,6 +300,7 @@ fn changed(count: isize, last_try: bool) -> bool {
         "id": id, "kind": kind, "text": text, "files": content.files(), "rich": content.is_rich(), "size": bytes.len(),
         "width": pixels.map(|p| p.0), "height": pixels.map(|p| p.1), "source": source, "sourceName": name,
     });
+    drop(content); // 大图别同时留两份
     for (tool, folder) in wanted {
         let kept = crate::data::with(&tool, &folder, |db| {
             db.own(|db| db.execute("INSERT OR REPLACE INTO atlas_clips (id, data) VALUES (?, ?)", (&id, &bytes)))

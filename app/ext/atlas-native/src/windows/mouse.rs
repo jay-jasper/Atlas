@@ -2,7 +2,7 @@
 
 use block2::RcBlock;
 use objc2::{rc::Retained, runtime::AnyObject};
-use objc2_app_kit::{NSEvent, NSEventMask, NSEventType, NSScreen};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSScreen};
 use objc2_foundation::MainThreadMarker;
 
 use crate::tools::runner::Main;
@@ -50,4 +50,9 @@ pub fn pointer(main: Main) -> (f64, f64, f64) {
 /// 有鼠标键按着。
 pub fn pressed() -> bool {
     NSEvent::pressedMouseButtons() != 0
+}
+
+/// 正按着 `⇧`。
+pub fn shift() -> bool {
+    NSEvent::modifierFlags_class().contains(NSEventModifierFlags::Shift)
 }

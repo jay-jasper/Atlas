@@ -16,6 +16,15 @@ pub fn path_of(url: &str) -> Option<String> {
     NSURL::URLWithString(&NSString::from_str(url))?.path().map(|p| p.to_string())
 }
 
+/// 做完就放掉系统给的临时对象。一直开着的线程没有这一层，复制过的图会全留在内存里。
+pub fn pooled<T>(f: impl FnOnce() -> T) -> T {
+    autoreleasepool(|_| f())
+}
+
+pub fn url_of(path: &std::path::Path) -> String {
+    NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy())).absoluteString().map(|url| url.to_string()).unwrap_or_default()
+}
+
 /// 每变一次加一。
 pub fn count() -> isize {
     board().changeCount()

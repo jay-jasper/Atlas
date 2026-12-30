@@ -5,9 +5,11 @@ import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
 import { setBundled } from "../market";
 import { chooseTheme } from "../state";
-import { attach, receive } from "../runner";
+import { attach, receive, relearn } from "../runner";
 import { loadHome, setTools, type Tool } from "../tools";
 import { loadThings } from "../things";
+import { loadPrefs } from "../prefs";
+import { loadUsage } from "../search";
 import type { ThemeId } from "../theme";
 import { goPage, Main, type Page } from "./Main";
 import { Install } from "./Install";
@@ -45,11 +47,16 @@ const menu = signal(false);
 const installing = signal(false);
 const fresh = tool("board", "看板", "ai", "谁在忙，谁在等你", [{ ...make("board/go", "回到等我的"), suggested: "ctrl+alt+a" }, { ...make("board/open", "打开看板"), suggested: "ctrl+alt+b" }], { size: 9_000_000, folder: "/b", languages: ["zh-Hans", "en", "ja"] });
 void loadLauncher();
-void Promise.all([loadHome(), loadThings()]).then(() => {
+void Promise.all([loadHome(), loadThings(), loadPrefs(), loadUsage()]).then(() => {
   setTools(mine);
   setBundled([...mine, ...others]);
 });
 host.on("page", (id) => goPage(id as Page));
+/** 换了语言。`busy` 是还有自己的程序在跑的工具；假模块的函数回答是异步的，只好在这里换。 */
+host.on("relearn", ({ busy }: { busy: string[] }) => {
+  (Tools as unknown as { hasProgram: (id: string) => boolean }).hasProgram = (id) => busy.includes(id);
+  relearn();
+});
 host.on("theme", (id) => chooseTheme(id as ThemeId));
 host.on("empty", () => setTools([]));
 host.on("speak", () => setTools([...mine, speak]));

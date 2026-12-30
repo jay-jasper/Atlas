@@ -29,6 +29,11 @@ const HTML: PCWSTR = w!("HTML Format");
 const RTF: PCWSTR = w!("Rich Text Format");
 const PNG: PCWSTR = w!("PNG");
 
+/// Mac 上要放掉系统给的临时对象，这里没有。
+pub fn pooled<T>(f: impl FnOnce() -> T) -> T {
+    f()
+}
+
 fn named(name: PCWSTR) -> u32 {
     unsafe { RegisterClipboardFormatW(name) }
 }

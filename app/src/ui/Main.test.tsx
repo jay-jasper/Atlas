@@ -4,8 +4,8 @@ type Node = NonNullable<ReturnType<App["accessibility"]>>;
 const flat = (node: Node | null): Node[] => (node ? [node, ...(node.children ?? []).flatMap(flat)] : []);
 const selected = (app: App, role: string) => flat(app.accessibility()).filter((n) => n.role === role && n.selected).map((n) => n.name);
 
-const stage = async (more: Record<string, unknown> = {}, platform: "macos" | "linux" = "macos") => {
-  const app = await open("./Main.stage.tsx", { platform, locale: "zh-CN", width: 1040, height: 700, modules: { "atlas-native": { "Tools.syncStatus": null, "Tools.list": [], "Shell.accessibility": "none", ...more } } });
+const stage = async (more: Record<string, unknown> = {}, platform: "macos" | "linux" = "macos", storage: Record<string, string> = {}) => {
+  const app = await open("./Main.stage.tsx", { platform, storage, locale: "zh-CN", width: 1040, height: 700, modules: { "atlas-native": { "Tools.syncStatus": null, "Tools.list": [], "Shell.accessibility": "none", ...more } } });
   await app.waitFor("text:5 个工具");
   return app;
 };
@@ -47,6 +47,33 @@ test("侧栏搜索：找得到设置和工具，回车去第一个", async () =>
   await app.type("label:搜设置和工具", "计时");
   await app.press("role:button[计时器]");
   expect(selected(app, "option")).toEqual(["计时器"]);
+});
+
+test("侧栏搜索认别的叫法：整页的在前", async () => {
+  const app = await stage();
+  await app.type("label:搜设置和工具", "热键");
+  await app.type("label:搜设置和工具", "\n");
+  expect(selected(app, "tab")).toEqual(["快捷键"]);
+});
+
+test("快捷键页：常用又没有键的提一下；点了才设，不用的不再提，能整个关掉", async () => {
+  const saved: unknown[] = [];
+  const often = (count: number) => ({ count, last: 1 });
+  const usage = JSON.stringify({ "timer/new": often(9), "pick/go": often(6), "clips/new": often(2), "shot/go": often(30), "off/go": often(50) });
+  const app = await stage({ "Tools.setHotkey": (...one: unknown[]) => void saved.push(one) }, "macos", { usage });
+  expect(app.shows("这几条常用，配个键更快")).toBe(false); // 概览里不提
+  await app.press("role:tab[快捷键]");
+  expect(app.shows("用过 9 次")).toBe(true);
+  // 有键的、用得少的、停用的都不提
+  expect([app.count("role:button[用这个键，新计时器]"), app.count("role:button[用这个键，取色]"), app.texts("text:/^用过 /").length]).toEqual([1, 1, 2]);
+  expect(saved).toEqual([]);
+  await app.press("role:button[不用，取色]");
+  expect(JSON.parse(app.storage().prefs!)).toEqual({ noKeys: ["pick/go"] });
+  await app.press("role:button[用这个键，新计时器]");
+  expect(saved.length).toBe(1);
+  expect((saved[0] as string[])[2]).not.toBe("ctrl+alt+a"); // 截图在用
+  await app.press("role:switch[给常用的命令建议快捷键]");
+  expect(app.shows("这几条常用，配个键更快")).toBe(false);
 });
 
 test("市场：按类别看，搜不到时说清楚", async () => {
@@ -337,6 +364,21 @@ test("工具在自己的界面里换快捷键：正用着才行，要带修饰�
   expect(saved).toEqual([["timer", "new", "ctrl+alt+t"]]);
 });
 
+test("刘海岛里的按钮：交回给原来的工具，没有的按钮不转；不重要的不列在正在忙的里", async () => {
+  const sent: [string, string, unknown][] = [];
+  const app = await stage({ "Tools.send": (tool: string, name: string, data: unknown) => void sent.push([tool, name, data]) });
+  const send = (tool: string, name: string, data: unknown) => app.host.send("tool", { tool, name, data } as never);
+  await send("shot", "activities", null);
+  const button = { id: "next", title: "下一首", symbol: "forward.fill" };
+  await send("timer", "activity", { id: "song", title: "在放的歌", quiet: true, image: "https://example.com/a.png", buttons: [button, button, button, button, { id: "" }] });
+  const all = sent.filter(([tool, name]) => tool === "shot" && name === "activities").at(-1)![2] as { image?: string; buttons: unknown[] }[];
+  expect([all.length, all[0]!.image, all[0]!.buttons]).toEqual([1, undefined, [button, button, button]]);
+  expect(app.shows("在放的歌")).toBe(false);
+  await send("shot", "activityButton", { of: "timer", id: "song", button: "next" });
+  await send("shot", "activityButton", { of: "timer", id: "song", button: "delete" });
+  expect(sent.filter(([, name]) => name === "activityButton")).toEqual([["timer", "activityButton", { id: "song", button: "next" }]]);
+});
+
 test("工具只有用户刚用过才能加东西：大窗口正用着，或者用户开头的事刚做完，也算", async () => {
   const said: unknown[] = [];
   const app = await stage({ "Tools.choose": async (...one: unknown[]) => void said.push(one[2]), "Tools.saveCommand": null, "Shell.inFront": true, "Shell.dockIcon": null });
@@ -452,7 +494,8 @@ test("快捷键页给应用配：搜一个加上，起别名，去掉", async ()
 /** 假的“AI”：存了什么记下来，接好的列表跟着变。 */
 const fakeAi = (links: Record<string, unknown>[] = []) => {
   const did: unknown[] = [];
-  const state = () => ({ links, main: links[0]?.id ?? null, spare: null, picks: {}, week: {} });
+  let veil = true;
+  const state = () => ({ links, main: links[0]?.id ?? null, spare: null, veil, picks: {}, week: {} });
   return {
     did,
     native: {
@@ -460,7 +503,7 @@ const fakeAi = (links: Record<string, unknown>[] = []) => {
       "Ai.find": async () => ({ commands: [{ kind: "claude", signed: true, how: "plan" }, { kind: "codex", signed: false, how: null }, { kind: "agy", signed: true, how: null }], near: [] }),
       "Ai.tryKey": async (_: unknown, secret: string) => { did.push(["try", secret]); if (secret === "错的") throw new Error("ai:key:这把密钥不对"); return [{ id: "big", name: "big" }, { id: "big-mini", name: "big-mini" }]; },
       "Ai.save": async (id: string | null, given: Record<string, unknown>, secret: string | null) => { did.push(["save", given, secret]); links = id ? links.map((one) => (one.id === id ? { ...one, ...given } : one)) : [...links, { id: "new", tail: "", week: 0, ...given }]; return id ?? "new"; },
-      "Ai.background": async () => null, "Ai.setSpare": async (id: string | null) => void did.push(["spare", id]), "Ai.pick": async (tool: string, id: string | null) => void did.push(["pick", tool, id]),
+      "Ai.background": async () => null, "Ai.setSpare": async (id: string | null) => void did.push(["spare", id]), "Ai.setVeil": async (on: boolean) => { did.push(["veil", on]); veil = on; }, "Ai.pick": async (tool: string, id: string | null) => void did.push(["pick", tool, id]),
       "Ai.tryOut": async (id: string, text: string | null) => { did.push(["ask", id, text]); return "答好了"; }, "Ai.setMain": async (id: string) => void did.push(["main", id]),
     },
   };
@@ -491,13 +534,16 @@ test("“AI”页：备用的、每天上限、模型多了能搜；接过的在
   await app.press("role:tab[AI]");
   await app.waitFor("role:button[乙家]");
   await app.nativeEvent("id:choice 用不了时换成", "change", { value: "b" });
+  await app.press("role:switch[发出去前遮住密钥、密码和邮箱]");
+  await app.wait(50);
+  expect(did.at(-1)).toEqual(["veil", false]);
   await app.press("role:button[乙家]");
   await app.nativeEvent("id:choice 一天最多问", "change", { value: "50" });
   await app.press("role:button[快的，m1]");
   await app.type("label:找模型", "m27");
   await app.press("role:button[m27]");
   await app.wait(50);
-  expect(did).toEqual([["spare", "b"], ["save", { cap: "50" }, null], ["save", { fast: "m27" }, null]]);
+  expect(did).toEqual([["spare", "b"], ["veil", false], ["save", { cap: "50" }, null], ["save", { fast: "m27" }, null]]);
   await app.press("role:radio[接更多]");
   await app.press("role:button[DeepSeek]");
   expect(app.shows("现在默认用")).toBe(true);
@@ -536,4 +582,15 @@ test("第一次问用 AI：写明发给哪家；还没接的，允许以后带�
     await app.press(`role:button[${button}] >> nth=0`);
     expect(granted).toEqual([["board", "ai.ask", true]]);
   }
+});
+
+test("换了语言：闲着的后台工具重开，还有程序在跑的不碰", async () => {
+  const done: string[] = [];
+  const app = await stage({ "Tools.stop": (id: string) => void done.push(`stop ${id}`), "Tools.send": (id: string, name: string) => void done.push(`${name} ${id}`) });
+  await app.host.send("relearn", { busy: ["clips"] });
+  await app.wait(1500);
+  expect(done.filter((one) => /^(stop|start) /.test(one))).toEqual([]);
+  await app.host.send("relearn", { busy: [] });
+  await app.wait(1500);
+  expect(done.filter((one) => /^(stop|start) /.test(one))).toEqual(["stop clips", "start clips"]);
 });

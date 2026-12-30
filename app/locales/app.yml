@@ -55,8 +55,8 @@ files.title:
   zh: 文件
   en: Files
 files.note:
-  zh: 最近打开的，和按名字找
-  en: Recent files, or find by name
+  zh: '最近打开的，按名字找，按里面的字找'
+  en: 'Recent files, and search by name or by what’s inside'
 files.hint:
   zh: 按名字找文件
   en: Find a file by name
@@ -195,6 +195,9 @@ settings.loginRefused:
 settings.language:
   zh: 语言
   en: Language
+settings.languageNote:
+  zh: 正在用的工具，等它忙完才全部换过来；一直在后台的几个，要重开 Atlas
+  en: Tools in use switch when they finish. A few that always run need Atlas reopened
 language.system:
   zh: 跟随系统
   en: Same as system
@@ -643,8 +646,8 @@ welcome.skip:
   zh: '先跳过'
   en: 'Skip'
 welcome.tools:
-  zh: '先装上这几个工具'
-  en: 'Start with these tools'
+  zh: '你想用它来做什么？'
+  en: 'What do you want to do?'
 welcome.none:
   zh: '先不装'
   en: 'Not now'
@@ -1573,8 +1576,8 @@ welcome.lookNote:
   zh: '点一下马上换。以后在“外观”里也能改。'
   en: 'Click to switch right away. Change it later in Appearance.'
 welcome.toolsNote:
-  zh: '最常用的三个。更多的在应用市场里。'
-  en: 'The three most useful ones. There are more in the market.'
+  zh: '点一样，看看有哪些工具。可以多挑几样，一个都不装也行。'
+  en: 'Choose one to see its tools. Pick from several, or install nothing at all.'
 welcome.permissionsNote:
   zh: '没选的，用到时再问。以后可以在“权限”里改。'
   en: 'Anything you leave open is asked when it’s needed. Change these later in Permissions.'
@@ -1645,8 +1648,8 @@ welcome.keys:
   zh: '会启用快捷键：%{list}'
   en: 'Turns on: %{list}'
 welcome.keysMore:
-  zh: '会启用 %{count} 个快捷键：%{list}等，装好后能在“概览”里改'
-  en: 'Turns on %{count} shortcuts, including %{list}. Change them later in Overview'
+  zh: '会启用 %{count} 个快捷键：%{list}等，装好后能在“快捷键”里改'
+  en: 'Turns on %{count} shortcuts, including %{list}. Change them later in Shortcuts'
 main.keyboard:
   zh: '键盘'
   en: 'Keyboard'
@@ -2701,8 +2704,8 @@ action.paste:
   zh: '贴到光标处'
   en: 'Paste at the cursor'
 action.pasteRefused:
-  zh: '已复制。要直接贴进去，先在“权限”里允许“辅助功能”'
-  en: 'Copied. To paste directly, allow Accessibility in Permissions first'
+  zh: '没有贴进去，已经复制好了，按 ⌘V。每次都这样，就去“权限”里允许“辅助功能”'
+  en: 'It wasn’t pasted. Copied, press ⌘V. If this keeps happening, allow Accessibility in Permissions'
 trash.done:
   zh: '已移到废纸篓：%{count} 个'
   en: 'Moved to the Trash: %{count}'
@@ -2814,6 +2817,12 @@ ai.spareNote:
 ai.spareNone:
   zh: 不换
   en: Don’t switch
+ai.veil:
+  zh: 发出去前遮住密钥、密码和邮箱
+  en: Hide keys, passwords and email addresses
+ai.veilNote:
+  zh: 在你的电脑上换成代号再发，答回来自动换回。图片里的认不出来，本机的 AI 不用遮
+  en: They’re swapped for codes on your computer before sending and put back in the answer. Pictures aren’t checked, and AI on this computer doesn’t need it
 ai.isMain:
   zh: 默认
   en: Default
@@ -3288,3 +3297,102 @@ search.actions:
 action.copyLink:
   zh: '复制地址'
   en: 'Copy link'
+app.uninstall:
+  zh: '卸载…'
+  en: 'Uninstall…'
+app.manager:
+  zh: '应用管理'
+  en: 'App manager'
+app.managerMissing:
+  zh: '卸载要用“应用管理”，它会先列出要清掉什么。装好以后再选一次“卸载”'
+  en: 'Uninstalling needs the App manager, which first lists what will be removed. Install it, then choose Uninstall again'
+app.managerOff:
+  zh: '卸载要用“应用管理”，它现在停用了，先打开它'
+  en: 'Uninstalling needs the App manager, which is turned off. Turn it on first'
+files.by:
+  zh: '按什么找'
+  en: 'Search by'
+files.name:
+  zh: '按名字'
+  en: 'By name'
+files.inside:
+  zh: '按里面的字'
+  en: 'By what’s inside'
+files.insideHint:
+  zh: '找里面写着这些字的文件'
+  en: 'Find files that contain these words'
+files.matched:
+  zh: '内容里有'
+  en: 'Found inside'
+files.withinCount:
+  zh: '%{count} 个文件里写着“%{text}”'
+  en: '%{count} files contain “%{text}”'
+files.withinNone:
+  zh: '没有文件里写着“%{text}”'
+  en: 'No files contain “%{text}”'
+go.inside:
+  zh: '找里面写着它的文件'
+  en: 'Search inside files'
+group.within:
+  zh: '里面写着“%{text}”的文件'
+  en: 'Files that contain “%{text}”'
+pref.offerKeys:
+  zh: '给常用的命令建议快捷键'
+  en: 'Suggest shortcuts for what I use often'
+pref.offerKeysNote:
+  zh: '用过几次、还没有快捷键的，在这一页提一下。次数只记在这台电脑上'
+  en: 'Listed on this page once you’ve used a command a few times. Counts stay on this computer'
+pref.offerKeysOff:
+  zh: '“记住我的选择”关着，没有记用过几次，所以提不了'
+  en: '“Learn from my choices” is off, so there’s nothing to go by'
+offer.title:
+  zh: '这几条常用，配个键更快'
+  en: 'You use these often. A shortcut is faster'
+offer.all:
+  zh: '都用上'
+  en: 'Use all'
+offer.used:
+  zh: '用过 %{count} 次'
+  en: 'Used %{count} times'
+offer.use:
+  zh: '用这个键'
+  en: 'Use it'
+offer.no:
+  zh: '不用'
+  en: 'No thanks'
+welcome.groupNote:
+  zh: '要哪个就打开哪个，要用到什么都写着。隐私相关的，装好后再问你。'
+  en: 'Turn on the ones you want. Each says what it uses. You decide on anything private after installing.'
+welcome.uses:
+  zh: '要用到：%{list}'
+  en: 'Uses: %{list}'
+welcome.usesNone:
+  zh: '不需要任何权限'
+  en: 'Needs no permissions'
+welcome.picked:
+  zh: '选了 %{count} 个，共 %{of} 个'
+  en: '%{count} of %{of} selected'
+welcome.chose:
+  zh: '选了 %{count} 个'
+  en: '%{count} selected'
+welcome.all:
+  zh: '全选'
+  en: 'Select all'
+welcome.noneOf:
+  zh: '全不选'
+  en: 'Select none'
+welcome.changed:
+  zh: '它要的权限和刚才列的不一样，到应用市场里看清楚再装'
+  en: 'It asks for more than was listed here. Check it in the market before installing'
+welcome.lost:
+  zh: '%{name}，%{reason}'
+  en: '%{name}: %{reason}'
+permission.rates.read:
+  zh: '看汇率'
+  en: 'Read exchange rates'
+files.withinShort:
+  zh: '再多打一个字'
+  en: 'Type one more character'
+files.withinLooking:
+  zh: '正在文件里面找…'
+  en: 'Looking inside files…'

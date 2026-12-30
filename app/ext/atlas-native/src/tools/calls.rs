@@ -105,7 +105,7 @@ pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
 /// 要界面做的事：叫什么，界面收到的事件是什么。界面用 `Tools.choose` 回答。
 const ON_SCREEN: &[(&str, &'static str)] = &[
     ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("commands.hotkeyList", "hotkeyList"), ("commands.setHotkey", "hotkey"), ("windows.grid", "grid"), ("network.add", "address"), ("notify.show", "notice"), ("tools.can", "can"), ("tools.open", "hand"),
-    ("tools.list", "commandList"), ("tools.run", "commandRun"),
+    ("tools.list", "commandList"), ("tools.run", "commandRun"), ("rates.now", "rates"),
 ];
 
 fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
@@ -191,8 +191,8 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
     }
     if let Some(area @ ("windows" | "clipboard" | "text" | "queue" | "sync" | "db" | "selection")) = call.split('.').next() {
         let (tool, call, area) = (tool.to_owned(), call.to_owned(), area.to_owned());
-        // 认字和读同步文件夹都可能很慢，另走一条线
-        let line = if call == "clipboard.recognize" { format!("{tool} see") } else if call.starts_with("sync.") { format!("{tool} sync") } else { tool.clone() };
+        // 认字、画文件的小图、读同步文件夹都可能很慢，另走一条线
+        let line = if call == "clipboard.recognize" { format!("{tool} see") } else if call == "clipboard.image" { format!("{tool} look") } else if call.starts_with("sync.") { format!("{tool} sync") } else { tool.clone() };
         return work(&line, move || {
             let folder = with_store(|store| store.data_dir(&tool));
             if call == "windows.assist" {
@@ -331,6 +331,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "activity.outcomes" => Ok(emit(tool, "outcomes", Value::Null).into()),
         "activity.watch" => Ok(emit(tool, "activities", Value::Null).into()),
         "activity.press" => Ok(emit(tool, "activityPress", data).into()),
+        "activity.button" => Ok(emit(tool, "activityButton", data).into()),
         "ui.guide" => Ok(emit(tool, "system", Value::Null).into()),
         "notify.close" => Ok(emit(tool, "unnotice", data).into()),
         "ui.toast" => Ok(emit(tool, "toast", data).into()),

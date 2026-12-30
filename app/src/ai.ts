@@ -73,6 +73,8 @@ export interface AiState {
   main: string | null;
   /** 默认的用不了时换谁；没定就不换。 */
   spare?: string | null;
+  /** 发出去以前遮住密钥、密码、邮箱。 */
+  veil?: boolean;
   picks: Record<string, { link: string | null; background: boolean }>;
   /** 这七天每个工具问了几次。 */
   week: Record<string, number>;

@@ -34,18 +34,18 @@ fn round(mtm: MainThreadMarker, at: NSRect, corner: f64) -> Retained<NSBox> {
     shape
 }
 
-/// 窗口会落在哪的框。
+/// 窗口会落在哪的框，很窄的就是一条线。
 #[derive(Default)]
-pub struct Preview(Option<Retained<NSPanel>>);
+pub struct Preview(Option<(Retained<NSPanel>, Retained<NSBox>)>);
 
 impl Preview {
     /// `height` 是主屏的高度，用来换算坐标。`None` 是收起。
     pub fn show(&mut self, mtm: MainThreadMarker, height: f64, at: Option<Rect>) {
         let Some(r) = at else {
-            _ = self.0.as_ref().map(|panel| panel.orderOut(None));
+            _ = self.0.as_ref().map(|(panel, _)| panel.orderOut(None));
             return;
         };
-        let panel = self.0.get_or_insert_with(|| {
+        let (panel, frame) = self.0.get_or_insert_with(|| {
             let panel = panel(mtm);
             let accent = NSColor::controlAccentColor();
             let frame = round(mtm, NOTHING, 12.0);
@@ -53,8 +53,10 @@ impl Preview {
             frame.setBorderColor(&accent.colorWithAlphaComponent(0.8));
             frame.setBorderWidth(2.0);
             panel.setContentView(Some(&frame));
-            panel
+            (panel, frame)
         });
+        // 对准正中的线也用它画，只有 2 点宽
+        frame.setCornerRadius(12f64.min(r.w / 2.0).min(r.h / 2.0));
         panel.setFrame_display(NSRect::new(NSPoint::new(r.x, height - r.bottom()), NSSize::new(r.w, r.h)), true);
         panel.orderFrontRegardless();
     }

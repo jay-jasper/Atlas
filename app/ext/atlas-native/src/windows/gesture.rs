@@ -1,6 +1,6 @@
 //! 甩窗口：按住 `⌃⌥`，指针朝一个方向移动，松开就放过去。还有标题栏上的两指轻扫。都在主线程上。
 
-use std::{cell::RefCell, collections::BTreeMap, time::Duration};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 
 use crate::tools::runner::{Main, later, on_main};
 
@@ -18,6 +18,8 @@ mod ears;
 
 /// 停多久出圆环。
 const PAUSE: Duration = Duration::from_millis(200);
+/// 按住不动多久，算是忘了键。
+const HOLD: Duration = Duration::from_millis(800);
 /// 离起点多远才算选了方向。
 const REACH: f64 = 36.0;
 #[cfg(target_os = "macos")]
@@ -34,6 +36,8 @@ pub struct Rules {
     pub gap: f64,
     pub margin: f64,
     pub ignore: Vec<String>,
+    /// 按住不动时告诉谁：`true` 是该把键摆出来了，`false` 是松开了。
+    pub hold: Option<Rc<dyn Fn(bool)>>,
 }
 
 struct Throwing {
@@ -53,6 +57,8 @@ struct State {
     ring_shown: bool,
     /// 指针每动一次加一。
     moves: u64,
+    /// 说过该把键摆出来了，还没说松开。
+    held: bool,
     preview: Preview,
     ring: Ring,
     #[cfg(target_os = "macos")]
@@ -74,14 +80,15 @@ pub fn cancel() {
 
 pub fn set(rules: Option<(Rules, Dropped)>) {
     STATE.with_borrow_mut(|state| {
+        _ = state.as_mut().map(|state| state.tell(false));
         *state = None;
         let Some((rules, dropped)) = rules else { return };
-        if rules.throw.is_empty() && !rules.swipe {
+        if rules.throw.is_empty() && !rules.swipe && rules.hold.is_none() {
             return;
         }
-        let _ears = ears::listen(!rules.throw.is_empty(), rules.swipe);
+        let _ears = ears::listen(!rules.throw.is_empty() || rules.hold.is_some(), rules.swipe);
         *state = Some(State {
-            rules, dropped, _ears, throwing: None, void: false, ring_shown: false, moves: 0, preview: Preview::default(), ring: Ring::default(),
+            rules, dropped, _ears, throwing: None, void: false, ring_shown: false, moves: 0, held: false, preview: Preview::default(), ring: Ring::default(),
             #[cfg(target_os = "macos")]
             swiping: None,
         });
@@ -107,6 +114,11 @@ impl State {
                 let (_, x, y) = pointer(mtm);
                 let window = ax::listed().into_iter().find(|w| w.bounds.contains(x, y));
                 self.throwing = window.map(|window| Throwing { window, x, y, choice: None });
+                self.moves += 1;
+                if self.rules.hold.is_some() {
+                    let moves = self.moves;
+                    later(HOLD, move |_| with(|state| if state.moves == moves { state.tell(true) }));
+                }
             }
             // 松开了
             Keys::Less | Keys::None => {
@@ -131,7 +143,14 @@ impl State {
         self.clear(mtm);
     }
 
+    fn tell(&mut self, held: bool) {
+        if std::mem::replace(&mut self.held, held) != held {
+            _ = self.rules.hold.as_ref().map(|hold| hold(held));
+        }
+    }
+
     fn clear(&mut self, mtm: Main) {
+        self.tell(false);
         self.moves += 1;
         self.ring_shown = false;
         self.ring.hide();
@@ -146,12 +165,17 @@ impl State {
     }
 
     fn moved(&mut self, mtm: Main) {
+        // 没打开甩，指针动了也不算
+        if self.rules.throw.is_empty() {
+            return;
+        }
         let Some(t) = &mut self.throwing else { return };
         let (_, x, y) = pointer(mtm);
         let choice = direction(x - t.x, y - t.y, REACH);
         let changed = choice != t.choice;
         t.choice = choice;
         self.moves += 1;
+        self.tell(false);
         if self.ring_shown {
             if changed {
                 self.draw(mtm);

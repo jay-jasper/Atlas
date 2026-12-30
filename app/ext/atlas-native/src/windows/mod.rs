@@ -183,6 +183,7 @@ fn set_snap(tool: &str, rules: Option<snap::Rules>) {
             snap::set(main, None);
             return gesture::set(None);
         };
+        let owner = tool.clone();
         let dropped: snap::Dropped = Rc::new(move |id, target: Option<Rect>, by| {
             let tool = tool.clone();
             crate::tools::calls::work(&tool.clone(), move || {
@@ -202,10 +203,13 @@ fn set_snap(tool: &str, rules: Option<snap::Rules>) {
             });
         });
         // `⌃⌥` 也是旁白的默认修饰键，旁白开着就不用这个手势
-        let throw = if crate::apps::screen_reader() { BTreeMap::new() } else { rules.throw.clone() };
-        let gestures = gesture::Rules { throw, swipe: rules.swipe, gap: rules.gap, margin: rules.margin, ignore: rules.ignore.clone() };
+        let reader = crate::apps::screen_reader();
+        let throw = if reader { BTreeMap::new() } else { rules.throw.clone() };
+        let hold = (rules.hold && !reader).then(|| Rc::new(move |on| runner::send(owner.clone(), "windows.hold".into(), json!({ "on": on }))) as Rc<dyn Fn(bool)>);
+        let gestures = gesture::Rules { throw, swipe: rules.swipe, gap: rules.gap, margin: rules.margin, ignore: rules.ignore.clone(), hold };
         gesture::set(Some((gestures, dropped.clone())));
-        snap::set(main, (!rules.zones.is_empty() || rules.link).then_some((rules, dropped)));
+        let wanted = !rules.zones.is_empty() || rules.link || rules.center || !rules.areas.is_empty();
+        snap::set(main, wanted.then_some((rules, dropped)));
     });
 }
 

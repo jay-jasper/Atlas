@@ -4,16 +4,18 @@ import { computed, screenReaderEnabled, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { chainId, chains } from "../chains";
 import { isSetting } from "../find";
-import { hotkeyProblem, setHotkey } from "../hotkeys";
+import { hotkeyProblem, keyOffers, setHotkey } from "../hotkeys";
+import { pref, setPref, withOne } from "../prefs";
 import { pageColors } from "../state";
 import { t } from "../text";
 import { dropThing, keepThing, things } from "../things";
 import { alpha } from "../theme";
-import { aliasOf, type Command, isOnHome, rowOf, seen, setAlias, type Tool, tools } from "../tools";
+import { aliasOf, type Command, iconOf, isOnHome, rowOf, seen, setAlias, type Tool, tools } from "../tools";
 import type { Row } from "../search";
 import { COLUMNS, HotkeyLine } from "./HotkeyLine";
 import { KINDS } from "./Launcher";
 import { Button, Choice, Empty, fieldStyle, Group, Keys, Line, Symbol } from "./parts";
+import { PrefToggle } from "./Pref";
 import { Badge, RowIcon } from "./RowIcon";
 import { OpenKey } from "./Settings";
 
@@ -44,7 +46,8 @@ export function Shortcuts() {
   const toggle = (id: string) => open.update((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
     <>
-      <Group colors={pageColors()}><OpenKey /></Group>
+      <Group colors={pageColors()}><OpenKey /><PrefToggle name="offerKeys" note={t(pref("learn") ? "pref.offerKeysNote" : "pref.offerKeysOff")} /></Group>
+      <Offers />
       <If when={screenReaderEnabled() && count((c) => c.hotkey?.startsWith("ctrl+alt+"))}>
         <Text style={{ fontSize: 13, color: pageColors().text }}>{t("shortcut.voiceOver")}</Text>
       </If>
@@ -91,6 +94,33 @@ export function Shortcuts() {
       </View>
       <Others />
     </>
+  );
+}
+
+/** 用得多、还没有键的几条。点了才生效，说了不用的不再提。 */
+function Offers() {
+  const c = pageColors;
+  const all = computed(keyOffers);
+  return (
+    <If when={all().length}>
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text role="header" style={{ flex: 1, fontSize: 15, fontWeight: 600, color: c().text }}>{t("offer.title")}</Text>
+          <If when={all().length > 1}><Button colors={c()} title={t("offer.all")} onPress={() => { for (const one of all()) setHotkey(one.command.id, one.keys); }} /></If>
+        </View>
+        <Group colors={c()}>
+          <Each of={all()} key={(one) => one.command.id}>
+            {(one) => (
+              <Line colors={c()} icon={<Badge size={24} color={one().command.tool} icon={iconOf(one().command)} />} title={one().command.title} note={t("offer.used", { count: one().count })}>
+                <Keys colors={c()} keys={one().keys} />
+                <Button colors={c()} title={t("offer.no")} label={`${t("offer.no")}，${one().command.title}`} onPress={() => setPref("noKeys", withOne(pref("noKeys"), one().command.id))} />
+                <Button colors={c()} title={t("offer.use")} label={`${t("offer.use")}，${one().command.title}`} onPress={() => setHotkey(one().command.id, one().keys)} />
+              </Line>
+            )}
+          </Each>
+        </Group>
+      </View>
+    </If>
   );
 }
 

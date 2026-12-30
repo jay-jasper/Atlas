@@ -39,6 +39,9 @@ export const runOf = (id: string) => {
   return { command: command!, text: text.length ? text.join("\n") : undefined };
 };
 
+/** 没单独写图标的用命令自己的，菜单里不空着。 */
+const iconFor = (tool: Tool, command: { icon?: string | null }) => (command.icon ? (command.icon.startsWith("/") ? command.icon : `${tool.folder}/${command.icon}`) : undefined);
+
 function ownOf(tool: Tool, entries: BarEntry[]): Item[] {
   return entries.flatMap((one): Item[] => {
     const { title = "", note, symbol, on, off } = one;
@@ -46,7 +49,7 @@ function ownOf(tool: Tool, entries: BarEntry[]): Item[] {
     if (one.command) {
       // 这个系统上没有的命令不显示
       const command = tool.commands.find((c) => c.id === `${tool.id}/${one.command}`);
-      return command ? [{ ...look, id: `${RUN}${command.id}${one.text ? `\n${one.text}` : ""}`, title: title || command.title, keys: one.text ? undefined : command.hotkey }] : [];
+      return command ? [{ ...look, icon: look.icon ?? iconFor(tool, command), id: `${RUN}${command.id}${one.text ? `\n${one.text}` : ""}`, title: title || command.title, keys: one.text ? undefined : command.hotkey }] : [];
     }
     if (one.id) return title ? [{ ...look, id: `own:${one.id}` }] : [];
     if (!one.items?.length) return [{ id: "", title }];
@@ -64,8 +67,8 @@ function tidy(items: Item[]): Item[] {
 export function itemsOf(tool: Tool): Item[] {
   const written = given()[tool.id] ?? tool.menuBar?.menu ?? [];
   // 移动窗口的不列：一下就几十条，点菜单时最前面的窗口也不一定是想移的
-  const own = written.length ? ownOf(tool, written) : seen(tool).filter((one) => !one.preview).slice(0, MOST).map((one) => ({ id: `${RUN}${one.id}`, title: one.title, keys: one.hotkey }));
-  return tidy([...own, LINE, ...(hasSettings(tool) ? [{ id: "settings", title: t("card.open") }] : []), { id: "atlas", title: t("bar.manage") }, { id: "hide", title: t("bar.remove") }]);
+  const own = written.length ? ownOf(tool, written) : seen(tool).filter((one) => !one.preview).slice(0, MOST).map((one) => ({ id: `${RUN}${one.id}`, title: one.title, icon: iconFor(tool, one), keys: one.hotkey }));
+  return tidy([...own, LINE, ...(hasSettings(tool) ? [{ id: "settings", title: t("card.open"), symbol: "gearshape" }] : []), { id: "atlas", title: t("bar.manage"), symbol: "square.grid.2x2" }, { id: "hide", title: t("bar.remove"), symbol: "minus.circle" }]);
 }
 
 /** 开着的、用户要的，放到菜单栏里；停用、卸载、换了语言都跟着变。 */

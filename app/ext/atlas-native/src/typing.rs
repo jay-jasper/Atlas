@@ -27,10 +27,29 @@ pub fn paste() {
     sleep(TAKEN);
 }
 
+/// 最前面的还是不是 `target`。应用换到前面要一点时间，所以多看几次。
+fn still(target: Option<i32>, mut front: impl FnMut() -> Option<i32>) -> bool {
+    target.is_some() && (0..10).any(|n| {
+        if n > 0 {
+            sleep(Duration::from_millis(20));
+        }
+        front() == target
+    })
+}
+
 /// 放进用户正在用的应用，再把光标往回退 `back` 个字。`restore` 是借用剪贴板，用完放回原来的内容。
-pub fn insert(content: &Snapshot, restore: bool, back: usize) {
-    step_back();
+/// 等的时候用户换了应用就不放，内容留在剪贴板里，返回 `false`。
+pub fn insert(content: &Snapshot, restore: bool, back: usize) -> bool {
+    insert_into(step_back(), content, restore, back)
+}
+
+/// 同 `insert`，已经知道要放进哪个应用。
+pub fn insert_into(target: Option<i32>, content: &Snapshot, restore: bool, back: usize) -> bool {
     wait_until_away();
+    if !still(target, front) {
+        board::write(content, false);
+        return false;
+    }
     if let Some(text) = restore.then(|| short(content)).flatten() {
         write(&text);
     } else {
@@ -46,4 +65,21 @@ pub fn insert(content: &Snapshot, restore: bool, back: usize) {
         }
     }
     left(back.min(MOST_STEPS));
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_same_app_gets_it() {
+        assert!(still(Some(7), || Some(7)));
+        assert!(!still(Some(7), || Some(8)));
+        // 不知道原来是谁，就不放
+        assert!(!still(None, || None));
+        // 刚要换过去，等一下就到
+        let mut seen = [Some(1), None, Some(7)].into_iter();
+        assert!(still(Some(7), || seen.next().flatten()));
+    }
 }

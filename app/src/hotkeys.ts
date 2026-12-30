@@ -4,9 +4,11 @@ import { chains, chainId, chainOf, setChainKey } from "./chains";
 import { effect, keymap, platform, screenReaderEnabled, signal } from "nsh";
 import { GlobalShortcut } from "nsh/desktop";
 import { t } from "./text";
+import { pref } from "./prefs";
+import { usedCount } from "./search";
 import { shortcut } from "./settings";
 import { setThingKey, thingOf, things } from "./things";
-import { refreshTools, rowOf, seen, type Tool, toolOf, tools } from "./tools";
+import { commands, type KnownCommand, refreshTools, rowOf, seen, type Tool, toolOf, tools } from "./tools";
 
 const problems = signal<Record<string, string>>({});
 /** 这条命令的快捷键为什么用不了；能用是 `undefined`。 */
@@ -74,6 +76,32 @@ export function takenBy(keys: string, tool: string, others: Wanted[] = []): stri
   return keys ? share([...inUse(tool), ...others, wanted], shortcut()).clash.find((one) => one.command === "")?.with : undefined;
 }
 
+/** 能直接给出去的键：没人用，旁白也不用。 */
+export const isFree = (keys: string, tool: string, others: Wanted[] = []) => !(screenReaderEnabled() && plainKeys(keys).startsWith("alt+ctrl+")) && !takenBy(keys, tool, others);
+
+/** 用过这么多次还没有键的，才值得提；一次最多提几条。 */
+const OFTEN = 5;
+const MOST_OFFERS = 3;
+/** 给一条命令配哪个字母：英文名里每个词的头一个，再是别的字母和数字。 */
+const lettersOf = (command: KnownCommand) => {
+  const names = [...(command.names ?? []), command.title, ...command.keywords].join(" ").toLowerCase();
+  return [...new Set([...[...names.matchAll(/\b[a-z]/g)].map((one) => one[0]), ...names.replace(/[^a-z]/g, ""), ..."abcdefghijklmnopqrstuvwxyz1234567890"])];
+};
+/** 用得多、还没有快捷键的命令，和建议的键。只是建议，用户点了才生效。 */
+export function keyOffers(): { command: KnownCommand; keys: string; count: number }[] {
+  if (!pref("offerKeys")) return [];
+  const often = [...commands().values()]
+    .filter((c) => c.tool.enabled && !c.tool.problem && !c.hidden && !c.hotkey && !c.suggested && !pref("noKeys").includes(c.id) && usedCount(c.id) >= OFTEN)
+    .sort((a, b) => usedCount(b.id) - usedCount(a.id)).slice(0, MOST_OFFERS);
+  const chosen: Wanted[] = [];
+  return often.flatMap((command) => {
+    const keys = lettersOf(command).map((one) => `ctrl+alt+${one}`).find((one) => isFree(one, "", chosen));
+    if (!keys) return [];
+    chosen.push({ command: command.id, title: command.title, keys });
+    return [{ command, keys, count: usedCount(command.id) }];
+  });
+}
+
 /** 装之前给用户看的键：装过的是他现在用的，没装过的是作者建议的。被占着的、旁白要用的先空着。 */
 export function firstKeys(list: Tool[]): Record<string, string> {
   const chosen: Wanted[] = [];
@@ -82,7 +110,7 @@ export function firstKeys(list: Tool[]): Record<string, string> {
       const mine = toolOf(tool.id)?.commands.find((one) => one.id === c.id);
       const known = mine && !mine.suggested;
       const wanted = known ? (mine.hotkey ?? "") : c.suggested!;
-      const free = known || (!(screenReaderEnabled() && plainKeys(wanted).startsWith("alt+ctrl+")) && !takenBy(wanted, tool.id, chosen));
+      const free = known || isFree(wanted, tool.id, chosen);
       chosen.push({ command: c.id, title: c.title, keys: free ? wanted : "" });
     }
   }
