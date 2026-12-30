@@ -84,6 +84,23 @@ test("贴图：上次贴着的才在打开时开程序", async () => {
   await some.command("pin");
   expect(some.written().map((one: any) => one.do)).toEqual(["stay", "back", "clipboard"]);
 });
+test("画了一半就关掉的，留一张小图能接着画；小图不收就是 0 秒", async () => {
+  const { written, options, command } = await start({ capture: { ...DONE, to: "draft", kept: false } }, { hold: "0", then: "copy", tools: "31", front: "c" });
+  await command("area");
+  expect(options()[0]).toMatchObject({ quick: true, tools: "31", front: "c" });
+  expect(written()[0]).toMatchObject({ add: DONE.file, kept: false, said: "没画完，点一下接着画", seconds: 0 });
+});
+test("贴图上点标注：画完再贴住就换掉原来那张；认字直接认", async () => {
+  const { app, written, options, command } = await start({ capture: { ...DONE, to: "p" } });
+  await command("pin");
+  await app.host.send("program.line", { id: 1, line: JSON.stringify({ act: "a", id: "旧的", file: "/贴图/旧的.png" }) } as never);
+  await app.wait(200);
+  expect(options()[0]).toMatchObject({ mode: "edit", file: "/贴图/旧的.png" });
+  expect(written().at(-1)).toEqual({ do: "file", file: DONE.file, instead: "旧的", temporary: false });
+  await app.host.send("program.line", { id: 1, line: JSON.stringify({ act: "t", id: "旧的", file: "/贴图/旧的.png" }) } as never);
+  await app.wait(200);
+  expect(options()[1]).toMatchObject({ mode: "text-file", files: ["/贴图/旧的.png"] });
+});
 test("没有录屏权限先说明，点了才让系统问", async () => {
   const { app, of } = await start({ capture: { need: "screen" }, "capture access": false, "capture ask": false });
   await app.host.send("run", { command: "area", input: null });
@@ -102,4 +119,8 @@ test("设置：拖小图换角，点按钮去掉", async () => {
   expect(of("set").at(-1)).toEqual({ id: "corner", value: "tl" });
   await app.press("role:checkbox[标注]");
   expect(of("set").at(-1)).toEqual({ id: "buttons", value: "cspud" });
+  await app.press("role:checkbox[荧光笔]");
+  expect(of("set").at(-1)).toEqual({ id: "tools", value: "317896" });
+  await app.press("role:checkbox[认字]");
+  expect(of("set").at(-1)).toEqual({ id: "front", value: "cspt" });
 });

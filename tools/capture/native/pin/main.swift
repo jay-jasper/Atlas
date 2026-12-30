@@ -84,6 +84,8 @@ final class Pin: NSPanel {
     let id: String
     let image: NSImage
     let full: CGSize
+    /// 鼠标穿过时，角上留一个能点的小点，点了就恢复。
+    private var dot: NSPanel?
     /// 缩成了小块。
     private(set) var small: Bool
     override var canBecomeKey: Bool { true }
@@ -128,12 +130,46 @@ final class Pin: NSPanel {
         alphaValue = min(max(alphaValue + by, 0.15), 1)
         remember()
     }
+    func pass(_ on: Bool) {
+        ignoresMouseEvents = on
+        if let dot { removeChildWindow(dot); dot.orderOut(nil) }
+        dot = nil
+        guard on else { return }
+        let made = NSPanel(contentRect: CGRect(x: frame.maxX - 26, y: frame.maxY - 26, width: 22, height: 22), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        (made.isOpaque, made.backgroundColor, made.hasShadow, made.hidesOnDeactivate, made.isReleasedWhenClosed, made.level) = (false, .clear, false, false, false, level)
+        made.collectionBehavior = collectionBehavior
+        made.contentView = DotView { [weak self] in self?.pass(false) }
+        addChildWindow(made, ordered: .above)
+        dot = made
+    }
     func dismiss() {
+        pass(false)
         orderOut(nil)
         pins[id] = nil
         if let n = notes.firstIndex(where: { $0.id == id }) { notes[n].closed = Date() }
         save()
         leaveSoon()
+    }
+}
+final class DotView: NSView {
+    private let run: () -> Void
+    init(_ run: @escaping () -> Void) {
+        self.run = run
+        super.init(frame: CGRect(x: 0, y: 0, width: 22, height: 22))
+        toolTip = say("点一下，又能拖和点了", "Click to make it clickable again")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(say("让这张贴图能点", "Make this pin clickable"))
+    }
+    required init?(coder: NSCoder) { nil }
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
+    override func accessibilityPerformPress() -> Bool { run(); return true }
+    override func mouseUp(with _: NSEvent) { run() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func draw(_: NSRect) {
+        NSColor(white: 0.1, alpha: 0.8).setFill()
+        NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1)).fill()
+        NSImage(systemSymbolName: "hand.tap", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .regular).applying(.init(paletteColors: [.white])))?.draw(in: bounds.insetBy(dx: 5, dy: 4.5))
     }
 }
 /// 一张都没有了，过几秒退出；这几秒里又贴了就留下。
@@ -247,16 +283,18 @@ final class PinView: NSView {
         } catch { tell(["problem": explain(error)]) }
     }
     @objc func through() {
-        pin.ignoresMouseEvents = true
-        tell(["said": say("鼠标会穿过它。想再点它，在 Atlas 里运行“让贴图能点”", "Clicks now pass through. Run “Make pins clickable” in Atlas to undo")])
+        pin.pass(true)
+        tell(["said": say("鼠标会穿过它。点角上的小点就恢复", "Clicks now pass through. Click the dot in the corner to undo")])
     }
+    @objc func annotate() { tell(["act": "a", "id": pin.id, "file": file(pin.id).path]) }
+    @objc func read() { tell(["act": "t", "id": pin.id, "file": file(pin.id).path]) }
     @objc func fold() { pin.fold(at: middle) }
     @objc func half() { pin.alphaValue = pin.alphaValue < 0.9 ? 1 : 0.5; pin.remember() }
     @objc func dismissAll() { pins.values.forEach { $0.dismiss() } }
     @objc func gone() { pin.dismiss() }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        for (title, action, key) in [(say("复制", "Copy"), #selector(copyImage), "c"), (say("保存", "Save"), #selector(store), "s"), (pin.small ? say("还原", "Restore") : say("缩成小块", "Shrink to a small block"), #selector(fold), ""), (say("原来的大小", "Actual size"), #selector(actual), ""), (say("半透明", "Half transparent"), #selector(half), ""), (say("让鼠标穿过", "Let clicks pass through"), #selector(through), ""), (say("关掉", "Close"), #selector(gone), "w"), (say("全部关掉", "Close all"), #selector(dismissAll), "")] {
+        for (title, action, key) in [(say("标注", "Annotate"), #selector(annotate), ""), (say("认字", "Read text"), #selector(read), ""), (say("复制", "Copy"), #selector(copyImage), "c"), (say("保存", "Save"), #selector(store), "s"), (pin.small ? say("还原", "Restore") : say("缩成小块", "Shrink to a small block"), #selector(fold), ""), (say("原来的大小", "Actual size"), #selector(actual), ""), (say("半透明", "Half transparent"), #selector(half), ""), (say("让鼠标穿过", "Let clicks pass through"), #selector(through), ""), (say("关掉", "Close"), #selector(gone), "w"), (say("全部关掉", "Close all"), #selector(dismissAll), "")] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = self
             if pin.small, action == #selector(actual) { continue }
@@ -275,7 +313,8 @@ func show(_ note: Note) {
     pin.orderFrontRegardless()
 }
 /// `at` 是截下来时在屏幕上的位置，左上角起；没有就放在鼠标旁边。
-func add(_ image: CGImage, _ scale: CGFloat, at: [CGFloat]?) throws {
+/// `instead` 是标注完要换掉的那张，放在它现在的地方。
+func add(_ image: CGImage, _ scale: CGFloat, at: [CGFloat]?, instead: String? = nil) throws {
     let id = UUID().uuidString
     try writePNG(image, file(id), scale: scale)
     var size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
@@ -285,6 +324,10 @@ func add(_ image: CGImage, _ scale: CGFloat, at: [CGFloat]?) throws {
         let fit = min(1, screen.width * 0.6 / size.width, screen.height * 0.6 / size.height)
         size = CGSize(width: size.width * fit, height: size.height * fit)
         place = CGRect(origin: CGPoint(x: min(max(mouse.x - size.width / 2, screen.minX), screen.maxX - size.width), y: min(max(mouse.y - size.height / 2, screen.minY), screen.maxY - size.height)), size: size)
+    }
+    if let instead, let old = notes.first(where: { $0.id == instead && $0.closed == nil }) {
+        place = old.full ?? old.frame
+        if let pin = pins[instead] { pin.dismiss() }
     }
     let note = Note(id: id, x: place.minX, y: place.minY, width: place.width, height: place.height)
     notes.append(note)
@@ -314,7 +357,7 @@ listen { message in
         case "file":
             guard let path = message["file"] as? String else { return }
             let url = URL(fileURLWithPath: path)
-            try add(Picture(url).image(), scaleOf(url), at: (message["at"] as? [Double])?.map { CGFloat($0) })
+            try add(Picture(url).image(), scaleOf(url), at: (message["at"] as? [Double])?.map { CGFloat($0) }, instead: message["instead"] as? String)
             // 只为交过来写的临时图，自己存好一份就不要了
             if message["temporary"] as? Bool == true { dropPass(url) }
         case "clipboard":
@@ -329,10 +372,14 @@ listen { message in
             if notes[n].full != nil { notes[n].fold(at: .zero) } // 找回来的不要是小块
             save()
             show(notes[n])
-        case "click": pins.values.forEach { $0.ignoresMouseEvents = false }
+        case "click": pins.values.forEach { $0.pass(false) }
         case "hide":
             let any = pins.values.contains { $0.isVisible }
-            pins.values.forEach { any ? $0.orderOut(nil) : $0.orderFrontRegardless() }
+            pins.values.forEach { pin in
+                if any { return pin.orderOut(nil) }
+                pin.orderFrontRegardless()
+                if pin.ignoresMouseEvents { pin.pass(true) }
+            }
         default: break
         }
     } catch { tell(["problem": explain(error)]) }

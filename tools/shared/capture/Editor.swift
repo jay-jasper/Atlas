@@ -27,6 +27,14 @@ final class Editor: NSView, NSTextViewDelegate {
     /// 单独的命令先定好的去向：框完直接去，不出工具条。
     static var preset: Goal?
     static var cancel: () -> Void = { exit(0) }
+    /// 画了东西却没选去处就关掉：交出来存成草稿，不能丢。没人接就直接关。
+    static var draft: ((CGImage, CGFloat, CGRect, Layers?) -> Void)?
+    /// 框完松手就复制；松手时按着 ⌥ 才停下来标注。
+    static var quick = false
+    /// 放大镜下面说一句能按什么，见过几次就不再给。
+    static var hint = ""
+    /// 这个窗口被别的窗口压着，点它时自动单独拍。
+    static var covered: Set<CGWindowID> = []
     /// 还没框的时候按了 ⌘C，要的是鼠标下面的颜色。
     static var color: (String) -> Void = { _ in exit(0) }
     /// 点窗口就单独拍那个窗口，不带挡住它的。不是这样也能按 O 切换。
@@ -36,11 +44,19 @@ final class Editor: NSView, NSTextViewDelegate {
     /// 以前框过的地方，新的在前，整个桌面的坐标，左上角起。
     static var regions: [CGRect] = []
     private static var turn = -1
-    private static let penFile = dataFolder.appendingPathComponent("pen.json")
-    /// 上次用的颜色和粗细。
-    private static func pen() -> (NSColor, CGFloat) {
-        guard let data = try? Data(contentsOf: penFile), let last = try? JSONSerialization.jsonObject(with: data) as? [Int], last.count == 2, inks.indices.contains(last[0]), (1...20).contains(last[1]) else { return (.systemRed, 3) }
+    private static let penFile = dataFolder.appendingPathComponent("pens.json")
+    private static var pens = (try? Data(contentsOf: penFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [Int]] } ?? [:]
+    /// 这样工具上次用的颜色和粗细，各记各的。
+    private static func pen(_ kind: Kind?) -> (NSColor, CGFloat) {
+        let first = kind == .light ? [2, 6] : kind == .hide ? [5, 3] : [0, 3]
+        let last = kind.flatMap { pens[$0.key] } ?? first
+        guard last.count == 2, inks.indices.contains(last[0]), (1...20).contains(last[1]) else { return (inks[first[0]], CGFloat(first[1])) }
         return (inks[last[0]], CGFloat(last[1]))
+    }
+    private func keepPen() {
+        guard let kind = tool ?? picked?.kind, let at = inks.firstIndex(of: ink) else { return }
+        Editor.pens[kind.key] = [at, Int(width)]
+        try? JSONSerialization.data(withJSONObject: Editor.pens).write(to: Editor.penFile)
     }
 
     let image: CGImage
@@ -65,10 +81,18 @@ final class Editor: NSView, NSTextViewDelegate {
     var marks: [Mark] = []
     private var undone: [[Mark]] = []
     private var past: [[Mark]] = []
-    private var tool: Kind? { didSet { bar?.show(tool, ink, width); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 9", "A mosaic can be undone. For text and numbers use Cover up, press 9") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
-    private var (ink, width): (NSColor, CGFloat) = Editor.pen()
+    private var tool: Kind? { didSet { if let tool { (ink, width) = Editor.pen(tool) }; bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 9", "A mosaic can be undone. For text and numbers use Cover up, press 9") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
+    private var (ink, width): (NSColor, CGFloat) = Editor.pen(nil)
     private var active: Mark?
-    private var picked: Mark? { didSet { needsDisplay = true } }
+    private var picked: Mark? { didSet {
+        needsDisplay = true
+        guard picked !== oldValue else { return }
+        if let picked { (ink, width) = (inks.first { $0 == picked.color } ?? ink, picked.width) }
+        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil)
+        arrange()
+    } }
+    /// 画过、改过，关掉会丢。
+    private var dirty: Bool { !past.isEmpty && !marks.isEmpty }
     private enum Drag { case new(CGPoint), move(CGPoint), edge(Int), draw, mark(CGPoint, Bool), end(Int) }
     private var drag: Drag?
     private var mouse: CGPoint?
@@ -139,10 +163,11 @@ final class Editor: NSView, NSTextViewDelegate {
         let (x, y) = pixel(p)
         // 放在鼠标右下，靠边就换到另一侧，不挡住要看的地方
         let far: CGFloat = 94
-        let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + 104 > bounds.maxY ? p.y - far : p.y + far)
+        let center = CGPoint(x: p.x + far + 70 > bounds.maxX ? p.x - far : p.x + far, y: p.y + far + (Editor.hint.isEmpty ? 104 : 138) > bounds.maxY ? p.y - far : p.y + far)
         let box = lens(shot, x, y, center: center)
         if let goal = Editor.preset { label(goal.name, near: CGPoint(x: box.midX - 62, y: box.maxY - 10)); return }
         label(shot.hex(x, y), near: CGPoint(x: box.midX - 62, y: box.maxY - 10), swatch: shot.color(x, y))
+        if chosen == nil, drag == nil, !Editor.hint.isEmpty { label(Editor.hint, near: CGPoint(x: box.midX - 62, y: box.maxY + 24)) }
     }
     private func size(_ box: CGRect) {
         let words = NSAttributedString(string: "\(Int((box.width * scale).rounded())) × \(Int((box.height * scale).rounded()))", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
@@ -157,16 +182,16 @@ final class Editor: NSView, NSTextViewDelegate {
         needsDisplay = true
         guard let chosen, !isDragging else { bar?.isHidden = true; sizes?.isHidden = true; return }
         if bar == nil {
-            let made = Bar(Editor.allow, whole: whole) { [weak self] in self?.pressed($0) }
+            let made = Bar(Editor.allow, whole: whole, changed: { [weak self] in self?.arrange() }) { [weak self] in self?.pressed($0) }
             bar = made
             addSubview(made)
-            made.show(tool, ink, width)
+            made.show(tool ?? picked?.kind, ink, width, using: tool != nil)
         }
         guard let bar else { return }
         bar.isHidden = false
         bar.show(only: under == nil ? nil : alone != nil)
         if !whole, sizes == nil {
-            let made = Sizes { [weak self] in self?.resize($0) } lock: { [weak self] in self?.lock($0) } done: { [weak self] in self?.focus() }
+            let made = Sizes { [weak self] in self?.resize($0) } lock: { [weak self] in self?.lock($0) } changed: { [weak self] in self?.arrange() } done: { [weak self] in self?.focus() }
             sizes = made
             addSubview(made)
         }
@@ -202,6 +227,8 @@ final class Editor: NSView, NSTextViewDelegate {
     override func mouseDown(with event: NSEvent) {
         let p = inside(convert(event.locationInWindow, from: nil))
         finishTyping()
+        // 别的屏幕上正画着，点错地方不能把它清掉
+        if let other = Editor.all.first(where: { $0 !== self && $0.dirty }) { return other.focus() }
         focus()
         for other in Editor.all where other !== self { other.reset() }
         if chosen == nil { drag = .new(p); return }
@@ -310,14 +337,14 @@ final class Editor: NSView, NSTextViewDelegate {
         let f = { (v: CGFloat) in (v * self.scale).rounded() / self.scale }
         return CGRect(x: f(r.minX), y: f(r.minY), width: f(r.maxX) - f(r.minX), height: f(r.maxY) - f(r.minY))
     }
-    override func mouseUp(with _: NSEvent) {
+    override func mouseUp(with event: NSEvent) {
         let was = drag
         (drag, looking, holding) = (nil, nil, false)
         switch was {
         case .new:
             // 没有拖，就是要鼠标下面那个窗口；没有窗口就是整块屏幕
             if chosen == nil { take(hover) }
-            go()
+            go(stay: event.modifierFlags.contains(.option))
         case .draw:
             if let active, !active.empty { marks.append(active) } else { past.removeLast() }
             active = nil
@@ -325,7 +352,7 @@ final class Editor: NSView, NSTextViewDelegate {
         }
         arrange()
     }
-    override func rightMouseDown(with _: NSEvent) { escape() }
+    override func rightMouseDown(with _: NSEvent) { escape(byMouse: true) }
 
     // MARK: 选区
 
@@ -339,7 +366,7 @@ final class Editor: NSView, NSTextViewDelegate {
         leave()
         under = window
         chosen = (window?.box ?? place).intersection(place)
-        if window != nil, Editor.single { single() }
+        if let window, Editor.single || Editor.covered.contains(window.id) && Editor.preset?.key != "w" { single() }
     }
     /// 在“照屏幕上的样子”和“只有这个窗口”之间换。
     private func single() {
@@ -358,8 +385,8 @@ final class Editor: NSView, NSTextViewDelegate {
     }
     /// 换到以前框过的地方，`by` 是往前还是往回。
     func recall(_ by: Int) {
-        guard !whole, !Editor.regions.isEmpty else { return }
         finishTyping()
+        guard !whole, !dirty, !Editor.regions.isEmpty else { return }
         Editor.turn = Editor.turn < 0 ? (by > 0 ? 0 : Editor.regions.count - 1) : (Editor.turn + by + Editor.regions.count) % Editor.regions.count
         let next = Editor.regions[Editor.turn]
         guard let one = (Editor.all.isEmpty ? [self] : Editor.all).first(where: { CGRect(origin: $0.origin, size: $0.bounds.size).contains(CGPoint(x: next.midX, y: next.midY)) }) else { return }
@@ -368,13 +395,13 @@ final class Editor: NSView, NSTextViewDelegate {
         one.looking = nil
         one.chosen = one.snap(next.offsetBy(dx: -one.origin.x, dy: -one.origin.y).intersection(one.place))
         one.focus()
-        one.go()
+        one.go(stay: true)
     }
     /// 去向早就定好的，框完就走。太小的是手滑，接着框。
-    private func go() {
-        guard let goal = Editor.preset, let box = chosen else { return }
-        let least: CGFloat = goal.key == "w" ? 60 : 8
-        if min(box.width, box.height) < least { reset() } else { finish(goal.key) }
+    private func go(stay: Bool = false) {
+        guard let key = Editor.preset?.key ?? (Editor.quick && !stay && marks.isEmpty ? "c" : nil), let box = chosen else { return }
+        let least: CGFloat = key == "w" ? 60 : 8
+        if min(box.width, box.height) < least { reset() } else { finish(key) }
     }
     /// 输入的宽高，像素。放不下就往回挪，再放不下就缩。
     func resize(_ to: CGSize) {
@@ -383,6 +410,29 @@ final class Editor: NSView, NSTextViewDelegate {
         var (w, h) = (min(max(to.width / scale, 4), place.width), min(max(to.height / scale, 4), place.height))
         if let ratio { if to.width.rounded() != (box.width * scale).rounded() { h = w / ratio } else { w = h * ratio }; let fit = min(1, place.width / w, place.height / h); (w, h) = (w * fit, h * fit) }
         chosen = snap(CGRect(x: min(box.minX, place.maxX - w), y: min(box.minY, place.maxY - h), width: w, height: h))
+    }
+    /// ⌘ 加方向键：右边和下边动，一次一个像素。
+    private func stretch(_ x: CGFloat, _ y: CGFloat) {
+        guard !whole, var box = chosen else { return }
+        leave()
+        box.size = CGSize(width: min(max(box.width + x / scale, 4), place.maxX - box.minX), height: min(max(box.height + y / scale, 4), place.maxY - box.minY))
+        chosen = snap(box)
+    }
+    /// 收紧到里面的东西，四边的空白去掉。
+    private func tighten() {
+        guard let shot, alone == nil, let box = chosen else { return }
+        leave()
+        let part = shot.shrink(CGRect(x: (box.minX - place.minX) * scale, y: (box.minY - place.minY) * scale, width: box.width * scale, height: box.height * scale))
+        chosen = CGRect(x: place.minX + part.minX / scale, y: place.minY + part.minY / scale, width: part.width / scale, height: part.height / scale)
+    }
+    /// 还没框的时候用方向键挪光标，一次一个像素。
+    private func crawl(_ x: CGFloat, _ y: CGFloat) {
+        guard let p = looking ?? mouse else { return }
+        let next = inside(CGPoint(x: p.x + x / scale, y: p.y + y / scale))
+        (mouse, looking, needsDisplay) = (next, next, true)
+        guard window?.isVisible == true else { return }
+        CGWarpMouseCursorPosition(CGPoint(x: origin.x + next.x, y: origin.y + next.y))
+        CGAssociateMouseAndMouseCursorPosition(1)
     }
     func lock(_ to: CGFloat?) {
         ratio = to
@@ -443,14 +493,29 @@ final class Editor: NSView, NSTextViewDelegate {
         (chosen, marks, past, undone, tool, picked, mouse, looking) = (whole ? chosen : nil, [], [], [], nil, nil, nil, nil)
         arrange()
     }
-    private func escape() {
+    /// 一层层退：先放下工具，再取消选中，最后才关。右键容易手滑，画了东西就不关。
+    private func escape(byMouse: Bool = false) {
         if tool != nil { tool = nil; needsDisplay = true; return }
         if picked != nil { picked = nil; return }
-        Editor.cancel()
+        if !(byMouse && dirty) { quit() }
+    }
+    private func quit() {
+        finishTyping()
+        guard dirty, let draft = Editor.draft else { return Editor.cancel() }
+        do { let (made, scale, frame, layers) = try compose(); draft(made, scale, frame, layers) } catch { note(explain(error)) }
     }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.isKeyWindow == true, event.modifierFlags.contains(.command) else { return false }
-        if typing != nil || window?.firstResponder is NSText { return super.performKeyEquivalent(with: event) }
+        // 没放出来的窗口也认，自检里就是这样
+        guard let window, window.isKeyWindow || !window.isVisible, event.modifierFlags.contains(.command) else { return false }
+        if typing != nil || window.firstResponder is NSText { return super.performKeyEquivalent(with: event) }
+        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+        switch event.keyCode {
+        case 123: stretch(-step, 0); return true
+        case 124: stretch(step, 0); return true
+        case 125: stretch(0, step); return true
+        case 126: stretch(0, -step); return true
+        default: break
+        }
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "z": undo(!event.modifierFlags.contains(.shift))
         case "c":
@@ -467,9 +532,14 @@ final class Editor: NSView, NSTextViewDelegate {
         case 49: if case .new = drag { holding = true }
         case 53: escape()
         case 36, 76:
-            if chosen == nil { take(hover) } else if Editor.preset == nil { finish("c") }
+            if chosen == nil { take(hover) } else if Editor.preset == nil { return finish("c") }
             go()
-        case 48: if chosen != nil { sizes?.begin() }
+        case 48:
+            // 有标注时挑下一个，没有才去填宽高
+            guard chosen != nil else { return }
+            if marks.isEmpty { sizes?.begin(); return }
+            tool = nil
+            picked = marks[((marks.firstIndex { $0 === picked } ?? -1) + 1) % marks.count]
         case 51, 117:
             guard let picked else { return }
             remember()
@@ -480,12 +550,16 @@ final class Editor: NSView, NSTextViewDelegate {
         case 125: nudge(0, step)
         case 126: nudge(0, -step)
         default:
+            if event.modifierFlags.contains(.shift), let n = [18, 19, 20, 21, 23, 22, 26].firstIndex(of: Int(event.keyCode)) { return pressed("ink\(n)") }
             guard let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty else { return }
             if key == "a", chosen == nil { chosen = place; go() } else if key == "r" { recall(event.modifierFlags.contains(.shift) ? -1 : 1) } else { pressed(key) }
         }
     }
     override func keyUp(with event: NSEvent) { if event.keyCode == 49 { holding = false } }
     private func nudge(_ x: CGFloat, _ y: CGFloat) {
+        if chosen == nil { return crawl(x, y) }
+        // 刚画完的，不用先选中就能挪
+        if picked == nil, tool != nil, let last = marks.last { tool = nil; picked = last }
         if let picked { remember(); picked.move(x, y); needsDisplay = true } else if !whole, let box = chosen {
             let moved = box.offsetBy(dx: x / scale, dy: y / scale)
             if place.contains(moved) { leave(); chosen = moved }
@@ -502,16 +576,31 @@ final class Editor: NSView, NSTextViewDelegate {
             picked = nil
         } else if key.hasPrefix("ink"), let n = Int(key.dropFirst(3)) {
             ink = inks[n]
-            try? JSONSerialization.data(withJSONObject: [n, Int(width)]).write(to: Editor.penFile)
             if let picked { remember(); picked.color = ink }
+            keepPen()
         } else if key == "o" { return single()
+        } else if key == "g" { return tighten()
         } else if let n = key == "[" ? Int(width) - 1 : key == "]" ? Int(width) + 1 : key.hasPrefix("width") ? Int(key.dropFirst(5)) : nil {
             width = CGFloat(min(max(n, 1), 20))
             if let picked { remember(); picked.width = width }
-            if let at = inks.firstIndex(of: ink) { try? JSONSerialization.data(withJSONObject: [at, Int(width)]).write(to: Editor.penFile) }
-        } else if key == "undo" { undo(true) } else if key == "close" { Editor.cancel() } else if Editor.allow.contains(key) { return finish(key) }
-        bar?.show(tool, ink, width)
+            keepPen()
+        } else if key == "undo" { undo(true) } else if key == "close" { return quit() } else if Editor.allow.contains(key) { return finish(key) }
+        bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil)
         needsDisplay = true
+    }
+    /// 现在的样子：成品、一点几个像素、在屏幕上的位置、还能再改的标注。
+    private func compose() throws -> (CGImage, CGFloat, CGRect, Layers?) {
+        let chosen = chosen ?? place
+        // 标注的坐标跟着图走
+        let ground = ground
+        let moved = marks.map { $0.copy() }
+        moved.forEach { $0.move(-ground.place.minX, -ground.place.minY) }
+        let dots = CGFloat(ground.image.width) / ground.place.width
+        let crop = alone == nil ? chosen.offsetBy(dx: -place.minX, dy: -place.minY) : CGRect(origin: .zero, size: ground.place.size)
+        let made = try render(ground.image, scale: dots, crop: crop, marks: moved)
+        let (baked, loose) = settled(moved, in: crop)
+        let layers = loose.isEmpty ? nil : Layers(base: try render(ground.image, scale: dots, crop: crop, marks: baked), marks: loose, scale: dots, corner: crop.origin)
+        return (made, alone == nil ? scale : dots, chosen.offsetBy(dx: origin.x, dy: origin.y), layers)
     }
     private func finish(_ key: String) {
         finishTyping()
@@ -519,16 +608,8 @@ final class Editor: NSView, NSTextViewDelegate {
         if key == "w", min(chosen.width, chosen.height) < 60 { return note(say("滚动截图要框大一点", "Select a larger area for a scrolling capture")) }
         if waiting { after = key; return }
         do {
-            // 标注的坐标跟着图走
-            let ground = ground
-            let moved = marks.map { $0.copy() }
-            moved.forEach { $0.move(-ground.place.minX, -ground.place.minY) }
-            let dots = CGFloat(ground.image.width) / ground.place.width
-            let crop = alone == nil ? chosen.offsetBy(dx: -place.minX, dy: -place.minY) : CGRect(origin: .zero, size: ground.place.size)
-            let made = try render(ground.image, scale: dots, crop: crop, marks: moved)
-            let (baked, loose) = settled(moved, in: crop)
-            let layers = loose.isEmpty ? nil : Layers(base: try render(ground.image, scale: dots, crop: crop, marks: baked), marks: loose, scale: dots, corner: crop.origin)
-            Editor.done(key, made, alone == nil ? scale : dots, chosen.offsetBy(dx: origin.x, dy: origin.y), layers)
+            let (made, scale, frame, layers) = try compose()
+            Editor.done(key, made, scale, frame, layers)
         } catch { give(up: explain(error)) }
     }
 }
@@ -559,7 +640,11 @@ final class Sizes: NSVisualEffectView, NSTextFieldDelegate {
     private var ways: [(CGFloat?, NSButton)] = []
     private var (now, ratio): (CGSize, CGFloat?) = (.zero, nil)
     private let (set, done): ((CGSize) -> Void, () -> Void)
-    init(_ set: @escaping (CGSize) -> Void, lock: @escaping (CGFloat?) -> Void, done: @escaping () -> Void) {
+    /// 平时只露出现在的比例，点了才摊开。
+    private var wide = false
+    private static let (free, closed) = (say("自由", "Free"), say("比例", "Ratio"))
+    private static func words(_ name: String) -> NSAttributedString { NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white]) }
+    init(_ set: @escaping (CGSize) -> Void, lock: @escaping (CGFloat?) -> Void, changed: @escaping () -> Void, done: @escaping () -> Void) {
         (self.set, self.done) = (set, done)
         super.init(frame: .zero)
         glass()
@@ -574,14 +659,20 @@ final class Sizes: NSVisualEffectView, NSTextFieldDelegate {
         (across.nextKeyView, down.nextKeyView) = (down, across)
         let by = NSTextField(labelWithString: "×")
         by.textColor = NSColor.white.withAlphaComponent(0.7)
-        let kinds: [(CGFloat?, String)] = [(nil, say("自由", "Free")), (1, "1:1"), (4 / 3, "4:3"), (3 / 2, "3:2"), (16 / 9, "16:9"), (9 / 16, "9:16")]
+        let kinds: [(CGFloat?, String)] = [(nil, Sizes.free), (1, "1:1"), (4 / 3, "4:3"), (3 / 2, "3:2"), (16 / 9, "16:9"), (9 / 16, "9:16")]
         ways = kinds.map { ratio, name -> (CGFloat?, NSButton) in
-            let made = Push { lock(ratio) }
+            let made = Push { [weak self] in
+                guard let self else { return }
+                wide.toggle()
+                if !wide { lock(ratio) }
+                show(now, self.ratio)
+                changed()
+            }
             (made.isBordered, made.refusesFirstResponder, made.wantsLayer) = (false, true, true)
-            made.attributedTitle = NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white])
+            made.attributedTitle = Sizes.words(name)
             made.setAccessibilityLabel(ratio == nil ? say("不锁比例", "Any proportions") : say("比例 \(name)", "Ratio \(name)"))
             made.layer?.cornerRadius = 5
-            made.widthAnchor.constraint(equalToConstant: made.attributedTitle.size().width + 12).isActive = true
+            made.widthAnchor.constraint(equalToConstant: max(made.attributedTitle.size().width, ratio == nil ? Sizes.words(Sizes.closed).size().width : 0) + 12).isActive = true
             made.heightAnchor.constraint(equalToConstant: 22).isActive = true
             return (ratio, made)
         }
@@ -600,6 +691,8 @@ final class Sizes: NSVisualEffectView, NSTextFieldDelegate {
         for (one, button) in ways {
             button.layer?.backgroundColor = one == ratio ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
             button.setAccessibilityValue(one == ratio ? say("已选", "Selected") : "")
+            button.isHidden = !wide && one != ratio
+            if one == nil { button.attributedTitle = Sizes.words(wide ? Sizes.free : Sizes.closed) }
         }
     }
     func begin() { window?.makeFirstResponder(across) }
@@ -625,52 +718,79 @@ extension NSVisualEffectView {
     }
 }
 
-/// 框下面的工具条。上一排标注，下一排去向，按钮上写着按哪个键。
+/// 框下面的工具条。平时一排：几样标注、撤销、几个去处。别的收在“更多”里，点开在下面多一排；颜色粗细拿起工具才有。
+/// 收起来的，键照样能按。
 final class Bar: NSVisualEffectView {
-    private var tools: [Int: NSButton] = [:]
+    /// 直接摆出来的标注和去处，用户能换。
+    static var tools = "31789", front = "csp"
+    private enum More { case tools, goals }
+    private var open: More? { didSet { show(kind, ink, width, using: using); changed() } }
+    private var (kind, ink, width, using): (Kind?, NSColor, CGFloat, Bool) = (nil, .systemRed, 3, false)
+    private var kinds: [(kind: Kind, button: NSButton)] = []
     private var dots: [NSButton] = []
     private var widths: [Int: NSButton] = [:]
-    private let send: (String) -> Void
+    private let changed: () -> Void
     private let (thick, words) = (NSTextField(labelWithString: ""), NSTextField(wrappingLabelWithString: ""))
-    private var only: NSButton?
-    init(_ allow: Set<String>, whole: Bool, _ send: @escaping (String) -> Void) {
-        self.send = send
+    private var only, moreTools, moreGoals: NSButton!
+    private var extraTools, extraGoals, colors, sizes, paints: NSStackView!
+    init(_ allow: Set<String>, whole: Bool, changed: @escaping () -> Void = {}, _ send: @escaping (String) -> Void) {
+        self.changed = changed
         super.init(frame: .zero)
         glass()
-        let first = Kind.allCases.map { kind in
-            let made = tile(kind.symbol, kind.key.uppercased(), kind.name) { send(kind.key) }
-            tools[kind.rawValue] = made
-            return made
-        }
-        let colors = inks.enumerated().map { n, color in
-            let made = tile("circle.fill", "", say("颜色 \(n + 1)", "Color \(n + 1)")) { send("ink\(n)") }
-            made.contentTintColor = color
-            dots.append(made)
-            return made
-        }
-        let sizes = [(2, "smallcircle.filled.circle", say("细", "Thin")), (3, "circle.circle", say("中", "Medium")), (6, "largecircle.fill.circle", say("粗", "Thick"))].map { n, symbol, name in
-            let made = tile(symbol, "", name) { send("width\(n)") }
-            widths[n] = made
-            return made
-        }
-        let second = goals.filter { allow.contains($0.key) && !(whole && $0.key == "w") }.map { goal in tile(goal.symbol, goal.key.uppercased(), goal.name) { send(goal.key) } }
-        let ends = [tile("arrow.uturn.backward", "", say("撤销", "Undo")) { send("undo") }, tile("xmark", "", say("关掉", "Close")) { send("close") }]
-        let single = tile("macwindow", "O", say("只拍这个窗口，不带挡住它的", "This window only, without what covers it")) { send("o") }
-        (only, single.isHidden) = (single, true)
-        (thick.font, thick.textColor, thick.alignment, thick.toolTip) = (.monospacedDigitSystemFont(ofSize: 11, weight: .medium), NSColor.white.withAlphaComponent(0.8), .center, say("粗细  [ ]", "Thickness  [ ]"))
-        thick.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        (words.font, words.textColor, words.isHidden) = (.systemFont(ofSize: 12), .white, true)
         let row = { (parts: [NSView]) -> NSStackView in
             let stack = NSStackView(views: parts)
             (stack.orientation, stack.spacing) = (.horizontal, 2)
             return stack
         }
-        let gap = { () -> NSView in let v = NSView(); v.widthAnchor.constraint(equalToConstant: 8).isActive = true; return v }
-        let stack = NSStackView(views: [row(first + [gap()] + ends), row([single] + second + [gap()] + colors + [gap()] + sizes + [thick]), words])
-        (stack.orientation, stack.alignment, stack.spacing) = (.vertical, .leading, 2)
-        stack.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
+        let line = { () -> NSView in
+            let v = NSView()
+            v.wantsLayer = true
+            v.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.16).cgColor
+            v.widthAnchor.constraint(equalToConstant: 1).isActive = true
+            v.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            return v
+        }
+        kinds = Kind.allCases.map { kind in (kind, tile(kind.symbol, kind.key.uppercased(), kind.name) { [weak self] in self?.open = nil; send(kind.key) }) }
+        let front = kinds.filter { Bar.tools.contains($0.kind.key) }.sorted { Bar.tools.firstIndex(of: Character($0.kind.key))! < Bar.tools.firstIndex(of: Character($1.kind.key))! }
+        extraTools = row(kinds.filter { !Bar.tools.contains($0.kind.key) }.map(\.button))
+        let places = goals.filter { allow.contains($0.key) && !(whole && $0.key == "w") }
+        let goal = { (one: Goal) in tile(one.symbol, one.key.uppercased(), one.name) { send(one.key) } }
+        extraGoals = row(places.filter { !Bar.front.contains($0.key) }.map(goal))
+        moreTools = tile("ellipsis", "", say("更多标注", "More marks")) { [weak self] in self?.open = self?.open == .tools ? nil : .tools }
+        moreGoals = tile("ellipsis", "", say("更多去处", "More actions")) { [weak self] in self?.open = self?.open == .goals ? nil : .goals }
+        only = tile("macwindow", "O", say("只拍这个窗口，不带挡住它的", "This window only, without what covers it")) { send("o") }
+        only.isHidden = true
+        (moreTools.isHidden, moreGoals.isHidden) = (extraTools.arrangedSubviews.isEmpty, extraGoals.arrangedSubviews.isEmpty)
+
+        dots = inks.enumerated().map { n, color in
+            let made = tile("circle.fill", "", say("颜色 \(n + 1)", "Color \(n + 1)") + "  ⇧\(n + 1)", tall: 26) { send("ink\(n)") }
+            made.contentTintColor = color
+            return made
+        }
+        colors = row(dots)
+        let steps = [(2, "smallcircle.filled.circle", say("细", "Thin")), (3, "circle.circle", say("中", "Medium")), (6, "largecircle.fill.circle", say("粗", "Thick"))].map { n, symbol, name in
+            let made = tile(symbol, "", name + "  [ ]", tall: 26) { send("width\(n)") }
+            widths[n] = made
+            return made
+        }
+        (thick.font, thick.textColor, thick.alignment, thick.toolTip) = (.monospacedDigitSystemFont(ofSize: 11, weight: .medium), NSColor.white.withAlphaComponent(0.8), .center, say("粗细  [ ]", "Thickness  [ ]"))
+        thick.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        sizes = row(steps + [thick])
+        paints = row([colors, sizes])
+        paints.spacing = 10
+        (words.font, words.textColor, words.isHidden) = (.systemFont(ofSize: 12), .white, true)
+
+        let undo = tile("arrow.uturn.backward", "", say("撤销", "Undo") + "  ⌘Z") { send("undo") }, close = tile("xmark", "", say("关掉", "Close") + "  esc") { send("close") }
+        let handy: [NSView] = places.filter { Bar.front.contains($0.key) }.map(goal)
+        let left: [NSView] = front.map(\.button) + [moreTools, line(), undo, line(), only]
+        let first = row(left + handy + [moreGoals, line(), close])
+        first.spacing = 3
+        let stack = NSStackView(views: [first, extraTools, extraGoals, paints, words])
+        (stack.orientation, stack.alignment, stack.spacing) = (.vertical, .leading, 4)
+        stack.edgeInsets = NSEdgeInsets(top: 4, left: 6, bottom: 5, right: 6)
         fill(stack)
         words.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -16).isActive = true
+        show(nil, ink, width, using: false)
     }
     required init?(coder: NSCoder) { nil }
     /// 点在工具条空白处，不要落到下面的图上。
@@ -680,15 +800,27 @@ final class Bar: NSVisualEffectView {
     func note(_ text: String?) { (words.stringValue, words.isHidden) = (text ?? "", text == nil) }
     /// 点中的是一个窗口才有这个按钮，`on` 是正单独拍着它。
     func show(only on: Bool?) {
-        guard let only else { return }
         only.isHidden = on == nil
         mark(only, on == true)
     }
-    func show(_ tool: Kind?, _ ink: NSColor, _ width: CGFloat) {
-        for (n, button) in tools { mark(button, n == tool?.rawValue) }
+    /// `kind` 是手里的工具，或者选中的那个标注；`using` 是手里真拿着。
+    func show(_ kind: Kind?, _ ink: NSColor, _ width: CGFloat, using: Bool) {
+        (self.kind, self.ink, self.width, self.using) = (kind, ink, width, using)
+        for one in kinds { mark(one.button, using && one.kind == kind) }
+        // 拿的是收起来的那几样，“更多”就换成它的样子
+        let away = using ? kind.flatMap { Bar.tools.contains($0.key) ? nil : $0 } : nil
+        moreTools.image = NSImage(systemSymbolName: away?.symbol ?? "ellipsis", accessibilityDescription: moreTools.accessibilityLabel())?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+        mark(moreTools, open == .tools || away != nil)
+        mark(moreGoals, open == .goals)
         for (n, button) in dots.enumerated() { mark(button, inks[n] == ink) }
         thick.stringValue = "\(Int(width))"
         for (n, button) in widths { mark(button, CGFloat(n) == width) }
+        extraTools.isHidden = open != .tools
+        extraGoals.isHidden = open != .goals
+        // 聚光灯没有颜色粗细，马赛克只有格子大小，遮住只有颜色
+        colors.isHidden = kind == .mosaic
+        sizes.isHidden = kind == .hide
+        paints.isHidden = open != nil || kind == nil || kind == .spot
     }
     private func mark(_ button: NSButton, _ on: Bool) {
         button.layer?.backgroundColor = on ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
@@ -696,18 +828,24 @@ final class Bar: NSVisualEffectView {
     }
 }
 /// 图标在上、键在下的一个小按钮。工具条和角上的卡片都用。
-func tile(_ symbol: String, _ key: String, _ name: String, _ run: @escaping () -> Void) -> NSButton {
+func tile(_ symbol: String, _ key: String, _ name: String, tall: CGFloat = 38, _ run: @escaping () -> Void) -> NSButton {
     let made = Push(run)
     made.image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
     (made.isBordered, made.refusesFirstResponder, made.toolTip, made.contentTintColor, made.wantsLayer) = (false, true, key.isEmpty ? name : "\(name)  \(key)", .white, true)
     made.setAccessibilityLabel(name)
     made.layer?.cornerRadius = 6
     if key.isEmpty { made.imagePosition = .imageOnly } else {
-        made.imagePosition = .imageAbove
+        (made.imagePosition, made.imageHugsTitle) = (.imageAbove, true)
+        // 图标有高有矮，放进一样高的格子里，下面的字母才在一条线上
+        if let icon = made.image {
+            let padded = NSImage(size: CGSize(width: icon.size.width, height: 22), flipped: false) { _ in icon.draw(in: CGRect(x: 0, y: 4 + (18 - icon.size.height) / 2, width: icon.size.width, height: icon.size.height)); return true }
+            padded.isTemplate = true
+            made.image = padded
+        }
         made.attributedTitle = NSAttributedString(string: key, attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.7)])
     }
     made.widthAnchor.constraint(equalToConstant: key.isEmpty ? 24 : 32).isActive = true
-    made.heightAnchor.constraint(equalToConstant: 38).isActive = true
+    made.heightAnchor.constraint(equalToConstant: tall).isActive = true
     return made
 }
 final class Push: NSButton {

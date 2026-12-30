@@ -50,6 +50,9 @@ const WAYS: (readonly [title: () => string, run: () => unknown])[] = [
   [() => say("打码屏幕上的一块", "Redact part of the screen"), () => shoot("area", { goal: "x" })],
 ];
 const SETTINGS = "settings";
+/** 名字开头是我们自己起的，中英文都认；别的（用户改过名字开头的）用相机。 */
+const MADE: [RegExp, string][] = [[/^(长截图|Long|Scroll)/i, "arrow.up.and.down.text.horizontal"], [/^(美化|Beaut)/i, "wand.and.stars"], [/^(已打码|Redact)/i, "eye.slash"], [/^(录屏|Record|Screen rec)/i, "record.circle"], [/^$/, "tray.and.arrow.down"]];
+const symbolOf = (name: string) => MADE.find(([like]) => like.test(name))?.[1] ?? "camera.viewfinder";
 
 export function Gallery(props: { settings?: boolean }) {
   const place = signal<string>(props.settings ? SETTINGS : "all");
@@ -224,7 +227,7 @@ export function Gallery(props: { settings?: boolean }) {
             <If when={sources().length > 1}>
               <SideHead>{say("从哪来的", "Made by")}</SideHead>
               <Each of={sources()} key={(one) => one.name}>
-                {(one) => <SideItem title={one().name || say("其他来源", "Other sources")} symbol={one().name ? "camera.viewfinder" : "tray.and.arrow.down"} count={one().n} on={place() === `from:${one().name}`} onPress={() => go(`from:${one().name}`)} />}
+                {(one) => <SideItem title={one().name || say("其他来源", "Other sources")} symbol={symbolOf(one().name)} count={one().n} on={place() === `from:${one().name}`} onPress={() => go(`from:${one().name}`)} />}
               </Each>
             </If>
             <View style={{ marginTop: 14 }}><SideItem title={say("设置", "Settings")} symbol="gearshape" on={place() === SETTINGS} onPress={() => go(SETTINGS)} /></View>
@@ -246,7 +249,9 @@ export function Gallery(props: { settings?: boolean }) {
                     symbol={text() ? "text.magnifyingglass" : "photo.on.rectangle.angled"}
                     title={text() ? say("没有哪张图上有这些字", "No image has that text") : all().length ? say("这里还没有图", "Nothing here yet") : say("墙还空着", "The wall is still empty")}
                     note={text() ? (unread() ? say(`还有 ${unread()} 张没认完字，等一会儿再看`, `Still reading text in ${unread()} images. Check back soon`) : undefined) : all().length ? undefined : say("截一张图，它就会挂在这里。放进“图片/Atlas”文件夹的图也算", "Take a screenshot and it hangs here. Images you put in Pictures/Atlas count too")}
-                  />
+                  >
+                    <If when={!text() && !all().length}><Act strong title={say("框一张", "Capture an area")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} /></If>
+                  </Nothing>
                 }>
                   {(why) => <Nothing symbol="exclamationmark.triangle" title={say("截图文件夹读不出来", "Couldn’t read the captures folder")} note={why()}><Act title={say("再试一次", "Try again")} onPress={refresh} /></Nothing>}
                 </If>

@@ -10,13 +10,18 @@ if mode == "folder" { exit(0) } // 换了文件夹，记下来给别的工具看
 Editor.allow = Set((options["goals"] as? String ?? "cs").map(String.init))
 Editor.single = mode == "window"
 Editor.preset = goals.first { $0.key == options["goal"] as? String }
+Editor.quick = options["quick"] as? Bool ?? false
+if let tools = options["tools"] as? String { Bar.tools = tools }
+if let front = options["front"] as? String { Bar.front = front }
 /// 框过的地方，新的在前。
 let regionFile = dataFolder.appendingPathComponent("regions.json")
 let regions = ((try? Data(contentsOf: regionFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[Double]] } ?? []).filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
 func onScreen(_ r: CGRect) -> NSScreen? { NSScreen.screens.first { CGDisplayBounds($0.id).contains(CGPoint(x: r.midX, y: r.midY)) } }
 
-/// 屏幕前面的窗口，左上角起算。`own` 是我们自己别的窗口，例如角上的卡片：不吸附，也不拍进去。
-func openWindows() -> (open: [(box: CGRect, id: CGWindowID)], own: [CGWindowID]) {
+/// `layer` 是 0 的才是平常的窗口，菜单和弹出来的在上面。
+struct Open { var box: CGRect, id: CGWindowID, layer: Int }
+/// 屏幕前面的窗口，左上角起算，前面的在前。`own` 是我们自己别的窗口，例如角上的卡片：不吸附，也不拍进去。
+func openWindows() -> (open: [Open], own: [CGWindowID]) {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
     var paths: [pid_t: Bool] = [:]
     let ours = { (pid: pid_t) -> Bool in
@@ -25,15 +30,22 @@ func openWindows() -> (open: [(box: CGRect, id: CGWindowID)], own: [CGWindowID])
         paths[pid] = same
         return same
     }
-    var (open, own): ([(box: CGRect, id: CGWindowID)], [CGWindowID]) = ([], [])
+    var (open, own): ([Open], [CGWindowID]) = ([], [])
     for one in list {
         guard let b = one[kCGWindowBounds as String] as? [String: CGFloat], let id = one[kCGWindowNumber as String] as? CGWindowID, let pid = one[kCGWindowOwnerPID as String] as? pid_t else { continue }
         if ours(pid) { own.append(id); continue }
         guard one[kCGWindowAlpha as String] as? Double ?? 0 > 0.05, one[kCGWindowLayer as String] as? Int ?? 0 < 1000, !["Dock", "Window Server"].contains(one[kCGWindowOwnerName as String] as? String ?? "") else { continue }
         let box = CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!)
-        if box.width > 40, box.height > 24 { open.append((box, id)) }
+        if box.width > 40, box.height > 24 { open.append(Open(box: box, id: id, layer: one[kCGWindowLayer as String] as? Int ?? 0)) }
     }
     return (open, own)
+}
+/// 被别的窗口压着的。上面是它自己弹出来的菜单时不算：单独拍就没有菜单了。
+func coveredOnes(_ open: [Open]) -> Set<CGWindowID> {
+    Set(open.enumerated().compactMap { n, one -> CGWindowID? in
+        let above = open[..<n].filter { let both = $0.box.intersection(one.box); return both.width > 8 && both.height > 8 }
+        return one.layer == 0 && !above.isEmpty && above.allSatisfy { $0.layer == 0 } ? one.id : nil
+    })
 }
 /// 单独拍一个窗口，挡住它的不进来。`clear` 是窗口外面留透明，不然垫白。
 func grab(_ id: CGWindowID, clear: Bool) async -> CGImage? {
@@ -86,6 +98,13 @@ func direct(_ pick: @escaping ([(screen: NSScreen, shot: Shot)]) throws -> (Shot
 func area() {
     let seen = openWindows()
     Editor.regions = regions.filter { onScreen($0) != nil }
+    Editor.covered = coveredOnes(seen.open)
+    // 头几次在放大镜下面说能按什么
+    let hints = dataFolder.appendingPathComponent("hints"), times = (try? String(contentsOf: hints, encoding: .utf8)).flatMap { Int($0) } ?? 0
+    if times < 5 {
+        Editor.hint = Editor.quick ? say("松手就复制，按着 ⌥ 松手才标注", "Release to copy. Hold ⌥ to annotate") : say("拖一块，或点窗口   A 整屏   R 上次", "Drag, or click a window   A screen   R last")
+        try? String(times + 1).write(to: hints, atomically: true, encoding: .utf8)
+    }
     Editor.grab = { id, then in Task { @MainActor in then(await grab(id, clear: options["clear"] as? Bool ?? true)) } }
     Task { @MainActor in
         do {
@@ -141,6 +160,15 @@ func edit(_ url: URL) throws {
 
 NSApplication.shared.setActivationPolicy(.accessory)
 Editor.done = finish
+/// 画了一半就关掉的：存成临时图，标注也留着，角上的小图点一下接着画。
+Editor.draft = { image, scale, frame, layers in
+    windows.forEach { $0.orderOut(nil) }
+    do {
+        let url = try passShot(image, scale: scale)
+        try layers?.keep(for: url)
+        report("draft", (url, false), frame)
+    } catch { give(up: explain(error)) }
+}
 Editor.color = { hex in
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(hex, forType: .string)

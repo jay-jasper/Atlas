@@ -152,8 +152,24 @@ func check(_ out: String?) throws -> [String] {
     pull(CGPoint(x: 480, y: 250), CGPoint(x: 680, y: 400))
     editor.pressed("3")
     pull(CGPoint(x: 330, y: 390), CGPoint(x: 470, y: 330))
+    let bar = editor.subviews.compactMap { $0 as? Bar }.first!
+    /// 点工具条上写着这个名字的按钮。
+    func click(_ name: String, in root: NSView? = nil) {
+        func find(_ view: NSView) -> NSButton? { (view as? NSButton).flatMap { $0.accessibilityLabel() == name ? $0 : nil } ?? view.subviews.lazy.compactMap(find).first }
+        if let button = find(root ?? bar) { button.performClick(nil) } else { wrong.append("没有这个按钮：\(name)") }
+    }
+    try shown("drawing")
     editor.pressed("0")
     try shown("marks")
+    if bar.fittingSize.height > 50 || bar.fittingSize.width > 460 { wrong.append("平时的工具条不是一排：\(bar.fittingSize)") }
+    click(say("更多去处", "More actions"))
+    try shown("more")
+    click(say("更多标注", "More marks"))
+    click(Kind.oval.name)
+    pull(CGPoint(x: 600, y: 140), CGPoint(x: 640, y: 170))
+    same(editor.marks.last?.kind, .oval, "从“更多”里拿出来的也能画")
+    editor.pressed("undo")
+    editor.pressed("0")
     // 标过的图再打开：箭头还在原处，还能挪；去向先定好的，框完就走
     var layers: Layers?
     var made: CGImage?
@@ -185,6 +201,63 @@ func check(_ out: String?) throws -> [String] {
     pull(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 130))
     same(gone, ["t"], "太扁的滚不了")
     Editor.preset = nil
+    // 框完直接复制：松手就走，按着 ⌥ 才留下来标注；太小的不算
+    Editor.quick = true
+    editor.reset()
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 105, y: 104))
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 200))
+    same(gone, ["t", "c"], "松手就复制")
+    editor.reset()
+    pull(CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 200), .option)
+    same([gone.count, editor.chosen == nil ? 0 : 1], [2, 1], "按着 ⌥ 松手就停下来")
+    Editor.quick = false
+    // 画了东西再关：存成草稿，标注还在；右键不会关；撤销光了就是普通的关
+    var ended: [String] = []
+    Editor.draft = { image, _, _, layers in ended.append("draft \(image.width) \(layers?.marks.count ?? 0)") }
+    Editor.cancel = { ended.append("cancel") }
+    func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: code)!
+        if !(flags.contains(.command) && editor.performKeyEquivalent(with: event)) { editor.keyDown(with: event) }
+    }
+    editor.pressed("3")
+    pull(CGPoint(x: 120, y: 120), CGPoint(x: 200, y: 180))
+    key(53)
+    same(ended, [], "第一下 Esc 只放下工具")
+    editor.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+    same(ended, [], "画了东西，右键不关")
+    editor.recall(1)
+    same(editor.marks.count, 1, "画了东西，R 不换地方")
+    key(53)
+    same(ended, ["draft 400 1"], "再按 Esc 存成草稿")
+    editor.pressed("undo")
+    key(53)
+    same(ended.last, "cancel", "什么都没剩就直接关")
+    // 键盘：⌘→ 改宽，Tab 挑标注，画完直接挪，颜色和粗细各记各的
+    key(124, [.command, .shift])
+    same(editor.chosen, CGRect(x: 100, y: 100, width: 205, height: 100), "⌘⇧→ 宽十个像素")
+    editor.pressed("1"); editor.pressed("ink3")
+    pull(CGPoint(x: 120, y: 120), CGPoint(x: 160, y: 150))
+    editor.pressed("6"); editor.pressed("ink2")
+    editor.pressed("1")
+    pull(CGPoint(x: 180, y: 120), CGPoint(x: 220, y: 150))
+    same(editor.marks.map(\.color), [inks[3], inks[3]], "荧光笔换了颜色，方框还是原来的")
+    editor.pressed("ink0")
+    key(125, .shift)
+    same(editor.marks.map(\.rect.minY), [120, 130], "画完按 ⇧↓ 挪的是刚画的")
+    key(48)
+    key(125)
+    same(editor.marks.map(\.rect.minY), [121, 130], "Tab 挑下一个")
+    Editor.draft = nil
+    // 收紧：一块白底上的红，四边都收到红的边上
+    let small = Editor(red, place: CGRect(x: 0, y: 0, width: 100, height: 60), scale: 2, size: CGSize(width: 100, height: 60), whole: false, shot: try Shot(red, scale: 2))
+    small.chosen = CGRect(x: 5, y: 5, width: 60, height: 40)
+    small.pressed("g")
+    same(small.chosen, CGRect(x: 20, y: 10, width: 10, height: 10), "G 收紧")
+    // 被别的窗口压着的才单独拍；上面是菜单就照屏幕上的样子
+    let one = { (x: CGFloat, id: CGWindowID, layer: Int) in Open(box: CGRect(x: x, y: 0, width: 100, height: 100), id: id, layer: layer) }
+    same(coveredOnes([one(0, 1, 0), one(50, 2, 0), one(300, 3, 25), one(320, 4, 0), one(600, 5, 0)]), [2], "哪几个被压着")
+    // 小图上的手势：往边上划收起，往下划收成一条，没划够不算
+    same([swipeEnd(80, 10, cancelled: false), swipeEnd(5, 60, cancelled: false), swipeEnd(20, 20, cancelled: false), swipeEnd(-90, 0, cancelled: false), swipeEnd(80, 0, cancelled: true)], [.away, .down, nil, nil, nil], "划到哪算什么")
     // 换以前的地方
     editor.reset()
     editor.origin = CGPoint(x: 1000, y: 0)
@@ -226,6 +299,9 @@ func check(_ out: String?) throws -> [String] {
             card.setFrameOrigin(CGPoint(x: 20 + (n % 2) * 250, y: 210 - (n / 2) * 190))
             view.addSubview(card)
         }
+        let strip = StripView(3, open: {}, close: {})
+        strip.setFrameOrigin(CGPoint(x: 396, y: 8))
+        view.addSubview(strip)
         try save(view, URL(fileURLWithPath: out).appendingPathComponent("capture-card.png"))
     }
     return wrong

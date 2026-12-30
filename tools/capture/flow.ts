@@ -6,7 +6,8 @@ import { helper } from "../shared/helper";
 /** 自己就能去的地方：复制、保存、贴住、认字、打码、美化、滚动。翻译、上传和问 AI 是别的工具，装了才有。 */
 const OWN = "csptxbw";
 interface Done {
-  to: "c" | "s" | "p" | "b" | "w" | Goal;
+  /** `draft` 是画了一半就关掉的。 */
+  to: "c" | "s" | "p" | "b" | "w" | "draft" | Goal;
   file: string;
   /** 留在库里了，不是临时图。 */
   kept: boolean;
@@ -37,11 +38,14 @@ const cards = helper<{ act?: "a" | "p" | "u"; file: string; frame: number[] }>("
 export async function card(what: { add: string; kept: boolean; said: string; frame: number[] } | { back: true }): Promise<void> {
   const goals = await open();
   const buttons = [...(setting<string>("buttons") ?? "csapud")].filter((key) => key !== "u" || goals.includes("u")).join("");
-  await cards.send({ ...what, ...saving(), buttons, corner: setting("corner") ?? "br", seconds: Number(setting("hold")) || 5 });
+  await cards.send({ ...what, ...saving(), buttons, corner: setting("corner") ?? "br", seconds: Number(setting("hold") ?? 5) });
 }
 
 /** 贴在屏幕上的图。一张都没有时程序自己退出，要用再开。 */
-const pins = helper<{ said?: string }>("pin", ({ said }) => said && toast(said));
+const pins = helper<{ said?: string; act?: "a" | "t"; id?: string; file?: string }>("pin", ({ said, act, id, file }) => {
+  if (said) toast(said);
+  if (act && file) (act === "a" ? shoot("edit", { file }, id) : readText([file])).catch((error: Error) => toast(error.message, true));
+});
 export async function tellPins(what: string, more: Record<string, unknown> = {}): Promise<void> {
   const message = { do: what, ...more };
   // 正赶上它退出，就再开一次
@@ -55,18 +59,21 @@ export async function showPins(): Promise<void> {
 }
 
 /** 截一张，或者处理已有的图。`goal` 是先定好的去处，框完直接去。 */
-export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number } = {}): Promise<void> {
+/** `pinned` 是从哪张贴图上来的，标注完再贴住就换掉它。 */
+export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number } = {}, pinned?: string): Promise<void> {
   closePanel();
   const goals = await open();
   const long = setTimeout(() => activity.set({ id: "marking", title: say("截图还没做完", "Working on a capture") }), LONG_MS);
   const options = {
     ...saving(), ...more, goals: OWN + goals.join(""), keep: keeping(), delay: more.delay ?? (Number(setting("delay")) || 3), pointer: setting("pointer") === true, clear: setting("clear") !== false,
     after: setting<string>("after") ?? "copy", faces: setting("faces") !== false,
+    quick: setting("then") === "copy", tools: setting<string | undefined>("tools"), front: setting<string | undefined>("front"),
   };
   const done = await program.json<Done | null>("capture", [mode, JSON.stringify(options)], { seconds: DAY_S }).finally(() => {
     clearTimeout(long);
     activity.end("marking");
   });
+  if (done?.to === "p" && pinned) return tellPins("file", { file: done.file, instead: pinned, temporary: !done.kept });
   if (done) await follow(done);
 }
 export const edit = (file: string) => shoot("edit", { file });
@@ -83,6 +90,7 @@ async function follow(done: Done): Promise<void> {
   switch (done.to) {
     case "c": return show(done.said ?? say("已复制", "Copied"));
     case "s": return show(done.said ?? say("已存好", "Saved"));
+    case "draft": return show(say("没画完，点一下接着画", "Unfinished. Click to continue"));
     case "p": return pin(done.file, done.frame, !done.kept);
     case "b": return beautify(done.file);
     case "w": {

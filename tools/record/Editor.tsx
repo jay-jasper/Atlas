@@ -3,7 +3,7 @@ import { accent, Act, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, ope
 import { cleanup, effect, Image, type JSX, keymap, PanResponder, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { Device } from "../shared/Device";
 import { nameOf, run } from "../shared/files";
-import { PLAIN, type Style } from "../shared/style";
+import { Backs, PLAIN, type Style } from "../shared/style";
 import { clock } from "../shared/Timeline";
 import { reveal } from "./clips";
 import { move, resize, room, stepOf, type Zoom } from "./cut";
@@ -252,7 +252,6 @@ function Line(props: { label: string; value: number; options: [number, string][]
     </View>
   );
 }
-const BACKS: [string, string, string][] = [["auto", "从画面里取色", "From the picture"], ["#FFFFFF", "白", "White"], ["#1E1F22", "深灰", "Dark gray"], ["#8EC5FC,#5B7FDB", "天空", "Sky"], ["#F6D365,#F08A5D", "落日", "Sunset"], ["#A8E6CF,#3A9188", "湖水", "Lake"], ["#D9C2F0,#7A5BB5", "薰衣草", "Lavender"]];
 
 /** 整段的样子。 */
 function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) => void }) {
@@ -261,25 +260,7 @@ function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) =>
     <>
       <View style={{ gap: 10 }}>
         <Head>{say("背景", "Backdrop")}</Head>
-        <View role="radiogroup" accessibilityLabel={say("背景", "Backdrop")} style={{ gap: 9, flexDirection: "row", flexWrap: "wrap" }}>
-          <Each of={BACKS} key={(b) => b[0]}>
-            {(b) => {
-              const on = () => props.edit.style.back === b()[0];
-              const [first, last] = b()[0].split(",");
-              return (
-                <View
-                  role="radio" accessibilityLabel={say(b()[1], b()[2])} accessibilityState={{ checked: on() }} onPress={() => style({ back: b()[0] })}
-                  style={{
-                    width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: first === "auto" ? page().selected : first, backgroundImage: last ? `linear-gradient(135deg, ${first}, ${last})` : undefined,
-                    boxShadow: on() ? `0 0 0 2px ${page().panel}, 0 0 0 4px ${accent()}` : `0 0 0 1px ${fade(page().text, 0.18)}`,
-                  }}
-                >
-                  <If when={first === "auto"}><Symbol name="eyedropper" size={12} color={page().text} /></If>
-                </View>
-              );
-            }}
-          </Each>
-        </View>
+        <Backs value={props.edit.style.back} onChange={(back) => style({ back })} />
         <Line label={say("留白", "Padding")} value={props.edit.style.pad} options={[[0, say("没有", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]]} onChange={(pad) => style({ pad })} />
         <Line label={say("圆角", "Corners")} value={props.edit.style.radius} options={[[0, say("直角", "Square")], [0.015, say("小", "Small")], [0.035, say("大", "Large")]]} onChange={(radius) => style({ radius })} />
         <Line label={say("阴影", "Shadow")} value={props.edit.style.shadow} options={[[0, say("没有", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]]} onChange={(shadow) => style({ shadow })} />
