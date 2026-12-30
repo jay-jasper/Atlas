@@ -13,6 +13,7 @@
 **/xcuserdata/
 .code-review-graph/
 .codegraph/
+.serena/
 .tmp/
 /tools/*/target/
 /tools/target/
