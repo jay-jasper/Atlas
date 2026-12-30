@@ -36,6 +36,14 @@
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## 鼠标（`tools/mouse`）
+
+侧键轻扫的事件写法和应用名单来自 [LinearMouse](https://github.com/linearmouse/linearmouse)，指针速度参考了它的做法。Copyright (c) 2021-2026 LinearMouse，MIT 许可证，全文见“切换桌面”一节。
+
+## 放假和调休（`tools/calendar`）
+
+数据来自 [holiday-cn](https://github.com/NateScarlet/holiday-cn)，Copyright (c) 2019 NateScarlet，MIT 许可证，全文见“切换桌面”一节。
+
 ## 汇率
 
 欧洲央行每个工作日公布的参考汇率，界面上写明来源和日期。

@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.5`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、自己排菜单栏的右键菜单要 `1.5` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.5`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -227,6 +227,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、放不放首页�
 | `network.custom` | 连用户自己填的地址，用 `addAddress` 登记，会再问一次 | 不问 |
 | `tools.open` | 把结果交给别的工具 | 不问 |
 | `links.open` | 用浏览器打开网址 | 不问 |
+| `rates.read` | 问 Atlas 现在的汇率 | 不问 |
 | `activity.read` | 看别的工具正在忙什么、做成没有 | 不问 |
 | `clipboard.read` | 读剪贴板 | 第一次用时问 |
 | `selection.read` | 读用户选中的内容 | 第一次用时问 |
@@ -247,11 +248,14 @@ Atlas 的“工具”页只管每个工具都有的：开关、放不放首页�
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
 - **正在做、要告诉用户的：** `setProblem("原因")` 写在工具页最上面和大窗口底边，好了传 `null`。
 - **剪贴板：** `clipboard` 读写和跟着变化，`queue` 排队粘贴。`isSecret` 认出像密钥的内容，`mask` 把它打码。
-- **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，`activity.outcomes` 知道别的工具做成没有。
+- **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，还能放按钮，见下面“刘海岛”，`activity.outcomes` 知道别的工具做成没有。
 - **缩写和窗口：** `triggers.set` 登记缩写，可以只在某些应用里展开（`apps`）、暂停（`paused`）、按一次退格换回来（`undo`）；`onTriggered` 的第二个参数是用户打的大小写。`windows` 移动窗口、放到最前（`raise`）。
 - **别的工具：** `tools.can` 看装没装，`tools.open` 把文字或文件交过去，`tools.list` 和 `tools.run` 运行用户挑好的命令。
 - **AI：** `ai.ask` 问一次，见下面一节。
 - **自己的命令：** `commands.save` 把用户建的东西变成命令，能搜到、能设快捷键。`tool(commands, start, custom)` 的第三个参数执行它们。
+- **窗口贴靠：** `windows.snap({ zones, … })` 写拖到哪条边放到哪，结果在 `windows.onSnapped` 里。`part` 只管一条边的一截，例如 `[0, 0.5]`；`center` 打开居中线；`areas` 是按住 `⇧` 拖时能放进的几块；写了 `hold: true`，用户按住 `⌃⌥` 不动时会告诉 `windows.onHold`，读屏软件开着时不会来。
+- **从剪贴板拖出去：** 在 `onTouchStart` 里叫 `clipboard.drag(ids)`，指针拖出窗口就能放进别的应用。只有 Mac 有，要 `clipboard.read`。
+- **汇率：** `rates.now()` 给出各种钱的汇率和日期，见下面一节。
 - **存东西：** `db` 是加密的数据库，`sync` 跟着用户选的文件夹同步。
 - **菜单栏图标：** 见下面一节。
 - **停用和删除：** 改了系统设置的，在清单里写 `leave`，用 `beforeLeaving(async () => { … })` 还原。最多等 60 秒。
@@ -289,11 +293,54 @@ try {
 
 照着写：`tools/rss/App.tsx` 的总结、`tools/translate/engine.ts`、`tools/chat/talk.ts`。
 
+### 刘海岛
+
+`activity.set` 说你正在忙什么，装了刘海岛的用户就看得到；同一个 `id` 再说一次是更新，做完用 `activity.end(id)`。不用权限。
+
+```tsx
+activity.set({ id: "song", title: "歌名", note: "谁唱的", image: cover, quiet: true, command: "show",
+  buttons: [{ id: "toggle", title: say("暂停", "Pause"), symbol: "pause.fill" }] });
+activity.onButton((id, button) => { if (button === "toggle") pause(); }); // 写在最外层，只登记一次
+```
+
+- `until` 倒着数，`since` 正着数，`progress` 是 0 到 1，只写一个。`waiting: true` 是在等用户，会变成橙色、排在最前。
+- 点那一行运行 `command`。按钮不运行命令，由 `activity.onButton` 收，刘海岛也不会因此收起；按了以后要更新的，再 `set` 一次。
+- 最多三个按钮。写了 `symbol`（系统符号的名字）就画图标，`title` 给旁白读；没写就在按钮上写 `title`，要短。
+- `image` 只收 `data:image/…`，不到 200 KB，96 像素见方就够。不合要求的不显示，别的照常。
+- `quiet: true` 是不重要的：有别的事时让开，Atlas 的菜单栏和“概览”里也不列。
+- 按钮、`image`、`quiet` 要 `1.5`。不写它们的，和以前一样。
+
+自己做一个刘海岛：用 `activity.watch` 看所有的事，点了用 `activity.press(one)`，按了按钮用 `activity.pressButton(one, button)`，都要 `activity.read`。只在用户真的按了时才调。
+
+### 汇率
+
+要换算钱的工具不用自己找数据源，问 Atlas 就行，几个工具共用一份。清单里写 `"atlasApi": "1.5"` 和权限：
+
+```json
+"permissions": { "rates.read": { "zh": "把价格换成你常用的钱", "en": "Converts prices to your currency" } }
+```
+
+```tsx
+import { rates } from "atlas-sdk";
+
+const now = await rates.now();          // 从没拿到过是 null
+if (now?.of.USD && now.of.CNY) {
+  const yuan = (dollars / now.of.USD) * now.of.CNY;
+  note.set(now.old ? say(`汇率还是 ${now.date} 的`, `Rates are from ${now.date}`) : now.date);
+}
+```
+
+- `of` 是 1 欧元等于多少，用货币代号取，约 30 种。没有的是 `undefined`，要能处理，别当成 0。
+- `date` 是欧洲央行公布的日子，每个工作日一次，周末和假日停在前一天。**界面上要写出来。**
+- `old` 是 `true`，说明一天多没连上，或者公布的日子已经早了一个多星期。数还能用，但要告诉用户。`checked` 是上次下载成功的时间，毫秒。
+- 最多 6 小时下载一次，常问也不会多连。要下载时最久等 20 秒，别挡着界面。
+- 这是参考价，不是银行的成交价，也不会一分钟一变。
+
 ### 自己的图标和菜单栏图标
 
 - `"logo": "assets/logo.svg"` 是工具的彩色图标，SVG 或 PNG，不到 90 KB，自己画好圆角和底色。市场、工具页、搜索里都用它；没写就用类别的颜色配主命令的线条图标。
 - `"pictures": ["assets/shot-1.png"]` 是市场里的截图，最多 6 张，PNG 或 JPEG，要提交在自己的仓库里。
-- `"menuBar": { "note": {…}, "suggested": true }` 说明这个工具能在菜单栏放一个图标。放不放由用户定，`suggested` 只是安装页上先打开。加 `"command": "命令编号"` 时左键直接运行它，不写就开小窗。`icon` 不写用主命令的图标。
+- `"menuBar": { "note": {…}, "suggested": true }` 说明这个工具能在菜单栏放一个图标。放不放由用户定，`suggested` 只是安装页上先打开。加 `"command": "命令编号"` 时左键直接运行它，不写就开小窗。`icon` 不写用主命令的图标；最好单独画一个：18×18 的 SVG，白色线条 1.4 宽，只留一块实心，照着 `tools/capture/assets/bar.svg`。
 
 ```tsx
 menuBar.panel(() => <Glance />, { width: 320 });          // 左键点开的小窗，高度跟着内容走
@@ -308,7 +355,7 @@ effect(() => {
 
 会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。目前只有 Mac 有，Windows 上 `menuBar.on()` 一直是 `false`。
 
-右键菜单由你来排，要 `1.5`。不会变的写在清单里，工具没运行时也能用：
+右键菜单由你来排，要 `1.5`。每一项都有图标：写 `symbol`（系统符号的名字）或 `icon`（包里的线条图标），都不写就用那条命令的；写 `id` 的和有子菜单的没有命令可用，自己写上。不会变的写在清单里，工具没运行时也能用：
 
 ```json
 "menuBar": {

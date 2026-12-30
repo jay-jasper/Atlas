@@ -60,7 +60,7 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 - 快捷键在主界面的“快捷键”页集中管，“工具”页的“快捷键”一栏和工具自己的设置里也能设，都是同一份；“概览”不放快捷键。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
 - 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。
 - 工具有自己的彩色图标（清单 `logo`，SVG 自带圆角和底色），市场、工具页、搜索都用它；没写就用类别颜色配线条图标，见 `icons.ts` 和 `tools.ts` 的 `iconOf`。
-- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，画在 `bar_mac.rs`；右键菜单也由工具排（清单 `menuBar.menu` 或运行时 `menuBar.menu(…)`），没排的列前 8 条命令。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
+- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，画在 `bar_mac.rs`；右键菜单也由工具排（清单 `menuBar.menu` 或运行时 `menuBar.menu(…)`），没排的列前 8 条命令。菜单栏图标单独画成 `assets/bar.svg`（18×18，线宽 1.4，只有一块实心），菜单里每一项都要有图标。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
 - 市场首页推荐哪几组看清单仓库的 `picks.json`，空着用 `app/src/picks.ts` 自带的。
 - 用得多的工具有自己的大窗口：清单里命令写 `"mode": "window"`，零件在 `sdk/src/Desk.tsx`，照 `tools/clipboard/Library.tsx` 写。每个窗口的布局由内容决定，不要都长一样。
 - 界面文字放 `locales/app.yml`，中英文都要有。按 Mac 写，Windows 的叫法由 `sdk/src/words.ts` 换；主程序从 `src/text.ts` 引 `t`，不要直接用 `nsh/i18n` 的。
