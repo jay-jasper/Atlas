@@ -355,7 +355,7 @@ Atlas 会写明原因。常见的：
 | 自带本地程序要申请 `program` 权限，没带就不要申请 | 两边要对得上：有 `bin/` 就写，没有就删 |
 | 本地程序的文件名要含有工具的名字，不能含有 atlas | `alice.board` 的程序文件名里要有 `board` |
 
-开发包里找不到这里写的函数，是公开的 `atlas-sdk` 还没同步到最新。先克隆[主仓库](https://github.com/jay-jasper/Atlas)，把 `nsh.json` 里的依赖写成它的位置：`"atlas-sdk": { "path": "../Atlas/sdk" }`。这样的只能自己试，发布前要换回来。
+开发包里找不到这里写的函数，先运行 `nsh update` 跟到最新（依赖要写 `"rev": "main"`，写版本号会停在旧的）。还是没有，就是公开的 `atlas-sdk` 还没同步，先克隆[主仓库](https://github.com/jay-jasper/Atlas)，把 `nsh.json` 里的依赖写成它的位置：`"atlas-sdk": { "path": "../Atlas/sdk" }`。这样的只能自己试，发布前要换回来。
 
 ## 发布
 

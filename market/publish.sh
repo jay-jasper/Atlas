@@ -31,7 +31,7 @@ for part in "$@"; do
       python3 - <<'P'
 import json
 app = json.load(open("nsh.json"))
-app["dependencies"]["atlas-sdk"] = {"github": "jay-jasper/atlas-sdk", "version": "^1.0"}
+app["dependencies"]["atlas-sdk"] = {"github": "jay-jasper/atlas-sdk", "rev": "main"}  # 按版本取会停在旧标签上
 json.dump(app, open("nsh.json", "w"), ensure_ascii=False, indent=2)
 P
       rm nsh.lock && nsh update

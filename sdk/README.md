@@ -5,7 +5,7 @@
 自己装：
 
 ```bash
-nsh add github:jay-jasper/atlas-sdk
+nsh add github:jay-jasper/atlas-sdk --rev main
 ```
 
 `example/` 是一个能照着写的例子。清单、权限和界面怎么写见[开发说明](https://github.com/jay-jasper/Atlas/blob/main/docs/PLUGIN_DEVELOPMENT.md)。
