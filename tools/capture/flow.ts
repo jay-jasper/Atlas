@@ -3,7 +3,7 @@ import { activity, closePanel, openWindow, program, say, setting, toast } from "
 import { type Goal, hand, open } from "../shared/hand";
 import { helper } from "../shared/helper";
 
-/** 自己就能去的地方：复制、保存、贴住、认字、打码、美化、滚动。翻译和上传是别的工具，装了才有。 */
+/** 自己就能去的地方：复制、保存、贴住、认字、打码、美化、滚动。翻译、上传和问 AI 是别的工具，装了才有。 */
 const OWN = "csptxbw";
 interface Done {
   to: "c" | "s" | "p" | "b" | "w" | Goal;
@@ -23,7 +23,7 @@ interface Done {
   /** 还缺录屏权限。 */
   need?: string;
 }
-/** 标注久了 Atlas 会忘记这是用户开的头，不让接着打开翻译和上传；过了这么久就说一声还在忙。 */
+/** 标注久了 Atlas 会忘记这是用户开的头，不让接着打开翻译、上传和问 AI；过了这么久就说一声还在忙。 */
 const LONG_MS = 40_000;
 const DAY_S = 86_400;
 const saving = () => ({ name: setting<string>("name") ?? "", type: setting<string>("type") ?? "png", folder: setting<string>("folder") ?? "" });
@@ -55,12 +55,12 @@ export async function showPins(): Promise<void> {
 }
 
 /** 截一张，或者处理已有的图。`goal` 是先定好的去处，框完直接去。 */
-export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[] } = {}): Promise<void> {
+export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number } = {}): Promise<void> {
   closePanel();
   const goals = await open();
   const long = setTimeout(() => activity.set({ id: "marking", title: say("截图还没做完", "Working on a capture") }), LONG_MS);
   const options = {
-    ...saving(), ...more, goals: OWN + goals.join(""), keep: keeping(), delay: Number(setting("delay")) || 3, pointer: setting("pointer") === true, clear: setting("clear") !== false,
+    ...saving(), ...more, goals: OWN + goals.join(""), keep: keeping(), delay: more.delay ?? (Number(setting("delay")) || 3), pointer: setting("pointer") === true, clear: setting("clear") !== false,
     after: setting<string>("after") ?? "copy", faces: setting("faces") !== false,
   };
   const done = await program.json<Done | null>("capture", [mode, JSON.stringify(options)], { seconds: DAY_S }).finally(() => {

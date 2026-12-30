@@ -5,19 +5,22 @@ import { chainOf } from "../chains";
 import { globalKeys, hotkeyProblem, setHotkey } from "../hotkeys";
 import { Skinned } from "../state";
 import { t } from "../text";
+import { thingOf } from "../things";
 import { aliasOf, commands, setAlias } from "../tools";
 import { Button, fieldStyle, KeyField } from "./parts";
 
-const keysOf = (id: string) => chainOf(id)?.hotkey ?? commands().get(id)?.hotkey ?? "";
+const keysOf = (id: string) => chainOf(id)?.hotkey ?? commands().get(id)?.hotkey ?? thingOf(id)?.hotkey ?? "";
 
-export function KeyEdit(props: { id: string; name: string; done: () => void }) {
+export function KeyEdit(props: { id: string; name: string; /** 改之前先记住它，应用和文件才要。 */ keep?: () => void; done: () => void }) {
   const skin = Skinned();
   const colors = () => skin().colors;
   const bare = signal(false);
   const record = (keys: string) => {
     const works = !keys || globalKeys(keys);
     bare.set(!works);
-    if (works) setHotkey(props.id, keys);
+    if (!works) return;
+    props.keep?.();
+    setHotkey(props.id, keys);
   };
   const note = () => (bare() ? t("hotkey.bare") : (hotkeyProblem(props.id) ?? t("quick.keys")));
   return (
@@ -32,7 +35,7 @@ export function KeyEdit(props: { id: string; name: string; done: () => void }) {
   );
 }
 
-export function AliasEdit(props: { id: string; name: string; done: () => void }) {
+export function AliasEdit(props: { id: string; name: string; /** 改之前先记住它，应用和文件才要。 */ keep?: () => void; done: () => void }) {
   const skin = Skinned();
   const colors = () => skin().colors;
   return (
@@ -47,7 +50,7 @@ export function AliasEdit(props: { id: string; name: string; done: () => void })
           accessibilityLabel={t("alias.of", { name: props.name })}
           placeholder={t("alias.add")}
           value={aliasOf(props.id)}
-          onChange={({ value }) => setAlias(props.id, value)}
+          onChange={({ value }) => { props.keep?.(); setAlias(props.id, value); }}
           style={{ ...fieldStyle(colors()), flex: 1, placeholderColor: colors().sub }}
         />
         <Button colors={colors()} title={t("home.done")} onPress={props.done} />

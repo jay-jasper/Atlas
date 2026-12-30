@@ -1,7 +1,8 @@
 import { Search, Shell, Tools } from "atlas-native";
-import { effect, keymap, mount, setFontScale, untracked, UrlScheme } from "nsh";
+import { effect, keymap, mount, openUrl, setFontScale, untracked, UrlScheme } from "nsh";
 import * as parts from "nsh/base";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
+import { linkFor, loadAi, presetOf } from "./src/ai";
 import { inBar, loadBars, startBars } from "./src/bar";
 import { t } from "./src/text";
 import tray from "./assets/tray.svg";
@@ -17,18 +18,21 @@ import { loadBundled, startMarket, updates } from "./src/market";
 import { loadPrefs, pref, setPref } from "./src/prefs";
 import { attach, type Given, pausedNames, run, startAll, tell, unanswered, working } from "./src/runner";
 import { loadRates } from "./src/rates";
-import { loadApps, loadFolders, loadPast, loadUsage } from "./src/search";
+import { loadApps, loadFolders, loadPast, loadUsage, recordUse } from "./src/search";
 import { chinese, inMenuBar, languages, loadGlow, loadLanguage, loadLoginItem, loadMenuBar, shortcut, startShortcut, switchKeyboard } from "./src/settings";
+import { settingAt, switchOf } from "./src/find";
+import { loadSums } from "./src/sums";
+import { loadThings, type Thing, thingOf, things } from "./src/things";
 import { loadTheme, skin, skinOf } from "./src/state";
 import { lookOf } from "./src/look";
 import { shapeOf } from "./src/shapes";
-import { commands, loadAliases, loadHome, refreshTools, tellSearch, toolOf, tools } from "./src/tools";
+import { commands, loadAliases, loadHome, refreshTools, rowOf, tellSearch, toolOf, tools } from "./src/tools";
 import { openGuide } from "./src/ui/AccessibilityGuide";
 import { startDesktop } from "./src/ui/Desktop";
 import { startGlow } from "./src/ui/Glow";
 import { openAsk } from "./src/ui/AskWindow";
 import { Panel, PANEL_WIDTH, type PanelHandle, type PanelProps } from "./src/ui/Panel";
-import { permissionName } from "./src/ui/Permissions";
+import { onConnectAi, permissionName } from "./src/ui/Permissions";
 import { displayAt, homeArea, panelOrigin, spotOf } from "./src/ui/place";
 import { openMain, setUpMain } from "./src/ui/Main";
 import { toggleMenuBar } from "./src/ui/MenuBar";
@@ -136,7 +140,27 @@ function launch(id: string, input?: Given) {
     say: notify,
   });
 }
+/** 按了应用、文件或一项设置的快捷键。 */
+async function openThing({ id, kind, value }: Thing) {
+  const name = rowOf(id)?.title ?? "";
+  if (kind === "place") {
+    if (!open) show();
+    return panel?.openPlace(id);
+  }
+  hide();
+  recordUse(id);
+  if (kind === "setting") {
+    const { page, key } = settingAt(id);
+    const one = switchOf(key);
+    if (!one) return openSettings(page, key);
+    if ((await one.set(!one.on())) === false) return notify(t("settings.loginRefused"), true);
+    return notify(t("setting.now", { name, state: t(one.on() ? "setting.on" : "setting.off") }));
+  }
+  if (!(await (kind === "app" ? Shell.toggleApp(value) : Shell.open(value)))) notify(t("toast.gone", { name }), true);
+}
 const hotkey = (id: string) => {
+  const thing = thingOf(id);
+  if (thing) return void openThing(thing);
   if (id.startsWith("atlas.clipboard/")) learn("clipboard");
   void (toolWindow.pressed(id) || start(id));
 };
@@ -185,6 +209,11 @@ function Atlas() {
       panel?.showTool(command);
     },
     openCard,
+    openAi(tool, manage) {
+      const page = manage && linkFor(tool)?.kind === "chatgpt" ? presetOf("chatgpt")?.page : undefined;
+      if (page) return void openUrl(page);
+      openSettings("ai");
+    },
     close: () => (toolWindow.showing() ? toolWindow.finish() : hide()),
     back: () => (toolWindow.showing() ? toolWindow.finish() : panel?.back()),
     showing: () => toolWindow.showing() ?? (open ? (panel?.showing() ?? null) : null),
@@ -206,6 +235,7 @@ function Atlas() {
       }),
     progress,
   });
+  onConnectAi(() => openSettings("ai"));
   setUpMain({ run: start, search: show, welcome: openWelcome });
   setUpToolWindow({ runCommand: (id, input) => run(id, input), openCard, openSettings: () => openSettings() });
   Application.setQuitMode("explicit"); // 没有窗口开着也要留在菜单栏
@@ -219,6 +249,7 @@ function Atlas() {
   });
   // 别的都要看它，先读它
   void loadPrefs().then(loadTheme);
+  void loadAi().catch((error: unknown) => console.warn(String(error)));
   // 等工具都读好，不然留下的那份里没有它们的快捷键
   setTimeout(() => void startBackups(), 15_000);
   void loadLauncher();
@@ -226,10 +257,11 @@ function Atlas() {
   void loadBars().then(startBars);
   void loadUsage();
   void loadPast();
+  void loadSums();
   void loadLoginItem();
   void loadFolders();
   void loadRates();
-  void Promise.all([loadHome(), loadAliases()]).then(() => {
+  void Promise.all([loadHome(), loadAliases(), loadThings()]).then(() => {
     refreshTools();
     void startAll();
     void startMarket((id) => (toolWindow.showing() ?? (open ? panel?.showing() : null))?.startsWith(`${id}/`) ?? false);
@@ -271,6 +303,7 @@ function Atlas() {
   });
   effect(() => {
     chainNames();
+    things();
     untracked(tellSearch);
   });
   effect(() => setFontScale(pref("size") === 1 ? "system" : pref("size")));

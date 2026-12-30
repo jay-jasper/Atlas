@@ -1,22 +1,25 @@
-import { cleanup, createMotion, type JSX, Clipboard, computed, effect, keymap, platform, Scroll, type ScrollRef, openUrl, signal, Text, View } from "nsh";
+import { cleanup, createMotion, type JSX, Clipboard, computed, effect, keymap, platform, Scroll, type ScrollRef, openUrl, screenReaderEnabled, signal, Text, View } from "nsh";
 import type { InputRef } from "nsh";
 import { Shell, Tools } from "atlas-native";
 import { openInstall } from "./Install";
 import { Input } from "nsh/base";
 import { t, words } from "../text";
 import { type Direction, keyOf, LOOK, step, stops, targetOf } from "../home";
-import { checkMarket, during, fetchOffer, findOffers, isBusy, marketTime, type Offer, type Order, offers, offline, reasonOf, updateAll, updates } from "../market";
+import { checkMarket, during, fetchOffer, findOffers, isBusy, missing, marketTime, type Offer, type Order, offers, offline, reasonOf, updateAll, updates } from "../market";
 import { CATEGORIES, type CategoryId } from "../categories";
 import { answers, askAnswers, chromeOf, type Given, pausedTools, pickAnswer, pickRow, resume, tell } from "../runner";
 import { chainOf } from "../chains";
-import { goesTo, goOf, goRow, goRows, searchWeb, toggleGo } from "../elsewhere";
+import { ai } from "../ai";
+import { canGo, goesTo, goOf, goRows, searchWeb, toggleGo } from "../elsewhere";
 import { settingAt, switchOf } from "../find";
-import { pref, type Source } from "../prefs";
-import { createSearch, FILES_PAGE, type FileSort, findFiles, hide, isPinned, isRunning, learnPick, past, readRunning, recentFiles, recordUse, remember, type Row, searches, togglePin, usedCount } from "../search";
+import { pref } from "../prefs";
+import { rememberSum, SUMS_PAGE, sumsLike } from "../sums";
+import { canKeep, keepThing } from "../things";
+import { createSearch, FILES_PAGE, type FileSort, findFiles, hide, isPinned, isRunning, learnPick, past, readRunning, recentFiles, recordUse, remember, type Row, togglePin, usedCount } from "../search";
 import { colors, glass, fontOf, Skinned, skinOf } from "../state";
 import { isPath } from "../spot";
 import { alpha } from "../theme";
-import { commands, homeCards, homeIcons, homeStyle, isOnHome, type KnownCommand, moveCard, moveIcon, seen, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
+import { commands, homeCards, homeIcons, homeStyle, isOnHome, type KnownCommand, moveCard, moveIcon, placeTitle, rowOf, seen, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
 import { type Action, ActionMenu, MENU_HEIGHT } from "./ActionMenu";
 import { Arguments } from "./Arguments";
 import { onDesktop, toggleDesktop } from "./Desktop";
@@ -29,7 +32,7 @@ import { ToolCard } from "./ToolCard";
 import { Texture } from "./Texture";
 import { bindTool, toolActions } from "./toolKeys";
 import { ToolView } from "./ToolView";
-import { Button, Choice, Dark, Symbol } from "./parts";
+import { Button, Choice, Dark, Keys, Look, Symbol } from "./parts";
 import { barFont, barHeight, barWidth, plain } from "../launcher";
 import { learn } from "../welcome";
 
@@ -38,8 +41,15 @@ export const PANEL_WIDTH = 800;
 const DENSITY = { tight: 32, usual: 40, roomy: 50 };
 const rowHeight = () => Math.round(DENSITY[pref("density")] * Math.max(1, pref("size")));
 const shownRows = () => pref("rows");
+/** 分组的名字占多高，和分哪几组。 */
+const HEAD = 30;
+type Group = "found" | "files" | "offers" | "go";
+/** 市场里没装的，最多提几个。 */
+const OFFERS = 3;
 /** `path` 里写这个就是市场。工具编号都有点，不会重。 */
 const MARKET = "market";
+/** 在搜索框里问 AI，交给它。 */
+const CHAT = "atlas.chat/chat";
 
 export interface PanelHandle {
   /** 面板打开了。刚才停在工具里就留在那，否则从头开始。 */
@@ -47,6 +57,8 @@ export interface PanelHandle {
   /** 面板收起来了。 */
   hidden(): void;
   showTool(command: KnownCommand): void;
+  /** 打开 Atlas 自己的一页，例如“文件”。 */
+  openPlace(id: string): void;
   openCard(tool: string): void;
   /** 退一层。 */
   back(): void;
@@ -64,7 +76,7 @@ export interface PanelProps {
   /** 关掉面板。 */
   close: () => void;
   /** 面板关了以后，在屏幕下方说一句话。 */
-  notify: (text: string, failed?: boolean) => void;
+  notify: (text: string, failed?: boolean, action?: { title: string; run: () => void }) => void;
   /** 打开设置，能直接到某一页的某一项。 */
   openSettings: (page?: Page, key?: string) => void;
   /** 执行工具的一条命令。 */
@@ -75,6 +87,8 @@ export interface PanelProps {
 }
 
 const folder = (path: string) => path.split("/").at(-2) ?? "";
+/** 在哪个文件夹里，个人文件夹写成 `~`。 */
+const folderPath = (path: string) => path.split("/").slice(0, -1).join("/").replace(/^\/(?:Users|home)\/[^/]+/, "~") || "/";
 /** `12 MB` 这样的大小。 */
 const sizeOf = (bytes: number) => {
   const step = Math.min(3, Math.floor(Math.log10(Math.max(bytes, 1)) / 3));
@@ -108,7 +122,7 @@ export function Panel(props: PanelProps) {
   /** 首页上选中的一处，见 `keyOf`。 */
   const stop = signal<string | null>(null);
   /** `⌘K` 菜单里的事；`null` 是没打开。 */
-  const menu = signal<Action[] | null>(null);
+  const menu = signal<{ actions: Action[]; start?: Action } | null>(null);
   /** 正在用方向键挪图标。 */
   const moving = signal(false);
   /** 正在编辑首页：点一下不执行，搜到的命令点了放上首页。 */
@@ -122,8 +136,10 @@ export function Panel(props: PanelProps) {
   const visible = signal(false);
   /** 打开面板时，用户在别的应用里选中的文字。 */
   const selected = signal<string | null>(null);
-  /** 打开时手上拿着的：选中的文字，或者访达里选中的文件。运行能接它的命令时带过去。 */
-  const holding = signal<{ text?: string; files?: string[] } | null>(null);
+  /** 手上拿着的：打开时在别处选中的文字、文件，或者在这里一个个拿上的（`mine`）。运行能接它的命令时带过去。 */
+  const holding = signal<{ text?: string; files?: string[]; mine?: boolean } | null>(null);
+  const taken = () => (holding()?.mine ? (holding()!.files ?? []) : []);
+  const isTaken = (row: Row) => taken().includes(row.value);
   /** 正列着能处理它的命令。 */
   const handing = signal(false);
   const takes = (id: string) => {
@@ -132,6 +148,8 @@ export function Panel(props: PanelProps) {
     return Boolean(held && command?.tool.enabled && !command.tool.problem && command.accepts?.includes(held.files ? "files" : "text"));
   };
   const takers = computed(() => (holding() ? [...commands().values()].filter((c) => takes(c.id)).sort((a, b) => usedCount(b.id) - usedCount(a.id)) : []));
+  /** 有没有命令能接这种东西。 */
+  const canHand = (what: "files" | "text") => [...commands().values()].some((c) => c.tool.enabled && !c.tool.problem && !c.hidden && c.accepts?.includes(what));
   const forget = () => {
     holding.set(null);
     handing.set(false);
@@ -144,6 +162,7 @@ export function Panel(props: PanelProps) {
   const searching = () => query().trim() !== "";
   /** "文件"那一页：空着是最近打开的，打字只找文件。 */
   const inFiles = () => listing() === FILES_PAGE && !inside();
+  const inSums = () => listing() === SUMS_PAGE && !inside();
   const files = signal<Row[] | null>(null);
   const sort = signal<FileSort>("");
   effect(() => {
@@ -163,17 +182,21 @@ export function Panel(props: PanelProps) {
       clearTimeout(timer);
     });
   });
+  /** 能放上首页的。 */
+  const canPlace = (row: Row) => row.kind === "command" || row.kind === "chain" || canKeep(row.kind);
   const rows = computed<Row[]>(() => {
     const id = listing();
     if (answering()) return answers().map((answer, i) => ({ id: String(i), kind: "result" as const, title: answer.title, value: answer.note ?? "" }));
     if (id === MARKET) return findOffers(query(), category(), order()).map((offer) => ({ id: offer.id, kind: "offer" as const, title: offer.name, value: offer.summary }));
     if (id === FILES_PAGE) return files() ?? [];
+    if (id === SUMS_PAGE) return sumsLike(query()).map((one) => ({ id: `sum:${one.asked}`, kind: "answer" as const, title: one.text, value: one.value, note: one.asked, asked: one.asked }));
     if (handing() && !searching()) return takers().map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
     if (searching() || id === undefined) {
-      if (editing()) return found().filter((row) => row.kind === "command");
-      // 什么都没搜到，给几个去处；网页搜索能设成一直排在最后
-      if (!found().length) return searching() && !isPath(query().trim()) ? goRows() : [];
-      return searches("web" satisfies Source) ? [...found(), goRow("web")] : found();
+      if (editing()) return found().filter(canPlace);
+      if (!searching() || isPath(query().trim())) return found();
+      // 后面接上市场里没装的，和拿这几个字还能去的地方
+      const more = missing(query(), OFFERS).map((offer) => ({ id: offer.id, kind: "offer" as const, title: offer.name, value: offer.summary }));
+      return [...found(), ...more, ...(pref("always") || !found().length ? goRows() : [])];
     }
     const wanted = toolOf(id);
     if (wanted) return seen(wanted).map((c) => ({ id: c.id, kind: "command" as const, title: c.title, value: "" }));
@@ -181,6 +204,21 @@ export function Panel(props: PanelProps) {
     return [...tools()].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map((tool) => ({ id: tool.id, kind: "tool" as const, title: tool.name, value: "" }));
   });
   const inMarket = () => listing() === MARKET && !inside();
+  const groupOf = (row: Row): Group => (row.kind === "go" ? "go" : row.kind === "offer" ? "offers" : (row.kind === "file" || row.kind === "folder") && !isPinned(row.id) ? "files" : "found");
+  /** 每一条上面要不要写组名。只有搜全部的时候才分组。 */
+  const heads = computed<(Group | null)[]>(() => {
+    if (!searching() || listing() !== undefined || editing() || isPath(query().trim())) return rows().map(() => null);
+    return rows().map((row, i, all) => (i && groupOf(all[i - 1]!) === groupOf(row) ? null : groupOf(row)));
+  });
+  /** 从头到第几条之前一共多高。 */
+  const above = (count: number) => count * rowHeight() + heads().slice(0, count).filter(Boolean).length * HEAD;
+  /** 列表最高多高。分了组就多一个组名的地方，免得正好切在组名上。 */
+  const view = () => shownRows() * rowHeight() + (heads().some(Boolean) ? HEAD : 0);
+  const headText = (group: Group) => {
+    const text = query().trim();
+    if (group === "go") return t(rows().every((row) => row.kind === "go") ? "go.title" : "go.with", { text });
+    return t(group === "found" ? "group.found" : group === "files" ? "group.files" : "group.offers");
+  };
   const category = signal<CategoryId | "all">("all");
   const order = signal<Order>("official");
   const inside = () => tool() !== null || card() !== null;
@@ -251,10 +289,9 @@ export function Panel(props: PanelProps) {
     if (last < 0) return;
     const next = Math.min(Math.max(cursor() + step, 0), last);
     cursor.set(next);
-    const row = rowHeight();
-    const top = next * row;
-    const height = shownRows() * row;
-    const to = top < scrolled ? top : top + row > scrolled + height ? top + row - height : scrolled;
+    const [top, end] = [above(next), above(next + 1)];
+    const height = view();
+    const to = top < scrolled ? top : end > scrolled + height ? end - height : scrolled;
     if (to !== scrolled) scroller?.scrollTo({ y: (scrolled = to), animated: false });
   };
 
@@ -304,7 +341,7 @@ export function Panel(props: PanelProps) {
     else if (path().length) goTo(path().slice(0, -1));
     else if (editing()) editing.set(false);
     else if (handing()) { handing.set(false); cursor.set(-1); }
-    else if (answering()) forget();
+    else if (answering() || taken().length) forget();
     else props.close();
   };
 
@@ -327,18 +364,28 @@ export function Panel(props: PanelProps) {
       moving.set(true);
     }
     else if (target.kind === "row") pickRow(target.tool, target.id);
-    else runCommand(target.id);
+    else if (commands().has(target.id)) runCommand(target.id);
+    else void run(rowOf(target.id));
   };
   const homeStops = () => (folded() ? [] : stops(homeStyle(), cardShapes(), homeIcons()));
   /** 选中的还在不在；卡片的内容可能刚换过。 */
   const chosen = () => (atHome() && homeStops().some((s) => s.key === stop()) ? stop() : null);
 
   /** 手上拿着的，这条命令接得了就带上。 */
-  const withHeld = (id: string, input?: Given): Given | undefined => (takes(id) ? { ...holding()!, ...input } : input);
+  const withHeld = (id: string, input?: Given): Given | undefined => {
+    if (!takes(id)) return input;
+    const { text, files } = holding()!;
+    return { ...(files ? { files } : { text }), ...input };
+  };
   const flip = async (row: Row) => {
     const one = switchOf(settingAt(row.id).key)!;
     if ((await one.set(!one.on())) === false) props.notify(t("settings.loginRefused"), true);
   };
+  /** 打的这句话直接问 AI。 */
+  const askAi = () => runCommand(CHAT, { text: query().trim(), args: { send: "yes" } });
+  const chats = () => commands().get(CHAT)?.tool.enabled === true;
+  /** 按 Tab 能不能问：打路径时它进文件夹，命令有格子要填时它走格子。读屏软件要用它换焦点。 */
+  const askable = () => pref("askTab") && searching() && !isPath(query().trim()) && !path().length && !inside() && !asking() && !answering() && !handing() && !editing() && !screenReaderEnabled() && (chats() || ai().links.length > 0);
   const goElsewhere = async (id: string) => {
     const text = query().trim();
     if (id === "market") return openMarket(text);
@@ -346,15 +393,29 @@ export function Panel(props: PanelProps) {
       goTo([FILES_PAGE]);
       return type(text);
     }
-    if (id !== "web") return runCommand(id, { text });
+    if (id === CHAT) return askAi();
+    if (id === "dict") {
+      props.close();
+      return void Shell.open(`dict://${encodeURIComponent(text)}`);
+    }
+    if (id !== "web") {
+      // 只是拿去搜的，打开它，把字放进它的搜索框
+      if (commands().get(id)?.accepts?.includes("text")) return runCommand(id, { text });
+      runCommand(id, { query: text });
+      return toolText.set(text);
+    }
     props.close();
     await searchWeb(text);
   };
   const run = async (row: Row | undefined) => {
     if (!row) return;
+    if (editing() && canPlace(row)) {
+      keepThing(row);
+      return toggleOnHome(row.id);
+    }
     if (!editing()) {
-      if (["command", "app", "file", "place", "chain", "setting"].includes(row.kind)) learnPick(query(), row.id);
-      if (searching() && !inFiles() && !inMarket()) remember(query());
+      if (["command", "app", "system", "file", "folder", "place", "chain", "setting"].includes(row.kind)) learnPick(query(), row.id);
+      if (searching() && !inFiles() && !inSums() && !inMarket()) remember(query());
     }
     if (row.kind === "go") return goElsewhere(goOf(row));
     if (row.kind === "setting") {
@@ -368,7 +429,8 @@ export function Panel(props: PanelProps) {
     if (row.kind === "place") return goTo([row.id]);
     if (row.kind === "result") return pickAnswer(answers()[Number(row.id)]!);
     if (row.kind === "offer") return void take(offers().find((offer) => offer.id === row.id)!);
-    if (row.kind === "command") return editing() ? toggleOnHome(row.id) : runCommand(row.id, withHeld(row.id, asked() === row.id ? filled() : undefined));
+    if (row.kind === "command") return runCommand(row.id, withHeld(row.id, asked() === row.id ? filled() : undefined));
+    if (row.asked) rememberSum({ asked: row.asked, text: row.title, value: row.value });
     props.close();
     if (row.kind === "link") return void openUrl(row.value);
     if (row.kind === "answer" || row.kind === "color") {
@@ -388,39 +450,90 @@ export function Panel(props: PanelProps) {
 
   /** 置顶，和以后别显示。搜到的东西都有。 */
   const placing = (row: Row): Action[] => [
-    { title: t(isPinned(row.id) ? "action.unpin" : "action.pin"), run: () => togglePin(row.id) },
+    { title: t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon"), run: () => { keepThing(row); toggleOnHome(row.id); } },
+    { title: t(isPinned(row.id) ? "action.unpin" : "action.pin"), shortcut: "mod+shift+p", run: () => togglePin(row.id) },
     { title: t("action.hide"), run: () => { hide(row); props.notify(t("toast.hidden", { name: row.title })); } },
   ];
-  const editKeys = (id: string, name: string): Action => ({ title: t("action.hotkey"), edit: (done) => <KeyEdit id={id} name={name} done={done} /> });
+  /** 快捷键和别名，搜得到的都能配。 */
+  const naming = (row: Row): Action[] => [
+    { title: t("action.hotkey"), edit: (done) => <KeyEdit id={row.id} name={row.title} keep={() => keepThing(row)} done={done} /> },
+    { title: t("action.alias"), edit: (done) => <AliasEdit id={row.id} name={row.title} keep={() => keepThing(row)} done={done} /> },
+  ];
+  /** 拿着它，列出能处理它的命令。 */
+  const handOver = (what: { text?: string; files?: string[] }): Action => ({
+    title: t("action.hand"), shortcut: "mod+t",
+    run: () => {
+      holding.set({ ...what, mine: true });
+      hand();
+    },
+  });
+  const toggleTaken = (row: Row) => {
+    const next = isTaken(row) ? taken().filter((one) => one !== row.value) : [...taken(), row.value];
+    holding.set(next.length ? { files: next, mine: true } : null);
+  };
+  const putInTrash = async (paths: string[]) => {
+    props.close();
+    const moved: [string, string][] = [];
+    for (const path of paths) {
+      const place = await Shell.trash(path);
+      if (place != null) moved.push([place, path]);
+    }
+    const left = paths.length - moved.length;
+    const back = moved.filter(([place]) => place);
+    const undo = async () => {
+      const kept = await Promise.all(back.map(([place, path]) => Shell.putBack(place, path)));
+      const lost = kept.filter((ok) => !ok).length;
+      props.notify(lost ? t("trash.notBack", { count: lost }) : t("trash.back"), lost > 0);
+    };
+    props.notify(left ? t("trash.failed", { count: left }) : t("trash.done", { count: moved.length }), left > 0, back.length ? { title: t("trash.undo"), run: () => void undo() } : undefined);
+  };
+  const arrangeGo = () => {
+    props.close();
+    props.openSettings("launcher", "launcher.elsewhere");
+  };
   const actionsOf = (row: Row): Action[] => {
+    if (row.kind === "offer") return [{ title: t(offers().find((one) => one.id === row.id)?.installed ? "action.card" : "store.install"), run: () => void run(row) }, ...(inMarket() ? [] : [{ title: t("go.market"), run: () => openMarket(row.title) }])];
     if (row.kind === "go") {
       const id = goOf(row);
-      return [{ title: t("action.open"), run: () => void run(row) }, ...(goesTo(id) ? [{ title: t("go.drop"), run: () => toggleGo(id) }] : []), { title: t("go.arrange"), run: () => { props.close(); props.openSettings("launcher", "launcher.elsewhere"); } }];
+      return [{ title: t("action.open"), run: () => void run(row) }, ...(goesTo(id) ? [{ title: t("go.drop"), run: () => toggleGo(id) }] : []), { title: t("go.arrange"), run: arrangeGo }];
     }
     if (row.kind === "setting") {
       const { page, key } = settingAt(row.id);
       return [
         ...(switchOf(key) ? [{ title: t(switchOf(key)!.on() ? "action.turnOff" : "action.turnOn"), run: () => void flip(row) }] : []),
-        { title: t("action.settings"), run: () => { props.close(); props.openSettings(page, key); } }, ...placing(row),
+        { title: t("action.settings"), run: () => { props.close(); props.openSettings(page, key); } }, ...naming(row), ...placing(row),
       ];
     }
-    if (row.kind === "chain") return [{ title: t("action.run"), run: () => void run(row) }, editKeys(row.id, row.title), { title: t("chains.edit"), run: () => { props.close(); props.openSettings("chains"); } }, ...placing(row)];
-    if (row.kind === "link") return [{ title: t("action.open"), run: () => void run(row) }, { title: t("action.copy"), run: () => void copy(row.value, t("toast.copied", { text: row.value })) }];
-    if (row.kind === "answer" || row.kind === "color") return [{ title: t("action.copy"), run: () => void run(row) }];
+    if (row.kind === "chain") return [{ title: t("action.run"), run: () => void run(row) }, ...naming(row), { title: t("chains.edit"), run: () => { props.close(); props.openSettings("chains"); } }, ...placing(row)];
+    if (row.kind === "link") return [{ title: t("action.open"), run: () => void run(row) }, { title: t("action.copy"), run: () => void copy(row.value, t("toast.copied", { text: row.value })) }, ...(canHand("text") ? [handOver({ text: row.value })] : [])];
+    if (row.kind === "answer" || row.kind === "color") {
+      return [
+        { title: t("action.copy"), run: () => void run(row) },
+        {
+          title: t("action.paste"), shortcut: "mod+enter",
+          run: async () => {
+            if (row.asked) rememberSum({ asked: row.asked, text: row.title, value: row.value });
+            props.close();
+            if (!(await Shell.putText(row.value))) await copy(row.value, t("action.pasteRefused"));
+          },
+        },
+        ...(row.asked ? [{ title: t("sums.goOn"), run: () => { goTo([]); type(row.value); } }] : []),
+        ...(canHand("text") ? [handOver({ text: row.value })] : []),
+        ...(row.asked && !inSums() ? [{ title: t("sums.title"), run: () => goTo([SUMS_PAGE]) }] : []),
+      ];
+    }
     if (row.kind === "result") return [{ title: t("action.run"), run: () => void run(row) }, { title: t("action.card"), run: () => openCard(answers()[Number(row.id)]!.tool) }];
     if (row.kind === "tool") return [{ title: t("action.open"), run: () => void run(row) }, { title: t("action.card"), run: () => openCard(row.id) }];
     if (row.kind === "command") {
       return [
         { title: t("action.run"), run: () => void run(row) },
-        { title: t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon"), run: () => toggleOnHome(row.id) },
-        editKeys(row.id, row.title),
-        { title: t("action.alias"), edit: (done) => <AliasEdit id={row.id} name={row.title} done={done} /> },
-        ...(commands().get(row.id)?.accepts?.includes("text") ? [{ title: t(goesTo(row.id) ? "go.drop" : "go.add"), run: () => toggleGo(row.id) }] : []),
+        ...naming(row),
+        ...(canGo().includes(row.id) ? [{ title: t(goesTo(row.id) ? "go.drop" : "go.add"), run: () => toggleGo(row.id) }] : []),
         ...placing(row),
         { title: t("action.card"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
       ];
     }
-    if (row.kind === "place") return [{ title: t("action.open"), run: () => void run(row) }];
+    if (row.kind === "place") return [{ title: t("action.open"), run: () => void run(row) }, ...naming(row), ...placing(row)];
     const failed = () => props.notify(t("toast.gone", { name: row.title }), true);
     const control = (title: "app.hide" | "app.quit" | "app.restart" | "app.kill", what: string, shortcut?: string): Action => ({
       title: t(title), shortcut,
@@ -429,32 +542,54 @@ export function Panel(props: PanelProps) {
         if (!(await Shell.controlApp(row.value, what))) props.notify(t(what === "hide" ? "app.cannotHide" : "app.cannotQuit", { name: row.title }), true);
       },
     });
-    const actions: Action[] = [
-      { title: t("action.open"), run: () => void run(row) },
-      {
-        title: t("action.reveal"),
-        run: async () => {
-          props.close();
-          if (!(await Shell.reveal(row.value))) failed();
-        },
+    const open: Action = { title: t("action.open"), run: () => void run(row) };
+    const reveal: Action = {
+      title: t("action.reveal"), shortcut: "mod+enter",
+      run: async () => {
+        props.close();
+        if (!(await Shell.reveal(row.value))) failed();
       },
-      { title: t("action.copyPath"), run: () => void copy(row.value, t("toast.copiedPath")) },
-    ];
-    if (row.kind === "app" && isRunning(row.value)) actions.push(control("app.hide", "hide"), control("app.quit", "quit"), control("app.restart", "restart"), control("app.kill", "kill"));
-    if (row.kind === "folder") actions.push({ title: t("action.inside"), shortcut: "tab", run: () => enter(row) });
-    if (row.kind === "file") {
-      if (platform.os === "macos") actions.push({ title: t("action.look"), shortcut: "mod+y", run: () => void (Shell.quickLook(row.value) || failed()) });
-      actions.push({
-        title: t("action.copyFile"),
+    };
+    const copyPath: Action = { title: t("action.copyPath"), shortcut: "mod+alt+c", run: () => void copy(row.value, t("toast.copiedPath")) };
+    if (row.kind === "system") return [open, { title: t("action.copyLink"), run: () => void copy(row.value, t("toast.copied", { text: row.value })) }, ...naming(row), ...placing(row)];
+    if (row.kind === "app") {
+      const controls = isRunning(row.value) ? [control("app.hide", "hide"), control("app.quit", "quit"), control("app.restart", "restart"), control("app.kill", "kill")] : [];
+      return [open, reveal, copyPath, ...controls, ...naming(row), ...placing(row)];
+    }
+    // 拿上了几个，复制、交给工具、移到废纸篓就对几个一起做
+    const all = isTaken(row) ? taken() : [row.value];
+    const count = all.length;
+    const mac = platform.os === "macos";
+    return [
+      open,
+      ...(row.kind === "folder" ? [{ title: t("action.inside"), shortcut: "tab", run: () => enter(row) }] : []),
+      reveal,
+      // Windows 自己有挑应用的小窗
+      mac ? { title: t("action.openWith"), shortcut: "mod+o", more: () => openers(row.value, failed) } : { title: t("action.openWith"), shortcut: "mod+o", run: () => { props.close(); void Shell.openWith(row.value, ""); } },
+      ...(mac && row.kind === "file" ? [{ title: t("action.look"), shortcut: "mod+y", run: () => void (Shell.quickLook(row.value) || failed()) }] : []),
+      ...(canHand("files") ? [handOver({ files: all })] : []),
+      { title: t(isTaken(row) ? "action.drop" : "action.take"), shortcut: "shift+down", run: () => toggleTaken(row) },
+      {
+        title: count > 1 ? t("action.copyFiles", { count }) : t("action.copyFile"), shortcut: "mod+shift+c",
         run: async () => {
           props.close();
-          if (await Shell.copyFile(row.value)) props.notify(t("toast.copiedFile"));
+          if (await Shell.copyFiles(all)) props.notify(t("toast.copiedFile"));
           else failed();
         },
-      });
-    }
-    return [...actions, ...placing(row)];
+      },
+      copyPath, ...naming(row), ...placing(row),
+      { title: count > 1 ? t("action.trashAll", { count }) : t("action.trash"), run: () => void putInTrash(all) },
+    ];
   };
+  /** 能打开它的应用，默认的在前。 */
+  const openers = async (path: string, failed: () => void): Promise<Action[]> =>
+    (await Shell.openers(path)).map((app, i) => ({
+      title: i ? app.title : t("action.usual", { name: app.title }),
+      run: async () => {
+        props.close();
+        if (!(await Shell.openWith(path, app.path))) failed();
+      },
+    }));
   /** 在路径里往下走一层。 */
   const enter = (row: Row) => type(`${row.value}/`);
 
@@ -471,21 +606,21 @@ export function Panel(props: PanelProps) {
   const openMenu = () => {
     const open = tool();
     if (card()) return;
-    if (open) return menu.set(toolActions(open.tool.id, runCommand, openCard));
+    if (open) return menu.set({ actions: toolActions(open.tool.id, runCommand, openCard) });
     const key = chosen();
     if (!key) {
       const row = atHome() ? undefined : rows()[cursor()];
-      return row && menu.set(actionsOf(row));
+      return row && menu.set({ actions: actionsOf(row) });
     }
     const target = targetOf(key);
     if (target.kind === "all") return;
-    const owner = target.kind === "icon" ? commands().get(target.id)?.tool : toolOf(target.tool);
-    if (!owner) return;
-    const command = target.kind === "row" ? undefined : commands().get(target.id);
-    menu.set([
-      ...(command ? actionsOf({ id: command.id, kind: "command", title: command.title, value: "" }) : [{ title: t("action.run"), run: () => act(key) }, { title: t("action.card"), run: () => openCard(owner.id) }]),
-      ...(target.kind === "icon" ? [{ title: t("home.moveIcon"), run: () => moving.set(true) }] : cardActions(owner)),
-    ]);
+    const owner = target.kind === "icon" ? undefined : toolOf(target.tool);
+    if (target.kind !== "icon" && !owner) return;
+    const row = target.kind === "row" ? undefined : rowOf(target.id);
+    menu.set({ actions: [
+      ...(row ? actionsOf(row) : [{ title: t("action.run"), run: () => act(key) }, { title: t("action.card"), run: () => openCard(owner!.id) }]),
+      ...(owner ? cardActions(owner) : [{ title: t("home.moveIcon"), run: () => moving.set(true) }]),
+    ] });
   };
   const closeMenu = () => {
     menu.set(null);
@@ -496,6 +631,8 @@ export function Panel(props: PanelProps) {
   /** 列出能处理手上东西的命令。 */
   const hand = () => {
     if (!takers().length) return false;
+    if (path().length) goTo([]);
+    else if (searching()) type("");
     handing.set(true);
     cursor.set(-1);
     return true;
@@ -525,6 +662,24 @@ export function Panel(props: PanelProps) {
   const down = () => (atHome() ? walk("down") : move(1));
   // 翻着上次搜的，在第一条上再按 ↑ 是更早的一条
   const up = () => (atHome() ? walk("up") : recalled >= 0 && cursor() <= 0 ? recall(1) : move(-1));
+  /** 选中的这一条，菜单里写着的键不开菜单也能按。 */
+  effect(() => {
+    if (inside() || atHome() || editing()) return;
+    const row = rows()[cursor()];
+    if (!row) return;
+    const all = actionsOf(row);
+    for (const action of all) {
+      if (!action.shortcut || action.shortcut === "tab" || action.shortcut === "mod+y") continue; // 这两个下面单独管
+      keymap.bind(action.shortcut, () => {
+        if (action.more) return menu.set({ actions: all, start: action });
+        menu.set(null);
+        action.run?.();
+        // 拿完最后一个文件就停在它上面，不跑到下面的去处上
+        if (action.shortcut === "shift+down" && ["file", "folder"].includes(rows()[cursor() + 1]?.kind ?? "")) move(1);
+      }, always);
+    }
+    if (row.kind === "file" || row.kind === "folder") keymap.bind("shift+up", () => { toggleTaken(row); move(-1); }, always);
+  });
   keymap.bind("mod+k", openMenu, always);
   keymap.bind("mod+,", openSettings, always);
   keymap.bind("mod+e", () => atHome() && toggleEditing(), always);
@@ -540,6 +695,7 @@ export function Panel(props: PanelProps) {
     // 打着路径时，Tab 是进到选中的文件夹里
     const row = isPath(query().trim()) ? rows()[cursor()] : undefined;
     if (row?.kind === "folder") keymap.bind("tab", () => enter(row), always);
+    else if (askable()) keymap.bind("tab", () => (chats() ? askAi() : props.notify(t("ai.hintGet"))), always);
     keymap.bind("enter", () => {
       const at = chosen();
       if (moving()) moving.set(false);
@@ -600,6 +756,7 @@ export function Panel(props: PanelProps) {
       tool.set(command);
       input?.focus();
     },
+    openPlace: (id) => goTo([id]),
     openCard,
     back() {
       goTo([]);
@@ -614,9 +771,11 @@ export function Panel(props: PanelProps) {
   });
 
   const detail = (row: Row) => {
+    if (editing()) return t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon");
     if (row.note) return row.note;
     if (row.kind === "file" && inFiles()) return [row.size === undefined ? "" : sizeOf(row.size), row.changed === undefined ? "" : dayOf(row.changed)].filter(Boolean).join(t("guide.and"));
-    if (row.kind === "file" || row.kind === "folder") return folder(row.value);
+    if (row.kind === "file" || row.kind === "folder") return t(row.kind === "file" ? "kind.file" : "kind.folder");
+    if (row.kind === "system") return t("source.system");
     if (row.kind === "go") return "";
     if (row.kind === "chain") return t("chains.steps", { count: chainOf(row.id)?.steps.length ?? 0 });
     if (row.kind === "setting") {
@@ -624,7 +783,7 @@ export function Panel(props: PanelProps) {
       const one = switchOf(key);
       return one ? t(one.on() ? "setting.on" : "setting.off") : key ? t(`main.${page}`) : t("main.settings");
     }
-    if (row.kind === "place") return t("files.note");
+    if (row.kind === "place") return t(row.id === SUMS_PAGE ? "sums.note" : "files.note");
     if (row.kind === "app" && isRunning(row.value)) return t("kind.running");
     if (row.rates) return t("answer.rates", { date: row.rates });
     if (row.kind === "result") return row.value;
@@ -639,8 +798,16 @@ export function Panel(props: PanelProps) {
     }
     if (row.kind !== "command") return t(row.kind === "answer" ? "kind.answer" : "kind.app");
     const owner = commands().get(row.id)?.tool;
-    if (editing()) return t(isOnHome(row.id) ? "home.removeIcon" : "home.addIcon");
-    return !owner ? "" : owner.enabled ? owner.name : `${owner.name}，${t("tool.off")}`;
+    return owner && !owner.enabled ? t("tool.off") : t("kind.command");
+  };
+  /** 接在名字后面的淡字：靠哪个词找到的、在哪个文件夹、是谁的命令。 */
+  const beside = (row: Row) => {
+    if (row.via) return row.via;
+    if (row.kind === "offer") return row.value;
+    if (row.kind === "system") return row.page;
+    if (row.kind === "file" || row.kind === "folder") return inFiles() ? folder(row.value) : folderPath(row.value);
+    const owner = row.kind === "command" && listing() === undefined ? commands().get(row.id)?.tool.name : undefined;
+    return owner === row.title ? undefined : owner;
   };
   /** 手上拿着什么，写在搜索框左边。 */
   const held = () => {
@@ -648,7 +815,7 @@ export function Panel(props: PanelProps) {
     if (!files) return (selected() ?? holding()?.text ?? "").trim().slice(0, 80);
     return files.length === 1 ? files[0]!.split("/").at(-1)! : t("hold.files", { count: files.length });
   };
-  const hint = () => (inMarket() ? t("market.hint") : inFiles() ? t("files.hint") : null) || (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
+  const hint = () => (inMarket() ? t("market.hint") : inFiles() ? t("files.hint") : inSums() ? t("sums.hint") : null) || (editing() && !inside() ? t("home.search") : null) || (tool() && chromeOf(tool()!.tool.id).placeholder) || t("search.hint");
   const status = () => {
     const open = tool();
     if (moving()) return t("home.moving");
@@ -667,8 +834,9 @@ export function Panel(props: PanelProps) {
       return target?.kind === "command" || target?.kind === "icon" ? (commands().get(target.id)?.title ?? "") : updates().length ? t("market.count", { count: updates().length }) : tools().length ? t("home.count", { count: tools().length }) : "";
     }
     if (inFiles() && !searching()) return t(files()?.length === 0 ? "files.none" : "files.recent");
+    if (inSums() && !searching()) return t(rows().length ? "sums.recent" : "sums.none");
     if (!searching()) return toolOf(listing()!)?.name ?? t("home.all");
-    const count = rows().filter((row) => row.kind !== "go").length;
+    const count = rows().filter((row) => row.kind !== "go" && (inMarket() || row.kind !== "offer")).length;
     if (!count && rows().length) return ""; // 上面已经说了没搜到
     return count ? t("search.count", { count }) : t("search.none", { text: query().trim() });
   };
@@ -680,8 +848,10 @@ export function Panel(props: PanelProps) {
     if (open) return chromeOf(open.tool.id).actions?.length ? t("search.more") : "";
     if (atHome()) return chosen() && chosen() !== keyOf.all ? t("search.more") : t(tools().length ? "home.keys" : "empty.keys");
     if (asking()) return t("arguments.keys");
-    return cursor() >= 0 ? t("search.more") : rows().length ? t("search.keys") : "";
+    return cursor() < 0 && rows().length ? t("search.keys") : "";
   };
+  /** 选中了一条，右下角直接写回车会做什么。 */
+  const ready = () => (atHome() || inside() || editing() || asking() ? undefined : rows()[cursor()]);
 
   const previewing = () => pref("preview") && hasPreview(rows()[cursor()]);
 
@@ -712,7 +882,7 @@ export function Panel(props: PanelProps) {
             <Text style={{ fontSize: 13, color: colors().text }}>{t("nav.back")}</Text>
           </View>
         </If>
-        <If when={(holding() || answering()) && !path().length && !inside()}>
+        <If when={(holding() || answering()) && (!path().length || inFiles()) && !inside()}>
           <Text
             role="button"
             accessibilityLabel={t("answers.of", { text: held() })}
@@ -747,6 +917,12 @@ export function Panel(props: PanelProps) {
         <Each of={asking() ? [asking()!] : []} key={(command) => command.id}>
           {(command) => <Arguments of={command().arguments!} values={given()} onChange={(id, value) => typed.set({ of: asked(), values: { ...given(), [id]: value } })} onFocus={(on) => (filling = on)} />}
         </Each>
+        <If when={askable() && chats()}>
+          <View testID="askAi" role="button" accessibilityLabel={t("ai.hint")} onPress={() => void askAi()} hoverStyle={{ opacity: 0.8 }} style={{ gap: 7, flexDirection: "row", alignItems: "center" }}>
+            <Keys keys="tab" colors={colors()} />
+            <Text style={{ fontSize: 13, color: colors().sub }}>{t("ai.hint")}</Text>
+          </View>
+        </If>
         <If when={inFiles() && searching()}>
           <Choice
             colors={colors()}
@@ -823,19 +999,29 @@ export function Panel(props: PanelProps) {
             <If when={!offers().length}><Button colors={colors()} title={t("market.retry")} onPress={() => void checkMarket()} /></If>
           </View>
         </If>
-        <If when={rows()[0]?.kind === "go"}>
-          <Text role="header" style={{ paddingHorizontal: 20, paddingBottom: 8, fontSize: 12, color: colors().sub }}>{t("go.title", { text: query().trim() })}</Text>
-        </If>
         <View style={{ flexDirection: "row", paddingBottom: 8 }}>
         <Scroll
           ref={scroller}
           role="listbox"
           accessibilityLabel={t("search.results")}
           onScroll={({ offset }) => (scrolled = offset.y)}
-          style={{ flex: 1, height: previewing() ? shownRows() * rowHeight() : Math.min(rows().length, shownRows()) * rowHeight() }}
+          style={{ flex: 1, height: previewing() ? view() : Math.min(above(rows().length), view()) }}
         >
           <Each of={rows()} key={(row) => row.id}>
             {(row, i) => (
+              <>
+              <If when={heads()[i()]}>
+                {(group) => (
+                  <View style={{ height: HEAD, paddingLeft: 20, paddingRight: 14, gap: 6, flexDirection: "row", alignItems: "center" }}>
+                    <Text role="header" style={{ numberOfLines: 1, flexShrink: 1, fontSize: 12, fontWeight: 500, color: colors().sub }}>{headText(group())}</Text>
+                    <If when={group() === "go"}>
+                      <View role="button" accessibilityLabel={t("go.arrange")} onPress={arrangeGo} hoverStyle={{ backgroundColor: colors().selected }} style={{ width: 22, height: 22, borderRadius: 7, alignItems: "center", justifyContent: "center" }}>
+                        <Symbol name="gearshape" size={11} color={colors().sub} or="⚙" />
+                      </View>
+                    </If>
+                  </View>
+                )}
+              </If>
               <View
                 role="option"
                 accessibilityLabel={row().title}
@@ -848,20 +1034,22 @@ export function Panel(props: PanelProps) {
                 }}
               >
                 <RowIcon row={row()} />
-                <Text style={{ numberOfLines: 1, ...(row().kind === "offer" || row().via ? { flexShrink: 0, maxWidth: "60%" } : { flex: 1 }), color: colors().text,
-                    fontSize: row().kind === "answer" ? 19 : 14,
-                    fontWeight: row().kind === "answer" ? 600 : 400,
+                <Text style={{ numberOfLines: 1, ...(beside(row()) ? { flexShrink: 0, maxWidth: "60%" } : { flex: 1 }), color: colors().text,
+                    fontSize: row().kind === "answer" && !inSums() ? 19 : 14,
+                    fontWeight: row().kind === "answer" && !inSums() ? 600 : 400,
                   }}
                 >
                   {row().title}
                 </Text>
-                <If when={row().kind === "offer" ? row().value : row().via}>{(note) => <Text style={{ numberOfLines: 1, flex: 1, fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
+                <If when={beside(row())}>{(note) => <Text style={{ numberOfLines: 1, flex: 1, fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
+                <If when={isTaken(row())}><Symbol name="checkmark.circle.fill" size={14} color={colors().text} or="✓" /></If>
                 <If when={(commandHeld() && i() < 9) || pref("side") || row().kind === "setting"}>
                   <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 12, color: colors().sub }}>
                     {commandHeld() && i() < 9 ? words(`⌘${i() + 1}`) : detail(row())}
                   </Text>
                 </If>
               </View>
+              </>
             )}
           </Each>
         </Scroll>
@@ -878,7 +1066,14 @@ export function Panel(props: PanelProps) {
       >
         <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: colors().sub }}>{status()}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Text style={{ fontSize: 12, color: colors().sub }}>{keysHint()}</Text>
+          <If when={ready()} else={<Text style={{ fontSize: 12, color: colors().sub }}>{keysHint()}</Text>}>
+            {(row) => (
+              <>
+                <Foot title={actionsOf(row())[0]?.title ?? t("action.open")} keys="enter" strong press={() => void run(row())} />
+                <Foot title={t("search.actions")} keys="mod+k" press={openMenu} />
+              </>
+            )}
+          </If>
           <If when={atHome() && tools().length}>
             <View role="button" accessibilityLabel={t(editing() ? "home.done" : "home.edit")} onPress={toggleEditing} style={{ height: 28, justifyContent: "center" }}>
               <Text style={{ fontSize: 12, fontWeight: 600, color: colors().text }}>{t(editing() ? "home.done" : "home.edit")}</Text>
@@ -887,10 +1082,21 @@ export function Panel(props: PanelProps) {
         </View>
       </View>
       </If>
-      <If when={menu()}>{(actions) => <ActionMenu actions={actions()} close={closeMenu} />}</If>
+      <If when={menu()}>{(open) => <ActionMenu actions={open().actions} start={open().start} close={closeMenu} />}</If>
     </View>
     </Skinned.Provider>
     </Dark.Provider>
+  );
+}
+
+/** 底栏右边的一件事和它的键，也能点。 */
+function Foot(props: { title: string; keys: string; strong?: boolean; press: () => void }) {
+  const c = Look();
+  return (
+    <View role="button" accessibilityLabel={props.title} onPress={props.press} hoverStyle={{ backgroundColor: c().selected }} style={{ height: 26, paddingHorizontal: 7, gap: 7, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
+      <Text style={{ fontSize: 12, fontWeight: props.strong ? 600 : 400, color: props.strong ? c().text : c().sub }}>{props.title}</Text>
+      <Keys keys={props.keys} colors={c()} />
+    </View>
   );
 }
 

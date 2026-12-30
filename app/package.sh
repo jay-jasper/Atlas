@@ -13,12 +13,16 @@ if [ "$1" = --all ]; then
 fi
 # 没有证书的本机签名每次都变，钥匙串认不出是同一个应用，所以试用包的数据库密钥放文件，见 secrets.rs
 if [ -z "$1" ]; then export ATLAS_LOCAL=1; else unset ATLAS_LOCAL; fi
+# 替工具问 AI 的小程序，见 app/ai
+(cd ai && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
 nsh package App.tsx --target macos --out .nsh/out
 # 工具用的零件都要在，少了工具就起不来。见 App.tsx 最后
 grep -q 'nsh_base::registry()' .nsh/rust-describe/macos-app/main.rs || { echo "nsh/base 没有带全，工具会起不来" >&2; exit 1; }
 APP=.nsh/out/Atlas.app
 rm -rf "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Resources/tools"
+mkdir -p "$APP/Contents/Helpers"
+cp ai/target/release/atlas-ai "$APP/Contents/Helpers/"
 for tool in $bundled; do cp -R "../tools/$tool/dist" "$APP/Contents/Resources/tools/$tool"; done
 if [ -n "$1" ]; then
   codesign --force --deep --options runtime --timestamp --sign "$1" "$APP"

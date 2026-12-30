@@ -1,9 +1,9 @@
 // 录音间：左边是键盘最下面那一排，点哪个键就按住哪个键说话；右边是说过的话。
-import { accent, Act, copyText, Desk, DeskBar, fade, inkOn, Nothing, page, perform, program, say, SearchBox, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, ai, AiLine, AiTrouble, copyText, Desk, DeskBar, fade, inkOn, Nothing, page, perform, program, say, SearchBox, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
 import { List, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Device } from "../shared/Device";
-import { change, clear, forget, now, type Said, saidWith, spoken, whenOf } from "./voice";
+import { change, clear, forget, now, type Said, saidWith, spoken, trouble, whenOf } from "./voice";
 
 /** 键盘最下面一排，从左到右。有 `key` 的能选。 */
 const KEYS: { face: string; wide: number; key?: string }[] = [
@@ -36,6 +36,19 @@ export function Booth() {
         </View>
       </View>
     </Desk>
+  );
+}
+
+/** 按住键说话时，用户多半在别的应用里，Atlas 不算他在用这个工具，要他单独许一次。 */
+function Tidying() {
+  const using = resource(() => ai.changed(), () => ai.now().catch(() => null));
+  return (
+    <>
+      <AiLine />
+      <If when={(trouble()?.why === "background" ? null : trouble()) ?? (using() && !using()!.background ? { why: "background", message: say("还差一步：说话时你在别的应用里，要在 Atlas 的“AI”页把“语音输入”设成“在后台也可以”", "One more step: you’ll be in another app when you talk, so set Dictation to “In the background too” on Atlas’s AI page") } : null)}>
+        {(why) => <View style={{ padding: 12, borderRadius: 12, backgroundColor: page().selected }}><AiTrouble error={why()} /></View>}
+      </If>
+    </>
   );
 }
 
@@ -97,6 +110,8 @@ function Controls() {
         <SettingRow title={say("说的是", "Spoken language")}><Device label={say("说的是", "Spoken language")} value={spoken()} options={listed()} onChange={(language) => void perform(() => change({ language }))} /></SettingRow>
         <SettingRow title={say("麦克风", "Microphone")} note={now().mic ? null : say("连着蓝牙耳机时用电脑的，听得更清楚", "Uses the Mac’s own with Bluetooth headsets, for clearer sound")}><Device label={say("麦克风", "Microphone")} value={now().mic} options={[{ value: "", title: say("自动", "Automatic") }, ...(mics() ?? []).map((one) => ({ value: one.id, title: one.name }))]} onChange={(mic) => void perform(() => change({ mic }))} /></SettingRow>
         <SettingRow title={say("说话时显示小条", "Show the bar while listening")} note={say("能看到听成了什么，可以拖到别处", "Shows what is being heard. Drag it anywhere")}><Toggle bare label={say("说话时显示小条", "Show the bar while listening")} value={now().pill} onChange={(pill) => void perform(() => change({ pill }))} /></SettingRow>
+        <SettingRow title={say("说完用 AI 整理", "Tidy up with AI")} note={say("去掉“嗯”和说错重说的，补好标点，意思不变。字会发给你接的 AI，声音不会。慢几秒，没整理成就照原话打", "Removes filler and false starts and fixes punctuation, without changing the meaning. Your words go to the AI you connected, never the audio. Takes a few seconds; if it fails, your words are typed as spoken")}><Toggle bare label={say("说完用 AI 整理", "Tidy up with AI")} value={now().tidy} onChange={(tidy) => void perform(() => change({ tidy }))} /></SettingRow>
+        <If when={now().tidy}><Tidying /></If>
       </View>
       <View style={{ gap: 10 }}>
         {head(say("常说的人名、术语", "Names and terms you use"))}

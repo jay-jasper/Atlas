@@ -8,7 +8,7 @@ app/package.sh --all                             # 同上，全部官方工具�
 app/package.sh "Developer ID Application: …"     # 给别人用，还要公证
 ```
 
-脚本先构建 `tools/` 里的官方工具，再打包主程序，把工具放进 `Contents/Resources/tools/`，最后签名。结果在 `app/.nsh/out/Atlas.app`。
+脚本先构建 `tools/` 里的官方工具和问 AI 的小程序 `app/ai`，再打包主程序，把小程序放进 `Contents/Helpers/atlas-ai`，把工具放进 `Contents/Resources/tools/`，最后签名。结果在 `app/.nsh/out/Atlas.app`。
 
 有正式签名的版本把数据库密钥放在钥匙串里。本机签名每次打包都不同，钥匙串会当成别的应用，所以没写签名身份时，密钥和开发版一样放在文件里（`tools/dev-keys/`，只有自己能读）。这种包只给自己试用。同样的原因，每次重新打包后，系统设置里“控制其他应用”的权限要重新给一次，不给时粘贴会退成只复制。
 
@@ -34,6 +34,8 @@ cd app/ext/atlas-native
 BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu="-I$(brew --prefix mingw-w64)/toolchain-x86_64/x86_64-w64-mingw32/include" \
   cargo check --tests --target x86_64-pc-windows-gnu
 ```
+
+`app/ai` 也照样查一次。
 
 系统部分在 `src/win/`，和 Mac 的 `*_mac.rs`、`windows/ax.rs` 等一一对应。Windows 上没有标题栏两指轻扫、快速查看和二维码识别，全屏用最大化代替，管理员身份运行的窗口动不了。自带 Swift 程序的工具只能在 Mac 上用，清单的 `platforms` 里写着；用 Rust 写的两边都能用，`tools/build.sh` 在哪个系统上跑就编译哪个系统的。
 

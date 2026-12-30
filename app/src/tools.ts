@@ -5,12 +5,17 @@ import command from "../assets/command.svg";
 import type { CategoryId, PaletteColor } from "./categories";
 import * as layout from "./home";
 import { EMPTY, type Home, layoutOf, type Style } from "./home";
-import { chainNames } from "./chains";
-import { settingNames } from "./find";
+import { chainNames, chainOf } from "./chains";
+import { isSetting, settingNames, settingTitle } from "./find";
 import { t } from "./text";
-import { FILES_PAGE } from "./search";
+import { FILES_PAGE, type Row } from "./search";
 import { setBrought, type ToolLook } from "./state";
 import { languages } from "./settings";
+import { SUMS_PAGE } from "./sums";
+import { thingOf, things } from "./things";
+
+/** 工具给的右键菜单里的一项，原生那边已经挑好语言、截短了。 */
+export interface BarEntry { command?: string; text?: string; id?: string; title?: string; note?: string; symbol?: string; icon?: string | null; on?: boolean; off?: boolean; items?: BarEntry[] }
 
 export interface Command {
   /** `工具/命令`，不会变。 */
@@ -88,7 +93,7 @@ export interface Tool {
   pictures?: string[];
   has?: ("window" | "menuBar" | "widget" | "results" | "sync")[];
   /** 能在菜单栏里有自己的图标。 */
-  menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean } | null;
+  menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean; menu?: BarEntry[] } | null;
   /** 支持哪几种语言，和现在用的是哪种。没说的是空的。 */
   languages?: string[];
   language?: string;
@@ -201,16 +206,34 @@ export async function loadAliases(): Promise<void> {
     console.warn(String(error)); // 坏了就当没起过
   }
 }
-/** 告诉搜索现在有哪些命令；连着做的、设置的名字换了也要再说一遍。 */
+const PLACES = { [FILES_PAGE]: "files.title", [SUMS_PAGE]: "sums.title" } as const;
+export const placeTitle = (id: string) => t(PLACES[id as keyof typeof PLACES] ?? "files.title");
+/** 按编号找回一条能搜到的：命令、连着做的，或者用户配过的应用、文件、设置。 */
+export function rowOf(id: string): Row | undefined {
+  const command = commands().get(id);
+  if (command) return { id, kind: "command", title: command.title, value: "" };
+  const chain = chainOf(id);
+  if (chain) return { id, kind: "chain", title: chain.name || t("chains.unnamed"), value: "" };
+  const thing = thingOf(id);
+  if (!thing) return undefined;
+  // 设置的名字跟着界面语言走
+  const title = isSetting(id) ? settingTitle(id) : thing.kind === "place" ? placeTitle(id) : thing.title;
+  return { id, kind: thing.kind, title, value: thing.value };
+}
+
+/** 告诉搜索现在有哪些命令；连着做的、设置的名字换了，应用和文件配了别名，都要再说一遍。 */
 export function tellSearch(): void {
+  const mine = things().filter((one) => one.kind === "app" || one.kind === "system" || one.kind === "file" || one.kind === "folder");
   Search.setCommands([
-    { id: FILES_PAGE, title: t("files.title"), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files"], tool: "" },
+    { id: FILES_PAGE, title: placeTitle(FILES_PAGE), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files"], tool: "" },
+    { id: SUMS_PAGE, title: placeTitle(SUMS_PAGE), alias: "", names: ["Calculator history", "算过的"], keywords: ["计算器", "Calculator"], tool: "" },
     ...installed().filter((tool) => tool.enabled).flatMap((tool) =>
-      seen(tool).map((c) => ({ id: c.id, title: c.title, alias: aliasOf(c.id), names: c.names ?? [], keywords: c.keywords, tool: tool.name })),
+      seen(tool).map((c) => ({ id: c.id, title: c.title, alias: "", names: c.names ?? [], keywords: c.keywords, tool: tool.name })),
     ),
     ...chainNames(),
     ...settingNames(),
-  ]);
+    ...mine.map((one) => ({ id: one.id, title: one.title, alias: "", names: [] as string[], keywords: [] as string[], tool: "" })),
+  ].map((one) => ({ ...one, alias: aliasOf(one.id) })));
 }
 
 /** 换掉全部工具。没摆过的工具放上首页，摆过的不动。 */
@@ -244,8 +267,8 @@ export const homeCards = computed(() =>
     return tool?.enabled && tool.widget && !tool.problem ? [{ tool, wide }] : [];
   }),
 );
-/** 首页现在显示的命令。停用的工具也在，点了去工具详情。 */
-export const homeIcons = computed(() => layoutOf(placed()).icons.filter((id) => commands().has(id)));
+/** 首页现在显示的命令、应用、文件。停用的工具也在，点了去工具详情。 */
+export const homeIcons = computed(() => layoutOf(placed()).icons.filter((id) => rowOf(id)));
 
 /** 最常用的几条，菜单栏和主界面拿去显示：先是首页卡片的，再是首页图标的。 */
 export const quickCommands = computed(() => {

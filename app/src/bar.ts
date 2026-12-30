@@ -2,7 +2,7 @@
 import { Tools } from "atlas-native";
 import { effect, signal, Storage } from "nsh";
 import { t } from "./text";
-import { hasSettings, seen, type Tool, toolOf, tools } from "./tools";
+import { type BarEntry, hasSettings, seen, type Tool, toolOf, tools } from "./tools";
 
 const KEY = "bars";
 const MOST = 8;
@@ -24,12 +24,48 @@ export async function loadBars(): Promise<void> {
   }
 }
 
-const LINE = { id: "", title: "" };
-/** 右键菜单里 Atlas 给的几项；工具自己的排在它们上面。 */
-export function itemsOf(tool: Tool): { id: string; title: string }[] {
+interface Item { id: string; title: string; note?: string; symbol?: string; icon?: string; keys?: string | null; on?: boolean; off?: boolean; items?: Item[] }
+const LINE: Item = { id: "", title: "" };
+/** 工具运行时给的菜单，停了就回到清单里写的。 */
+const given = signal<Record<string, BarEntry[]>>({});
+export const giveMenu = (tool: string, menu: BarEntry[]) => given.update((all) => ({ ...all, [tool]: menu }));
+export const dropMenu = (tool: string) => given.update((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== tool)));
+
+/** 点的是哪条命令、带什么字，写在编号里。 */
+const RUN = "run:";
+export const runOf = (id: string) => {
+  if (!id.startsWith(RUN)) return undefined;
+  const [command, ...text] = id.slice(RUN.length).split("\n");
+  return { command: command!, text: text.length ? text.join("\n") : undefined };
+};
+
+function ownOf(tool: Tool, entries: BarEntry[]): Item[] {
+  return entries.flatMap((one): Item[] => {
+    const { title = "", note, symbol, on, off } = one;
+    const look = { title, note, symbol, icon: one.icon ? `${tool.folder}/${one.icon}` : undefined, on, off };
+    if (one.command) {
+      // 这个系统上没有的命令不显示
+      const command = tool.commands.find((c) => c.id === `${tool.id}/${one.command}`);
+      return command ? [{ ...look, id: `${RUN}${command.id}${one.text ? `\n${one.text}` : ""}`, title: title || command.title, keys: one.text ? undefined : command.hotkey }] : [];
+    }
+    if (one.id) return title ? [{ ...look, id: `own:${one.id}` }] : [];
+    if (!one.items?.length) return [{ id: "", title }];
+    const items = tidy(ownOf(tool, one.items));
+    return items.length ? [{ ...look, id: "", items }] : [];
+  });
+}
+/** 开头、结尾和连着的分隔线不要。 */
+function tidy(items: Item[]): Item[] {
+  const line = (one?: Item) => !one || (!one.id && !one.title && !one.items);
+  return items.filter((one, at) => !line(one) || (at > 0 && items.slice(at + 1).some((next) => !line(next)) && !line(items[at - 1])));
+}
+
+/** 右键菜单：上面是工具自己排的，没排就列前几条命令；最下面几项由 Atlas 给，工具拿不掉。 */
+export function itemsOf(tool: Tool): Item[] {
+  const written = given()[tool.id] ?? tool.menuBar?.menu ?? [];
   // 移动窗口的不列：一下就几十条，点菜单时最前面的窗口也不一定是想移的
-  const own = seen(tool).filter((one) => !one.preview).slice(0, MOST).map((one) => ({ id: `run:${one.id}`, title: one.title }));
-  return [LINE, ...own, LINE, ...(hasSettings(tool) ? [{ id: "settings", title: t("card.open") }] : []), { id: "atlas", title: t("bar.manage") }, { id: "hide", title: t("bar.remove") }];
+  const own = written.length ? ownOf(tool, written) : seen(tool).filter((one) => !one.preview).slice(0, MOST).map((one) => ({ id: `${RUN}${one.id}`, title: one.title, keys: one.hotkey }));
+  return tidy([...own, LINE, ...(hasSettings(tool) ? [{ id: "settings", title: t("card.open") }] : []), { id: "atlas", title: t("bar.manage") }, { id: "hide", title: t("bar.remove") }]);
 }
 
 /** 开着的、用户要的，放到菜单栏里；停用、卸载、换了语言都跟着变。 */

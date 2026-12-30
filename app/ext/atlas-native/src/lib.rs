@@ -1,6 +1,7 @@
 //! Atlas 界面要用的本机能力。TypeScript 的类型由这里生成到 `.nsh/types/atlas-native.d.ts`。
 //! 算法和规则两个系统共用；和系统打交道的，Mac 的写在各自的文件里，Windows 的在 `win/`。
 
+mod ai;
 #[cfg_attr(windows, path = "win/apps.rs")]
 mod apps;
 #[cfg(target_os = "macos")]
@@ -55,7 +56,7 @@ use tools::{permissions::Decision, store::{Installed, Source}};
 
 #[native_module("atlas-native")]
 fn native(registry: &mut Registry) {
-    registry.module::<Search>().module::<Shell>().module::<Tools>();
+    registry.module::<Search>().module::<Shell>().module::<Tools>().module::<Ai>();
 }
 
 #[cfg(target_os = "macos")]
@@ -186,6 +187,8 @@ pub struct Place {
 struct Index {
     apps: Vec<Entry<Hit>>,
     commands: Vec<Entry<Hit>>,
+    /// 应用市场里的工具，单独找，不和装着的混在一起排。
+    offers: Vec<Entry<String>>,
     usage: Usage,
     learned: Learned,
     folders: Vec<PathBuf>,
@@ -214,6 +217,16 @@ fn shown(found: search::Found<Hit>) -> Hit {
 fn file_roots() -> Vec<PathBuf> {
     std::env::home_dir().into_iter().chain(with_index(|i| i.folders.clone())).collect()
 }
+/// 最近打开过的文件，一分钟里只问一次系统：每打一个字都要用。
+fn lately(roots: &[PathBuf]) -> Vec<PathBuf> {
+    static LAST: std::sync::Mutex<Option<(std::time::Instant, Vec<PathBuf>)>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.as_ref().is_none_or(|(at, _)| at.elapsed() > std::time::Duration::from_secs(60)) {
+        *last = Some((std::time::Instant::now(), files::recent(roots, 1000)));
+    }
+    last.as_ref().map(|(_, all)| all.clone()).unwrap_or_default()
+}
+
 fn file_hit(path: PathBuf) -> Hit {
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let path = path.to_string_lossy().into_owned();
@@ -288,7 +301,13 @@ impl Search {
                 let names = std::iter::once((app.name.as_str(), search::TITLE)).chain(app.aliases.iter().map(|a| (a.as_str(), search::REAL)));
                 Entry::new(path.clone(), names, hit(path.clone(), "app", app.name.clone(), path.clone())).app()
             });
-            apps.collect::<Vec<_>>()
+            // 系统设置：整页按名字找，一页里的一处排在后面
+            let settings = apps::settings(chinese).into_iter().map(|one| {
+                let first = if one.page.is_empty() { search::TITLE } else { search::OTHER };
+                let names = std::iter::once((one.name.as_str(), first)).chain(one.aliases.iter().map(|a| (a.as_str(), search::REAL)));
+                Entry::new(one.link.clone(), names, hit(one.link.clone(), "system", one.name.clone(), one.page.clone()))
+            });
+            apps.chain(settings).collect::<Vec<_>>()
         })
         .await;
         Ok(with_index(|i| {
@@ -310,6 +329,23 @@ impl Search {
         let entries = entries.collect();
         with_index(|i| i.commands = entries);
         Ok(())
+    }
+
+    /// 换掉市场里的工具名单。
+    pub fn set_offers(sys: System, offers: Vec<CommandName>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        let entries = offers.into_iter().map(|o| {
+            let names = std::iter::once((o.title.as_str(), search::TITLE)).chain(o.names.iter().filter(|n| **n != o.title).map(|n| (n.as_str(), search::OTHER)));
+            Entry::new(o.id.clone(), names, o.id.clone())
+        });
+        let entries = entries.collect();
+        with_index(|i| i.offers = entries);
+        Ok(())
+    }
+    /// 市场里名字对得上的，编号，好的在前。认拼音。
+    pub fn offers(sys: System, text: String, limit: u32) -> Result<Vec<String>, String> {
+        atlas_only(&sys)?;
+        Ok(with_index(|i| search::rank(&i.offers, &text, &i.usage, &Learned::new(), now(), limit as usize).into_iter().map(|f| f.entry.item.clone()).collect()))
     }
 
     /// 应用和命令，好的在前。
@@ -348,8 +384,14 @@ impl Search {
                 all.truncate(limit as usize);
                 return all;
             }
+            // 系统索引不认拼音：打的是字母，就连最近用过的一起按拼音找
+            let letters = only.is_empty() && text.trim().len() > 2 && text.trim().chars().all(|c| c.is_ascii_alphabetic());
+            let used = if letters { lately(&file_roots()) } else { vec![] };
+            let mut seen = std::collections::HashSet::new();
             let entries: Vec<_> = paths
                 .into_iter()
+                .chain(used)
+                .filter(|p| seen.insert(p.clone()))
                 .map(|p| {
                     let one = file_hit(p);
                     Entry::new(one.id.clone(), [(one.title.clone().as_str(), search::TITLE)], one)
@@ -531,6 +573,51 @@ impl Shell {
         Ok(off_thread(move || apps::reveal(&PathBuf::from(path))).await)
     }
 
+    /// 哪些应用能打开它，系统默认的在前。Windows 上是空的，由系统的小窗挑。
+    pub async fn openers(sys: System, path: String) -> Result<Vec<Hit>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::openers(&PathBuf::from(path)).into_iter().map(|(app, name)| {
+            let app = app.to_string_lossy().into_owned();
+            hit(app.clone(), "app", name, app)
+        }).collect()).await)
+    }
+
+    /// 用这个应用打开它。Windows 上不看 `app`，打开系统的“打开方式”。
+    pub async fn open_with(sys: System, path: String, app: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::open_with(&PathBuf::from(path), &PathBuf::from(app))).await)
+    }
+
+    /// 应用在最前面就隐藏，不然拿到前面，没开就打开。
+    pub async fn toggle_app(sys: System, path: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::toggle(&PathBuf::from(path))).await)
+    }
+
+    /// 移到废纸篓。没移成是空的，移成了是它现在在哪；系统不说在哪时是空字，就不能放回去。
+    pub async fn trash(sys: System, path: String) -> Result<Option<String>, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::trash(&PathBuf::from(path))).await.map(|place| place.to_string_lossy().into_owned()))
+    }
+
+    /// 从废纸篓放回原处。
+    pub async fn put_back(sys: System, from: String, to: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        Ok(off_thread(move || apps::put_back(&PathBuf::from(from), &PathBuf::from(to))).await)
+    }
+
+    /// 把文字贴到用户正在用的应用里，剪贴板还是原来的。没有“辅助功能”权限时做不到，返回 `false`。
+    pub async fn put_text(sys: System, text: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        if windows::ax::allowed() == windows::ax::Allowed::None {
+            return Ok(false);
+        }
+        Ok(off_thread(move || {
+            typing::insert(&clipboard::board::Snapshot::text(&text), true, 0);
+            true
+        }).await)
+    }
+
     /// 正在运行的应用在哪。
     pub fn running(sys: System) -> Result<Vec<String>, String> {
         atlas_only(&sys)?;
@@ -557,9 +644,9 @@ impl Shell {
     }
 
     /// 把文件放进剪贴板，粘出来是文件本身。
-    pub async fn copy_file(sys: System, path: String) -> Result<bool, String> {
+    pub async fn copy_files(sys: System, paths: Vec<String>) -> Result<bool, String> {
         atlas_only(&sys)?;
-        Ok(off_thread(move || apps::copy_file(&PathBuf::from(path))).await)
+        Ok(off_thread(move || apps::copy_files(&paths.into_iter().map(PathBuf::from).collect::<Vec<_>>())).await)
     }
 
     /// 主界面开着时在程序坞里有图标，也能用 ⌘Tab 切过来；关上就只留菜单栏。Windows 的任务栏本来就有。
@@ -1060,7 +1147,7 @@ impl Tools {
     /// 这个工具还有自己的程序在跑。
     pub fn has_program(sys: System, tool: String) -> Result<bool, String> {
         atlas_only(&sys)?;
-        Ok(program::busy(&tool))
+        Ok(program::busy(&tool) || ai::busy(&tool))
     }
 
     /// 每个工具占多少：`data` 是存的数据，`memory` 是它自己的程序占的内存，都是字节；`on` 是引擎开着。
@@ -1087,6 +1174,115 @@ impl Tools {
     pub fn settled(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
         tools::with_store(|s| s.settled())?.map_err(|e| e.to_string())
+    }
+}
+
+/// 用 AI：接了哪几家、谁能用、用了多少。返回的东西里从来没有密钥。
+#[module]
+pub struct Ai;
+
+/// 慢的放到别的线程上，出错时把原因交给界面。
+async fn waited<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    blocking(work).await.map_err(|error| error.to_string())?
+}
+
+#[module]
+impl Ai {
+    /// 接了哪几家、默认用谁、每个工具用谁，和这七天问了几次。
+    pub async fn state(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(ai::state).await
+    }
+
+    /// 装着的命令和开着的本机服务。
+    pub async fn find(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(ai::find).await
+    }
+
+    /// 拿一把还没存的密钥去取模型列表，取到了就是能用。
+    pub async fn try_key(sys: System, link: JsonValue, secret: String) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::try_key(&link, &secret)).await
+    }
+
+    /// 这一家有哪些模型。
+    pub async fn models(sys: System, id: String) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::models(&id)).await
+    }
+
+    /// 存一家，返回编号。没给密钥就不动原来的。
+    pub async fn save(sys: System, id: Option<String>, link: JsonValue, secret: Option<String>) -> Result<String, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::put(id.as_deref(), &link, secret.as_deref())).await
+    }
+
+    /// `false` 是没能通知对方作废登录。
+    pub async fn remove(sys: System, id: String) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::remove(&id)).await
+    }
+
+    /// 全局默认用哪家。
+    pub async fn set_main(sys: System, id: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::set_main(&id)).await
+    }
+
+    /// 默认的用不了时换谁；空的是不换。
+    pub async fn set_spare(sys: System, id: Option<String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::set_spare(id.as_deref())).await
+    }
+
+    /// 一个工具固定用哪家；空的是跟随默认。
+    pub async fn pick(sys: System, tool: String, link: Option<String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::set_pick(&tool, link.as_deref())).await
+    }
+
+    /// 用户没在用它时，准不准它问。
+    pub async fn background(sys: System, tool: String, on: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::set_background(&tool, on)).await
+    }
+
+    /// 在终端里登录一个命令。
+    pub async fn sign_in(sys: System, kind: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || ai::sign_in(&kind)).await
+    }
+
+    /// 在浏览器里登录，最长等五分钟，返回存好的编号。
+    pub async fn login(sys: System, id: Option<String>, link: JsonValue) -> Result<String, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::login(id.as_deref(), &link)).await
+    }
+
+    /// 不等了：登录、试一句、取模型都停下。
+    pub fn give_up(sys: System) -> Result<(), String> {
+        atlas_only(&sys)?;
+        ai::give_up();
+        Ok(())
+    }
+
+    /// 问一句，返回它说的；没写问什么就问最短的。
+    pub async fn try_out(sys: System, id: String, text: Option<String>) -> Result<String, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::try_out(&id, text.as_deref())).await
+    }
+
+    /// 这几天每天用了多少。
+    pub async fn usage(sys: System, days: u32) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(move || ai::usage(days)).await
+    }
+
+    /// 清空用量。
+    pub async fn clear_usage(sys: System) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(ai::clear_usage).await
     }
 }
 

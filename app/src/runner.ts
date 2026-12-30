@@ -1,7 +1,8 @@
 // 运行工具：发消息给它，收它发来的事，没回应就重启，闲久了就停。
 import { Shell, Tools } from "atlas-native";
 import { computed, signal } from "nsh";
-import { showInBar } from "./bar";
+import { loadAi } from "./ai";
+import { dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
 import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
@@ -9,7 +10,7 @@ import { recordUse } from "./search";
 import { chooseLook } from "./state";
 import type { Bounds } from "nsh";
 import { t } from "./text";
-import { type Command, commands, type KnownCommand, refreshTools, seen, toolOf, tools } from "./tools";
+import { type BarEntry, type Command, commands, type KnownCommand, refreshTools, seen, toolOf, tools } from "./tools";
 
 /** 工具要 Atlas 画的部分。 */
 export interface Chrome {
@@ -72,6 +73,8 @@ export interface QueueState {
 export interface Screen {
   showTool: (command: KnownCommand) => void;
   openCard: (tool: string) => void;
+  /** 工具要用户去接 AI；`manage` 是去看它用的那家还剩多少。 */
+  openAi: (tool: string, manage: boolean) => void;
   close: () => void;
   /** 工具里的界面做完了，退回上一层。 */
   back: () => void;
@@ -103,6 +106,8 @@ const IDLE_MS = 5 * 60_000;
 const ANSWER_MS = 5000;
 const CHECK_MS = 60_000;
 const RESTARTS = 3;
+/** 用过以后这么久还算在用：长文章翻完、长录音写完要一会儿。 */
+const USING_MS = 10 * 60_000;
 
 let screen: Screen;
 let send = (tool: string, name: string, data: unknown) => Tools.send(tool, name, data as never);
@@ -179,6 +184,7 @@ export function stopTool(id: string): void {
   asked.update((all) => all.filter((question) => question.tool !== id));
   desks.update((all) => all.filter((one) => one !== id));
   onDock(id, false);
+  dropMenu(id);
   forgetNotices(id);
   forgetActivities(id);
   listeners.delete(id);
@@ -282,6 +288,8 @@ export interface Given {
   files?: string[];
   /** 在搜索框右边填的，按格子的编号。 */
   args?: Record<string, string>;
+  /** 先放进它的搜索框的字。 */
+  query?: string;
 }
 export const tell = (tool: string, name: string, data: unknown = null) => send(tool, name, data);
 
@@ -400,7 +408,7 @@ export const takers = (from: string) =>
 /** 装着、开着、说了愿意接东西的命令，别的工具才能打开。 */
 const takes = (id: string) => {
   const found = commands().get(id);
-  return Boolean(found?.accepts?.length && toolOf(id.split("/")[0]!)?.enabled);
+  return Boolean(found?.accepts?.some((one) => one !== "search") && toolOf(id.split("/")[0]!)?.enabled);
 };
 
 /** 用户答应或拒绝了。 */
@@ -505,6 +513,8 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       lastUsed.set(tool, Date.now());
       return send(tool, "bar", data as never);
     }
+    case "barMenu":
+      return giveMenu(tool, data as BarEntry[]);
     case "barDrag": {
       invite(tool, 1);
       lastUsed.set(tool, Date.now());
@@ -515,8 +525,10 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       if (id === "settings") return configure(tool);
       if (id === "atlas") return screen.openCard(tool);
       if (id === "hide") return showInBar(tool, false);
-      if (id.startsWith("run:")) return run(id.slice(4));
+      const picked = runOf(id);
+      if (picked) return run(picked.command, picked.text === undefined ? null : { text: picked.text });
       invite(tool, 1);
+      lastUsed.set(tool, Date.now());
       return send(tool, "barItem", { id: id.slice(4) });
     }
     case "commandList": {
@@ -575,6 +587,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return screen.notify(text, failed);
     }
     case "ask":
+      if ((data as Ask).permission === "ai.ask") void loadAi(); // 小窗里要写会发给哪一家
       asking.update((all) => [...all, { tool, permission: (data as Ask).permission }]);
       return screen.ask();
     case "refused":
@@ -640,6 +653,12 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       }]);
       return screen.ask();
     }
+    case "using":
+      // 问 AI 要花用户的额度：正看着它，或者刚用过不久
+      return Tools.choose(tool, (data as { request: number }).request, welcome(tool) || desks().includes(tool) || Date.now() - (lastUsed.get(tool) ?? 0) < USING_MS);
+    case "aiPage":
+      if (welcome(tool)) screen.openAi(tool, (data as { manage?: boolean } | null)?.manage === true);
+      return;
     case "welcome":
       return Tools.choose(tool, (data as { request: number }).request, welcome(tool));
     case "progress": {

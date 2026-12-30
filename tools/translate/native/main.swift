@@ -12,9 +12,13 @@ if word("engine") == "system" {
         case .failure(let error): give(up: explain(error))
         }
     }
+} else if word("engine") == "ai" {
+    // 只认语言、定方向，字由 Atlas 交给 AI
+    tell(["from": from ?? "", "to": to, "text": ""])
+    exit(0)
 } else {
     Task {
-        do { tell(["from": from ?? "", "to": to, "text": try await go(Ask(engine: word("engine"), text: word("text"), from: from ?? "", to: to, base: word("base"), key: word("key"), model: word("model")))]); exit(0) } catch { give(up: explain(error)) }
+        do { tell(["from": from ?? "", "to": to, "text": try await go(Ask(text: word("text"), to: to, key: word("key")))]); exit(0) } catch { give(up: explain(error)) }
     }
 }
 stay()

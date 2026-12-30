@@ -161,7 +161,7 @@ export async function perform(run: () => unknown): Promise<void> {
  */
 export function tool(commands: Record<string, Command>, start?: () => void, custom?: (id: string, input: Input) => unknown, own?: () => unknown): void {
   known = commands;
-  setOpener(own ?? (() => openDesk("settings", { title: () => say("样子和设置", "Look and settings"), width: 580, height: 640, minWidth: 480, minHeight: 420, view: () => <SettingsPage /> }, {})));
+  setOpener(own ?? (() => openDesk("settings", { title: () => say("设置", "Settings"), width: 580, height: 640, minWidth: 480, minHeight: 420, view: () => <SettingsPage /> }, {})));
   const loaded = signal(false);
   const settings = loadSettings().catch((error: unknown) => console.warn(String(error))).then(() => loaded.set(true));
   const showing = signal<{ id: string; input: Input; n: number } | null>(null);
@@ -174,7 +174,7 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     if (!found) return void perform(() => custom?.(command, input ?? {}));
     if (found.window) return void perform(() => openDesk(command, found.window!, input ?? {}));
     if (!found.view) return void perform(() => found.run?.(input ?? {}));
-    query.set("");
+    query.set((input as { query?: string } | null)?.query ?? "");
     onKey = undefined;
     early = [];
     onBack = undefined;

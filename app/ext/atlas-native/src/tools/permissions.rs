@@ -30,7 +30,7 @@ pub type Grants = BTreeMap<String, Decision>;
 pub fn level(name: &str) -> Option<Level> {
     match name {
         "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" => Some(Level::Normal),
-        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" => Some(Level::Sensitive),
+        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" => Some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
     }
 }
@@ -79,6 +79,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("ui.card", ""),
     ("widget.set", ""),
     ("menuBar.set", ""),
+    ("menuBar.menu", ""),
     ("ui.ask", ""),
     ("ui.progress", ""),
     ("db.run", ""),
@@ -107,6 +108,13 @@ pub const CALLS: &[(&str, &str)] = &[
     ("program.start", "program"),
     ("program.write", "program"),
     ("program.stop", "program"),
+    ("ai.ask", "ai.ask"),
+    ("ai.stop", "ai.ask"),
+    ("ai.now", "ai.ask"),
+    ("ai.links", "ai.ask"),
+    ("ai.models", "ai.ask"),
+    ("ai.choose", "ai.ask"),
+    ("ai.connect", ""),
     ("clipboard.current", "clipboard.read"),
     ("clipboard.recognize", "clipboard.read"),
     ("clipboard.html", "clipboard.read"),
@@ -116,6 +124,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("queue.stop", "text.insert"),
     ("clipboard.files", "clipboard.read"),
     ("clipboard.forget", "clipboard.read"),
+    ("clipboard.icons", "clipboard.read"),
     ("clipboard.image", "clipboard.read"),
     ("clipboard.keepOnly", "clipboard.read"),
     ("clipboard.skipNext", "clipboard.read"),

@@ -56,6 +56,8 @@ export const clipboard = {
   status: () => call<{ access: Access }>("clipboard.status"),
   /** 图片缩小到最长边 `size`，返回能直接显示的地址；不是图片就是 `null`。 */
   image: (id: string, size: number) => call<string | null>("clipboard.image", { id, size }),
+  /** 几个应用的图标，能直接当图片地址，编号是 `Copied` 里的 `source`。找不到的不在里面。 */
+  icons: (apps: string[]) => call<Record<string, string>>("clipboard.icons", { apps }),
   files: (id: string) => call<{ path: string; exists: boolean }[]>("clipboard.files", { id }),
   text: (id: string) => call<string | null>("clipboard.text", { id }),
   html: (id: string) => call<string | null>("clipboard.html", { id }),

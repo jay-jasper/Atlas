@@ -14,6 +14,7 @@ let goals: [Goal] = [
     Goal(key: "x", symbol: "eye.slash", name: say("自动打码", "Redact")),
     Goal(key: "b", symbol: "photo.artframe", name: say("美化", "Beautify")),
     Goal(key: "u", symbol: "icloud.and.arrow.up", name: say("上传", "Upload")),
+    Goal(key: "q", symbol: "bubble.left.and.text.bubble.right", name: say("拿它问 AI", "Ask AI about it")),
     Goal(key: "w", symbol: "arrow.up.and.down.text.horizontal", name: say("滚动截图", "Scrolling capture")),
 ]
 let inks: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .black, .white]

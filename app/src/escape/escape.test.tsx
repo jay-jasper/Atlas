@@ -7,7 +7,7 @@ test("工具逐项越权，每项都被拒绝，也看不到 Atlas 的存储", a
   await app.waitUntil(() => app.texts("id:results")[0]?.startsWith("{") === true, { timeout: 15_000 });
   const results = JSON.parse(app.texts("id:results")[0]!) as Record<string, string>;
   const { "存储里有什么": keys, ...attempts } = results;
-  expect(Object.keys(attempts).length).toBe(20);
+  expect(Object.keys(attempts).length).toBe(27);
   expect(Object.entries(attempts).filter(([, result]) => !result.startsWith("REFUSED"))).toEqual([]);
   expect(keys?.split(",").sort()).toEqual(["own", "results"]);
 }, 90_000);

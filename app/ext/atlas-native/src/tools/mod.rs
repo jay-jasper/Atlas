@@ -109,7 +109,7 @@ pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
     let rest = json!({
         "language": language, "languages": m.languages(), "name": m.name.pick(mine), "summary": m.summary.pick(mine), "about": m.about.pick(mine), "foreign": introduction(&m.summary, &m.about).foreign(wanted), "version": m.version, "category": m.category,
         "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "logo": m.logo.as_deref().map(file), "pictures": m.pictures.iter().map(|path| file(path)).collect::<Vec<_>>(), "has": m.has(),
-        "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested })), "commands": commands.collect::<Vec<_>>(),
+        "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested, "menu": manifest::menu(&b.menu, mine, true) })), "commands": commands.collect::<Vec<_>>(),
         "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
     });

@@ -1,5 +1,5 @@
 // 光标旁的小窗，搜索面板里也是它：一个词先出释义，一句话直接出译文。
-import { colors, copyText, frame, look, openWindow, perform, say, searchText, setChrome, setSearchText, Symbol } from "atlas-sdk";
+import { AiTrouble, colors, copyText, frame, look, openWindow, perform, say, searchText, setChrome, setSearchText, Symbol } from "atlas-sdk";
 import { effect, type JSX, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { LANGUAGES } from "../shared/languages";
@@ -29,7 +29,7 @@ export function Quick(props: { text?: string }) {
   const text = signal((props.text ?? "").trim());
   const to = signal("");
   const opened = signal<Engine[]>([]);
-  const { made, best } = following(text, to);
+  const { made, best, again } = following(text, to);
   const word = () => (isWord(text()) ? text().trim() : "");
   const entry = meaning(word);
   const side = frame() ? 16 : 22;
@@ -41,6 +41,10 @@ export function Quick(props: { text?: string }) {
   const said = (engine: Engine) => {
     const one = made()[engine];
     return !one ? say("正在翻", "Translating") : "failed" in one ? one.failed : one.text;
+  };
+  const trouble = (engine?: Engine) => {
+    const one = engine && made()[engine];
+    return one && "failed" in one ? one.trouble : undefined;
   };
   effect(() => {
     const one = best();
@@ -75,7 +79,9 @@ export function Quick(props: { text?: string }) {
           <If when={text().trim() && first()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{first() ? "" : say("还没有打开哪个引擎，去翻译设置里打开一个", "No engine is on. Turn one on in translation settings")}</Text>}>
             <View style={{ gap: 4 }}>
               <If when={entry()}><Text style={{ fontSize: 12, color: colors().sub }}>{say("译文", "Translation")}</Text></If>
-              <Text testID="made" accessibilityLiveRegion="polite" style={{ userSelect: "text", fontSize: entry() ? 14 : 16, lineHeight: entry() ? 21 : 25, color: good(first()) ? colors().text : colors().sub }}>{said(first()!)}</Text>
+              <If when={trouble(first())} else={<Text testID="made" accessibilityLiveRegion="polite" style={{ userSelect: "text", fontSize: entry() ? 14 : 16, lineHeight: entry() ? 21 : 25, color: good(first()) ? colors().text : colors().sub }}>{said(first()!)}</Text>}>
+                {(one) => <AiTrouble panel error={one()} again={(link) => again(first()!, link)} />}
+              </If>
               <If when={good(first())}>
                 {(one) => (
                   <View style={{ flexDirection: "row", marginLeft: -7 }}>
@@ -106,7 +112,9 @@ export function Quick(props: { text?: string }) {
                       </View>
                       <If when={on()}>
                         <View style={{ paddingHorizontal: 8, paddingBottom: 6, gap: 2 }}>
-                          <Text style={{ userSelect: "text", fontSize: 14, lineHeight: 22, color: colors().text }}>{said(engine())}</Text>
+                          <If when={trouble(engine())} else={<Text style={{ userSelect: "text", fontSize: 14, lineHeight: 22, color: colors().text }}>{said(engine())}</Text>}>
+                            {(one) => <AiTrouble panel error={one()} again={(link) => again(engine(), link)} />}
+                          </If>
                           <If when={good(engine())}>{(one) => <View style={{ flexDirection: "row", marginLeft: -7 }}><Tap title={say("复制", "Copy")} symbol="doc.on.doc" run={() => copyText(one().text)} /><Tap title={say("替换选中的内容", "Replace the selection")} symbol="arrow.left.arrow.right" run={() => put(one().text)} /></View>}</If>
                         </View>
                       </If>

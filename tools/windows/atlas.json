@@ -13,7 +13,7 @@
     "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. You can also drag it to a screen edge.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. It puts everything back and opens apps that aren’t running. It can also put windows back when you plug displays in or out.\n\nComing from Rectangle? Import your shortcuts."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "desktop",
   "color": "blue",
   "logo": "assets/logo.svg",
@@ -1063,6 +1063,84 @@
       "zh": "点开是一张小屏幕，点哪放哪，拖一块就占那一块",
       "en": "Opens a small screen: click where the window should go, or drag out an area"
     },
-    "suggested": false
+    "suggested": false,
+    "menu": [
+      {
+        "command": "left",
+        "symbol": "rectangle.lefthalf.filled"
+      },
+      {
+        "command": "right",
+        "symbol": "rectangle.righthalf.filled"
+      },
+      {
+        "command": "top",
+        "symbol": "rectangle.tophalf.filled"
+      },
+      {
+        "command": "bottom",
+        "symbol": "rectangle.bottomhalf.filled"
+      },
+      "-",
+      {
+        "command": "fill",
+        "symbol": "rectangle.fill"
+      },
+      {
+        "command": "center",
+        "symbol": "rectangle.center.inset.filled"
+      },
+      {
+        "command": "restore",
+        "symbol": "arrow.uturn.backward"
+      },
+      "-",
+      {
+        "title": {
+          "zh": "四个角",
+          "en": "Corners"
+        },
+        "symbol": "rectangle.inset.topleft.filled",
+        "items": [
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ]
+      },
+      {
+        "title": {
+          "zh": "三等分",
+          "en": "Thirds"
+        },
+        "symbol": "rectangle.split.3x1",
+        "items": [
+          "third-left",
+          "third-center",
+          "third-right",
+          "-",
+          "two-thirds-left",
+          "two-thirds-center",
+          "two-thirds-right"
+        ]
+      },
+      {
+        "command": "next-screen",
+        "symbol": "rectangle.on.rectangle"
+      },
+      "-",
+      {
+        "command": "layouts",
+        "symbol": "rectangle.3.group"
+      },
+      {
+        "command": "layout-save",
+        "symbol": "square.and.arrow.down"
+      },
+      {
+        "command": "studio",
+        "symbol": "macwindow"
+      }
+    ]
   }
 }

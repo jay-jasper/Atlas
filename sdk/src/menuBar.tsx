@@ -1,4 +1,4 @@
-// 工具在菜单栏里自己的图标。清单里写 `menuBar`，放不放由用户定；右键菜单里的命令、设置、移除由 Atlas 给。
+// 工具在菜单栏里自己的图标。清单里写 `menuBar`，放不放由用户定；右键菜单由工具自己排，最下面的设置、管理、移除由 Atlas 给。
 import { host, type JSX, signal, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { page } from "./Desk";
@@ -34,9 +34,31 @@ export interface BarContent {
   alert?: boolean;
   /** 按住图标往下拖有用，用 `onDrag` 收。 */
   drag?: boolean;
-  /** 右键菜单最上面几项；没有 `id` 的是分隔线。 */
-  items?: { id?: string; title?: string; on?: boolean }[];
 }
+
+/** 右键菜单里的一项：命令的编号，或者 `"-"` 是分隔线，或者写细一点。清单的 `menuBar.menu` 也这样写。 */
+export type BarItem = string | {
+  /** 不写用命令的名字。只有名字的是一组的小标题。 */
+  title?: string;
+  /** 名字下面一行小字。 */
+  note?: string;
+  /** 系统符号的名字。 */
+  symbol?: string;
+  /** 包里的线条图标。 */
+  icon?: string;
+  /** 前面打勾。 */
+  on?: boolean;
+  /** 灰的，点不了。 */
+  off?: boolean;
+  /** 点了运行这条命令，用户给它设的快捷键会写在右边。 */
+  command?: string;
+  /** 带给命令的文字，在 `run(input)` 的 `input.text` 里收。 */
+  text?: string;
+  /** 点了告诉 `menuBar.onItem`。 */
+  id?: string;
+  /** 子菜单，只能有一层。 */
+  items?: BarItem[];
+};
 
 interface Place { x: number; y: number; width: number; height: number }
 interface Spot { icon: Place; screen: Place }
@@ -48,6 +70,7 @@ let open: WindowRef | undefined;
 let closedAt = 0;
 const AGAIN_MS = 250;
 const showing = signal(false);
+let menuNow = "";
 
 function toggle(spot: Spot): void {
   if (open) return open.close();
@@ -84,6 +107,12 @@ export const menuBar = {
   on: () => look().bar,
   /** 换掉图标里的内容。工具停了会回到只有图标。 */
   set: (content: BarContent) => post("menuBar.set", content),
+  /** 换掉右键菜单里自己的那一段，一层最多 30 项。工具停了会回到清单里写的 `menu`。 */
+  menu(items: BarItem[]): void {
+    const next = JSON.stringify(items);
+    if (next !== menuNow) post("menuBar.menu", { items });
+    menuNow = next;
+  },
   /** 左键点开的小窗，高度跟着内容走。清单里没写 `menuBar.command` 的才用。 */
   panel(view: () => JSX.Element, options: { width?: number } = {}): void {
     panel = { view, width: options.width ?? 320 };
@@ -101,6 +130,6 @@ export const menuBar = {
     }),
   /** 拖完松手以后打开小窗，例如问一句名字。别的时候让用户自己点。 */
   show: () => void (last && show(last)),
-  /** 用户点了右键菜单里你放的一项。 */
+  /** 用户点了右键菜单里你写了 `id` 的一项。 */
   onItem: (run: (id: string) => unknown) => host.on("barItem", (event) => void perform(() => run((event as { id: string }).id))),
 };

@@ -7,6 +7,7 @@ import { setBundled } from "../market";
 import { chooseTheme } from "../state";
 import { attach, receive } from "../runner";
 import { loadHome, setTools, type Tool } from "../tools";
+import { loadThings } from "../things";
 import type { ThemeId } from "../theme";
 import { goPage, Main, type Page } from "./Main";
 import { Install } from "./Install";
@@ -44,7 +45,7 @@ const menu = signal(false);
 const installing = signal(false);
 const fresh = tool("board", "看板", "ai", "谁在忙，谁在等你", [{ ...make("board/go", "回到等我的"), suggested: "ctrl+alt+a" }, { ...make("board/open", "打开看板"), suggested: "ctrl+alt+b" }], { size: 9_000_000, folder: "/b", languages: ["zh-Hans", "en", "ja"] });
 void loadLauncher();
-void loadHome().then(() => {
+void Promise.all([loadHome(), loadThings()]).then(() => {
   setTools(mine);
   setBundled([...mine, ...others]);
 });
@@ -70,6 +71,7 @@ host.on("needy", () => {
   candidate.set(needy);
   installing.set(true);
 });
+host.on("askerIn", () => setTools([...mine, { ...fresh, permissions: [{ name: "ai.ask", why: "写总结", sensitive: true, decision: null }] }]));
 host.on("needyIn", () => setTools([...mine, needy]));
 host.on("ask", (permission) => { receive({ tool: "board", name: "ask", data: { permission } } as unknown as Parameters<typeof receive>[0]); openAsk(); });
 host.on("suggest", () => setTools([...mine, fresh]));

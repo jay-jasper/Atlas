@@ -16,4 +16,9 @@ foreach ($tool in "clipboard", "snippets", "windows") {
   if (Test-Path assets) { Copy-Item -Recurse assets $to }
   Pop-Location
 }
+# 替工具问 AI 的小程序，见 app/ai
+Push-Location ai
+Run cargo build --release --locked
+Pop-Location
+Copy-Item ai/target/release/atlas-ai.exe $bundled
 Run nsh package App.tsx --target windows --out .nsh/out

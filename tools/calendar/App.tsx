@@ -3,7 +3,7 @@ import { cleanup, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Check } from "../shared/Controls";
 import { Glance } from "./Bar";
 import { oftenName } from "./bits";
-import { type Beside, barOf, joinable, keyOf } from "./flow";
+import { type Beside, barOf, menuOf, joinable, keyOf } from "./flow";
 import { add, allowed, calendars, china, connect, covers, dayInfo, dayName, type Event, events, first, hidden, join, lookAt, monthKey, needMonth, noAccess, now, open, remove, showCalendar, showInCalendar, soon, span, startOf, target, tick, unwant, want } from "./live";
 import { Planner } from "./Planner";
 import { Prefs } from "./Prefs";
@@ -156,6 +156,7 @@ function bar(): void {
     shown = JSON.stringify(next);
     menuBar.set(next);
   });
+  effect(() => { if (menuBar.on()) menuBar.menu(menuOf(soon(), now(), setting("plain") === true)); });
   menuBar.panel(() => <Glance />, { width: 320 });
   menuBar.onItem((id) => { if (id.startsWith("join ")) return join(id.slice(5)); });
 }

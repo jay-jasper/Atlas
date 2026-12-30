@@ -1,5 +1,5 @@
 // `⌘K`：选中的这一项还能做什么。打开时没有选中项，能打字筛选。
-import { computed, type InputRef, type JSX, keymap, signal, Text, View } from "nsh";
+import { computed, type InputRef, type JSX, keymap, Scroll, type ScrollRef, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "../text";
 import { fontOf, Skinned } from "../state";
@@ -13,12 +13,17 @@ export interface Action {
   run?: () => void;
   /** 不离开菜单，就在这里改：录快捷键、起别名。 */
   edit?: (done: () => void) => JSX.Element;
+  /** 里面还有一层，点开才去问有哪些。 */
+  more?: () => Promise<Action[]>;
 }
 
 /** 菜单最高多少；面板太矮时要给它留出这么多。 */
-export const MENU_HEIGHT = 330;
+export const MENU_HEIGHT = 394;
+const LINE = 28;
+/** 一次看得见几条，多的滚；露半条，看得出下面还有。 */
+const MOST = LINE * 11.5;
 
-export function ActionMenu(props: { actions: Action[]; close: () => void }) {
+export function ActionMenu(props: { actions: Action[]; /** 直接按了它的键：一打开就在它里面。 */ start?: Action; close: () => void }) {
   const skin = Skinned();
   const colors = () => skin().colors;
   const accent = () => accentOf(skin());
@@ -26,22 +31,47 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
   const cursor = signal(-1);
   /** 正在就地改哪一项。 */
   const editing = signal<Action | null>(null);
+  /** 正在哪一层里面。 */
+  const deeper = signal<{ title: string; actions: Action[] | null } | null>(null);
   let input: InputRef | undefined;
-  const found = computed(() => props.actions.filter((a) => a.title.toLowerCase().includes(query().trim().toLowerCase())));
+  const found = computed(() => (deeper() ? (deeper()!.actions ?? []) : props.actions).filter((a) => a.title.toLowerCase().includes(query().trim().toLowerCase())));
   const choose = (action: Action | undefined) => {
     if (!action) return;
     if (action.edit) return editing.set(action);
+    if (action.more) return void go(action);
     props.close();
     action.run?.();
   };
+  const reset = () => {
+    query.set("");
+    cursor.set(-1);
+  };
+  const go = async (action: Action) => {
+    reset();
+    deeper.set({ title: action.title, actions: null });
+    const actions = await action.more!().catch(() => []);
+    if (deeper()?.title === action.title) deeper.set({ title: action.title, actions });
+  };
+  const back = () => {
+    if (editing()) editing.set(null);
+    else if (deeper() && !props.start) { deeper.set(null); reset(); }
+    else props.close();
+  };
+  if (props.start) choose(props.start);
+  let scroller: ScrollRef | undefined;
+  let scrolled = 0;
   const move = (by: number) => {
-    if (found().length && !editing()) cursor.set(Math.min(Math.max(cursor() + by, 0), found().length - 1));
+    if (!found().length || editing()) return;
+    cursor.set(Math.min(Math.max(cursor() + by, 0), found().length - 1));
+    const top = cursor() * LINE;
+    const to = top < scrolled ? top : Math.max(scrolled, top + LINE - MOST);
+    if (to !== scrolled) scroller?.scrollTo({ y: (scrolled = to), animated: false });
   };
   const always = { when: "always", scope: "window" } as const;
   keymap.bind("down", () => move(1), { ...always, repeat: true });
   keymap.bind("up", () => move(-1), { ...always, repeat: true });
   keymap.bind("enter", () => (editing() ? props.close() : choose(found()[cursor()])), always);
-  keymap.bind("escape", () => (editing() ? editing.set(null) : props.close()), always);
+  keymap.bind("escape", back, always);
   keymap.bind("mod+k", () => props.close(), always);
 
   return (
@@ -64,6 +94,14 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
         )}
       </If>
       <If when={!editing()}>
+      <If when={deeper()}>
+        {(one) => (
+          <Text role="header" style={{ paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, fontWeight: 600, color: colors().sub }}>
+            {one().actions?.length === 0 ? t("menu.none") : one().title}
+          </Text>
+        )}
+      </If>
+      <Scroll ref={scroller} onScroll={({ offset }) => (scrolled = offset.y)} style={{ height: Math.min(found().length * LINE, MOST) }}>
       <Each of={found()} key={(action) => action.title}>
         {(action, i) => (
           <View
@@ -71,7 +109,7 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
             accessibilityState={{ selected: cursor() === i() }}
             onPress={() => choose(action())}
             style={{
-              height: 28, paddingHorizontal: 10, borderRadius: 8, flexDirection: "row", alignItems: "center",
+              height: LINE, paddingHorizontal: 10, borderRadius: 8, flexDirection: "row", alignItems: "center",
               backgroundColor: cursor() === i() ? accent() : "transparent",
             }}
           >
@@ -80,6 +118,7 @@ export function ActionMenu(props: { actions: Action[]; close: () => void }) {
           </View>
         )}
       </Each>
+      </Scroll>
       <Input
         ref={input}
         testID="menu-search"

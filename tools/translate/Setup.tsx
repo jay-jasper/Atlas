@@ -1,5 +1,5 @@
 // 翻译的设置，写在右边那页稿纸上：先是一句话说清翻成什么，再是按先后排的引擎，每个都能当场试。
-import { accent, Act, changeSetting, fade, inkOn, page, perform, say, setting, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
+import { accent, Act, AiLine, changeSetting, fade, inkOn, page, perform, say, setting, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
 import { signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Device } from "../shared/Device";
@@ -50,15 +50,15 @@ const Say = (props: { children: string }) => <Text style={{ fontSize: 14, color:
 const NOTES: Record<Engine, () => string> = {
   system: () => say("在本机翻，不联网。第一次用某种语言要先下载", "Runs on this Mac, offline. Each language downloads once"),
   deepl: () => say("文字会发给 DeepL，要自己的密钥", "Your text goes to DeepL. Needs your own key"),
-  ai: () => say("OpenAI 格式的都行，也可以是本机的 Ollama。文字会发到你填的地址", "Anything that speaks the OpenAI format, including Ollama on this Mac. Your text goes to the address you enter"),
+  ai: () => say("用你在 Atlas 里接好的 AI，长句子更通顺。文字会发给它", "Uses the AI you connected in Atlas, and handles long sentences better. Your text goes to it"),
 };
 /** 一个引擎。`at` 是排第几，关着的是 -1。 */
 function Card(props: { engine: Engine; at: number }) {
   const { engine } = props;
   const tried = signal<{ text: string } | "going" | null>(null);
   const on = () => props.at >= 0;
-  const name = () => (engine === "ai" ? say("自己的 AI 接口", "Your own AI service") : nameOf(engine));
-  const ready = () => engine === "system" || (engine === "deepl" ? now().deepl !== "" : now().base !== "" && now().model !== "");
+  const name = () => (engine === "ai" ? "AI" : nameOf(engine));
+  const ready = () => engine !== "deepl" || now().deepl !== "";
   const turn = (to: boolean) => change({ engines: to ? [...now().engines, engine] : now().engines.filter((one) => one !== engine) });
   const first = () => change({ engines: [engine, ...now().engines.filter((one) => one !== engine)] });
   const test = async () => {
@@ -89,11 +89,7 @@ function Card(props: { engine: Engine; at: number }) {
       </View>
       <If when={on() && engine === "deepl"}>{field(say("密钥", "Key"), now().deepl, (deepl) => change({ deepl }), { secret: true })}</If>
       <If when={on() && engine === "ai"}>
-        <View style={{ gap: 10 }}>
-          {field(say("接口地址", "Address"), now().base, (base) => change({ base }), { hint: "http://localhost:11434/v1" })}
-          {field(say("模型", "Model"), now().model, (model) => change({ model }))}
-          {field(say("密钥，本机的不用填", "Key, not needed for local models"), now().key, (key) => change({ key }), { secret: true })}
-        </View>
+        <AiLine note={say("用它那个快的模型。换一家只影响翻译", "Uses its fast model. Changing it here only affects translation")} />
       </If>
       <If when={on()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

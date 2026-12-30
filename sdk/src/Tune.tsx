@@ -22,7 +22,7 @@ export function Tune() {
         offset={6}
         margin={12}
         popupStyle={{ width: 316, borderRadius: 16, overflow: "hidden", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.1)}, 0 16px 44px rgba(0, 0, 0, 0.28)` }}
-        trigger={<Round title={say("样子和设置", "Look and settings")} symbol="paintpalette" on={open()} />}
+        trigger={<Round title={say("设置", "Settings")} symbol="paintpalette" on={open()} />}
       >
         <TuneBody close={() => open.set(false)} />
       </Popover>

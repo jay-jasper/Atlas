@@ -5,15 +5,15 @@
     "en": "AI chat"
   },
   "summary": {
-    "zh": "用你自己的 Claude、Codex、密钥或本地模型，聊天和改文字",
-    "en": "Chat and rewrite text with your own Claude, Codex, API key or local model"
+    "zh": "用你接好的 AI 聊天、改文字",
+    "en": "Chat and rewrite text with the AI you already have"
   },
   "about": {
-    "zh": "一个窗口，接你已经有的 AI：装好的 Claude、Codex 命令、自己的密钥，或者本机的模型。\n\n在任何应用里选中文字，就能让它润色、改错别字，或者带着这段文字提问；改完先给你看哪里变了，再决定换不换。常用的要求可以存成“技能”，像命令一样搜到。\n\n文字只发给你选的那一家。",
-    "en": "One window for the AI you already have: the Claude or Codex command line, your own API key, or a model on your computer.\n\nSelect text in any app to polish it, fix mistakes or ask about it. You see what changed before replacing anything. Save the requests you use often as skills and find them like commands.\n\nText only goes to the service you picked."
+    "zh": "一个窗口，用你在 Atlas 里接好的 AI：装好的 Claude Code、Codex 命令，ChatGPT 套餐，自己的密钥，或者本机的模型。\n\n在任何应用里选中文字，就能让它润色、改错别字，或者带着这段文字提问；改完先给你看哪里变了，再决定换不换。常用的要求可以存成“技能”，像命令一样搜到。\n\n搜索框里打完一句话按 Tab，直接问。文字只发给你选的那一家。",
+    "en": "One window for the AI you connected in Atlas: the Claude Code or Codex command line, your ChatGPT plan, your own API key, or a model on your computer.\n\nSelect text in any app to polish it, fix mistakes or ask about it. You see what changed before replacing anything. Save the requests you use often as skills and find them like commands.\n\nType a question in the search box and press Tab to ask right there. Text only goes to the service you picked."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.5",
   "category": "ai",
   "platforms": [
     "macos",
@@ -216,32 +216,15 @@
     {
       "id": "setup",
       "title": {
-        "zh": "AI 设置",
-        "en": "AI settings"
+        "zh": "AI 对话的设置",
+        "en": "AI chat settings"
       },
-      "mode": "view",
+      "mode": "window",
       "search": false,
       "icon": "assets/setup.svg",
       "keywords": [
         "ai",
         "settings",
-        "model",
-        "api",
-        "key",
-        "模型",
-        "密钥"
-      ]
-    },
-    {
-      "id": "models",
-      "title": {
-        "zh": "选模型",
-        "en": "Pick a model"
-      },
-      "mode": "view",
-      "icon": "assets/setup.svg",
-      "keywords": [
-        "ai",
         "model",
         "模型"
       ]
@@ -277,9 +260,13 @@
     }
   ],
   "permissions": {
+    "ai.ask": {
+      "zh": "把你说的话、选中的文字和加上的图片交给你接好的 AI",
+      "en": "Sends what you type, the text you select and the images you add to the AI you connected"
+    },
     "program": {
-      "zh": "连接你选的 AI，或运行你装好的 claude、codex 命令；你要时截一张图",
-      "en": "Connects to the AI you pick, or runs your installed claude or codex command, and takes a screenshot when you ask"
+      "zh": "你要时截一张图，存下你加进来的图片，打开回答里的网址",
+      "en": "Takes a screenshot when you ask, keeps the images you add, and opens links in answers"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

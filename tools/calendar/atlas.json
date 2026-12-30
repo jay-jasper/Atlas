@@ -13,7 +13,7 @@
     "en": "See the date and how long until your next event right in the menu bar, open it for the month and today’s events, get a reminder before each one, and join the call with one click. Day, week and month views have their own window: drag to reschedule, undo mistakes, and search everything.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "productivity",
   "color": "red",
   "logo": "assets/logo.svg",

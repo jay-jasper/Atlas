@@ -1,7 +1,8 @@
 // 对一条或几条记录能做的事。面板、小窗、大窗口和菜单栏都用这一份。
 import { type Action, AtlasError, clipboard, type Content, files, insert, openLink, queue, say, setting, toast, tools } from "atlas-sdk";
 import { dropEmptyLines, joinLines, linesOf, tidyJson, toMarkdown } from "./convert";
-import { fullText, type Item, movePin, pin, remove, used } from "./history";
+import { fullText, type Item, movePin, pin, remove, undo, used } from "./history";
+import { dropKey } from "./keys";
 import { hasText } from "./look";
 import { flip, isOpen, isSecret } from "./secret";
 
@@ -32,7 +33,7 @@ async function copy(item: Item): Promise<void> {
 }
 
 /** 先复制的排前面。 */
-const inOrder = (items: Item[]) => [...items].sort((a, b) => a.at - b.at);
+export const inOrder = (items: Item[]) => [...items].sort((a, b) => a.at - b.at);
 const enqueue = (contents: Content[]) => queue.start(contents);
 
 const web = (item: Item) => /^(https?:\/\/|mailto:)/i.test(item.text.trim());
@@ -93,16 +94,18 @@ export interface Ways {
   group: (items: Item[]) => void;
 }
 const gather = (all: Item[], ways: Ways): Deed => ({ title: say("放进分组", "Add to a group"), shortcut: "mod+g", part: "keep", run: () => ways.group(all) });
-/** 按回车做第一件。选了几条就是对这几条一起做。 */
+/** 刚删了东西时才有。 */
+export const undoDeed = (): Deed => ({ title: say("撤销删除", "Undo delete"), shortcut: "mod+z", run: undo });
+/** 按回车做第一件。选了几条就是对这几条一起做，照给的先后。 */
 export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
   if (all.length > 1) {
-    const ids = inOrder(all).map((x) => x.id);
+    const ids = all.map((x) => x.id);
     return [
       { title: say(`合并粘贴 ${all.length} 条`, `Paste ${all.length} together`), run: () => paste({ ids }) },
-      { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(inOrder(all).map((x) => ruled({ id: x.id }, x))) },
+      { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(all.map((x) => ruled({ id: x.id }, x))) },
       { title: say("合并复制", "Copy together"), shortcut: "mod+enter", run: async () => { await clipboard.write({ ids }); copied(); } },
       gather(all, ways),
-      { title: say(`删除 ${all.length} 条`, `Delete ${all.length}`), shortcut: "ctrl+x", part: "drop", run: () => remove(all.map((x) => x.id)) },
+      { title: say(`删除 ${all.length} 条`, `Delete ${all.length}`), shortcut: "ctrl+x", part: "drop", run: () => remove(ids) },
     ];
   }
   return [
@@ -111,7 +114,7 @@ export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
     { title: say("复制", "Copy"), shortcut: "mod+enter", run: () => copy(item) },
     ...(item.kind === "link" && web(item) ? [{ title: say("打开链接", "Open link"), shortcut: "mod+o", run: () => openIt(item) }] : []),
     ...(item.kind === "file" ? [{ title: say("在访达里显示", "Show in Finder"), shortcut: "mod+o", run: async () => reveal((await clipboard.files(item.id)).find((one) => one.exists)?.path) }] : []),
-    { title: item.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", part: "keep", run: () => pin(item.id, !item.pinned) },
+    { title: item.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", part: "keep", run: async () => { if (item.pinned) await dropKey(item.id); await pin(item.id, !item.pinned); } },
     ...(item.pinned ? [
       { title: say("在置顶里往前挪", "Move up in Pinned"), shortcut: "mod+alt+up", part: "keep" as const, run: () => movePin(item.id, -1) },
       { title: say("在置顶里往后挪", "Move down in Pinned"), shortcut: "mod+alt+down", part: "keep" as const, run: () => movePin(item.id, 1) },
@@ -126,8 +129,13 @@ export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
 }
 
 const SNIPPET = "atlas.snippets/new";
-/** 面板和小窗的 ⌘K 里 Atlas 自己会列这一件，只有大窗口要加上。 */
+const CHAT = "atlas.chat/chat";
+/** 面板和小窗的 ⌘K 里 Atlas 自己会列这两件，只有大窗口要加上。 */
 export const toSnippet = (item: Item): Deed => ({
   title: say("存成文字片段", "Save as a snippet"), part: "keep",
   run: async () => { if (!(await tools.open(SNIPPET, { text: await fullText(item.id) }))) toast(say("没有装“文字片段”，或者停用了", "Snippets isn’t installed, or it’s turned off"), true); },
+});
+export const toAi = (item: Item): Deed => ({
+  title: say("拿它问 AI", "Ask AI about it"), part: "use",
+  run: async () => { if (!(await tools.open(CHAT, { text: await fullText(item.id) }))) toast(say("没有装“AI 对话”，或者停用了", "AI chat isn’t installed, or it’s turned off"), true); },
 });

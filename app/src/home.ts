@@ -132,9 +132,9 @@ export const keyOf = {
 };
 export type Target = { kind: "row" | "command"; tool: string; id: string } | { kind: "icon"; id: string } | { kind: "all" };
 export function targetOf(key: string): Target {
-  const [kind, first = "", ...rest] = key.split(" ");
+  const [kind, first = "", ...rest] = key.split(" "); // 应用的位置里会有空格
   if (kind === "row" || kind === "command") return { kind, tool: first, id: rest.join(" ") };
-  return kind === "icon" ? { kind, id: first } : { kind: "all" };
+  return kind === "icon" ? { kind, id: [first, ...rest].join(" ") } : { kind: "all" };
 }
 
 /** 能选中的一处的正中间。画的时候和按方向键时用同一套数。 */

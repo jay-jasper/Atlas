@@ -7,9 +7,10 @@ import { t } from "./text";
 export const FINDABLE = {
   overview: [], tools: [], store: [],
   general: ["settings.login", "settings.menuBar", "bar.tools", "settings.language", "shortcut.open", "pref.screen", "pref.spot", "pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "picks.title", "market.auto"],
-  launcher: ["launcher.shows", "launcher.height", "launcher.width", "launcher.cards", "launcher.commands", "launcher.sources", "pref.order", "pref.hidden", "files.folders", "launcher.elsewhere", "pref.engine", "pref.care", "pref.pinyin", "pref.learn", "pref.history", "pref.selection", "pref.rows", "pref.density", "pref.side", "pref.preview"],
+  launcher: ["launcher.shows", "launcher.height", "launcher.width", "launcher.cards", "launcher.commands", "launcher.sources", "pref.order", "pref.hidden", "files.folders", "launcher.elsewhere", "pref.always", "pref.engine", "pref.care", "pref.pinyin", "pref.learn", "pref.history", "pref.selection", "pref.rows", "pref.density", "pref.side", "pref.preview"],
   keyboard: ["pref.escape", "pref.home", "pref.moves", "pref.keyboard", "pref.twice"],
-  shortcuts: ["shortcut.tools", "alias.title"],
+  shortcuts: ["shortcut.tools", "alias.title", "shortcut.others"],
+  ai: ["ai.main", "ai.spare", "pref.askTab", "ai.linked", "ai.more", "ai.byKey", "ai.who", "ai.usage"],
   chains: [],
   widgets: ["widgets.desktop"],
   themes: ["theme.title", "pref.darkTheme", "theme.mine", "pref.accent", "pref.size", "pref.cover", "pref.radius", "pref.font", "pref.texture", "pref.motion"],
@@ -51,6 +52,11 @@ export const isSetting = (id: string) => id.startsWith(HEAD);
 export function settingAt(id: string): { page: Page; key: string } {
   const [page = "general", key = ""] = id.slice(HEAD.length).split("/");
   return { page: page as Page, key };
+}
+/** 一项设置现在叫什么。 */
+export function settingTitle(id: string): string {
+  const { page, key } = settingAt(id);
+  return t((key || `main.${page}`) as Findable);
 }
 /** 交给搜索的：每页，和每页里的每一项。 */
 export const settingNames = () =>

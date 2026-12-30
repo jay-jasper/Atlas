@@ -33,7 +33,7 @@ tool(
     window: { run: () => shoot("window") },
     again: { run: () => shoot("again") },
     screen: { run: () => shoot("screen") },
-    timer: { run: () => shoot("timer") },
+    timer: { run: (input) => shoot("timer", { delay: Number(input.text) || undefined }) },
     recall: { run: () => (closePanel(), card({ back: true })) },
     edit: { run: async (input) => { const [file] = await pictures(input); if (file) await edit(file); } },
     scroll: { run: () => shoot("area", { goal: "w" }) },

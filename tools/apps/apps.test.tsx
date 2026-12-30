@@ -54,6 +54,7 @@ test("卸载：先列清单，点头以前什么都不动；认不准的不勾�
   expect(removed()).toEqual([]);
   await app.press("label:移到废纸篓");
   await app.wait(80);
+  expect(removed()[0]!.args).toEqual(["remove", "/Applications/画图.app"]);
   expect(removed().map((one) => JSON.parse(one.input!))).toEqual([["/Applications/画图.app", "/Users/x/Library/Caches/huatu"]]);
   await app.press("label:撤销");
   await app.wait(50);

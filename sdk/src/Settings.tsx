@@ -18,7 +18,7 @@ interface Setting {
 
 let opener: () => unknown = () => {};
 export const setOpener = (open: () => unknown) => void (opener = open);
-/** 打开这个工具的设置。用户在 Atlas 的“工具”页点“样子和设置”，也是到这里。 */
+/** 打开这个工具的设置。用户在 Atlas 的“工具”页点“设置”，也是到这里。 */
 export const openSettings = () => void opener();
 /** 去 Atlas 里管这个工具：权限、更新、卸载。 */
 export const openInAtlas = () => post("ui.card");
@@ -177,19 +177,21 @@ export function SettingGroup(props: { title: string; children?: JSX.Element }) {
 }
 
 /** 没有写自己的设置界面的工具用这一页：样子、清单里的设置、快捷键。 */
-export function SettingsPage() {
+/** 现成的设置页。工具自己的几行写在里面，例如 `<SettingGroup title="AI"><AiLine /></SettingGroup>`。 */
+export function SettingsPage(props: { children?: JSX.Element }) {
   const all = resource(() => settingValues(), () => call<Setting[] | null>("settings.list", {}).then((list) => list ?? []));
   const keys = resource(() => commands.hotkeys().catch(() => []));
   return (
     <Desk>
       <TitleBar style={{ height: BAR, paddingLeft: 98, paddingRight: 16, alignItems: "center" }}>
-        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("样子和设置", "Look and settings")}</Text>
+        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("设置", "Settings")}</Text>
         <Act title={say("权限和卸载", "Permissions and uninstall")} symbol="arrow.up.forward" onPress={openInAtlas} />
       </TitleBar>
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 28, gap: 24 }}>
           <If when={look().looks.length}><Looks width={118} /></If>
           <If when={all()?.length}><SettingGroup title={say("怎么工作", "How it works")}><Each of={all()!} key={(one) => one.id}>{(one) => <Line setting={one()} />}</Each></SettingGroup></If>
+          {props.children}
           <If when={keys()?.length}><SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup></If>
         </View>
       </Scroll>

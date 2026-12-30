@@ -167,6 +167,23 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
             crate::dialogs::apps(Box::new(move |picked| reply(picked.and_then(|picked| add_apps(&tool, &id, &picked)))));
         });
     }
+    if call.starts_with("ai.") && call != "ai.connect" {
+        let (tool, call) = (tool.to_owned(), call.to_owned());
+        return work(&format!("{tool} ai"), move || {
+            let folder = match with_store(|store| store.data_dir(&tool)) {
+                Ok(folder) => folder,
+                Err(error) => return reply(Err(error)),
+            };
+            // 用户没在用它，就不能悄悄花用户的额度；用户单独给它开了后台的可以
+            let (mine, name) = (tool.clone(), call.clone());
+            let go = move |reply| crate::ai::call(&mine, &folder, &name, data, reply);
+            match call.as_str() {
+                "ai.ask" if !crate::ai::may_work_alone(&tool) => on_screen(&tool, "using", json!({}), Box::new(move |yes| if yes == Ok(json!(true)) { go(reply) } else { reply(Err("ai:background:".into())) })),
+                "ai.choose" => if_welcome(&tool, reply, go),
+                _ => go(reply),
+            }
+        });
+    }
     if call.starts_with("program.") {
         let found = with_store(|store| Some((store.get(tool)?.folder.clone(), store.data_dir(tool))));
         let Ok(Some((folder, home))) = found else { return reply(Err("off".into())) };
@@ -290,6 +307,10 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             }
             Ok(Value::Null)
         }
+        "menuBar.menu" => {
+            let all: Vec<super::manifest::Entry> = serde_json::from_value(data["items"].clone()).map_err(|e| e.to_string())?;
+            Ok(emit(tool, "barMenu", super::manifest::menu(&all, &[], true).into()).into())
+        }
         "results.set" => Ok(emit(tool, "results", super::results(&data)?).into()),
         "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),
         "tool.problem" => {
@@ -316,6 +337,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "ui.window" => Ok(emit(tool, "window", data).into()),
         "ui.look" => Ok(emit(tool, "look", data).into()),
         "ui.card" => Ok(emit(tool, "card", Value::Null).into()),
+        "ai.connect" => Ok(emit(tool, "aiPage", data).into()),
         _ => Err(format!("unknown:{call}")),
     }
 }

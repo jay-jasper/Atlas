@@ -127,7 +127,7 @@
 | 工具 | 做什么 | 系统 |
 |---|---|---|
 | [AI 会话状态](../tools/agents/) | Claude Code、Codex 在等你或做完了，马上看见，一点就回到那个终端 | Mac |
-| [AI 对话](../tools/chat/) | 用你自己的 Claude、Codex、密钥或本地模型，聊天和改文字 | Mac、Windows |
+| [AI 对话](../tools/chat/) | 用你接好的 AI 聊天、改文字 | Mac、Windows |
 | [AI 用量](../tools/usage/) | Claude Code 和 Codex 每天用了多少、折合多少钱、额度还剩多少 | Mac、Windows |
 
 ## 效率与网络

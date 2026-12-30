@@ -250,7 +250,7 @@ function Plan(props: { row: Row; back: () => void; gone: () => void }) {
     const some = chosen();
     const app = whole();
     const { name } = props.row;
-    const done = await remove(some.map((i) => i.path));
+    const done = await remove(path, some.map((i) => i.path));
     if (app && done.gone && !done.failed.length) return props.gone();
     if (app && !done.gone) toast(say(`“${name}”没有卸掉`, `“${name}” wasn’t removed`), true);
     else if (done.failed.length) toast(app ? say(`应用卸了，还有 ${done.failed.length} 项系统不让动`, `The app is gone, but macOS protected ${done.failed.length} items`) : say(`${done.failed.length} 项系统不让动`, `macOS protected ${done.failed.length} items`), true);
@@ -260,7 +260,7 @@ function Plan(props: { row: Row; back: () => void; gone: () => void }) {
   const words = () => {
     if (!chosen().length) return say("一项都没勾", "Nothing is ticked");
     const what = say(`${chosen().length} 项，一共 ${sizeText(total())}，移到废纸篓，能撤销。`, `${chosen().length} items, ${sizeText(total())}, go to the Trash. You can undo it.`);
-    return what + (whole() && props.row.running ? say("它开着，会先退出", " It’s open and will quit first") : chosen().some((i) => i.admin) ? say("有的要管理员密码", " Some need an admin password") : "");
+    return what + (props.row.running ? say("它开着，会先退出", " It’s open and will quit first") : chosen().some((i) => i.admin) ? say("有的要管理员密码", " Some need an admin password") : "");
   };
   return (
     <View style={{ flex: 1 }}>

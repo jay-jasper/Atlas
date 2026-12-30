@@ -46,7 +46,7 @@ function One(props: { chain: Chain; run: (id: string) => void }) {
     if (!wanted) return [];
     const link = linkOf(wanted);
     if (link) return [{ kind: "open", value: link, title: link }];
-    return Search.find(wanted, 30).flatMap((hit): Step[] => (hit.kind === "app" ? [{ kind: "open", value: hit.path, title: hit.title }] : commands().get(hit.id)?.tool.enabled ? [{ kind: "command", value: hit.id, title: hit.title }] : [])).slice(0, 6);
+    return Search.find(wanted, 30).flatMap((hit): Step[] => (hit.kind === "app" || hit.kind === "system" ? [{ kind: "open", value: hit.kind === "app" ? hit.path : hit.id, title: hit.title }] : commands().get(hit.id)?.tool.enabled ? [{ kind: "command", value: hit.id, title: hit.title }] : [])).slice(0, 6);
   });
   const missing = (step: Step) => step.kind === "command" && !commands().get(step.value)?.tool.enabled;
   return (

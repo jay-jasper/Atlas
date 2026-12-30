@@ -13,7 +13,7 @@
     "en": "Paste a website address to subscribe, with no feed address to hunt for. Read articles right here, even offline.\n\nChoose how often to refresh, and save the ones you like."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.5",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -127,6 +127,10 @@
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
+    },
+    "ai.ask": {
+      "zh": "你点“让 AI 总结”时，把那篇文章交给它",
+      "en": "Sends an article to the AI when you choose Summarize"
     }
   }
 }

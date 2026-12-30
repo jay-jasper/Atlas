@@ -1,5 +1,5 @@
 // 该看哪一场：提醒、入会、菜单栏写什么。只算，不碰界面和本地程序。
-import { type BarContent, look, say } from "atlas-sdk";
+import { type BarContent, type BarItem, look, say } from "atlas-sdk";
 import { minutesOf } from "./grid";
 import type { Event } from "./live";
 
@@ -67,14 +67,20 @@ export function barOf(all: Timed[], now: number, { how, plain, allowed }: Showin
     const title = short(one.event.title || say("没有名字", "Untitled"), Math.min(16, 23 - when.length));
     return one.before ? `${when} ${title}` : `${title} ${when}`;
   };
-  // 右键能进的，只列快到的
-  const items = joinable(all, now).filter((e) => e.start - now <= HOUR).map((e) => ({ id: `join ${keyOf(e)}`, title: say(`加入“${short(e.title, 32)}”`, `Join “${short(e.title, 32)}”`) }));
   const soon = one ?? subject(all, now, "next");
   return {
     parts: [{ symbol: one?.urgent ? "video.fill" : date }, ...(one ? [{ text: write(one.when), wide: write(one.when.replace(/\b\d{1,2}(?= 分|m)/, "88")) }] : [])],
       // 不写标题的，多半在共享屏幕，悬停时也不说
     tip: soon ? `${plain ? "" : `${soon.event.title} `}${clock(soon.event.start)}–${clock(soon.event.end)}` : say("一小时内没有日程", "Nothing in the next hour"),
     alert: one?.urgent ?? false,
-    items: plain ? items.map((i, n) => ({ ...i, title: items.length > 1 ? say(`加入第 ${n + 1} 场`, `Join meeting ${n + 1}`) : say("加入会议", "Join meeting") })) : items,
   };
+}
+/** 右键菜单：最上面是快到的、能进的会。 */
+export function menuOf(all: Timed[], now: number, plain: boolean): BarItem[] {
+  const near = joinable(all, now).filter((e) => e.start - now <= HOUR);
+  const name = (e: Timed, n: number) => (!plain ? say(`加入“${short(e.title, 32)}”`, `Join “${short(e.title, 32)}”`) : near.length > 1 ? say(`加入第 ${n + 1} 场`, `Join meeting ${n + 1}`) : say("加入会议", "Join meeting"));
+  return [
+    ...near.map((e, n) => ({ id: `join ${keyOf(e)}`, title: name(e, n), symbol: "video" })), "-",
+    { command: "desk", symbol: "macwindow" }, { command: "month", symbol: "calendar" }, { command: "soon", symbol: "clock" }, "-", { command: "calendars", symbol: "checklist" },
+  ];
 }

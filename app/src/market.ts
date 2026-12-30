@@ -1,6 +1,6 @@
 // 应用市场：拿总表，找工具，下载，更新。装之前都要经过安装页。
-import { Tools } from "atlas-native";
-import { computed, signal, Storage } from "nsh";
+import { Search, Tools } from "atlas-native";
+import { computed, effect, signal, Storage } from "nsh";
 import command from "../assets/command.svg";
 import { t } from "./text";
 import type { CategoryId, PaletteColor } from "./categories";
@@ -128,12 +128,19 @@ export type Order = "official" | "added" | "published" | "size";
 export const sortOffers = (list: Offer[], order: Order): Offer[] =>
   [...list].sort((a, b) => (order === "official" ? Number(b.official) - Number(a.official) : order === "size" ? a.size - b.size : b[order] - a[order]) || a.name.localeCompare(b.name));
 
+/** 名单换了就告诉搜索，好按拼音找。 */
+effect(() => Search.setOffers(offers().map((one) => ({ id: one.id, title: one.name, alias: "", names: one.names, keywords: [], tool: "" }))));
+/** 名字对得上、还没装的。 */
+export const missing = (text: string, most: number) =>
+  Search.offers(text, 20).flatMap((id) => offers().filter((one) => one.id === id && !one.installed)).slice(0, most);
+
 /** 市场里找。 */
 export function findOffers(text: string, category: CategoryId | "all", order: Order): Offer[] {
   const wanted = text.trim().toLowerCase();
+  const alike = wanted ? Search.offers(text, 200) : [];
   const fits = (offer: Offer) =>
     (category === "all" || offer.category === category) &&
-    (!wanted || [...offer.names, offer.summary, offer.repo].some((word) => word.toLowerCase().includes(wanted)));
+    (!wanted || alike.includes(offer.id) || [...offer.names, offer.summary, offer.repo].some((word) => word.toLowerCase().includes(wanted)));
   return sortOffers(offers().filter(fits), order);
 }
 

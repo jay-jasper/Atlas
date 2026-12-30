@@ -57,6 +57,7 @@ export function Browse() {
           { title: say("美化", "Beautify"), run: () => (closePanel(), beautify(s.path)) },
           ...other("l", say("翻译", "Translate"), s),
         ]),
+        ...other("q", say("拿它问 AI", "Ask AI about it"), s),
         ...other("u", say("上传", "Upload"), s),
         { title: stars().includes(s.path) ? say("取消收藏", "Unstar") : say("收藏，不会被清掉", "Star, never clean up"), shortcut: "mod+d", run: () => toggleStar([s.path]) },
         { title: say("在访达里显示", "Show in Finder"), shortcut: "mod+shift+f", run: () => ask("reveal", s.path) },

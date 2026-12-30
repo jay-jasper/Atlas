@@ -5,7 +5,8 @@ import { effect, keymap, platform, screenReaderEnabled, signal } from "nsh";
 import { GlobalShortcut } from "nsh/desktop";
 import { t } from "./text";
 import { shortcut } from "./settings";
-import { refreshTools, seen, type Tool, toolOf, tools } from "./tools";
+import { setThingKey, thingOf, things } from "./things";
+import { refreshTools, rowOf, seen, type Tool, toolOf, tools } from "./tools";
 
 const problems = signal<Record<string, string>>({});
 /** 这条命令的快捷键为什么用不了；能用是 `undefined`。 */
@@ -15,9 +16,13 @@ export const hotkeyProblem = (command: string) => problems()[command];
 const owners = signal<Record<string, string>>({});
 export const hotkeyOwner = (command: string) => owners()[command];
 
-/** 换一条命令的键，空的是不要。`command` 是全名。 */
+/** 几个键用不了。 */
+export const hotkeyTroubles = () => Object.keys(problems()).length;
+
+/** 换一条命令的键，空的是不要。`command` 是全名，也可以是连着做的，或者 `things.ts` 里记住的。 */
 export function setHotkey(command: string, keys: string): void {
   if (chainOf(command)) return setChainKey(command, keys);
+  if (thingOf(command)) return setThingKey(command, keys);
   const at = command.indexOf("/");
   Tools.setHotkey(command.slice(0, at), command.slice(at + 1), keys);
   refreshTools();
@@ -57,6 +62,7 @@ export function share(all: Wanted[], own: string): { use: Wanted[]; clash: { com
 /** 现在用着的键，不算 `except` 这个工具的。 */
 const inUse = (except?: string): Wanted[] => [
   ...chains().filter((one) => one.hotkey && one.steps.length).map((one) => ({ command: chainId(one), title: one.name, keys: one.hotkey! })),
+  ...things().filter((one) => one.hotkey).map((one) => ({ command: one.id, title: rowOf(one.id)?.title ?? one.title, keys: one.hotkey! })),
   ...tools()
     .filter((tool) => tool.enabled && !tool.problem && tool.id !== except)
     .flatMap((tool) => tool.commands.filter((c) => c.hotkey).map((c) => ({ command: c.id, title: c.title, keys: c.hotkey! }))),

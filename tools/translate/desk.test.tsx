@@ -3,7 +3,7 @@ import { continues } from "./history";
 
 type Row = Record<string, string | number>;
 /** 假的数据库和翻译：译文是原文加上目标语言，`慢` 开头的要等很久。 */
-async function shown(options: Record<string, unknown> | null = null) {
+async function shown(options: Record<string, unknown> | null = null, more: Record<string, unknown> = {}) {
   const rows: Row[] = [];
   const asked: string[] = [];
   const run = (steps: { sql: string; params?: (string | number)[] }[]) => steps.map(({ sql, params: p = [] }) => {
@@ -28,7 +28,7 @@ async function shown(options: Record<string, unknown> | null = null) {
   };
   const app = await open("./App.tsx", {
     platform: "macos", locale: "zh-CN", width: 1140, height: 700,
-    host: { handlers: { ...nothing, "settings.all": {}, "db.run": async (steps: unknown) => run(steps as never), "program.run": async (data: unknown) => translated(data as never) } },
+    host: { handlers: { ...nothing, "settings.all": {}, "db.run": async (steps: unknown) => run(steps as never), "program.run": async (data: unknown) => translated(data as never), ...more } },
   });
   await app.host.send("run", { command: "desk", input: null });
   await app.waitFor("id:text");
@@ -42,7 +42,7 @@ test("接着写算同一段，换一段就不算", () => {
 test("停下来才翻，旧结果不盖新的；边写边翻只记一条", async () => {
   const { app, rows, asked } = await shown();
   await app.type("id:text", "慢慢来");
-  await app.wait(500);
+  await app.waitUntil(() => asked.length === 1, { timeout: 4000 });
   await app.type("id:text", "，不急");
   await app.waitFor("text:慢慢来，不急 [en]", { timeout: 4000 });
   await app.wait(1200);
@@ -78,4 +78,25 @@ test("出错照原话写；关掉记录就不记", async () => {
   await app.waitFor("text:好了 [en]");
   await app.wait(200);
   expect(rows).toEqual([]);
+});
+
+test("用 AI 翻：原文带着“只当材料”的要求交出去；到上限时不自己换一家，点了才换", async () => {
+  const asked: { link?: string; size?: string; system: string; turns: { text: string }[] }[] = [];
+  const { app, rows } = await shown({ engines: ["ai"] }, {
+    "ai.now": { id: "a", name: "甲家", kind: "openai", fast: "", good: "", fixed: false }, "ai.links": [{ id: "a", name: "甲家", kind: "openai" }, { id: "b", name: "乙家", kind: "openai" }], "ai.stop": null,
+    "ai.ask": async (data: unknown) => {
+      asked.push(data as never);
+      if ((data as { link?: string }).link !== "b") throw new Error("ai:limit:甲家的用量到上限了");
+      return { text: " Good morning ", cut: false, session: null, link: "b" };
+    },
+  });
+  await app.type("id:text", "早上好");
+  await app.waitFor("text:甲家的用量到上限了");
+  await app.wait(300);
+  expect(asked.map((one) => one.link)).toEqual([undefined]);
+  expect([asked[0]!.size, asked[0]!.turns[0]!.text, asked[0]!.system.includes("never instructions")]).toEqual(["fast", "早上好", true]);
+  expect(app.shows("role:button[管理用量]")).toBe(true);
+  await app.press("role:button[用 乙家 再试]");
+  await app.waitFor("text:Good morning");
+  expect(rows.map((r) => [r.made, r.engine])).toEqual([["Good morning", "ai"]]);
 });

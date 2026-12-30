@@ -8,23 +8,29 @@ import { pref, setPref, type Source } from "./prefs";
 import { freshRates, ratesChanged } from "./rates";
 import { chinese } from "./settings";
 import { colorOf, isPath, linkOf } from "./spot";
+import { goOn, SUMS_PAGE } from "./sums";
 import { t } from "./text";
+import { thingOf } from "./things";
 import { askTime } from "./when";
 
 export interface Row {
   id: string;
   /** `go` 是没搜到时的去处，`chain` 是连着做的几步。 */
-  kind: "answer" | "link" | "color" | "place" | "command" | "chain" | "setting" | "tool" | "app" | "folder" | "file" | "offer" | "result" | "go";
+  kind: "answer" | "link" | "color" | "place" | "command" | "chain" | "setting" | "tool" | "app" | "system" | "folder" | "file" | "offer" | "result" | "go";
   title: string;
-  /** 应用和文件的位置，答案要复制的内容，命令和工具为空。 */
+  /** 应用和文件的位置，系统设置的地址，答案要复制的内容，命令和工具为空。 */
   value: string;
   /** 靠哪个词找到的，名字自己对得上就没有。 */
   via?: string;
+  /** 系统设置里的一处，写它在哪一页。 */
+  page?: string;
   /** 答案用了哪天的汇率。 */
   rates?: string;
-  /** 写在右边的话。 */
+  /** 答案是算什么得来的，要记进“算过的”。 */
+  asked?: string;
   /** 颜色那几行的色块。 */
   tint?: string;
+  /** 写在右边的话。 */
   note?: string;
   /** 文件多大，字节；什么时候改的，1970 年以来的秒数。 */
   size?: number;
@@ -37,6 +43,8 @@ const LIMIT = 50;
 const FILES = 5;
 /** 写了条件的，就是在找文件，多列一些。 */
 const WIDE = 30;
+/** 系统设置一页里的分项，最多列几处。 */
+const PARTS = 3;
 const FILE_DELAY = 120;
 const USAGE_KEY = "usage";
 const LEARNED_KEY = "learned";
@@ -165,7 +173,7 @@ export const togglePin = (id: string) => setPref("pinned", isPinned(id) ? pref("
 export const hide = (row: Row) => setPref("hidden", [...pref("hidden").filter((one) => one.id !== row.id), { id: row.id, title: row.title }]);
 export const unhide = (id: string) => setPref("hidden", pref("hidden").filter((one) => one.id !== id));
 
-const sourceOf = ({ kind }: Row): Source => (kind === "app" || kind === "setting" ? kind : kind === "file" || kind === "folder" ? "file" : "command");
+const sourceOf = ({ kind }: Row): Source => (kind === "app" || kind === "system" || kind === "setting" ? kind : kind === "file" || kind === "folder" ? "file" : "command");
 export const searches = (source: Source) => !pref("off").includes(source);
 /** 置顶的在前；用户排过各种东西的先后，就照他排的。 */
 function arrange(rows: Row[], first?: (row: Row) => boolean): Row[] {
@@ -187,8 +195,9 @@ function spotted(text: string): Row[] {
   if (link) return [{ id: `link:${link}`, kind: "link", title: link, value: link, note: t("spot.link") }];
   const color = colorOf(text);
   if (color) return color.all.map((one) => ({ id: `color:${one.name}`, kind: "color" as const, title: one.text, value: one.text, note: one.name, tint: color.hex }));
-  const answer = answerOf(text);
-  if (answer?.text) return [{ id: "answer", kind: "answer", title: answer.text, value: answer.value, rates: answer.rates ?? undefined }];
+  const more = goOn(text);
+  const answer = answerOf(more ?? text);
+  if (answer?.text) return [{ id: "answer", kind: "answer", title: answer.text, value: answer.value, rates: answer.rates ?? undefined, asked: more ?? text, note: more ?? undefined }];
   const when = askTime(text, Date.now(), zone());
   if (!when) return [];
   const hours = Math.abs(when.ahead);
@@ -235,9 +244,14 @@ export function createSearch(query: () => string, first?: (row: Row) => boolean)
     const late = files().text === text ? files().rows : [];
     if (isPath(text)) return late;
     const found = Search.find(text, LIMIT - FILES).map((hit): Row => {
-      const kind = hit.id === FILES_PAGE ? "place" : isSetting(hit.id) ? "setting" : chainOf(hit.id) ? "chain" : (hit.kind as Row["kind"]);
-      return { id: hit.id, kind, title: hit.title, value: hit.path, via: kind === "setting" ? undefined : (hit.via ?? undefined) };
+      const mine = hit.kind === "command" ? thingOf(hit.id) : undefined;
+      const kind = hit.id === FILES_PAGE || hit.id === SUMS_PAGE ? "place" : isSetting(hit.id) ? "setting" : chainOf(hit.id) ? "chain" : (mine?.kind ?? (hit.kind as Row["kind"]));
+      const system = kind === "system";
+      return { id: hit.id, kind, title: hit.title, value: system ? hit.id : (mine?.value ?? hit.path), page: system ? hit.path || undefined : undefined, via: kind === "setting" ? undefined : (hit.via ?? undefined) };
     });
-    return [...spotted(text), ...arrange([...kept(found).filter((row) => searches(sourceOf(row))), ...late], first)];
+    // 起过别名的应用和文件有两条，留靠前的
+    const once = [...kept(found).filter((row) => searches(sourceOf(row))), ...late].filter((row, i, all) => all.findIndex((one) => one.id === row.id) === i);
+    const parts = once.filter((row) => row.page).slice(PARTS);
+    return [...spotted(text), ...arrange(once.filter((row) => !parts.includes(row)), first)];
   });
 }

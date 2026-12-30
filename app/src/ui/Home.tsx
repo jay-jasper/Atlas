@@ -5,9 +5,11 @@ import { arrange, type Box, type CardShape, dropAt, keyOf, LOOK, SIZE, STYLES } 
 import { brokenReason, contentOf, type WidgetRow } from "../runner";
 import { colors } from "../state";
 import { alpha } from "../theme";
-import { chooseStyle, commands, hasCard, hideCard, homeCards, homeIcons, homeStyle, isHidden, moveCard, moveIcon, resetHome, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
+import { chooseStyle, commands, hasCard, hideCard, homeCards, homeIcons, homeStyle, isHidden, moveCard, moveIcon, resetHome, rowOf, showCard, type Tool, toggleOnHome, toolOf, tools, widenCard } from "../tools";
 import { Landing } from "./Preview";
-import { Badge } from "./RowIcon";
+import { chainOf } from "../chains";
+import { thingOf } from "../things";
+import { Badge, RowIcon } from "./RowIcon";
 import { plain, setPlain } from "../launcher";
 import { Button, Symbol, Toggle } from "./parts";
 
@@ -106,11 +108,13 @@ function EditBar() {
 function Icon(props: { id: string; at: number; selected: boolean; editing: boolean; act: (key: string) => void }) {
   const command = () => commands().get(props.id);
   const off = () => command()?.tool.enabled === false;
+  const name = () => rowOf(props.id)?.title ?? "";
+  const keys = () => command()?.hotkey ?? thingOf(props.id)?.hotkey ?? chainOf(props.id)?.hotkey;
   return (
     <Tile
-      label={command()?.title ?? ""}
-      name={off() ? `${command()?.title}，${t("tool.off")}` : undefined}
-      keys={command()?.hotkey ? keymap.label(command()!.hotkey!) : ""}
+      label={name()}
+      name={off() ? `${name()}，${t("tool.off")}` : undefined}
+      keys={keys() ? keymap.label(keys()!) : ""}
       selected={props.selected}
       press={() => props.act(keyOf.icon(props.id))}
       remove={props.editing ? () => toggleOnHome(props.id) : undefined}
@@ -120,7 +124,7 @@ function Icon(props: { id: string; at: number; selected: boolean; editing: boole
         if (by) moveIcon(props.id, props.at + by);
       }}
     >
-      <If when={command()}>{(c) => <Badge size={LOOK[homeStyle()].badge} color={c().tool} icon={c().icon} off={off()} />}</If>
+      <If when={command()} else={<If when={rowOf(props.id)}>{(row) => <RowIcon row={row()} size={LOOK[homeStyle()].badge} />}</If>}>{(c) => <Badge size={LOOK[homeStyle()].badge} color={c().tool} icon={c().icon} off={off()} />}</If>
     </Tile>
   );
 }

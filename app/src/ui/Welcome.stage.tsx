@@ -9,7 +9,7 @@ const log = signal<string[]>([]);
 const add = (line: string) => log.update((all) => [...all, line]);
 const nothing = () => {};
 attach(
-  { showTool: nothing, openCard: nothing, close: nothing, back: nothing, showing: () => null, setQuery: nothing, key: nothing, notify: nothing, ask: nothing, twice: () => {}, guide: nothing, picked: () => {}, queue: nothing, grid: nothing, assist: nothing, refused: nothing, progress: nothing },
+  { showTool: nothing, openAi: () => {}, openCard: nothing, close: nothing, back: nothing, showing: () => null, setQuery: nothing, key: nothing, notify: nothing, ask: nothing, twice: () => {}, guide: nothing, picked: () => {}, queue: nothing, grid: nothing, assist: nothing, refused: nothing, progress: nothing },
   (tool, name) => add(`${tool}<${name}`),
 );
 void isNew().then((first) => first && goTo("hello"));

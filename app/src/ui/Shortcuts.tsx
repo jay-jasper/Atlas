@@ -1,22 +1,28 @@
 // 快捷键页：每个工具一行，点开是它的命令，都能在这里设别名和快捷键。
+import { Search } from "atlas-native";
 import { computed, screenReaderEnabled, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { hotkeyProblem } from "../hotkeys";
+import { chainId, chains } from "../chains";
+import { isSetting } from "../find";
+import { hotkeyProblem, setHotkey } from "../hotkeys";
 import { pageColors } from "../state";
 import { t } from "../text";
+import { dropThing, keepThing, things } from "../things";
 import { alpha } from "../theme";
-import { aliasOf, type Command, seen, type Tool, tools } from "../tools";
+import { aliasOf, type Command, isOnHome, rowOf, seen, setAlias, type Tool, tools } from "../tools";
+import type { Row } from "../search";
 import { COLUMNS, HotkeyLine } from "./HotkeyLine";
-import { Choice, Empty, fieldStyle, Group, Keys, Symbol } from "./parts";
-import { Badge } from "./RowIcon";
+import { KINDS } from "./Launcher";
+import { Button, Choice, Empty, fieldStyle, Group, Keys, Line, Symbol } from "./parts";
+import { Badge, RowIcon } from "./RowIcon";
 import { OpenKey } from "./Settings";
 
 type Filter = "all" | "set" | "wrong";
 const isSet = (c: Command) => Boolean(c.hotkey || aliasOf(c.id));
 
-/** 点开了的工具。从概览点“还有几个”过来时，先点开那一个。 */
+/** 点开了的工具。有新建议的本来就开着。 */
 const open = signal<string[]>([]);
-export const unfold = (tool: string) => open.update((now) => (now.includes(tool) ? now : [...now, tool]));
+const news = (tool: string) => tools().some((one) => one.id === tool && seen(one).some((c) => c.suggested));
 
 export function Shortcuts() {
   const text = signal("");
@@ -34,7 +40,7 @@ export function Shortcuts() {
       return fits.length ? [{ tool, lines: fits }] : [];
     });
   /** 在找东西的时候都摊开。 */
-  const shown = (id: string) => Boolean(wanted()) || filter() !== "all" || open().includes(id);
+  const shown = (id: string) => Boolean(wanted()) || filter() !== "all" || open().includes(id) !== news(id);
   const toggle = (id: string) => open.update((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
     <>
@@ -83,7 +89,71 @@ export function Shortcuts() {
           </View>
         </If>
       </View>
+      <Others />
     </>
+  );
+}
+
+/** 工具命令以外的：应用、文件、设置，和连着做的。搜一个就能加，文件在搜索框里按 ⌘K 加。 */
+function Others() {
+  const c = pageColors;
+  const text = signal("");
+  const known = () => [...chains().filter((one) => one.steps.length).map(chainId), ...things().map((one) => one.id)];
+  const keyOf = (id: string) => chains().find((one) => chainId(one) === id)?.hotkey ?? things().find((one) => one.id === id)?.hotkey;
+  const found = computed((): Row[] =>
+    !text().trim() ? [] : Search.find(text().trim(), 30)
+      .flatMap((hit): Row[] => (known().includes(hit.id) ? [] : hit.kind === "app" ? [{ id: hit.id, kind: "app", title: hit.title, value: hit.path }] : hit.kind === "system" ? [{ id: hit.id, kind: "system", title: hit.title, value: hit.id }] : isSetting(hit.id) ? [{ id: hit.id, kind: "setting", title: hit.title, value: "" }] : []))
+      .slice(0, 6),
+  );
+  /** 首页上还摆着的只去掉键和别名。 */
+  const drop = (id: string) => {
+    setHotkey(id, "");
+    setAlias(id, "");
+    if (!isOnHome(id)) dropThing(id);
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: c().text }}>{t("shortcut.others")}</Text>
+          <Text style={{ fontSize: 12, color: c().sub }}>{t("shortcut.othersNote")}</Text>
+        </View>
+        <Input
+          testID="others"
+          autoCorrect={false}
+          accessibilityLabel={t("shortcut.othersFind")}
+          placeholder={t("shortcut.othersFind")}
+          value={text()}
+          onChange={({ value }) => text.set(value)}
+          style={{ ...fieldStyle(c()), width: 180, height: 30, borderRadius: 15, paddingHorizontal: 13, borderWidth: 0, backgroundColor: c().selected, placeholderColor: c().sub }}
+        />
+      </View>
+      <If when={found().length || known().length || text().trim()}>
+        <Group colors={c()}>
+          <Each of={found()} key={(row) => row.id}>
+            {(row) => (
+              <Line colors={c()} icon={<RowIcon row={row()} size={24} />} title={row().title} note={t(KINDS[row().kind as keyof typeof KINDS])}>
+                <Button colors={c()} title={t("chains.addThis")} label={`${t("chains.addThis")}，${row().title}`} onPress={() => { keepThing(row()); text.set(""); }} />
+              </Line>
+            )}
+          </Each>
+          <If when={text().trim() && !found().length}><Line colors={c()} title={t("search.none", { text: text().trim() })} /></If>
+          <If when={!text().trim()}>
+            <Each of={known()} key={(id) => id}>
+              {(id) => (
+                <If when={rowOf(id())}>
+                  {(row) => (
+                    <HotkeyLine colors={c()} icon={<RowIcon row={row()} size={24} />} command={{ id: id(), title: row().title, hotkey: keyOf(id()) }}>
+                      <If when={row().kind !== "chain"}><Button colors={c()} title={t("launcher.remove")} label={t("shortcut.drop", { name: row().title })} onPress={() => drop(id())} /></If>
+                    </HotkeyLine>
+                  )}
+                </If>
+              )}
+            </Each>
+          </If>
+        </Group>
+      </If>
+    </View>
   );
 }
 

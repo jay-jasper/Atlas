@@ -21,7 +21,7 @@ use crate::tools::{calls::Reply, package, runner, store::Source, with_store};
 
 #[cfg_attr(windows, path = "win/child.rs")]
 #[cfg_attr(target_os = "macos", path = "child_mac.rs")]
-mod child;
+pub mod child;
 #[cfg(target_os = "macos")]
 pub use child::allow_more_files;
 use child::{Group, end};

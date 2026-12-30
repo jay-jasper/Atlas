@@ -13,7 +13,7 @@
     "en": "Put CPU and network speed in the menu bar, and choose what else to show and how. Click it for a small window with one row per item; click a row for its details and the busiest apps. Open the monitor desk for graphs.\n\nEach app’s processes are grouped into one row. Expand it, or quit the whole app at once.\n\nThe Network page can record usage by app: today, this month and what each app is connected to. It needs a small program running all the time, so it’s off until you turn it on. If your data plan resets on a certain day, set the month to start then.\n\nThe Power page shows battery health, cycles, and how many watts are going in or out, and notes capacity once a day. Below it are your headphones, mouse and keyboard; macOS asks for Bluetooth access only when you turn that on. Macs without a battery don’t show the battery parts.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low. You draw the lines."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "monitor",
   "color": "green",
   "logo": "assets/logo.svg",
@@ -315,6 +315,29 @@
       "zh": "一直显示处理器和网速，点开看每一样和最忙的应用",
       "en": "Always shows CPU and network speed. Click it for details and the busiest apps"
     },
-    "suggested": true
+    "suggested": true,
+    "menu": [
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "processes",
+        "symbol": "flame"
+      },
+      "-",
+      {
+        "command": "network",
+        "symbol": "network"
+      },
+      {
+        "command": "power",
+        "symbol": "battery.100percent"
+      },
+      {
+        "command": "devices",
+        "symbol": "headphones"
+      }
+    ]
   }
 }

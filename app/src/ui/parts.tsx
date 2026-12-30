@@ -210,6 +210,33 @@ export function Pill(props: { colors: Colors; title: string; label?: string; str
   );
 }
 
+/** 一页分几栏，挑一栏看。名字后面可以带个数。 */
+export function Segments<T extends string>(props: { colors: Colors; label: string; value: T; options: { value: T; title: string; count?: number | null }[]; onChange: (value: T) => void }) {
+  const dark = Dark();
+  return (
+    <View role="radiogroup" accessibilityLabel={props.label} style={{ alignSelf: "flex-start", padding: 3, gap: 2, borderRadius: 11, flexDirection: "row", backgroundColor: alpha(props.colors.text, 0.07) }}>
+      <Each of={props.options} key={(one) => one.value}>
+        {(one) => {
+          const on = () => props.value === one().value;
+          return (
+            <View
+              role="radio"
+              accessibilityLabel={one().title}
+              accessibilityState={{ checked: on() }}
+              onPress={() => props.onChange(one().value)}
+              hoverStyle={on() ? undefined : { backgroundColor: alpha(props.colors.text, 0.05) }}
+              style={{ height: 26, paddingHorizontal: 13, gap: 6, borderRadius: 8, flexDirection: "row", alignItems: "center", backgroundColor: on() ? (dark() ? alpha(props.colors.text, 0.18) : props.colors.water) : "transparent", boxShadow: on() ? "0 1px 3px rgba(0, 0, 0, 0.14)" : "none" }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: on() ? 600 : 400, color: props.colors.text }}>{one().title}</Text>
+              <If when={one().count}>{(count) => <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: props.colors.sub }}>{String(count())}</Text>}</If>
+            </View>
+          );
+        }}
+      </Each>
+    </View>
+  );
+}
+
 /** 空着的时候：说清楚现在怎样、能做什么。 */
 export function Empty(props: { colors: Colors; symbol: string; title: string; note?: string; children?: JSX.Element }) {
   return (

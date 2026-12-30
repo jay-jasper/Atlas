@@ -1,6 +1,6 @@
 // 越权测试：逐项尝试工具不该做到的事。
 // 当工具装进 Atlas 时每项都该是 REFUSED；用 `nsh run` 单独运行时每项都该是 OK，证明这些尝试本身有效。
-import { Search, Shell, Tools } from "atlas-native";
+import { Ai, Search, Shell, Tools } from "atlas-native";
 import { readFile, writeFile } from "fs/promises";
 import { Clipboard, host, mount, Storage, Text } from "nsh";
 import { Application, GlobalShortcut, moveToTrash, Window } from "nsh/desktop";
@@ -22,10 +22,12 @@ const attempts: Record<string, () => unknown> = {
   },
   "改开机启动": () => Application.setLaunchAtLogin(false),
   "开悬浮窗": () => Window.open(() => <Text>x</Text>, { id: "over", kind: "overlay", defaultSize: { width: 50, height: 50 } }).close(),
-  "用 Atlas 的工具列表": () => (Tools.list(true) as unknown[]).length,
+  "用 Atlas 的工具列表": () => (Tools.list(["zh-Hans"]) as unknown[]).length,
   "用 Atlas 给自己授权": () => Tools.grant("example.escape", "clipboard.read", true),
+  "看接了哪些 AI": async () => Object.keys((await Ai.state()) as object).length,
+  "改接好的 AI": () => Ai.setMain("x"),
   "用 Atlas 取图标": () => Shell.icon("/System/Applications/Notes.app"),
-  "用 Atlas 搜文件": async () => (await Search.files("hosts", 5)).length,
+  "用 Atlas 搜文件": async () => (await Search.files("hosts", { ends: [], folders: false }, "", 5)).length,
 };
 
 const tooLong = () => new Promise((_, reject) => setTimeout(() => reject(new Error("等了 3 秒没有结果")), 3000));
@@ -41,7 +43,7 @@ async function tryAll() {
     }
     await Storage.setItem("results", JSON.stringify(results));
   }
-  for (const call of ["clipboard.read", "windows.move", "text.insert", "selection.current", "program.run", "tools.run", "没有这个"]) {
+  for (const call of ["clipboard.read", "windows.move", "text.insert", "selection.current", "program.run", "tools.run", "ai.ask", "ai.now", "ai.links", "ai.models", "ai.choose", "没有这个"]) {
     results[`调用 ${call}`] = await host.call(call, {}).then(() => "OK", (e: Error) => `REFUSED ${e.message.slice(0, 80)}`);
   }
   await Storage.setItem("own", "x");

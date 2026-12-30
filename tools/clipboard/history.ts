@@ -94,6 +94,8 @@ async function make(): Promise<void> {
   if (!columns.some((one) => one.name === "group_id")) {
     await db.run([{ sql: "ALTER TABLE items ADD COLUMN group_id TEXT NOT NULL DEFAULT ''" }, { sql: "ALTER TABLE items ADD COLUMN rank INTEGER NOT NULL DEFAULT 0" }]);
   }
+  // 刚删的先放这里，撤销时搬回去。平时是空的
+  await db.run([{ sql: "CREATE TABLE IF NOT EXISTS gone AS SELECT * FROM items WHERE 0" }]);
 }
 
 /** 上次没来得及记进列表的内容，没人看得到，删掉。 */
@@ -299,6 +301,9 @@ export async function pinnedCount(): Promise<number> {
 }
 export const byId = async (id: string) => (await db.query<Item>(`SELECT ${COLUMNS} FROM items WHERE id = ?`, [id]))[0];
 
+/** 比它新的有几条，好知道要读多少才看得到它。 */
+export const newerThan = async (at: number) => (await db.query<{ n: number }>("SELECT count(*) AS n FROM items WHERE at > ?", [at]))[0]?.n ?? 0;
+
 /** 一条的全部文字；图片是认出来的字。 */
 export const fullText = async (id: string) =>
   (await db.query<{ text: string }>("SELECT CASE kind WHEN 'image' THEN coalesce(ocr, '') ELSE text END AS text FROM items WHERE id = ?", [id]))[0]?.text ?? "";
@@ -321,11 +326,41 @@ export async function recognizeOne(): Promise<"none" | "busy" | "done"> {
   return "done";
 }
 
-/** 用户亲手删的，别的电脑也删。 */
+/** 能撤销多久。 */
+const UNDO_MS = 8000;
+/** 刚删了几条，还能撤销；`0` 是没有。 */
+export const undoable = signal(0);
+let undoing: ReturnType<typeof setTimeout> | undefined;
+
+/** 用户亲手删的。先挪开，过一会儿没撤销才真的删，别的电脑到那时也删。 */
 export async function remove(ids: string[]): Promise<void> {
   if (!ids.length) return;
+  await settle(); // 上一批不等了
+  const these = [JSON.stringify(ids)];
+  await db.run([
+    { sql: "INSERT INTO gone SELECT * FROM items WHERE id IN (SELECT value FROM json_each(?))", params: these },
+    { sql: "DELETE FROM items WHERE id IN (SELECT value FROM json_each(?))", params: these },
+  ]);
+  undoable.set(ids.length);
+  undoing = setTimeout(() => void settle().catch((error: unknown) => console.warn(String(error))), UNDO_MS);
+  touch();
+}
+/** 撤销刚才的删除。这中间又复制过同样的，留新的那条。 */
+export async function undo(): Promise<void> {
+  clearTimeout(undoing);
+  undoable.set(0);
+  await db.run([{ sql: "INSERT OR IGNORE INTO items SELECT * FROM gone" }, { sql: "DELETE FROM gone" }]);
+  touch();
+}
+/** 真的删掉。没等到这一步就退出了的，下次打开时补上。 */
+export async function settle(): Promise<void> {
+  clearTimeout(undoing);
+  undoable.set(0);
+  const ids = (await db.query<{ id: string }>("SELECT id FROM gone WHERE id NOT IN (SELECT id FROM items)")).map((one) => one.id);
+  await db.run([{ sql: "DELETE FROM gone" }]);
+  if (!ids.length) return;
   await sync.put(ids.map((key) => ({ key, deleted: true })));
-  await drop(ids);
+  await clipboard.forget(ids);
 }
 
 async function drop(ids: string[]): Promise<void> {
@@ -335,12 +370,14 @@ async function drop(ids: string[]): Promise<void> {
   touch();
 }
 
-/** 删掉最近 `minutes` 分钟的；`null` 是全部。返回删了几条。 */
+/** 删掉最近 `minutes` 分钟的；`null` 是全部。马上删，不能撤销。返回删了几条。 */
 export async function clear(minutes: number | null, now = Date.now()): Promise<number> {
   const since = minutes === null ? 0 : now - minutes * 60_000;
   const old = await db.query<{ id: string }>("SELECT id FROM items WHERE at >= ?", [since]);
-  await remove(old.map((x) => x.id));
-  return old.length;
+  const ids = old.map((x) => x.id);
+  if (ids.length) await sync.put(ids.map((key) => ({ key, deleted: true })));
+  await drop(ids);
+  return ids.length;
 }
 
 /** 过期的和放不下的，从最旧的删起。置顶的和分组里的不删。 */

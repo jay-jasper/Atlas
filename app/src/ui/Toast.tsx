@@ -8,7 +8,7 @@ import { colors, glass } from "../state";
 import { Button } from "./parts";
 import { homeArea } from "./place";
 
-/** 没做成的多留一会儿，要看清为什么。 */
+/** 没做成的、有按钮的多留一会儿，要看清、来得及点。 */
 const FAILED_MS = 8000;
 const doneMs = () => pref("toastStay") * 1000;
 const SIZE = { width: 560, height: 56 };
@@ -44,7 +44,7 @@ export function progress(text: string | null, cancel?: () => void): void {
 
 export function notify(text: string, failed = false, action: ToastButton | null = null): void {
   working = false;
-  stay = failed ? Math.max(FAILED_MS, doneMs()) : doneMs();
+  stay = failed || action ? Math.max(FAILED_MS, doneMs()) : doneMs();
   if (pref("sounds")) Shell.sound(failed ? "Basso" : "Pop");
   show(text, action);
 }

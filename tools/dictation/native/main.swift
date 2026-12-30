@@ -117,6 +117,16 @@ final class Dictation {
             if lock.withLock({ waiting == nil }) { finish() }
         }
     }
+    /// 等着 AI 整理的原话。
+    private var raw: String?
+    /// 整理好的送回来了。已经照原话打过就不要了。
+    func tidied(_ text: String) { if raw != nil { type(text) } }
+    private func type(_ text: String) {
+        (raw, busy) = (nil, false)
+        pill.hide()
+        let typed = put(text)
+        tell(["text": text, "typed": typed, "seconds": Date().timeIntervalSince(began)])
+    }
     private func finish() {
         guard let ears, !cancelled else { busy = false; pill.hide(); return }
         self.ears = nil
@@ -125,12 +135,15 @@ final class Dictation {
             do { try await ears.finish() } catch { problem = explain(error) }
             // 识别收尾和回主线程的字差一步
             DispatchQueue.main.async { [self] in
-                busy = false
-                pill.hide()
                 let text = tidy(sure + (problem.isEmpty ? "" : maybe)).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { if !problem.isEmpty { tell(["problem": problem]) }; return }
-                let typed = put(text)
-                tell(["text": text, "typed": typed, "seconds": Date().timeIntervalSince(began)])
+                guard !text.isEmpty else { busy = false; pill.hide(); if !problem.isEmpty { tell(["problem": problem]) }; return }
+                guard options.tidy, text.count >= 6 else { return type(text) }
+                // 交给工具去问 AI，送回来的才打；太久没回来就照原话打
+                pill.words_(say("正在用 AI 整理", "Tidying up with AI"))
+                raw = text
+                tell(["heard": text])
+                let mine = began
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [self] in if raw != nil, began == mine { type(text) } }
             }
         }
     }
@@ -161,7 +174,7 @@ func put(_ text: String) -> Bool {
     return true
 }
 
-struct Options { var (key, language, mic, hints, pill) = ("right-option", "zh-CN", "", [String](), true); var place: [Double]? }
+struct Options { var (key, language, mic, hints, pill, tidy) = ("right-option", "zh-CN", "", [String](), true, false); var place: [Double]? }
 var options = Options()
 let dictation = Dictation()
 /// 按住说话用哪个键：编号，和它按着时的标记。
@@ -193,8 +206,9 @@ default: break
 }
 var asked = false
 listen { message in
+    if message["do"] as? String == "put" { return dictation.tidied(message["text"] as? String ?? "") }
     if message["do"] as? String == "toggle" { return dictation.listening ? dictation.stop() : dictation.start() }
-    options = Options(key: message["key"] as? String ?? "right-option", language: message["language"] as? String ?? "zh-CN", mic: message["mic"] as? String ?? "", hints: message["hints"] as? [String] ?? [], pill: message["pill"] as? Bool ?? true, place: message["place"] as? [Double])
+    options = Options(key: message["key"] as? String ?? "right-option", language: message["language"] as? String ?? "zh-CN", mic: message["mic"] as? String ?? "", hints: message["hints"] as? [String] ?? [], pill: message["pill"] as? Bool ?? true, tidy: message["tidy"] as? Bool ?? false, place: message["place"] as? [Double])
     if options.key.isEmpty { tap.on = false } else if tap.on == false, !asked || AXIsProcessTrusted() { asked = true; allowed { tap.on = !options.key.isEmpty } }
 }
 stay()

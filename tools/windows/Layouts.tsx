@@ -1,8 +1,8 @@
 // 工作台的“布局”页：左边是存好的几套，中间按真实位置画出每个窗口，下面起名、放回去；没放好的逐个写原因。
-import { accent, Act, commands, fade, page, perform, type Rect, say, saveSetting, Segments, setting, SideHead, Symbol, toast, Toggle, windows } from "atlas-sdk";
+import { accent, Act, fade, page, perform, type Rect, say, saveSetting, Segments, setting, SideHead, Symbol, toast, Toggle, windows } from "atlas-sdk";
 import { cleanup, effect, Image, keymap, resource, Scroll, signal, Text, untracked, View } from "nsh";
-import { ShortcutInput } from "nsh/base";
 import { windowState } from "nsh/desktop";
+import { KeyBox } from "../shared/KeyBox";
 import { allLayouts, current, forgetLayout, keepLayout, type Layout, layoutById, layoutsReady, nameFor, newId, restoreLayout, resultOf, sayDone, type Slot } from "./sets";
 import { Box, NameBox } from "./parts";
 
@@ -271,7 +271,7 @@ export function Layouts(props: { ignored: string[] }) {
             <NameBox hint={nameFor(slots()) || say("例如“写作”", "For example “Writing”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
           </Box>
           <If when={kept()}>
-            <Box width={172} caption={say("快捷键", "Shortcut")}><Each of={[id()!]}>{(one) => <KeyBox id={one()} />}</Each></Box>
+            <Box width={172} caption={say("快捷键", "Shortcut")}><Each of={[id()!]}>{(one) => <KeyBox id={one()} label={say("这个布局的快捷键", "Shortcut for this layout")} />}</Each></Box>
           </If>
           <View style={{ paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
             <If when={kept()} else={<Act strong title={say("存成布局", "Save layout")} disabled={!slots().length} onPress={() => perform(save)} />}>
@@ -293,38 +293,5 @@ export function Layouts(props: { ignored: string[] }) {
         </View>
       </View>
     </View>
-  );
-}
-
-/** 录这个布局的快捷键。 */
-function KeyBox(props: { id: string }) {
-  const id = untracked(() => props.id);
-  const keys = signal("");
-  const problem = signal<string | null>(null);
-  const focused = signal(false);
-  const load = () => commands.hotkeys().then((all) => {
-    const mine = all.find((one) => one.id === id);
-    keys.set(mine?.keys ?? "");
-    problem.set(mine?.problem ?? null);
-  }, (error: unknown) => console.warn(String(error)));
-  void load();
-  const record = async (next: string) => {
-    if (!(await commands.setHotkey(id, next).catch(() => false))) toast(say("这个键用不了，要带上 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
-    setTimeout(() => void load(), 250); // 登记要一点时间
-  };
-  return (
-    <>
-      <ShortcutInput
-        accessibilityLabel={say("这个布局的快捷键", "Shortcut for this layout")}
-        placeholder={say("录快捷键", "Record")}
-        value={keys()}
-        onChange={({ value }) => void record(value)}
-        onFocus={() => focused.set(true)}
-        onBlur={() => focused.set(false)}
-        class="text-sm"
-        style={{ ...{ color: keys() ? page().text : page().sub }, height: 28, paddingHorizontal: 10, borderRadius: 7, justifyContent: "center", backgroundColor: page().selected, boxShadow: focused() ? `0 0 0 2px ${accent()}` : "none" }}
-      />
-      <If when={problem()}>{(why) => <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{why()}</Text>}</If>
-    </>
   );
 }

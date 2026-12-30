@@ -166,6 +166,7 @@ export function Gallery(props: { settings?: boolean }) {
       ...own("redact", say("自动打码", "Redact"), "eye.slash", () => redact(path)),
       ...own("beautify", say("美化", "Beautify"), "wand.and.stars", () => beautify(path)),
       ...(one ? other("l", say("翻译", "Translate"), "character.bubble") : []),
+      ...other("q", say("拿去问 AI", "Ask AI"), "bubble.left.and.text.bubble.right"),
       ...other("u", say("上传", "Upload"), "icloud.and.arrow.up"),
       ...(all.length === 1 ? [{ id: "open", title: say("用默认应用打开", "Open in default app"), symbol: "arrow.up.forward.app", key: "mod+o", run: () => ask("open", all[0]!.path) }] : []),
       { id: "reveal", title: say("在访达里显示", "Show in Finder"), symbol: "magnifyingglass", key: "mod+shift+f", run: () => ask("reveal", ...all.map((s) => s.path)) },

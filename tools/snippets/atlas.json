@@ -13,7 +13,7 @@
     "en": "Save addresses, sign-offs and replies you type all the time, then expand them with a short abbreviation.\n\nSnippets can include parts that change, such as the date or what’s on the clipboard. Prefer not to use abbreviations? Search and press Return. The library window helps you organize with tags, and you can import from other tools.\n\nIt only checks whether an abbreviation was just typed, and never stores what it reads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "clipboard-text",
   "color": "indigo",
   "logo": "assets/logo.svg",
@@ -106,6 +106,9 @@
         "en": "Snippets"
       },
       "mode": "view",
+      "accepts": [
+        "search"
+      ],
       "hotkey": "ctrl+alt+s",
       "icon": "assets/search.svg",
       "keywords": [

@@ -25,3 +25,4 @@
 
 # isolated Codex worktrees
 .worktrees/
+/app/ai/target/

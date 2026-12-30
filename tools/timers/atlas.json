@@ -13,7 +13,7 @@
     "en": "Type “25 min tea” and it starts. Run several at once, each with its own name, or say “until 18:30”. There’s a stopwatch that keeps every lap.\n\nIt’s a Pomodoro timer too: write down what you’re working on, focus for a while, then rest, with a longer break after a few. Time asleep doesn’t count, and you can add five minutes when you’re on a roll. A weekly chart shows how long you focused each day.\n\nOn a Mac you can keep it in the menu bar. It shows what matters most right now. Hold the icon and drag down, further for longer, then let go and give it a name."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -237,7 +237,102 @@
       "zh": "写着最要紧的那个还剩多久：到了的、专注、最快到的计时器；按住图标往下拖，松手就定好时间",
       "en": "Shows what matters most: a timer that’s up, your focus session, or the next one due. Hold the icon and drag down to set a timer"
     },
-    "suggested": true
+    "suggested": true,
+    "menu": [
+      {
+        "title": {
+          "zh": "定一个计时器",
+          "en": "Set a timer"
+        },
+        "symbol": "timer",
+        "items": [
+          {
+            "command": "new",
+            "text": "3 min",
+            "title": {
+              "zh": "3 分钟",
+              "en": "3 minutes"
+            }
+          },
+          {
+            "command": "new",
+            "text": "5 min",
+            "title": {
+              "zh": "5 分钟",
+              "en": "5 minutes"
+            }
+          },
+          {
+            "command": "new",
+            "text": "10 min",
+            "title": {
+              "zh": "10 分钟",
+              "en": "10 minutes"
+            }
+          },
+          {
+            "command": "new",
+            "text": "15 min",
+            "title": {
+              "zh": "15 分钟",
+              "en": "15 minutes"
+            }
+          },
+          {
+            "command": "new",
+            "text": "30 min",
+            "title": {
+              "zh": "30 分钟",
+              "en": "30 minutes"
+            }
+          },
+          {
+            "command": "new",
+            "text": "60 min",
+            "title": {
+              "zh": "60 分钟",
+              "en": "60 minutes"
+            }
+          },
+          "-",
+          {
+            "command": "list",
+            "title": {
+              "zh": "自己写时间…",
+              "en": "Type a time…"
+            }
+          }
+        ]
+      },
+      "-",
+      {
+        "title": {
+          "zh": "专注",
+          "en": "Focus"
+        }
+      },
+      {
+        "command": "focus",
+        "symbol": "play"
+      },
+      {
+        "command": "focus-more",
+        "symbol": "plus"
+      },
+      {
+        "command": "focus-stop",
+        "symbol": "stop"
+      },
+      "-",
+      {
+        "command": "watch",
+        "symbol": "stopwatch"
+      },
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      }
+    ]
   },
   "settings": [
     {

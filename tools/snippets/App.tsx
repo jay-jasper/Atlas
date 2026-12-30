@@ -336,6 +336,10 @@ async function begin(): Promise<void> {
     if (!menuBar.on()) return;
     // 不写内容就只有工具的图标
     menuBar.set(paused() ? { parts: [{ icon: "assets/search.svg" }, { symbol: "pause.fill" }], tip: pauseNote() } : { tip: say("文字片段", "Snippets") });
+    menuBar.menu([
+      { command: "search", symbol: "magnifyingglass" }, { command: "new", symbol: "plus" }, { command: "library", symbol: "macwindow" }, "-",
+      { command: "pause", title: say("打缩写就展开", "Expand keywords as you type"), on: !paused() }, "-", "import", "export",
+    ]);
   });
   effect(() => {
     const when = setting<string>("when");

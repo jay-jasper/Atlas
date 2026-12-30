@@ -14,10 +14,10 @@ use windows::{
         System::{Com::CoTaskMemFree, Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess}},
         UI::{
             Shell::*,
-            WindowsAndMessaging::{PostMessageW, SW_MINIMIZE, SW_SHOWNORMAL, ShowWindowAsync, WM_CLOSE},
+            WindowsAndMessaging::{GetForegroundWindow, PostMessageW, SW_MINIMIZE, SW_SHOWNORMAL, ShowWindowAsync, WM_CLOSE},
         },
     },
-    core::{HSTRING, Interface, PWSTR, w},
+    core::{HSTRING, Interface, PCWSTR, PWSTR, w},
 };
 
 pub use crate::windows::ax::screen_reader;
@@ -36,6 +36,35 @@ pub struct App {
     /// 其他能搜到它的名字。
     pub aliases: Vec<String>,
     pub path: PathBuf,
+}
+
+/// 系统设置的一页。和 Mac 那边一样的样子；这里没有更细的，`page` 总是空的。
+pub struct Setting {
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub link: String,
+    pub page: String,
+}
+const PAGES: &[(&str, &str, &str)] = &[
+    ("bluetooth", "蓝牙和设备", "Bluetooth & devices"), ("network-wifi", "Wi-Fi", "Wi-Fi"), ("network-vpn", "VPN", "VPN"), ("network-proxy", "代理", "Proxy"),
+    ("network-status", "网络和 Internet", "Network & internet"), ("display", "屏幕", "Display"), ("nightlight", "夜间模式", "Night light"), ("sound", "声音", "Sound"),
+    ("notifications", "通知", "Notifications"), ("quiethours", "专注", "Focus"), ("powersleep", "电源和电池", "Power & battery"), ("storagesense", "存储", "Storage"),
+    ("multitasking", "多任务处理", "Multitasking"), ("clipboard", "剪贴板", "Clipboard"), ("about", "系统信息", "About"), ("printers", "打印机和扫描仪", "Printers & scanners"),
+    ("mousetouchpad", "鼠标", "Mouse"), ("devices-touchpad", "触摸板", "Touchpad"), ("typing", "输入", "Typing"), ("personalization-background", "背景", "Background"),
+    ("colors", "颜色", "Colors"), ("themes", "主题", "Themes"), ("lockscreen", "锁屏界面", "Lock screen"), ("taskbar", "任务栏", "Taskbar"),
+    ("appsfeatures", "安装的应用", "Installed apps"), ("defaultapps", "默认应用", "Default apps"), ("startupapps", "启动", "Startup"), ("yourinfo", "帐户信息", "Your info"),
+    ("signinoptions", "登录选项", "Sign-in options"), ("dateandtime", "日期和时间", "Date & time"), ("regionlanguage", "语言和区域", "Language & region"),
+    ("easeofaccess", "辅助功能", "Accessibility"), ("privacy", "隐私和安全性", "Privacy & security"), ("windowsupdate", "Windows 更新", "Windows Update"),
+];
+pub fn settings(chinese: bool) -> Vec<Setting> {
+    let pick = |zh: &str, en: &str| if chinese { (zh.to_owned(), en.to_owned()) } else { (en.to_owned(), zh.to_owned()) };
+    PAGES
+        .iter()
+        .map(|(link, zh, en)| {
+            let (name, other) = pick(zh, en);
+            Setting { name, aliases: vec![other], link: format!("ms-settings:{link}"), page: String::new() }
+        })
+        .collect()
 }
 
 /// 上次看到的应用：编号（见 `ax::Program::id`）、名字、位置、程序文件。
@@ -133,10 +162,53 @@ fn exists(path: &Path) -> bool {
     path.to_string_lossy().starts_with(FOLDER) || path.exists()
 }
 
-/// 打开应用或文件。文件已经不在时返回 `false`。
+/// 打开应用、文件或系统设置的一页。文件已经不在时返回 `false`。
 pub fn open(path: &Path) -> bool {
+    if let Some(link) = path.to_str().filter(|p| p.starts_with("ms-settings:")) {
+        return open_link(link);
+    }
     com();
     exists(path) && unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL) }.0 as usize > 32
+}
+
+/// 系统不给名单，由它自己的小窗挑，见 `open_with`。
+pub fn openers(_: &Path) -> Vec<(PathBuf, String)> {
+    vec![]
+}
+/// 打开系统的“打开方式”。
+pub fn open_with(path: &Path, _: &Path) -> bool {
+    path.exists() && Command::new("rundll32.exe").arg("shell32.dll,OpenAs_RunDLL").arg(path).spawn().is_ok()
+}
+/// 正在最前面就最小化，开着就拿到前面，没开就打开。给应用的快捷键用。
+pub fn toggle(path: &Path) -> bool {
+    let Some(id) = id_of(path) else { return open(path) };
+    let windows = ax::of_program(&id);
+    let front = unsafe { GetForegroundWindow() };
+    if windows.iter().any(|(window, _)| *window == front) {
+        return control(path, "hide");
+    }
+    match windows.first().and_then(|(window, _)| ax::handle(window.0 as usize as u32).ok()) {
+        Some(window) => {
+            window.raise();
+            true
+        }
+        None => open(path),
+    }
+}
+
+/// 移到回收站。没移成是 `None`；系统不说放到了哪里，所以里面总是空的。
+pub fn trash(path: &Path) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStrExt;
+    path.symlink_metadata().ok()?;
+    let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
+    // 太大放不进回收站时系统会问，不会悄悄彻底删掉
+    let flags = FOF_ALLOWUNDO | FOF_WANTNUKEWARNING | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+    let mut job = SHFILEOPSTRUCTW { wFunc: FO_DELETE, pFrom: PCWSTR(from.as_ptr()), fFlags: flags.0 as u16, ..Default::default() };
+    // SAFETY: 路径用完才释放，末尾有两个零
+    (unsafe { SHFileOperationW(&mut job) } == 0 && !job.fAnyOperationsAborted.as_bool()).then(PathBuf::new)
+}
+pub fn put_back(_: &Path, _: &Path) -> bool {
+    false
 }
 
 /// 正在运行、有界面的应用。
@@ -187,13 +259,13 @@ fn act(window: HWND, pid: i32, what: &str) {
     }
 }
 
-/// 在文件管理器里选中它。
 /// 用默认的浏览器或邮件打开。
 pub fn open_link(link: &str) -> bool {
     com();
     unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(link), None, None, SW_SHOWNORMAL) }.0 as usize > 32
 }
 
+/// 在文件管理器里选中它。
 pub fn reveal(path: &Path) -> bool {
     use std::os::windows::process::CommandExt;
     let target = known(|k| k.path == path).and_then(|k| k.target);
@@ -203,10 +275,10 @@ pub fn reveal(path: &Path) -> bool {
 }
 
 /// 把文件本身放进剪贴板。
-pub fn copy_file(path: &Path) -> bool {
-    if !path.exists() {
-        return false;
+pub fn copy_files(paths: &[PathBuf]) -> bool {
+    if paths.is_empty() || !paths.iter().all(|path| path.exists()) {
+        return false; // 少了一个也不算复制好了
     }
-    board::write(&Snapshot(vec![vec![(board::FILE.into(), url_of(&path.to_string_lossy()).into_bytes())]]), false);
+    board::write(&Snapshot(paths.iter().map(|path| vec![(board::FILE.into(), url_of(&path.to_string_lossy()).into_bytes())]).collect()), false);
     true
 }

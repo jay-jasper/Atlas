@@ -1,16 +1,15 @@
 // AI 对话的大窗口：左边是以前的对话，中间像写信一样一问一答，下面写。
-import { accent, Act, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openCommand, page, perform, program, say, SearchBox, SideHead, SideItem, Symbol } from "atlas-sdk";
+import { accent, Act, ai, AiTrouble, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openWindow, page, perform, program, say, SearchBox, SideHead, SideItem } from "atlas-sdk";
 import { cleanup, effect, type InputRef, keymap, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { nameOf, pathOf } from "../shared/files";
-import { isCommand, type Kind, kindName, options, service } from "./model";
+import { isImage } from "./model";
 import { Reply } from "./Reply";
 import { all } from "./skills";
 import { spanOf } from "./spans";
-import { type Chat, changed, chats, drop, isImage, rename, type Row, talk } from "./talk";
+import { type Chat, changed, chats, drop, rename, type Row, talk } from "./talk";
 
-const KINDS: Kind[] = ["claude", "codex", "anthropic", "openai", "ollama"];
 /** 一行字别太长，读着累。 */
 const WIDE = 680;
 const spanName = (n: number) => [say("今天", "Today"), say("最近七天", "Last 7 days"), say("更早", "Earlier")][n]!;
@@ -81,7 +80,6 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
   const send = () => {
     const [text, files] = [draft().trim(), images()];
     if (one.busy() || (!text && !files.length)) return;
-    if (!one.kind()) return void openCommand("setup");
     draft.set("");
     images.set([]);
     atEnd = true;
@@ -93,12 +91,25 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
     const file = await program.json<string>("chat", ["shot"], { seconds: 300 });
     if (file) add([file]);
   };
-  const choose = () =>
+  const choose = async () => {
+    const [links, now] = [await ai.links(), one.using()];
+    if (!links.length) return ai.connect();
     void Menu.popup([
-      ...KINDS.map((kind) => ({ label: `${kindName(kind)}${service(kind).model ? `  ${service(kind).model}` : ""}`, checked: one.kind() === kind, enabled: !one.busy(), onSelect: () => one.use(kind) })),
+      ...links.map((link) => ({ label: link.name, checked: now?.id === link.id, enabled: !one.busy(), onSelect: () => one.use(link) })),
       { type: "separator" as const },
-      { label: say("AI 设置", "AI settings"), onSelect: () => void openCommand("setup") },
+      ...(now && !one.busy() ? [{ label: say("换一个模型", "Change the model"), onSelect: () => void perform(pickModel) }] : []),
+      { label: say("设置", "Settings"), onSelect: () => void openWindow("setup") },
     ]);
+  };
+  const pickModel = async () => {
+    const link = one.using()!;
+    const models = await ai.models(link.id);
+    void Menu.popup([
+      { label: say("用平时的", "The usual one"), checked: !one.model(), onSelect: () => one.use(link) },
+      { type: "separator" as const },
+      ...models.map((model) => ({ label: model.name, checked: one.model() === model.id, onSelect: () => one.use(link, model.id) })),
+    ]);
+  };
   const skill = () => void Menu.popup(all().map((s) => ({ label: s.title, onSelect: () => { draft.set(`${s.prompt}\n\n${draft()}`); box?.focus(); } })));
   const here = { when: "always", scope: "window" } as const;
   keymap.bind("mod+enter", send, here);
@@ -110,8 +121,8 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
   };
   return (
     <View style={{ flex: 1 }} onFileDrop={({ uris }) => add(uris.map(pathOf))}>
-      <DeskBar title={say("AI 对话", "AI chat")} note={one.kind() ? kindName(one.kind()!) : ""}>
-        <Act title={one.kind() ? service(one.kind()!).model || say("换一个 AI", "Change AI") : say("选一个 AI", "Choose an AI")} symbol="cpu" onPress={choose} />
+      <DeskBar title={say("AI 对话", "AI chat")} note={one.using()?.name ?? ""}>
+        <Act title={one.model() || (one.using() ? say("换一个 AI", "Change AI") : say("接一个 AI", "Connect an AI"))} symbol="cpu" onPress={() => perform(choose)} />
         <If when={one.chat()}>
           {(chat) => <Act bare symbol="trash" title={say("删除这个对话", "Delete this chat")} onPress={() => perform(async () => { if (await drop(chat())) props.gone(); })} />}
         </If>
@@ -120,8 +131,8 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
         when={one.turns().length}
         else={
           <If when={one.loaded()}>
-            <Nothing symbol="bubble.left.and.text.bubble.right" title={say("想问什么", "What’s on your mind?")} note={one.kind() ? (isCommand(one.kind()!) ? say(`用你在终端里登录好的 ${kindName(one.kind()!)}`, `Uses the ${kindName(one.kind()!)} you signed in to in Terminal`) : undefined) : say("先选一个 AI：本机装的命令、自己的密钥，或者本地模型", "Choose an AI first: a command on this Mac, your own key, or a local model")}>
-              <If when={!one.kind()}><Act strong title={say("AI 设置", "AI settings")} onPress={() => openCommand("setup")} /></If>
+            <Nothing symbol="bubble.left.and.text.bubble.right" title={say("想问什么", "What’s on your mind?")} note={one.using() ? undefined : say("先接一个 AI：本机装的命令、ChatGPT 套餐、自己的密钥，或者本机的模型", "Connect an AI first: a command on this Mac, a ChatGPT plan, your own key, or a local model")}>
+              <If when={!one.using()}><Act strong title={say("去接入", "Connect an AI")} onPress={() => ai.connect()} /></If>
             </Nothing>
           </If>
         }
@@ -184,7 +195,7 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
   );
 }
 
-function Turn(props: { turn: Row; live: boolean; last: boolean; again: () => Promise<void> }) {
+function Turn(props: { turn: Row; live: boolean; last: boolean; again: (link?: string) => Promise<void> }) {
   const turn = () => props.turn;
   return props.turn.role === "user" ? (
     <View style={{ alignSelf: "flex-end", maxWidth: "82%", paddingHorizontal: 16, paddingVertical: 10, gap: 4, borderRadius: 20, backgroundColor: accent() }}>
@@ -197,9 +208,8 @@ function Turn(props: { turn: Row; live: boolean; last: boolean; again: () => Pro
       <If when={props.live && !turn().text}><Text style={{ fontSize: 14, color: page().sub }}>{say("在想", "Thinking")}</Text></If>
       <If when={turn().failed}>
         {(why) => (
-          <View style={{ padding: 12, gap: 9, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.1) }}>
-            <Symbol name="exclamationmark.triangle" size={14} color={accent()} />
-            <Text accessibilityLiveRegion="polite" style={{ flex: 1, userSelect: "text", fontSize: 13, lineHeight: 19, color: page().text }}>{say(`没答完：${why()}`, `Didn’t finish: ${why()}`)}</Text>
+          <View style={{ padding: 12, borderRadius: 14, backgroundColor: fade(accent(), 0.1) }}>
+            <AiTrouble error={why()} again={props.last ? props.again : undefined} />
           </View>
         )}
       </If>
@@ -208,7 +218,7 @@ function Turn(props: { turn: Row; live: boolean; last: boolean; again: () => Pro
           <If when={turn().text}>
             <Act bare symbol="doc.on.doc" title={say("复制回答", "Copy the answer")} onPress={() => perform(() => copyText(turn().text))} />
           </If>
-          <If when={props.last}><Act bare symbol="arrow.clockwise" title={say("重新回答", "Answer again")} onPress={() => perform(props.again)} /></If>
+          <If when={props.last}><Act bare symbol="arrow.clockwise" title={say("重新回答", "Answer again")} onPress={() => perform(() => props.again())} /></If>
         </View>
       </If>
     </View>

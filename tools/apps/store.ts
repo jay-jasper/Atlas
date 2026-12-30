@@ -42,8 +42,9 @@ async function alone<T>(work: () => Promise<T>): Promise<T> {
     void load();
   }
 }
-export async function remove(paths: string[]): Promise<{ moved: string[]; failed: string[]; gone: boolean }> {
-  return alone(() => program.json("appclean", ["remove"], { input: JSON.stringify(paths), seconds: 300 }));
+/** `app` 是清单属于哪个应用；开着的话，只清数据也会先退出它。 */
+export async function remove(app: string, paths: string[]): Promise<{ moved: string[]; failed: string[]; gone: boolean }> {
+  return alone(() => program.json("appclean", ["remove", app], { input: JSON.stringify(paths), seconds: 300 }));
 }
 export async function undo(): Promise<void> {
   const done = await alone(() => program.json<{ back: number; failed: string[] }>("appclean", ["undo"], { seconds: 300 }));

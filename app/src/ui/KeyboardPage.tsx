@@ -10,7 +10,7 @@ import { PrefChoice } from "./Pref";
 import { Section } from "./Settings";
 
 const mac = platform.os === "macos";
-const FIXED = [["mod+k", "keys.more"], ["mod+e", "keys.edit"], ["mod+1", "keys.nth"], ["tab", "keys.tab"], ["up", "keys.past"], ...(mac ? [["mod+y", "keys.look"] as const] : [])] as const;
+const FIXED = [["mod+k", "keys.more"], ["mod+e", "keys.edit"], ["mod+1", "keys.nth"], ["tab", "keys.tab"], ["up", "keys.past"], ["mod+enter", "keys.reveal"], ["mod+t", "keys.hand"], ["shift+down", "keys.take"], ["mod+o", "keys.openWith"], ...(mac ? [["mod+y", "keys.look"] as const] : [])] as const;
 
 export function Keyboard() {
   const all = resource(() => Shell.keyboards().catch(() => []));

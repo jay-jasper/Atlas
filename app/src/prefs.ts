@@ -16,7 +16,7 @@ const text = (usual = "", fits = /^[^]{0,2000}$/): Rule<string> => ({ usual, ok:
 const list = <T = string>(usual: T[], fits: (one: T) => boolean = (one) => typeof one === "string"): Rule<T[]> => ({ usual, ok: (value) => Array.isArray(value) && value.every((one) => one !== null && fits(one as T)) });
 
 /** 搜出来的分几种，能逐种关掉、换顺序。 */
-export const SOURCES = ["command", "app", "setting", "file", "web"] as const;
+export const SOURCES = ["command", "app", "system", "setting", "file"] as const;
 export type Source = (typeof SOURCES)[number];
 /** 不想再搜到的。文件夹里的也都不显示。 */
 export interface Hidden { id: string; title: string }
@@ -50,7 +50,7 @@ export const PREFS = {
   city: text(),
   // 搜什么
   sources: list([...SOURCES] as string[]),
-  off: list<string>(["web"]),
+  off: list<string>([]),
   order: one("best", "mine"),
   hidden: list<Hidden>([], (it) => typeof it.id === "string" && typeof it.title === "string"),
   pinned: list<string>([]),
@@ -58,6 +58,8 @@ export const PREFS = {
   care: one("usual", "loose", "strict"),
   pinyin: flag(true),
   learn: flag(true),
+  /** 在搜索框里按 Tab 问 AI。 */
+  askTab: flag(true),
   history: flag(true),
   selection: flag(true),
   // 怎么显示
@@ -65,8 +67,10 @@ export const PREFS = {
   density: one("usual", "tight", "roomy"),
   side: flag(true),
   preview: flag(true),
-  // 没搜到时去哪
-  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.translate/look", "files", "market"]),
+  // 拿打的字还能去哪
+  elsewhere: list(["web", "atlas.chat/chat", "atlas.translate/translate", "atlas.translate/look", "dict", "files", "atlas.clipboard/history", "atlas.snippets/search", "market"]),
+  /** 搜到了也列在最后；关掉就只在没搜到时列。 */
+  always: flag(true),
   engine: one("auto", "google", "bing", "baidu", "duckduckgo", "custom"),
   engineUrl: text(),
   // 按键

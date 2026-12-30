@@ -1,21 +1,49 @@
 // 剪贴板库：像翻相册一样翻复制过的东西。左边挑类型、分组和来源，中间按天排的卡片，右边看全文、改名、动手。
 import { accent, Act, clipboard, Desk, DeskBar, fade, inkOn, Nothing, openCommand, page, perform, say, SearchBox, Sheet, SideHead, SideItem, Symbol, toast } from "atlas-sdk";
-import { type ContextMenuEvent, computed, effect, Image, type InputRef, keymap, linkedSignal, List, type ListRef, type PressEvent, resource, Scroll, signal, Storage, Text, untracked, View } from "nsh";
-import { Input } from "nsh/base";
+import { type ContextMenuEvent, cleanup, computed, effect, Image, type InputRef, keymap, linkedSignal, type JSX, List, type ListRef, type PressEvent, resource, Scroll, signal, Storage, Text, untracked, View } from "nsh";
+import { Input, Tooltip } from "nsh/base";
 import { Menu, type MenuItem } from "nsh/desktop";
-import { type Deed, deedsFor, openIt, paste, reveal, toSnippet } from "./actions";
-import { addGroup, ago, bytes, dayOf, type Filter, FILTERS, find, fullText, type Group, groups, type Item, movePin, narrowed, PAGE, pin, putIn, removeGroup, rename, renameGroup, type Scope, totals, version, WHENS } from "./history";
+import { KeyBox } from "../shared/KeyBox";
+import { type Deed, deedsFor, openIt, paste, reveal, toAi, toSnippet, undoDeed } from "./actions";
+import { addGroup, ago, bytes, dayOf, type Filter, find, fullText, type Group, groups, type Item, KINDS, movePin, narrowed, newerThan, PAGE, pin, putIn, removeGroup, rename, renameGroup, type Scope, type Totals, totals, undoable, version, WHENS } from "./history";
+import { dropKey, keyOf, renameKey, setKey } from "./keys";
 import { hasText, KIND_NAMES, thumbnail, titleOf, WHEN_NAMES } from "./look";
 import { Rules, Shapes } from "./Rules";
 import { flip, isOpen, isSecret, shown } from "./secret";
 
 const SYMBOLS: Record<Filter, string> = { all: "tray.full", pinned: "pin", text: "text.alignleft", link: "link", color: "paintpalette", image: "photo", file: "doc" };
-const CARD = { least: 190, height: 148, gap: 14 };
+/** `low` 是一行里全是短的时候。 */
+const CARD = { least: 168, height: 148, low: 92, foot: 30, gap: 12 };
+const SHELVES = ["all", "pinned"] as const;
 const EDGE = 22;
 const SIDE = 300;
 /** 第一次用的那一条看过了。 */
 const MET = "met";
 const ARROWS = ["up", "down", "left", "right"] as const;
+
+/** 一眼就看完的：颜色、链接、文件、一句话。 */
+const brief = (item: Item) => (item.kind === "text" ? !item.name && item.text.length <= 40 && !item.text.trim().includes("\n") : item.kind !== "image");
+/** 要占两格的：横着的图，和读得久的字。 */
+const large = (item: Item) => (item.kind === "image" ? (item.width ?? 0) > (item.height ?? 0) * 1.25 : item.kind === "text" && (item.text.length + (item.text.match(/[\u2e80-\uffff]/g)?.length ?? 0) > 150 || // 汉字占两个字母宽
+    item.text.trim().split("\n").length > 5));
+interface Line { id: string; cards: { item: Item; span: number }[]; low: boolean }
+
+/** 应用的图标，读过的不再读。 */
+const icons = signal<Record<string, string>>({});
+const tried = new Set<string>();
+function wantIcons(apps: string[]): void {
+  const fresh = apps.filter((app) => app && !tried.has(app));
+  if (!fresh.length) return;
+  fresh.forEach((app) => tried.add(app));
+  void clipboard.icons(fresh).then((found) => icons.update((all) => ({ ...all, ...found })), (error: unknown) => console.warn(String(error)));
+}
+function AppIcon(props: { app: string; size: number }) {
+  return (
+    <If when={icons()[props.app]} else={<View style={{ width: props.size, alignItems: "center" }}><Symbol name="app.dashed" size={props.size * 0.8} /></View>}>
+      {(src) => <Image src={src()} style={{ width: props.size, height: props.size, pointerEvents: "none" }} />}
+    </If>
+  );
+}
 
 /** 右键菜单和“更多”：按用、整理、删除分成几段。 */
 const menuOf = (deeds: Deed[]): MenuItem[] => deeds.flatMap((deed, i) => [
@@ -23,7 +51,7 @@ const menuOf = (deeds: Deed[]): MenuItem[] => deeds.flatMap((deed, i) => [
   { label: deed.title, shortcut: i ? deed.shortcut : "enter", onSelect: () => void perform(deed.run) },
 ]);
 
-export function Library(props: { /** 一打开就到设置。 */ rules?: boolean }) {
+export function Library(props: { /** 一打开就到设置。 */ rules?: boolean; /** 系统不让读剪贴板。 */ blocked?: boolean }) {
   const scope = signal<Scope>({ kind: "all" });
   const rules = signal(props.rules === true);
   const text = signal("");
@@ -52,41 +80,60 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
   };
   const sums = resource(() => ({ version: version() }), totals);
   const shelves = resource(() => ({ version: version() }), groups);
-  const chosen = computed(() => items().filter((item) => picked().includes(item.id)));
+  /** 照点的先后，粘贴也是这个先后。 */
+  const chosen = computed(() => picked().flatMap((id) => items().find((item) => item.id === id) ?? []));
+  effect(() => wantIcons([...new Set([...(sums()?.sources ?? []), ...items().slice(0, PAGE)].map((one) => one.source))]));
   const columns = () => Math.max(1, Math.floor((width() - EDGE * 2 + CARD.gap) / (CARD.least + CARD.gap)));
   const byHand = () => scope().kind === "pinned";
   /** 每天一个标题，下面一行行卡片。置顶的照用户排的顺序，不分天。 */
   const rows = computed(() => {
-    const out: ({ id: string; day: string } | { id: string; cards: Item[] })[] = [];
+    const out: ({ id: string; day: string } | Line)[] = [];
     let day = "";
+    let left = 0;
     for (const item of items()) {
       const at = byHand() ? "" : dayOf(item.at);
-      if (at !== day) out.push({ id: `day ${(day = at)}`, day: at });
+      if (at !== day) {
+        out.push({ id: `day ${(day = at)}`, day: at });
+        left = 0;
+      }
+      const span = Math.min(large(item) ? 2 : 1, columns());
       const last = out.at(-1);
-      if (last && "cards" in last && last.cards.length < columns()) last.cards.push(item);
-      else out.push({ id: item.id, cards: [item] });
+      if (last && "cards" in last && span <= left) {
+        last.cards.push({ item, span });
+        last.low &&= brief(item);
+      } else {
+        out.push({ id: item.id, cards: [{ item, span }], low: brief(item) });
+        left = columns();
+      }
+      left -= span;
     }
     return out;
   });
+  const cell = () => (width() - EDGE * 2 - CARD.gap * (columns() - 1)) / columns();
+  /** ⇧ 点从哪一条算起。 */
+  let anchor = "";
   const press = (item: Item, event: PressEvent) => {
-    if (event.modifiers.platform || event.modifiers.control) return picked.update((all) => (all.includes(item.id) ? all.filter((id) => id !== item.id) : [...all, item.id]));
     if (event.modifiers.shift && picked().length) {
       const all = items();
-      const [a, b] = [all.findIndex((one) => one.id === picked()[0]), all.findIndex((one) => one.id === item.id)].sort((x, y) => x - y) as [number, number];
-      return picked.set(all.slice(Math.max(a, 0), b + 1).map((one) => one.id));
+      const [a, b] = [all.findIndex((one) => one.id === anchor), all.findIndex((one) => one.id === item.id)].sort((x, y) => x - y) as [number, number];
+      return picked.set(oldFirst(all.slice(Math.max(a, 0), b + 1)));
     }
+    anchor = item.id;
+    if (event.modifiers.platform || event.modifiers.control) return picked.update((all) => (all.includes(item.id) ? all.filter((id) => id !== item.id) : [...all, item.id]));
     if (event.clickCount === 2) return void perform(() => paste({ id: item.id }, item));
     picked.set([item.id]);
   };
   /** 方向键按卡片的位置走；还没选过就从第一张开始。 */
   const step = (key: (typeof ARROWS)[number]) => {
-    const lines = rows().flatMap((row, at) => ("cards" in row ? [{ at, cards: row.cards }] : []));
+    const lines = rows().flatMap((row, at) => ("cards" in row ? [{ at, cards: row.cards.map((one) => one.item), spans: row.cards.map((one) => one.span) }] : []));
+    /** 第几格的中间。 */
+    const middle = (spans: number[], n: number) => spans.slice(0, n).reduce((sum, one) => sum + one, 0) + spans[n]! / 2;
     const y = lines.findIndex(({ cards }) => cards.some((one) => one.id === picked().at(-1)));
     const x = lines[y]?.cards.findIndex((one) => one.id === picked().at(-1)) ?? 0;
     const to = y < 0 ? 0 : key === "up" || (key === "left" && x === 0) ? y - 1 : key === "down" || (key === "right" && x === lines[y]!.cards.length - 1) ? y + 1 : y;
     const line = lines[to];
     if (!line) return;
-    const next = y < 0 ? 0 : to === y ? x + (key === "right" ? 1 : -1) : key === "left" ? line.cards.length - 1 : key === "right" ? 0 : Math.min(x, line.cards.length - 1);
+    const next = y < 0 ? 0 : to === y ? x + (key === "right" ? 1 : -1) : key === "left" ? line.cards.length - 1 : key === "right" ? 0 : line.spans.reduce((best, _, n) => (Math.abs(middle(line.spans, n) - middle(lines[y]!.spans, x)) < Math.abs(middle(line.spans, best) - middle(lines[y]!.spans, x)) ? n : best), 0);
     picked.set([line.cards[next]!.id]);
     list?.scrollToIndex({ index: line.at, viewPosition: 0.5, animated: false });
   };
@@ -115,12 +162,40 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
     },
     group: (all: Item[]) => void Menu.popup(groupMenu(all)),
   };
+  /** 大窗口里用 Mac 上习惯的键，小窗里那几个在打字，用不了。 */
+  const HERE: Record<string, string> = { "mod+enter": "mod+c", "ctrl+x": "backspace" };
   const deeds = (all: Item[]): Deed[] => {
     const [first] = all;
     if (!first) return [];
-    const main = deedsFor(first, all, ways);
-    return all.length === 1 && hasText(first) ? [...main.slice(0, -1), toSnippet(first), main.at(-1)!] : main;
+    const main = deedsFor(first, all, ways).map((deed) => ({ ...deed, shortcut: HERE[deed.shortcut ?? ""] ?? deed.shortcut }));
+    if (all.length > 1) return main;
+    return [
+      ...main.slice(0, -1), ...(hasText(first) ? [toAi(first), toSnippet(first)] : []),
+      ...(text() || narrowed(scope()).length ? [{ title: say("看它前后还复制了什么", "See what was copied around it"), part: "keep" as const, run: () => around(first) }] : []),
+      main.at(-1)!,
+    ];
   };
+  /** 去掉筛选，回到它原来的位置。 */
+  const seek = signal<string | null>(null);
+  const around = async (item: Item) => {
+    const newer = await newerThan(item.at);
+    text.set("");
+    scope.set({ kind: "all" });
+    limit.set((Math.floor(newer / PAGE) + 1) * PAGE);
+    seek.set(item.id);
+  };
+  effect(() => {
+    const id = seek();
+    const at = id === null ? -1 : rows().findIndex((row) => "cards" in row && row.cards.some((one) => one.item.id === id));
+    if (id === null || at < 0 || found()?.items.length !== items().length || narrowed(scope()).length) return;
+    seek.set(null);
+    picked.set([id]);
+    const later = setTimeout(() => list?.scrollToIndex({ index: at, viewPosition: 0.4, animated: false }), 60);
+    cleanup(() => clearTimeout(later));
+  });
+  /** 空格看大图。 */
+  const big = signal(false);
+  const looking = () => (big() ? chosen().at(-1) : undefined);
   const saveName = async (name: string) => {
     const now = naming();
     if (!now) return;
@@ -141,8 +216,12 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
   /** 正在打字时，这些键归输入框。 */
   const quiet = { when: "notEditing", scope: "window" } as const;
   keymap.bind("mod+f", () => box?.focus(), here);
-  keymap.bind("escape", () => (naming() ? naming.set(null) : editing() ? editing.set(null) : picked().length ? picked.set([]) : text.set("")), here);
-  keymap.bind("mod+a", () => rules() || picked.set(items().map((item) => item.id)), quiet);
+  keymap.bind("escape", () => (big() ? big.set(false) : naming() ? naming.set(null) : editing() ? editing.set(null) : picked().length ? picked.set([]) : text.set("")), here);
+  keymap.bind("mod+a", () => rules() || picked.set(oldFirst(items())), quiet);
+  keymap.bind("space", () => rules() || !chosen().length || big.update((on) => !on), { ...quiet, overFocused: "pointer" });
+  effect(() => {
+    if (undoable()) keymap.bind("mod+z", () => void perform(undoDeed().run), quiet);
+  });
   for (const key of ARROWS) keymap.bind(key, () => rules() || step(key), { ...quiet, repeat: true });
   // 选了什么，回车和各个快捷键就对它做；设置那一页里不算
   effect(() => {
@@ -152,24 +231,34 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
       if (key) keymap.bind(key, () => void perform(run), { ...quiet, overFocused: "pointer" });
     });
   });
+  const filter = (next: Partial<Scope>) => {
+    scope.update((now) => ({ ...now, ...next }));
+    picked.set([]);
+  };
   const shelf = () => shelves()?.find((one) => one.id === scope().group);
-  const title = () => shelf()?.name ?? (scope().source === undefined ? KIND_NAMES[scope().kind]() : (sums()?.sources.find((one) => one.source === scope().source)?.name ?? ""));
+  const title = () => shelf()?.name ?? KIND_NAMES[byHand() ? "pinned" : "all"]();
   /** 右栏打开、窗口又小时，顶上那排放不下：标题截短，日期只留图标。 */
   const tight = () => width() < 640;
   const heading = () => {
     const [name, most] = [[...title()], tight() ? 8 : 11];
     return name.length > most ? `${name.slice(0, most).join("")}…` : title();
   };
-  const plain = () => scope().source === undefined && scope().group === undefined;
   const Naming = () => <GroupName value={naming()?.group?.name ?? ""} done={(name) => void perform(() => saveName(name))} />;
 
   return (
     <Desk
+      sideWidth={190}
+      foot={<SideItem title={say("设置", "Settings")} symbol="slider.horizontal.3" on={rules()} onPress={() => rules.set(true)} />}
       side={
         <>
           <View role="tablist" style={{ gap: 2 }}>
-            <Each of={FILTERS}>
-              {(kind) => <SideItem title={KIND_NAMES[kind()]()} symbol={SYMBOLS[kind()]} count={sums()?.kinds[kind()] ?? 0} on={!rules() && plain() && scope().kind === kind()} onPress={() => go({ kind: kind() })} />}
+            <Each of={SHELVES}>
+              {(kind) => (
+                // 拖到“置顶”上就置顶
+                <View onDrop={kind() === "pinned" ? ({ value }) => void perform(async () => { for (const id of value as string[]) await pin(id, true); }) : undefined} class="rounded-lg data-drag-over:opacity-60">
+                  <SideItem title={KIND_NAMES[kind()]()} symbol={SYMBOLS[kind()]} count={sums()?.kinds[kind()] ?? 0} on={!rules() && scope().group === undefined && byHand() === (kind() === "pinned")} onPress={() => go({ kind: kind() })} />
+                </View>
+              )}
             </Each>
           </View>
           <SideHead action={<Act bare symbol="plus" title={say("新建分组", "New group")} onPress={() => naming.set({ ids: [] })} />}>{say("分组", "Groups")}</SideHead>
@@ -184,14 +273,6 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
             )}
           </Each>
           <If when={naming() && !naming()!.group}><Naming /></If>
-          <If when={sums()?.sources.length}>
-            <SideHead>{say("从哪里复制的", "Copied from")}</SideHead>
-            <Each of={sums()?.sources ?? []} key={(one) => one.source}>
-              {(one) => <SideItem title={one().name || say("不知道", "Unknown")} symbol="app" count={one().n} on={!rules() && scope().source === one().source} onPress={() => go({ kind: "all", source: one().source })} />}
-            </Each>
-          </If>
-          <View style={{ height: 14 }} />
-          <SideItem title={say("设置", "Settings")} symbol="slider.horizontal.3" on={rules()} onPress={() => rules.set(true)} />
         </>
       }
     >
@@ -219,13 +300,14 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
             />
             <SearchBox handle={(node) => (box = node)} label={say("搜内容、图里的字、拼音", "Search text, words in images")} width={tight() ? 130 : 200} value={text()} onChange={text.set} />
           </DeskBar>
+          <If when={sums()?.kinds.all}><Filters scope={scope()} set={filter} sums={sums()!} apps={width() > 560} counts={width() > 700} /></If>
           <If when={fresh() && sums()?.kinds.all}><Welcome done={greeted} /></If>
           <If when={rows().length} else={
             <If when={found() !== undefined}>
               <Nothing
-                symbol={text() ? "magnifyingglass" : shelf() ? "folder" : SYMBOLS[scope().kind]}
-                title={text() ? say(`没有“${text()}”`, `No results for “${text()}”`) : sums()?.kinds.all ? say("这里还没有东西", "Nothing here yet") : say("去别的应用里复制一句话", "Copy a sentence in another app")}
-                note={text() ? undefined : shelf() ? say("把卡片拖到左边的分组上，或者选中后按 ⌘G", "Drag cards onto the group on the left, or select some and press ⌘G") : scope().when ? say("换个时间再看看", "Try another date") : say("再回到这里，就能看见它出现", "Come back here and watch it show up")}
+                symbol={props.blocked && !sums()?.kinds.all ? "hand.raised" : text() ? "magnifyingglass" : shelf() ? "folder" : SYMBOLS[scope().kind]}
+                title={props.blocked && !sums()?.kinds.all ? say("系统不让读剪贴板，所以什么都没记", "macOS isn’t letting Atlas read the clipboard, so nothing is recorded") : text() ? say(`没有“${text()}”`, `No results for “${text()}”`) : sums()?.kinds.all ? say("这里还没有东西", "Nothing here yet") : say("去别的应用里复制一句话", "Copy a sentence in another app")}
+                note={props.blocked && !sums()?.kinds.all ? say("到系统设置的“隐私与安全性 › 粘贴”里，把 Atlas 改成允许", "In System Settings › Privacy & Security › Paste, set Atlas to Allow") : text() ? undefined : shelf() ? say("把卡片拖到左边的分组上，或者选中后按 ⌘G", "Drag cards onto the group on the left, or select some and press ⌘G") : scope().when ? say("换个时间再看看", "Try another date") : say("再回到这里，就能看见它出现", "Come back here and watch it show up")}
               />
             </If>
           }>
@@ -235,13 +317,16 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
                 return "day" in one
                   ? <Text role="header" style={{ height: 34, paddingTop: 8, paddingHorizontal: EDGE, fontSize: 13, fontWeight: 600, color: page().text }}>{one.day}</Text>
                   : (
-                    <View style={{ height: CARD.height + CARD.gap, paddingHorizontal: EDGE, gap: CARD.gap, flexDirection: "row" }}>
-                      <Each of={(row() as { cards: Item[] }).cards} key={(item) => item.id}>
-                        {(item) => (
-                          <Card
+                    <View style={{ height: (row() as Line).low ? CARD.low + CARD.gap : CARD.height + CARD.gap, paddingHorizontal: EDGE, gap: CARD.gap, flexDirection: "row" }}>
+                      <Each of={(row() as Line).cards} key={(one) => one.item.id}>
+                        {(one) => {
+                          const item = () => one().item;
+                          return <Card
                             item={item()}
-                            width={(width() - EDGE * 2 - CARD.gap * (columns() - 1)) / columns()}
+                            width={cell() * one().span + CARD.gap * (one().span - 1)}
+                            height={(row() as Line).low ? CARD.low : CARD.height}
                             on={picked().includes(item().id)}
+                            nth={picked().length > 1 ? picked().indexOf(item().id) + 1 : 0}
                             press={(event) => press(item(), event)}
                             menu={(event) => {
                               if (!picked().includes(item().id)) picked.set([item().id]);
@@ -249,8 +334,8 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
                             }}
                             carried={picked().includes(item().id) ? picked() : [item().id]}
                             drop={byHand() ? (id) => void perform(() => movePin(id, item().id)) : undefined}
-                          />
-                        )}
+                          />;
+                        }}
                       </Each>
                     </View>
                   );
@@ -258,16 +343,23 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
             </List>
           </If>
           <If when={chosen().length > 1}>
-            <View style={{ position: "absolute", left: 0, right: 0, bottom: 18, alignItems: "center" }}>
-              <View style={{ paddingLeft: 18, paddingRight: 8, height: 44, gap: 8, borderRadius: 22, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: "0 8px 28px rgba(0, 0, 0, 0.24)" }}>
-                <Text style={{ marginRight: 4, fontSize: 13, fontWeight: 600, color: page().text }}>{say(`选了 ${chosen().length} 条`, `${chosen().length} selected`)}</Text>
+            <Pill text={say(`选了 ${chosen().length} 条`, `${chosen().length} selected`)}>
                 <Each of={[[say("合并粘贴", "Paste together"), 0], [say("一条条粘贴", "Paste one by one"), 1], [say("合并复制", "Copy together"), 2]] as [string, number][]} key="index">
                   {(one, i) => <Act title={one()[0]} strong={i() === 0} onPress={() => perform(deeds(chosen())[one()[1]]!.run)} />}
                 </Each>
                 <Act bare title={say("放进分组", "Add to a group")} symbol="folder.badge.plus" onPress={() => ways.group(chosen())} />
                 <Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => perform(deeds(chosen()).at(-1)!.run)} />
+            </Pill>
+          </If>
+          <If when={undoable() && chosen().length < 2}>
+            <Pill text={say(`删了 ${undoable()} 条`, `Deleted ${undoable()}`)}><Act strong title={say("撤销", "Undo")} onPress={() => perform(undoDeed().run)} /></Pill>
+          </If>
+          <If when={looking()}>
+            {(item) => (
+              <View role="button" accessibilityLabel={say("关掉大图", "Close the preview")} onPress={() => big.set(false)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, padding: 22, justifyContent: "center", backgroundColor: fade(page().panel, 0.9) }}>
+                <Each of={[item()]} key={(one) => one.id}>{(one) => <Large item={one()} />}</Each>
               </View>
-            </View>
+            )}
           </If>
         </View>
         <If when={chosen().length === 1}>
@@ -287,6 +379,83 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
       </View>
       </If>
     </Desk>
+  );
+}
+
+/** 从旧到新。全选、连着选的时候照这个粘贴。 */
+const oldFirst = (all: Item[]) => [...all].sort((a, b) => a.at - b.at).map((one) => one.id);
+
+/** 底下浮着的一条。 */
+const Pill = (props: { text: string; children?: JSX.Element }) => (
+  <View style={{ position: "absolute", left: 0, right: 0, bottom: 18, alignItems: "center" }}>
+    <View role="status" style={{ paddingLeft: 18, paddingRight: 8, height: 44, gap: 8, borderRadius: 22, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: "0 8px 28px rgba(0, 0, 0, 0.24)" }}>
+      <Text style={{ marginRight: 4, fontSize: 13, fontWeight: 600, color: page().text }}>{props.text}</Text>
+      {props.children}
+    </View>
+  </View>
+);
+
+/** 内容上面的一排：只看哪一类，从哪个应用来的。几样能一起选，再点一下就不筛。 */
+function Filters(props: { scope: Scope; set: (next: Partial<Scope>) => void; sums: Totals; /** 放得下应用图标。 */ apps: boolean; /** 放得下数字。 */ counts: boolean }) {
+  const chip = (on: boolean) => ({ height: 26, borderRadius: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: on ? accent() : page().selected }) as const;
+  const everything = () => !narrowed(props.scope).length;
+  const from = () => props.sums.sources.find((one) => one.source === props.scope.source);
+  return (
+    <View role="group" accessibilityLabel={say("只看哪些", "Filter")} style={{ paddingHorizontal: EDGE, paddingBottom: 8, gap: 6, flexDirection: "row", alignItems: "center" }}>
+      <If when={props.scope.kind !== "pinned"}>
+        <Each of={KINDS.filter((kind) => props.sums.kinds[kind] || props.scope.kind === kind)}>
+          {(kind) => {
+            const on = () => props.scope.kind === kind();
+            const ink = () => (on() ? inkOn(accent()) : page().text);
+            return (
+              <View role="button" accessibilityLabel={KIND_NAMES[kind()]()} accessibilityState={{ pressed: on() }} onPress={() => props.set({ kind: on() ? "all" : kind() })} hoverStyle={{ opacity: 0.8 }} style={{ ...chip(on()), paddingHorizontal: 11 }}>
+                <Text style={{ fontSize: 12, color: ink() }}>{KIND_NAMES[kind()]()}</Text>
+                {/* 数字是全部里的，筛着别的时就不对了 */}
+                <If when={props.counts && everything()}><Text style={{ fontSize: 11, color: page().sub }}>{String(props.sums.kinds[kind()] ?? 0)}</Text></If>
+              </View>
+            );
+          }}
+        </Each>
+      </If>
+      <View style={{ flex: 1 }} />
+      <If when={props.apps} else={
+        <Act title={from()?.name ?? say("来源", "Copied from")} symbol="square.grid.2x2" on={props.scope.source !== undefined} onPress={() => Menu.popup([
+          { label: say("所有应用", "All apps"), checked: props.scope.source === undefined, onSelect: () => props.set({ source: undefined }) },
+          ...props.sums.sources.map((one) => ({ label: one.name || say("不知道", "Unknown"), checked: props.scope.source === one.source, onSelect: () => props.set({ source: one.source }) })),
+        ])} />
+      }>
+        <Each of={props.sums.sources} key={(one) => one.source}>
+          {(one) => {
+            const on = () => props.scope.source === one().source;
+            const name = () => one().name || say("不知道", "Unknown");
+            return (
+              <View role="button" tooltip={<Hint>{say(`从${name()}复制的，${one().n} 条`, `${one().n} from ${name()}`)}</Hint>} accessibilityLabel={say(`从${name()}复制的`, `From ${name()}`)} accessibilityState={{ pressed: on() }} onPress={() => props.set({ source: on() ? undefined : one().source })} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 28, minWidth: 28, paddingHorizontal: on() ? 8 : 0, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", opacity: props.scope.source === undefined || on() ? 1 : 0.45, backgroundColor: on() ? page().selected : "transparent" }}>
+                <AppIcon app={one().source} size={20} />
+                <If when={on()}><Text style={{ fontSize: 12, color: page().text }}>{name()}</Text><Symbol name="xmark" size={9} /></If>
+              </View>
+            );
+          }}
+        </Each>
+      </If>
+    </View>
+  );
+}
+
+const Hint = (props: { children: string }) => (
+  <Tooltip style={{ paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7, backgroundColor: page().water, boxShadow: "0 3px 12px rgba(0, 0, 0, 0.22)" }}><Text style={{ fontSize: 12, color: page().text }}>{props.children}</Text></Tooltip>
+);
+
+/** 空格看的大图。 */
+function Large(props: { item: Item }) {
+  const { item } = props;
+  const text = resource(() => (hasText(item) ? fullText(item.id) : item.text));
+  const picture = resource(() => (item.kind === "image" ? clipboard.image(item.id, 1800) : null));
+  return (
+    <View style={{ ...(hasText(item) || item.kind === "file" ? { maxHeight: "100%" } : { flex: 1 }), borderRadius: 16, overflow: "hidden", backgroundColor: item.kind === "color" ? item.text.trim() : page().water, boxShadow: "0 12px 40px rgba(0, 0, 0, 0.22)" }}>
+      {item.kind === "image" ? <If when={picture()}>{(src) => <Image src={src()} style={{ flex: 1, margin: 16, objectFit: "contain" }} />}</If>
+        : item.kind === "color" ? null
+        : <Scroll style={{ flexShrink: 1 }}><Text style={{ padding: 24, fontSize: 15, lineHeight: 24, userSelect: "text", color: page().text }}>{shown(item.id, (text() ?? "").slice(0, 20_000))}</Text></Scroll>}
+    </View>
   );
 }
 
@@ -328,7 +497,10 @@ const site = (link: string) => link.replace(/^\w+:(\/\/)?(www\.)?/i, "").split(/
 interface CardProps {
   item: Item;
   width: number;
+  height: number;
   on: boolean;
+  /** 选了几条时，它第几个粘贴；`0` 是没选。 */
+  nth: number;
   press: (event: PressEvent) => void;
   menu: (event: ContextMenuEvent) => void;
   /** 拖着走的是哪几条。 */
@@ -341,6 +513,7 @@ function Card(props: CardProps) {
   const { kind, id } = props.item; // 内容相同编号才相同，所以种类不会变
   const picture = resource(() => (kind === "image" ? thumbnail(id, 480) : null));
   const body = () => shown(id, item().text).trim();
+  const low = () => props.height === CARD.low;
   const color = kind === "color" && /^#[0-9a-f]{6}$/i.test(props.item.text.trim()) ? props.item.text.trim() : null;
   return (
     <View
@@ -354,32 +527,38 @@ function Card(props: CardProps) {
       canDrop={(value) => props.drop !== undefined && (value as string[]).length === 1}
       onDrop={({ value }) => props.drop?.((value as string[])[0]!)}
       hoverStyle={{ boxShadow: props.on ? `0 0 0 3px ${accent()}` : `0 6px 18px rgba(0, 0, 0, 0.14)` }}
-      style={{ width: props.width, height: CARD.height, borderRadius: 14, overflow: "hidden", backgroundColor: page().water, boxShadow: props.on ? `0 0 0 3px ${accent()}` : "0 1px 2px rgba(0, 0, 0, 0.08)" }}
+      style={{ width: props.width, height: props.height, borderRadius: 14, overflow: "hidden", backgroundColor: page().water, boxShadow: props.on ? `0 0 0 3px ${accent()}` : "0 1px 2px rgba(0, 0, 0, 0.08)" }}
     >
       <View style={{ flex: 1, overflow: "hidden", backgroundColor: kind === "color" ? item().text.trim() : kind === "image" ? page().shore : "transparent" }}>
-        {kind === "image" ? <If when={picture()}>{(src) => <Image src={src()} style={{ width: props.width, height: CARD.height - 30, objectFit: "cover" }} />}</If>
-          : kind === "color" ? <Text style={{ padding: 14, fontSize: 17, fontWeight: 600, fontFamily: "ui-monospace", color: color ? inkOn(color) : page().text }}>{item().text.trim()}</Text>
+        {kind === "image" ? <If when={picture()}>{(src) => <Image src={src()} style={{ width: props.width, height: props.height - CARD.foot, objectFit: "cover" }} />}</If>
+          : kind === "color" ? <Text style={{ padding: low() ? 12 : 14, fontSize: low() ? 15 : 17, fontWeight: 600, fontFamily: "ui-monospace", color: color ? inkOn(color) : page().text }}>{item().text.trim()}</Text>
           : kind === "link" ? (
-            <View style={{ padding: 14, gap: 6 }}>
-              <Text style={{ fontSize: 15, fontWeight: 600, numberOfLines: 1, color: accent() }}>{item().name || site(body())}</Text>
-              <Text style={{ fontSize: 12, lineHeight: 17, numberOfLines: 3, color: page().sub }}>{body()}</Text>
+            <View style={{ paddingTop: low() ? 11 : 14, paddingHorizontal: 14, gap: low() ? 2 : 6 }}>
+              <Text style={{ fontSize: low() ? 14 : 15, fontWeight: 600, numberOfLines: 1, color: accent() }}>{item().name || site(body())}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, numberOfLines: low() ? 1 : 3, color: page().sub }}>{body()}</Text>
             </View>
           ) : kind === "file" ? (
-            <View style={{ flex: 1, padding: 14, gap: 10 }}>
-              <View style={{ flexDirection: "row" }}><Symbol name="doc.fill" size={30} color={fade(accent(), 0.75)} /></View>
-              <Text style={{ fontSize: 13, fontWeight: 500, numberOfLines: 2, color: page().text }}>{titleOf(item())}</Text>
+            <View style={{ flex: 1, paddingHorizontal: 14, paddingTop: low() ? 0 : 14, gap: 10, flexDirection: low() ? "row" : "column", alignItems: low() ? "center" : "flex-start" }}>
+              <Symbol name="doc.fill" size={low() ? 22 : 30} color={fade(accent(), 0.75)} />
+              <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: 500, numberOfLines: 2, color: page().text }}>{titleOf(item())}</Text>
             </View>
           ) : (
-            <View style={{ padding: 14, gap: 4 }}>
+            <View style={{ paddingTop: low() ? 11 : 14, paddingHorizontal: 14, gap: 4 }}>
               <If when={item().name}>{(name) => <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{name()}</Text>}</If>
-              <Text style={{ fontSize: 13, lineHeight: 19, numberOfLines: item().name ? 3 : 5, color: page().text }}>{body()}</Text>
+              <Text style={{ fontSize: 13, lineHeight: 19, numberOfLines: low() ? 2 : item().name ? 3 : 5, color: page().text }}>{body()}</Text>
             </View>
           )}
       </View>
-      <View style={{ height: 30, paddingHorizontal: 14, gap: 6, flexDirection: "row", alignItems: "center" }}>
-        <Text style={{ flex: 1, fontSize: 11, numberOfLines: 1, color: page().sub }}>{`${item().sourceName}，${ago(item().at)}`}</Text>
-        <If when={item().pinned}><Symbol name="pin.fill" size={10} color={accent()} /></If>
+      <View style={{ height: CARD.foot, paddingHorizontal: 12, gap: 6, flexDirection: "row", alignItems: "center" }}>
+        <AppIcon app={item().source} size={15} />
+        <Text style={{ flex: 1, fontSize: 11, numberOfLines: 1, color: page().sub }}>{icons()[item().source] ? ago(item().at) : [item().sourceName, ago(item().at)].filter(Boolean).join(say("，", ", "))}</Text>
+        <If when={item().pinned && !props.nth}><Symbol name="pin.fill" size={10} color={accent()} /></If>
       </View>
+      <If when={props.nth > 0}>
+        <View style={{ position: "absolute", right: 8, bottom: 4, minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: accent(), pointerEvents: "none" }}>
+          <Text style={{ fontSize: 12, fontWeight: 700, color: inkOn(accent()) }}>{String(props.nth)}</Text>
+        </View>
+      </If>
     </View>
   );
 }
@@ -408,6 +587,10 @@ function Inspector(props: InspectorProps) {
     [say("大小", "Size"), bytes(item().size)],
     ...(props.group ? [[say("分组", "Group"), props.group] as [string, string]] : []),
   ];
+  const save = async () => {
+    await rename(item(), name());
+    await renameKey({ ...item(), name: name().trim() });
+  };
   const secret = () => isSecret(text() ?? "");
   /** 只改这一次粘贴的内容。 */
   const draft = linkedSignal(() => text() ?? "");
@@ -422,8 +605,8 @@ function Inspector(props: InspectorProps) {
             placeholder={say("起个名字，以后好找", "Name it to find it later")}
             value={name()}
             onChange={({ value }) => name.set(value)}
-            onBlur={() => name() === item().name || void perform(() => rename(item(), name()))}
-            onSubmit={() => void perform(() => rename(item(), name()))}
+            onBlur={() => name() === item().name || void perform(save)}
+            onSubmit={() => void perform(save)}
             style={{ height: 30, fontSize: 15, fontWeight: 600, color: page().text, placeholderColor: page().sub }}
           />
           <If when={picture()}>{(src) => <Sheet><Image src={src()} style={{ width: SIDE - 36, height: 190, objectFit: "contain" }} /></Sheet>}</If>
@@ -469,14 +652,20 @@ function Inspector(props: InspectorProps) {
                 </View>
               )}
             </Each>
+            <If when={item().pinned}>
+              <View style={{ marginTop: 4, flexDirection: "row", gap: 10 }}>
+                <Text style={{ width: 76, height: 28, lineHeight: 28, fontSize: 12, color: page().sub }}>{say("快捷键", "Shortcut")}</Text>
+                <View style={{ flex: 1, gap: 4 }}><KeyBox id={keyOf(id)} label={say("按一下就贴这一条", "Shortcut that pastes this item")} save={(keys) => setKey(item(), keys)} /></View>
+              </View>
+            </If>
           </View>
         </View>
       </Scroll>
       <View style={{ height: 56, paddingHorizontal: 14, gap: 8, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: page().shore }}>
         <Act strong title={say("粘贴", "Paste")} symbol="arrow.turn.down.left" onPress={() => perform(props.deeds()[0]!.run)} />
-        <Act title={say("复制", "Copy")} onPress={() => perform(props.deeds().find((one) => one.shortcut === "mod+enter")!.run)} />
+        <Act title={say("复制", "Copy")} onPress={() => perform(props.deeds().find((one) => one.shortcut === "mod+c")!.run)} />
         <View style={{ flex: 1 }} />
-        <Act bare title={item().pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin")} on={item().pinned === 1} symbol={item().pinned ? "pin.fill" : "pin"} onPress={() => perform(() => pin(id, !item().pinned))} />
+        <Act bare title={item().pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin")} on={item().pinned === 1} symbol={item().pinned ? "pin.fill" : "pin"} onPress={() => perform(async () => { if (item().pinned) await dropKey(id); await pin(id, !item().pinned); })} />
         <Act bare title={say("更多", "More")} symbol="ellipsis.circle" onPress={() => Menu.popup(menuOf(props.deeds()))} />
         <Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => perform(props.deeds().at(-1)!.run)} />
       </View>

@@ -68,6 +68,10 @@ test("各个去处：没留的贴完就删，滚动接着用同一块，翻译�
   await away.command("area");
   expect(away.options()[0].goals).toBe("csptxbwl");
   expect(away.of("open")[0]).toEqual({ command: "atlas.translate/shot-file", input: { files: [DONE.file], text: "[1,2,3,4]" } });
+
+  const asking = await start({ capture: { ...DONE, to: "q" } }, {}, ["atlas.chat/chat"]);
+  await asking.command("area");
+  expect(asking.of("open")[0]).toEqual({ command: "atlas.chat/chat", input: { files: [DONE.file] } });
 });
 test("贴图：上次贴着的才在打开时开程序", async () => {
   const none = await start({ "pin count": 0 });

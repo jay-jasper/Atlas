@@ -417,9 +417,6 @@ card.unlisted:
 card.version:
   zh: '版本 %{version}'
   en: 'version %{version}'
-card.background:
-  zh: 一直在后台运行
-  en: always runs in the background
 card.remove:
   zh: 卸载
   en: Uninstall
@@ -1083,9 +1080,6 @@ main.about:
 overview.hero:
   zh: '在哪里都能打开 Atlas'
   en: 'Open Atlas from anywhere'
-overview.heroNote:
-  zh: '搜应用、文件和工具，或者直接算一道题。'
-  en: 'Search apps, files and tools, or type a sum.'
 overview.try:
   zh: '打开试试'
   en: 'Try it'
@@ -1098,12 +1092,6 @@ overview.attention:
 overview.busy:
   zh: '正在进行'
   en: 'In progress'
-overview.quick:
-  zh: '常用命令'
-  en: 'Favorite commands'
-overview.allTools:
-  zh: '全部工具'
-  en: 'All tools'
 overview.more:
   zh: '还可以装上'
   en: 'More to install'
@@ -1659,15 +1647,6 @@ welcome.keys:
 welcome.keysMore:
   zh: '会启用 %{count} 个快捷键：%{list}等，装好后能在“概览”里改'
   en: 'Turns on %{count} shortcuts, including %{list}. Change them later in Overview'
-overview.allKeys:
-  zh: '全部快捷键'
-  en: 'All shortcuts'
-overview.moreKeys:
-  zh: '还有 %{count} 个'
-  en: '%{count} more'
-overview.moreKeysOf:
-  zh: '%{name}还有 %{count} 个快捷键'
-  en: '%{count} more shortcuts for %{name}'
 main.keyboard:
   zh: '键盘'
   en: 'Keyboard'
@@ -1786,14 +1765,14 @@ go.market:
   zh: '在应用市场里找'
   en: 'Search the store'
 go.drop:
-  zh: '从“没搜到时”里拿掉'
-  en: 'Remove from fallbacks'
+  zh: '从“拿去别处”里拿掉'
+  en: 'Remove from “Use with”'
 go.add:
-  zh: '没搜到时也列出来'
-  en: 'Show when nothing is found'
+  zh: '加到“拿去别处”'
+  en: 'Add to “Use with”'
 go.arrange:
   zh: '排顺序…'
-  en: 'Arrange fallbacks…'
+  en: 'Arrange…'
 go.missing:
   zh: '没有装，先跳过'
   en: 'Not installed, skipped for now'
@@ -1801,8 +1780,8 @@ go.more:
   zh: '再加一个'
   en: 'Add another'
 go.none:
-  zh: '没搜到时什么都不列'
-  en: 'Nothing is offered when a search comes up empty'
+  zh: '还没有挑去处'
+  en: 'Nothing chosen yet'
 go.pick:
   zh: '挑一个'
   en: 'Choose'
@@ -1810,8 +1789,8 @@ launcher.sources:
   zh: '搜什么'
   en: 'What to search'
 launcher.elsewhere:
-  zh: '没搜到时'
-  en: 'When nothing is found'
+  zh: '拿去别处'
+  en: 'Use with'
 launcher.how:
   zh: '怎么搜'
   en: 'How to search'
@@ -1830,12 +1809,6 @@ source.setting:
 source.file:
   zh: '文件'
   en: 'Files'
-source.web:
-  zh: '网页搜索'
-  en: 'Web search'
-source.webNote:
-  zh: '总在最后一行，现在用 %{engine}'
-  en: 'Always the last row. Now using %{engine}'
 order.best:
   zh: '最像的在前'
   en: 'Best match'
@@ -2176,8 +2149,8 @@ keys.nth:
   zh: '打开第几个，按住 ⌘ 能看到数字'
   en: 'Open by number. Hold ⌘ to see numbers'
 keys.tab:
-  zh: '打路径时进文件夹'
-  en: 'Go into a folder while typing a path'
+  zh: '问 AI；打路径时进文件夹'
+  en: 'Ask AI, or go into a folder while typing a path'
 keys.past:
   zh: '空着时找回上次搜的'
   en: 'Bring back an earlier search'
@@ -2545,26 +2518,11 @@ install.asksLater:
   zh: 会另外问你
   en: Asks you separately
 card.open:
-  zh: '样子和设置'
-  en: 'Look and settings'
-card.openNote:
-  zh: '在它自己的窗口里改'
-  en: 'Change them in its own window'
-card.offNote:
-  zh: '已停用，启用以后才能打开'
-  en: 'It’s off. Turn it on to open it'
+  zh: '设置'
+  en: 'Settings'
 card.keys:
   zh: '快捷键'
   en: 'Shortcuts'
-card.noKeys:
-  zh: '还没有设过，%{count} 条命令都能设'
-  en: 'None yet. All %{count} commands can have one'
-card.changeKeys:
-  zh: '改快捷键'
-  en: 'Change shortcuts'
-card.takes:
-  zh: '程序占 %{size}'
-  en: 'uses %{size}'
 bar.manage:
   zh: '在 Atlas 里管理…'
   en: 'Manage in Atlas…'
@@ -2586,6 +2544,9 @@ bar.toolsNote:
 tools.bar:
   zh: '能放菜单栏的'
   en: 'Menu bar'
+manifest.menu:
+  zh: '菜单栏右键菜单里这一项写得不对：%{detail}'
+  en: 'This item in the menu bar menu is wrong: %{detail}'
 manifest.pictures:
   zh: '截图最多 %{detail} 张，要是包里的 PNG 或 JPEG'
   en: 'At most %{detail} pictures, PNG or JPEG files inside the package'
@@ -2703,3 +2664,627 @@ picks.code:
 picks.codeNote:
   zh: '看接口、查端口、改 Hosts、盯着 AI 干活'
   en: 'Read APIs, check ports, edit hosts, watch your agents'
+kind.file:
+  zh: '文件'
+  en: 'File'
+kind.folder:
+  zh: '文件夹'
+  en: 'Folder'
+menu.none:
+  zh: '没有可选的'
+  en: 'Nothing to choose from'
+action.hand:
+  zh: '交给工具…'
+  en: 'Send to a tool…'
+action.take:
+  zh: '拿上，再选别的'
+  en: 'Pick up, then choose more'
+action.drop:
+  zh: '放下'
+  en: 'Put down'
+action.openWith:
+  zh: '用别的应用打开…'
+  en: 'Open with…'
+action.usual:
+  zh: '%{name}（默认）'
+  en: '%{name} (default)'
+action.copyFiles:
+  zh: '复制这 %{count} 个文件'
+  en: 'Copy these %{count} files'
+action.trash:
+  zh: '移到废纸篓'
+  en: 'Move to the Trash'
+action.trashAll:
+  zh: '把这 %{count} 个移到废纸篓'
+  en: 'Move these %{count} to the Trash'
+action.paste:
+  zh: '贴到光标处'
+  en: 'Paste at the cursor'
+action.pasteRefused:
+  zh: '已复制。要直接贴进去，先在“权限”里允许“辅助功能”'
+  en: 'Copied. To paste directly, allow Accessibility in Permissions first'
+trash.done:
+  zh: '已移到废纸篓：%{count} 个'
+  en: 'Moved to the Trash: %{count}'
+trash.failed:
+  zh: '有 %{count} 个没能移到废纸篓'
+  en: 'Couldn’t move %{count} to the Trash'
+trash.undo:
+  zh: '放回去'
+  en: 'Put back'
+trash.back:
+  zh: '放回原处了'
+  en: 'Put back'
+trash.notBack:
+  zh: '有 %{count} 个没能放回去，还在废纸篓里'
+  en: 'Couldn’t put back %{count}. Still in the Trash'
+sums.title:
+  zh: '算过的'
+  en: 'Calculator history'
+sums.note:
+  zh: '以前的答案'
+  en: 'Past answers'
+sums.hint:
+  zh: '在算过的里找'
+  en: 'Search past answers'
+sums.recent:
+  zh: '最近算过的'
+  en: 'Recent answers'
+sums.none:
+  zh: '复制过的答案会留在这里'
+  en: 'Answers you copy are kept here'
+sums.goOn:
+  zh: '接着算'
+  en: 'Keep calculating'
+setting.now:
+  zh: '%{name}：%{state}'
+  en: '%{name}: %{state}'
+shortcut.others:
+  zh: '应用、文件、设置和连着做'
+  en: 'Apps, files, settings and sequences'
+shortcut.othersNote:
+  zh: '应用正在最前面时，再按一次就隐藏。文件和文件夹，在搜索框里选中后按 ⌘K 来设'
+  en: 'Press again to hide an app that is in front. For files and folders, select one in the search box and press ⌘K'
+shortcut.othersFind:
+  zh: '搜一个加上'
+  en: 'Search to add one'
+shortcut.drop:
+  zh: '去掉“%{name}”的快捷键和别名'
+  en: 'Remove the shortcut and alias of “%{name}”'
+keys.reveal:
+  zh: '在访达中显示；算出来的直接贴到光标处'
+  en: 'Show in Finder, or paste an answer at the cursor'
+keys.hand:
+  zh: '交给工具'
+  en: 'Send to a tool'
+keys.take:
+  zh: '拿上这个文件，再选别的'
+  en: 'Pick up this file and choose more'
+keys.openWith:
+  zh: '用别的应用打开'
+  en: 'Open with another app'
+permission.ai.ask:
+  zh: 用 AI
+  en: Use AI
+main.ai:
+  zh: AI
+  en: AI
+ai.lang:
+  zh: zh
+  en: en
+ai.intro:
+  zh: 接一次，获准的工具都能用。文字直接发给你选的那一家，不经过 Atlas。工具看不到你的账号和密钥。
+  en: Connect once and every tool you allow can use it. Text goes straight to the provider you pick, never through Atlas. Tools can’t see your account or key.
+ai.main:
+  zh: 默认用哪家
+  en: Default AI
+ai.mainNote:
+  zh: 现在默认用
+  en: Default right now
+pref.askTab:
+  zh: 搜索框里按 Tab 问 AI
+  en: Press Tab in search to ask AI
+ai.tabNote:
+  zh: 打的是路径时，Tab 仍然进文件夹
+  en: When you type a path, Tab still opens the folder
+ai.tab.mine:
+  zh: 我的 AI
+  en: My AI
+ai.tab.more:
+  zh: 接更多
+  en: Add more
+ai.tab.who:
+  zh: 哪些工具在用
+  en: Tools using it
+ai.both:
+  zh: "快的用 %{fast}，好的用 %{good}"
+  en: "%{fast} when speed matters, %{good} when quality does"
+ai.askHere:
+  zh: 问它一句试试
+  en: Ask it something
+ai.ask:
+  zh: 问
+  en: Ask
+ai.spare:
+  zh: 用不了时换成
+  en: If it’s unavailable, use
+ai.spareNote:
+  zh: 默认的到上限、连不上或者要重新登录时才换。单独选了某一家的工具不换
+  en: Only when the default hits its limit, can’t be reached or needs a new sign-in. Tools with their own choice never switch
+ai.spareNone:
+  zh: 不换
+  en: Don’t switch
+ai.isMain:
+  zh: 默认
+  en: Default
+ai.isSpare:
+  zh: 备用
+  en: Backup
+ai.makeMain:
+  zh: 设为默认
+  en: Make default
+ai.cap:
+  zh: 一天最多问
+  en: Daily limit
+ai.capNote:
+  zh: 到了就不再问，免得哪个工具一直花钱
+  en: No more questions after that, so no tool can run up a bill
+ai.capNone:
+  zh: 不限
+  en: No limit
+ai.pickModel:
+  zh: 选一个模型
+  en: Choose a model
+ai.findModel:
+  zh: 找模型
+  en: Find a model
+ai.moreModels:
+  zh: "还有 %{count} 个，打几个字接着找"
+  en: "%{count} more. Type to narrow it down"
+ai.noModel:
+  zh: 没有对得上的
+  en: No matches
+ai.best:
+  zh: "%{name}，点一下就能用"
+  en: "%{name} is ready to use"
+ai.bestPlan:
+  zh: 这台电脑上装着，已经登录你的套餐，不用填任何东西
+  en: It’s on this computer and signed in to your plan. Nothing to fill in
+ai.bestOwn:
+  zh: 这台电脑上装着，用它自己的登录，不用填任何东西
+  en: It’s on this computer and uses its own sign-in. Nothing to fill in
+ai.bestNear:
+  zh: 开在这台电脑上，不花钱，文字不出电脑
+  en: It runs on this computer. It’s free and your text stays here
+ai.group.plan:
+  zh: 用已有的套餐
+  en: Use a plan you already have
+ai.group.planNote:
+  zh: 不用密钥，算在你自己的套餐里
+  en: No key needed. It counts toward your own plan
+ai.group.near:
+  zh: 在自己的电脑或服务器上跑
+  en: Run it on your own machine
+ai.group.nearNote:
+  zh: Ollama 和 LM Studio 不花钱，文字不出这台电脑
+  en: Ollama and LM Studio are free and keep your text on this computer
+ai.group.key:
+  zh: 按用量付费
+  en: Pay for what you use
+ai.group.keyNote:
+  zh: 钱直接付给对方。密钥加密存在这台电脑上，不进备份和同步
+  en: You pay the provider directly. Keys are encrypted on this computer and never backed up or synced
+ai.at.joined:
+  zh: 已接入
+  en: Connected
+ai.at.ready:
+  zh: 已经登录，点一下就用
+  en: Signed in. Click to use
+ai.at.missing:
+  zh: 这台电脑上没装
+  en: Not on this computer
+ai.at.looking:
+  zh: 正在找…
+  en: Looking…
+ai.at.near:
+  zh: "开着，有 %{count} 个模型，点一下就用"
+  en: "%{count} models ready. Click to use"
+ai.at.empty:
+  zh: 开着，还没有模型
+  en: Running, no models yet
+ai.at.closed:
+  zh: 没装，或者没打开
+  en: Not installed, or not running
+ai.at.custom:
+  zh: 公司的、自己架的都行
+  en: Your company’s, or your own
+ai.at.key:
+  zh: 填密钥
+  en: Uses a key
+ai.at.claude:
+  zh: 填密钥，或者用 Console 账户
+  en: Key or Console account
+ai.at.chatgpt:
+  zh: Plus 或 Pro，在浏览器里登录
+  en: Plus or Pro, sign in in your browser
+ai.at.openrouter:
+  zh: 登录就行，一个账号用很多家
+  en: Sign in. One account, many models
+ai.doInstall:
+  zh: "先装好 %{name} 并登录，再回来看一次。Atlas 用的就是你装的那一个，不改它的设置。"
+  en: "Install %{name} and sign in, then come back and check again. Atlas uses your copy and doesn’t change its settings."
+ai.doSignIn:
+  zh: 装着，还没登录。在终端里登录一次，再回来看。
+  en: It’s installed but not signed in. Sign in once in the terminal, then check again.
+ai.doNear:
+  zh: "装好 %{name}，打开它，下载一个模型，再回来看一次。"
+  en: "Install %{name}, open it and download a model, then check again."
+ai.withConsole:
+  zh: 用 Console 账户
+  en: Use Console account
+ai.wrongKey:
+  zh: "这看着是 %{name} 的密钥，没有发出去。去 %{name} 那一格填。"
+  en: "This looks like a key for %{name}, so it wasn’t sent. Add it under %{name} instead."
+ai.checking:
+  zh: 正在问对方这把密钥能不能用…
+  en: Checking the key with the provider…
+ai.customNote:
+  zh: 填到 /v1 为止。Atlas 会先试一下，能用才存。
+  en: End the address at /v1. Atlas tests it first and saves only if it works.
+ai.failedTry:
+  zh: 没成
+  en: That didn’t work
+ai.uses:
+  zh: "%{name}用哪家"
+  en: "Which AI %{name} uses"
+ai.nobody:
+  zh: 还没有工具要用 AI
+  en: No tools use AI yet
+ai.nobodyNote:
+  zh: 翻译、写作、会议纪要这类工具装上以后，会出现在这里
+  en: Tools for translating, writing or meeting notes will show up here once installed
+ai.byLink:
+  zh: 按哪家
+  en: By provider
+ai.byTool:
+  zh: 按工具
+  en: By tool
+ai.byAtlas:
+  zh: 在这一页试的
+  en: Tried on this page
+ai.goneTool:
+  zh: 已经卸载的工具
+  en: Uninstalled tools
+ai.why.cap:
+  zh: 今天问的次数到了你定的上限
+  en: It reached the daily limit you set
+ai.linked:
+  zh: 已接入
+  en: Connected
+ai.chat:
+  zh: 装上“AI 对话”，就能直接问
+  en: Install AI Chat to start asking
+ai.chatNote:
+  zh: 搜索框里打一句话就能问，也有自己的大窗口
+  en: Ask right from search, or in its own window
+ai.chatGet:
+  zh: 去安装
+  en: Get it
+ai.more:
+  zh: 接入更多
+  en: Connect more
+ai.byKey:
+  zh: 填密钥
+  en: Use an API key
+ai.custom:
+  zh: 自己填地址
+  en: Custom address
+ai.use:
+  zh: 使用
+  en: Use
+ai.look:
+  zh: 再看一次
+  en: Check again
+ai.how:
+  zh: 怎么装
+  en: How to install
+ai.terminal:
+  zh: 在终端里登录
+  en: Sign in from Terminal
+ai.inTerminal:
+  zh: 终端已经打开，在那里登录
+  en: Terminal is open. Sign in there
+ai.signIn:
+  zh: 登录
+  en: Sign in
+ai.withChatgpt:
+  zh: 用 ChatGPT 继续
+  en: Continue with ChatGPT
+ai.chatgpt:
+  zh: ChatGPT 套餐
+  en: ChatGPT plan
+ai.openrouterWhat:
+  zh: 一个账号用很多家的模型，按用量收费
+  en: One account for many providers, billed by use
+ai.chatgptNote:
+  zh: 正在用你的 ChatGPT 套餐。五小时的额度由所有连着这个账号的应用共用。
+  en: Using your ChatGPT plan. The five-hour limit is shared by every app connected to this account.
+ai.consoleNote:
+  zh: 这是 API 账户，按用量收费，不是 Claude 订阅。登录由官方的 ant 命令保管，Atlas 每次只要一张短期令牌。
+  en: This is an API account billed by use, not a Claude subscription. The official ant command keeps the sign-in. Atlas asks it for a short-lived token each time.
+ai.consoleGet:
+  zh: 用 Anthropic 的 API 账户登录，要先装官方的 ant 命令
+  en: Sign in with an Anthropic API account. Install the official ant command first
+ai.keeps:
+  zh: 用 claude-opus-5-6 时，Anthropic 会把内容保留 30 天，这是它的规定。
+  en: Anthropic requires 30-day data retention for claude-opus-5-6.
+ai.notSigned:
+  zh: 装着，还没登录
+  en: Installed, not signed in
+ai.is.chatgpt:
+  zh: 用 ChatGPT 套餐
+  en: ChatGPT plan
+ai.is.console:
+  zh: API 账户，按用量收费
+  en: API account, billed by use
+ai.is.plan:
+  zh: 用你自己登录的套餐
+  en: Uses the plan you’re signed in to
+ai.is.ownKey:
+  zh: 用它自己的密钥，按用量收费
+  en: Uses its own key, billed by use
+ai.is.command:
+  zh: 用它自己的登录
+  en: Uses its own sign-in
+ai.is.key:
+  zh: "密钥 ··%{tail}"
+  en: "Key ··%{tail}"
+ai.is.near:
+  zh: 开在这台电脑上
+  en: Runs on this computer
+ai.week:
+  zh: "本周 %{count} 次"
+  en: "%{count} this week"
+ai.fast:
+  zh: 快的
+  en: Fast
+ai.fastNote:
+  zh: 翻译、改错字用
+  en: For translating and fixing typos
+ai.good:
+  zh: 好的
+  en: Best
+ai.goodNote:
+  zh: 对话、写纪要用
+  en: For chat and meeting notes
+ai.itsOwn:
+  zh: 用它自己的设置
+  en: Its own setting
+ai.modelName:
+  zh: 模型的名字
+  en: Model name
+ai.name:
+  zh: 名字
+  en: Name
+ai.manage:
+  zh: 管理用量
+  en: Manage usage
+ai.try:
+  zh: 试一句
+  en: Try it
+ai.tried:
+  zh: "通了，用了 %{seconds} 秒"
+  en: "It works. Took %{seconds} s"
+ai.asking:
+  zh: 正在问…
+  en: Asking…
+ai.waiting:
+  zh: 在浏览器里登录，好了会自己回来
+  en: Sign in from your browser. This page will update when you’re done
+ai.again:
+  zh: 重新登录
+  en: Sign in again
+ai.signedAgain:
+  zh: 登录好了
+  en: Signed in
+ai.newKey:
+  zh: 换密钥
+  en: Change key
+ai.cancel:
+  zh: 取消
+  en: Cancel
+ai.signOut:
+  zh: 退出登录
+  en: Sign out
+ai.remove:
+  zh: 断开
+  en: Disconnect
+ai.removeSure:
+  zh: 真的断开？
+  en: Disconnect it?
+ai.notTold:
+  zh: 这台电脑上的登录删掉了，但没能通知 ChatGPT。去 ChatGPT 的设置里把 Atlas 断开。
+  en: The sign-in is gone from this computer, but ChatGPT couldn’t be told. Disconnect Atlas in ChatGPT settings.
+ai.address:
+  zh: 接口地址
+  en: API address
+ai.like:
+  zh: 它的接口像谁
+  en: API style
+ai.likeOpenai:
+  zh: OpenAI 样式
+  en: OpenAI style
+ai.likeClaude:
+  zh: Claude 样式
+  en: Claude style
+ai.key:
+  zh: 密钥
+  en: API key
+ai.keyHint:
+  zh: "粘贴 %{name} 的密钥"
+  en: "Paste your %{name} key"
+ai.keyMaybe:
+  zh: 密钥，不需要就空着
+  en: API key, or leave empty if it needs none
+ai.keyNote:
+  zh: 先试一下能不能用，能用才存。
+  en: It’s tested first and saved only if it works.
+ai.getKey:
+  zh: 去拿密钥
+  en: Get a key
+ai.connect:
+  zh: 接入
+  en: Connect
+ai.anyway:
+  zh: 照样存
+  en: Save anyway
+ai.who:
+  zh: 谁在用
+  en: Who’s using it
+ai.whoNote:
+  zh: 工具只有得到你的允许才能用 AI。用哪家也能在工具自己的设置里选，是同一份。
+  en: Tools can use AI only with your permission. You can also pick the AI in each tool’s own settings. It’s the same setting.
+ai.follow:
+  zh: 跟随默认
+  en: Uses the default
+ai.nothing:
+  zh: 还没接 AI
+  en: No AI connected
+ai.allow:
+  zh: "%{name}什么时候能用 AI"
+  en: "When %{name} can use AI"
+ai.allow.no:
+  zh: 不允许
+  en: Not allowed
+ai.allow.using:
+  zh: 用它的时候
+  en: While you use it
+ai.allow.always:
+  zh: 在后台也可以
+  en: In the background too
+ai.usage:
+  zh: 用量
+  en: Usage
+ai.usageNote:
+  zh: 只记次数和 token，不记问了什么、答了什么。留 90 天。对方报了花费才写钱，不估价。
+  en: Only counts and tokens, never what was asked or answered. Kept for 90 days. Cost appears only when the provider reports it.
+ai.times:
+  zh: "%{count} 次"
+  en: "%{count} requests"
+ai.tokens:
+  zh: "发出 %{sent} token，收到 %{got} token"
+  en: "%{sent} tokens sent, %{got} received"
+ai.failed:
+  zh: "%{count} 次没成"
+  en: "%{count} failed"
+ai.days:
+  zh: "%{count} 天"
+  en: "%{count} days"
+ai.clear:
+  zh: 清空
+  en: Clear
+ai.clearSure:
+  zh: 真的清空？
+  en: Clear it all?
+ai.gone:
+  zh: 已经断开的
+  en: Disconnected
+ai.sendTo:
+  zh: "你交给它的文字会发给 %{name}。它看不到你的账号和密钥。"
+  en: "What you give it is sent to %{name}. It can’t see your account or key."
+ai.sendNone:
+  zh: 还没有接 AI。允许以后去接一个，它才能用。
+  en: No AI is connected yet. Connect one after allowing this.
+ai.allowConnect:
+  zh: 允许并去接入
+  en: Allow and connect
+ai.hint:
+  zh: 问 AI
+  en: Ask AI
+ai.hintGet:
+  zh: 装上“AI 对话”就能在这里问
+  en: Install AI Chat to ask here
+ai.why.none:
+  zh: 还没有接 AI
+  en: No AI is connected
+ai.why.background:
+  zh: 你没在用这个工具，所以没让它问
+  en: Blocked because you weren’t using this tool
+ai.why.broken:
+  zh: 没答完就断了
+  en: The answer was cut off
+ai.why.network:
+  zh: 连不上，请看看网络
+  en: Can’t connect. Check your network
+ai.why.missing:
+  zh: 这台电脑上没有找到它
+  en: It isn’t on this computer
+ai.why.picture:
+  zh: 这张图片用不了
+  en: This image can’t be used
+ai.why.stopped:
+  zh: 停下了
+  en: Stopped
+ai.why.other:
+  zh: 没有成，再试一次
+  en: That didn’t work. Try again
+overview.mine:
+  zh: 我的工具
+  en: My tools
+overview.manage:
+  zh: 全部管理
+  en: Manage all
+overview.manageOne:
+  zh: '管理%{name}'
+  en: 'Manage %{name}'
+card.about:
+  zh: 概况
+  en: Overview
+card.findKey:
+  zh: 找一条命令
+  en: Find a command
+card.whichAi:
+  zh: 用哪家 AI
+  en: Which AI it uses
+card.change:
+  zh: 去换
+  en: Change
+card.permissionsNote:
+  zh: 随时能收回。关掉以后，要用到它的功能会停下来。
+  en: You can take these back any time. Features that need one will stop working.
+go.with:
+  zh: '拿“%{text}”去'
+  en: 'Use “%{text}” with'
+go.clipboard:
+  zh: '搜剪贴板历史'
+  en: 'Search clipboard history'
+go.snippets:
+  zh: '搜文字片段'
+  en: 'Search snippets'
+pref.always:
+  zh: '搜到了也列出来'
+  en: 'Show below results too'
+pref.alwaysNote:
+  zh: '关掉以后，只有什么都没搜到时才列。'
+  en: 'When off, these appear only if nothing is found.'
+group.found:
+  zh: '结果'
+  en: 'Results'
+group.files:
+  zh: '文件'
+  en: 'Files'
+group.offers:
+  zh: '应用市场里有'
+  en: 'In the store'
+source.system:
+  zh: '系统设置'
+  en: 'System Settings'
+kind.command:
+  zh: '命令'
+  en: 'Command'
+search.actions:
+  zh: '操作'
+  en: 'Actions'
+action.copyLink:
+  zh: '复制地址'
+  en: 'Copy link'

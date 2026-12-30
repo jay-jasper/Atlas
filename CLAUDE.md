@@ -15,6 +15,7 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/` | 主程序。`App.tsx` 是入口，`src/` 是界面，`locales/app.yml` 是中英文案 |
 | `app/ext/atlas-native/` | 主程序的 Rust：剪贴板、窗口、输入文字、同步、加密存储、运行工具 |
 | `app/ext/atlas-native/src/win/` | 同一套功能的 Windows 实现，和 Mac 的文件一一对应，用 `cfg_attr(windows, path = …)` 选。没在真机上跑过 |
+| `app/ai/` | 问 AI 的小程序 `atlas-ai`：各家的接口、登录、本机命令。由 `ext/atlas-native/src/ai.rs` 启动，空闲就退出 |
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权 |
 | `tools/` | 官方工具，一个文件夹一个；`clipboard`、`snippets`、`windows` 随应用自带，`shared/` 是公用代码 |
 | `market/` | 市场的清单机器人、工具模板、同步到四个公开仓库的 `publish.sh` |
@@ -25,12 +26,13 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 
 ```bash
 cd app
-nsh run .                                   # 开发时运行
+nsh run .                                   # 开发时运行；要用 AI 先 (cd ai && cargo build)
 nsh check                                   # 类型检查；tools/*、sdk/example 里也一样
 nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，不能传文件夹
 ./package.sh                                # 打包到 app/.nsh/out/Atlas.app
 ./package.sh --all                          # 同上，把全部官方工具也带上，自己试用
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
+(cd ai && cargo test)                       # 问 AI 的小程序
 (cd ../tools && cargo test)                 # 工具自带的 Rust 程序
 ../tools/build.sh                           # 构建官方工具到各自的 dist/
 ../tools/list.py                            # 加了、删了、改名了工具以后，重新生成 docs/TOOLS.md
@@ -45,19 +47,20 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 - 工具自带的本地程序默认用 Rust，放 `tools/<名>/rust/`，公用的在 `tools/shared/rust/`，两边共用。只有靠苹果自带能力的（录屏、认字、日历、朗读等）才用 Swift，放 `native/`；一个工具要好几个 Swift 程序，别的放 `native/<名>/`。
 - 一直开着的本地程序会意外重启，重启后什么都不记得：设置写在 `program.start` 的 `first` 里，不要只在启动后发一次。
 - 加新工具以前，先看能不能放进现有的。合并要让只用其中一样的人不多给权限、不多跑后台、不丢掉另一个系统，见 `docs/superpowers/specs/2026-12-29-atlas-core-tools-design.md` 第 7.1 节。
+- AI 只在主程序的“AI”页接，工具用 `atlas-sdk` 的 `ai.ask`，不要自己收密钥。密钥、令牌不能进工具、备份、同步、日志和报错。本机命令要真的试过拦得住动手，才加进 `app/src/ai.ts` 的 `CHECKED`；不借用别家命令存下的登录，不做 Claude 订阅的登录。默认的用不了时换一家，只在用户自己定了备用的才换。
 - 工具要的权限写在自己的 `atlas.json` 里。`atlas.` 开头的编号只给官方工具。
 - 主程序的偏好都在 `app/src/prefs.ts`，一项一行；能搜到的设置登记在 `app/src/find.ts`，对应的 `Line` 写上 `find`。设置行用 `ui/Pref.tsx` 的零件，不常改的放 `More`。新的偏好要不要进备份，看 `backup.ts` 的 `KEYS`。
 - Mac 的文件名不分大小写，加文件前先 `ls` 看有没有只差大小写的。
 - 会弹到用户面前的事，只有用户刚用过那个工具才做。
 - 弹出面板不能有默认焦点环，也不能有像预选中的外观。
 - 要用户拿主意的小窗（授权、提问、安装）没有系统标题栏，零件在 `app/src/ui/Dialog.tsx`；高度跟着内容走（`sizeToContent`），位置用 `place.ts` 的 `opensAt`，不用 NSH 的 `"center"`：它照藏着的搜索面板在哪块屏算，会跑到副屏。
-- 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），设置也在那里：`tool(…)` 最后一项写怎么打开自己的设置页，没写的用现成的 `SettingsPage`（`sdk/src/Settings.tsx`）。Atlas 的“工具”页只放每个工具都有的（开关、快捷键一览、权限、更新、卸载），不要再往里加某个工具的设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。
+- 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），设置也在那里：`tool(…)` 最后一项写怎么打开自己的设置页，没写的用现成的 `SettingsPage`（`sdk/src/Settings.tsx`）。Atlas 的“工具”页只放每个工具都有的（开关、放在哪、快捷键、权限、更新、卸载），分栏在 `ToolCard.tsx` 的 `SECTIONS`、能露面的地方在 `PLACES`，多一样加一项；不要再往里加某个工具的设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。
 - 工具支持哪几种语言，看清单 `name` 里写了哪几种；挑哪种只在 `manifest.rs` 的 `closest` 里决定。官方工具只做中英文，用 `say`；三种以上用 `locales/` 加 `atlas-sdk` 的 `t`。Atlas 自己只有中英文。
 - 清单里的 `hotkey` 只是建议，用户在安装页看过才生效，见 `store.rs` 的 `suggestion`。
-- 快捷键在主界面的“快捷键”页集中管，首页“概览”也能改，工具自己的设置里也能设，两边是同一份。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
+- 快捷键在主界面的“快捷键”页集中管，“工具”页的“快捷键”一栏和工具自己的设置里也能设，都是同一份；“概览”不放快捷键。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
 - 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。
 - 工具有自己的彩色图标（清单 `logo`，SVG 自带圆角和底色），市场、工具页、搜索都用它；没写就用类别颜色配线条图标，见 `icons.ts` 和 `tools.ts` 的 `iconOf`。
-- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，画在 `bar_mac.rs`。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
+- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，画在 `bar_mac.rs`；右键菜单也由工具排（清单 `menuBar.menu` 或运行时 `menuBar.menu(…)`），没排的列前 8 条命令。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
 - 市场首页推荐哪几组看清单仓库的 `picks.json`，空着用 `app/src/picks.ts` 自带的。
 - 用得多的工具有自己的大窗口：清单里命令写 `"mode": "window"`，零件在 `sdk/src/Desk.tsx`，照 `tools/clipboard/Library.tsx` 写。每个窗口的布局由内容决定，不要都长一样。
 - 界面文字放 `locales/app.yml`，中英文都要有。按 Mac 写，Windows 的叫法由 `sdk/src/words.ts` 换；主程序从 `src/text.ts` 引 `t`，不要直接用 `nsh/i18n` 的。

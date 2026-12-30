@@ -1,4 +1,4 @@
-import { ask, colors, List, menuBar, openCommand, openSettings, openWindow, say, searchText, setChrome, setting, toast, tool, widget } from "atlas-sdk";
+import { ask, colors, List, menuBar, openCommand, openWindow, say, searchText, setChrome, setting, toast, tool, widget } from "atlas-sdk";
 import { computed, effect, Image, Scroll, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
@@ -130,12 +130,10 @@ function paintBar(): void {
     menuBar.set({
       parts: all.map((one) => one.part!),
       tip: now ? [...new Set(all.map((one) => one.item))].map((item) => said(item, now)).join("\n") : say("系统监控", "System monitor"),
-      items: [{ id: "pick", title: say("菜单栏显示什么", "Choose what to show") }],
     });
   });
 }
 menuBar.panel(() => <Glance />, { width: 320 });
-menuBar.onItem(() => openSettings());
 
 widget.onPick((id) => (id === "network" || id === "battery" ? openWindow("desk", { id: id === "battery" ? "power" : id }) : openCommand("overview")));
 tool({

@@ -13,7 +13,7 @@ const make = (id: string, title: string, start: number, end: number, more = {}) 
 async function shown({ command = "desk", allowed = true, events = [make("1", "评审", at(H), at(H + 1)), make("2", "站会", at(H + 2), at(H + 2, 30), { repeats: true, repeat: "week" })], soon = [] as ReturnType<typeof make>[] } = {}) {
   const said: any[] = [];
   let all = events;
-  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.window", "ui.open", "ui.close", "ui.toast", "ui.key", "widget.set", "notify.show", "activity.set", "menuBar.set", "settings.set"].map((name) => [name, null]));
+  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.window", "ui.open", "ui.close", "ui.toast", "ui.key", "widget.set", "menuBar.menu", "notify.show", "activity.set", "menuBar.set", "settings.set"].map((name) => [name, null]));
   const tell = (line: unknown) => void app.host.send("program.line", { id: 1, line: JSON.stringify(line) }).catch(() => {}); // 测试结束后还没说完的不要紧
   const push = () => tell({ calendars, events: all, soon });
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1120, height: 760, host: { handlers: {

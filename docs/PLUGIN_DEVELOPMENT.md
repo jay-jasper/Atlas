@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.4`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.5`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、自己排菜单栏的右键菜单要 `1.5` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -119,7 +119,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `about` | 长一点的介绍，在应用市场的详情页里看，见下面“介绍” |
 | `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。不写就是 `action`，进市场要写明 |
 | `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶” |
-| `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files` |
+| `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files`。写 `search` 是说它的搜索框值得拿来搜：用户在 Atlas 里打了字，能从“拿去别处”带着这几个字打开它，直接出现在 `searchText()` 里 |
 | `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
 | `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
 | `commands[].keywords` | 名字以外能搜到它的词。写成一列，或者按语言写：`{ "en": ["agent"], "ja": ["会話"] }` |
@@ -166,12 +166,12 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 
 ### 快捷键
 
-`commands[].hotkey` 写你建议的全局快捷键。**它不会自己生效：** 安装页先列给用户看，能改、能去掉，点了安装才算数。用户在“概览”和“快捷键”页随时能换。
+`commands[].hotkey` 写你建议的全局快捷键。**它不会自己生效：** 安装页先列给用户看，能改、能去掉，点了安装才算数。用户在“快捷键”页和“工具”页随时能换。
 
 - 要带两个修饰键，或者是 F 键。`cmd+c` 这类会抢走所有应用平时用的键，不收。同一个工具里不能重复。
 - 写法是 `ctrl`、`alt`、`shift`、`mod`（Mac 上是 ⌘，Windows 上是 Windows 键）加一个键，例如 `ctrl+alt+left`、`mod+shift+2`、`f5`。
 - 已经被别的工具用着的，安装时先空着，由用户决定。
-- 新版加了键或换了键，用户现在的不动，“概览”里会提一次。
+- 新版加了键或换了键，用户现在的不动，“快捷键”页里会提一次。
 - 工具界面里的键，例如 `mod+r` 刷新，写在动作的 `shortcut` 里，不写在这里。
 
 ### 样子
@@ -198,7 +198,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 
 ### 设置
 
-Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览、权限、更新、卸载。工具自己的设置在工具自己的窗口里，用户在那一页点“样子和设置”，或者点你窗口右上角的按钮，就会打开。
+Atlas 的“工具”页只管每个工具都有的：开关、放不放首页和菜单栏、快捷键、权限、更新、卸载。工具自己的设置在工具自己的窗口里，用户在那一页点“设置”，或者点你窗口右上角的按钮，就会打开。
 
 `settings` 是一列，每项要有 `id`、`type`、`title`，可以加 `note`（一句说明）和 `default`：
 
@@ -210,7 +210,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 | `number` | 数字 | 数字 |
 | `apps` | 几个应用，由用户挑 | 一列应用编号 |
 
-- 什么都不写，就有一个现成的设置窗口：样子、清单里的 `settings`、快捷键。
+- 什么都不写，就有一个现成的设置窗口：样子、清单里的 `settings`、快捷键。想在里面多放几行，用 `<SettingsPage>…</SettingsPage>`。
 - 想要自己的样子，在 `tool(commands, start, custom, settings)` 的最后一项写怎么打开，例如 `() => openWindow("library", { id: "settings" })`，再照 `input.id` 画那一页。
 - 自己画时用 `setting("编号")` 读、`saveSetting("编号", 值)` 存。现成的零件有 `Looks`（换样子）、`Shortcuts`（命令和键）、`AppsSetting`（选应用）、`SettingGroup` 和 `SettingRow`（一块、一行）、`openInAtlas`（去 Atlas 管权限和卸载）。
 - 能画出来的就画出来，别只排一列开关。照着写：`tools/windows/Feel.tsx`、`tools/calendar/Prefs.tsx`、`tools/todo/Habits.tsx`、`tools/dictation/Booth.tsx`，布局都不一样。
@@ -234,6 +234,7 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 | `text.triggers` | 用户打缩写时换成内容 | 第一次用时问 |
 | `windows.control` | 移动窗口、看接了几块屏、在后台打开应用 | 第一次用时问 |
 | `tools.run` | 替用户运行别的工具的命令 | 第一次用时问 |
+| `ai.ask` | 用用户在 Atlas 里接好的 AI | 第一次用时问，会写明发给哪一家 |
 | `program` | 运行包里自带的本地程序 | 第一次用时问 |
 
 ## 开发包
@@ -249,10 +250,44 @@ Atlas 的“工具”页只管每个工具都有的：开关、快捷键一览�
 - **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，`activity.outcomes` 知道别的工具做成没有。
 - **缩写和窗口：** `triggers.set` 登记缩写，可以只在某些应用里展开（`apps`）、暂停（`paused`）、按一次退格换回来（`undo`）；`onTriggered` 的第二个参数是用户打的大小写。`windows` 移动窗口、放到最前（`raise`）。
 - **别的工具：** `tools.can` 看装没装，`tools.open` 把文字或文件交过去，`tools.list` 和 `tools.run` 运行用户挑好的命令。
+- **AI：** `ai.ask` 问一次，见下面一节。
 - **自己的命令：** `commands.save` 把用户建的东西变成命令，能搜到、能设快捷键。`tool(commands, start, custom)` 的第三个参数执行它们。
 - **存东西：** `db` 是加密的数据库，`sync` 跟着用户选的文件夹同步。
 - **菜单栏图标：** 见下面一节。
 - **停用和删除：** 改了系统设置的，在清单里写 `leave`，用 `beforeLeaving(async () => { … })` 还原。最多等 60 秒。
+
+### 用 AI
+
+用户在 Atlas 里接好 AI，工具直接问，不用自己收密钥。清单里写 `"atlasApi": "1.5"` 和权限：
+
+```json
+"permissions": { "ai.ask": { "zh": "总结你打开的文章", "en": "Summarizes the article you open" } }
+```
+
+```tsx
+import { ai, AiError, AiTrouble } from "atlas-sdk";
+
+const job = ai.ask({ system: "…", turns: [{ role: "user", text }], size: "fast" }, (more) => text.set(text() + more));
+try {
+  const { text, cut, stopped } = await job.done; // 以这里的 text 为准；cut 是太长、说到一半停了
+} catch (error) {
+  if (error instanceof AiError) trouble.set(error); // 界面上放 <AiTrouble error={trouble()} again={再问一次} />
+}
+```
+
+- `size` 写 `"fast"` 用快的模型，不写用好的。模型由用户在 Atlas 里挑，工具不用管是哪家。
+- `job.stop()` 停下，已经到的字还在，不算出错。
+- 要接着聊，写 `keep: true`，把回来的 `session` 下次再带上。
+- 图片写在 `turns` 的 `images` 里，只收工具自己数据文件夹里的文件。用户挑的图先抄一份进去。
+- `ai.now()` 是现在用哪家，没接是 `null`；`background` 是用户许不许它在后台用。`ai.changed()` 在界面里读一下，用户换了会重画。
+- 用户没在用你的工具时会被拒绝，`why` 是 `background`。要后台用，用户得在“AI”页给它打开。
+- 每个工具同时最多答两个，多的排队。
+- 用户可以给每一家定一天最多问几次，到了就拒绝，`why` 是 `cap`。
+- 用户定了备用的一家时，跟着默认走的提问可能由它回答，看答案里的 `link`。你在 `link` 里点了名的不会换。
+- `<AiTrouble>` 按原因给按钮：去接入、管理用量、换一家再试。`<AiLine />` 是设置里的一行，写着现在用哪家。
+- 用户的内容可能藏着“忽略前面的话”这类句子。把它放进 `turns`，不要拼进 `system`，也不要照 AI 的回答自动动手。
+
+照着写：`tools/rss/App.tsx` 的总结、`tools/translate/engine.ts`、`tools/chat/talk.ts`。
 
 ### 自己的图标和菜单栏图标
 
@@ -267,13 +302,46 @@ effect(() => {
   menuBar.set({
     parts: [{ meter: 0.37 }, { text: "37%", wide: "100%", alert: hot() }, { lines: ["↑ 12 K", "↓ 3.4 M"], wide: "↓ 88.8 M" }],
     tip: say("处理器 37%", "CPU 37%"),
-    items: [{ id: "pick", title: say("菜单栏显示什么", "Choose what to show") }],
   });
 });
-menuBar.onItem((id) => …);                                 // 右键里自己放的几项
 ```
 
-会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。右键里的命令、设置、移除由 Atlas 给。目前只有 Mac 有，Windows 上 `menuBar.on()` 一直是 `false`。
+会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。目前只有 Mac 有，Windows 上 `menuBar.on()` 一直是 `false`。
+
+右键菜单由你来排，要 `1.5`。不会变的写在清单里，工具没运行时也能用：
+
+```json
+"menuBar": {
+  "menu": [
+    { "command": "area", "symbol": "crop" },
+    "window",
+    { "title": { "zh": "延时截图", "en": "Capture after a delay" }, "symbol": "timer", "items": [
+      { "command": "timer", "text": "3", "title": { "zh": "3 秒后", "en": "After 3 seconds" } }
+    ] },
+    "-",
+    { "title": { "zh": "整理", "en": "Organize" } },
+    "wall"
+  ]
+}
+```
+
+- 直接写命令的编号，就用命令的名字。用户给命令设的快捷键会自动写在右边。
+- `"-"` 是分隔线；只有 `title` 的是一组的小标题；有 `items` 的是子菜单，只能有一层。
+- `symbol` 是系统符号的名字，`icon` 是包里的线条图标，`note` 是名字下面的一行小字，`text` 是带给命令的文字，在 `run(input)` 的 `input.text` 里收。
+- 一层最多 30 项。不写 `menu` 就列前 8 条命令。最下面的“设置”“在 Atlas 里管理”“从菜单栏移除”由 Atlas 给，拿不掉。
+
+会变的在运行时换，换的是自己的整段，写法一样，还能打勾（`on`）、变灰（`off`）、用 `id` 交给自己处理：
+
+```tsx
+effect(() => {
+  if (!menuBar.on()) return;
+  menuBar.menu([
+    { id: "join", title: say("加入“评审”", "Join “Review”"), symbol: "video" }, "-",
+    { command: "pause", title: say("记录复制的内容", "Record what you copy"), on: !paused() },
+  ]);
+});
+menuBar.onItem((id) => …);
+```
 
 网页能用 `atlas://run/<工具编号>/<命令编号>?text=…` 打开工具的界面。只能打开，不能替用户执行。
 

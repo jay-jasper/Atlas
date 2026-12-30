@@ -118,7 +118,7 @@ func check(_ out: String?) throws -> [String] {
     let cover = Cover(all)
     let editor = Editor(picture, place: all, scale: 2, size: all.size, whole: false)
     cover.contentView = editor
-    Editor.allow = ["c", "s", "p", "t", "l", "x", "b", "u", "w"]
+    Editor.allow = ["c", "s", "p", "t", "l", "x", "b", "u", "q", "w"]
     func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = []) {
         let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: all.height - y), modifierFlags: flags, timestamp: 0, windowNumber: cover.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         switch type { case .leftMouseDown: editor.mouseDown(with: event); case .leftMouseDragged: editor.mouseDragged(with: event); case .leftMouseUp: editor.mouseUp(with: event); default: editor.mouseMoved(with: event) }

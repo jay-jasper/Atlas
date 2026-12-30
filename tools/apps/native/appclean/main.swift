@@ -40,7 +40,9 @@ struct Item {
     var (path, why, sure): (String, String, Bool)
     var story: [String: Any] { ["path": path, "why": why, "sure": sure, "size": size(path), "admin": !path.hasPrefix(home) && !files.isDeletableFile(atPath: path)] }
 }
-/// 按编号认的算准；只按名字认的、和别的应用共用的，默认不勾。
+/// Atlas 自己不在这里卸，会卸到一半把自己关掉。
+let isAtlas = { (url: URL) in Bundle(url: url)?.bundleIdentifier?.hasPrefix("dev.atlas.app") == true }
+/// 按编号认的算准；只按名字认的（里面可能是游戏库）、和别的应用共用的，默认不勾。
 func leftovers(_ url: URL, others: [URL]) -> [Item] {
     guard let id = Bundle(url: url)?.bundleIdentifier, id.contains("."), !id.hasPrefix("com.apple.") else { return [] }
     let name = appTitle(url)
@@ -48,6 +50,8 @@ func leftovers(_ url: URL, others: [URL]) -> [Item] {
     // 同名的，或编号在它下面的另一个应用，例如测试版
     let rest = others.filter { $0.path != url.path }.compactMap { Bundle(url: $0)?.bundleIdentifier }
     let low = id.lowercased()
+    // 装了两份，数据是一起用的
+    let copy = rest.contains { $0.lowercased() == low }
     let mine = { (file: String) -> Bool in
         var base = file.lowercased()
         for ext in [".plist", ".savedstate", ".binarycookies", ".app", ".lockfile"] where base.hasSuffix(ext) { base = String(base.dropLast(ext.count)) }
@@ -56,7 +60,7 @@ func leftovers(_ url: URL, others: [URL]) -> [Item] {
     }
     var out: [Item] = []
     var seen = Set<String>()
-    let add = { (path: String, why: String, sure: Bool) in if seen.insert(path).inserted { out.append(Item(path: path, why: why, sure: sure)) } }
+    let add = { (path: String, why: String, sure: Bool) in if seen.insert(path).inserted { out.append(Item(path: path, why: copy ? why + say("，另一份还在用", ", still used by the other copy") : why, sure: sure && !copy)) } }
     let folders: [(String, String)] = [
         ("Application Support", say("数据", "Data")), ("Containers", say("数据", "Data")), ("Application Scripts", say("脚本", "Scripts")), ("Preferences", say("设置", "Settings")), ("Preferences/ByHost", say("设置", "Settings")),
         ("Caches", say("缓存", "Cache")), ("HTTPStorages", say("缓存", "Cache")), ("WebKit", say("网页数据", "Web data")), ("Cookies", say("网页数据", "Web data")), ("Logs", say("日志", "Logs")), ("Logs/DiagnosticReports", say("日志", "Logs")),
@@ -68,8 +72,7 @@ func leftovers(_ url: URL, others: [URL]) -> [Item] {
                 let path = "\(root)/\(folder)/\(file)"
                 if mine(file) { add(path, why, true) }
                 else if ["Application Support", "Caches", "Logs"].contains(folder), file.count > 2, file.lowercased() == name.lowercased() || file.lowercased() == plain.lowercased() {
-                    let twin = others.contains { $0.path != url.path && appTitle($0).lowercased() == file.lowercased() }
-                    add(path, why + say("，按名字找到的", ", matched by name"), !twin)
+                    add(path, why + say("，按名字找到的，先看看是不是它的", ", matched by name only, so check it first"), false)
                 } else if folder == "LaunchAgents" || folder == "LaunchDaemons", let job = NSDictionary(contentsOfFile: path) {
                     // 名字看不出来，但启动的就是这个应用里的东西
                     let program = (job["Program"] as? String) ?? (job["ProgramArguments"] as? [String])?.first ?? ""
@@ -115,31 +118,43 @@ func safe(_ path: String) -> Bool {
     if path.hasSuffix(".app") { return path.hasPrefix("/Applications/") || path.hasPrefix(home + "/Applications/") }
     return path.hasPrefix(home + "/Library/") && parts.count >= 5 || path.hasPrefix("/Library/") && parts.count >= 3
 }
-func remove(_ paths: [String]) throws -> [String: Any] {
-    guard let app = paths.first(where: { $0.hasSuffix(".app") }) ?? paths.first else { throw Problem("没有选东西", "Nothing selected") }
-    guard paths.allSatisfy(safe) else { throw Problem("有一项不在能动的地方", "One of the items is somewhere that must not be touched") }
-    if app.hasSuffix(".app") { try quit(URL(fileURLWithPath: app)) }
+func write(_ moved: [Moved]) throws {
+    try files.createDirectory(at: dataFolder, withIntermediateDirectories: true)
+    try JSONEncoder().encode(moved).write(to: journal, options: .atomic)
+}
+/// `app` 是这份清单属于哪个应用。只清数据时它也要先退出，不然边写边被移走。
+func remove(_ app: String, _ paths: [String]) throws -> [String: Any] {
+    guard !paths.isEmpty else { throw Problem("没有选东西", "Nothing selected") }
+    guard app.hasSuffix(".app"), !isAtlas(URL(fileURLWithPath: app)), (paths + [app]).allSatisfy(safe) else { throw Problem("有一项不在能动的地方", "One of the items is somewhere that must not be touched") }
+    try quit(URL(fileURLWithPath: app))
+    let before = try? Data(contentsOf: journal)
     var (moved, failed, later): ([Moved], [String], [String]) = ([], [], [])
     for path in paths where files.fileExists(atPath: path) {
         if path.contains("/LaunchAgents/") { _ = try? run("/bin/launchctl", ["bootout", "gui/\(getuid())", path]) }
         var to: NSURL?
-        do { try files.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &to); moved.append(Moved(from: path, to: (to! as URL).path, admin: false)) }
+        do { try files.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &to); moved.append(Moved(from: path, to: (to! as URL).path, admin: false)); try? write(moved) } // 移一项记一项，中途断了也能撤销
         catch { if path.hasPrefix(home + "/Library/") { failed.append(path) } else { later.append(path) } }
     }
     // 要管理员的放到一起，只问一次密码
     if !later.isEmpty {
         let plan = later.map { Moved(from: $0, to: fresh($0), admin: true) }
+        try write(moved + plan)
         let stop = later.filter { $0.contains("/LaunchDaemons/") }.map { "/bin/launchctl bootout system \(quoted($0)) 2>/dev/null; " }.joined()
         do { try asAdmin(stop + plan.map { "/bin/mv \(quoted($0.from)) \(quoted($0.to))" }.joined(separator: "; ") + "; true", why: say("卸载要管理员密码", "Uninstalling needs an admin password")) } catch {}
         // 真的没了才算
         for one in plan { if files.fileExists(atPath: one.from) { failed.append(one.from) } else { moved.append(one) } }
     }
     // 一样都没移走（例如没输密码），上一次的还能撤销
-    if !moved.isEmpty {
-        try files.createDirectory(at: dataFolder, withIntermediateDirectories: true)
-        try JSONEncoder().encode(moved).write(to: journal)
-    }
+    if !moved.isEmpty { try write(moved) } else if let before { try before.write(to: journal, options: .atomic) } else { try? files.removeItem(at: journal) }
     return ["moved": moved.map(\.from), "failed": failed, "gone": !files.fileExists(atPath: app)]
+}
+/// 废纸篓清空了，就没有能放回去的了。看不了的当作还在。
+func canUndo() -> Bool {
+    guard let data = try? Data(contentsOf: journal), let moved = try? JSONDecoder().decode([Moved].self, from: data) else { return false }
+    return moved.contains { one in
+        var s = stat()
+        return lstat(one.to, &s) == 0 || errno != ENOENT
+    }
 }
 func undo() throws -> [String: Any] {
     guard let data = try? Data(contentsOf: journal) else { throw Problem("没有能撤销的", "Nothing to undo") }
@@ -158,7 +173,7 @@ func undo() throws -> [String: Any] {
 once([
     "apps": { _ in
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path })
-        let list = installed().filter { !(Bundle(url: $0)?.bundleIdentifier ?? "com.apple.").hasPrefix("com.apple.") }
+        let list = installed().filter { !isAtlas($0) && !(Bundle(url: $0)?.bundleIdentifier ?? "com.apple.").hasPrefix("com.apple.") }
         var out = [[String: Any]?](repeating: nil, count: list.count)
         let lock = NSLock()
         let icons = list.map { picture(NSWorkspace.shared.icon(forFile: $0.path), 56) ?? "" }
@@ -173,10 +188,10 @@ once([
     "icon": { args in picture(NSWorkspace.shared.icon(forFile: args[0]), 128) ?? "" },
     "plan": { args in
         let url = URL(fileURLWithPath: args[0])
-        guard safe(url.path), files.fileExists(atPath: url.path) else { throw Problem("这个不能卸载", "This can’t be uninstalled") }
+        guard safe(url.path), !isAtlas(url), files.fileExists(atPath: url.path) else { throw Problem("这个不能卸载", "This can’t be uninstalled") }
         return ([Item(path: url.path, why: say("应用", "App"), sure: true)] + leftovers(url, others: installed())).map(\.story)
     },
-    "remove": { _ in try remove(try JSONSerialization.jsonObject(with: given()) as? [String] ?? []) },
+    "remove": { args in try remove(args[0], try JSONSerialization.jsonObject(with: given()) as? [String] ?? []) },
     "undo": { _ in try undo() },
-    "canundo": { _ in files.fileExists(atPath: journal.path) },
+    "canundo": { _ in canUndo() },
 ])

@@ -3,21 +3,26 @@ import { type JSX, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
 import { barFont, barHeight, barWidth, chooseShows, HEIGHT, plain, setBarHeight, setBarWidth, SHOWS, type Shows, shows, WIDTH } from "../launcher";
-import { canGo, engineName, engineNow, goesTo, placeName, toggleGo } from "../elsewhere";
+import { BUILT_IN, canGo, engineNow, goesTo, placeName, toggleGo } from "../elsewhere";
 import { movedTo, pref, setPref, type Source, SOURCES, without, withOne } from "../prefs";
+import { forgetSums, sums } from "../sums";
 import { folders, forgetPast, forgetPicks, past, searches, setFolders, unhide } from "../search";
 import { isEngine } from "../spot";
 import { colors, pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
-import { commands, hasCard, homeCards, homeIcons, isOnHome, moveCard, moveIcon, resetHome, seen, showCard, type Tool, toggleOnHome, tools, widenCard } from "../tools";
+import { commands, hasCard, homeCards, homeIcons, isOnHome, moveCard, moveIcon, resetHome, rowOf, seen, showCard, type Tool, toggleOnHome, tools, widenCard } from "../tools";
 import { onDesktop, toggleDesktop } from "./Desktop";
 import type { Page } from "./Main";
 import { accent, Button, Choice, Empty, fieldStyle, Heading, Line, Symbol, Toggle } from "./parts";
 import { More, PrefChoice, PrefRange, PrefToggle, Range } from "./Pref";
 import { notify } from "./Toast";
-import { Badge } from "./RowIcon";
+import type { ThingKind } from "../things";
+import { Badge, RowIcon } from "./RowIcon";
 import { Section } from "./Settings";
+
+/** 用户配过的那几种，各叫什么。 */
+export const KINDS = { app: "kind.app", system: "source.system", file: "kind.file", folder: "kind.folder", setting: "main.settings", place: "files.note" } as const satisfies Record<ThingKind, string>;
 
 async function addFolder(): Promise<void> {
   const folder = await FileDialog.openFolder({ title: t("files.add") });
@@ -46,7 +51,7 @@ export function Launcher() {
         <PrefChoice name="care" note={t(`care.${pref("care")}Note`)} options={[["loose", t("care.loose")], ["usual", t("care.usual")], ["strict", t("care.strict")]]} />
         <PrefToggle name="pinyin" note={t("pref.pinyinNote")} />
         <PrefToggle name="learn" note={t("pref.learnNote")}><Button colors={pageColors()} title={t("pref.forget")} label={`${t("pref.forget")}，${t("pref.learn")}`} onPress={() => { forgetPicks(); notify(t("pref.forgot")); }} /></PrefToggle>
-        <PrefToggle name="history" note={t("pref.historyNote")}><If when={past().length}><Button colors={pageColors()} title={t("pref.forget")} label={`${t("pref.forget")}，${t("pref.history")}`} onPress={forgetPast} /></If></PrefToggle>
+        <PrefToggle name="history" note={t("pref.historyNote")}><If when={past().length || sums().length}><Button colors={pageColors()} title={t("pref.forget")} label={`${t("pref.forget")}，${t("pref.history")}`} onPress={() => { forgetPast(); forgetSums(); }} /></If></PrefToggle>
         <PrefToggle name="selection" note={t("pref.selectionNote")} />
       </Section>
       <Section title={t("launcher.look")}>
@@ -89,19 +94,18 @@ async function hideFolder(): Promise<void> {
   if (folder) setPref("hidden", [...pref("hidden").filter((one) => one.id !== folder), { id: folder, title: folder.split("/").at(-1) || folder }]);
 }
 
-const SOURCE_SYMBOL: Record<Source, string> = { command: "command", app: "app.fill", setting: "gearshape", file: "doc", web: "globe" };
+const SOURCE_SYMBOL: Record<Source, string> = { command: "command", app: "app.fill", system: "gear", setting: "gearshape", file: "doc" };
 /** 搜什么：逐种开关；要自己排先后时，能上下挪。 */
 function Sources() {
   const mine = () => pref("order") === "mine";
   const known = () => [...pref("sources").filter((one) => SOURCES.includes(one as Source)), ...SOURCES.filter((one) => !pref("sources").includes(one))] as Source[];
-  // 网页搜索总在最后，不参加排
-  const all = () => (mine() ? known().filter((one) => one !== "web") : SOURCES.filter((one) => one !== "web"));
+  const all = () => (mine() ? known() : [...SOURCES]);
   return (
     <Section title={t("launcher.sources")}>
       <PrefChoice name="order" note={t(mine() ? "order.mineNote" : "order.bestNote")} options={[["best", t("order.best")], ["mine", t("order.mine")]]} />
-      <Each of={[...all(), "web" as const]} key={(one) => one}>
+      <Each of={all()} key={(one) => one}>
         {(one, i) => (
-          <Placed symbol={SOURCE_SYMBOL[one()]} title={t(`source.${one()}`)} note={one() === "web" ? t("source.webNote", { engine: engineName() }) : undefined} at={mine() && one() !== "web" ? i() : -1} last={all().length - 1} move={(to) => setPref("sources", movedTo(known(), one(), to))}>
+          <Placed symbol={SOURCE_SYMBOL[one()]} title={t(`source.${one()}`)} at={mine() ? i() : -1} last={all().length - 1} move={(to) => setPref("sources", movedTo(known(), one(), to))}>
             <Toggle label={t(`source.${one()}`)} on={searches(one())} onChange={(on) => setPref("off", (on ? without : withOne)(pref("off"), one() as string))} />
           </Placed>
         )}
@@ -110,15 +114,16 @@ function Sources() {
   );
 }
 
-/** 没搜到时的去处。 */
+/** 拿打的字还能去哪。 */
 function Elsewhere() {
   const all = () => pref("elsewhere");
   const engines = (): [string, string][] => [["auto", t("engine.auto")], ["google", "Google"], ["bing", "Bing"], ["baidu", "百度"], ["duckduckgo", "DuckDuckGo"], ["custom", t("engine.custom")]];
-  const rest = () => [...["web", "files", "market"].filter((id) => !goesTo(id)), ...canGo().filter((id) => !goesTo(id))];
+  const rest = () => [...BUILT_IN.filter((id) => !goesTo(id)), ...canGo().filter((id) => !goesTo(id))];
   const nameOf = (id: string) => (commands().get(id) ? `${placeName(id)}（${commands().get(id)!.tool.name}）` : placeName(id));
-  const SYMBOL: Record<string, string> = { web: "globe", files: "doc", market: "bag" };
+  const SYMBOL: Record<string, string> = { web: "globe", dict: "character.book.closed", files: "doc", market: "bag" };
   return (
     <Section title={t("launcher.elsewhere")}>
+      <PrefToggle name="always" note={t("pref.alwaysNote")} />
       <Each of={all()} key={(id) => id}>
         {(id, i) => (
           <Placed tool={commands().get(id())?.tool} icon={commands().get(id())?.icon} symbol={SYMBOL[id()] ?? "questionmark"} title={placeName(id())} note={SYMBOL[id()] ? undefined : (commands().get(id())?.tool.name ?? t("go.missing"))} at={i()} last={all().length - 1} move={(to) => setPref("elsewhere", movedTo(all(), id(), to))}>
@@ -237,7 +242,15 @@ function Commands() {
         <If when={!wanted()}>
           <Each of={homeIcons()} key={(id) => id}>
             {(id, i) => (
-              <If when={commands().get(id())}>
+              <If when={commands().get(id())} else={
+                <If when={rowOf(id())}>
+                  {(row) => (
+                    <Placed picture={<RowIcon row={row()} size={24} />} title={row().title} note={t(row().kind === "chain" ? "main.chains" : KINDS[row().kind as ThingKind])} at={i()} last={homeIcons().length - 1} move={(to) => moveIcon(id(), to)}>
+                      <Button colors={pageColors()} title={t("launcher.remove")} label={t("home.remove", { name: row().title })} onPress={() => toggleOnHome(id())} />
+                    </Placed>
+                  )}
+                </If>
+              }>
                 {(command) => (
                   <Placed tool={command().tool} icon={command().icon} title={command().title} note={command().tool.enabled ? command().tool.name : `${command().tool.name}，${t("tools.disabled")}`} at={i()} last={homeIcons().length - 1} move={(to) => moveIcon(id(), to)}>
                     <Button colors={pageColors()} title={t("launcher.remove")} label={t("home.remove", { name: command().title })} onPress={() => toggleOnHome(id())} />
@@ -254,7 +267,7 @@ function Commands() {
 }
 
 /** 摆出来的一样东西：图标、名字、上下挪。`at` 是 -1 的还没摆。 */
-export function Placed(props: { tool?: Tool; icon?: string; /** 不是工具的，用一个系统符号。 */ symbol?: string; title: string; note?: string; at: number; last: number; move: (to: number) => void; children?: JSX.Element }) {
+export function Placed(props: { tool?: Tool; icon?: string; /** 自己画的图标，24 见方。 */ picture?: JSX.Element; /** 不是工具的，用一个系统符号。 */ symbol?: string; title: string; note?: string; at: number; last: number; move: (to: number) => void; children?: JSX.Element }) {
   const c = pageColors;
   const step = (by: number, name: "launcher.up" | "launcher.down", symbol: string, or: string) => {
     const off = () => props.at < 0 || props.at + by < 0 || props.at + by > props.last;
@@ -266,7 +279,7 @@ export function Placed(props: { tool?: Tool; icon?: string; /** 不是工具的�
   };
   return (
     <View style={{ minHeight: 46, marginLeft: 14, paddingRight: 14, paddingVertical: 8, gap: 10, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: alpha(c().text, 0.1) }}>
-      <If when={props.tool} else={
+      <If when={props.tool} else={props.picture ??
         <View style={{ width: 24, height: 24, borderRadius: 6.5, alignItems: "center", justifyContent: "center", backgroundColor: alpha(c().text, 0.09) }}><Symbol name={props.symbol ?? "circle"} size={11} color={c().text} /></View>
       }>
         {(tool) => <Badge size={24} color={tool()} icon={props.icon} />}

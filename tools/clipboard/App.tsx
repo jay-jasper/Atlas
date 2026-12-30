@@ -3,13 +3,14 @@ import {
   setSearchText, setting, TextField, toast, tool, widget, type WidgetRow,
 } from "atlas-sdk";
 import { cleanup, effect, linkedSignal, resource, signal, Storage, View } from "nsh";
-import { deedsFor, paste } from "./actions";
+import { deedsFor, inOrder, paste, undoDeed } from "./actions";
 import { Board } from "./Board";
 import { Glance } from "./Glance";
 import {
   addGroup, ago, byId, bytes, clear, FILTERS, find, follow, fullText, type Group, groups, type Item, narrowed, PAGE, pinnedCount, prepare, putIn, recent, record, recognizeOne, rename, type Scope, sources,
-  tidy, trim, version, type When, WHENS,
+  settle, tidy, trim, undoable, version, type When, WHENS,
 } from "./history";
+import { pasteKept, renameKey } from "./keys";
 import { Library } from "./Library";
 import { hasText, Icon, KIND_NAMES, Preview, thumbnail, titleOf, WHEN_NAMES } from "./look";
 
@@ -51,8 +52,8 @@ function History() {
     edit: (item: Item) => inner.set({ kind: "edit", item }),
     group: (all: Item[]) => inner.set({ kind: "group", items: all }),
   };
-  const actions = (item: Item, all: Item[]) => deedsFor(item, all, ways);
-  const always = () => [{ title: say("换一种类型", "Next type"), shortcut: "mod+p", run: next }];
+  const actions = (item: Item, all: Item[]) => deedsFor(item, inOrder(all), ways);
+  const always = () => [...(undoable() ? [undoDeed()] : []), { title: say("换一种类型", "Next type"), shortcut: "mod+p", run: next }];
   const id = (item: Item) => item.id;
   /** 列表里只有开头 300 个字，长的另读一次，交给别的工具时才完整。 */
   const whole = signal<{ id: string; text: string } | null>(null);
@@ -165,6 +166,7 @@ function Rename(props: { item: Item; done: () => void }) {
   const name = signal(props.item.name);
   const save = async () => {
     await rename(props.item, name());
+    await renameKey({ ...props.item, name: name().trim() });
     props.done();
   };
   effect(() => {
@@ -270,6 +272,7 @@ async function recognizeWhenIdle(): Promise<void> {
 
 async function begin(): Promise<void> {
   await prepare();
+  await settle();
   await tidy();
   paused.set((await Storage.getItem(PAUSED)) === "yes");
   // 按复制的先后一条一条记
@@ -304,6 +307,18 @@ async function begin(): Promise<void> {
     if (!menuBar.on()) return;
     // 不写内容就只有工具的图标
     menuBar.set(paused() ? { parts: [{ icon: "assets/history.svg" }, { symbol: "pause.fill" }], tip: say("剪贴板历史，已暂停记录", "Clipboard history, paused") } : { tip: say("剪贴板历史", "Clipboard history") });
+    menuBar.menu([
+      { command: "history", symbol: "clock.arrow.circlepath" }, { command: "library", symbol: "macwindow" }, "-",
+      { command: "pause", title: say("记录复制的内容", "Record what you copy"), on: !paused() }, { command: "skip", symbol: "eye.slash", off: paused() }, "-",
+      { title: say("排队粘贴", "Paste in order"), symbol: "list.number", off: paused(), items: ["queue", "paste-next", "stop-queue"] }, {
+        title: say("清理", "Clear"), symbol: "trash",
+        items: [...RANGES.filter((r) => r.minutes).map((r) => ({ id: `clear ${r.minutes}`, title: say(r.zh, r.en) })), "-", { command: "clear", title: say("更多…", "More…") }],
+      },
+    ]);
+  });
+  menuBar.onItem(async (id) => {
+    const count = await clear(Number(id.split(" ")[1]));
+    toast(say(`已删除 ${count} 条`, `Deleted ${count} items`));
   });
   setInterval(() => void showRecent().catch(() => {}), 60_000); // 右边写的是多久以前
   setInterval(() => void trim(), HOUR);
@@ -317,7 +332,7 @@ tool(
     library: {
       window: {
         title: () => say("剪贴板库", "Clipboard library"), width: 1120, height: 720, minWidth: 900, minHeight: 520,
-        view: (input) => <Library rules={input.id === "settings"} />,
+        view: (input) => <Library rules={input.id === "settings"} blocked={access() === "blocked"} />,
       },
     },
     clear: { view: () => <Clear /> },
@@ -333,6 +348,6 @@ tool(
     broken.set(say(`历史打不开，新复制的也没有记：${why}`, `Couldn’t open the history, so new copies aren’t saved: ${why}`));
     setProblem(broken());
   }),
-  undefined,
+  (command) => prepare().then(() => pasteKept(command)),
   () => openWindow("library", { id: "settings" }),
 );

@@ -25,7 +25,7 @@ attach(
       if (shape) void toolWindow.show(command, shape as Shape);
       else add("在面板里打开");
     },
-    openCard: nothing, close: toolWindow.finish, back: toolWindow.finish, showing: toolWindow.showing, setQuery: toolWindow.setQuery, key: toolWindow.key,
+    openAi: () => {}, openCard: nothing, close: toolWindow.finish, back: toolWindow.finish, showing: toolWindow.showing, setQuery: toolWindow.setQuery, key: toolWindow.key,
     notify: nothing, progress: nothing, ask: nothing, refused: nothing, twice: () => {}, guide: nothing, grid: nothing, picked: () => {}, queue: nothing, assist: nothing,
   },
   (_, name, data) => add(name === "window" ? `窗口 ${JSON.stringify(data)}` : `${name} ${JSON.stringify(data)}`),

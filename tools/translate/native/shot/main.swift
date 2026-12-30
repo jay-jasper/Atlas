@@ -85,6 +85,17 @@ func translate(_ texts: [String], _ d: [String: String], from: String?, to: Stri
     if engine == "system" { return translate(texts, from: from, to: to, done) }
     let wait = Hint()
     wait.show(say("正在翻译", "Translating"), seconds: 0)
+    if engine == "ai" {
+        // 交给工具去问 AI，等它把译文一段对一段送回来
+        tell(["translate": texts, "to": to])
+        return DispatchQueue.global().async {
+            let back = readLine().flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+            DispatchQueue.main.async {
+                wait.hide()
+                if let made = back?["made"] as? [String], made.count == texts.count { done(.success(made)) } else { exit(0) } // 没翻成，工具那边已经说了
+            }
+        }
+    }
     Task { @MainActor in
         defer { _ = wait } // 翻完以前提示要留着
         do {
@@ -95,7 +106,7 @@ func translate(_ texts: [String], _ d: [String: String], from: String?, to: Stri
                     guard next < texts.count else { return }
                     let n = next
                     next += 1
-                    group.addTask { (n, try await go(Ask(engine: engine, text: texts[n], from: from ?? "", to: to, base: d["base"] ?? "", key: d["key"] ?? "", model: d["model"] ?? ""))) }
+                    group.addTask { (n, try await go(Ask(text: texts[n], to: to, key: d["key"] ?? ""))) }
                 }
                 for _ in 0..<4 { more() }
                 while let (n, text) = try await group.next() {
@@ -113,8 +124,8 @@ func translate(_ texts: [String], _ d: [String: String], from: String?, to: Stri
 }
 NSApplication.shared.setActivationPolicy(.accessory)
 do {
-    // 要什么从标准输入来，里面有密钥，不放在参数里
-    let d = (try? JSONSerialization.jsonObject(with: given()) as? [String: String]) ?? [:]
+    // 要什么从标准输入来，一行，里面有密钥，不放在参数里
+    let d = (try? JSONSerialization.jsonObject(with: Data((readLine() ?? "").utf8)) as? [String: String]) ?? [:]
     guard let (image, scale) = try given(d["file"]) else { tell(NSNull()); exit(0) }
     let at = placeFrom(d["at"])
     let found = blocks(try see(image, codes: false).lines, CGSize(width: image.width, height: image.height))

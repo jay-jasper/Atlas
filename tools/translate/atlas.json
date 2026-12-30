@@ -9,11 +9,11 @@
     "en": "Translate selected text, look up a word, or pick an area of the screen"
   },
   "about": {
-    "zh": "选中文字，按一下，译文就在光标旁边。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，翻完可以直接换掉原文。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或自己的接口，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，翻过的收在旁边。",
-    "en": "Select text, press a key, and the translation appears by your cursor. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you, and can put the translation right where the original was.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or your own service only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left, the result on the right, and your history beside them."
+    "zh": "选中文字，按一下，译文就在光标旁边。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，翻完可以直接换掉原文。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或者你接好的 AI，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，翻过的收在旁边。",
+    "en": "Select text, press a key, and the translation appears by your cursor. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you, and can put the translation right where the original was.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or the AI you connected only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left, the result on the right, and your history beside them."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "speech",
   "color": "teal",
   "logo": "assets/logo.svg",
@@ -288,9 +288,13 @@
       "zh": "替换选中的内容，或放到光标处",
       "en": "Replace the selection or insert at the cursor"
     },
+    "ai.ask": {
+      "zh": "你打开了用 AI 翻时，把要翻的文字交给它",
+      "en": "If you turn on AI translation, sends it the text to translate"
+    },
     "program": {
-      "zh": "用系统的离线翻译和词典，念出声音；拍下你框的地方，在本机认字。你打开了 DeepL 或自己的接口时，文字会发给它们，图片不会",
-      "en": "Uses the offline macOS translator and dictionaries, and reads text aloud. Captures the area you pick and reads its text on this Mac. If you turn on DeepL or your own service, the text is sent there, never the picture"
+      "zh": "用系统的离线翻译和词典，念出声音；拍下你框的地方，在本机认字。你打开了 DeepL 时，文字会发给它，图片不会",
+      "en": "Uses the offline macOS translator and dictionaries, and reads text aloud. Captures the area you pick and reads its text on this Mac. If you turn on DeepL, the text is sent there, never the picture"
     }
   }
 }

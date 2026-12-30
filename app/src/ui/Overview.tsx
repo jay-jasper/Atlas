@@ -1,28 +1,29 @@
-// 概览：用户自己的面板长什么样、要处理的事、正在忙的、常用命令、还能装什么。
+// 概览：怎么打开 Atlas、要处理的事、正在忙的、装着的工具、还能装什么。
 import { Shell } from "atlas-native";
 import { type JSX, Scroll, Text, View } from "nsh";
-import { hotkeyProblem } from "../hotkeys";
-import { type Offer, offers, updates } from "../market";
+import { hotkeyTroubles } from "../hotkeys";
+import { offers, updates } from "../market";
 import { asks, brokenReason, pausedTools, resume, troubleOf, working } from "../runner";
 import { shortcut, shortcutTaken } from "../settings";
 import { colors, isPlain, pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
-import { commands, iconOf, quickCommands, toolOf, tools } from "../tools";
+import { usedCount } from "../search";
+import { mainOf, seen, type Tool, toolOf, tools } from "../tools";
 import { restartToUpdate, updateState } from "../update";
 import { NEEDS, openGuide } from "./AccessibilityGuide";
 import type { MainProps, Page } from "./Main";
 import { PageBar } from "./Main";
 import { Busy } from "./MenuBar";
 import { accent, Button, edge, Empty, Group, Keys, Pill, Symbol } from "./parts";
-import { KeyBoard, withKeys } from "./KeyBoard";
 import { installing } from "./Install";
 import { AskAll } from "./Permissions";
 import { Badge } from "./RowIcon";
-import { unfold } from "./Shortcuts";
 import { OfferRow } from "./Store";
 import { Texture } from "./Texture";
 
+/** 最多先摆几个，别的在“工具”页。 */
+const MOST = 12;
 interface Go { go: (page: Page, tool?: string) => void }
 
 export function Overview(props: MainProps & Go) {
@@ -30,6 +31,11 @@ export function Overview(props: MainProps & Go) {
   const more = () => {
     const seen = new Set<string>();
     return offers().filter((offer) => !offer.installed && offer.official && !seen.has(offer.category) && seen.add(offer.category)).slice(0, 6);
+  };
+  /** 用得多的在前。 */
+  const mine = () => {
+    const uses = (tool: Tool) => seen(tool).reduce((sum, c) => sum + usedCount(c.id), 0);
+    return tools().filter((tool) => tool.enabled && !tool.problem).sort((a, b) => uses(b) - uses(a));
   };
   return (
     <>
@@ -45,38 +51,15 @@ export function Overview(props: MainProps & Go) {
               </Each>
             </Part>
           </If>
-          <If when={quickCommands().length} else={
+          <If when={mine().length} else={
             <Empty colors={pageColors()} symbol="shippingbox" title={t("empty.title")} note={t("overview.empty")}>
               <Pill colors={pageColors()} strong title={t("market.open")} onPress={() => props.go("store")} />
             </Empty>
           }>
-            <Part title={t("overview.quick")} action={t("overview.allTools")} press={() => props.go("tools")}>
+            <Part title={t("overview.mine")} action={t("overview.manage")} press={() => props.go("tools")}>
               <View style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(228px, 1fr))", gap: 10 }}>
-                <Each of={quickCommands().slice(0, 9)} key={(command) => command.id}>
-                  {(command) => (
-                    <View
-                      role="button"
-                      accessibilityLabel={command().title}
-                      onPress={() => props.run(command().id)}
-                      hoverStyle={{ backgroundColor: pageColors().shore }}
-                      activeStyle={{ opacity: 0.7 }}
-                      style={{ height: 60, paddingHorizontal: 12, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: pageColors().water, boxShadow: edge() }}
-                    >
-                      <Badge size={36} color={command().tool} icon={iconOf(command())} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: pageColors().text }}>{command().title}</Text>
-                        <Text style={{ fontSize: 12, numberOfLines: 1, color: pageColors().sub }}>{command().title === command().tool.name ? (command().tool.summary ?? "") : command().tool.name}</Text>
-                      </View>
-                      <If when={command().hotkey}>{(keys) => <Keys keys={keys()} colors={pageColors()} />}</If>
-                    </View>
-                  )}
-                </Each>
+                <Each of={mine().slice(0, MOST)} key={(tool) => tool.id}>{(tool) => <Mine tool={tool()} run={props.run} go={props.go} />}</Each>
               </View>
-            </Part>
-          </If>
-          <If when={withKeys().length}>
-            <Part title={t("main.shortcuts")} action={t("overview.allKeys")} press={() => props.go("shortcuts")}>
-              <KeyBoard all={(tool) => { unfold(tool); props.go("shortcuts"); }} />
             </Part>
           </If>
           <If when={more().length}>
@@ -110,49 +93,65 @@ function Part(props: { title: string; action?: string; press?: () => void; child
   );
 }
 
-/** 最上面的大块：左边是打开 Atlas 的键，右边是用户自己那块面板的样子，换了主题马上看得到。 */
+/** 装着的一个：点它就打开，右边的小按钮去管它。 */
+function Mine(props: Go & { tool: Tool; run: MainProps["run"] }) {
+  const c = pageColors;
+  const main = () => mainOf(props.tool);
+  return (
+    <View style={{ height: 64, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: c().water, boxShadow: edge() }}>
+      <View
+        role="button"
+        accessibilityLabel={props.tool.name}
+        onPress={() => (main() ? props.run(main()!.id) : props.go("tools", props.tool.id))}
+        hoverStyle={{ backgroundColor: c().shore }}
+        activeStyle={{ opacity: 0.7 }}
+        style={{ flex: 1, minWidth: 0, height: 64, paddingLeft: 12, paddingRight: 6, gap: 12, borderRadius: 14, flexDirection: "row", alignItems: "center" }}
+      >
+        <Badge size={38} color={props.tool} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: c().text }}>{props.tool.name}</Text>
+          <If when={main()?.hotkey} else={<Text style={{ fontSize: 12, numberOfLines: 1, color: c().sub }}>{props.tool.summary ?? ""}</Text>}>
+            {(keys) => <View style={{ flexDirection: "row" }}><Keys keys={keys()} colors={c()} /></View>}
+          </If>
+        </View>
+      </View>
+      <View role="button" accessibilityLabel={t("overview.manageOne", { name: props.tool.name })} onPress={() => props.go("tools", props.tool.id)} hoverStyle={{ backgroundColor: c().selected }} style={{ width: 28, height: 28, marginRight: 8, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+        <Symbol name="slider.horizontal.3" size={12} color={c().sub} or="⋯" />
+      </View>
+    </View>
+  );
+}
+
+/** 最上面一条：打开 Atlas 的键，和点了就出来的搜索框。换了主题马上看得到。 */
 function Hero(props: MainProps & Go) {
   const plain = () => isPlain();
   const ink = () => (plain() ? pageColors() : colors());
-  /** 装得少的时候，用能装的补满。 */
-  const tiles = () => [
-    ...quickCommands().map((c) => ({ id: c.id, color: c.tool as Pick<Offer, "color" | "category">, icon: iconOf(c) })),
-    ...offers().filter((offer) => !offer.installed).map((offer) => ({ id: offer.id, color: offer as Pick<Offer, "color" | "category">, icon: undefined })),
-  ].slice(0, 12);
   return (
     <View
       style={{
-        height: 228, borderRadius: 22, overflow: "hidden",
+        height: 124, paddingHorizontal: 26, gap: 22, borderRadius: 20, overflow: "hidden", flexDirection: "row", alignItems: "center",
         backgroundColor: plain() ? pageColors().water : colors().panel,
-        backgroundImage: plain() ? `linear-gradient(120deg, ${alpha(accent(), 0.1)}, ${alpha(accent(), 0.34)})` : `linear-gradient(120deg, ${colors().panel}, ${colors().selected})`,
+        backgroundImage: plain() ? `linear-gradient(120deg, ${alpha(accent(), 0.08)}, ${alpha(accent(), 0.28)})` : `linear-gradient(120deg, ${colors().panel}, ${colors().selected})`,
       }}
     >
       <If when={!plain()}><Texture /></If>
-      <View style={{ position: "absolute", left: 28, top: 0, bottom: 0, width: 270, justifyContent: "center", gap: 16 }}>
-        <Keys keys={shortcut()} colors={{ ...ink(), land: plain() ? pageColors().land : colors().panel }} big />
-        <View style={{ gap: 4 }}>
-          <Text style={{ fontSize: 17, fontWeight: 700, color: ink().text }}>{t("overview.hero")}</Text>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: ink().sub }}>{t("overview.heroNote")}</Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Pill colors={ink()} strong title={t("overview.try")} onPress={props.search} />
-          <Pill colors={ink()} title={t("overview.change")} onPress={() => props.go("shortcuts")} />
+      <Keys keys={shortcut()} colors={{ ...ink(), land: plain() ? pageColors().land : colors().panel }} big />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={{ fontSize: 16, fontWeight: 700, color: ink().text }}>{t("overview.hero")}</Text>
+        <View role="button" onPress={() => props.go("shortcuts")} hoverStyle={{ opacity: 0.7 }} style={{ alignSelf: "flex-start" }}>
+          <Text style={{ fontSize: 13, color: ink().sub, textDecorationLine: "underline" }}>{t("overview.change")}</Text>
         </View>
       </View>
       <View
-        accessible={false}
-        style={{
-          position: "absolute", left: 330, right: 28, top: 34, height: 240, paddingHorizontal: 16, paddingTop: 14, gap: 16, borderRadius: 18, overflow: "hidden", pointerEvents: "none",
-          backgroundColor: colors().panel, boxShadow: "0 12px 36px rgba(0, 0, 0, 0.22)",
-        }}
+        role="button"
+        accessibilityLabel={t("overview.try")}
+        onPress={props.search}
+        hoverStyle={{ opacity: 0.88 }}
+        activeStyle={{ opacity: 0.7 }}
+        style={{ width: 268, height: 46, paddingHorizontal: 16, gap: 10, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: plain() ? pageColors().land : colors().panel, boxShadow: `0 0 0 1px ${alpha(ink().text, 0.08)}, 0 6px 18px rgba(0, 0, 0, 0.12)` }}
       >
-        <View style={{ height: 26, gap: 9, flexDirection: "row", alignItems: "center" }}>
-          <Symbol name="magnifyingglass" size={14} color={colors().sub} />
-          <Text style={{ flex: 1, fontSize: 14, numberOfLines: 1, color: colors().sub }}>{t("menubar.search")}</Text>
-        </View>
-        <View style={{ height: 160, overflow: "hidden", flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
-          <Each of={tiles()} key={(tile) => tile.id}>{(tile) => <Badge size={46} color={tile().color} icon={tile().icon} />}</Each>
-        </View>
+        <Symbol name="magnifyingglass" size={14} color={ink().sub} />
+        <Text style={{ flex: 1, fontSize: 14, numberOfLines: 1, color: ink().sub }}>{t("menubar.search")}</Text>
       </View>
     </View>
   );
@@ -161,7 +160,7 @@ function Hero(props: MainProps & Go) {
 /** 要用户处理的事，没有就什么都不显示。 */
 function Attention(props: Go) {
   const c = pageColors;
-  const clashes = () => [...commands().keys()].filter(hotkeyProblem).length + Number(shortcutTaken());
+  const clashes = () => hotkeyTroubles() + Number(shortcutTaken());
   const broken = () => tools().filter((tool) => tool.enabled && (tool.problem || brokenReason(tool.id) || troubleOf(tool.id)));
   const locked = () => tools().some((tool) => tool.enabled && tool.permissions?.some((p) => NEEDS.includes(p.name) && p.decision === "allowed")) && Shell.accessibility() === "none";
   const asked = () => asks().some((ask) => !installing(ask.tool));

@@ -4,12 +4,12 @@ use std::{collections::BTreeMap, fmt};
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::permissions;
 
 /// Atlas 提供的接口版本：主版本、次版本。
-pub const API: (u32, u32) = (1, 4);
+pub const API: (u32, u32) = (1, 5);
 const MAX_ON_HOME: usize = 3;
 pub const MAX_PICTURES: usize = 6;
 /// 卡片里最多几条命令，几行内容。
@@ -390,6 +390,68 @@ pub struct MenuBar {
     /// 建议装的时候就放上。用户在安装页能看到、能关。
     #[serde(default)]
     pub suggested: bool,
+    /// 右键菜单里工具自己的那一段。不写就列前几条命令；运行时能用 `menuBar.menu` 换掉。
+    #[serde(default)]
+    pub menu: Vec<Entry>,
+}
+
+/// 右键菜单里的一项：命令的编号、`-` 是分隔线，或者写细一点。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Entry {
+    Name(String),
+    Item(Box<MenuItem>),
+}
+
+/// `command` 运行命令，`id` 交给工具自己，`items` 是子菜单；都没有的是一组的小标题。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MenuItem {
+    pub command: String,
+    /// 带给命令的文字。
+    pub text: String,
+    pub id: String,
+    /// 不写用命令的名字。
+    pub title: Text,
+    pub note: Text,
+    /// 系统符号的名字，或者包里的线条图标。
+    pub symbol: String,
+    pub icon: String,
+    pub on: bool,
+    pub off: bool,
+    pub items: Vec<Entry>,
+}
+
+/// 一层最多几项。
+pub const MENU: usize = 30;
+
+/// 换成界面要的样子：挑好语言，截短，只留两层，图标不能指到包外面去。
+pub fn menu(all: &[Entry], wanted: &[String], deeper: bool) -> Vec<Value> {
+    let short = |text: &str, most: usize| text.chars().take(most).collect::<String>();
+    all.iter().take(MENU).map(|one| match one {
+        Entry::Name(name) if name == "-" => json!({}),
+        Entry::Name(name) => json!({ "command": name }),
+        Entry::Item(item) => json!({
+            "command": item.command, "text": short(&item.text, 1000), "id": short(&item.id, 200), "title": short(item.title.pick(wanted), 80), "note": short(item.note.pick(wanted), 120),
+            "symbol": item.symbol, "icon": is_inside(&item.icon).then_some(&item.icon), "on": item.on, "off": item.off,
+            "items": if deeper { menu(&item.items, wanted, false) } else { Vec::new() },
+        }),
+    }).collect()
+}
+
+/// 清单里的菜单在工具没运行时也要能用，所以只能是命令、小标题和一层子菜单。报第一处写错的。
+fn menu_fault<'a>(all: &'a [Entry], has: &std::collections::HashSet<String>, deeper: bool) -> Option<&'a str> {
+    if all.len() > MENU {
+        return Some("30");
+    }
+    all.iter().find_map(|one| match one {
+        Entry::Name(name) => (name != "-" && !has.contains(name)).then_some(name.as_str()),
+        Entry::Item(item) if !item.command.is_empty() => (!has.contains(&item.command)).then_some(&item.command),
+        Entry::Item(item) if !item.id.is_empty() => Some(&item.id),
+        Entry::Item(item) if item.title.is_empty() => Some("title"),
+        Entry::Item(item) if !item.items.is_empty() && !deeper => Some("items"),
+        Entry::Item(item) => menu_fault(&item.items, has, false),
+    })
 }
 
 /// 首页卡片里放什么：几条命令，或者写 `"list"`，由工具用 `widget.set` 给内容。
@@ -515,6 +577,11 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     }
     if !m.platforms.is_empty() && !m.platforms.iter().any(|p| p == std::env::consts::OS) {
         return problem("manifest.platform", m.platforms.join(", "));
+    }
+    // 别的系统才有的命令也能写在菜单里，这里只是不显示
+    let written: std::collections::HashSet<String> = m.commands.iter().map(|c| c.id.clone()).collect();
+    if let Some(fault) = m.menu_bar.as_ref().and_then(|b| menu_fault(&b.menu, &written, true)) {
+        return problem("manifest.menu", fault);
     }
     m.commands.retain(|c| c.platforms.is_empty() || c.platforms.iter().any(|p| p == std::env::consts::OS));
     let mut seen = std::collections::HashSet::new();
@@ -661,6 +728,27 @@ pub mod tests {
         assert_eq!(with("menuBar", json!({ "command": "nope" })).unwrap_err().key, "manifest.command");
         assert!(with("menuBar", json!({ "command": "list", "suggested": true })).unwrap().menu_bar.unwrap().suggested);
         assert_eq!(with("menuBar", json!({})).unwrap().has(), ["menuBar", "widget"]);
+    }
+
+    #[test]
+    fn the_menu_is_the_authors() {
+        let with = |menu: Value| {
+            let mut all = sample();
+            all["menuBar"] = json!({ "menu": menu });
+            parse(&all.to_string())
+        };
+        let good = with(json!(["list", "-", { "title": { "zh": "更多", "en": "More" }, "items": [{ "command": "list", "text": "5", "symbol": "timer" }, { "title": "深", "items": [] }] }])).unwrap();
+        let shown = menu(&good.menu_bar.unwrap().menu, &["en".into()], true);
+        assert_eq!((&shown[0]["command"], &shown[1], &shown[2]["title"]), (&json!("list"), &json!({}), &json!("More")));
+        assert_eq!((&shown[2]["items"][0]["text"], &shown[2]["items"][0]["symbol"]), (&json!("5"), &json!("timer")));
+        // 没有的命令、工具没运行时没人收的、第三层、没有字的
+        for bad in [json!(["nope"]), json!([{ "id": "a", "title": "一" }]), json!([{ "title": "一", "items": [{ "title": "二", "items": ["list"] }] }]), json!([{ "symbol": "x" }])] {
+            assert_eq!(with(bad).unwrap_err().key, "manifest.menu");
+        }
+        // 运行时给的不报错，只留放得下的
+        let given: Vec<Entry> = serde_json::from_value(json!([{ "id": "a", "title": "很".repeat(200), "icon": "../b.svg", "off": true }])).unwrap();
+        let one = &menu(&given, &[], true)[0];
+        assert_eq!((one["title"].as_str().unwrap().chars().count(), &one["icon"], &one["off"]), (80, &Value::Null, &json!(true)));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 // 权限：一项叫什么、问用户、逐项开关。
 import { computed, Text, View } from "nsh";
+import { linkFor } from "../ai";
 import { t } from "../text";
 import { type Ask, asks, decide } from "../runner";
 import { alpha, type Colors } from "../theme";
@@ -9,14 +10,14 @@ import { accent, Line, Symbol, Toggle } from "./parts";
 import { Badge } from "./RowIcon";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
-type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "tools.run" | "program";
+type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "tools.run" | "program" | "ai.ask";
 
 export const permissionName = (name: string) =>
   name.startsWith("network:") ? t("permission.network", { host: name.slice(8) }) : t(`permission.${name as Fixed}`);
 
 const SYMBOLS: Record<Fixed, string> = {
   notifications: "bell.fill", "clipboard.write": "doc.on.clipboard", "clipboard.read": "doc.on.clipboard", "text.insert": "character.cursor.ibeam", "text.triggers": "keyboard",
-  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "tools.run": "play.fill", program: "terminal.fill",
+  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "tools.run": "play.fill", program: "terminal.fill", "ai.ask": "sparkles",
 };
 /** 工具的图标，右下角是它要的那项权限。 */
 export function Asking(props: { tool?: Tool; permission?: string; colors: Colors }) {
@@ -55,18 +56,35 @@ function Warning(props: { colors: Colors }) {
   );
 }
 
+/** 用 AI 的要说清会发给哪一家；还没接的，先说一声。 */
+const about = (ask: Ask) => {
+  const why = permissionOf(ask)?.why ?? "";
+  if (ask.permission !== "ai.ask") return why;
+  const link = linkFor(ask.tool);
+  return [why, link ? t("ai.sendTo", { name: link.name }) : t("ai.sendNone")].filter(Boolean).join("\n");
+};
+const allowTitle = (ask: Ask) => t(ask.permission === "ai.ask" && !linkFor(ask.tool) ? "ai.allowConnect" : "ask.allow");
+const allow = (ask: Ask) => {
+  const none = ask.permission === "ai.ask" && !linkFor(ask.tool);
+  decide(ask, true);
+  if (none) connectAi();
+};
+/** 去“AI”页。由 App 给，免得两边互相引。 */
+let connectAi = () => {};
+export const onConnectAi = (open: () => void) => void (connectAi = open);
+
 /** 一行一项：是什么、为什么，右边两个按钮；定了的写结果，行不消失，下面的不会跳上来。 */
 export function AskRow(props: { ask: Ask; colors: Colors }) {
   const decision = () => permissionOf(props.ask)?.decision;
   const name = () => permissionName(props.ask.permission);
-  const act = (title: string, allow: boolean) => <Act small colors={props.colors} title={title} label={`${title}，${name()}`} onPress={() => decide(props.ask, allow)} />;
+  const act = (title: string, yes: boolean) => <Act small colors={props.colors} title={title} label={`${title}，${name()}`} onPress={() => (yes ? allow(props.ask) : decide(props.ask, false))} />;
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <PermissionIcon name={props.ask.permission} colors={props.colors} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: 600, color: props.colors.text }}>{name()}</Text>
-          <Text style={{ fontSize: 12, lineHeight: 17, color: props.colors.sub }}>{permissionOf(props.ask)?.why ?? ""}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 17, color: props.colors.sub }}>{about(props.ask)}</Text>
         </View>
         <If when={!decision()} else={
           <View accessibilityLiveRegion="polite" style={{ gap: 5, flexDirection: "row", alignItems: "center" }}>
@@ -74,7 +92,7 @@ export function AskRow(props: { ask: Ask; colors: Colors }) {
             <Text style={{ fontSize: 12, color: props.colors.sub }}>{t(decision() === "allowed" ? "permission.is.allowed" : "permission.is.denied")}</Text>
           </View>
         }>
-          <View style={{ flexDirection: "row", gap: 6 }}>{act(t("ask.deny"), false)}{act(t("ask.allow"), true)}</View>
+          <View style={{ flexDirection: "row", gap: 6 }}>{act(t("ask.deny"), false)}{act(allowTitle(props.ask), true)}</View>
         </If>
       </View>
       <If when={!decision() && unbound(props.ask)}><Warning colors={props.colors} /></If>
@@ -98,7 +116,7 @@ function AskTool(props: { tool: string; asks: Ask[]; colors: Colors; later?: () 
           <Text role="header" style={{ fontSize: 15, lineHeight: 21, fontWeight: 700, color: props.colors.text }}>
             {only() ? t("ask.title", { tool: tool()?.name ?? "", permission: permissionName(only()!.permission) }) : t("ask.several", { tool: tool()?.name ?? "", count: all().length })}
           </Text>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: props.colors.sub }}>{only() ? (permissionOf(only()!)?.why ?? "") : t("ask.severalNote")}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: props.colors.sub }}>{only() ? about(only()!) : t("ask.severalNote")}</Text>
         </View>
       </View>
       <If when={only()} else={
@@ -112,7 +130,7 @@ function AskTool(props: { tool: string; asks: Ask[]; colors: Colors; later?: () 
             <If when={unbound(ask())}><Warning colors={props.colors} /></If>
             <Acts colors={props.colors} note={t("ask.change")}>
               <Act colors={props.colors} title={t("ask.deny")} onPress={() => decide(ask(), false)} />
-              <Act colors={props.colors} title={t("ask.allow")} onPress={() => decide(ask(), true)} />
+              <Act colors={props.colors} title={allowTitle(ask())} onPress={() => allow(ask())} />
             </Acts>
           </>
         )}

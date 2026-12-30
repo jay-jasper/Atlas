@@ -9,13 +9,12 @@ import { pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
 import { hasSettings, mainOf, type Tool, toolOf, tools } from "../tools";
-import { sourceName } from "./Install";
 import { BAR } from "./Main";
 import { Choice, Empty, fieldStyle, Pill, Toggle } from "./parts";
 import { Badge } from "./RowIcon";
-import { Card, enable } from "./ToolCard";
+import { Alerts, Body, enable, Tabs } from "./ToolCard";
 
-const LIST = 288;
+const LIST = 252;
 /** 一行、一个类别名多高。 */
 const ROW = 41;
 const HEAD = 30;
@@ -128,31 +127,38 @@ function Row(props: { tool: Tool; on: boolean }) {
 
 function Detail(props: { tool: Tool; run: (command: string) => void }) {
   const c = pageColors;
-  const facts = () => [t(`category.${props.tool.category}`), sourceName(props.tool), props.tool.version && t("card.version", { version: props.tool.version })].filter(Boolean).join("，");
   return (
-    <Scroll style={{ flex: 1 }}>
-      {/* 头上一片这个工具自己的颜色，往下淡掉 */}
-      <View style={{ backgroundImage: `linear-gradient(${alpha(shadesOf(props.tool)[0], 0.22)}, ${alpha(shadesOf(props.tool)[0], 0)})` }}>
-        <TitleBar style={{ height: BAR - 20 }} />
-        <View style={{ paddingHorizontal: 28, paddingBottom: 20, gap: 18, flexDirection: "row", alignItems: "center" }}>
-          <Badge size={72} color={props.tool} off={!props.tool.enabled} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: c().text }}>{props.tool.name}</Text>
-            <Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{props.tool.summary ?? ""}</Text>
-            <Text style={{ fontSize: 12, color: c().sub }}>{facts()}</Text>
+    <View style={{ flex: 1 }}>
+      {/* 头和分栏不跟着滚；底上一片这个工具自己的颜色，往下淡掉 */}
+      <View style={{ borderBottomWidth: 1, borderColor: alpha(c().text, 0.08), backgroundImage: `linear-gradient(${alpha(shadesOf(props.tool)[0], 0.2)}, ${alpha(shadesOf(props.tool)[0], 0)})` }}>
+        <TitleBar style={{ height: 28 }} />
+        <View style={{ paddingHorizontal: 28, paddingBottom: 14, gap: 16 }}>
+          <View style={{ gap: 16, flexDirection: "row", alignItems: "center" }}>
+            <Badge size={60} color={props.tool} off={!props.tool.enabled} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text role="header" style={{ fontSize: 20, fontWeight: 700, numberOfLines: 1, color: c().text }}>{props.tool.name}</Text>
+              <Text style={{ fontSize: 13, lineHeight: 18, numberOfLines: 2, color: c().sub }}>{props.tool.summary ?? ""}</Text>
+            </View>
+            <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(props.tool, on)} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <Tabs tool={props.tool} />
+            <View style={{ flex: 1 }} />
             <If when={props.tool.enabled && !props.tool.problem}>
-              <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
-                <If when={mainOf(props.tool)}>
-                  {(command) => <Pill colors={c()} strong title={command().mode !== "action" ? t("action.open") : command().title} label={command().title} onPress={() => props.run(command().id)} />}
-                </If>
-                <If when={hasSettings(props.tool)}><Pill colors={c()} title={t("card.open")} onPress={() => configure(props.tool.id)} /></If>
-              </View>
+              <If when={hasSettings(props.tool)}><Pill colors={c()} title={t("card.open")} onPress={() => configure(props.tool.id)} /></If>
+              <If when={mainOf(props.tool)}>
+                {(command) => <Pill colors={c()} strong title={command().mode !== "action" ? t("action.open") : command().title} label={command().title} onPress={() => props.run(command().id)} />}
+              </If>
             </If>
           </View>
-          <Toggle label={t("card.enabled")} on={props.tool.enabled} onChange={(on) => void enable(props.tool, on)} />
         </View>
       </View>
-      <View style={{ paddingHorizontal: 8, paddingBottom: 24 }}><Card tool={props.tool} bare gone={() => picked.set(null)} /></View>
-    </Scroll>
+      <Scroll style={{ flex: 1 }}>
+        <View style={{ paddingHorizontal: 28, paddingTop: 18, paddingBottom: 32, gap: 18 }}>
+          <Alerts tool={props.tool} />
+          <Body tool={props.tool} gone={() => picked.set(null)} />
+        </View>
+      </Scroll>
+    </View>
   );
 }

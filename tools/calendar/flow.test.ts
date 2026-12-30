@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { barOf, due, joinable, keyOf, type Showing } from "./flow";
+import { barOf, menuOf, due, joinable, keyOf, type Showing } from "./flow";
 
 const MIN = 60_000;
 /** 周一上午十点。 */
@@ -42,6 +42,6 @@ test("菜单栏写什么：时间在前，快开始变红，正在开写还剩�
 });
 test("右键能进的只列快到的，不写标题时也不露名字", () => {
   const all = [make("评审", 0, 60, "https://a"), make("晚上的会", 600, 660, "https://b")];
-  const items = (minutes: number, plain = false) => barOf(all, ten + minutes * MIN, { how: "next", plain, allowed: true }).items!.map((i) => i.title);
+  const items = (minutes: number, plain = false) => menuOf(all, ten + minutes * MIN, plain).flatMap((i) => (typeof i === "object" && i.id ? [i.title] : []));
   expect([items(-20), items(20), items(100), items(-20, true)]).toEqual([["加入“评审”"], ["加入“评审”"], [], ["加入会议"]]);
 });

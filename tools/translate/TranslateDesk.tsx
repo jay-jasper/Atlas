@@ -1,5 +1,5 @@
 // 翻译台：一张对开的稿纸，左页写原文，右页是译文。翻过的收在左边。
-import { accent, Act, BAR, copyText, fade, look, page, perform, say, SearchBox, Segments, Symbol, Tune } from "atlas-sdk";
+import { AiTrouble, accent, Act, BAR, copyText, fade, look, page, perform, say, SearchBox, Segments, Symbol, Tune } from "atlas-sdk";
 import { type InputRef, type JSX, keymap, List, resource, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { LANGUAGES } from "../shared/languages";
@@ -43,7 +43,7 @@ export function TranslateDesk(props: { settings?: boolean }) {
   const tall = signal(0);
   let left: InputRef | undefined;
   let box: InputRef | undefined;
-  const { made, best } = following(text, to, {
+  const { made, best, again } = following(text, to, {
     had: (typed, target) => (given?.typed === typed && given.way === wayOf(target) ? given.answers : undefined),
     done(typed, engine, result) {
       const way = wayOf(to());
@@ -71,6 +71,10 @@ export function TranslateDesk(props: { settings?: boolean }) {
   const failed = () => {
     const one = shown();
     return one && "failed" in one ? one.failed : undefined;
+  };
+  const trouble = () => {
+    const one = shown();
+    return one && "failed" in one ? one.trouble : undefined;
   };
   /** 原文自己会滚，横线不跟着它走，写满一页就不画了。 */
   const ruled = () => written() <= paper() - LINE;
@@ -246,10 +250,11 @@ export function TranslateDesk(props: { settings?: boolean }) {
                     <Text testID="made" accessibilityLiveRegion="polite" style={{ userSelect: "text", fontSize: 17, lineHeight: LINE, color: ready() || failed() ? page().text : page().sub }}>
                       {!engine() ? say("还没有打开哪个引擎，去翻译设置里打开一个", "No engine is on. Turn one on in translation settings")
                         : !text().trim() ? say("译文写在这一页", "The translation goes on this page")
-                        : (ready()?.text ?? failed() ?? say("正在翻", "Translating"))}
+                        : (ready()?.text ?? (trouble() ? "" : failed()) ?? say("正在翻", "Translating"))}
                     </Text>
                     <If when={entry()}>{(found) => <View style={{ marginTop: LINE }}><Meaning entry={found()} color={page().text} sub={page().sub} line={LINE} /></View>}</If>
-                    <If when={failed() || !engine()}><View style={{ marginTop: LINE / 2, alignSelf: "flex-start", borderRadius: 14, backgroundColor: page().water }}><Act title={say("翻译设置", "Translation settings")} onPress={() => side.set("settings")} /></View></If>
+                    <If when={trouble()}>{(one) => <View style={{ padding: 14, borderRadius: 14, backgroundColor: page().water }}><AiTrouble error={one()} again={(link) => again(engine()!, link)} /></View>}</If>
+                    <If when={(failed() && !trouble()) || !engine()}><View style={{ marginTop: LINE / 2, alignSelf: "flex-start", borderRadius: 14, backgroundColor: page().water }}><Act title={say("翻译设置", "Translation settings")} onPress={() => side.set("settings")} /></View></If>
                   </View>
                 </Scroll>
                 <Foot>

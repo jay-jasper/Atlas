@@ -1,0 +1,23 @@
+# Atlas 问 AI 用的小程序。平时不开，有人问才启动，由 ext/atlas-native/src/ai.rs 管。
+[workspace]
+
+[package]
+name = "atlas-ai"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ring = "0.17"
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
+tool = { path = "../../tools/shared/rust", features = ["net", "pictures"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

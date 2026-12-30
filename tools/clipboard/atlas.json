@@ -13,7 +13,7 @@
     "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager. Things that look like secrets are hidden on screen.\n\nPin what you reuse or put it in a group, and automatic cleanup leaves it alone."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.5",
   "category": "clipboard-text",
   "color": "orange",
   "logo": "assets/logo.svg",
@@ -106,11 +106,15 @@
         "en": "Clipboard history"
       },
       "mode": "view",
+      "accepts": [
+        "search"
+      ],
       "hotkey": "mod+shift+v",
       "window": "look",
       "icon": "assets/history.svg",
       "keywords": [
-        "剪切板", "粘贴",
+        "剪切板",
+        "粘贴",
         "paste"
       ]
     },
@@ -123,7 +127,8 @@
       "mode": "window",
       "icon": "assets/history.svg",
       "keywords": [
-        "剪切板", "管理",
+        "剪切板",
+        "管理",
         "全部",
         "manage",
         "library"
@@ -417,8 +422,8 @@
       "en": "Opens a copied link in your browser when you choose Open link"
     },
     "tools.open": {
-      "zh": "你点“存成文字片段”时，把那一条交给“文字片段”",
-      "en": "Hands the item to Snippets when you choose Save as a snippet"
+      "zh": "你点“存成文字片段”或“拿它问 AI”时，把那一条交给那个工具",
+      "en": "Hands the item to Snippets or AI chat when you choose Save as a snippet or Ask AI"
     }
   },
   "sync": {

@@ -1,6 +1,6 @@
 # 第三方声明
 
-各依赖的许可证见 `app/ext/atlas-native/Cargo.lock` 和 `tools/Cargo.lock` 列出的包。
+各依赖的许可证见 `app/ext/atlas-native/Cargo.lock`、`app/ai/Cargo.lock` 和 `tools/Cargo.lock` 列出的包。
 
 ## 读照片日期（`tools/rename`）
 

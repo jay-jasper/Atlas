@@ -169,6 +169,7 @@ pub fn stop(id: String) {
             crate::expand::forget(&id);
             crate::queue::forget(&id);
             crate::program::forget(&id);
+            crate::ai::forget(&id);
             #[cfg(target_os = "macos")]
             crate::bar::set(mtm, &id, None);
             remember_running();

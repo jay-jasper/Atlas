@@ -30,13 +30,14 @@ export function Symbol(props: { name: string; size?: number; color?: string }) {
 }
 
 /** 整个窗口：左边侧栏（可以没有），右边内容。 */
-export function Desk(props: { side?: JSX.Element; sideWidth?: number; children?: JSX.Element }) {
+export function Desk(props: { side?: JSX.Element; /** 侧栏最底下，不跟着滚，例如设置。 */ foot?: JSX.Element; sideWidth?: number; children?: JSX.Element }) {
   return (
     <View class={look().font} style={{ flex: 1, flexDirection: "row" }}>
       <If when={props.side !== undefined}>
         <View style={{ width: props.sideWidth ?? 212, backgroundColor: look().theme === "system" ? "transparent" : look().colors.fill }}>
           <TitleBar style={{ height: BAR }} />
           <Scroll style={{ flex: 1 }}><View style={{ paddingHorizontal: 10, paddingBottom: 14, gap: 2 }}>{props.side}</View></Scroll>
+          <If when={props.foot !== undefined}><View style={{ padding: 10, gap: 2 }}>{props.foot}</View></If>
         </View>
       </If>
       <View style={{ flex: 1, backgroundColor: page().panel }}>

@@ -8,23 +8,32 @@ async function shown(start = items, more: Record<string, unknown> = {}) {
   const did: string[] = [];
   const asked: { sql: string; params: unknown[] }[] = [];
   let left = start;
+  let gone: typeof start = [];
+  let keys: { id: string; keys: string; problem: null }[] = [];
   let made: { id: string; name: string; at: number; n: number }[] = [];
-  const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "widget.set", "clipboard.keepOnly", "clipboard.image", "sync.follow", "sync.put", "sync.pull", "sync.forget", "sync.applied"].map((name) => [name, null]));
+  const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "widget.set", "clipboard.keepOnly", "clipboard.image", "clipboard.icons", "menuBar.menu", "sync.follow", "sync.put", "sync.pull", "sync.forget", "sync.applied"].map((name) => [name, null]));
   const handlers = {
-    ...nothing, "settings.all": { look: "caret", keep: "90", limit: 1024, ocr: false, ignore: ["pw"] }, "clipboard.watch": { access: "ok" }, "settings.set": null, "settings.addApps": null, "commands.hotkeyList": [],
+    ...nothing, "settings.all": { look: "caret", keep: "90", limit: 1024, ocr: false, ignore: ["pw"] }, "clipboard.watch": { access: "ok" }, "settings.set": null, "settings.addApps": null, "commands.hotkeyList": async () => keys,
+    "commands.save": async (data: unknown) => (did.push(`命令 ${JSON.stringify(data)}`), true), "commands.delete": async (data: unknown) => ((keys = []), did.push(`去掉 ${JSON.stringify(data)}`), true),
+    "commands.setHotkey": async (data: unknown) => (did.push(`键 ${JSON.stringify(data)}`), true),
     "settings.apps": async (data: unknown) => ((data as { id: string }).id === "ignore" ? [{ id: "pw", name: "密码", icon: null }] : []),
     "clipboard.write": async (data: unknown) => void did.push(JSON.stringify(data)),
     "clipboard.forget": async (data: unknown) => void did.push(`忘掉 ${JSON.stringify(data)}`),
     "text.insert": async (data: unknown) => (did.push(`粘贴 ${JSON.stringify(data)}`), { copied: false }),
     "db.run": async (data: unknown) =>
       (data as { sql: string; params?: unknown[] }[]).map(({ sql, params = [] }) => {
-        if (sql.startsWith("DELETE")) left = left.filter((item) => !JSON.stringify(params).includes(`${item.id}`));
+        const named = (item: { id: string }) => (JSON.parse(String(params[0] ?? "[]")) as string[]).includes(item.id);
+        if (sql.startsWith("INSERT INTO gone")) gone = left.filter(named);
+        if (sql.startsWith("INSERT OR IGNORE INTO items SELECT")) left = [...left, ...gone].sort((a, b) => b.at - a.at);
+        if (sql.startsWith("DELETE FROM gone")) gone = [];
+        else if (sql.startsWith("DELETE")) left = left.filter((item) => !JSON.stringify(params).includes(`${item.id}`));
         if (sql.startsWith("INSERT INTO item_groups")) made.push({ id: String(params[0]), name: String(params[1]), at: 1, n: 0 });
         if (sql.startsWith("UPDATE items SET group_id = ?1")) did.push(`分组 ${params[1]}`);
         if (sql.includes("FROM item_groups g")) return made.map((one) => ({ ...one }));
         if (sql.startsWith("SELECT count(*)")) return [{ n: left.length }];
         if (sql.includes("GROUP BY kind")) return [{ kind: "text", n: 2, pinned: 0, size: 2400 }, { kind: "link", n: 1, pinned: 0, size: 1200 }, { kind: "color", n: 1, pinned: 0, size: 1200 }];
         if (sql.includes("GROUP BY source")) return [{ source: "a", name: "备忘录", n: 3 }, { source: "b", name: "Figma", n: 1 }];
+        if (sql.startsWith("SELECT id FROM gone")) return gone.map(({ id }) => ({ id }));
         if (!sql.includes("substr(text")) return [];
         if (sql.endsWith("WHERE id = ?")) return left.filter((item) => item.id === params[0]);
         asked.push({ sql, params });
@@ -41,16 +50,22 @@ async function shown(start = items, more: Record<string, unknown> = {}) {
   return { app, did, asked, chosen };
 }
 
-test("刚打开什么都没选；按来源看只剩那个应用的", async () => {
+test("刚打开什么都没选；只看某个应用的、某一类的，能叠着筛", async () => {
   const { app, asked, chosen } = await shown();
   expect(chosen()).toEqual([]);
   expect(app.shows("4 条，一共占 5 KB")).toBe(true);
-  await app.press("role:tab[Figma]");
+  await app.press("role:button[从Figma复制的]");
   await app.waitUntil(() => app.count("role:option") === 1);
   expect(asked.at(-1)!.params).toContain("b");
+  await app.press("role:button[颜色]");
+  await app.waitUntil(() => asked.at(-1)!.params.includes("color"));
+  expect(asked.at(-1)!.params).toContain("b");
+  await app.press("role:button[从Figma复制的]");
+  await app.waitUntil(() => !asked.at(-1)!.params.includes("b"));
+  expect(asked.at(-1)!.params).toContain("color");
 });
 
-test("⌘ 点多选，合并复制按从旧到新", async () => {
+test("⌘ 点多选，照点的先后；全选是从旧到新", async () => {
   const { app, did, chosen } = await shown();
   await app.press("role:option[第一条]");
   expect(app.count("role:button[合并复制]")).toBe(0);
@@ -60,7 +75,14 @@ test("⌘ 点多选，合并复制按从旧到新", async () => {
   expect(chosen()).toEqual(["第一条", "第四条"]);
   expect(app.shows("选了 2 条")).toBe(true);
   await app.press("role:button[合并复制]");
-  expect(did).toEqual(['{"ids":["4","1"]}']);
+  expect(did).toEqual(['{"ids":["1","4"]}']);
+  await app.keyboard.press("mod+a");
+  await app.press("role:button[合并复制]");
+  expect(did.at(-1)).toBe('{"ids":["4","3","2","1"]}');
+  await app.press("role:option[第一条]");
+  await app.keyboard.down("mod");
+  await app.press("role:option[第四条]");
+  await app.keyboard.up("mod");
   await app.keyboard.down("mod");
   await app.press("role:option[第一条]");
   expect(chosen()).toEqual(["第四条"]);
@@ -148,4 +170,42 @@ test("设成不记：像密钥的连内容也删掉，普通的照记", async ()
   expect(did).toEqual(['忘掉 {"ids":["k"]}']);
   const inserted = JSON.stringify(app.host.calls().filter((one) => one.name === "db.run"));
   expect([inserted.includes(token), inserted.includes("普通的一句")]).toEqual([false, true]);
+});
+
+test("删错了能撤销；没撤销，下一次删的时候上一批才真的删", async () => {
+  const { app, did } = await shown();
+  await app.press("role:option[第一条]");
+  await app.keyboard.press("backspace");
+  await app.waitFor("text:删了 1 条");
+  expect([app.count("role:option"), did]).toEqual([3, []]);
+  await app.keyboard.press("mod+z");
+  await app.waitFor("role:option[第一条]");
+  expect(app.shows("删了 1 条")).toBe(false);
+  await app.press("role:option[第一条]");
+  await app.keyboard.press("backspace");
+  await app.waitUntil(() => app.count("role:option") === 3);
+  await app.press("role:option[第四条]");
+  await app.keyboard.press("backspace");
+  await app.waitUntil(() => did.length > 0);
+  expect(did).toEqual(['忘掉 {"ids":["1"]}']);
+});
+
+test("空格看大图，再按收起；⌘C 复制选中的", async () => {
+  const { app, did } = await shown();
+  await app.press("role:option[第四条]");
+  await app.keyboard.press("space");
+  await app.waitFor("role:button[关掉大图]");
+  await app.keyboard.press("space");
+  await app.waitUntil(() => app.count("role:button[关掉大图]") === 0);
+  await app.keyboard.press("mod+c");
+  await app.waitUntil(() => did.length > 0);
+  expect(did[0]!.slice(0, 9)).toBe('{"id":"4"');
+});
+
+test("取消置顶，它的快捷键一起去掉", async () => {
+  const { app, did } = await shown([make("1", "text", "第一条", { pinned: 1 })], { "commands.hotkeyList": [{ id: "paste-1", keys: "ctrl+alt+1", problem: null }] });
+  await app.press("role:option[第一条]");
+  await app.press("role:button[取消置顶]");
+  await app.waitUntil(() => did.length > 0);
+  expect(did).toEqual(['去掉 {"id":"paste-1"}']);
 });

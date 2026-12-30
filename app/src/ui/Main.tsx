@@ -4,7 +4,7 @@ import { Shell } from "atlas-native";
 import { Input, TitleBar } from "nsh/base";
 import { currentWindow, Window, type WindowRef } from "nsh/desktop";
 import { FINDABLE, type Page, PAGE_IDS, seek } from "../find";
-import { hotkeyProblem } from "../hotkeys";
+import { hotkeyTroubles } from "../hotkeys";
 import { checkMarket, loadBundled, marketTime, updates } from "../market";
 import { onDock } from "../dock";
 import { loadLoginItem } from "../settings";
@@ -17,6 +17,7 @@ import { Overview } from "./Overview";
 import { accent, fieldStyle, Look, onAccent, Symbol } from "./parts";
 import { Badge } from "./RowIcon";
 import { About, Advanced, General, Permissions, Sync, Themes } from "./Settings";
+import { AiPage } from "./AiPage";
 import { Launcher, Widgets } from "./Launcher";
 import { Backups } from "./Backups";
 import { Chains } from "./Chains";
@@ -142,7 +143,7 @@ export function Main(props: MainProps) {
     text.set("");
   };
   /** 右上角的数字：有几个要处理。 */
-  const count = (id: Page) => (id === "store" ? updates().length : id === "shortcuts" ? [...commands().keys()].filter(hotkeyProblem).length : 0);
+  const count = (id: Page) => (id === "store" ? updates().length : id === "shortcuts" ? hotkeyTroubles() : 0);
 
   return (
     <Look.Provider value={pageColors}>
@@ -229,6 +230,7 @@ function Setting(props: { page: Page; welcome: () => void; run: MainProps["run"]
       <If when={props.page === "sync"}><Sync /></If>
       <If when={props.page === "keyboard"}><Keyboard /></If>
       <If when={props.page === "shortcuts"}><Shortcuts /></If>
+      <If when={props.page === "ai"}><AiPage install={(tool) => goPage("store", tool)} /></If>
       <If when={props.page === "chains"}><Chains run={(id) => props.run(id)} /></If>
       <If when={props.page === "notices"}><Notices /></If>
       <If when={props.page === "backup"}><Backups /></If>

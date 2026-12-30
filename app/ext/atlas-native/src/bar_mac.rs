@@ -68,19 +68,24 @@ pub struct Shown {
     pub alert: bool,
     /// 按住往下拖有用，见 `drag`。
     pub drag: bool,
-    /// 右键菜单最上面几项。
-    pub items: Vec<Item>,
 }
 
+/// 右键菜单里的一项，界面已经挑好、截好了。
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
 pub struct Item {
-    /// 空的是一条分隔线。
-    #[serde(default)]
+    /// 空的点不了：有 `items` 是子菜单，有字是小标题，什么都没有是分隔线。
     pub id: String,
-    #[serde(default)]
     pub title: String,
-    #[serde(default)]
+    pub note: Option<String>,
+    pub symbol: Option<String>,
+    /// 包里的图标，完整的位置。
+    pub icon: Option<PathBuf>,
+    /// 现在的快捷键，例如 `ctrl+alt+left`。只是写给人看，菜单开着时按才算。
+    pub keys: Option<String>,
     pub on: bool,
+    pub off: bool,
+    pub items: Vec<Item>,
 }
 
 /// 界面要放的一个图标。
@@ -111,8 +116,6 @@ pub fn tidy(mut shown: Shown) -> Shown {
     }
     // 不能指到包外面去
     shown.parts.retain(|one| !matches!(&one.what, What::Icon(path) if !crate::tools::manifest::is_inside(path)));
-    shown.items.truncate(30);
-    shown.items.iter_mut().for_each(|item| item.title = item.title.chars().take(80).collect());
     shown.tip = shown.tip.chars().take(200).collect();
     shown
 }
@@ -197,27 +200,8 @@ impl Press {
 
     fn open_menu(&self, mtm: MainThreadMarker) {
         let tool = self.ivars();
-        let own = SHOWN.with_borrow(|all| all.get(tool).map(|shown| shown.items.clone()).unwrap_or_default());
-        let Some((status, ours)) = BARS.with_borrow(|all| all.get(tool).map(|bar| (bar.item.clone(), bar.wanted.items.clone()))) else { return };
-        let menu = NSMenu::new(mtm);
-        menu.setAutoenablesItems(false);
-        let own = own.into_iter().map(|item| Item { id: if item.id.is_empty() { item.id } else { format!("own:{}", item.id) }, ..item });
-        for item in own.chain(ours) {
-            if item.id.is_empty() {
-                if menu.numberOfItems() > 0 {
-                    menu.addItem(&NSMenuItem::separatorItem(mtm));
-                }
-                continue;
-            }
-            // SAFETY: `picked:` 就在上面，参数对得上。
-            let row = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(&item.title), Some(sel!(picked:)), &NSString::new()) };
-            unsafe {
-                row.setTarget(Some(self));
-                row.setRepresentedObject(Some(&NSString::from_str(&item.id)));
-            }
-            row.setState(isize::from(item.on));
-            menu.addItem(&row);
-        }
+        let Some((status, items)) = BARS.with_borrow(|all| all.get(tool).map(|bar| (bar.item.clone(), bar.wanted.items.clone()))) else { return };
+        let menu = build(mtm, &items, self);
         // 挂上菜单再点一下，位置和高亮都由系统来；用完摘掉，左键才还是开小窗
         status.setMenu(Some(&menu));
         if let Some(button) = status.button(mtm) {
@@ -225,6 +209,84 @@ impl Press {
         }
         status.setMenu(None);
     }
+}
+
+/// 照着排成系统的菜单。
+fn build(mtm: MainThreadMarker, items: &[Item], press: &Press) -> Retained<NSMenu> {
+    let menu = NSMenu::new(mtm);
+    menu.setAutoenablesItems(false);
+    for item in items {
+        if item.id.is_empty() && item.items.is_empty() {
+            let row = if item.title.is_empty() { NSMenuItem::separatorItem(mtm) } else { NSMenuItem::sectionHeaderWithTitle(&NSString::from_str(&item.title), mtm) };
+            menu.addItem(&row);
+            continue;
+        }
+        let (key, held) = item.keys.as_deref().and_then(keys).unwrap_or((String::new(), NSEventModifierFlags::empty()));
+        let below = !item.items.is_empty();
+        // SAFETY: `picked:` 就在上面，参数对得上。
+        let row = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(&item.title), (!below).then_some(sel!(picked:)), &NSString::from_str(&key)) };
+        row.setKeyEquivalentModifierMask(held);
+        if below {
+            row.setSubmenu(Some(&build(mtm, &item.items, press)));
+        } else {
+            unsafe {
+                row.setTarget(Some(press));
+                row.setRepresentedObject(Some(&NSString::from_str(&item.id)));
+            }
+        }
+        let image = match (&item.symbol, &item.icon) {
+            (Some(name), _) if !name.is_empty() => NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None),
+            (_, Some(path)) => NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(&path.to_string_lossy())).inspect(|image| {
+                image.setSize(NSSize::new(16.0, 16.0));
+                image.setTemplate(true);
+            }),
+            _ => None,
+        };
+        row.setImage(image.as_deref());
+        if let Some(note) = item.note.as_deref().filter(|note| !note.is_empty()) {
+            row.setSubtitle(Some(&NSString::from_str(note)));
+        }
+        row.setState(isize::from(item.on));
+        row.setEnabled(!item.off);
+        menu.addItem(&row);
+    }
+    menu
+}
+
+/// `ctrl+alt+left` 换成菜单右边写的键。不认识的就不写。
+fn keys(all: &str) -> Option<(String, NSEventModifierFlags)> {
+    let mut parts = all.split('+').rev();
+    let key = parts.next()?;
+    let mut held = NSEventModifierFlags::empty();
+    for part in parts {
+        held |= match part {
+            "mod" | "cmd" => NSEventModifierFlags::Command,
+            "ctrl" => NSEventModifierFlags::Control,
+            "alt" => NSEventModifierFlags::Option,
+            "shift" => NSEventModifierFlags::Shift,
+            _ => return None,
+        };
+    }
+    let function = key.strip_prefix('f').and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=24).contains(n));
+    let code = match key {
+        "up" => 0xF700,
+        "down" => 0xF701,
+        "left" => 0xF702,
+        "right" => 0xF703,
+        "home" => 0xF729,
+        "end" => 0xF72B,
+        "pageup" => 0xF72C,
+        "pagedown" => 0xF72D,
+        "enter" => 0x0D,
+        "tab" => 0x09,
+        "space" => 0x20,
+        "escape" => 0x1B,
+        "backspace" => 0x08,
+        "delete" => 0xF728,
+        _ if key.chars().count() == 1 => key.chars().next()? as u32,
+        _ => 0xF703 + function?,
+    };
+    Some((char::from_u32(code)?.to_string(), held))
 }
 
 /// 图标在哪，和它在的那块屏能用的地方。从主屏左上角算，向下为正。
@@ -419,14 +481,20 @@ mod tests {
     fn keeps_what_fits() {
         let given: Shown = serde_json::from_value(json!({
             "parts": [{ "graph": (0..40).map(|i| i as f64).collect::<Vec<_>>() }, { "icon": "../secret.svg" }, { "text": "很".repeat(60) }, { "meter": -3 }, { "lines": ["1K", "2K"] }],
-            "items": [{}, { "id": "a", "title": "一" }],
         })).unwrap();
         let shown = tidy(given);
         assert_eq!(shown.parts.len(), 4); // 包外面的图标不要
         assert!(matches!(&shown.parts[0].what, What::Graph(all) if all.len() == MOST && all.iter().all(|v| *v == 1.0)));
         assert!(matches!(&shown.parts[1].what, What::Text(text) if text.chars().count() == LONG));
         assert_eq!(shown.parts[2].what, What::Meter(0.0));
-        assert!(shown.items[0].id.is_empty());
+    }
+
+    #[test]
+    fn writes_the_keys_like_a_menu() {
+        assert_eq!(keys("ctrl+alt+left"), Some(("\u{F702}".into(), NSEventModifierFlags::Control | NSEventModifierFlags::Option)));
+        assert_eq!(keys("mod+shift+2"), Some(("2".into(), NSEventModifierFlags::Command | NSEventModifierFlags::Shift)));
+        assert_eq!(keys("f5").unwrap().0, "\u{F708}");
+        assert_eq!(keys("hyper+x"), None);
     }
 
     #[test]

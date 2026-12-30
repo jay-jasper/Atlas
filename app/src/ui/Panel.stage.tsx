@@ -1,10 +1,13 @@
 // 测试用的舞台：把面板放进普通窗口。正式的窗口在 `App.tsx`。
+import { setBundled } from "../market";
 import { host, mount, signal, Storage, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
 import { loadLauncher } from "../launcher";
 import { loadPrefs } from "../prefs";
 import { loadPast, loadUsage } from "../search";
+import { loadSums } from "../sums";
+import { loadThings } from "../things";
 import { attach, pauseTools, receive, run } from "../runner";
 import { loadHome, setTools, type Tool } from "../tools";
 import { Panel, type PanelHandle } from "./Panel";
@@ -18,11 +21,13 @@ const way = { id: "way", title: "怎么去", secret: false, options: [{ value: "
 const many = Array.from({ length: 12 }, (_, i) => make(`many/${i}`, `测试命令 ${i + 1}`));
 const maps: Tool = { id: "maps", name: "地图", category: "launcher", enabled: true, commands: [{ ...make("maps/go", "查路线"), arguments: [place] }, { ...make("maps/by", "怎么走"), arguments: [place, way] }] };
 const reader: Tool = { id: "reader", name: "朗读", category: "speech", enabled: true, commands: [{ ...make("reader/go", "念出来"), accepts: ["text"] }, { ...make("reader/shrink", "压小"), accepts: ["files"] }] };
+const chat: Tool = { id: "atlas.chat", name: "AI 对话", category: "ai", enabled: true, commands: [{ ...make("atlas.chat/chat", "问 AI"), mode: "view", accepts: ["text"] }] };
 const useTools = (stage?: string | null) =>
   setTools([
     { id: "windows", name: "窗口管理", category: "desktop", enabled: true, home: ["windows/right"], widget: ["windows/left", "windows/right"], commands: [{ ...make("windows/left", "左半屏", ["Left Half"]), preview: { frame: [0, 0, 0.5, 1] } }, make("windows/right", "右半屏", ["Right Half"])] },
     ...(stage === "fill" ? [maps] : []),
     ...(stage === "takes" ? [reader] : []),
+    ...(stage === "chat" ? [chat] : []),
     { id: "many", name: "很多命令", category: "developer", enabled: true, home: many.slice(0, 3).map((c) => c.id), commands: many },
     { id: "off", name: "取色", category: "color", enabled: false, commands: [make("off/pick", "吸取颜色")] },
     {
@@ -35,10 +40,12 @@ const useTools = (stage?: string | null) =>
 void loadUsage();
 void loadPrefs();
 void loadPast();
+void loadSums();
 void loadLauncher();
 void Storage.getItem("stage").then(async (stage) => {
+  if (stage === "market") setBundled([{ ...maps, id: "atlas.ears", name: "蓝牙耳机" } as never]);
   if (stage === "early") useTools(); // 工具比摆法先读好
-  await loadHome();
+  await Promise.all([loadHome(), loadThings()]);
   if (stage !== "empty") useTools(stage);
 });
 
@@ -46,6 +53,7 @@ let panel: PanelHandle | undefined;
 attach(
   {
     showTool: (command) => panel?.showTool(command),
+    openAi: () => {},
     openCard: (tool) => panel?.openCard(tool),
     close: () => add("关闭"),
     back: () => panel?.back(),

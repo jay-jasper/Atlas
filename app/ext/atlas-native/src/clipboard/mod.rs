@@ -141,6 +141,12 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
             let clip = clip(tool, folder, data["id"].as_str().unwrap_or_default())?;
             Ok(clip.files().iter().map(|p| json!({ "path": p, "exists": Path::new(p).exists() })).collect())
         }
+        // 记录是从哪些应用来的，工具本来就知道，这里只给图标
+        "clipboard.icons" => {
+            let cache = folder.join("icons");
+            let apps = data["apps"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).take(100);
+            Ok(apps.filter_map(|app| Some((app.to_owned(), json!(crate::tools::calls::icon_of(app, &cache)?)))).collect::<serde_json::Map<_, _>>().into())
+        }
         "clipboard.text" => Ok(clip(tool, folder, data["id"].as_str().unwrap_or_default())?.plain().into()),
         // 现在剪贴板里的文字，不是文字就是空的
         "clipboard.current" => Ok(board::read().ok().and_then(|c| c.plain()).into()),
