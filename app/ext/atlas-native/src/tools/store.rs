@@ -14,7 +14,7 @@ use super::{
     manifest::{Command, Manifest, Problem, Text, arguments_fit, is_inside, is_name, parse, problem},
     market::{Index, order},
     package,
-    permissions::{Decision, Grants, Level, level},
+    permissions::{Decision, Grants, Level, level, works_here},
 };
 
 /// 连续几次刚启动就崩溃，之后不再自动运行工具。
@@ -240,6 +240,7 @@ impl Store {
         } else if programs.is_empty() == manifest.permissions.contains_key("program") {
             return problem("manifest.program", manifest.id);
         }
+        manifest.permissions.retain(|name, _| works_here(name));
         // 系统弹窗里只写程序的文件名，不能让人看不出是谁的
         let own = manifest.id.rsplit('.').next().unwrap_or_default();
         let strange = programs.iter().filter_map(|p| p.file_name()?.to_str()).find(|n| !n.contains(own) || n.to_lowercase().contains("atlas"));

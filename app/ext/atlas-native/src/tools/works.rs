@@ -335,6 +335,11 @@ fn who(call: &str) -> Option<(&'static Helper, Kind)> {
     if cfg!(windows) { rust().or_else(|| mine(call).then_some((&*WORK, Once)).filter(|_| ON_WINDOWS.contains(&call))).or_else(swift) } else { swift().or_else(rust) }
         .or_else(|| mine(call).then_some((&*WORK, if call == "files.watch" || call == "files.same" { Stays } else { Once })))
 }
+/// 只有 Mac 有的函数：归 `atlas-senses`，Rust 那边没有。
+pub fn only_mac(call: &str) -> bool {
+    let has = |all: &[(&str, Kind)]| all.iter().any(|(name, _)| *name == call);
+    has(SWIFT) && !has(RUST) && !ON_WINDOWS.contains(&call)
+}
 /// 交给能力程序，但不动用户指定的路径。
 pub fn does(call: &str) -> bool {
     !mine(call) && who(call).is_some()

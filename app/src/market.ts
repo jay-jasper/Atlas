@@ -58,8 +58,10 @@ export interface Offer {
   looks?: ToolLook[];
   /** 除了命令还能用在哪。 */
   has?: Place[];
-  /** 哪几个系统有包，空的是都行。 */
+  /** 能装在哪几个系统上。Mac 只有一种芯片的包时是 `macos-aarch64` 这样。 */
   platforms?: string[];
+  /** 这台电脑为什么装不了：不支持这个系统、没有这种芯片的包、要新一点的 Atlas。能装的是空的。 */
+  lacks?: "system" | "chip" | "atlas" | null;
   /** 这一版改了什么，和最近几版。 */
   notes?: string;
   history?: { version: string; published: number; notes: string }[];
@@ -80,18 +82,42 @@ interface Found { time: number; tools: Offer[]; picks?: Picked[] }
 /** 随应用一起来的工具，没联网也能装。 */
 const bundled = signal<Tool[]>([]);
 export const setBundled = (list: Tool[]) => bundled.set(list.filter((tool) => !tool.problem));
-/** 市场里的，加上随应用来的。两边都有的看市场那份，它可能更新。 */
-export const offers = computed(() => {
+const parts = (version: string) => version.split(".").map((part) => Number(part) || 0);
+/** 版本号从前往后比，大的在后。 */
+export const byVersion = (a: string, b: string) => parts(a).reduce((found, part, i) => found || part - (parts(b)[i] ?? 0), 0);
+/** 市场里的，加上随应用来的；这台电脑装不了的也在里面。两边都有的看新的那份，一样新就用随应用来的，不用下载。 */
+export const everyOffer = computed(() => {
   const listed = found().tools;
-  const extra = bundled().filter((tool) => !listed.some((one) => one.id === tool.id));
-  return [...listed, ...extra.map((tool): Offer => ({
+  const own = new Map(bundled().map((tool) => [tool.id, fromBundle(tool)]));
+  const both = listed.map((one) => {
+    const mine = own.get(one.id);
+    own.delete(one.id);
+    const ahead = mine ? (one.lacks ? 1 : byVersion(mine.version, one.version)) : -1;
+    return !mine || ahead < 0 ? one : ahead ? { ...mine, repo: one.repo, added: one.added } : { ...one, folder: mine.folder };
+  });
+  return [...both, ...own.values()];
+});
+/** 这台电脑能装的和已经装着的。推荐、分类、计数都看它。 */
+export const offers = computed(() => everyOffer().filter((offer) => offer.installed || !offer.lacks));
+function fromBundle(tool: Tool): Offer {
+  return {
     id: tool.id, name: tool.name, summary: tool.summary ?? "", names: [tool.name, ...tool.commands.map((c) => c.title)], category: tool.category, color: tool.color,
     repo: tool.repo ?? "", official: true, version: tool.version ?? "", url: "", sha256: "", size: tool.size ?? 0, installed: !!toolOf(tool.id), update: false,
     added: 0, published: 0, extra: [], folder: tool.folder, icon: tool.commands[0]?.icon, logo: tool.logo, pictures: tool.pictures, looks: tool.looks, has: tool.has,
     about: tool.about, foreign: tool.foreign, languages: tool.languages, background: tool.background, permissions: tool.permissions,
-    actions: tool.commands.filter((c) => !c.hidden).map((c) => ({ title: c.title, icon: c.icon, keys: c.suggested ?? c.hotkey })),
-  }))];
-});
+    actions: tool.commands.filter((c) => !c.hidden).map((c) => ({ title: c.title, icon: c.icon, keys: c.suggested ?? c.hotkey })), platforms: tool.platforms,
+  };
+}
+const SYSTEM_NAMES: Record<string, string> = { macos: "macOS", windows: "Windows" };
+/** 支持哪几个系统，写给人看。 */
+export const systemsOf = (offer: Offer) =>
+  (offer.platforms ?? []).map((one) => {
+    const [system = "", chip] = one.split("-");
+    const name = SYSTEM_NAMES[system] ?? system;
+    return chip ? t(chip === "aarch64" ? "store.appleChip" : "store.intelChip", { name }) : name;
+  }).join(t("install.and"));
+/** 为什么装不了；能装的是空的。 */
+export const whyNot = (offer: Offer) => (offer.installed || !offer.lacks ? "" : offer.lacks === "atlas" ? t("store.needsAtlas") : t("store.onlyOn", { systems: systemsOf(offer) }));
 /** 总表里官方新挑的几组。 */
 export const listedPicks = () => found().picks;
 /** 今天推荐哪个：写了长介绍、还没装的官方工具，每天换一个。 */
@@ -141,19 +167,20 @@ export const sortOffers = (list: Offer[], order: Order): Offer[] =>
   [...list].sort((a, b) => (order === "official" ? Number(b.official) - Number(a.official) : order === "size" ? a.size - b.size : b[order] - a[order]) || a.name.localeCompare(b.name));
 
 /** 名单换了就告诉搜索，好按拼音找。 */
-effect(() => Search.setOffers(offers().map((one) => ({ id: one.id, title: one.name, alias: "", names: one.names, keywords: [], tool: "" }))));
+effect(() => Search.setOffers(everyOffer().map((one) => ({ id: one.id, title: one.name, alias: "", names: one.names, keywords: [], tool: "" }))));
 /** 名字对得上、还没装的。 */
 export const missing = (text: string, most: number) =>
   Search.offers(text, 20).flatMap((id) => offers().filter((one) => one.id === id && !one.installed)).slice(0, most);
 
-/** 市场里找。 */
+/** 市场里找。打了字的，装不了的也找得到，排在最后；只是翻翻的不列。 */
 export function findOffers(text: string, category: CategoryId | "all", order: Order): Offer[] {
   const wanted = text.trim().toLowerCase();
   const alike = wanted ? Search.offers(text, 200) : [];
   const fits = (offer: Offer) =>
     (category === "all" || offer.category === category) &&
     (!wanted || alike.includes(offer.id) || [...offer.names, offer.summary, offer.repo].some((word) => word.toLowerCase().includes(wanted)));
-  return sortOffers(offers().filter(fits), order);
+  const all = sortOffers((wanted ? everyOffer() : offers()).filter(fits), order);
+  return [...all.filter((offer) => !whyNot(offer)), ...all.filter(whyNot)];
 }
 
 /** 拿新的总表。拿不到就用上次的。 */
@@ -201,8 +228,9 @@ interface Asset {
 /** 几个包里挑这台电脑用的。 */
 export function pickAsset(assets: Asset[], platform: string): Asset | undefined {
   const packages = assets.filter((asset) => asset.name.endsWith(".atlasplugin"));
-  const other = /-(macos|windows|linux)-(aarch64|x86_64)\.atlasplugin$/;
-  return packages.find((asset) => asset.name.endsWith(`-${platform}.atlasplugin`)) ?? packages.find((asset) => !other.test(asset.name));
+  const other = /-(macos|windows|linux)(-(aarch64|x86_64))?\.atlasplugin$/;
+  const named = (place: string) => packages.find((asset) => asset.name.endsWith(`-${place}.atlasplugin`));
+  return named(platform) ?? named(platform.split("-")[0]!) ?? packages.find((asset) => !other.test(asset.name));
 }
 
 /** 从仓库最新的 Release 里下载。 */
@@ -245,17 +273,35 @@ export async function update(offer: Offer): Promise<void> {
   await during(offer.id, async () => {
     const folder = await fetchOffer(offer);
     stopTool(offer.id);
-    Tools.install(folder);
-    refreshTools();
-    refreshMarket();
-    const tool = toolOf(offer.id);
-    if (tool?.background && tool.enabled) start(offer.id);
+    try {
+      Tools.install(folder);
+    } finally {
+      // 没换上也要把原来的开回来
+      refreshTools();
+      refreshMarket();
+      const tool = toolOf(offer.id);
+      if (tool?.background && tool.enabled) start(offer.id);
+    }
   });
 }
 
-/** 换上全部不用再问的。 */
+/** 换上全部不用再问的。一个没换上，不耽误别的。 */
 export async function updateAll(): Promise<void> {
-  for (const offer of updates()) if (!offer.extra.length && !isBusy(offer.id)) await update(offer);
+  const { lost } = await eachOf(updates().filter((offer) => !offer.extra.length && !isBusy(offer.id)), update);
+  if (lost) throw new Error(lost);
+}
+/** 一个个做，做不成的记下来，最后一起说。 */
+export async function eachOf<T>(list: Offer[], work: (offer: Offer) => Promise<T>): Promise<{ done: T[]; lost: string }> {
+  const done: T[] = [];
+  const lost: string[] = [];
+  for (const offer of list) {
+    try {
+      done.push(await work(offer));
+    } catch (error) {
+      lost.push(list.length > 1 ? t("welcome.lost", { name: offer.name, reason: reasonOf(error) }) : reasonOf(error));
+    }
+  }
+  return { done, lost: lost.join("\n") };
 }
 
 /** 正开着界面的不动，下次再说。 */

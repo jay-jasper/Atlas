@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
-import { featured, type Offer, pickAsset, repoOf, sortOffers } from "./market";
+import { byVersion, eachOf, featured, type Offer, pickAsset, repoOf, setBundled, sortOffers, everyOffer, offers, whyNot } from "./market";
+import type { Tool } from "./tools";
 import { shelves } from "./picks";
 
 test("市场按官方、新上架、最近更新、大小排", () => {
@@ -21,6 +22,10 @@ test("挑这台电脑能用的包", () => {
   expect(pickAsset(all, "macos-aarch64")?.name).toBe("a.tool-1.0.0-macos-aarch64.atlasplugin");
   expect(pickAsset(all, "macos-x86_64")?.name).toBe("a.tool-1.0.0.atlasplugin");
   expect(pickAsset([all[0]!, all[3]!], "macos-aarch64")).toBe(undefined);
+  // 没写架构的也认得出是哪个系统的
+  const plain = ["a.tool-1.0.0-windows.atlasplugin", "a.tool-1.0.0-macos.atlasplugin"].map(asset);
+  expect(pickAsset(plain, "macos-aarch64")?.name).toBe("a.tool-1.0.0-macos.atlasplugin");
+  expect(pickAsset([plain[0]!], "macos-aarch64")).toBe(undefined);
 });
 
 test("今天推荐：只推写了介绍、没装的官方工具，每天换一个，没有就不推", () => {
@@ -36,4 +41,31 @@ test("常用工具：总表里有就用官方新挑的，市场上没有的不�
   expect(own.map((one) => one.offers.map((offer) => offer.id))).toEqual([["atlas.clipboard", "atlas.windows"]]);
   const given = [{ title: "新的", note: "", symbol: "", tools: ["atlas.json", "gone.tool", "atlas.windows"] }];
   expect(shelves(given, all)[0]!.offers.map((offer) => offer.id)).toEqual(["atlas.json", "atlas.windows"]);
+});
+
+test("版本号按数字比", () => {
+  expect(["1.10.0", "1.9.0", "2.0.0", "1.9.1"].sort(byVersion)).toEqual(["1.9.0", "1.9.1", "1.10.0", "2.0.0"]);
+});
+
+test("装不了的说清楚原因", () => {
+  const one = (more: Partial<Offer>) => ({ installed: false, platforms: ["windows"], ...more }) as Offer;
+  expect(whyNot(one({}))).toBe("");
+  expect(whyNot(one({ lacks: "system" }))).toBe("Only for Windows");
+  expect(whyNot(one({ lacks: "chip", platforms: ["macos-x86_64"] }))).toBe("Only for macOS (Intel)");
+  expect(whyNot(one({ lacks: "atlas" }))).toBe("Update Atlas first");
+  expect(whyNot(one({ lacks: "system", installed: true }))).toBe("");
+});
+
+test("一批里一个做不成，别的照样做", async () => {
+  const list = ["a", "b", "c"].map((id) => ({ id, name: id }) as Offer);
+  const { done, lost } = await eachOf(list, async ({ id }) => { if (id === "b") throw new Error("断网了"); return id; });
+  expect(done).toEqual(["a", "c"]);
+  expect(lost).toContain("断网了");
+});
+
+test("随应用来的也写着支持哪些系统", () => {
+  setBundled([{ id: "atlas.a", name: "a", commands: [], category: "files", version: "1.0.0", platforms: ["macos"], enabled: true } as unknown as Tool]);
+  expect(everyOffer().map((one) => one.platforms)).toEqual([["macos"]]);
+  expect(offers().length).toBe(1);
+  setBundled([]);
 });

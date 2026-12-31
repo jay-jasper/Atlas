@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "fs/promises";
 import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
-import { type Backup, backups, read, resetAll, restore, take } from "../backup";
+import { type Backup, backups, isForeign, read, resetAll, restore, take } from "../backup";
 import { pageColors } from "../state";
 import { t } from "../text";
 import { Button, Line } from "./parts";
@@ -42,7 +42,7 @@ export function Backups() {
         <Line colors={c()} find="backup.export" title={t("backup.export")} note={said() || t("backup.exportNote")}>
           <Button colors={c()} title={t("backup.save")} onPress={() => void save()} />
         </Line>
-        <Line colors={c()} find="backup.import" title={t("backup.import")} note={wrong() || (opened() ? t("backup.from", { date: dateOf(opened()!.at) }) : t("backup.importNote"))}>
+        <Line colors={c()} find="backup.import" title={t("backup.import")} note={wrong() || (opened() ? t(isForeign(opened()!) ? "backup.foreign" : "backup.from", { date: dateOf(opened()!.at) }) : t("backup.importNote"))}>
           <Button colors={c()} title={t("backup.choose")} onPress={() => void open()} />
           <If when={opened()}>{(one) => <Button colors={c()} primary title={t("backup.use")} onPress={() => void restore(one())} />}</If>
         </Line>

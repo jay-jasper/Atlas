@@ -9,7 +9,7 @@
 | 工具 | 做什么 | 系统 |
 |---|---|---|
 | [书签](../tools/bookmarks/) | 各个浏览器的书签和浏览历史一起搜 | Mac、Windows |
-| [表情](../tools/emoji/) | 表情和颜文字，中文英文都能搜，直接放到光标处 | Mac |
+| [表情](../tools/emoji/) | 表情和颜文字，中文英文都能搜，直接放到光标处 | Mac、Windows |
 | [菜单栏项目搜索](../tools/menusearch/) | 打几个字或拼音，点开当前应用菜单里的任何一条 | Mac |
 | [快捷链接](../tools/quicklinks/) | 带参数的网址，一个词就能搜 | Mac、Windows |
 | [系统命令](../tools/syscmd/) | 锁屏、深色模式、Wi-Fi、废纸篓、系统设置的哪一页，打几个字就到 | Mac |
@@ -37,7 +37,7 @@
 | 工具 | 做什么 | 系统 |
 |---|---|---|
 | [剪贴板历史](../tools/clipboard/) | 记下你复制过的内容，随时找回来再粘贴 | Mac、Windows |
-| [二维码](../tools/qrcode/) | 网址变二维码，屏幕上的二维码读成字 | Mac |
+| [二维码](../tools/qrcode/) | 网址变二维码，屏幕上的二维码读成字 | Mac、Windows |
 | [文字片段](../tools/snippets/) | 把常用的文字存起来，打缩写就能插入 | Mac、Windows |
 | [文本整理](../tools/texttidy/) | 换大小写和命名风格，排序、去重、数字数 | Mac、Windows |
 

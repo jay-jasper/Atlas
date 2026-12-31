@@ -47,12 +47,23 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
   const good = () => props.tools.filter((tool) => !tool.problem);
   const only = () => (props.tools.length === 1 ? props.tools[0]! : undefined);
   const keys = signal(firstKeys(untracked(good)));
+  /** 一个装不上，别的照样装；装上了的往下走，没装上的说清楚。 */
   const install = () => {
+    const ids: string[] = [];
+    const lost: string[] = [];
+    for (const tool of good()) {
+      try {
+        ids.push(Tools.install(tool.folder!));
+      } catch (error) {
+        lost.push(good().length > 1 ? t("welcome.lost", { name: tool.name, reason: reasonOf(error) }) : reasonOf(error));
+      }
+    }
+    failed.set(lost.join("\n"));
+    if (!ids.length) return;
     try {
-      const ids = good().map((tool) => Tools.install(tool.folder!));
-      agreeKeys(keys());
+      agreeKeys(Object.fromEntries(Object.entries(keys()).filter(([command]) => ids.some((id) => command.startsWith(`${id}/`)))));
       refreshTools();
-      for (const tool of good()) if (canBar(tool) && wantsBar(tool) !== inBar(tool.id)) showInBar(tool.id, wantsBar(tool));
+      for (const tool of good()) if (ids.includes(tool.id)) if (canBar(tool) && wantsBar(tool) !== inBar(tool.id)) showInBar(tool.id, wantsBar(tool));
       barChoice.set({});
       // 先占住，工具一启动就会来问
       asking.set(ids.filter((id) => toolOf(id)?.background));
@@ -68,7 +79,7 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
   };
   return (
     <Dialog width={WIDE} tint={only()}>
-      <If when={installed().length === 0} else={<Installed ids={installed()} done={props.done} />}>
+      <If when={installed().length === 0} else={<Installed ids={installed()} lost={failed()} done={props.done} />}>
         <Scroll style={{ maxHeight: TALL }}>
           <If when={only()} else={<Several tools={props.tools} keys={keys()} choose={(id, next) => keys.update((all) => ({ ...all, [id]: next }))} />}>
             {(tool) => (
@@ -94,7 +105,7 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
 }
 
 /** 装好了：还差哪项权限，现在能做什么。 */
-function Installed(props: { ids: string[]; done: () => void }) {
+function Installed(props: { ids: string[]; lost: string; done: () => void }) {
   const c = pageColors;
   const all = () => props.ids.flatMap((id) => toolOf(id) ?? []);
   const only = () => (all().length === 1 ? all()[0]! : undefined);
@@ -126,6 +137,7 @@ function Installed(props: { ids: string[]; done: () => void }) {
         <View style={{ gap: 5, alignItems: "center" }}>
           <Text role="header" accessibilityLiveRegion="polite" style={{ fontSize: 19, fontWeight: 700, textAlign: "center", color: c().text }}>{only() ? t("install.doneOne", { name: only()!.name }) : t("install.doneMany", { count: all().length })}</Text>
           <Text style={{ maxWidth: 360, fontSize: 13, lineHeight: 19, textAlign: "center", color: c().sub }}>{t(wanted.length ? "install.needs" : "install.find", { keys: keymap.label(shortcut()) })}</Text>
+          <If when={props.lost}><Text accessibilityLiveRegion="polite" style={{ maxWidth: 400, fontSize: 13, lineHeight: 19, textAlign: "center", color: c().text }}>{t("install.failed", { reason: props.lost })}</Text></If>
         </View>
       </View>
       <Scroll style={{ maxHeight: 320 }}>
@@ -267,7 +279,7 @@ export const languageName = (tag: string) => ({ zh: "简体中文", "zh-Hans": "
 
 /** 图标、名字、谁做的。 */
 function Head(props: { tool: Tool }) {
-  const facts = () => [t(`category.${props.tool.category}`), t("card.version", { version: props.tool.version ?? "" }), sizeText(props.tool.size ?? 0)];
+  const facts = () => [...(props.tool.problem ? [] : [t(`category.${props.tool.category}`)]), t("card.version", { version: props.tool.version ?? "" }), sizeText(props.tool.size ?? 0)];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
       <Badge size={68} color={props.tool} />

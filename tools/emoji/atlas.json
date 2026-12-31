@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "commands": [

@@ -3,7 +3,7 @@ import { Tools } from "atlas-native";
 import { computed, Image, type JSX, openUrl, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { CATEGORIES, type CategoryId, shadesOf } from "../categories";
-import { checkMarket, during, featured, fetchOffer, findOffers, isBusy, listedPicks, marketTime, type Offer, offerIcon, offers, offline, type Order, type Place, reasonOf, sortOffers, updateAll, updates } from "../market";
+import { checkMarket, during, eachOf, everyOffer, featured, fetchOffer, findOffers, isBusy, listedPicks, marketTime, type Offer, offerIcon, offers, offline, type Order, type Place, reasonOf, sortOffers, systemsOf, updateAll, updates, whyNot } from "../market";
 import { shelves } from "../picks";
 import { colors, pageColors } from "../state";
 import { t } from "../text";
@@ -15,16 +15,11 @@ import { permissionName } from "./Permissions";
 import { Badge } from "./RowIcon";
 import { notify } from "./Toast";
 
-/** 下载好，交给安装页。 */
+/** 下载好，交给安装页。一批里有没下载成的，别的照样装。 */
 async function install(list: Offer[]): Promise<void> {
-  const wanted = list.filter((offer) => !isBusy(offer.id));
-  try {
-    const folders: string[] = [];
-    for (const offer of wanted) folders.push(await during(offer.id, () => fetchOffer(offer)));
-    if (folders.length) await openInstall(folders);
-  } catch (error) {
-    notify(t("market.failed", { reason: reasonOf(error) }), true);
-  }
+  const { done, lost } = await eachOf(list.filter((offer) => !isBusy(offer.id) && !whyNot(offer)), (offer) => during(offer.id, () => fetchOffer(offer)));
+  if (lost) notify(t("market.failed", { reason: lost }), true);
+  if (done.length) await openInstall(done);
 }
 
 /** 左边选的哪一项。离开这页再回来还在。 */
@@ -62,9 +57,9 @@ export function Store(props: Goes & { offer?: string }) {
     if (searching()) return findOffers(text(), "all", order());
     return id === "mine" ? mine() : id === "updates" ? updates() : findOffers("", isKind(id) ? id : "all", order());
   });
-  const missing = () => found().filter((offer) => !offer.installed);
+  const missing = () => found().filter((offer) => !offer.installed && !offer.lacks);
   const tally = (id: Shelf) => (id === "mine" ? mine().length : id === "updates" ? updates().length : offers().filter((offer) => offer.category === id).length);
-  const opened = () => offers().find((offer) => offer.id === props.offer);
+  const opened = () => everyOffer().find((offer) => offer.id === props.offer);
   const choose = (id: Shelf) => { text.set(""); shelf.set(id); };
   return (
     <>
@@ -90,7 +85,7 @@ export function Store(props: Goes & { offer?: string }) {
         </If>
       </PageBar>
       <Each of={opened() ? [opened()!.id] : []} key={(id) => id}>
-        {(id) => <If when={offers().find((offer) => offer.id === id())}>{(offer) => <Page offer={offer()} look={props.look} open={props.open} />}</If>}
+        {(id) => <If when={everyOffer().find((offer) => offer.id === id())}>{(offer) => <Page offer={offer()} look={props.look} open={props.open} />}</If>}
       </Each>
       {/* 看详情时只是藏起来，回来还在原来的位置 */}
       <View style={{ flex: 1, flexDirection: "row", display: opened() ? "none" : "flex" }}>
@@ -352,6 +347,7 @@ function Finds(props: { offer: Offer; rows: number }) {
 function Get(props: { offer: Offer; open: (tool: string) => void; strong?: boolean }) {
   const says = () => t(props.offer.update ? "market.update" : props.offer.installed ? "store.manage" : "store.install");
   return (
+    <If when={!whyNot(props.offer)} else={<Text style={{ maxWidth: props.strong ? 180 : 96, fontSize: props.strong ? 13 : 12, textAlign: "center", color: pageColors().sub }}>{whyNot(props.offer)}</Text>}>
     <Pill
       colors={pageColors()}
       strong={props.offer.update || (props.strong === true && !props.offer.installed)}
@@ -360,6 +356,7 @@ function Get(props: { offer: Offer; open: (tool: string) => void; strong?: boole
       label={`${says()}，${props.offer.name}`}
       onPress={() => (!props.offer.installed || props.offer.update ? void install([props.offer]) : props.open(props.offer.id))}
     />
+    </If>
   );
 }
 
@@ -483,7 +480,6 @@ function Page(props: Goes & { offer: Offer }) {
   const c = pageColors;
   const shade = () => shadesOf(props.offer)[0];
   const similar = () => findOffers("", props.offer.category, "official").filter((offer) => offer.id !== props.offer.id).sort((a, b) => Number(a.installed) - Number(b.installed)).slice(0, FEW);
-  const system = (id: string) => ({ macos: "macOS", windows: "Windows", linux: "Linux" })[id] ?? id;
   /** 装着的，现在占多少。 */
   const used = resource(() => (props.offer.installed ? props.offer.id : ""), (id) => (id ? Tools.footprint().then((all) => (all as Record<string, { data: number; memory: number }>)[id]).catch(() => undefined) : undefined));
   const facts = () => [
@@ -493,7 +489,7 @@ function Page(props: Goes & { offer: Offer }) {
     [t("store.fact.size"), props.offer.size ? sizeText(props.offer.size) : ""],
     [t("store.fact.updated"), props.offer.published ? day(props.offer.published) : ""],
     [t("store.fact.added"), props.offer.added ? day(props.offer.added) : ""],
-    [t("store.fact.systems"), (props.offer.platforms ?? []).map(system).join(t("install.and"))],
+    [t("store.fact.systems"), systemsOf(props.offer)],
     [t("store.fact.languages"), (props.offer.languages ?? []).map(languageName).join(t("install.and"))],
     [t("store.fact.running"), t(props.offer.background ? "store.always" : "store.never")],
     [t("store.fact.data"), used() ? sizeText(used()!.data) : ""],

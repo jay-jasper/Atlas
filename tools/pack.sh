@@ -1,5 +1,6 @@
 #!/bin/zsh
 # 把 build.sh 构建好的工具打成安装包，放进 tools/out/。只有带 Mac 程序的分芯片；--native 只打这些。
+# Windows 的程序在 Windows 上用 pack.ps1 打。
 set -e
 cd "${0:A:h}"
 arch=${$(uname -m)/arm64/aarch64}

@@ -74,7 +74,7 @@ export interface Permission {
 }
 
 /** 和 Rust 那边 `Problem::key` 对应。 */
-export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "summary" | "version" | "newer" | "api" | "category" | "platform" | "command" | "hotkey" | "path" | "home" | "pictures" | "widget" | "window" | "color" | "look" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
+export type ProblemKey = `manifest.${"unreadable" | "missing" | "id" | "name" | "summary" | "version" | "newer" | "api" | "category" | "platform" | "system" | "command" | "hotkey" | "path" | "home" | "pictures" | "widget" | "window" | "color" | "look" | "setting" | "permission" | "why" | "results" | "reserved"}` | "market.blocked" | "package.broken";
 
 export interface Tool {
   id: string;
@@ -95,6 +95,8 @@ export interface Tool {
   has?: ("window" | "menuBar" | "widget" | "results" | "sync")[];
   /** 能在菜单栏里有自己的图标。 */
   menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean; menu?: BarEntry[] } | null;
+  /** 能装在哪几个系统上。 */
+  platforms?: string[];
   /** 支持哪几种语言，和现在用的是哪种。没说的是空的。 */
   languages?: string[];
   language?: string;

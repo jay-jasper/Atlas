@@ -116,6 +116,7 @@ pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
     let rest = json!({
         "language": language, "languages": m.languages(), "name": m.name.pick(mine), "summary": m.summary.pick(mine), "about": m.about.pick(mine), "foreign": introduction(&m.summary, &m.about).foreign(wanted), "version": m.version, "category": m.category,
         "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "logo": m.logo.as_deref().map(file), "pictures": m.pictures.iter().map(|path| file(path)).collect::<Vec<_>>(), "has": m.has(),
+        "platforms": if m.platforms.is_empty() { json!(manifest::SYSTEMS) } else { json!(m.platforms) },
         "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested, "menu": manifest::menu(&b.menu, mine, true) })), "commands": commands.collect::<Vec<_>>(),
         "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
@@ -181,7 +182,23 @@ pub fn inspect(folder: &Path, wanted: &[String]) -> Value {
         tool.source = store::Source::Official;
     }
     let id = tool.manifest.as_ref().map(|m| m.id.clone()).unwrap_or_default();
-    describe(&id, &tool, wanted)
+    let mut all = describe(&id, &tool, wanted);
+    // 装不了的也说清楚是哪一个，不要只剩一句原因
+    if tool.manifest.is_none()
+        && let Some(rough) = std::fs::read_to_string(folder.join("atlas.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    {
+        for name in ["name", "summary"] {
+            if let Ok(text) = serde_json::from_value::<manifest::Text>(rough[name].clone()) {
+                all[name] = json!(text.pick(wanted));
+            }
+        }
+        for name in ["id", "version"] {
+            if let Some(text) = rough[name].as_str() {
+                all[name] = json!(text);
+            }
+        }
+    }
+    all
 }
 
 /// 市场：能装的工具，和装着的哪些有新版。
@@ -189,19 +206,28 @@ pub fn market(wanted: &[String]) -> Result<Value, String> {
     with_store(|store| {
         let index = &store.index;
         let tools = index.tools.iter().filter_map(|tool| {
-            let best = index.best(&tool.id)?;
-            let asset = best.asset()?;
+            let best = index.shown(&tool.id)?;
+            let lacks = best.lacks();
+            let asset = best.asset().or_else(|| best.files.values().next())?;
+            // 只列这个系统有的；整个装不了的，照原样给人看
+            let commands: Vec<_> = tool.commands.iter().filter(|c| lacks == Some("system") || manifest::runs_here(&c.platforms)).collect();
+            let has = tool.has.iter().filter(|name| match name.as_str() {
+                "window" => commands.iter().any(|c| c.mode == manifest::Mode::Window),
+                "menuBar" => lacks == Some("system") || cfg!(target_os = "macos"),
+                _ => true,
+            });
+            let past = tool.versions.iter().filter(|v| lacks.is_some() || v.lacks() != Some("system"));
             let mine = store.get(&tool.id);
             let next = mine.and_then(|m| index.update(&tool.id, m));
             Some(json!({
                 "id": tool.id, "name": tool.name.pick(wanted), "summary": tool.summary.pick(wanted), "about": tool.about.pick(wanted), "foreign": introduction(&tool.summary, &tool.about).foreign(wanted),
-                "names": tool.name.known(wanted).into_iter().chain(tool.commands.iter().flat_map(|c| c.title.known(wanted))).collect::<Vec<_>>(),
-                "icon": tool.icon, "logo": tool.logo, "pictures": tool.pictures, "has": tool.has, "platforms": best.platforms(),
+                "names": tool.name.known(wanted).into_iter().chain(commands.iter().flat_map(|c| c.title.known(wanted))).collect::<Vec<_>>(),
+                "icon": tool.icon, "logo": tool.logo, "pictures": tool.pictures, "has": has.collect::<Vec<_>>(), "platforms": best.systems(), "lacks": lacks,
                 "looks": tool.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(wanted), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
-                "notes": best.notes, "history": tool.versions.iter().map(|v| json!({ "version": v.version, "published": v.published, "notes": v.notes })).collect::<Vec<_>>(),
+                "notes": best.notes, "history": past.map(|v| json!({ "version": v.version, "published": v.published, "notes": v.notes })).collect::<Vec<_>>(),
                 "languages": tool.name.tags(), "background": best.background,
-                "actions": tool.commands.iter().map(|c| json!({ "title": c.title.pick(wanted), "keys": c.hotkey })).collect::<Vec<_>>(),
-                "permissions": best.permissions.iter().map(|(name, why)| json!({ "name": name, "why": why.pick(wanted), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive) })).collect::<Vec<_>>(),
+                "actions": commands.iter().map(|c| json!({ "title": c.title.pick(wanted), "keys": c.hotkey })).collect::<Vec<_>>(),
+                "permissions": best.wants().map(|(name, why)| json!({ "name": name, "why": why.pick(wanted), "sensitive": permissions::level(name) == Some(permissions::Level::Sensitive) })).collect::<Vec<_>>(),
                 "category": tool.category, "color": tool.color, "repo": tool.repo, "official": tool.official,
                 "version": best.version, "url": asset.url, "sha256": asset.sha256, "size": asset.size,
                 "installed": mine.is_some(), "update": next.is_some(), "published": best.published, "added": tool.added,

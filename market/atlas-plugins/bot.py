@@ -37,6 +37,7 @@ PERMISSIONS = json.loads((ROOT / "permissions.json").read_text())
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
+SYSTEMS = ("macos", "windows")
 FILE = re.compile(r"-(macos|windows|linux)(?:-(aarch64|x86_64))?\.atlasplugin$")
 
 
@@ -104,7 +105,7 @@ def listing(manifest, package):
         "looks": manifest.get("looks", []),
         "has": [name for name, on in has.items() if on],
         "about": manifest.get("about", ""),
-        "commands": [{"title": c["title"], "hotkey": c.get("hotkey")} for c in commands[:60]],
+        "commands": [{"title": c["title"], "hotkey": c.get("hotkey"), "mode": c.get("mode", "action"), "platforms": c.get("platforms", [])} for c in commands[:60]],
         "icon": f"data:image/svg+xml;base64,{base64.b64encode(drawing).decode()}" if 0 < len(drawing) < 28_000 else None,
     }
 
@@ -115,6 +116,23 @@ def pictures(manifest, package, base):
     need(len(paths) <= 6 and all(re.search(r"\.(png|jpe?g)$", path) and path in package.namelist() for path in paths), "pictures 最多 6 张，要是包里的 PNG 或 JPEG")
     need(all(package.getinfo(path).file_size < 2 << 20 for path in paths), "截图每张要小于 2 MB")
     return [base + urllib.parse.quote(path) for path in paths]
+
+
+def place_of(name):
+    """看文件名，这个包给哪个系统。没写系统的是 `any`。"""
+    match = FILE.search(name)
+    return "-".join(filter(None, match.groups())) if match else "any"
+
+
+def fits(place, manifest):
+    """包的系统和清单里写的对得上吗。"""
+    return place == "any" or place.split("-")[0] in (manifest.get("platforms") or SYSTEMS)
+
+
+def whole(release, manifest):
+    """清单说支持的系统，是不是都有包。几个系统分开构建的，可能还没传完。"""
+    have = {place.split("-")[0] for place in release.get("files", {})}
+    return "any" in have or set(manifest.get("platforms") or SYSTEMS) <= have
 
 
 def check_manifest(manifest, tool_id):
@@ -130,6 +148,9 @@ def check_manifest(manifest, tool_id):
     need(any(text.strip() for text in texts(manifest.get("summary"))), "summary 没有写：至少用一种语言写一句话介绍")
     need(all(len(text) <= 200 for text in texts(manifest.get("summary"))), "summary 最多 200 个字，长的写在 about 里")
     need(all(len(text) <= 4000 for text in texts(manifest.get("about"))), "about 每种语言最多 4000 个字")
+    for one in [manifest, *manifest.get("commands", [])]:
+        listed = one.get("platforms", [])
+        need(isinstance(listed, list) and all(name in SYSTEMS for name in listed), f"platforms 只能写 {'、'.join(SYSTEMS)}：{listed}")
     for command in manifest.get("commands", []):
         need(command.get("mode") in ("action", "view", "window"), f"命令 {command.get('id')} 的 mode 要是 action、view 或 window")
     permissions = manifest.get("permissions", {})
@@ -236,8 +257,13 @@ def inspect(tool_id, author=None):
     need(assets, f"Release {tag} 里没有 {tool_id}-<版本>.atlasplugin")
     base = f"https://raw.githubusercontent.com/{about['full_name']}/{tag}/{path + '/' if path else ''}"
     source = json.loads(request(base + "atlas.json"))
-    if old and old["versions"] and order(str(source.get("version"))) <= order(old["versions"][0]["version"]):
-        return None
+    if old and old["versions"]:
+        last = old["versions"][0]
+        had, now = order(last["version"]), order(str(source.get("version")))
+        # 同一版后来又传了别的系统的包，要再收一次，不然那个系统一直装不了
+        late = now == had and not whole(last, source) and any(place_of(a["name"]) not in last["files"] for a in assets)
+        if now <= had and not late:
+            return None
     if not old and author:
         maintainers = [str(name).lower() for name in source.get("maintainers", [])]
         need(author.lower() == owner or author.lower() in maintainers, "开 PR 的人要是仓库主人，或者写在 atlas.json 的 maintainers 里")
@@ -252,12 +278,13 @@ def inspect(tool_id, author=None):
         shown = {**listing(manifest, package), "pictures": pictures(manifest, package, base)}
         signed(data, programs)
         starts(data)
-        match = FILE.search(asset["name"])
-        place = "-".join(filter(None, match.groups())) if match else "any"
-        files[place] = {"url": asset["browser_download_url"], "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+        place = place_of(asset["name"])
+        need(fits(place, manifest), f"atlas.json 没写支持这个系统：{asset['name']}")
+        carried = sorted({pathlib.PurePosixPath(name).parts[1] for name in programs})
+        files[place] = {"url": asset["browser_download_url"], "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "programs": carried}
     version = {
         "version": manifest["version"], "atlasApi": manifest["atlasApi"], "background": bool(manifest.get("background")),
-        "permissions": manifest.get("permissions", {}), "program": "program" in manifest.get("permissions", {}),
+        "platforms": manifest.get("platforms", []), "permissions": manifest.get("permissions", {}),
         "files": files, "published": int(time.time() * 1000), "notes": (release.get("body") or "").strip()[:2000],
     }
     return {

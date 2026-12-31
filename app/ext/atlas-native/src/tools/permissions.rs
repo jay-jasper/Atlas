@@ -499,6 +499,23 @@ pub enum Verdict {
     Undeclared,
 }
 
+/// 这项权限管的函数是不是只有 Mac 有。是的话，Windows 上不列出来，也不问。
+pub fn only_mac(name: &str) -> bool {
+    match name {
+        // 函数表里写的是空的，看参数才知道要它
+        "audio.system" => true,
+        // 上网、窗口能盖多高也看它们，不只管那几个函数
+        "network.any" | "overlay.cover" => false,
+        _ => {
+            let mut calls = CALLS.iter().filter(|(_, permission)| *permission == name).peekable();
+            calls.peek().is_some() && calls.all(|(call, _)| super::works::only_mac(call))
+        }
+    }
+}
+pub fn works_here(name: &str) -> bool {
+    !cfg!(windows) || !only_mac(name)
+}
+
 /// 现在能不能用这项权限。
 pub fn check(manifest: &Manifest, grants: &Grants, permission: &str) -> Verdict {
     if permission.is_empty() {
@@ -615,6 +632,16 @@ mod tests {
     fn every_call_names_a_real_permission() {
         for (call, permission) in CALLS {
             assert!(permission.is_empty() || level(permission).is_some(), "{call}");
+        }
+    }
+
+    #[test]
+    fn permissions_only_a_mac_can_use() {
+        for name in ["calendar.read", "reminders.write", "camera", "microphone", "audio.system", "windows.dock"] {
+            assert!(only_mac(name), "{name}");
+        }
+        for name in ["clipboard.read", "windows.control", "notifications", "network.any", "overlay.cover", "shell:git", "network:a.com", "files.read:~/Downloads", "program", "selection.read"] {
+            assert!(!only_mac(name), "{name}");
         }
     }
 }

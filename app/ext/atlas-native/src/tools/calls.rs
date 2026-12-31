@@ -37,6 +37,10 @@ static WAITING: Mutex<Vec<Waiting>> = Mutex::new(Vec::new());
 /// 工具 `tool` 调用了 `call`。
 pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
     let Some(permission) = needs(call) else { return reply(Err(format!("unknown:{call}"))) };
+    // 这个系统没有的先说清楚，不要先问权限
+    if cfg!(windows) && works::only_mac(call) {
+        return reply(Err("unsupported:".into()));
+    }
     if works::mine(call) {
         let (tool, call) = (tool.to_owned(), call.to_owned());
         // 看路径可能碰到很慢的网络盘，不在界面线程上看

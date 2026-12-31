@@ -672,6 +672,9 @@ manifest.category:
 manifest.platform:
   zh: '不能在这个系统上用，只支持 %{detail}'
   en: 'Not for this system, only %{detail}'
+manifest.system:
+  zh: 'atlas.json 的 platforms 只能写 macos、windows：%{detail}'
+  en: 'platforms in atlas.json can only be macos or windows: %{detail}'
 manifest.command:
   zh: '这条命令写得不对：%{detail}'
   en: 'This command is wrong: %{detail}'
@@ -2487,6 +2490,9 @@ backup.choose:
 backup.from:
   zh: '这份是 %{date} 导出的'
   en: 'Exported %{date}'
+backup.foreign:
+  zh: '%{date} 在另一种系统上存的。快捷键、找文件的文件夹和给应用配的键不一样，留着现在的'
+  en: 'Saved on another system on %{date}. Shortcuts, search folders and app keys differ there, so yours stay as they are'
 backup.wrong:
   zh: '这个文件不是 Atlas 导出的设置'
   en: 'This file is not an Atlas settings export'
@@ -2838,6 +2844,18 @@ store.fact.added:
 store.fact.systems:
   zh: '系统'
   en: 'Systems'
+store.onlyOn:
+  zh: '只支持 %{systems}'
+  en: 'Only for %{systems}'
+store.needsAtlas:
+  zh: '要先更新 Atlas'
+  en: 'Update Atlas first'
+store.appleChip:
+  zh: '%{name}（Apple 芯片）'
+  en: '%{name} (Apple silicon)'
+store.intelChip:
+  zh: '%{name}（Intel 芯片）'
+  en: '%{name} (Intel)'
 store.fact.data:
   zh: '存了多少数据'
   en: 'Stored data'

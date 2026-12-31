@@ -3,7 +3,7 @@ import { Tools } from "atlas-native";
 import { host, mount, signal, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
-import { setBundled } from "../market";
+import { refreshMarket, setBundled } from "../market";
 import { chooseTheme } from "../state";
 import { attach, receive, relearn } from "../runner";
 import { loadHome, setTools, type Tool } from "../tools";
@@ -56,6 +56,11 @@ host.on("page", (id) => goPage(id as Page));
 host.on("relearn", ({ busy }: { busy: string[] }) => {
   (Tools as unknown as { hasProgram: (id: string) => boolean }).hasProgram = (id) => busy.includes(id);
   relearn();
+});
+/** 换一份市场的总表。 */
+host.on("market", (tools) => {
+  (Tools as unknown as { market: () => unknown }).market = () => ({ time: 1, tools });
+  refreshMarket();
 });
 host.on("theme", (id) => chooseTheme(id as ThemeId));
 host.on("empty", () => setTools([]));

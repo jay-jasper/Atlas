@@ -6,7 +6,7 @@ import { type PaletteColor, shadesOf } from "../categories";
 import files from "../../assets/files.svg";
 import command from "../../assets/command.svg";
 import { settingAt } from "../find";
-import { offers } from "../market";
+import { everyOffer } from "../market";
 import { goOf } from "../elsewhere";
 import { answers } from "../runner";
 import type { Row } from "../search";
@@ -76,7 +76,7 @@ export function RowIcon(props: { row: Row; size?: number }) {
     return <Badge size={28} color={toolOf(tool) ?? "gray"} icon={toolOf(tool) ? undefined : command.url} />;
   }
   if (kind === "offer") {
-    const offer = offers().find((one) => one.id === id);
+    const offer = everyOffer().find((one) => one.id === id);
     return <Badge size={28} color={offer ?? "indigo"} icon={offer ? undefined : command.url} />;
   }
   if (kind === "command" || kind === "tool") {

@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    manifest::{API, CATEGORIES, Look, MAX_PICTURES, Text, is_id},
+    manifest::{API, CATEGORIES, Look, MAX_PICTURES, Mode, SYSTEMS, Text, is_id, runs_here},
     package::platform,
-    permissions::level,
+    permissions::{level, works_here},
     store::{Installed, Source},
 };
 
@@ -84,6 +84,11 @@ pub struct Listing {
     /// 建议的快捷键。
     #[serde(default)]
     pub hotkey: Option<String>,
+    #[serde(default)]
+    pub mode: Mode,
+    /// 只在哪几个系统上有，空的是都有。
+    #[serde(default)]
+    pub platforms: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -93,11 +98,11 @@ pub struct Release {
     pub atlas_api: String,
     #[serde(default)]
     pub background: bool,
+    /// 清单里写的支持哪几个系统，空的是都支持。没带程序的包名字里没有系统，要靠它才知道。
+    #[serde(default)]
+    pub platforms: Vec<String>,
     #[serde(default)]
     pub permissions: BTreeMap<String, Text>,
-    /// 有没有自带的本地程序。
-    #[serde(default)]
-    pub program: bool,
     /// 哪个系统下载哪个包：`any`、`macos`、`macos-aarch64`……
     pub files: BTreeMap<String, Asset>,
     #[serde(default)]
@@ -113,6 +118,9 @@ pub struct Asset {
     pub sha256: String,
     #[serde(default)]
     pub size: u64,
+    /// 包里的本地程序给谁用：`macos-aarch64`、`any`……
+    #[serde(default)]
+    pub programs: Vec<String>,
 }
 
 /// 封禁的工具：写了的都要对上。
@@ -135,17 +143,47 @@ pub fn order(version: &str) -> [u32; 3] {
     std::array::from_fn(|_| parts.next().unwrap_or(0))
 }
 
+impl Asset {
+    fn has_program(&self) -> bool {
+        self.programs.iter().any(|place| *place == platform() || place == "any")
+    }
+}
+
 impl Release {
     /// 这台电脑该下载哪个包。
     pub fn asset(&self) -> Option<&Asset> {
+        if !runs_here(&self.platforms) {
+            return None;
+        }
         [platform().as_str(), std::env::consts::OS, "any"].iter().find_map(|name| self.files.get(*name))
     }
 
-    /// 哪几个系统有包；`any` 是都行，不列。
-    pub fn platforms(&self) -> Vec<&str> {
-        let mut all: Vec<_> = self.files.keys().filter_map(|name| name.split('-').next()).filter(|name| *name != "any").collect();
-        all.dedup();
-        all
+    /// 真能装在哪几个系统上：清单说支持，也有包。Mac 只有一种芯片的包时写成 `macos-aarch64`。
+    pub fn systems(&self) -> Vec<String> {
+        let has = |name: &str| self.files.contains_key(name);
+        let written = SYSTEMS.iter().filter(|name| self.platforms.is_empty() || self.platforms.iter().any(|p| p == *name));
+        let real = written.flat_map(|name| {
+            let chips: Vec<_> = ["aarch64", "x86_64"].iter().map(|chip| format!("{name}-{chip}")).filter(|name| has(name)).collect();
+            if has("any") || has(name) || chips.len() == 2 || (*name == "windows" && !chips.is_empty()) { vec![(*name).to_owned()] } else { chips }
+        });
+        real.collect()
+    }
+
+    /// 在这台电脑上要哪些权限。没带这台电脑能用的程序，就不用问 `program`。
+    pub fn wants(&self) -> impl Iterator<Item = (&String, &Text)> {
+        let program = self.asset().is_none_or(Asset::has_program);
+        self.permissions.iter().filter(move |(name, _)| works_here(name) && (name.as_str() != "program" || program))
+    }
+
+    /// 这台电脑为什么装不了：`system` 是不支持这个系统，`chip` 是没有这种芯片的包，`atlas` 是要新一点的 Atlas。
+    pub fn lacks(&self) -> Option<&'static str> {
+        if !self.systems().iter().any(|name| name.split('-').next() == Some(std::env::consts::OS)) {
+            Some("system")
+        } else if self.asset().is_none() {
+            Some("chip")
+        } else {
+            (!self.fits()).then_some("atlas")
+        }
     }
 
     /// 这个 Atlas 能不能运行它。
@@ -186,6 +224,13 @@ impl Index {
         self.blocked.iter().find(hit).map(|b| &b.reason)
     }
 
+    /// 给人看哪一版：能装的最新一版。都装不了的，看最新的那版。全封禁了是 `None`。
+    pub fn shown(&self, id: &str) -> Option<&Release> {
+        let tool = self.get(id)?;
+        let open = |r: &&Release| self.blocked(id, &r.version, Some(&tool.repo), None).is_none() && r.files.values().all(|a| self.blocked(id, &r.version, Some(&tool.repo), Some(&a.sha256)).is_none());
+        self.best(id).or_else(|| tool.versions.iter().filter(open).filter(|r| r.lacks().is_some() && !r.systems().is_empty()).max_by_key(|r| order(&r.version)))
+    }
+
     /// 能装的最新一版，跳过封禁的。
     pub fn best(&self, id: &str) -> Option<&Release> {
         let tool = self.get(id)?;
@@ -209,8 +254,8 @@ impl Index {
 pub fn extra(tool: &Installed, release: &Release) -> Vec<String> {
     let before = tool.manifest.as_ref();
     let known = |name: &str| before.is_some_and(|m| m.permissions.contains_key(name));
-    let mut more: Vec<String> = release.permissions.keys().filter(|name| !known(name)).cloned().collect();
-    if release.program && !known("program") && !more.iter().any(|m| m == "program") {
+    let mut more: Vec<String> = release.wants().map(|(name, _)| name).filter(|name| !known(name)).cloned().collect();
+    if release.asset().is_some_and(Asset::has_program) && !known("program") && !more.iter().any(|m| m == "program") {
         more.push("program".into());
     }
     more
@@ -218,7 +263,7 @@ pub fn extra(tool: &Installed, release: &Release) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -290,5 +335,58 @@ mod tests {
         tool.skipped = None;
         tool.source = Source::Folder;
         assert!(index.update("alice.window-tool", &tool).is_none()); // 本地的不自动更新
+    }
+
+    fn release(version: &str, platforms: Value, files: &[&str]) -> Release {
+        let files: serde_json::Map<String, Value> = files.iter().map(|name| ((*name).to_owned(), json!({ "url": format!("https://example.com/{name}"), "sha256": name, "programs": if *name == "any" { json!([]) } else { json!([name]) } }))).collect();
+        serde_json::from_value(json!({ "version": version, "atlasApi": "1.0", "platforms": platforms, "files": files, "permissions": { "program": "算" } })).unwrap()
+    }
+    const OTHER: &str = if cfg!(target_os = "macos") { "windows" } else { "macos" };
+
+    #[test]
+    fn a_package_without_a_system_in_its_name_still_says_where_it_runs() {
+        let only = release("1.0.0", json!([OTHER]), &["any"]);
+        assert!(only.asset().is_none(), "名字里没写系统，也不能当成哪都能装");
+        assert_eq!((only.lacks(), only.systems()), (Some("system"), vec![OTHER.to_owned()]));
+        let both = release("1.0.0", json!([]), &["any"]);
+        assert_eq!((both.lacks(), both.systems()), (None, vec!["macos".to_owned(), "windows".into()]));
+        // 清单说两边都行，包只有一边的
+        let half = release("1.0.0", json!(["macos", "windows"]), &["macos-aarch64", "macos-x86_64"]);
+        assert_eq!(half.systems(), ["macos"]);
+        assert_eq!(release("1.0.0", json!([]), &["macos-aarch64"]).systems(), ["macos-aarch64"]);
+        assert_eq!(release("1.0.0", json!([]), &["windows-x86_64"]).systems(), ["windows"]);
+    }
+
+    #[test]
+    fn one_that_can_not_run_here_is_still_shown_with_the_reason() {
+        let mut index = index();
+        let tool = &mut index.tools[0];
+        let chip = format!("{}-mips", std::env::consts::OS);
+        tool.versions = vec![release("2.0.0", json!([OTHER]), &["any"]), release("1.0.0", json!([]), &["any"])];
+        let shown = |index: &Index| index.shown("alice.window-tool").map(|r| (r.version.clone(), r.lacks()));
+        assert_eq!(shown(&index), Some(("1.0.0".into(), None)), "旧版还支持的，装旧版");
+        index.tools[0].versions.truncate(1);
+        assert_eq!(shown(&index), Some(("2.0.0".into(), Some("system"))));
+        index.tools[0].versions = vec![Release { atlas_api: "99.0".into(), ..release("3.0.0", json!([]), &["any"]) }];
+        assert_eq!(shown(&index), Some(("3.0.0".into(), Some("atlas"))));
+        index.tools[0].versions = vec![release("3.0.0", json!([]), &[&chip])];
+        assert_eq!(shown(&index), None, "哪个系统都没有能用的包，就不给看");
+        #[cfg(target_os = "macos")]
+        {
+            let chip = if cfg!(target_arch = "aarch64") { "macos-x86_64" } else { "macos-aarch64" };
+            index.tools[0].versions = vec![release("3.0.0", json!([]), &[chip])];
+            assert_eq!(shown(&index), Some(("3.0.0".into(), Some("chip"))));
+        }
+        index.tools[0].versions = vec![release("3.0.0", json!([OTHER]), &["any"])];
+        index.blocked.push(Block { id: Some("alice.window-tool".into()), ..Block::default() });
+        assert_eq!(shown(&index), None, "封禁的不给看");
+    }
+
+    #[test]
+    fn a_program_for_another_system_is_not_asked_for() {
+        let wants = |r: &Release| r.wants().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+        assert!(wants(&release("1.0.0", json!([]), &["any"])).is_empty());
+        let here = platform();
+        assert_eq!(wants(&release("1.0.0", json!([]), &[&here])), ["program"]);
     }
 }

@@ -112,13 +112,13 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `commands` | 命令。每条要有 `id` 和 `title`，编号在同一个工具里不能重复 |
 | `settings` | 设置，见下面“设置” |
 | `permissions` | 权限和理由，见下面“权限” |
-| `platforms` | 只能在哪些系统上用：`["macos"]`、`["windows"]`。不写就是都能用 |
+| `platforms` | 只能在哪些系统上用：`["macos"]`、`["windows"]`。不写就是都能用。应用市场靠它判断：别的系统上不推荐，搜到了写“只支持 macOS”，不能装 |
 | `home` | 建议放到首页的命令编号，最多 3 条 |
 | `color` | 没有彩色图标时的底色：`pink`、`red`、`orange`、`brown`、`green`、`teal`、`blue`、`indigo`、`purple`、`gray`、`yellow`。不写用类别的颜色 |
 | `commands[].icon` | 单色线条图标，放在 `assets/` 里的 SVG |
 | `about` | 长一点的介绍，在应用市场的详情页里看，见下面“介绍” |
 | `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。不写就是 `action`，进市场要写明 |
-| `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶” |
+| `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶”。`home`、`widget`、`menuBar` 指到它也行，别的系统上会略过 |
 | `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files`。写 `search` 是说它的搜索框值得拿来搜：用户在 Atlas 里打了字，能从“拿去别处”带着这几个字打开它，直接出现在 `searchText()` 里 |
 | `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
 | `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
@@ -461,6 +461,7 @@ menuBar.onItem((id) => …);
 
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
+- [开发包里的函数](SDK.md)有一些只有 Mac 有，例如日历、提醒事项、麦克风、浏览器当前页。在 Windows 上调用会报 `unsupported:`，要它们的权限也不会列给用户看。用到的地方先看 `platform.os`，整个工具都离不开的就写 `["macos"]`。
 - 文案按 Mac 写，`say()` 和清单里的 `⌘ ⌃ ⌥` 在 Windows 上会换成那边的叫法；不经过 `say()` 的用 `words()`。
 - 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，工具自己的设置里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
@@ -535,7 +536,7 @@ Atlas 会写明原因。常见的：
 
 推 `v1.2.3` 这样的标签，模板里的 Actions 会构建安装包、附上构建证明、放进 Release。
 
-安装包是 zip，扩展名 `.atlasplugin`，名字是 `<编号>-<版本>.atlasplugin`；自带本地程序的，每个系统一份，例如 `alice.tool-1.0.0-macos-aarch64.atlasplugin`。最外层要有 `atlas.json` 和 `bundle.js`，`bundle.js` 要是源码，不收字节码。
+安装包是 zip，扩展名 `.atlasplugin`，名字是 `<编号>-<版本>.atlasplugin`；自带本地程序的，每个系统一份，例如 `alice.tool-1.0.0-macos-aarch64.atlasplugin`。名字里的系统要在 `platforms` 里。几个系统的包先后传上来也行，机器人下次会把后到的补收进来；只传了一个系统的，市场上就只写支持那一个。最外层要有 `atlas.json` 和 `bundle.js`，`bundle.js` 要是源码，不收字节码。
 
 ## 进市场
 

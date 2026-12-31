@@ -60,6 +60,7 @@ senses/check.sh                             # 能力程序 atlas-senses 的自�
 - 要用户拿主意的小窗（授权、提问、安装）没有系统标题栏，零件在 `app/src/ui/Dialog.tsx`；高度跟着内容走（`sizeToContent`），位置用 `place.ts` 的 `opensAt`，不用 NSH 的 `"center"`：它照藏着的搜索面板在哪块屏算，会跑到副屏。
 - 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），设置也在那里：`tool(…)` 最后一项写怎么打开自己的设置页，没写的用现成的 `SettingsPage`（`sdk/src/Settings.tsx`）。Atlas 的“工具”页只放每个工具都有的（开关、放在哪、快捷键、权限、更新、卸载），分栏在 `ToolCard.tsx` 的 `SECTIONS`、能露面的地方在 `PLACES`，多一样加一项；不要再往里加某个工具的设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。
 - 工具支持哪几种语言，看清单 `name` 里写了哪几种；挑哪种只在 `manifest.rs` 的 `closest` 里决定。官方工具只做中英文，用 `say`；三种以上用 `locales/` 加 `atlas-sdk` 的 `t`。Atlas 自己只有中英文。
+- 支持哪几个系统只看清单的 `platforms`，安装包名字里没有系统不等于哪都能装，见 `market.rs` 的 `systems`、`lacks`。推荐、分类、计数用 `market.ts` 的 `offers`（这台能装的），搜索和详情用 `everyOffer`，装不了的写原因 `whyNot`。只有 Mac 有的函数和权限由 `works.rs` 的 `only_mac` 算，不用另记。自带程序的 Windows 包用 `tools/pack.ps1` 打。
 - 清单里的 `hotkey` 只是建议，用户在安装页看过才生效，见 `store.rs` 的 `suggestion`。
 - 快捷键在主界面的“快捷键”页集中管，“工具”页的“快捷键”一栏和工具自己的设置里也能设，都是同一份；“概览”不放快捷键。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
 - 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。

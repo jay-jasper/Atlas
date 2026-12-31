@@ -492,6 +492,21 @@ pub fn is_name(text: &str) -> bool {
     !text.is_empty() && text.len() <= 64 && !text.starts_with('-') && text.chars().all(ok)
 }
 
+/// 清单的 `platforms` 里能写哪几个系统。
+pub const SYSTEMS: [&str; 2] = ["macos", "windows"];
+/// 写给用户看的系统名。
+pub fn system_name(system: &str) -> &str {
+    match system {
+        "macos" => "macOS",
+        "windows" => "Windows",
+        other => other,
+    }
+}
+/// `platforms` 里有没有这个系统，不写就是都有。
+pub fn runs_here(platforms: &[String]) -> bool {
+    platforms.is_empty() || platforms.iter().any(|p| p == std::env::consts::OS)
+}
+
 /// `主人.名字`。它会变成文件夹名，所以不能有斜杠和 `..`。
 pub fn is_id(id: &str) -> bool {
     id.split_once('.').is_some_and(|(owner, name)| is_name(owner) && is_name(name))
@@ -515,7 +530,8 @@ impl Manifest {
     pub fn has(&self) -> Vec<&'static str> {
         [
             ("window", self.commands.iter().any(|c| c.mode == Mode::Window)),
-            ("menuBar", self.menu_bar.is_some()),
+            // 只有 Mac 的菜单栏放得下
+            ("menuBar", self.menu_bar.is_some() && cfg!(target_os = "macos")),
             ("widget", self.widget.is_some()),
             ("results", self.results.is_some()),
             ("sync", self.sync.is_some()),
@@ -578,15 +594,18 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     if !CATEGORIES.contains(&m.category.as_str()) {
         return problem("manifest.category", m.category);
     }
-    if !m.platforms.is_empty() && !m.platforms.iter().any(|p| p == std::env::consts::OS) {
-        return problem("manifest.platform", m.platforms.join(", "));
+    if let Some(wrong) = m.platforms.iter().chain(m.commands.iter().flat_map(|c| &c.platforms)).find(|p| !SYSTEMS.contains(&p.as_str())) {
+        return problem("manifest.system", wrong);
+    }
+    if !runs_here(&m.platforms) {
+        return problem("manifest.platform", m.platforms.iter().map(|p| system_name(p)).collect::<Vec<_>>().join(", "));
     }
     // 别的系统才有的命令也能写在菜单里，这里只是不显示
     let written: std::collections::HashSet<String> = m.commands.iter().map(|c| c.id.clone()).collect();
     if let Some(fault) = m.menu_bar.as_ref().and_then(|b| menu_fault(&b.menu, &written, true)) {
         return problem("manifest.menu", fault);
     }
-    m.commands.retain(|c| c.platforms.is_empty() || c.platforms.iter().any(|p| p == std::env::consts::OS));
+    m.commands.retain(|c| runs_here(&c.platforms));
     let mut seen = std::collections::HashSet::new();
     for command in &m.commands {
         if !is_name(&command.id) || !seen.insert(&command.id) || command.title.is_empty() || !arguments_fit(&command.arguments) {
@@ -618,12 +637,20 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
         return problem("manifest.pictures", MAX_PICTURES.to_string());
     }
     let opens = bar.and_then(|b| b.command.as_ref());
-    if let Some(id) = m.home.iter().chain(in_widget).chain(opens).find(|id| !seen.contains(id)) {
+    if let Some(id) = m.home.iter().chain(in_widget).chain(opens).find(|id| !written.contains(*id)) {
         return problem("manifest.command", id.clone());
     }
     if m.home.len() > MAX_ON_HOME {
         return problem("manifest.home", MAX_ON_HOME.to_string());
     }
+    // 指到别的系统才有的命令：这里略过，不让整个工具装不上
+    let here: std::collections::HashSet<String> = m.commands.iter().map(|c| c.id.clone()).collect();
+    m.home.retain(|id| here.contains(id));
+    if let Some(Widget::Commands(ids)) = &mut m.widget {
+        ids.retain(|id| here.contains(id));
+    }
+    m.widget = m.widget.filter(|widget| !matches!(widget, Widget::Commands(ids) if ids.is_empty()));
+    m.menu_bar = m.menu_bar.filter(|bar| bar.command.as_ref().is_none_or(|id| here.contains(id)));
     if let Some(color) = m.color.as_deref().filter(|c| !COLORS.contains(c)) {
         return problem("manifest.color", color);
     }
@@ -716,7 +743,7 @@ pub mod tests {
     #[test]
     fn commands_for_other_systems_are_left_out() {
         let commands = |only: &str| with("/commands", json!([{ "id": "left", "title": "左半屏" }, { "id": "top", "title": "置顶", "platforms": [only] }])).unwrap().commands.len();
-        assert_eq!((commands(std::env::consts::OS), commands("other")), (2, 1));
+        assert_eq!((commands(std::env::consts::OS), commands(if cfg!(target_os = "macos") { "windows" } else { "macos" })), (2, 1));
     }
 
     fn key(result: Result<Manifest, Problem>) -> &'static str {
@@ -736,7 +763,7 @@ pub mod tests {
         assert_eq!(with("pictures", json!(["shots/a.svg"])).unwrap_err().key, "manifest.pictures");
         assert_eq!(with("menuBar", json!({ "command": "nope" })).unwrap_err().key, "manifest.command");
         assert!(with("menuBar", json!({ "command": "list", "suggested": true })).unwrap().menu_bar.unwrap().suggested);
-        assert_eq!(with("menuBar", json!({})).unwrap().has(), ["menuBar", "widget"]);
+        assert_eq!(with("menuBar", json!({})).unwrap().has(), if cfg!(target_os = "macos") { &["menuBar", "widget"][..] } else { &["widget"] });
     }
 
     #[test]
@@ -889,5 +916,31 @@ pub mod tests {
         assert_eq!(key(with_window(1, json!(["caret", "everywhere"]))), "manifest.window");
         assert_eq!(key(with_window(1, json!([]))), "manifest.window");
         assert_eq!(key(with_window(0, json!(["caret"]))), "manifest.window"); // 没有界面
+    }
+
+    #[test]
+    fn what_another_system_has_is_left_out_here() {
+        let other = if std::env::consts::OS == "macos" { "windows" } else { "macos" };
+        let mut all = sample();
+        all["commands"] = json!([{ "id": "left", "title": "左" }, { "id": "top", "title": "置顶", "platforms": [other] }]);
+        all["home"] = json!(["left", "top"]);
+        all["widget"] = json!(["top"]);
+        all["menuBar"] = json!({ "command": "top", "menu": ["top"] });
+        let m = parse(&all.to_string()).unwrap();
+        assert_eq!((m.commands.len(), m.home, m.widget, m.menu_bar), (1, vec!["left".to_owned()], None, None));
+        all["home"] = json!(["gone"]);
+        assert_eq!(parse(&all.to_string()).unwrap_err().key, "manifest.command", "哪个系统都没有的还是写错了");
+    }
+
+    #[test]
+    fn systems_are_spelled_right_and_read_well() {
+        let with = |platforms: Value| {
+            let mut all = sample();
+            all["platforms"] = platforms;
+            parse(&all.to_string()).unwrap_err()
+        };
+        assert_eq!(with(json!(["macos", "windows", "macOS"])), Problem { key: "manifest.system", detail: "macOS".into() });
+        let (other, name) = if std::env::consts::OS == "macos" { ("windows", "Windows") } else { ("macos", "macOS") };
+        assert_eq!(with(json!([other])), Problem { key: "manifest.platform", detail: name.into() });
     }
 }

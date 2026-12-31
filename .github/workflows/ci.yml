@@ -64,6 +64,7 @@ jobs:
       - run: nsh check
         working-directory: app
       - run: app/package.ps1
+      - run: tools/pack.ps1
 
   interface:
     # 语音工具要 macOS 26 的开发工具才能编译

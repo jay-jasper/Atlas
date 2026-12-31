@@ -5,7 +5,7 @@ import { openInstall } from "./Install";
 import { Input } from "nsh/base";
 import { t, words } from "../text";
 import { type Direction, keyOf, LOOK, step, stops, targetOf } from "../home";
-import { checkMarket, during, fetchOffer, findOffers, isBusy, missing, marketTime, type Offer, type Order, offers, offline, reasonOf, updateAll, updates } from "../market";
+import { checkMarket, during, everyOffer, fetchOffer, findOffers, isBusy, missing, marketTime, type Offer, type Order, offers, offline, reasonOf, updateAll, updates, whyNot } from "../market";
 import { CATEGORIES, type CategoryId } from "../categories";
 import { answers, askAnswers, chromeOf, type Given, pausedTools, pickAnswer, pickRow, resume, tell } from "../runner";
 import { chainOf } from "../chains";
@@ -337,6 +337,7 @@ export function Panel(props: PanelProps) {
   const take = async (offer: Offer) => {
     if (offer.installed) return openCard(offer.id);
     if (isBusy(offer.id)) return;
+    if (whyNot(offer)) return props.notify(`${offer.name}：${whyNot(offer)}`, true);
     try {
       await openInstall([await during(offer.id, () => fetchOffer(offer))]);
     } catch (error) {
@@ -445,7 +446,7 @@ export function Panel(props: PanelProps) {
     if (row.kind === "tool") return goTo([...path(), row.id]);
     if (row.kind === "place") return goTo([row.id]);
     if (row.kind === "result") return pickAnswer(answers()[Number(row.id)]!);
-    if (row.kind === "offer") return void take(offers().find((offer) => offer.id === row.id)!);
+    if (row.kind === "offer") return void take(everyOffer().find((offer) => offer.id === row.id)!);
     if (row.kind === "command") return runCommand(row.id, withHeld(row.id, asked() === row.id ? filled() : undefined));
     if (row.asked) rememberSum({ asked: row.asked, text: row.title, value: row.value });
     props.close();
@@ -519,7 +520,7 @@ export function Panel(props: PanelProps) {
     props.openSettings("launcher", "launcher.elsewhere");
   };
   const actionsOf = (row: Row): Action[] => {
-    if (row.kind === "offer") return [{ title: t(offers().find((one) => one.id === row.id)?.installed ? "action.card" : "store.install"), run: () => void run(row) }, ...(inMarket() ? [] : [{ title: t("go.market"), run: () => openMarket(row.title) }])];
+    if (row.kind === "offer") return [...everyOffer().filter((one) => one.id === row.id && !whyNot(one)).map((one) => ({ title: t(one.installed ? "action.card" : "store.install"), run: () => void run(row) })), ...(inMarket() ? [] : [{ title: t("go.market"), run: () => openMarket(row.title) }])];
     if (row.kind === "go") {
       const id = goOf(row);
       return [{ title: t("action.open"), run: () => void run(row) }, ...(goesTo(id) ? [{ title: t("go.drop"), run: () => toggleGo(id) }] : []), { title: t("go.arrange"), run: arrangeGo }];
@@ -819,9 +820,9 @@ export function Panel(props: PanelProps) {
       return listed?.enabled ? t("home.commands", { count: seen(listed).length }) : t("tool.off");
     }
     if (row.kind === "offer") {
-      const offer = offers().find((one) => one.id === row.id);
+      const offer = everyOffer().find((one) => one.id === row.id);
       if (!offer) return "";
-      return t(isBusy(row.id) ? "market.loading" : offer.update ? "market.update" : offer.installed ? "market.installed" : offer.official ? "market.official" : "market.listed");
+      return whyNot(offer) || t(isBusy(row.id) ? "market.loading" : offer.update ? "market.update" : offer.installed ? "market.installed" : offer.official ? "market.official" : "market.listed");
     }
     if (row.kind !== "command") return t(row.kind === "answer" ? "kind.answer" : "kind.app");
     const owner = commands().get(row.id)?.tool;

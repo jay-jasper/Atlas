@@ -594,3 +594,20 @@ test("换了语言：闲着的后台工具重开，还有程序在跑的不碰",
   await app.wait(1500);
   expect(done.filter((one) => /^(stop|start) /.test(one))).toEqual(["stop clips", "start clips"]);
 });
+
+test("应用市场：这台电脑装不了的不推荐，搜得到，写明原因、不能点；随应用带的更新就用它", async () => {
+  const app = await stage({ "Search.offers": [], "Search.setOffers": null });
+  await app.press("role:tab[应用市场]");
+  const listed = (id: string, name: string, more: object) => ({ id, name, names: [name], summary: `${name}的介绍`, category: "files", repo: "a/b", official: false, version: "1.0.0", url: "", sha256: "", size: 1000, installed: false, update: false, added: 1, published: 1, extra: [], platforms: ["macos"], lacks: null, ...more });
+  await app.host.send("market", [listed("win", "置顶窗口", { platforms: ["windows"], lacks: "system" }), listed("next", "新玩意", { lacks: "atlas" }), listed("ok", "改名", {}), listed("record", "录屏", { category: "recording", version: "0.9.0", summary: "旧的介绍" })] as never);
+  await app.waitFor("role:group[改名]");
+  expect(app.shows("role:group[置顶窗口]")).toBe(false);
+  expect(app.shows("role:group[新玩意]")).toBe(false);
+  expect(app.shows("旧的介绍")).toBe(false); // 市场上的比随应用带的旧
+  await app.type("label:在市场里找", "置顶");
+  expect(app.shows("只支持 Windows")).toBe(true);
+  expect(app.shows("role:button[安装，置顶窗口]")).toBe(false);
+  await app.press("role:button[看看，置顶窗口]");
+  expect(app.shows("系统，Windows")).toBe(true);
+  expect(app.shows("只支持 Windows")).toBe(true);
+});

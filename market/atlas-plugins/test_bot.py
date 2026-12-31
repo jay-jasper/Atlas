@@ -40,6 +40,9 @@ class Packages(unittest.TestCase):
         self.refused(pack({**MANIFEST, "id": "bob.tool"}), "不一样")
         self.refused(pack({**MANIFEST, "category": "games"}), "类别")
         self.refused(pack({**MANIFEST, "commands": [{"id": "go", "mode": "run"}]}), "mode")
+        self.refused(pack({**MANIFEST, "platforms": ["macOS"]}), "platforms")
+        self.refused(pack({**MANIFEST, "platforms": "macos"}), "platforms")
+        self.refused(pack({**MANIFEST, "commands": [{"id": "go", "mode": "view", "platforms": ["linux"]}]}), "platforms")
         self.refused(pack({**MANIFEST, "name": "工具"}), "英文")
         self.refused(pack({**MANIFEST, "name": {"zh": "工具"}}), "英文")
         self.refused(pack({**MANIFEST, "summary": {"zh": " ", "en": ""}}), "至少用一种语言")
@@ -51,7 +54,7 @@ class Packages(unittest.TestCase):
         commands = [{"id": "go", "title": "走", "mode": "view", "icon": "assets/a.svg", "hotkey": "ctrl+alt+a"}, {"id": "x", "title": "藏", "mode": "view", "hidden": True}]
         manifest = {**MANIFEST, "about": {"en": "Long"}, "commands": commands}
         shown = bot.listing(manifest, zipfile.ZipFile(io.BytesIO(pack(manifest, **{"assets/a.svg": "<svg/>"}))))
-        self.assertEqual(shown["commands"], [{"title": "走", "hotkey": "ctrl+alt+a"}])
+        self.assertEqual(shown["commands"], [{"title": "走", "hotkey": "ctrl+alt+a", "mode": "view", "platforms": []}])
         self.assertEqual((shown["about"], shown["icon"]), ({"en": "Long"}, "data:image/svg+xml;base64,PHN2Zy8+"))
 
     def test_pictures_and_looks(self):
@@ -64,6 +67,15 @@ class Packages(unittest.TestCase):
         for bad in (["assets/gone.png"], ["assets/l.svg"], ["assets/a 1.png"] * 7):
             with self.assertRaises(bot.Refused):
                 bot.pictures({**manifest, "pictures": bad}, package, "https://x/")
+
+    def test_systems(self):
+        self.assertEqual([bot.place_of(f"alice.tool-1.0.0{end}.atlasplugin") for end in ("", "-windows", "-macos-aarch64")], ["any", "windows", "macos-aarch64"])
+        mac = {**MANIFEST, "platforms": ["macos"]}
+        self.assertTrue(bot.fits("any", mac) and bot.fits("macos-x86_64", mac) and bot.fits("windows-x86_64", MANIFEST))
+        self.assertFalse(bot.fits("windows-x86_64", mac))
+        half = {"files": {"macos-aarch64": {}}}
+        self.assertTrue(bot.whole(half, mac) and bot.whole({"files": {"any": {}}}, MANIFEST))
+        self.assertFalse(bot.whole(half, MANIFEST), "Windows 的包还没传上来")
 
     def test_permissions(self):
         for name in ["overlay", "elements.press", "camera", "shell:git", "shell:brew", "files.read:~/Downloads", "network:a.com"]:

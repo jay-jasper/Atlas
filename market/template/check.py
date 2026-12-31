@@ -14,6 +14,9 @@ if not isinstance(name, dict) or "en" not in name:
 summary = manifest.get("summary")
 if not any(str(text).strip() for text in (summary.values() if isinstance(summary, dict) else [summary or ""])):
     sys.exit("atlas.json 要有 summary：至少用一种语言写一句话介绍，应用市场里给人看")
+for one in [manifest, *manifest["commands"]]:
+    if wrong := [system for system in one.get("platforms", []) if system not in ("macos", "windows")]:
+        sys.exit(f"platforms 只能写 macos、windows，没有 {'、'.join(wrong)}")
 wanted = set(name)
 for command in manifest["commands"]:
     if command.get("mode") not in ("action", "view", "window"):

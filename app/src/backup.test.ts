@@ -43,6 +43,14 @@ test("备份：导出再导入一样；别的文件不要；恢复默认前先�
   expect([await Storage.getItem("theme"), restarts]).toEqual(["ink", 2]);
 });
 
+test("别的系统存的备份：样子照换，快捷键和文件夹留着现在的", async () => {
+  await Storage.setItem("shortcut", "现在的键");
+  const one = await take();
+  await restore({ ...one, system: "别的", settings: { theme: "moss", shortcut: "那边的键", folders: "[]" } }, () => {});
+  expect([await Storage.getItem("theme"), await Storage.getItem("shortcut"), await Storage.getItem("folders")]).toEqual(["moss", "现在的键", null]);
+  await Storage.removeItem("shortcut");
+});
+
 test("连着做：一步接一步，用不了就停在那步并说清楚", async () => {
   const did: string[] = [];
   const does: Does = { command: (id) => (did.push(id), id !== "gone/x"), settled: async () => {}, say: (text) => did.push(text) };

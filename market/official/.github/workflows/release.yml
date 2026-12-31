@@ -13,6 +13,7 @@ jobs:
           - runner: macos-26
           - runner: macos-26-intel
             only: --native
+          - runner: windows-latest
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -25,8 +26,11 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         with:
           version: "0.12"
-      - run: tools/build.sh
-      - run: tools/pack.sh ${{ matrix.only }}
+      - if: runner.os == 'macOS'
+        run: tools/build.sh && tools/pack.sh ${{ matrix.only }}
+      # 只打自带程序、又支持 Windows 的，别的和 Mac 共用一个包
+      - if: runner.os == 'Windows'
+        run: tools/pack.ps1
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: tools/out/*.atlasplugin
