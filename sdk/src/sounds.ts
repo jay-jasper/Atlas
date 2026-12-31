@@ -1,0 +1,9 @@
+// 系统自带的提示音。音量、从哪里响，跟着“系统设置 › 声音”。放自己带的声音用 `nsh` 的 `Sound`。
+import { call } from "./host";
+
+export const sounds = {
+  /** 有哪些，例如 `Glass`。只有 Mac。 */
+  names: () => call<string[]>("sounds.names"),
+  /** 响一下。`system` 是用户自己选的那个；`quiet` 是开着专注模式就不响。返回响了没有。 */
+  play: (name: string, options: { quiet?: boolean } = {}) => call<boolean>("sounds.play", { name, ...options }),
+};

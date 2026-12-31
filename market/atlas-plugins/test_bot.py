@@ -65,6 +65,12 @@ class Packages(unittest.TestCase):
             with self.assertRaises(bot.Refused):
                 bot.pictures({**manifest, "pictures": bad}, package, "https://x/")
 
+    def test_permissions(self):
+        for name in ["overlay", "elements.press", "camera", "shell:git", "shell:brew", "files.read:~/Downloads", "network:a.com"]:
+            self.assertTrue(bot.known(name), name)
+        for name in ["fs", "shell:", "shell:bash", "shell:python3.12", "shell:/bin/ls", "shell:a b", "network:*"]:
+            self.assertFalse(bot.known(name), name)
+
     def test_programs(self):
         wants = {**MANIFEST, "permissions": {"program": "录音"}}
         self.assertEqual(len(bot.open_package(pack(wants, **{"bin/macos-aarch64/tool-helper": "x"}), "alice.tool")[1]), 1)

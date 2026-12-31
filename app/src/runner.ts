@@ -5,6 +5,7 @@ import { loadAi } from "./ai";
 import { dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
+import { covering, type Floats, floats, setFloats } from "./floats";
 import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
 import { ratesForTool } from "./rates";
 import { recordUse } from "./search";
@@ -106,6 +107,8 @@ export interface Screen {
 const IDLE_MS = 5 * 60_000;
 const ANSWER_MS = 5000;
 const CHECK_MS = 60_000;
+/** 用户正看着的，停了要马上知道。 */
+const WATCH_MS = 5000;
 const RESTARTS = 3;
 /** 用过以后这么久还算在用：长文章翻完、长录音写完要一会儿。 */
 const USING_MS = 10 * 60_000;
@@ -151,7 +154,11 @@ export const questions = () => asked();
 export function choose(question: Question, choice: number | null): void {
   asked.update((all) => all.filter((q) => q !== question));
   if (question.then) question.then(choice);
-  else Tools.choose(question.tool, question.id, choice);
+  else {
+    // 问完再重启、清废纸篓：想了几分钟才点，也算刚用过
+    if (choice !== null) invite(question.tool, 1);
+    Tools.choose(question.tool, question.id, choice);
+  }
 }
 
 /** 用户上次运行或装好它是什么时候。工具只有在这之后不久，或者它自己的大窗口正用着，才能主动打扰。 */
@@ -176,6 +183,15 @@ const STEADY_MS = 10 * 60_000;
 
 const without = <T,>(all: Record<string, T>, id: string) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id));
 
+const onEscape = {
+  escape: (id: string) => send(id, "escape", null),
+  stop(id: string) {
+    // 不自动重启：重启了又会盖上来
+    stopTool(id);
+    broken.update((all) => ({ ...all, [id]: "escaped" }));
+    screen.notify(t("tool.escapedNote", { tool: toolOf(id)?.name ?? id }));
+  },
+};
 export function stopTool(id: string): void {
   clearTimeout(waiting.get(id));
   waiting.delete(id);
@@ -187,6 +203,7 @@ export function stopTool(id: string): void {
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
   desks.update((all) => all.filter((one) => one !== id));
+  setFloats(id, { open: 0, covers: 0 }, onEscape);
   onDock(id, false);
   dropMenu(id);
   forgetNotices(id);
@@ -257,7 +274,8 @@ export function restart(id: string): void {
   start(id);
 }
 
-export function run(id: string, input: Given | null = null): void {
+/** `own`：是工具自己开的，它写的文件路径不算用户交来的，不然它写哪里就能读哪里。 */
+export function run(id: string, input: Given | null = null, own = false): void {
   const command = commands().get(id);
   if (!command) return;
   const { tool } = command;
@@ -271,7 +289,7 @@ export function run(id: string, input: Given | null = null): void {
   if (command.mode === "view") screen.showTool(command);
   else screen.close();
   lastUsed.set(tool.id, Date.now());
-  send(tool.id, "run", { command: id.slice(tool.id.length + 1), input });
+  send(tool.id, "run", { command: id.slice(tool.id.length + 1), input, handed: !own });
   expectAnswer(tool.id);
 }
 
@@ -470,7 +488,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return;
     }
     case "address": {
-      const { request, url } = data as { request: number; url: string };
+      const { request, url, only } = data as { request: number; url: string; only?: "net" };
       const host = Tools.hostOf(String(url));
       const answer = (yes: boolean) => Tools.choose(tool, request, yes);
       if (!host || !welcome(tool) || asked().some((q) => q.tool === tool)) return answer(false);
@@ -479,8 +497,13 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
         then(choice) {
           if (choice === 0) Tools.addHost(tool, host);
           answer(choice === 0);
-          // 能连哪些主机是启动时定的。先让工具收到回答，再重新启动
-          if (choice === 0) setTimeout(() => (toolOf(tool)?.background ? restart(tool) : stopTool(tool)), 300);
+          // 工具自己用 `fetch` 能连哪些主机是启动时定的。先让工具收到回答，再重新启动；替它连的每次现查，不用重开
+          if (choice === 0 && only !== "net") setTimeout(() => {
+            const shown = screen.showing();
+            if (toolOf(tool)?.background) restart(tool);
+            else stopTool(tool);
+            if (shown?.startsWith(`${tool}/`)) run(shown, {}); // 正看着的那一页接着看
+          }, 300);
         },
       }]);
       return screen.ask();
@@ -492,6 +515,8 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       lastUsed.set(tool, Date.now());
       return onDock(tool, open);
     }
+    case "floats":
+      return setFloats(tool, data as Floats, onEscape);
     case "look":
       return chooseLook(tool, String((data as { id: string }).id));
     case "settings":
@@ -593,7 +618,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return invite(tool, 1);
     case "open": {
       const { command, input } = data as { command: string; input: { text?: string } | null };
-      if (welcome(tool)) run(`${tool}/${command}`, input ?? {});
+      if (welcome(tool)) run(`${tool}/${command}`, input ?? {}, true);
       return;
     }
     case "key":
@@ -731,7 +756,7 @@ export function relearn(): void {
   for (const tool of tools()) if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) outdated.add(tool.id);
   setTimeout(renew, 1000); // 等新的语言先交给 Rust
 }
-const inUse = (id: string) => screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || Tools.hasProgram(id);
+const inUse = (id: string) => screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || floats(id) > 0 || Tools.hasProgram(id);
 export function renew(): void {
   for (const id of outdated) {
     const tool = toolOf(id);
@@ -753,6 +778,12 @@ function check(): void {
   }
 }
 
+/** 正看着的、开着大窗口的，隔几秒问一声：引擎自己停了不会说。 */
+export function watch(): void {
+  const shown = screen.showing()?.split("/")[0];
+  for (const id of new Set([...desks(), ...covering(), ...(shown ? [shown] : [])])) if (toolOf(id)?.enabled && !broken()[id]) expectAnswer(id);
+}
+
 /** 开始收消息，启动后台工具。 */
 export async function startAll(): Promise<void> {
   const background = tools().filter((tool) => tool.background && tool.enabled && !tool.problem).map((tool) => tool.id);
@@ -760,6 +791,7 @@ export async function startAll(): Promise<void> {
   else background.forEach(start);
   setTimeout(() => Tools.settled(), 10_000);
   setInterval(check, CHECK_MS);
+  setInterval(watch, WATCH_MS);
   onNoticePress((tool, { command, input }) => {
     invite(tool, 1);
     if (command) run(`${tool}/${command}`, input ?? {});

@@ -1,6 +1,6 @@
 {
   "name": "atlas-sdk",
   "version": "1.0.0",
-  "nsh": ">=0.11",
+  "nsh": ">=0.12",
   "exports": { "atlas-sdk": "src/index.tsx" }
 }

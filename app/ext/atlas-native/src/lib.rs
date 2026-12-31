@@ -18,6 +18,9 @@ mod data;
 mod dates;
 mod dialogs;
 mod expand;
+#[cfg_attr(target_os = "macos", path = "float_mac.rs")]
+#[cfg_attr(windows, path = "win/float.rs")]
+mod float;
 #[cfg_attr(windows, path = "win/files.rs")]
 mod files;
 #[cfg(target_os = "macos")]
@@ -29,6 +32,8 @@ mod hooks;
 #[cfg(windows)]
 #[path = "win/images.rs"]
 mod images;
+mod guard;
+mod helper;
 mod money;
 mod program;
 mod queue;
@@ -593,7 +598,7 @@ impl Shell {
     /// 在访达中显示。
     pub async fn reveal(sys: System, path: String) -> Result<bool, String> {
         atlas_only(&sys)?;
-        Ok(off_thread(move || apps::reveal(&PathBuf::from(path))).await)
+        Ok(off_thread(move || apps::reveal(&[PathBuf::from(path)])).await)
     }
 
     /// 哪些应用能打开它，系统默认的在前。Windows 上是空的，由系统的小窗挑。
@@ -972,6 +977,9 @@ impl Tools {
         atlas_only(&sys)?;
         tools::stop(&id);
         data::close(&id);
+        if delete_data {
+            tools::safe::forget(&id, &tools::with_store(|s| s.data_dir(&id))?);
+        }
         tools::with_store(|s| s.uninstall(&id, delete_data))?.map_err(|e| e.to_string())
     }
 
@@ -1120,6 +1128,10 @@ impl Tools {
     /// 给工具发一件事，没在运行就先启动。
     pub fn send(sys: System, id: String, name: String, data: JsonValue) -> Result<(), String> {
         atlas_only(&sys)?;
+        // 用户拿这几个文件来运行命令，就是把它们交给它了
+        if name == "run" && data["handed"] == true {
+            tools::works::hand(&id, &data["input"]["files"]);
+        }
         tools::runner::send(id, name, data);
         Ok(())
     }
@@ -1167,7 +1179,7 @@ impl Tools {
     /// 这个工具还有自己的程序在跑。
     pub fn has_program(sys: System, tool: String) -> Result<bool, String> {
         atlas_only(&sys)?;
-        Ok(program::busy(&tool) || ai::busy(&tool))
+        Ok(program::busy(&tool) || ai::busy(&tool) || tools::works::busy(&tool))
     }
 
     /// 每个工具占多少：`data` 是存的数据，`memory` 是它自己的程序占的内存，都是字节；`on` 是引擎开着。

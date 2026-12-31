@@ -3,6 +3,7 @@
 **/build/
 **/node_modules/
 **/dist/
+tools/*/dist.new/
 **/.nsh/
 **/*.rs.bk
 *.app
@@ -27,3 +28,6 @@
 # isolated Codex worktrees
 .worktrees/
 /app/ai/target/
+/app/work/target/
+/app/senses/target/
+sdk/escape/calls.json

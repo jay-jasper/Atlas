@@ -9,7 +9,7 @@ use std::{
 use objc2_core_foundation::{CFRunLoop, kCFRunLoopDefaultMode};
 use objc2_core_graphics::{CGEvent, CGEventFlags as Flags, CGEventTapProxy, CGEventType};
 
-use crate::tap::Tap;
+use crate::{guard::guard, tap::Tap};
 
 use super::{COMMAND, CONTROL, Keys, Mouse, OPTION, SHIFT, heard, let_go, wanted};
 
@@ -51,7 +51,12 @@ fn keys(flags: Flags) -> Keys {
         .fold(0, |all, (_, key)| all | key)
 }
 
+/// 出错就把按键放过去，不能锁住键盘和鼠标。
 unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
+    guard("听按键", || judge(kind, event)).unwrap_or(event.as_ptr())
+}
+
+fn judge(kind: CGEventType, event: NonNull<CGEvent>) -> *mut CGEvent {
     if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
         TAP.with(Tap::wake);
         let_go();

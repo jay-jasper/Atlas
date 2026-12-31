@@ -141,14 +141,16 @@ export const beforeLeaving = (restore: () => unknown) => {
   onLeaving = restore;
 };
 
+/** 名字里没有点的几项权限。 */
+const PLAIN = ["program", "notifications", "overlay", "camera", "microphone"];
 /** 做一件事；出错写进日志，也告诉用户。 */
 export async function perform(run: () => unknown): Promise<void> {
   try {
     await run();
   } catch (error) {
     console.error(error);
-    // 缺权限时 Atlas 自己会说明
-    if (error instanceof AtlasError && error.code !== "failed") return;
+    // 用户没给的权限，Atlas 自己会说明；别的“不让”要在这里说
+    if (error instanceof AtlasError && error.code === "denied" && (/[.:]/.test(error.detail) || PLAIN.includes(error.detail))) return;
     post("ui.toast", { text: error instanceof Error ? error.message : String(error), failed: true });
   }
 }

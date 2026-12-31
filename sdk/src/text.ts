@@ -35,6 +35,7 @@ export const triggers = {
       const { id, manner } = event as { id: string; manner?: Manner };
       done(id, manner ?? "as");
     }),
+  /** 缩写能不能用：系统给没给权限、是不是在输密码。 */
   onState: (done: (state: TriggerState) => void) => host.on("text.state", (event) => done(event as unknown as TriggerState)),
   /** 等用户填完再展开，不限时间。 */
   hold: (id: string) => call("text.hold", { id }),

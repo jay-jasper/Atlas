@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::permissions;
 
 /// Atlas 提供的接口版本：主版本、次版本。
-pub const API: (u32, u32) = (1, 5);
+pub const API: (u32, u32) = (1, 6);
 const MAX_ON_HOME: usize = 3;
 pub const MAX_PICTURES: usize = 6;
 /// 卡片里最多几条命令，几行内容。
@@ -363,6 +363,9 @@ pub struct Manifest {
     /// 能在菜单栏里有自己的图标。放不放由用户定。
     #[serde(default)]
     pub menu_bar: Option<MenuBar>,
+    /// 会运行电脑上的哪些命令，一条一条写死，工具只能填空。
+    #[serde(default)]
+    pub runs: BTreeMap<String, super::runs::Run>,
     /// 自己配的几套样子，第一套是默认的。用户在工具自己的界面里换；不写就跟 Atlas 一样。
     #[serde(default)]
     pub looks: Vec<Look>,
@@ -653,6 +656,12 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
         && (Regex::new(pattern).is_err() || !m.permissions.contains_key("selection.read"))
     {
         return problem("manifest.results", pattern);
+    }
+    for (name, run) in &m.runs {
+        let written = m.permissions.contains_key(&format!("shell:{}", run.name()));
+        if !written || !run.is_fine() {
+            return problem("manifest.runs", name.clone());
+        }
     }
     for (name, why) in &m.permissions {
         if permissions::level(name).is_none() {

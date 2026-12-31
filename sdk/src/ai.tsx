@@ -121,6 +121,7 @@ export const ai = {
   now: () => asked<AiNow | null>("ai.now"),
   /** 用户接好的几家。 */
   links: () => asked<AiLink[]>("ai.links"),
+  /** 这一家有哪些模型。 */
   models: (link: string) => asked<{ id: string; name: string }[]>("ai.models", { link }),
   /** 以后都用哪家，`null` 是跟着默认的。只在用户自己选了的时候用。 */
   choose: (link: string | null) => asked<void>("ai.choose", { link }),

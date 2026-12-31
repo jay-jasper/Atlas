@@ -27,11 +27,15 @@ jobs:
       - run: cargo test --locked
         working-directory: app/ai
       - run: cargo test --locked
+        working-directory: app/work
+      - run: cargo test --locked
         working-directory: tools
       - run: cargo install cargo-audit --locked
       - run: cargo audit
       - run: cargo audit
         working-directory: app/ai
+      - run: cargo audit
+        working-directory: app/work
       - run: cargo audit
         working-directory: tools
 
@@ -49,12 +53,14 @@ jobs:
         working-directory: app/ext/atlas-native
       - run: cargo test --locked
         working-directory: app/ai
+      - run: cargo test --locked
+        working-directory: app/work
       - name: 工具自带的 Rust 程序
         run: cargo test --locked --no-fail-fast && cargo build --release --locked
         working-directory: tools
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11"
+          version: "0.12"
       - run: nsh check
         working-directory: app
       - run: app/package.ps1
@@ -73,7 +79,9 @@ jobs:
           cache-on-failure: true
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11"
+          version: "0.12"
+      - name: 能力程序的自检，和函数说明有没有跟上
+        run: app/senses/check.sh && sdk/list.py --check
       - name: 工具和开发包
         run: |
           for dir in tools/*/ sdk/example/ market/template/; do
@@ -90,6 +98,8 @@ jobs:
           [ -z "$bad" ] || { echo "::error::没编译成：$bad"; exit 1; }
       - name: 主程序
         run: cd app && nsh check && nsh test $(find src -path src/escape -prune -o \( -name '*.test.ts' -o -name '*.test.tsx' \) -print)
+      - name: 函数、权限和说明对得上
+        run: sdk/list.py --check
       - name: 越权检查，和每个工具能不能打开
         run: sdk/escape/run.sh
       - name: 清单仓库的机器人

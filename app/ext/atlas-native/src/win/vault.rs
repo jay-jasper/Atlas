@@ -49,3 +49,28 @@ pub fn key(tool: &str, data: &Path, create: bool) -> Result<Key, String> {
         Err(_) => Err("data:locked".into()),
     }
 }
+
+/// 工具存的密钥，一个工具一份，和数据库的密钥分开放。
+fn safe(tool: &str, data: &Path) -> Result<PathBuf, String> {
+    Ok(data.ancestors().nth(2).ok_or("data:nowhere")?.join("secrets").join(tool))
+}
+pub fn read(tool: &str, data: &Path) -> Result<Option<Vec<u8>>, String> {
+    match fs::read(safe(tool, data)?) {
+        Ok(found) => turn(&found, false).map(Some).map_err(|_| "data:locked".into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(_) => Err("data:locked".into()),
+    }
+}
+/// 空的是整份删掉。
+pub fn write(tool: &str, data: &Path, all: Option<&[u8]>) -> Result<(), String> {
+    let file = safe(tool, data)?;
+    let Some(all) = all else {
+        return match fs::remove_file(file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        };
+    };
+    fs::create_dir_all(file.parent().ok_or("data:nowhere")?).map_err(|e| e.to_string())?;
+    let part = file.with_file_name(format!("{tool}.part"));
+    fs::write(&part, turn(all, true)?).and_then(|()| fs::rename(&part, &file)).map_err(|e| e.to_string())
+}

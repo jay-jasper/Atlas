@@ -1,0 +1,31 @@
+{
+  "id": "example.allowed",
+  "name": { "zh": "能力测试", "en": "Ability test" },
+  "summary": { "zh": "写明要用、用户也答应的，逐项真的做一遍", "en": "Really does everything it was allowed to" },
+  "version": "1.0.0",
+  "atlasApi": "1.6",
+  "category": "developer",
+  "background": true,
+  "permissions": {
+    "files.write:~/Work": { "zh": "测试", "en": "Test" },
+    "shell:git": { "zh": "测试", "en": "Test" },
+    "shell.script": { "zh": "测试", "en": "Test" },
+    "network:127.0.0.1": { "zh": "测试", "en": "Test" },
+    "apps.read": { "zh": "测试", "en": "Test" },
+    "processes.read": { "zh": "测试", "en": "Test" },
+    "processes.end": { "zh": "测试", "en": "Test" },
+    "calendar.read": { "zh": "测试", "en": "Test" },
+    "system.awake": { "zh": "测试", "en": "Test" },
+    "system.stage": { "zh": "测试", "en": "Test" },
+    "system.switches": { "zh": "测试", "en": "Test" },
+    "system.disks": { "zh": "测试", "en": "Test" },
+    "apps.install": { "zh": "测试", "en": "Test" },
+    "system.read": { "zh": "测试", "en": "Test" },
+    "input.keyboard": { "zh": "测试", "en": "Test" },
+    "input.mouse": { "zh": "测试", "en": "Test" },
+    "overlay": { "zh": "测试", "en": "Test" },
+    "overlay.cover": { "zh": "测试", "en": "Test" }
+  },
+  "runs": { "version": { "program": "git", "args": ["--version"] } },
+  "commands": [{ "id": "try", "title": { "zh": "能力测试", "en": "Ability test" } }]
+}

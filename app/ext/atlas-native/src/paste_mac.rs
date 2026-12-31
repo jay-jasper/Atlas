@@ -11,7 +11,7 @@ use objc2_core_graphics::{
 };
 
 use super::caught;
-use crate::{tap::Tap, typing};
+use crate::{guard::guard, tap::Tap, typing};
 
 const KEYS: Flags = Flags(Flags::MaskCommand.0 | Flags::MaskControl.0 | Flags::MaskAlternate.0 | Flags::MaskShift.0);
 
@@ -19,7 +19,12 @@ thread_local! {
     static TAP: Tap = const { Tap::new() };
 }
 
+/// 出错就把按键放过去，不能锁住键盘和鼠标。
 unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
+    guard("听按键", || judge(kind, event)).unwrap_or(event.as_ptr())
+}
+
+fn judge(kind: CGEventType, event: NonNull<CGEvent>) -> *mut CGEvent {
     if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
         TAP.with(Tap::wake);
         return event.as_ptr();

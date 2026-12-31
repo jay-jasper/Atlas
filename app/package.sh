@@ -15,17 +15,26 @@ fi
 if [ -z "$1" ]; then export ATLAS_LOCAL=1; else unset ATLAS_LOCAL; fi
 # 替工具问 AI 的小程序，见 app/ai
 (cd ai && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
-nsh package App.tsx --target macos --out .nsh/out
+# 替工具读写文件、跑命令的能力程序，见 app/work
+(cd work && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
+# 靠苹果自带能力的那些：电池、应用、正在播放，见 app/senses
+senses/build.sh
+nsh package App.tsx --target macos --out .nsh/out -v > .nsh/package.log 2>&1 || { tail -40 .nsh/package.log >&2; exit 1; }
 # 工具用的零件都要在，少了工具就起不来。见 App.tsx 最后
 grep -q 'nsh_base::registry()' .nsh/rust-describe/macos-app/main.rs || { echo "nsh/base 没有带全，工具会起不来" >&2; exit 1; }
+# 主程序自己不用、工具要用的，写在 nsh.json 的 `features`
+for part in websocket sound; do
+  if grep -q "leave out .$part" .nsh/package.log; then echo "$part 没有带上，用它的工具会坏" >&2; exit 1; fi
+done
 APP=.nsh/out/Atlas.app
 rm -rf "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Helpers"
-cp ai/target/release/atlas-ai "$APP/Contents/Helpers/"
+cp ai/target/release/atlas-ai work/target/release/atlas-work senses/target/release/atlas-{senses,links} "$APP/Contents/Helpers/"
 for tool in $bundled; do cp -R "../tools/$tool/dist" "$APP/Contents/Resources/tools/$tool"; done
 if [ -n "$1" ]; then
-  codesign --force --deep --options runtime --timestamp --sign "$1" "$APP"
+  # 能力程序替 Atlas 开摄像头、麦克风、日历，也要这几项
+  codesign --force --deep --options runtime --timestamp --entitlements .nsh/out/Atlas.entitlements --sign "$1" "$APP"
 else
   own="Atlas Local Signing"
   security find-certificate -c "$own" > /dev/null 2>&1 || own=-

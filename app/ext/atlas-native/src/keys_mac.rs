@@ -9,7 +9,7 @@ use objc2_core_graphics::{
 };
 
 use super::{Key, heard};
-use crate::typing;
+use crate::{guard::guard, typing};
 
 thread_local! {
     /// 只在听按键的线程上用。
@@ -23,16 +23,21 @@ fn queue() -> &'static DispatchQueue {
 }
 
 pub fn later(after: Duration, f: impl FnOnce() + Send + 'static) {
-    _ = queue().after(DispatchTime::NOW.time(after.as_nanos() as i64), f);
+    _ = queue().after(DispatchTime::NOW.time(after.as_nanos() as i64), || _ = guard("看光标", f));
 }
 
 pub fn now<R: Send>(f: impl FnOnce() -> Option<R> + Send) -> Option<R> {
     let mut found = None;
-    queue().exec_sync(|| found = f());
+    queue().exec_sync(|| found = guard("看光标", f).flatten());
     found
 }
 
+/// 出错就把按键放过去，不能锁住键盘和鼠标。
 unsafe extern "C-unwind" fn event(_: CGEventTapProxy, kind: CGEventType, event: NonNull<CGEvent>, _: *mut c_void) -> *mut CGEvent {
+    guard("听按键", || judge(kind, event)).unwrap_or(event.as_ptr())
+}
+
+fn judge(kind: CGEventType, event: NonNull<CGEvent>) -> *mut CGEvent {
     let e = Some(unsafe { event.as_ref() });
     if kind == CGEventType::TapDisabledByTimeout || kind == CGEventType::TapDisabledByUserInput {
         TAP.with_borrow(|tap| _ = tap.as_ref().map(|tap| CGEvent::tap_enable(tap, true)));

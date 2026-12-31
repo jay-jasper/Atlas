@@ -67,6 +67,9 @@ pub struct Installed {
     /// 用户自己填、确认过能连的主机。
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// 用户在系统对话框里亲手选给它的文件和文件夹，不用另外给权限。
+    #[serde(default)]
+    pub picked: Vec<PathBuf>,
     /// 从哪个 GitHub 仓库来的：`主人/仓库`。
     #[serde(default)]
     pub repo: Option<String>,
@@ -216,6 +219,10 @@ impl Store {
         Ok(self.saved.device.clone())
     }
 
+    /// Atlas 放数据的文件夹，工具的都在它的 `tools` 里。
+    pub fn home(&self) -> PathBuf {
+        self.root.parent().unwrap_or(&self.root).to_owned()
+    }
     /// 工具自己的数据放哪。
     pub fn data_dir(&self, id: &str) -> PathBuf {
         self.root.join("data").join(id)
@@ -427,6 +434,7 @@ impl Installed {
             synced_from: 0,
             custom: vec![],
             hosts: vec![],
+            picked: vec![],
             repo: None,
             sha256: None,
             previous: None,

@@ -34,6 +34,12 @@ thread_local! {
     static ENGINES: RefCell<HashMap<String, Rc<AppView>>> = RefCell::default();
 }
 
+/// 这个视图是哪个工具的整个界面。
+#[cfg(target_os = "macos")]
+fn whose(view: &nsh_platform_macos::objc2_app_kit::NSView) -> Option<String> {
+    ENGINES.with_borrow(|all| all.iter().find(|(_, engine)| std::ptr::eq(&*engine.view(), view)).map(|(id, _)| id.clone()))
+}
+
 /// 正在运行的引擎，没有就启动。起不来返回 `None`，并告诉界面。
 fn engine(mtm: Main, id: &str) -> Option<Rc<AppView>> {
     if let Some(running) = ENGINES.with_borrow(|all| all.get(id).cloned()) {
@@ -58,7 +64,8 @@ fn start(mtm: Main, id: &str) -> Result<Rc<AppView>, String> {
         let manifest = tool.manifest.as_ref().ok_or("manifest")?;
         Ok::<_, String>((tool.folder.clone(), store.data_dir(id), permissions::capabilities(manifest, &tool.grants, &tool.hosts)))
     })??;
-    std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
+    super::works::drop_held(id);
+    std::fs::create_dir_all(data.join("held")).map_err(|e| e.to_string())?;
     let code = std::fs::read_to_string(folder.join("bundle.js")).map_err(|e| e.to_string())?;
     let view = slot::make(mtm, options(id, &folder, &data))?;
     let host = view.host();
@@ -169,6 +176,7 @@ pub fn stop(id: String) {
             crate::expand::forget(&id);
             crate::queue::forget(&id);
             crate::program::forget(&id);
+            super::works::forget(&id);
             crate::ai::forget(&id);
             #[cfg(target_os = "macos")]
             crate::bar::set(mtm, &id, None);

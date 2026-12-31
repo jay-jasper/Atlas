@@ -67,7 +67,7 @@ export function Alerts(props: { tool: Tool }) {
         </If>
         <If when={troubleOf(id())}>{(text) => <Line colors={colors()} title={text()}><Button colors={colors()} title={t("tool.restart")} onPress={() => restart(id())} /></Line>}</If>
         <If when={brokenReason(id())}>
-          <Line colors={colors()} title={t("tool.silent", { tool: props.tool.name })}><Button colors={colors()} title={t("tool.restart")} onPress={() => restart(id())} /></Line>
+          <Line colors={colors()} title={t(brokenReason(id()) === "escaped" ? "tool.escaped" : "tool.silent", { tool: props.tool.name })}><Button colors={colors()} title={t("tool.restart")} onPress={() => restart(id())} /></Line>
         </If>
         <If when={offer()}>{(offer) => <UpdateLine offer={offer()} />}</If>
       </Group>

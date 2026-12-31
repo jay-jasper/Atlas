@@ -29,7 +29,7 @@ export function ToolView(props: { tool: string; focus: boolean; style?: ViewStyl
         else={
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
             <Text style={{ fontSize: 15, color: colors().text }}>
-              {t(brokenReason(props.tool) === "silent" ? "tool.silent" : "tool.failed", { tool: toolOf(props.tool)?.name ?? "", reason: brokenReason(props.tool) ?? "" })}
+              {brokenReason(props.tool) === "escaped" ? t("tool.escaped") : t(brokenReason(props.tool) === "silent" ? "tool.silent" : "tool.failed", { tool: toolOf(props.tool)?.name ?? "", reason: brokenReason(props.tool) ?? "" })}
             </Text>
             <Button colors={colors()} title={t("tool.restart")} onPress={() => restart(props.tool)} />
           </View>

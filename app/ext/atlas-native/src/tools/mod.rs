@@ -1,10 +1,16 @@
 //! 工具：清单、权限、安装记录、运行。
 
 pub mod calls;
+mod claims;
 pub mod manifest;
+mod net;
 pub mod market;
 pub mod package;
 pub mod permissions;
+mod runs;
+pub mod safe;
+mod scopes;
+pub mod works;
 pub mod runner;
 pub mod store;
 
@@ -29,6 +35,7 @@ pub fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> Result<R, String> {
         let root = nsh_core::data_dir().ok_or("没有放数据的文件夹")?.join("tools");
         let mut opened = Store::open(&root).map_err(|e| e.to_string())?;
         opened.follow_official(&official()).map_err(|e| e.to_string())?;
+        works::recover(&opened.home());
         *store = Some(opened);
     }
     Ok(f(store.as_mut().expect("刚打开")))

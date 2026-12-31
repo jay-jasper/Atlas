@@ -29,8 +29,10 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" => Some(Level::Normal),
-        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" => Some(Level::Sensitive),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "processes.read" | "system.awake" | "system.read" | "input.sources" | "audio.control" => Some(Level::Normal),
+        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" | "shell.script" | "agents.hooks" | "menus.finder" | "apps.terminal" | "apps.control" | "apps.updates" | "apps.remove" | "apps.install" | "processes.end" | "system.hosts" | "system.proxy" | "calendar.read" | "calendar.write" | "reminders.read" | "reminders.write" | "browser.tab" | "system.power" | "system.disks" | "system.switches" | "system.trash" | "media.control" | "network.any" | "network.share" | "files.scan" | "files.tidy" | "caches.clear" | "browser.bookmarks" | "browser.history" | "messages.codes" | "shell.env" | "links.handle" | "links.visit" | "elements.read" | "elements.press" | "windows.switcher" | "windows.dock" | "overlay.shortcuts" | "screen.capture" | "input.show" | "input.keyboard" | "input.mouse" | "input.lock" | "camera" | "system.stage" | "microphone" | "audio.system" | "audio.mix" => Some(Level::Sensitive),
+        _ if let Some(folder) = name.strip_prefix("files.read:").or_else(|| name.strip_prefix("files.write:")) => super::scopes::folder(folder).map(|_| Level::Sensitive),
+        _ if let Some(program) = name.strip_prefix("shell:") => super::runs::may_run(program).then_some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
     }
 }
@@ -53,9 +55,9 @@ fn is_host(host: &str) -> bool {
     host.contains('.') && host.split('.').all(label)
 }
 
-/// 能交给浏览器和邮件的网址。别的开头会打开任意应用，不收。
+/// 能交给浏览器、邮件和 App Store 的网址。别的开头会打开任意应用，不收。
 pub fn is_link(link: &str) -> bool {
-    let rest = ["https://", "http://", "mailto:"].iter().find_map(|start| link.strip_prefix(start));
+    let rest = ["https://", "http://", "mailto:", "macappstore://"].iter().find_map(|start| link.strip_prefix(start));
     rest.is_some_and(|rest| !rest.is_empty() && link.len() <= 8000 && !link.contains(|c: char| c.is_whitespace() || c.is_control()))
 }
 
@@ -89,8 +91,312 @@ pub const CALLS: &[(&str, &str)] = &[
     ("files.pick", ""),
     ("files.save", ""),
     ("files.reveal", ""),
+    // 下面这些按文件夹给权限，`works.rs` 每次看路径
+    ("files.read", ""),
+    ("files.lines", ""),
+    ("files.json", ""),
+    ("files.setJson", ""),
+    ("files.hash", ""),
+    ("files.list", ""),
+    ("files.bundles", ""),
+    ("files.skim", ""),
+    ("files.info", ""),
+    ("files.icons", ""),
+    ("files.watch", ""),
+    ("files.launch", ""),
+    ("files.find", ""),
+    ("files.write", ""),
+    ("files.makeDir", ""),
+    ("files.trash", ""),
+    ("files.copy", ""),
+    ("files.move", ""),
+    ("files.undo", ""),
+    ("files.rename", ""),
+    ("files.undoRename", ""),
+    ("files.same", ""),
+    // 只看名字和大小
+    ("files.scan", "files.scan"),
+    ("files.inside", "files.scan"),
+    ("files.large", "files.scan"),
+    ("files.weigh", "files.scan"),
+    ("files.space", "files.scan"),
+    ("files.enough", ""),
+    ("files.tidy", "files.tidy"),
+    ("caches.look", "files.scan"),
+    ("caches.clear", "caches.clear"),
+    // 打开废纸篓、“完全磁盘访问权限”那一页，只有用户刚用过才行
+    ("files.showTrash", ""),
+    ("files.askAccess", ""),
+    ("job.stop", ""),
+    // 对自己开着的活说一句：暂停、换设置。要权限的那几样开始时定了，改不了
+    ("job.tell", ""),
+    // 要 `shell:命令`，看清单里 `runs` 这一条跑的是什么
+    ("shell.run", ""),
+    ("shell.has", ""),
+    ("shell.script", "shell.script"),
     // 网址里能夹带数据，所以要写进清单
+    ("apps.running", "apps.read"),
+    ("apps.onChange", "apps.read"),
+    ("apps.open", "apps.open"),
+    ("apps.quit", "apps.control"),
+    ("apps.hideOthers", "apps.control"),
+    ("apps.hide", "apps.control"),
+    ("apps.installed", "apps.read"),
+    ("apps.details", "apps.read"),
+    ("apps.info", "apps.read"),
+    ("apps.verify", "apps.read"),
+    // 会问每个应用自己写的更新地址，所以单独算
+    ("apps.updates", "apps.updates"),
+    ("apps.leftovers", "apps.remove"),
+    ("apps.remove", "apps.remove"),
+    ("apps.putBack", "apps.remove"),
+    // 只看它自己卸过的
+    ("apps.removed", "apps.read"),
+    ("apps.mount", "apps.install"),
+    ("apps.onImage", "apps.install"),
+    ("apps.eject", "apps.install"),
+    ("apps.install", "apps.install"),
+    // 去掉自己加的不用问，权限收回以后也要能拆干净
+    ("agents.look", "agents.hooks"),
+    ("agents.connect", "agents.hooks"),
+    ("agents.disconnect", ""),
+    ("agents.onSessions", "agents.hooks"),
+    ("agents.forget", ""),
+    ("menus.list", ""),
+    ("menus.install", "menus.finder"),
+    ("menus.clear", ""),
+    ("apps.inTerminal", "apps.terminal"),
+    ("apps.focusTerminal", "apps.terminal"),
+    ("processes.list", "processes.read"),
+    ("processes.ports", "processes.read"),
+    ("processes.end", "processes.end"),
+    ("apps.all", "apps.read"),
+    ("sounds.names", ""),
+    ("sounds.play", ""),
+    // 只说多久没动、是不是正忙，不说在用什么
+    ("system.idle", ""),
+    ("system.busy", ""),
+    ("system.focus", ""),
+    ("input.sources", "input.sources"),
+    ("input.use", "input.sources"),
+    ("input.onSource", "input.sources"),
+    ("overlay.hint", "overlay"),
+    ("overlay.dim", "overlay"),
+    // 有网页的还要 `network.any`，见 `works.rs` 的 `hears`
+    ("overlay.wall", "overlay"),
+    ("shelf.open", "overlay"),
+    ("shelf.add", "overlay"),
+    ("shelf.toggle", "overlay"),
+    ("shelf.clear", "overlay"),
+    ("island.open", "overlay"),
+    ("island.toggle", "overlay"),
+    ("elements.menus", "elements.read"),
+    ("elements.trays", "elements.read"),
+    ("elements.press", "elements.press"),
+    // 系统自己的快捷键有哪些、现在是哪几个键；替用户按其中一个
+    ("elements.shortcuts", "elements.read"),
+    ("elements.pressShortcut", "elements.press"),
+    ("system.about", ""),
+    ("system.awake", "system.awake"),
+    ("system.lock", "system.power"),
+    ("system.sleep", "system.power"),
+    ("system.displayOff", "system.power"),
+    ("system.screenSaver", "system.power"),
+    ("system.logOut", "system.power"),
+    ("system.restart", "system.power"),
+    ("system.shutDown", "system.power"),
+    ("system.volumes", "system.disks"),
+    ("system.onVolumes", "system.disks"),
+    ("system.eject", "system.disks"),
+    ("system.switches", "system.switches"),
+    ("system.setSwitch", "system.switches"),
+    ("system.wallpaper", "system.switches"),
+    ("system.setWallpaper", "system.switches"),
+    ("system.connected", "system.read"),
+    ("system.onConnected", "system.read"),
+    ("system.onWake", ""),
+    // 有哪些页每台电脑都一样；打开只能是系统设置里的
+    ("system.pages", ""),
+    ("system.openPage", ""),
+    ("system.trashCount", "system.trash"),
+    ("system.emptyTrash", "system.trash"),
+    ("system.battery", ""),
+    ("system.onBattery", ""),
+    ("system.onPorts", "system.read"),
+    ("system.onSensors", "system.read"),
+    ("system.hosts", "system.hosts"),
+    ("system.setHosts", "system.hosts"),
+    ("system.restoreHosts", "system.hosts"),
+    ("system.proxy", "system.proxy"),
+    ("system.setProxy", "system.proxy"),
+    ("net.probe", "network.any"),
+    ("calendar.access", "calendar.read"),
+    // 请系统问用户，只有用户刚用过这个工具才行
+    ("calendar.allow", "calendar.read"),
+    ("calendar.week", ""),
+    ("calendar.lists", "calendar.read"),
+    ("calendar.between", "calendar.read"),
+    ("calendar.search", "calendar.read"),
+    ("calendar.onChanged", "calendar.read"),
+    ("calendar.show", "calendar.read"),
+    // 只开日程里自己写着的会议链接
+    ("calendar.join", "calendar.read"),
+    ("calendar.save", "calendar.write"),
+    ("calendar.remove", "calendar.write"),
+    ("calendar.undo", "calendar.write"),
+    ("reminders.access", "reminders.read"),
+    ("reminders.allow", "reminders.read"),
+    ("reminders.lists", "reminders.read"),
+    ("reminders.left", "reminders.read"),
+    ("reminders.onChanged", "reminders.read"),
+    ("reminders.save", "reminders.write"),
+    ("reminders.remove", "reminders.write"),
+    ("reminders.undo", "reminders.write"),
+    ("system.stats", "system.read"),
+    ("system.kinds", "system.read"),
+    ("system.batteryHealth", "system.read"),
+    ("system.devices", "system.read"),
+    ("net.onCheck", "system.read"),
+    ("net.onUsage", "system.read"),
+    ("net.hosts", "system.read"),
+    // 会用掉几百兆流量，只有用户刚用过这个工具才行
+    ("net.speed", "system.read"),
+    ("processes.quit", "processes.end"),
+    ("processes.slow", "processes.end"),
+    ("browser.tab", "browser.tab"),
+    // 只记用户已经亲手交来的
+    ("files.remember", ""),
+    // 看去哪个网址，见 `net.rs`
+    ("net.send", ""),
+    ("net.page", ""),
+    ("net.upload", ""),
+    ("net.download", ""),
+    // 给出去的文件按路径查；手机传来的只放进“下载”
+    ("share.open", "network.share"),
+    ("share.offer", "network.share"),
+    // 只能放，没有读；用的时候由 `safe.rs` 填
+    ("secrets.set", ""),
+    ("secrets.has", ""),
+    ("secrets.remove", ""),
+    ("secrets.answer", ""),
+    ("media.onNow", "media.control"),
+    ("media.press", "media.control"),
+    // 开窗口由引擎管，见 `capabilities`；这几样是引擎做不到的
+    // 只动 Atlas 替这个工具拿着的
+    ("held.release", ""),
+    ("held.keep", ""),
+    ("held.store", ""),
+    ("vision.makeCode", ""),
+    ("vision.codes", ""),
+    ("vision.text", ""),
+    ("image.cutout", ""),
+    ("image.colors", ""),
+    ("image.thumb", ""),
+    ("image.info", ""),
+    ("image.write", ""),
+    // 只动工具已经能读的，结果放在旁边，见 `works.rs`
+    ("image.make", ""),
+    ("image.view", ""),
+    ("pdf.info", ""),
+    ("pdf.merge", ""),
+    ("pdf.split", ""),
+    ("pdf.pick", ""),
+    ("pdf.rotate", ""),
+    ("pdf.shrink", ""),
+    ("pdf.toImages", ""),
+    ("pdf.fromImages", ""),
+    ("pdf.lock", ""),
+    ("pdf.unlock", ""),
+    ("media.info", ""),
+    ("media.guess", ""),
+    ("media.convert", ""),
+    ("media.clean", ""),
+    ("media.compare", ""),
+    ("archive.list", ""),
+    ("archive.unpack", ""),
+    ("archive.pack", ""),
+    // 放在用户亲手交来的文件旁边，绝不盖掉别的
+    ("files.beside", ""),
+    ("audio.mics", ""),
+    ("audio.apps", "apps.read"),
+    ("audio.allowMic", "microphone"),
+    // 听哪里就要哪项：`microphone` 或 `audio.system`，见 `works.rs` 的 `hears`
+    ("audio.levels", ""),
+    ("audio.record", ""),
+    ("audio.recover", ""),
+    ("audio.onDevices", "audio.control"),
+    ("audio.setDevice", "audio.control"),
+    ("audio.volume", "audio.control"),
+    ("audio.setVolume", "audio.control"),
+    ("audio.muteMics", "audio.control"),
+    ("audio.mixer", "audio.mix"),
+    ("speech.say", ""),
+    ("speech.languages", ""),
+    ("speech.ready", ""),
+    ("speech.fetch", ""),
+    ("speech.listen", ""),
+    ("speech.dictate", ""),
+    ("language.translate", ""),
+    ("language.detect", ""),
+    ("language.sentences", ""),
+    ("language.define", ""),
+    ("language.look", ""),
+    ("overlay.captions", ""),
+    ("overlay.prompter", ""),
+    ("overlay.picture", ""),
+    ("screen.pick", "screen.capture"),
+    // 只给一个颜色，不给画面
+    ("screen.pickColor", ""),
+    // 这两样要先定住屏幕，画面留在 Atlas 里，工具拿不到
+    ("screen.measure", "screen.capture"),
+    ("screen.zoom", "screen.capture"),
+    // 只说系统让不让 Atlas 录屏；去问用户，只有刚用过这个工具才行
+    ("screen.access", ""),
+    ("screen.allow", ""),
+    ("screen.guides", "overlay"),
+    ("overlay.pointer", "overlay"),
+    ("overlay.draw", "overlay.cover"),
+    // 按了什么、菜单里有什么都不告诉工具
+    ("overlay.shortcuts", "overlay.shortcuts"),
+    // 按了什么由 Atlas 画出来，不告诉工具
+    ("input.show", "input.show"),
+    // 按键在能力程序里当场判断，工具只收到自己登记的编号。有鼠标键的规则要 `input.mouse`，别的要 `input.keyboard`，见 `works.rs` 的 `hears`
+    ("input.rules", ""),
+    ("input.keyboard", "input.keyboard"),
+    ("input.fnKeys", "input.keyboard"),
+    ("input.setFnKeys", "input.keyboard"),
+    ("input.mouse", "input.mouse"),
+    ("input.mice", "input.mouse"),
+    // 会盖住屏幕，只有用户刚用过这个工具才行
+    ("input.lock", "input.lock"),
+    ("camera.list", "camera"),
+    ("camera.show", "camera"),
+    // 还原不用问：权限收回以后也要能还原
+    ("system.stage", "system.stage"),
+    ("system.unstage", ""),
+    ("system.stageReady", "system.stage"),
+    ("overlay.count", "overlay"),
+    ("overlay.spot", "overlay"),
+    ("overlay.place", "overlay"),
     ("links.open", "links.open"),
+    ("links.visit", "links.visit"),
+    // 换回去不用问，权限收回以后也要能还原
+    ("links.look", "links.handle"),
+    ("links.save", "links.handle"),
+    ("links.handle", "links.handle"),
+    ("links.release", ""),
+    ("browser.open", "links.open"),
+    ("browser.bookmarks", "browser.bookmarks"),
+    ("browser.history", "browser.history"),
+    ("messages.codes", "messages.codes"),
+    ("messages.onCode", "messages.codes"),
+    ("shell.env", "shell.env"),
+    ("shell.setEnv", "shell.env"),
+    // 原文由 Atlas 给用户看、放进剪贴板，不给工具
+    ("shell.showEnv", "shell.env"),
+    ("shell.copyEnv", "shell.env"),
+    // 打开系统设置里的一页，只能是写死的那几页
+    ("system.guide", ""),
     ("ui.open", ""),
     ("selection.current", "selection.read"),
     ("results.set", "selection.read"),
@@ -106,7 +412,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("activity.press", "activity.read"),
     ("activity.button", "activity.read"),
     ("activity.outcomes", "activity.read"),
-    ("ui.guide", "program"),
+    // 只是带用户去开“辅助功能”，用户刚用过这个工具才有用
+    ("ui.guide", ""),
     ("program.run", "program"),
     ("program.start", "program"),
     ("program.write", "program"),
@@ -135,11 +442,19 @@ pub const CALLS: &[(&str, &str)] = &[
     ("clipboard.status", "clipboard.read"),
     ("clipboard.text", "clipboard.read"),
     ("clipboard.watch", "clipboard.read"),
+    ("clipboard.currentImage", "clipboard.read"),
     ("clipboard.write", "clipboard.write"),
     ("text.expand", "text.triggers"),
     ("text.hold", "text.triggers"),
     ("text.insert", "text.insert"),
     ("text.triggers", "text.triggers"),
+    // 标题、小图、打的字都留在 Atlas 这边
+    ("windows.switcher", "windows.switcher"),
+    ("windows.dock", "windows.dock"),
+    // 标题交给工具，和 `windows.list` 一样
+    ("windows.all", "windows.control"),
+    ("windows.go", "windows.control"),
+    ("windows.close", "windows.control"),
     ("windows.assist", "windows.control"),
     ("windows.front", "windows.control"),
     ("windows.fullScreen", "windows.control"),
@@ -217,10 +532,15 @@ pub fn capabilities(manifest: &Manifest, grants: &Grants, added: &[String]) -> V
         .filter(|(_, p)| p.is_empty() || manifest.permissions.contains_key(*p))
         .map(|(name, _)| *name)
         .collect();
+    let (floats, covers) = (allowed("overlay"), allowed("overlay.cover"));
+    // `screenSaver` 盖得住菜单栏和别的应用的菜单，要写明才有；写了一个就得全写
+    let levels: &[&str] = if covers { &["normal", "floating", "aboveDock", "desktopIcon", "screenSaver"] } else { &["normal", "floating", "aboveDock", "desktopIcon"] };
     json!({
         "network": { "hosts": hosts },
+        // 它自己拿着的截图、录音，界面要能直接显示
+        "fs": { "read": ["${dataDir}/held"] },
         "notifications": allowed("notifications"),
-        "windows": { "kinds": ["normal", "panel"], "max": 4 },
+        "windows": { "kinds": if floats { json!(["normal", "panel", "overlay"]) } else { json!(["normal", "panel"]) }, "levels": levels, "overlay": floats, "max": if floats { 24 } else { 4 } },
         "host": calls,
     })
 }
@@ -267,14 +587,16 @@ mod tests {
         assert_eq!(none["network"]["hosts"], json!([]));
         let some = capabilities(&m, &grants(&[("network:api.example.com", Decision::Allowed)]), &["nas.local".into()]);
         assert_eq!(some["network"]["hosts"], json!(["api.example.com"]));
-        for never in ["clipboard", "process", "application", "homeDir", "webview", "fs", "openUrl", "picker"] {
+        for never in ["clipboard", "process", "application", "homeDir", "webview", "openUrl", "picker"] {
             assert!(some.get(never).is_none(), "{never}");
         }
+        assert_eq!(some["fs"], json!({ "read": ["${dataDir}/held"] }), "只有 Atlas 替它拿着的");
+        assert_eq!((&some["windows"]["overlay"], some["windows"]["levels"].to_string().contains("screenSaver")), (&json!(false), false));
     }
 
     #[test]
     fn only_web_links_open() {
-        for good in ["https://example.com/a?b=1", "http://localhost:3000", "mailto:a@example.com"] {
+        for good in ["https://example.com/a?b=1", "http://localhost:3000", "mailto:a@example.com", "macappstore://apps.apple.com/app/id1"] {
             assert!(is_link(good), "{good}");
         }
         for bad in ["file:///etc/passwd", "javascript:alert(1)", "x-apple.systempreferences:", "https://", "example.com", "https://a b"] {

@@ -29,6 +29,14 @@ use crate::{
 
 const FOLDER: &str = "shell:AppsFolder\\";
 
+/// 这台电脑是什么系统。10 和 11 的主版本号一样，要看后面那段。
+pub fn about() -> serde_json::Value {
+    let mut info = windows::Win32::System::SystemInformation::OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<windows::Win32::System::SystemInformation::OSVERSIONINFOW>() as u32, ..Default::default() };
+    // SAFETY: 大小照实写了
+    _ = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut info) };
+    serde_json::json!({ "os": "windows", "version": format!("{}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber), "arch": std::env::consts::ARCH })
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct App {
     /// 显示的名字，跟着系统语言走。
@@ -175,6 +183,10 @@ pub fn open(path: &Path) -> bool {
 pub fn openers(_: &Path) -> Vec<(PathBuf, String)> {
     vec![]
 }
+/// 一个应用装在哪。
+pub fn place_of(id: &str) -> Option<PathBuf> {
+    known(|k| k.id == id).map(|k| k.path)
+}
 /// 打开系统的“打开方式”。
 pub fn open_with(path: &Path, _: &Path) -> bool {
     path.exists() && Command::new("rundll32.exe").arg("shell32.dll,OpenAs_RunDLL").arg(path).spawn().is_ok()
@@ -266,7 +278,9 @@ pub fn open_link(link: &str) -> bool {
 }
 
 /// 在文件管理器里选中它。
-pub fn reveal(path: &Path) -> bool {
+/// 资源管理器一次只能选中一个，就选第一个。
+pub fn reveal(paths: &[PathBuf]) -> bool {
+    let Some(path) = paths.iter().find(|path| path.exists()).map(PathBuf::as_path) else { return false };
     use std::os::windows::process::CommandExt;
     let target = known(|k| k.path == path).and_then(|k| k.target);
     let file = target.as_deref().unwrap_or(path);

@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11"
+          version: "0.12"
       - name: 标签和 atlas.json 的版本要一样
         run: test "v$(python3 -c 'import json; print(json.load(open("atlas.json"))["version"])')" = "$GITHUB_REF_NAME"
       - run: ./build.sh pack

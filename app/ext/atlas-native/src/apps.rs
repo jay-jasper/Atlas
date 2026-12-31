@@ -24,6 +24,13 @@ pub struct App {
     pub path: PathBuf,
 }
 
+/// 这台电脑是什么系统。
+pub fn about() -> serde_json::Value {
+    let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    let patch = if version.patchVersion > 0 { format!(".{}", version.patchVersion) } else { String::new() };
+    serde_json::json!({ "os": "macos", "version": format!("{}.{}{patch}", version.majorVersion, version.minorVersion), "arch": std::env::consts::ARCH })
+}
+
 /// 系统放应用的地方。
 pub fn roots() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = [
@@ -299,6 +306,11 @@ pub fn toggle(path: &Path) -> bool {
     }
 }
 
+/// 一个应用装在哪。
+pub fn place_of(id: &str) -> Option<PathBuf> {
+    NSWorkspace::sharedWorkspace().URLForApplicationWithBundleIdentifier(&NSString::from_str(id))?.path().map(|path| path.to_string().into())
+}
+
 /// 移到废纸篓。没移成是 `None`；里面是它现在在哪，系统没说就是空的。
 pub fn trash(path: &Path) -> Option<PathBuf> {
     let mut place = None;
@@ -357,10 +369,12 @@ pub fn open_link(link: &str) -> bool {
 }
 
 /// 在访达中选中它。
-pub fn reveal(path: &Path) -> bool {
-    let Some(url) = file_url(path).filter(|_| path.exists()) else { return false };
-    NSWorkspace::sharedWorkspace().activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[url]));
-    true
+pub fn reveal(paths: &[PathBuf]) -> bool {
+    let urls: Vec<_> = paths.iter().filter(|path| path.exists()).filter_map(|path| file_url(path)).collect();
+    if !urls.is_empty() {
+        NSWorkspace::sharedWorkspace().activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&urls));
+    }
+    !urls.is_empty()
 }
 
 /// 把文件本身放进剪贴板。
@@ -481,7 +495,7 @@ mod tests {
     #[test]
     fn missing_files_do_not_open() {
         assert!(!open(Path::new("/没有这个.app")));
-        assert!(!reveal(Path::new("/没有这个.app")));
+        assert!(!reveal(&["/没有这个.app".into()]));
         assert!(!copy_files(&[PathBuf::from("/没有这个.app")]) && !copy_files(&[]));
     }
 }

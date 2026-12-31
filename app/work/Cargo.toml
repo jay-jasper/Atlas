@@ -1,0 +1,65 @@
+# 替工具干重活的程序：文件、扫描、哈希。平时不开，有活才启动，由 ext/atlas-native/src/helper.rs 管。
+[workspace]
+
+[package]
+name = "atlas-work"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chardetng = "1"
+encoding_rs = "0.8"
+getrandom = "0.4"
+hmac = "0.13"
+html5ever = "0.40"
+kamadak-exif = "0.6"
+http-body = "1"
+hyper-util = { version = "0.1", default-features = false, features = ["client-proxy", "client-proxy-system"] }
+markup5ever_rcdom = "0.40"
+md-5 = "0.11"
+mime_guess = { version = "2", default-features = false }
+memchr = "2"
+if-addrs = "0.15"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+qrcode = { version = "0.15", default-features = false }
+notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pinyin = { version = "0.10", default-features = false, features = ["plain"] }
+plist = "1"
+regex = "1"
+rqrr = { version = "0.11", default-features = false }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde-saphyr = { version = "3.2", default-features = false, features = ["deserialize"] }
+tiny_http = { version = "0.12", default-features = false }
+toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
+sha1 = "0.11"
+sha2 = "0.11"
+tool = { path = "../../tools/shared/rust", features = ["files", "net", "pictures"] }
+unicode-normalization = "0.1"
+tokio = { version = "1", default-features = false, features = ["macros", "net", "rt-multi-thread", "time"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
+[target."cfg(target_os = \"macos\")".dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDate", "NSDictionary", "NSError", "NSFileManager", "NSString", "NSURL", "NSValue"] }
+
+[target."cfg(windows)".dependencies]
+sysinfo = { version = "0.37", default-features = false, features = ["system", "user"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56"
+
+[profile.release]
+lto = true
+codegen-units = 1
+# 一件活出错只丢那一件，所以不能设成直接终止
+panic = "unwind"
+strip = true

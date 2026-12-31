@@ -95,7 +95,7 @@ fn ask(expression: &str, roots: &[PathBuf], more: &[&str], limit: usize) -> Vec<
 /// 至少两个字符才找，除非写了别的条件。最多看 400 条，够挑出最好的几条，又不会等很久；有条件的多看些，才能排出最新最大的。
 pub fn find(query: &str, only: &Only, roots: &[PathBuf]) -> Vec<PathBuf> {
     let query = query.trim();
-    if query.chars().count() < 2 && only.is_empty() {
+    if query.chars().count() < 2 && only.is_empty() || query.is_empty() && only.folders {
         return vec![];
     }
     ask(&expression(query, only), roots, &[], if only.is_empty() { 400 } else { 3000 }).into_iter().map(|f| f.0).collect()

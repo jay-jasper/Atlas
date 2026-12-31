@@ -32,8 +32,8 @@ OFFICIAL = "jay-jasper/atlas-official-plugins"
 CATEGORIES = set(
     "launcher capture recording clipboard-text monitor desktop input files system audio speech ai productivity color developer automation".split()
 )
-SENSITIVE = {"clipboard.read", "text.insert", "text.triggers", "windows.control", "selection.read", "screen.capture", "program", "ai.ask"}
-NORMAL = {"notifications", "clipboard.write", "network.custom", "activity.read", "tools.open", "links.open", "rates.read"}
+# 从主程序的权限表抄来的，由 Atlas 仓库的 sdk/list.py 生成，不要手改
+PERMISSIONS = json.loads((ROOT / "permissions.json").read_text())
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
@@ -56,7 +56,11 @@ def order(version):
 def known(permission):
     host = r"network:[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+"
     folder = r"files\.(read|write):\S+"
-    return permission in SENSITIVE | NORMAL or bool(re.fullmatch(host, permission) or re.fullmatch(folder, permission))
+    if permission.startswith("shell:"):
+        name = permission.removeprefix("shell:")
+        plain = re.fullmatch(r"[A-Za-z0-9_+][\w.+-]{0,59}", name, re.ASCII)
+        return bool(plain) and re.sub(r"[\d.]+$", "", name.removesuffix(".exe")).lower() not in PERMISSIONS["anything"]
+    return permission in PERMISSIONS["Normal"] + PERMISSIONS["Sensitive"] or bool(re.fullmatch(host, permission) or re.fullmatch(folder, permission))
 
 
 def request(url, accept="application/vnd.github+json"):

@@ -31,11 +31,13 @@ interface Live {
 }
 
 const live = new Map<number, Live>();
-/** 程序说"access"，就是系统还没让 Atlas 控制别的应用。带用户去开，卡片上也写明。 */
-const needAccess = () => {
+/** 程序说"access"，就是系统还没让 Atlas 控制别的应用。带用户去开，卡片上也写明。`input.show` 也用它。 */
+export const needAccess = () => {
   setProblem(say("要在“系统设置 › 隐私与安全性”里允许 Atlas 控制这台电脑", "Allow Atlas to control this Mac in System Settings › Privacy & Security"));
   post("ui.guide");
 };
+/** 能力程序说系统让不让 Atlas 控制电脑：没让就带用户去开，开了就去掉卡片上那句。 */
+export const heardAccess = ({ access }: { access: boolean }) => (access ? setProblem(null) : needAccess());
 /** 程序说得比回答先到的几行。 */
 const early = new Map<number, (() => void)[]>();
 const give = (id: number, use: (one: Live) => void) => {

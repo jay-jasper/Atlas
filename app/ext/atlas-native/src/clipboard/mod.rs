@@ -2,7 +2,7 @@
 
 pub mod board;
 #[cfg_attr(windows, path = "../win/see.rs")]
-mod see;
+pub mod see;
 
 use std::{
     path::Path,
@@ -35,6 +35,8 @@ struct Rules {
     ignore: Vec<String>,
     /// 暂停。
     paused: bool,
+    /// 只要文字，看一眼就算，什么都不存。
+    words: bool,
 }
 
 struct Watch {
@@ -66,6 +68,10 @@ struct Content {
     ids: Vec<String>,
     text: Option<String>,
     html: Option<String>,
+    /// 几个文件，和在访达里复制一样。
+    files: Vec<String>,
+    /// 一张图片在哪。
+    image: Option<String>,
     plain: bool,
     /// 放进这些应用时只要纯文字。
     #[serde(rename = "plainIn")]
@@ -169,6 +175,18 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value) -> Result<Value,
         "clipboard.text" => Ok(clip(tool, folder, data["id"].as_str().unwrap_or_default())?.plain().into()),
         // 现在剪贴板里的文字，不是文字就是空的
         "clipboard.current" => Ok(board::read().ok().and_then(|c| c.plain()).into()),
+        // 现在剪贴板里的图片，或者复制的图片文件；没有就是空的。放成 `Held`，不进脚本
+        "clipboard.currentImage" => {
+            let Ok(now) = board::read() else { return Ok(Value::Null) };
+            let file = now.files().first().and_then(|path| std::fs::read(path).ok());
+            let Some(png) = file.as_deref().or(now.image()).and_then(board::png) else { return Ok(Value::Null) };
+            let place = folder.join("held");
+            std::fs::create_dir_all(&place).map_err(|e| e.to_string())?;
+            let path = place.join(format!("{}.png", uuid()?));
+            std::fs::write(&path, &png).map_err(|e| e.to_string())?;
+            let (width, height) = board::pixels(&png).unwrap_or_default();
+            Ok(json!({ "path": path, "kind": "image", "size": png.len(), "width": width, "height": height }))
+        }
         "clipboard.write" => {
             board::write(&content(tool, folder, data)?.0, false);
             Ok(Value::Null)
@@ -213,6 +231,27 @@ pub fn clip(tool: &str, folder: &Path, id: &str) -> Result<Snapshot, String> {
     bytes.and_then(|b| Snapshot::from_bytes(&b)).ok_or_else(|| "clipboard:gone".into())
 }
 
+fn uuid() -> Result<String, String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+/// 一张图片：聊天软件要图，访达要文件，两样都放。
+fn picture(folder: &Path, path: &Path) -> Result<Snapshot, String> {
+    let bytes = std::fs::read(path).map_err(|_| format!("gone:{}", path.display()))?;
+    let bytes = if bytes.starts_with(b"\x89PNG") { bytes } else { board::png(&bytes).ok_or("clipboard:noImage")? };
+    let made = Snapshot(vec![vec![("public.png".into(), bytes)]]);
+    #[cfg(target_os = "macos")]
+    let made = {
+        let place = folder.join("dragged");
+        _ = std::fs::remove_dir_all(&place);
+        made.with_files(&place)
+    };
+    #[cfg(windows)]
+    let _ = folder;
+    Ok(made)
+}
+
 pub fn content(tool: &str, folder: &Path, data: Value) -> Result<(Snapshot, bool), String> {
     let wanted: Content = serde_json::from_value(data).map_err(|e| e.to_string())?;
     let mut content = match (&wanted.id, &wanted.text) {
@@ -221,6 +260,8 @@ pub fn content(tool: &str, folder: &Path, data: Value) -> Result<(Snapshot, bool
         (None, None) if !wanted.ids.is_empty() => {
             Snapshot::merge(wanted.ids.iter().map(|id| clip(tool, folder, id)).collect::<Result<_, _>>()?)
         }
+        (None, None) if wanted.image.is_some() => picture(folder, Path::new(&wanted.image.unwrap_or_default()))?,
+        (None, None) if !wanted.files.is_empty() => Snapshot::of_files(&wanted.files),
         (None, None) => return Err("text or id".into()),
     };
     // 图片和文件没有纯文字可用，按规则变纯文字时不动它们
@@ -271,10 +312,10 @@ fn changed(count: isize, last_try: bool) -> bool {
     }
     let ax::Program { id: source, name, .. } = ax::front().unwrap_or_default();
     // 先定下给谁，都不要就不读
-    let wanted: Vec<(String, std::path::PathBuf)> = watching()
+    let wanted: Vec<(String, std::path::PathBuf, bool)> = watching()
         .iter_mut()
         .filter(|w| !w.rules.paused && !w.rules.ignore.contains(&source) && (w.rules.remote || !marks.remote))
-        .filter_map(|w| (!std::mem::take(&mut w.skip)).then(|| (w.tool.clone(), w.folder.clone())))
+        .filter_map(|w| (!std::mem::take(&mut w.skip)).then(|| (w.tool.clone(), w.folder.clone(), w.rules.words)))
         .collect();
     if wanted.is_empty() {
         return true;
@@ -282,7 +323,7 @@ fn changed(count: isize, last_try: bool) -> bool {
     let content = match board::read() {
         Ok(content) => content,
         Err(size) => {
-            for (tool, _) in wanted {
+            for (tool, ..) in wanted {
                 runner::send(tool, "clipboard.tooBig".into(), json!({ "size": size }));
             }
             return true;
@@ -301,7 +342,14 @@ fn changed(count: isize, last_try: bool) -> bool {
         "width": pixels.map(|p| p.0), "height": pixels.map(|p| p.1), "source": source, "sourceName": name,
     });
     drop(content); // 大图别同时留两份
-    for (tool, folder) in wanted {
+    for (tool, folder, words) in wanted {
+        if words {
+            // 一大篇的多半是在搬资料，不为它把工具叫醒
+            if kind == "text" && event["text"].as_str().is_some_and(|text| text.len() < 100_000) {
+                runner::send(tool, "clipboard.changed".into(), event.clone());
+            }
+            continue;
+        }
         let kept = crate::data::with(&tool, &folder, |db| {
             db.own(|db| db.execute("INSERT OR REPLACE INTO atlas_clips (id, data) VALUES (?, ?)", (&id, &bytes)))
         });

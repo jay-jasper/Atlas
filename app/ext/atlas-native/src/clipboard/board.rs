@@ -123,6 +123,14 @@ impl Snapshot {
         Snapshot(vec![vec![(TEXT.into(), text.as_bytes().to_vec())]])
     }
 
+    pub fn of_files(paths: &[String]) -> Snapshot {
+        #[cfg(target_os = "macos")]
+        let url = |path: &String| system::url_of(std::path::Path::new(path));
+        #[cfg(windows)]
+        let url = |path: &String| url_of(path);
+        Snapshot(paths.iter().map(|path| vec![(FILE.into(), url(path).into_bytes())]).collect())
+    }
+
     fn all<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a [u8]> {
         self.0.iter().filter_map(move |item| item.iter().find(|(k, _)| k == kind).map(|(_, data)| data.as_slice()))
     }

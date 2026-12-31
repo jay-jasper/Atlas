@@ -11,10 +11,13 @@ use std::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
+use crate::guard::guard;
+
 use super::{
     emit,
     permissions::{Decision, Verdict, check, needs},
     with_store,
+    works::{self, May},
 };
 
 /// 一次还没回答的调用。回答就是调用它。
@@ -22,7 +25,7 @@ pub type Reply = Box<dyn FnOnce(Result<Value, String>) + Send>;
 
 struct Waiting {
     tool: String,
-    permission: &'static str,
+    permission: String,
     call: String,
     data: Value,
     reply: Reply,
@@ -34,21 +37,49 @@ static WAITING: Mutex<Vec<Waiting>> = Mutex::new(Vec::new());
 /// 工具 `tool` 调用了 `call`。
 pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
     let Some(permission) = needs(call) else { return reply(Err(format!("unknown:{call}"))) };
+    if works::mine(call) {
+        let (tool, call) = (tool.to_owned(), call.to_owned());
+        // 看路径可能碰到很慢的网络盘，不在界面线程上看
+        return work(&format!("{tool} files"), move || on_files(&tool, &call, data, reply));
+    }
     let verdict = with_store(|store| {
         let tool = store.get(tool).filter(|t| t.enabled)?;
         Some(check(tool.manifest.as_ref()?, &tool.grants, permission))
     });
     match verdict {
         Ok(Some(Verdict::Allowed)) => run(tool, call, data, reply),
-        Ok(Some(Verdict::Ask)) => {
-            let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
-            let asked = waiting.iter().any(|w| w.tool == tool && w.permission == permission);
-            waiting.push(Waiting { tool: tool.to_owned(), permission, call: call.to_owned(), data, reply });
-            if !asked {
-                emit(tool, "ask", json!({ "permission": permission }));
-            }
-        }
+        Ok(Some(Verdict::Ask)) => wait(tool, permission, call, data, reply),
         Ok(_) => {
+            emit(tool, "refused", json!({ "permission": permission }));
+            reply(Err(format!("denied:{permission}")));
+        }
+        Err(error) => reply(Err(error)),
+    }
+}
+
+/// 等用户决定，已经在问的不再问。
+fn wait(tool: &str, permission: &str, call: &str, data: Value, reply: Reply) {
+    let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    let asked = waiting.iter().any(|w| w.tool == tool && w.permission == permission);
+    waiting.push(Waiting { tool: tool.to_owned(), permission: permission.to_owned(), call: call.to_owned(), data, reply });
+    if !asked {
+        emit(tool, "ask", json!({ "permission": permission }));
+    }
+}
+
+/// 动文件的：看路径归哪项权限。一次可能要好几项，问完一项再走一遍这里。
+fn on_files(tool: &str, call: &str, mut data: Value, reply: Reply) {
+    match works::verdict(tool, call, &mut data) {
+        Ok(May::Yes(_)) if call == "files.launch" => if_welcome(tool, reply, move |reply| reply(works::launch(&data))),
+        Ok(May::Yes(_)) if call == "files.find" => reply(works::find(&data)),
+        Ok(May::Yes(_)) if works::LOUD.contains(&call) => {
+            let (own, call) = (tool.to_owned(), call.to_owned());
+            if_welcome(tool, reply, move |reply| works::call(&own, &call, data, reply));
+        }
+        Ok(May::Yes(_)) => works::call(tool, call, data, reply),
+        Ok(May::Ask(permission)) => wait(tool, &permission, call, data, reply),
+        Ok(May::No(permission)) if permission.is_empty() => reply(Err("denied:files".into())),
+        Ok(May::No(permission)) => {
             emit(tool, "refused", json!({ "permission": permission }));
             reply(Err(format!("denied:{permission}")));
         }
@@ -68,10 +99,10 @@ pub fn decided(tool: &str, permission: Option<&str>) {
     };
     for w in ready {
         let allowed = with_store(|store| {
-            store.get(tool).is_some_and(|t| t.enabled && t.grants.get(w.permission) == Some(&Decision::Allowed))
+            store.get(tool).is_some_and(|t| t.enabled && t.grants.get(&w.permission) == Some(&Decision::Allowed))
         });
         if allowed == Ok(true) && permission.is_some() {
-            run(tool, &w.call, w.data, w.reply);
+            answer(tool, &w.call, w.data, w.reply);
         } else {
             (w.reply)(Err(format!("denied:{}", w.permission)));
         }
@@ -85,7 +116,7 @@ pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
         use dispatch2::{DispatchQueue, DispatchRetained};
         static LINES: LazyLock<Mutex<HashMap<String, DispatchRetained<DispatchQueue>>>> = LazyLock::new(Mutex::default);
         let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
-        lines.entry(tool.to_owned()).or_insert_with(|| DispatchQueue::new("dev.atlas.tool", None)).exec_async(f);
+        lines.entry(tool.to_owned()).or_insert_with(|| DispatchQueue::new("dev.atlas.tool", None)).exec_async(|| _ = guard("替工具做的一件事", f));
     }
     #[cfg(windows)]
     {
@@ -95,7 +126,7 @@ pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
         let mut lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
         let line = lines.entry(tool.to_owned()).or_insert_with(|| {
             let (line, jobs) = channel::<Job>();
-            std::thread::spawn(move || jobs.into_iter().for_each(|job| _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))));
+            std::thread::spawn(move || jobs.into_iter().for_each(|job| _ = guard("替工具做的一件事", job)));
             line
         });
         _ = line.send(Box::new(f));
@@ -119,7 +150,7 @@ fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
 
 /// 会弹到用户面前的事：只有用户刚用过这个工具才做，由界面判断。
 fn if_welcome(tool: &str, reply: Reply, f: impl FnOnce(Reply) + Send + 'static) {
-    let go = move |welcome| if welcome == Ok(json!(true)) { f(reply) } else { reply(Err("denied:files".into())) };
+    let go = move |welcome| if welcome == Ok(json!(true)) { f(reply) } else { reply(Err("denied:now".into())) };
     on_screen(tool, "welcome", json!({}), Box::new(go));
 }
 
@@ -139,23 +170,54 @@ pub fn chosen(tool: &str, id: u32, choice: Value) {
 
 /// 已经允许了，去做。慢的放到工作线程上。
 fn run(tool: &str, call: &str, data: Value, reply: Reply) {
+    // 转交文件，对方就能读它们：自己读不到的不能借别人的手。有自带程序的官方工具除外，看不出它能读什么
+    if call == "tools.open" && data["input"]["files"].is_array() && with_store(|store| store.get(tool).is_some_and(|tool| tool.source != super::store::Source::Official || tool.manifest.as_ref().is_some_and(|all| !all.permissions.contains_key("program")))) != Ok(false) {
+        let may = works::verdict(tool, "files.info", &mut json!({ "paths": data["input"]["files"] }));
+        if !matches!(may, Ok(May::Yes(_))) {
+            return reply(Err("denied:files".into()));
+        }
+    }
+    // 加过的地址不再问
+    if call == "network.add" && let Some(host) = super::permissions::host_of(data["url"].as_str().unwrap_or_default()) && with_store(|store| store.get(tool).is_some_and(|tool| tool.hosts.contains(&host))) == Ok(true) {
+        return reply(Ok(json!(true)));
+    }
     if let Some((_, event)) = ON_SCREEN.iter().find(|(name, _)| *name == call) {
         return on_screen(tool, event, data, reply);
     }
-    if call == "files.reveal" || call == "links.open" {
+    if ["files.reveal", "files.showTrash", "files.askAccess", "links.open"].contains(&call) {
         let (call, data) = (call.to_owned(), data);
         return if_welcome(tool, reply, move |reply| {
-            let done = match (call.as_str(), data["path"].as_str(), data["url"].as_str()) {
-                ("files.reveal", Some(path), _) => crate::apps::reveal(std::path::Path::new(path)),
-                ("links.open", _, Some(url)) => super::permissions::is_link(url) && crate::apps::open_link(url),
+            let paths: Vec<_> = data["paths"].as_array().into_iter().flatten().chain([&data["path"]]).filter_map(Value::as_str).map(super::scopes::full).collect();
+            let done = match (call.as_str(), data["url"].as_str()) {
+                ("files.reveal", _) => crate::apps::reveal(&paths),
+                #[cfg(windows)]
+                ("files.showTrash", _) => std::process::Command::new("explorer").arg("shell:RecycleBinFolder").spawn().is_ok(),
+                #[cfg(not(windows))]
+                ("files.showTrash", _) => crate::apps::open(&super::scopes::full("~/.Trash")),
+                #[cfg(not(windows))]
+                ("files.askAccess", _) => crate::apps::open_link("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"),
+                ("links.open", Some(url)) => super::permissions::is_link(url) && crate::apps::open_link(url),
                 _ => false,
             };
             reply(Ok(json!(done)));
         });
     }
-    if call.starts_with("files.") {
+    if call == "files.remember" {
+        works::keep(tool, &data["paths"]);
+        return reply(Ok(Value::Null));
+    }
+    if call.starts_with("files.") && !works::does(call) {
         let (tool, call) = (tool.to_owned(), call.to_owned());
-        return if_welcome(&tool, reply, move |reply| crate::dialogs::call(&call, data, reply));
+        return if_welcome(&tool.clone(), reply, move |reply| {
+            // 亲手选的，以后就能读写它，不再问
+            let reply: Reply = if call == "files.pick" { Box::new(move |picked| {
+                if let Ok(all) = &picked {
+                    works::remember(&tool, all);
+                }
+                reply(picked);
+            }) } else { reply };
+            crate::dialogs::call(&call, data, reply);
+        });
     }
     if call == "settings.apps" {
         let (tool, id) = (tool.to_owned(), data["id"].as_str().unwrap_or_default().to_owned());
@@ -183,6 +245,53 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
                 _ => go(reply),
             }
         });
+    }
+    if call == "overlay.spot" {
+        return crate::float::spot(data["what"].as_str().unwrap_or_default(), reply);
+    }
+    if call == "overlay.place" {
+        return match serde_json::from_value(data) {
+            Ok(wanted) => crate::float::place(wanted, reply),
+            Err(error) => reply(Err(error.to_string())),
+        };
+    }
+    if call == "browser.open" {
+        let own = tool.to_owned();
+        return if_welcome(tool, reply, move |reply| works::call(&own, "browser.open", data, reply));
+    }
+    if call == "system.guide" {
+        let page = match data["what"].as_str() {
+            Some("disk") => "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles",
+            Some("calendar") => "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Calendars",
+            Some("reminders") => "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Reminders",
+            Some("microphone") => "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+            // 建一个快捷指令：系统只让它开关勿扰
+            Some("shortcut") => "shortcuts://create-shortcut",
+            _ => "",
+        };
+        return if_welcome(tool, reply, move |reply| reply(Ok(json!(!page.is_empty() && cfg!(target_os = "macos") && crate::apps::open_link(page)))));
+    }
+    if call == "shell.showEnv" || call == "shell.copyEnv" {
+        let (own, call) = (tool.to_owned(), call.to_owned());
+        return if_welcome(tool, reply, move |reply| secret_env(own, &call, data, reply));
+    }
+    if call == "language.look" {
+        // “词典”按每个字节的编号认，字母和符号也这么写
+        let word: String = data["word"].as_str().unwrap_or_default().bytes().take(600).map(|byte| format!("%{byte:02X}")).collect();
+        return if_welcome(tool, reply, move |reply| reply(Ok(json!(cfg!(target_os = "macos") && !word.is_empty() && crate::apps::open_link(&format!("dict://{word}"))))));
+    }
+    // 下载翻译的语言包，系统会弹窗问
+    if works::LOUD.contains(&call) || call == "language.translate" && data["download"] == true {
+        let (own, call) = (tool.to_owned(), call.to_owned());
+        return if_welcome(tool, reply, move |reply| works::call(&own, &call, data, reply));
+    }
+    if works::does(call) {
+        return works::call(tool, call, data, reply);
+    }
+    if call.starts_with("secrets.") {
+        // 钥匙串可能很慢
+        let (tool, call) = (tool.to_owned(), call.to_owned());
+        return work(&format!("{tool} secrets"), move || reply(with_store(|store| store.data_dir(&tool)).and_then(|folder| super::safe::call(&tool, &folder, &call, &data))));
     }
     if call.starts_with("program.") {
         let found = with_store(|store| Some((store.get(tool)?.folder.clone(), store.data_dir(tool))));
@@ -213,8 +322,16 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
                     Err(error) => reply(Err(error.clone())),
                 };
             }
+            // 工具只给路径，能不能读要先看
+            let mut data = data;
+            if call == "clipboard.write" && let Some(path) = data["image"].as_str() {
+                match works::readable_file(&tool, path) {
+                    Ok(path) => data["image"] = json!(path),
+                    Err(error) => return reply(Err(error)),
+                }
+            }
             let result = folder.and_then(|folder| match area.as_str() {
-                "selection" => crate::selection::read(),
+                "selection" => crate::selection::read().inspect(|found| works::hand(&tool, &found["files"])),
                 "windows" => crate::windows::call(&tool, &folder, &call, data),
                 "text" if call != "text.insert" => crate::expand::call(&tool, &call, data),
                 "sync" => crate::syncing::call(&tool, &folder, &call, data),
@@ -234,6 +351,25 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
         });
     }
     reply(quick(tool, call, data));
+}
+
+/// 一个环境变量的原文：Atlas 自己的小窗里给用户看，或者放进剪贴板。工具只知道做了没有。
+fn secret_env(tool: String, call: &str, data: Value, reply: Reply) {
+    let (show, name) = (call == "shell.showEnv", data["name"].as_str().unwrap_or_default().to_owned());
+    let copy = |tool: String, text: Value, reply: Reply| work(&tool.clone(), move || {
+        let folder = with_store(|store| store.data_dir(&tool));
+        reply(folder.and_then(|folder| crate::clipboard::call(&tool, &folder, "clipboard.write", json!({ "text": text, "secret": true }))).map(|_| json!("copied")));
+    });
+    let chinese = super::runner::language(&tool).starts_with("zh");
+    works::call(&tool.clone(), call, data, Box::new(move |found| match found {
+        Err(error) => reply(Err(error)),
+        Ok(text) if !show => copy(tool, text, reply),
+        Ok(text) => {
+            let shown = format!("{name}\n{}", text.as_str().unwrap_or_default());
+            let ask = json!({ "text": shown, "options": if chinese { ["复制", "关掉"] } else { ["Copy", "Close"] } });
+            on_screen(&tool.clone(), "question", ask, Box::new(move |choice| if choice == Ok(json!(0)) { copy(tool, text, reply) } else { reply(Ok(json!("shown"))) }));
+        }
+    }));
 }
 
 /// 一项选应用的设置现在有哪些，按编号。
@@ -311,7 +447,24 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             let all: Vec<super::manifest::Entry> = serde_json::from_value(data["items"].clone()).map_err(|e| e.to_string())?;
             Ok(emit(tool, "barMenu", super::manifest::menu(&all, &[], true).into()).into())
         }
+        "apps.open" => {
+            let id = data["id"].as_str().unwrap_or_default();
+            // 装了两份的，编号分不清是哪一份，所以也收位置
+            let app = super::scopes::full(id);
+            let there = app.is_absolute() && app.extension().is_some_and(|end| end == "app") && app.is_dir();
+            let place = if there { app } else { crate::apps::place_of(id).ok_or_else(|| format!("gone:{id}"))? };
+            // 不抢用户正在用的窗口
+            if data["quiet"] == true && !there {
+                return Ok(crate::apps::open_quietly(id).into());
+            }
+            Ok(crate::apps::open(&place).into())
+        }
+        "links.visit" => works::visit(&data),
+        "system.idle" => Ok(crate::clipboard::see::idle().into()),
+        "system.about" => Ok(crate::apps::about()),
         "results.set" => Ok(emit(tool, "results", super::results(&data)?).into()),
+        "job.stop" => Ok(works::cancel(tool, data["id"].as_str().unwrap_or_default()).into()),
+        "job.tell" => Ok(works::say(tool, data["id"].as_str().unwrap_or_default(), &data["data"], data["keep"] == true).into()),
         "tool.ready" => Ok(emit(tool, "ready", Value::Null).into()),
         "tool.problem" => {
             if let Some(text) = data["text"].as_str() {
@@ -335,6 +488,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "ui.guide" => Ok(emit(tool, "system", Value::Null).into()),
         "notify.close" => Ok(emit(tool, "unnotice", data).into()),
         "ui.toast" => Ok(emit(tool, "toast", data).into()),
+        "overlay.count" => Ok(emit(tool, "floats", data).into()),
         "ui.window" => Ok(emit(tool, "window", data).into()),
         "ui.look" => Ok(emit(tool, "look", data).into()),
         "ui.card" => Ok(emit(tool, "card", Value::Null).into()),

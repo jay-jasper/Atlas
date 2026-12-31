@@ -10,6 +10,8 @@ use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventSource, CG
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSNumber, NSString};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::guard::guard;
+
 /// Atlas 自己发的按键带上它，自己的监听会跳过。
 pub const OURS: i64 = 0xA71A5;
 /// `V`、`C` 在美式键盘上的位置，查不到布局时用。别的布局不一定在这，见 `key_now`。
@@ -249,13 +251,13 @@ pub fn keyboard() -> Keyboard {
 
 /// 收着键盘的窗口先收起再放回来，就不再收了。
 pub fn release_keyboard() {
-    DispatchQueue::main().exec_async(|| {
+    DispatchQueue::main().exec_async(|| _ = guard("放开键盘", || {
         let window = MainThreadMarker::new().and_then(|mtm| NSApplication::sharedApplication(mtm).keyWindow());
         if let Some(window) = window {
             window.orderOut(None);
             window.orderFrontRegardless();
         }
-    });
+    }));
 }
 
 /// 现在能选的，和它的编号。只能在主线程上叫。
@@ -280,7 +282,7 @@ pub fn keyboards() -> Vec<Vec<String>> {
 /// 打开面板时换输入法，`english` 是英文键盘；关上时换回来。只能在主线程上叫，所以排过去做。
 pub fn switch(to: Option<String>) {
     thread_local!(static BEFORE: std::cell::RefCell<Option<CFRetained<CFType>>> = const { std::cell::RefCell::new(None) });
-    DispatchQueue::main().exec_async(move || {
+    DispatchQueue::main().exec_async(move || _ = guard("换输入法", || {
         let Some(to) = to else {
             if let Some(before) = BEFORE.take() {
                 unsafe { TISSelectInputSource(&before) };
@@ -293,7 +295,7 @@ pub fn switch(to: Option<String>) {
         let Some(wanted) = wanted else { return }; // 选过的输入法后来删了
         BEFORE.with_borrow_mut(|before| _ = before.get_or_insert(now));
         unsafe { TISSelectInputSource(&wanted) };
-    });
+    }));
 }
 
 #[cfg(test)]

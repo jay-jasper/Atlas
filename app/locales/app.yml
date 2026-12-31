@@ -357,6 +357,168 @@ permission.windows.control:
 permission.network:
   zh: '连接 %{host}'
   en: 'Connect to %{host}'
+permission.files.read:
+  zh: '读%{folder}'
+  en: 'Read %{folder}'
+permission.files.write:
+  zh: '读和改%{folder}'
+  en: 'Read and change %{folder}'
+folder.home:
+  zh: 你的个人文件夹
+  en: your home folder
+folder.downloads:
+  zh: “下载”文件夹
+  en: your Downloads folder
+folder.desktop:
+  zh: 桌面
+  en: your Desktop
+folder.documents:
+  zh: “文稿”文件夹
+  en: your Documents folder
+folder.pictures:
+  zh: “图片”文件夹
+  en: your Pictures folder
+folder.movies:
+  zh: “影片”文件夹
+  en: your Movies folder
+folder.music:
+  zh: “音乐”文件夹
+  en: your Music folder
+folder.other:
+  zh: ' %{path}'
+  en: '%{path}'
+permission.shell:
+  zh: '运行 %{program} 命令'
+  en: 'Run the %{program} command'
+permission.shell.script:
+  zh: 运行你自己写的脚本
+  en: Run your own scripts
+permission.apps.read:
+  zh: 看装了和开着哪些应用
+  en: See which apps are installed and open
+permission.apps.open:
+  zh: 打开别的应用
+  en: Open other apps
+permission.apps.control:
+  zh: 退出和隐藏别的应用
+  en: Quit and hide other apps
+permission.apps.terminal:
+  zh: 看你在哪个终端标签页，替你切过去
+  en: See which terminal tab you’re in and switch to one
+permission.agents.hooks:
+  zh: 在 Claude Code、Codex 的设置里加几行，看会话的状态
+  en: Add lines to Claude Code and Codex settings to follow session state
+permission.menus.finder:
+  zh: 在访达右键菜单里放几项
+  en: Add items to Finder’s right-click menu
+permission.apps.updates:
+  zh: 联网查应用的新版本
+  en: Check online for app updates
+permission.apps.remove:
+  zh: 卸载应用，清掉它留下的文件
+  en: Uninstall apps and what they leave behind
+permission.apps.install:
+  zh: 安装和更新应用
+  en: Install and update apps
+permission.processes.read:
+  zh: 看哪些程序在运行
+  en: See which programs are running
+permission.processes.end:
+  zh: 结束别的程序
+  en: End other programs
+permission.system.awake:
+  zh: 让电脑先别睡
+  en: Keep the computer awake
+permission.system.read:
+  zh: 看电脑的状态：处理器、网络、接口、哪些程序在忙，谁在用摄像头和麦克风
+  en: See how your Mac is doing, including CPU, network, ports, busy programs and what uses the camera and microphone
+permission.system.hosts:
+  zh: 改 Hosts 文件
+  en: Change the hosts file
+permission.system.proxy:
+  zh: 改网络代理
+  en: Change the network proxy
+permission.system.power:
+  zh: 锁屏、睡眠、注销、重启、关机
+  en: Lock, sleep, log out, restart and shut down
+permission.system.disks:
+  zh: 看接了哪些磁盘，推出它们
+  en: See connected disks and eject them
+permission.system.switches:
+  zh: 看和改系统的开关，例如深色模式、Wi-Fi
+  en: See and change system switches like dark mode and Wi-Fi
+permission.system.trash:
+  zh: 清空废纸篓
+  en: Empty the Trash
+permission.media.control:
+  zh: 看正在放什么，控制播放
+  en: See what’s playing and control it
+permission.network.any:
+  zh: 连接任意网络地址
+  en: Connect to any network address
+permission.files.scan:
+  zh: 看磁盘上的文件叫什么、有多大（不看内容）
+  en: See file names and sizes on your disk (not contents)
+permission.files.tidy:
+  zh: 把你选的文件移到废纸篓
+  en: Move files you choose to the Trash
+permission.caches.clear:
+  zh: 把能自动重建的缓存移到废纸篓
+  en: Move caches that rebuild themselves to the Trash
+permission.browser.bookmarks:
+  zh: 搜各个浏览器的书签
+  en: Search bookmarks in your browsers
+permission.browser.history:
+  zh: 搜各个浏览器的浏览历史
+  en: Search browsing history in your browsers
+permission.messages.codes:
+  zh: 从新短信里找验证码
+  en: Find codes in your text messages
+permission.elements.read:
+  zh: 看别的应用有哪些菜单和菜单栏图标
+  en: See other apps’ menus and menu bar icons
+permission.elements.press:
+  zh: 替你点别的应用的菜单和菜单栏图标
+  en: Click other apps’ menus and menu bar icons for you
+permission.windows.switcher:
+  zh: 按住快捷键时列出所有窗口，替你切换、关掉（工具看不到标题、画面和你打的字）
+  en: List your windows while you hold a shortcut, and switch or close them for you (the tool can’t see titles, pictures or what you type)
+permission.windows.dock:
+  zh: 鼠标停在程序坞图标上时列出它的窗口，再点一次就隐藏（工具看不到是哪个应用）
+  en: Show an app’s windows when you point at its Dock icon, and hide it on a second click (the tool can’t see which app)
+permission.overlay.shortcuts:
+  zh: 按住 ⌘ 时列出当前应用的快捷键，点一下替你执行（工具看不到你按了什么）
+  en: List the current app’s shortcuts while you hold ⌘ and run the one you click (the tool can’t see what you press)
+permission.calendar.read:
+  zh: 看你的日历
+  en: See your calendars
+permission.calendar.write:
+  zh: 新建、修改和删除日程
+  en: Add, change and delete events
+permission.reminders.read:
+  zh: 看你的提醒事项
+  en: See your reminders
+permission.reminders.write:
+  zh: 给提醒事项打勾，新建和修改
+  en: Tick off, add and change reminders
+permission.browser.tab:
+  zh: 看浏览器正开着哪个网页
+  en: See the page open in your browser
+permission.shell.env:
+  zh: 看和改终端的环境变量
+  en: See and change your shell’s variables
+permission.microphone:
+  zh: 用麦克风
+  en: Use the microphone
+permission.audio.system:
+  zh: 听电脑和别的应用的声音
+  en: Hear system audio and other apps
+permission.audio.mix:
+  zh: 看哪些应用在出声，调它们的音量
+  en: See which apps are playing and change their volume
+permission.audio.control:
+  zh: 切换音频设备，调音量
+  en: Switch sound devices and change the volume
 permission.is.allowed:
   zh: 已允许
   en: Allowed
@@ -384,6 +546,12 @@ tool.silent:
 tool.failed:
   zh: '%{tool}没能启动：%{reason}'
   en: '%{tool} couldn’t start: %{reason}'
+tool.escaped:
+  zh: 你连按三下 Esc 停掉了它
+  en: You stopped it by pressing Esc three times
+tool.escapedNote:
+  zh: '已停掉%{tool}'
+  en: 'Stopped %{tool}'
 tool.restart:
   zh: 重新启动
   en: Restart
@@ -981,9 +1149,48 @@ permission.selection.read:
 permission.tools.open:
   zh: '把结果交给别的工具'
   en: 'Hand results to other tools'
+permission.input.sources:
+  zh: '看和切换输入法'
+  en: 'See and change the input source'
+permission.overlay:
+  zh: '在别的窗口上面显示小窗'
+  en: 'Show small windows above other apps'
+permission.overlay.cover:
+  zh: '盖住整个屏幕（连按三下 Esc 一定能关）'
+  en: 'Cover the whole screen (pressing Esc three times always closes it)'
+permission.screen.capture:
+  zh: '截取你在屏幕上框的那一块'
+  en: 'Capture the part of the screen you select'
+permission.input.show:
+  zh: '把你按的键显示在屏幕上（输密码时不显示，工具看不到按了什么）'
+  en: 'Show the keys you press on screen (never while you type a password, and the tool can’t see them)'
+permission.input.keyboard:
+  zh: '拦下、改掉按键（工具看不到你打了什么，按 ⌃⌥⌘⎋ 马上停）'
+  en: 'Hold back and change key presses (the tool can’t see what you type, and ⌃⌥⌘⎋ stops it)'
+permission.input.mouse:
+  zh: '改鼠标键、滚轮和指针速度'
+  en: 'Change mouse buttons, the wheel and pointer speed'
+permission.input.lock:
+  zh: '暂时锁住键盘和触控板，屏幕变黑（按住 3 秒能解开）'
+  en: 'Lock the keyboard and trackpad for a while and black out the screen (hold for 3 seconds to unlock)'
+permission.camera:
+  zh: '用摄像头'
+  en: 'Use the camera'
+permission.system.stage:
+  zh: '演示时藏起桌面图标、打开勿扰，结束就还原'
+  en: 'Hide desktop icons and turn on Do Not Disturb while presenting, then put them back'
+permission.links.visit:
+  zh: '你没在用它的时候，也打开网页和文件'
+  en: 'Open links and files even when you’re not using it'
 permission.links.open:
   zh: '用浏览器打开网址'
   en: 'Open links in your browser'
+permission.network.share:
+  zh: '在你的局域网里开临时网页，收到的存进“下载”'
+  en: 'Open a temporary page on your local network and save what arrives to Downloads'
+permission.links.handle:
+  zh: '登记成默认浏览器，决定链接用哪个打开'
+  en: 'Be your default browser and choose where links open'
 permission.tools.run:
   zh: '替你运行别的工具的命令'
   en: 'Run other tools’ commands for you'
@@ -993,6 +1200,9 @@ permission.activity.read:
 permission.network.custom:
   zh: 连接你填写的地址
   en: Connect to addresses you enter
+manifest.runs:
+  zh: '要运行的命令写得不对，或者没申请 shell 权限：%{detail}'
+  en: 'A command under runs is wrong, or its shell permission is missing: %{detail}'
 manifest.results:
   zh: '“结果”写得不对，或者没申请读选中的内容：%{detail}'
   en: 'The results pattern is wrong, or selection.read is missing: %{detail}'

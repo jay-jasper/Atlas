@@ -33,6 +33,7 @@ export interface Hotkey {
 export const commands = {
   /** 编号相同就换掉。存不了返回 `false`，一个工具最多 100 条。 */
   save: (command: CustomCommand) => call<boolean>("commands.save", command),
+  /** 去掉一条用 `save` 建的。 */
   delete: (id: string) => call<boolean>("commands.delete", { id }),
   /** 换掉几条命令的快捷键，例如导入别的软件的设置。Atlas 会先问用户，不答应返回 `false`。 */
   setHotkeys: (keys: Record<string, string>) => call<boolean>("commands.hotkeys", { keys }),

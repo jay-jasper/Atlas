@@ -10,14 +10,26 @@ import { accent, Line, Symbol, Toggle } from "./parts";
 import { Badge } from "./RowIcon";
 
 /** 名字固定的权限，和 Rust 那边的权限表对应。 */
-type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "tools.run" | "program" | "ai.ask";
+type Fixed = "notifications" | "clipboard.write" | "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "links.handle" | "links.visit" | "rates.read" | "tools.run" | "program" | "ai.ask" | "shell.script" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "screen.capture" | "input.show" | "input.keyboard" | "input.mouse" | "input.lock" | "camera" | "system.stage" | "apps.control" | "apps.terminal" | "agents.hooks" | "menus.finder" | "apps.updates" | "apps.remove" | "apps.install" | "processes.read" | "processes.end" | "system.awake" | "input.sources" | "system.read" | "system.hosts" | "system.proxy" | "system.power" | "system.disks" | "system.switches" | "system.trash" | "media.control" | "network.any" | "network.share" | "files.scan" | "files.tidy" | "caches.clear" | "browser.bookmarks" | "browser.history" | "messages.codes" | "calendar.read" | "calendar.write" | "reminders.read" | "reminders.write" | "browser.tab" | "elements.read" | "elements.press" | "windows.switcher" | "windows.dock" | "overlay.shortcuts" | "shell.env" | "microphone" | "audio.system" | "audio.mix" | "audio.control";
 
-export const permissionName = (name: string) =>
-  name.startsWith("network:") ? t("permission.network", { host: name.slice(8) }) : t(`permission.${name as Fixed}`);
+/** 用户认得的文件夹说名字，别的写位置。 */
+const FOLDERS = { "~": "home", "~/Downloads": "downloads", "~/Desktop": "desktop", "~/Documents": "documents", "~/Pictures": "pictures", "~/Movies": "movies", "~/Music": "music" } as const;
+const folderName = (path: string) => (path in FOLDERS ? t(`folder.${FOLDERS[path as keyof typeof FOLDERS]}`) : t("folder.other", { path }));
+
+export function permissionName(name: string): string {
+  const at = name.indexOf(":");
+  const [kind, rest] = at < 0 ? [name, ""] : [name.slice(0, at), name.slice(at + 1)];
+  if (kind === "network") return t("permission.network", { host: rest });
+  if (kind === "shell") return t("permission.shell", { program: rest.split("/").at(-1)! });
+  if (kind === "files.read") return t("permission.files.read", { folder: folderName(rest) });
+  if (kind === "files.write") return t("permission.files.write", { folder: folderName(rest) });
+  return t(`permission.${name as Fixed}`);
+}
+const symbolOf = (name: string) => SYMBOLS[name as Fixed] ?? (name.startsWith("files.") ? "folder.fill" : name.startsWith("shell:") ? "terminal.fill" : "network");
 
 const SYMBOLS: Record<Fixed, string> = {
   notifications: "bell.fill", "clipboard.write": "doc.on.clipboard", "clipboard.read": "doc.on.clipboard", "text.insert": "character.cursor.ibeam", "text.triggers": "keyboard",
-  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "rates.read": "dollarsign.circle", "tools.run": "play.fill", program: "terminal.fill", "ai.ask": "sparkles",
+  "windows.control": "macwindow", "selection.read": "text.cursor", "network.custom": "network", "activity.read": "waveform.path.ecg", "tools.open": "square.grid.2x2", "links.open": "link", "links.handle": "arrow.triangle.branch", "links.visit": "arrow.up.forward.square", "rates.read": "dollarsign.circle", "tools.run": "play.fill", program: "terminal.fill", "shell.script": "applescript.fill", "ai.ask": "sparkles", "apps.read": "square.grid.2x2", "apps.open": "arrow.up.forward.app", overlay: "macwindow.on.rectangle", "overlay.cover": "rectangle.inset.filled", "screen.capture": "camera.viewfinder", "input.show": "command", "input.keyboard": "keyboard", "input.mouse": "computermouse.fill", "input.lock": "lock.fill", camera: "video.fill", "system.stage": "play.rectangle", "apps.control": "xmark.app", "apps.terminal": "terminal", "agents.hooks": "point.topleft.down.curvedto.point.bottomright.up", "menus.finder": "filemenu.and.selection", "apps.updates": "arrow.down.app", "apps.remove": "trash", "apps.install": "square.and.arrow.down", "processes.read": "cpu", "processes.end": "xmark.octagon", "system.awake": "cup.and.saucer", "input.sources": "keyboard", "system.read": "info.circle", "system.hosts": "server.rack", "system.proxy": "arrow.triangle.branch", "system.power": "power", "system.disks": "externaldrive", "system.switches": "switch.2", "system.trash": "trash", "media.control": "playpause", "network.any": "globe", "network.share": "iphone.radiowaves.left.and.right", "files.scan": "internaldrive", "files.tidy": "trash", "caches.clear": "sparkles", "browser.bookmarks": "book.fill", "browser.history": "clock.arrow.circlepath", "messages.codes": "message.fill", "calendar.read": "calendar", "calendar.write": "calendar.badge.plus", "reminders.read": "checklist", "reminders.write": "checklist.checked", "browser.tab": "safari", "elements.read": "filemenu.and.selection", "elements.press": "cursorarrow.click", "windows.switcher": "rectangle.on.rectangle", "windows.dock": "dock.rectangle", "overlay.shortcuts": "command", "shell.env": "terminal", microphone: "mic.fill", "audio.system": "waveform", "audio.mix": "slider.vertical.3", "audio.control": "hifispeaker.fill",
 };
 /** 工具的图标，右下角是它要的那项权限。 */
 export function Asking(props: { tool?: Tool; permission?: string; colors: Colors }) {
@@ -27,7 +39,7 @@ export function Asking(props: { tool?: Tool; permission?: string; colors: Colors
       <If when={props.permission}>
         {(name) => (
           <View style={{ position: "absolute", right: -2, bottom: -4, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: props.colors.panel, boxShadow: "0 1px 4px rgba(0, 0, 0, 0.25)" }}>
-            <Symbol name={SYMBOLS[name() as Fixed] ?? "network"} size={11} color={accent()} />
+            <Symbol name={symbolOf(name())} size={11} color={accent()} />
           </View>
         )}
       </If>
@@ -39,7 +51,7 @@ export function Asking(props: { tool?: Tool; permission?: string; colors: Colors
 export function PermissionIcon(props: { name: string; colors: Colors }) {
   return (
     <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: alpha(accent(), 0.14) }}>
-      <Symbol name={SYMBOLS[props.name as Fixed] ?? "network"} size={13} color={accent()} />
+      <Symbol name={symbolOf(props.name)} size={13} color={accent()} />
     </View>
   );
 }

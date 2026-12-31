@@ -38,7 +38,9 @@ export interface Shown extends Activity {
   name: string;
 }
 export const activity = {
+  /** 正在忙什么。同一个 `id` 再说一次是更新。 */
   set: (one: Activity) => post("activity.set", one),
+  /** 这件事做完了。 */
   end: (id: string) => post("activity.set", { id, title: "" }),
   /** 用户按了自己哪件事上的哪个按钮。工具一加载就登记，只登记一次。 */
   onButton(handle: (id: string, button: string) => void): void {

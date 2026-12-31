@@ -13,5 +13,6 @@ export interface Notice {
 }
 /** 返回有没有显示出来；系统不让发时，Atlas 会改成屏幕下方的一句话。 */
 export const notify = Object.assign((notice: Notice) => call<boolean>("notify.show", notice), {
+  /** 收回一条。 */
   close: (id: string) => post("notify.close", { id }),
 });
