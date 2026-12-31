@@ -873,7 +873,7 @@ impl Tools {
     pub fn install(sys: System, folder: String) -> Result<String, String> {
         atlas_only(&sys)?;
         let folder = PathBuf::from(folder);
-        let source = if tools::official().contains(&folder) { Source::Official } else { Source::Folder };
+        let source = if tools::is_official(&folder) { Source::Official } else { Source::Folder };
         let id = tools::with_store(|s| if s.source_of(&folder).is_some() { s.install_package(&folder) } else { s.install(&folder, source) })?
             .map_err(|p| p.to_string())?;
         tools::stop(&id);

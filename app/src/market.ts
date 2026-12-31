@@ -118,9 +118,21 @@ export function setAutoUpdate(on: boolean): void {
 
 /** 重新算哪些装了、哪些有新版。装、卸、换语言以后都要调。 */
 export const refreshMarket = () => found.set(Tools.market(languages()) as unknown as Found);
-export async function loadBundled(): Promise<void> {
-  const folders = (await Tools.official()) ?? [];
-  setBundled(await Promise.all(folders.map(async (folder) => fromNative(await Tools.inspect(folder, languages())))));
+let loading: { speaks: string; done: Promise<void> } | undefined;
+/** 启动和打开主界面几乎同时要，合成一次。换了语言要重新读。 */
+export function loadBundled(): Promise<void> {
+  const speaks = languages().join();
+  if (loading?.speaks === speaks) return loading.done;
+  const mine: NonNullable<typeof loading> = { speaks, done: readBundled(() => loading === mine).finally(() => loading === mine && (loading = undefined)) };
+  loading = mine;
+  return mine.done;
+}
+/** 一个个读，不一起读：一起读会一下子多出近百个线程。 */
+async function readBundled(wanted: () => boolean): Promise<void> {
+  const speaks = languages();
+  const read: Tool[] = [];
+  for (const folder of (await Tools.official()) ?? []) read.push(fromNative(await Tools.inspect(folder, speaks)));
+  if (wanted()) setBundled(read);
 }
 
 /** 市场怎么排：官方在前、新上架、最近更新、小的在前。 */

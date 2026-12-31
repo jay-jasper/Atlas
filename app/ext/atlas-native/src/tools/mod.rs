@@ -177,7 +177,7 @@ pub fn inspect(folder: &Path, wanted: &[String]) -> Value {
     tool.reload();
     if let Ok(Some((source, repo))) = with_store(|store| store.source_of(folder)) {
         (tool.source, tool.repo) = (source, repo);
-    } else if official().iter().any(|f| f == folder) {
+    } else if is_official(folder) {
         tool.source = store::Source::Official;
     }
     let id = tool.manifest.as_ref().map(|m| m.id.clone()).unwrap_or_default();
@@ -227,9 +227,9 @@ pub fn stop(id: &str) {
     runner::stop(id.to_owned());
 }
 
-/// 随 Atlas 一起来的工具所在的文件夹。
+/// 随 Atlas 一起来的工具都在哪个文件夹里，和每个工具里面还有一层什么。
 /// 打包好的在 `Contents/Resources/tools/` 里，开发时在仓库的 `tools/*/dist` 里。
-pub fn official() -> Vec<PathBuf> {
+fn official_place() -> Option<(PathBuf, &'static str)> {
     let beside = |exe: PathBuf| {
         let folder = exe.canonicalize().ok()?.parent()?.to_owned();
         Some(if cfg!(windows) { folder.join("nsh/assets/tools") } else { folder.parent()?.join("Resources/tools") })
@@ -238,9 +238,22 @@ pub fn official() -> Vec<PathBuf> {
     let (root, inner) = match packaged.filter(|p| p.is_dir()) {
         Some(root) => (root, ""),
         None if cfg!(debug_assertions) => (Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools"), "dist"),
-        None => return vec![],
+        None => return None,
     };
-    let Ok(entries) = root.canonicalize().and_then(std::fs::read_dir) else { return vec![] };
+    Some((root.canonicalize().ok()?, inner))
+}
+
+/// 这个文件夹是不是随 Atlas 一起来的工具。只看位置，不读清单：每查一个工具都要问一次，读全部清单的话，工具一多启动就要好几秒。
+pub fn is_official(folder: &Path) -> bool {
+    let Some(((root, inner), folder)) = official_place().zip(folder.canonicalize().ok()) else { return false };
+    let own = if inner.is_empty() { Some(folder.as_path()) } else { folder.parent().filter(|_| folder.ends_with(inner)) };
+    own.and_then(Path::parent) == Some(&root)
+}
+
+/// 随 Atlas 一起来的工具所在的文件夹。要读每个工具的清单，别在循环里调。
+pub fn official() -> Vec<PathBuf> {
+    let Some((root, inner)) = official_place() else { return vec![] };
+    let Ok(entries) = std::fs::read_dir(root) else { return vec![] };
     // 别的系统的工具不列
     let runs_here = |p: &PathBuf| std::fs::read_to_string(p.join("atlas.json")).is_ok_and(|text| !matches!(manifest::parse(&text), Err(e) if e.key == "manifest.platform"));
     let mut found: Vec<_> = entries.flatten().map(|e| e.path().join(inner)).filter(runs_here).collect();
@@ -251,6 +264,18 @@ pub fn official() -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn official_tools_are_known_by_place() {
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools");
+        let dist = tools.join("clipboard/dist");
+        if dist.is_dir() {
+            assert!(is_official(&dist));
+        }
+        for other in [tools.join("clipboard"), tools.clone(), tools.join("clipboard/没有/dist"), std::env::temp_dir()] {
+            assert!(!is_official(&other), "{other:?}");
+        }
+    }
 
     #[test]
     fn widget_content_is_checked() {
