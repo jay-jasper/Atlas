@@ -1,11 +1,11 @@
 # 写一个工具
 
-给第三方作者看的。只想用 Atlas，看[使用说明](USER_GUIDE.md)。
+给第三方作者看的。只想用 Atlas，看[使用说明](USER_GUIDE.md)。每个函数怎么写、要哪项权限，查[开发包里的函数](SDK.md)。
 
 - [从头到尾](#从头到尾)
 - [一个完整的小工具](#一个完整的小工具)
 - [清单](#清单)：[语言](#语言)、[介绍](#介绍)、[快捷键](#快捷键)、[样子](#样子)、[设置](#设置)、[权限](#权限)
-- [开发包](#开发包)：[图标和菜单栏](#自己的图标和菜单栏图标)
+- [开发包](#开发包)：[做得久的事](#做得久的事)、[出错](#出错)、[少占用](#少占用)、[图标和菜单栏](#自己的图标和菜单栏图标)
 - [自带本地程序](#自带本地程序)
 - [试](#试)：[写测试](#写测试)、[装不上时](#装不上时)
 - [发布](#发布)、[进市场](#进市场)
@@ -14,10 +14,10 @@
 
 | 步 | 做什么 | 结果 |
 |---|---|---|
-| 1 | 装 NSH 0.11，在 [模板](https://github.com/jay-jasper/atlas-tool-template) 上点 **Use this template** 建自己的仓库，加开源许可证 | 能构建的空工具 |
+| 1 | 装 NSH 0.12，在 [模板](https://github.com/jay-jasper/atlas-tool-template) 上点 **Use this template** 建自己的仓库，加开源许可证 | 能构建的空工具 |
 | 2 | 写 `atlas.json`：编号、名字、命令、快捷键、权限和理由 | Atlas 知道它是什么、要什么 |
 | 3 | 写 `App.tsx`，只用 `atlas-sdk`；文字放 `locales/app.yml` | 界面 |
-| 4 | 开发包做不到的，在 `rust/` 写一个本地程序，和界面用一行一个 JSON 说话 | 可以没有这一步 |
+| 4 | 开发包做不到的，在 `rust/` 写一个本地程序，和界面用一行一个 JSON 说话 | 多数工具没有这一步：读写文件、上网、跑命令、认图、系统信息开发包都有 |
 | 5 | `./build.sh`；Atlas 设置的“高级”里打开开发者模式，选 `dist` 文件夹 | 之后每次构建自动重新加载 |
 | 6 | 把版本改大，推同样的标签，例如 `v1.0.0` | Actions 打包、附构建证明、放进 Release |
 | 7 | 把仓库链接给别人，在开发者模式里就能装 | 不进市场也能用 |
@@ -32,7 +32,7 @@
 - `locales/app.yml`：界面上的字，每种语言一行。
 - `nsh.json`：依赖。
 
-工具在自己的引擎里运行，读不到文件和别的工具的数据，只能访问清单里写明的网站，只能调用 `atlas-sdk` 里的函数。需要权限的函数会先问用户。
+工具在自己的引擎里运行，看不到别的工具的数据，只能碰清单里写明的文件夹、网站和命令，只能调用 `atlas-sdk` 里的函数。需要权限的函数会先问用户。
 
 ## 一个完整的小工具
 
@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.5`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.6`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -128,6 +128,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `results` | 一条正则。用户选中的文字对得上，打开 Atlas 时就叫工具先给答案，最多 6 条，用 `results(找答案的函数)` 登记。要 `selection.read`，不要在里面联网 |
 | `widget` | 首页卡片：`"list"` 由工具用 `widget.set` 填内容，最多 5 行，要是后台工具；或者列 1 到 8 条命令的编号。用户能把卡片放到桌面上 |
 | `looks` | 工具自己配的几套样子，见下面“样子” |
+| `runs` | 要跑的命令，见下面“命令” |
 | `background` | 一直运行。不写的，5 分钟没用就停掉，下次用时再启动。安装页会写明 |
 | `leave` | 停用或删除前要先把系统还原。配合 `beforeLeaving` |
 
@@ -219,33 +220,53 @@ Atlas 的“工具”页只管每个工具都有的：开关、放不放首页�
 
 `permissions` 是权限和理由。理由直接给用户看，写清楚拿来做什么。
 
+函数和权限怎么对应，查[开发包里的函数](SDK.md)。带冒号的，后面写上具体的东西，一项一个理由：
+
 | 权限 | 能做什么 | 问用户 |
 |---|---|---|
-| `clipboard.write` | 写剪贴板 | 不问 |
-| `notifications` | 发系统通知 | 不问 |
-| `network:主机名` | 连这一个网站 | 不问，安装时列出 |
+| `files.read:~/Downloads` | 读这个文件夹，连里面的。登录文件、密钥、浏览器和钥匙串的数据，给了上层也读不到 | 第一次用时问 |
+| `files.write:~/Downloads` | 读和写这个文件夹。删是移到废纸篓，能撤销 | 第一次用时问 |
+| `shell:git` | 跑这个命令，怎么跑写在 `runs` 里 | 第一次用时问 |
+| `network:api.example.com` | 连这一个网站 | 不问，安装时列出 |
 | `network.custom` | 连用户自己填的地址，用 `addAddress` 登记，会再问一次 | 不问 |
-| `tools.open` | 把结果交给别的工具 | 不问 |
-| `links.open` | 用浏览器打开网址 | 不问 |
-| `rates.read` | 问 Atlas 现在的汇率 | 不问 |
-| `activity.read` | 看别的工具正在忙什么、做成没有 | 不问 |
-| `clipboard.read` | 读剪贴板 | 第一次用时问 |
-| `selection.read` | 读用户选中的内容 | 第一次用时问 |
-| `text.insert` | 往用户正在用的应用里放文字 | 第一次用时问 |
-| `text.triggers` | 用户打缩写时换成内容 | 第一次用时问 |
-| `windows.control` | 移动窗口、看接了几块屏、在后台打开应用 | 第一次用时问 |
-| `tools.run` | 替用户运行别的工具的命令 | 第一次用时问 |
-| `ai.ask` | 用用户在 Atlas 里接好的 AI | 第一次用时问，会写明发给哪一家 |
-| `program` | 运行包里自带的本地程序 | 第一次用时问 |
+
+用户在选文件的窗口里选的、从别处拖来的、交过来的文件，不用写权限就能读写，工具重开以后也还能用。能这样做的，就别要整个文件夹。
+
+别的权限没有冒号，名字就是全部，例如 `clipboard.read`、`screen.capture`、`system.hosts`。要系统权限的（录屏、辅助功能、完全磁盘访问），Atlas 会带用户去开，工具不用管。
+
+### 命令
+
+`shell.run` 只能跑清单里写好的，工具填的只是空，不能拼出别的命令：
+
+```json
+"runs": {
+  "log": { "program": "git", "args": ["log", "--oneline", "-n", { "name": "count", "like": "[0-9]{1,3}" }] }
+},
+"permissions": { "shell:git": { "zh": "列出最近的提交", "en": "Lists recent commits" } }
+```
+
+```tsx
+const { code, out } = await shell.run("log", { count: "20" });
+```
+
+`like` 是正则，填的要整个对得上；要填好几个的加 `"many": true`。不经过终端那一层，`sh`、`python`、`osascript` 这类什么都能干的不收。
+
+用户自己写的脚本用 `shell.script`，要 `shell.script` 权限。没装的命令先用 `shell.has` 看一眼，给一句怎么装。
 
 ## 开发包
 
-函数的说明都写在 `sdk/src/` 的注释里。常用的：
+全部函数在[开发包里的函数](SDK.md)。要读文件、上网、认图、看系统，先去那里找，找不到再想自己带程序：用开发包的不用编译、不用签名，安装包小，Mac 和 Windows 一份就够，出了错也只坏那一件事。
+
+常用的：
 
 - **界面：** `List`、`Grid`（一格一张图，方向键上下左右都能走）、`Form` 和里面的 `TextField`（`secret` 是密码）、`Choices`、`Toggle`、`Button`，看图用 `Floating`。`List` 要写 `selectFirst`：只有用户在搜索时才预选第一条。
 - **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 会先回到窗口下面的那个应用，再放进去。
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
+- **文件：** `files.read`、`write`、`list`、`move`、`trash`、`watch`；`files.undo` 撤销一次搬、抄、删。路径能写 `~/…`。
+- **上网：** 普通的接口用 `fetch`。请求里要密钥的用 `net.send`，`net.page` 把网页读成正文或订阅源，`net.upload`、`net.download` 有进度、断了接着传。密钥放 `secrets.set`，请求头里写 `{ secret: "名字" }`，由 Atlas 填，工具自己也读不回来。
+- **图：** `image`、`vision` 收一个路径，`screen.pick` 让用户框一块。得到的是 `Held`：Atlas 替你拿着，`path` 能直接给 `<Image src>`，要留下就 `keep`，工具停了就清掉。
+- **浮在屏幕上的：** `overlay.open` 放一块自己画的，不抢键盘；里面用 `<Tip>` 就和系统的提示一个样子。只说一句话的用 `overlay.hint`。
 - **正在做、要告诉用户的：** `setProblem("原因")` 写在工具页最上面和大窗口底边，好了传 `null`。
 - **剪贴板：** `clipboard` 读写和跟着变化，`queue` 排队粘贴。`isSecret` 认出像密钥的内容，`mask` 把它打码。
 - **结果：** `insert`、`copyText`、`toast`、`notify`、`working`（正在做，能取消），`activity.set` 让刘海岛显示进度，还能放按钮，见下面“刘海岛”，`activity.outcomes` 知道别的工具做成没有。
@@ -259,6 +280,42 @@ Atlas 的“工具”页只管每个工具都有的：开关、放不放首页�
 - **存东西：** `db` 是加密的数据库，`sync` 跟着用户选的文件夹同步。
 - **菜单栏图标：** 见下面一节。
 - **停用和删除：** 改了系统设置的，在清单里写 `leave`，用 `beforeLeaving(async () => { … })` 还原。最多等 60 秒。
+
+### 做得久的事
+
+扫文件夹、传文件、认图这些返回的是 `Job`：能 `await`，也能 `stop()`，有的会说做到哪了。
+
+```tsx
+const job = net.download(url, "~/Downloads/a.zip", { onProgress: (part) => done.set(part) });
+cancel = job.stop;
+const { path } = await job; // 真正放在哪，有同名的会加编号
+```
+
+它们在 Atlas 的另一个程序里跑，界面不会卡。做到一半那个程序出了错，只有这一件失败（`failed:broken`），别的照常，再调用一次就行。
+
+`onBattery`、`files.watch` 这类一直听着的，返回一个停下用的函数，界面关了要叫它。那个程序重启后 Atlas 会替你重新听上，所以**同样的内容可能会再说一遍**，不要当成刚发生的变化。
+
+### 出错
+
+没做成会抛 `AtlasError`，`message` 是能直接给用户看的一句话，按用户的语言写。`perform` 和动作的 `run` 里抛出来的，Atlas 会自己显示。要分情况的看 `code`：
+
+| `code` | 意思 | 一般怎么办 |
+|---|---|---|
+| `denied` | 用户没给权限，或者不归你管 | 别反复试，界面上写清楚少了什么 |
+| `system` | macOS 没给 Atlas 权限，`detail` 是哪一项 | 给一个去打开的按钮 |
+| `gone` | 文件、窗口、程序不在了 | 从列表里去掉，重新读一遍 |
+| `limit` | 太大、太多、太久 | 分开做，或者告诉用户上限 |
+| `unsupported` | 这个系统没有 | 不要在那个系统上露出这个功能 |
+| `failed` | 做了，没成 | 让用户能再试一次 |
+
+工具自己崩了，Atlas 会停掉它，别的工具和 Atlas 都不受影响，下次用时重新启动。所以要紧的东西马上存进 `db`，不要只放在内存里。
+
+### 少占用
+
+- 不要定时去问。有 `on…`、`watch` 的就用它，没变化时一点不耗。非要定时，界面关着就停下或者放慢。
+- 每个工具最多用 128 MB 内存，一段代码最多连着跑 2 秒。大文件用 `files.lines`、`files.part` 一段段读，算指纹、找重复、量大小交给 `files`，内容不用进工具。
+- 不是真的要一直看着的，不写 `background`。不写的，5 分钟没用就停掉，下次打开很快。
+- 列表里的小图用 `image.thumb`、`files.icons`，同一种文件问一次就够，不要把原图放进列表。
 
 ### 用 AI
 
@@ -398,7 +455,9 @@ menuBar.onItem((id) => …);
 
 ## 自带本地程序
 
-开发包做不到的，可以在包里带自己的程序：放在 `bin/<系统>-<架构>/`，例如 `bin/macos-aarch64/`；脚本放 `bin/any/`。要 `program` 权限。只带了别的系统的程序也能装，这台电脑上就不会问这项权限；依赖它的命令要写 `platforms`，免得点了没反应。
+先查[开发包里的函数](SDK.md)，确定没有再带。真的需要的多半是：要自己的编解码或模型、一直处理画面和声音、接一种特别的设备。
+
+在包里带自己的程序：放在 `bin/<系统>-<架构>/`，例如 `bin/macos-aarch64/`；脚本放 `bin/any/`。要 `program` 权限。只带了别的系统的程序也能装，这台电脑上就不会问这项权限；依赖它的命令要写 `platforms`，免得点了没反应。
 
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 

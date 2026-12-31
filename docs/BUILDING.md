@@ -1,6 +1,6 @@
 # 构建和打包
 
-需要 macOS 14 以上、Xcode 命令行工具、稳定版 Rust 和 NSH 0.11。
+需要 macOS 14 以上、Xcode 命令行工具、稳定版 Rust 和 NSH 0.12。
 
 ```bash
 app/package.sh                                   # 只能在本机用
@@ -18,7 +18,7 @@ app/package.sh "Developer ID Application: …"     # 给别人用，还要公证
 
 ## Windows
 
-要在 Windows 10 以上、装了稳定版 Rust、Visual Studio 的 C++ 工具、Perl 和 NSH 0.11 的电脑上打包：
+要在 Windows 10 以上、装了稳定版 Rust、Visual Studio 的 C++ 工具、Perl 和 NSH 0.12 的电脑上打包：
 
 ```powershell
 app/package.ps1

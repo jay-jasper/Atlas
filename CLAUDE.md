@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 这是什么
 
-Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索、快捷键、首页、权限、设置），具体功能都是单独安装的**工具**。官方工具和第三方工具走同一套规则。框架是 [NSH](https://nsh.dev) 0.11（TSX + Rust）。
+Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索、快捷键、首页、权限、设置），具体功能都是单独安装的**工具**。官方工具和第三方工具走同一套规则。框架是 [NSH](https://nsh.dev) 0.12（TSX + Rust）。
 
 旧的 SwiftUI 应用已从 `main` 删除，存档在标签 `archive/swift-app`。旧版没有用户，不写兼容代码。
 
@@ -16,10 +16,11 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/ext/atlas-native/` | 主程序的 Rust：剪贴板、窗口、输入文字、同步、加密存储、运行工具 |
 | `app/ext/atlas-native/src/win/` | 同一套功能的 Windows 实现，和 Mac 的文件一一对应，用 `cfg_attr(windows, path = …)` 选。没在真机上跑过 |
 | `app/ai/` | 问 AI 的小程序 `atlas-ai`：各家的接口、登录、本机命令。由 `ext/atlas-native/src/ai.rs` 启动，空闲就退出 |
-| `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权 |
+| `app/work/`、`app/senses/` | 两个能力程序：替工具干重活的 `atlas-work`（Rust），和靠苹果自带能力的 `atlas-senses`（Swift）。有活才由 `helper.rs` 启动，5 分钟没活就退；哪个函数归谁写在 `works.rs` |
+| `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权，里面的 `allowed/` 检查答应了的真做得成 |
 | `tools/` | 官方工具，一个文件夹一个；`clipboard`、`snippets`、`windows` 随应用自带，`shared/` 是公用代码 |
 | `market/` | 市场的清单机器人、工具模板、同步到四个公开仓库的 `publish.sh` |
-| `docs/` | `USER_GUIDE.md` 给用户看，`PLUGIN_DEVELOPMENT.md` 给第三方作者看，功能变了要一起改；`TOOLS.md` 是生成的 |
+| `docs/` | `USER_GUIDE.md` 给用户看，`PLUGIN_DEVELOPMENT.md` 给第三方作者看，功能变了要一起改；`TOOLS.md`、`SDK.md` 是生成的 |
 | `docs/superpowers/specs/` | 设计稿。`2026-12-24-*` 是现行的，更早的只作历史 |
 
 ## 命令
@@ -33,6 +34,8 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 ./package.sh --all                          # 同上，把全部官方工具也带上，自己试用
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
 (cd ai && cargo test)                       # 问 AI 的小程序
+(cd work && cargo test)                     # 能力程序 atlas-work
+senses/check.sh                             # 能力程序 atlas-senses 的自检，不碰真的应用、键盘和麦克风
 (cd ../tools && cargo test)                 # 工具自带的 Rust 程序
 ../tools/build.sh                           # 构建官方工具到各自的 dist/
 ../tools/list.py                            # 加了、删了、改名了工具以后，重新生成 docs/TOOLS.md
@@ -43,7 +46,8 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 ## 约定
 
 - 主程序是手和眼，工具是脑子：要系统权限的事在 `atlas-native` 里做，怎么用由工具决定。
-- 每个工具在自己的引擎里运行，只能通过 `atlas-sdk` 调用 Atlas。新的调用要写进 `app/ext/atlas-native/src/tools/permissions.rs` 的 `CALLS`，并写明需要哪项权限。
+- 每个工具在自己的引擎里运行，只能通过 `atlas-sdk` 调用 Atlas。新的调用要写进 `app/ext/atlas-native/src/tools/permissions.rs` 的 `CALLS`，并写明需要哪项权限；动路径的还要写进 `works.rs` 的 `TOUCHES`；再加进 `sdk/src/`，写上注释。能清的缓存只在 `caches.rs` 里加。
+- 官方工具先用开发包，不带本地程序；开发包缺的，先想能不能加进 `app/work` 或 `app/senses` 给大家用。只有自带编解码、一直处理画面声音这类才带。
 - 工具自带的本地程序默认用 Rust，放 `tools/<名>/rust/`，公用的在 `tools/shared/rust/`，两边共用。只有靠苹果自带能力的（录屏、认字、日历、朗读等）才用 Swift，放 `native/`；一个工具要好几个 Swift 程序，别的放 `native/<名>/`。
 - 一直开着的本地程序会意外重启，重启后什么都不记得：设置写在 `program.start` 的 `first` 里，不要只在启动后发一次。
 - 加新工具以前，先看能不能放进现有的。合并要让只用其中一样的人不多给权限、不多跑后台、不丢掉另一个系统，见 `docs/superpowers/specs/2026-12-29-atlas-core-tools-design.md` 第 7.1 节。
@@ -65,3 +69,5 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 - 用得多的工具有自己的大窗口：清单里命令写 `"mode": "window"`，零件在 `sdk/src/Desk.tsx`，照 `tools/clipboard/Library.tsx` 写。每个窗口的布局由内容决定，不要都长一样。
 - 界面文字放 `locales/app.yml`，中英文都要有。按 Mac 写，Windows 的叫法由 `sdk/src/words.ts` 换；主程序从 `src/text.ts` 引 `t`，不要直接用 `nsh/i18n` 的。
 - 数据库密钥：开发版和只做本机签名的试用包放文件，有正式签名的放钥匙串，见 `secrets.rs`。
+- 打包时 NSH 会丢掉主程序自己没用到的部分，工具要用的写在 `app/nsh.json` 的 `features`（例如 `websocket`），`package.sh` 会查。升 NSH 时 `ext/atlas-native/Cargo.toml` 里的版本要一起改，不然开发时找不到能力程序。
+- `resource` 只写一个函数的，只读一次：里面用到的信号变了不会重读。要跟着变就写成两段，`resource(() => ({ n: round(), word: searchText() }), (now) => …)`；第一段是空的、`false` 时不读。

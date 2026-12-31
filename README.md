@@ -27,7 +27,7 @@
 
 ## 运行
 
-需要 Xcode 命令行工具、稳定版 Rust 和 [NSH](https://nsh.dev) 0.11。
+需要 Xcode 命令行工具、稳定版 Rust 和 [NSH](https://nsh.dev) 0.12。
 
 ```bash
 tools/build.sh        # 构建官方工具
