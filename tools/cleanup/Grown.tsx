@@ -17,7 +17,7 @@ export function Grown(props: { open: (item: Found) => void }) {
   const past = computed(() => (now() ? pastOf(memory().all, since(), now()!.began, now()!.edition) : undefined));
   const all = computed(() => (past() ? changes(found(), past()!, now()!.access, memory().salt) : undefined));
   const most = () => Math.max(1, ...[...(all()?.grown ?? []), ...(all()?.shrunk ?? [])].map((one) => Math.abs(one.by)));
-  keymap.bind("mod+r", () => { if (!going()) void unpacker.start(); }, { when: "always", scope: "window" });
+  keymap.bind("mod+r", () => { if (!going()) unpacker.start(); }, { when: "always", scope: "window" });
   const oldest = () => memory().all.filter((one) => one.at < (now()?.began ?? 0)).at(-1);
   const head = () => {
     const [first] = all()?.grown ?? [];

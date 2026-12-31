@@ -1,112 +1,57 @@
-// 和两个本地程序说话：`appclean` 列应用、卸载、放回去；`updates` 查新版本，只在用户要查的时候运行。
-import { copyText, program, type Running, say, setting, toast } from "atlas-sdk";
+// 找 Atlas 要的：装了哪些、卸载和放回去、有没有新版本。查新版本要联网，只在用户要查的时候做。
+import { type AppUpdate, apps as mac, AtlasError, copyText, type Job, openLink, type Removed, type Removing, say, setting, shell, toast } from "atlas-sdk";
 import { signal, Storage } from "nsh";
+import { saved } from "../shared/saved";
 import type { App, Quiet, Update } from "./list";
-
-export interface Item {
-  path: string;
-  /** 是什么，例如“设置”。 */
-  what: string;
-  /** 一定是它的、多半是它的、还有别人在用。 */
-  sort: "own" | "maybe" | "shared";
-  /** 凭什么说是它的。 */
-  proof: string;
-  /** 替不替用户勾上。 */
-  sure: boolean;
-  /** 里面可能有用户自己的东西，写的是什么。 */
-  dear?: string;
-  /** 没权限看的没有。 */
-  size?: number;
-  admin: boolean;
-}
-export interface Plan {
-  items: Item[];
-  /** 有没有用上 Homebrew 的公开清单。 */
-  list: boolean;
-  /** 有 `token` 就是 Homebrew 装的；只有 `why` 是查不清。 */
-  brew?: { token?: string; why?: string; command: string };
-}
-/** 卸过的一次，废纸篓里还有东西的才在。 */
-export interface Past {
-  id: string;
-  name: string;
-  icon: string;
-  at: number;
-  all: number;
-  left: number;
-  size: number;
-  /** 有的当时没量到大小。 */
-  unknown: boolean;
-}
 
 const all = signal<App[] | null>(null);
 const sized = signal(false);
 const wrong = signal("");
-const gone = signal<Past[]>([]);
+const gone = signal<Removed[]>([]);
 /** 没读完是 `null`。 */
 export const apps = () => all();
 /** 全部量完了没有。 */
 export const measured = () => sized();
 export const trouble = () => wrong();
 export const pasts = () => gone();
-const readPasts = () => program.json<Past[]>("appclean", ["history"]).then((list) => void gone.set(list), (error: unknown) => console.warn(String(error)));
+const readPasts = () => mac.removed().then((list) => void gone.set(list), (error: unknown) => console.warn(String(error)));
 
-type Said = { apps?: App[]; path?: string; size?: number; icon?: string; done?: boolean };
-let lister: Running | undefined;
+let sizing: Job<void> | undefined;
 let listing = 0;
-/** 先出名字，大小和图标一个个来，攒一小会儿再一起放上去。 */
+/** 先出名字，大小和图标一批批来。 */
 export async function load(): Promise<void> {
   const mine = ++listing;
   void readPasts();
-  void lister?.stop();
-  lister = undefined;
-  let more = new Map<string, Partial<App>>();
-  let later: ReturnType<typeof setTimeout> | undefined;
-  const flush = () => {
-    later = undefined;
-    if (mine !== listing) return;
-    const now = more;
-    more = new Map();
-    all.update((list) => list && list.map((a) => (now.has(a.path) ? { ...a, ...now.get(a.path) } : a)));
-  };
-  const end = (problem = "") => {
-    if (mine !== listing) return;
-    if (later) clearTimeout(later);
-    flush();
-    if (all()) sized.set(true);
-    wrong.set(all() ? "" : problem || say("程序中途停了", "The helper stopped early"));
-  };
-  // 画界面时就启动，`program` 听消息的耳朵会跟着窗口一起没了，再打开就收不到
-  await Promise.resolve();
-  if (mine !== listing) return;
+  sizing?.stop();
+  sizing = undefined;
   try {
-    const one = await program.start<Said>("appclean", ["apps"], {
-      message(m) {
-        if (mine !== listing) return;
-        if (m.apps) {
-          const old = new Map((all() ?? []).map((a) => [a.path, a]));
-          all.set(m.apps.map((a) => ({ ...a, size: old.get(a.path)?.size, icon: old.get(a.path)?.icon })));
-          wrong.set("");
-        } else if (m.path) {
-          more.set(m.path, { ...more.get(m.path), ...(m.size === undefined ? {} : { size: m.size }), ...(m.icon ? { icon: m.icon } : {}) });
-          later ??= setTimeout(flush, 120);
-        } else if (m.done) end();
-      },
-      end: ({ err }) => end(err.trim()),
+    const list = await mac.installed();
+    if (mine !== listing) return;
+    const old = new Map((all() ?? []).map((a) => [a.path, a]));
+    all.set(list.map((a) => ({ ...a, size: old.get(a.path)?.size, icon: old.get(a.path)?.icon })));
+    wrong.set("");
+    sizing = mac.details(list.map((a) => a.path), { icon: 56, size: true }, (some) => {
+      if (mine !== listing) return;
+      const more = new Map<string, Partial<App>>();
+      for (const { path, ...one } of some) more.set(path, { ...more.get(path), ...one });
+      all.update((now) => now && now.map((a) => (more.has(a.path) ? { ...a, ...more.get(a.path) } : a)));
     });
-    if (mine === listing) lister = one;
-    else void one.stop();
+    await sizing;
   } catch (error) {
-    end((error as Error).message);
+    if (mine === listing && !all()) wrong.set((error as Error).message);
   }
+  if (mine === listing && all()) sized.set(true);
 }
-export const plan = (path: string) => program.json<Plan>("appclean", ["plan", path], { seconds: 120 });
-/** 下载 Homebrew 的公开清单，约 2 MB，认残留更准。 */
-export const getList = () => program.json("updates", ["casks"], { seconds: 90 });
+/** 右边那张大图标。 */
+export async function bigIcon(path: string): Promise<string> {
+  let icon = "";
+  await mac.details([path], { icon: 128 }, (some) => (icon = some[0]?.icon ?? ""));
+  return icon;
+}
 
 const moving = signal(false);
 export const busyMoving = () => moving();
-/** 卸载的记录只有一份：上一件没做完就开始下一件，会互相盖掉。 */
+/** 一件没做完，不开始下一件：列表和“放回去”说的才是同一件事。 */
 async function alone<T>(work: () => Promise<T>): Promise<T> {
   if (moving()) throw new Error(say("上一件还没做完，等它好了再来", "Still working on the last one. Try again when it’s done"));
   moving.set(true);
@@ -117,21 +62,13 @@ async function alone<T>(work: () => Promise<T>): Promise<T> {
     void load();
   }
 }
-export interface Told { moved?: string; failed?: string; why?: string; asking?: boolean; done?: boolean; gone?: boolean }
 /** `app` 是清单属于哪个应用；开着的话，只清数据也会先退出它。移一项说一项。返回应用是不是没了。 */
-export const remove = (app: string, paths: string[], tell: (told: Told) => void) => alone(() => new Promise<boolean>((resolve, reject) => {
-  let is = false;
-  program.start<Told>("appclean", ["remove", app], {
-    first: () => ({ paths }),
-    message(told) {
-      if (told.done) resolve((is = told.gone === true));
-      else tell(told);
-    },
-    end: ({ err }) => (is ? resolve(is) : reject(new Error(err.trim() || say("中途停了。已经移走的都记着，能放回去", "It stopped partway. What was moved is on record and can be put back")))),
-  }).catch(reject);
+export const remove = (app: string, paths: string[], tell: (told: Removing) => void) => alone(() => mac.remove(app, paths, tell).catch((error: unknown) => {
+  const half = error instanceof AtlasError && error.detail === "restarted";
+  throw half ? new Error(say("中途停了。已经移走的都记着，能放回去", "It stopped partway. What was moved is on record and can be put back")) : error;
 }));
-export async function putBack(past: Past): Promise<void> {
-  const { back, lost, taken, stuck } = await alone(() => program.json<{ back: number; lost: number; taken: number; stuck: number }>("appclean", ["restore", past.id], { seconds: 300 }));
+export async function putBack(past: Removed): Promise<void> {
+  const { back, lost, taken, stuck } = await alone(() => mac.putBack(past.id));
   const bad = [
     lost ? say(`${lost} 项已经不在废纸篓里`, `${lost} are no longer in the Trash`) : "",
     taken ? say(`${taken} 项原来的位置已经有了新的，没有盖掉`, `${taken} stayed in the Trash because something new is in their place`) : "",
@@ -147,43 +84,76 @@ export async function undo(): Promise<void> {
   await putBack(last);
 }
 
+const DAY = 86_400_000;
 const found = signal<Record<string, Update>>({});
 /** 查到哪了；没查过是 `null`。 */
 const progress = signal<{ count: number; done: boolean; problem: string; at?: number } | null>(null);
 export const updates = () => found();
 export const checking = () => progress();
 export const busyChecking = () => progress() !== null && !progress()!.done;
-let helper: Running | undefined;
+/** 上次查到的，和每个应用上次是谁签的名。 */
+const last = saved<{ at: number; apps: Update[] }>("updates", { at: 0, apps: [] });
+const makers = saved<Record<string, string>>("makers", {});
+let working: Job<unknown>[] = [];
 let turn = 0;
+const halt = () => working.splice(0).forEach((job) => job.stop());
 /** 一天以内查过的，直接拿来用。 */
 export async function lastCheck(): Promise<void> {
   if (progress()) return;
   const mine = turn;
-  const old = await program.json<{ at?: number; apps?: Update[] }>("updates", ["last"]).catch((error: unknown) => (console.warn(String(error)), {} as { at?: number; apps?: Update[] }));
-  if (mine !== turn || progress() || !old.at || !old.apps) return;
+  const old = await last.ready.then(last, (error: unknown) => (console.warn(String(error)), { at: 0, apps: [] }));
+  if (mine !== turn || progress() || Date.now() - old.at > DAY) return;
   found.set(Object.fromEntries(old.apps.map((u) => [u.path, u])));
   progress.set({ count: old.apps.length, done: true, problem: "", at: old.at });
 }
+/** 用 Homebrew 装的命令行程序。只问，不让它更新自己；问不成就当没有。 */
+async function outdated(): Promise<Update[]> {
+  const asked = shell.run("outdated", {}, { env: { HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ANALYTICS: "1" }, seconds: 120 });
+  working.push(asked);
+  try {
+    const { formulae } = JSON.parse((await asked).out) as { formulae: { name: string; pinned?: boolean; installed_versions?: string[]; current_version?: string }[] };
+    return formulae.filter((one) => !one.pinned).map((one) => ({
+      path: `brew:${one.name}`, name: one.name, version: one.installed_versions?.at(-1) ?? "", state: "newer", found: one.current_version, from: "brew", go: { copy: `brew upgrade ${one.name}` },
+    }));
+  } catch (error) {
+    console.warn(String(error));
+    return [];
+  }
+}
 export async function check(): Promise<void> {
   const mine = ++turn;
-  void helper?.stop();
-  helper = undefined;
+  halt();
   found.set({});
   progress.set({ count: 0, done: false, problem: "" });
   const tell = (next: { count?: number; done?: boolean; problem?: string; at?: number }) => mine === turn && progress.update((now) => now && { ...now, ...next });
-  await Promise.resolve();
-  if (mine !== turn) return;
+  const add = (some: Update[]) => mine === turn && found.update((now) => ({ ...now, ...Object.fromEntries(some.map((u) => [u.path, u])) }));
   try {
-    const one = await program.start<{ app?: Update; count?: number; done?: boolean }>("updates", [], {
-      message(m) {
-        if (mine !== turn) return;
-        if (m.app) found.update((now) => ({ ...now, [m.app!.path]: m.app! }));
-        else tell(m.count !== undefined ? { count: m.count } : { done: true, at: Date.now() });
+    // 读不到就不比签名，也不盖掉以前记的
+    const known = await makers.ready.then(makers, () => undefined);
+    if (mine !== turn) return;
+    const seen: Record<string, string> = { ...known };
+    let brewing: Promise<unknown> | undefined;
+    const asking = mac.updates({
+      start({ count, brew }) {
+        tell({ count });
+        if (brew && mine === turn) brewing = outdated().then(add);
       },
-      end: ({ err }) => tell(progress()?.done ? {} : { done: true, problem: err.trim() || say("查到一半停了", "The check stopped partway") }),
+      found: (some: AppUpdate[]) => add(some.map(({ id, team = "", ...one }) => {
+        const signer = Boolean(known?.[id]) && known![id] !== team;
+        seen[id] = team;
+        return signer ? { ...one, signer } : one;
+      })),
     });
-    if (mine === turn) helper = one;
-    else void one.stop();
+    working.push(asking);
+    await asking;
+    await brewing;
+    if (mine !== turn) return;
+    const at = Date.now();
+    tell({ done: true, at });
+    if (known) await makers.set(seen);
+    // 一个都没问成（多半没有网），留着上次的
+    const answers = Object.values(found());
+    if (answers.some((u) => u.state !== "failed" && u.state !== "none")) await last.set({ at, apps: answers });
   } catch (error) {
     tell({ done: true, problem: (error as Error).message });
   }
@@ -192,8 +162,7 @@ export async function check(): Promise<void> {
 export function stopChecking(): void {
   if (!busyChecking()) return;
   turn++;
-  void helper?.stop();
-  helper = undefined;
+  halt();
   found.set({});
   progress.set(null);
 }
@@ -213,7 +182,7 @@ export function skip(path: string, version?: string): void {
 export function wayTo(update: Update): { title: string; symbol: string; run: () => unknown } | undefined {
   const { go, from, state, path } = update;
   if (go?.copy && state === "newer") return { title: say("复制更新命令", "Copy the update command"), symbol: "doc.on.doc", run: () => copyText(go.copy!) };
-  if (go?.open) return { title: from === "App Store" ? say("在 App Store 里打开", "Open in the App Store") : say("打开它的网站", "Open its website"), symbol: "arrow.up.forward", run: () => program.run("updates", ["open", "open", go.open!]) };
+  if (go?.open) return { title: from === "store" ? say("在 App Store 里打开", "Open in the App Store") : say("打开它的网站", "Open its website"), symbol: "arrow.up.forward", run: () => openLink(go.open!) };
   if (path.startsWith("brew:")) return undefined;
-  return { title: state === "newer" ? say("打开它，让它自己更新", "Open it to update") : say("打开", "Open"), symbol: "arrow.up.forward.app", run: () => program.run("updates", ["open", "launch", path]) };
+  return { title: state === "newer" ? say("打开它，让它自己更新", "Open it to update") : say("打开", "Open"), symbol: "arrow.up.forward.app", run: () => mac.open(path) };
 }

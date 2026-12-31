@@ -1,8 +1,9 @@
 // 图片处理的东西都在这里：手上的图、做哪件活、每件活的选项、做到哪了。窗口只管画。
-import { openWindow, program, say, selection, toast } from "atlas-sdk";
+import { files as disk, image, type ImageMake, type ImageStep, type Job as Going, type MadeImage, openWindow, pdf as papers, say, selection, toast } from "atlas-sdk";
 import { signal, untracked } from "nsh";
-import { type Made, nameOf, run } from "../shared/files";
+import { each, type Made, nameOf, savedText } from "../shared/files";
 import { saved } from "../shared/saved";
+import { sizeText } from "../shared/units";
 
 export type Job = "convert" | "shrink" | "watermark";
 export interface Pic {
@@ -45,11 +46,44 @@ export function problem(): string {
   if (mark().kind === "text") return mark().text.trim() ? "" : say("先写水印的字", "Enter the watermark text first");
   return mark().logo ? "" : say("先选一张水印图片", "Choose a watermark image first");
 }
-/** 给程序的选项。 */
+/** 现在的选项，一变就要重新试。 */
 export function options(): Record<string, unknown> {
   if (job() === "convert") return { job: "convert", ...convert(), quality: Number(convert().quality), amount: Number(convert().amount) };
   if (job() === "shrink") return { job: "shrink", quality: Number(shrink().quality), limit: Number(shrink().limit), replace: shrink().replace };
   return { job: "watermark", ...mark(), size: Number(mark().size), alpha: Number(mark().alpha) };
+}
+
+const resizing = (): ImageStep[] => (convert().resize === "none" ? [] : convert().resize === "percent" ? [{ do: "resize", percent: Number(convert().amount) }] : [{ do: "resize", longest: Number(convert().amount) }]);
+const STRIP: ImageStep = { do: "strip" };
+/** 照现在的选项做一张。`null` 是已经够小，没有写。`held` 是只试试，不碰用户的文件夹。 */
+export function make(path: string, held: boolean, onProgress?: (at: number) => void): Going<MadeImage | null> {
+  const where = (add?: string): ImageMake => (held ? { to: "held" } : { add, onProgress });
+  if (job() === "convert") {
+    const { to, quality, strip } = convert();
+    // PDF 里的一页就是一张 JPG，预览时照它算
+    return image.make(path, [...resizing(), ...(strip ? [STRIP] : [])], { as: pdf() ? "jpg" : (to as ImageMake["as"]), quality: Number(quality), ...where() });
+  }
+  if (job() === "shrink") {
+    const { quality, limit, replace } = shrink();
+    return image.make(path, [], { smaller: true, quality: Number(quality), under: Number(limit) * 1000 || undefined, ...where(say(" 小", " small")), ...(replace && !held ? { to: "replace" as const } : {}) });
+  }
+  const { kind, text, logo, color, size, alpha, place } = mark();
+  const look = { do: "mark" as const, size: Number(size), alpha: Number(alpha), place: place as "tile" };
+  return image.make(path, [kind === "text" ? { ...look, text, color } : { ...look, image: logo }, STRIP], { quality: 0.93, ...where(say(" 水印", " watermarked")) });
+}
+export function noteOf(one: MadeImage | null): string {
+  if (!one) return say("已经够小，没有动", "Already small, left as it was");
+  return job() === "shrink" ? savedText(one.old, one.size) : `${one.width} × ${one.height}${job() === "convert" ? `  ${sizeText(one.size)}` : ""}`;
+}
+/** 几张合成一个 PDF，一张一页。 */
+function book(paths: string[], step: (at: number, text: string) => void): { done: Promise<Made[]>; stop: () => void } {
+  const going = papers.fromImages(paths, { quality: Number(convert().quality), steps: resizing(), onProgress: (at) => step(at, "") });
+  let stopped = false;
+  const done = going.then(
+    (one) => paths.map((file, n): Made => ({ file, ...(n ? {} : { out: one.path, size: one.size }), note: say(`第 ${n + 1} 页`, `Page ${n + 1}`) })),
+    (error: unknown) => { throw stopped ? new Error(say("已取消", "Canceled")) : error; },
+  );
+  return { done, stop: () => { stopped = true; going.stop(); } };
 }
 
 /** 上一轮换掉了原图，手上的大小和小图都旧了。 */
@@ -59,7 +93,17 @@ let round = 0;
 async function look(paths: string[]): Promise<void> {
   const mine = round;
   for (let at = 0; at < paths.length && mine === round; at += 24) {
-    const found = await program.json<Pic[]>("images", ["looks", ...paths.slice(at, at + 24)]).catch((error: Error) => { failed.set(error.message); return []; });
+    const part = paths.slice(at, at + 24);
+    const about = await disk.info(part).catch((error: Error) => { failed.set(error.message); return null; });
+    if (!about) return;
+    const found = await Promise.all(part.map(async (path, n): Promise<Pic> => {
+      try {
+        const [{ width, height }, small] = await Promise.all([image.info(path), image.thumb(path, 160)]);
+        return { path, size: about[n]?.size, width, height, image: small };
+      } catch (error) {
+        return { path, failed: (error as Error).message };
+      }
+    }));
     if (mine === round) pics.update((all) => all.map((p) => found.find((f) => f.path === p.path) ?? p));
   }
 }
@@ -130,7 +174,13 @@ export async function go(): Promise<void> {
   const began = Date.now();
   const replacing = job() === "shrink" && shrink().replace;
   busy.set({ at: 0, text: "", left: "" });
-  const work = run("images", { ...options(), files }, { step: (at, text) => busy.set({ at, text, left: leftText(at, (Date.now() - began) / 1000) }) });
+  const step = (at: number, text: string) => busy.set({ at, text, left: leftText(at, (Date.now() - began) / 1000) });
+  const work = pdf() ? book(files, step) : each(files, async (file, onStop, onProgress) => {
+    const going = make(file, false, onProgress);
+    onStop(going.stop);
+    const one = await going;
+    return { out: one?.path, size: one?.size, note: noteOf(one) };
+  }, step, 3);
   stop = work.stop;
   try {
     made.set(await work.done);

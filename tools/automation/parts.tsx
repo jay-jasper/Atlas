@@ -1,8 +1,8 @@
 // 大窗口里几处共用的零件：输入框、小标签、选应用。
-import { accent, Act, Choices, fade, page, program, say, Symbol, toast } from "atlas-sdk";
+import { accent, Act, Choices, fade, page, say, Symbol, system, toast } from "atlas-sdk";
 import { type JSX, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { apps } from "../shared/apps";
+import { appList } from "../shared/appList";
 import { app } from "./engine";
 
 export const Small = (props: { children: string }) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{props.children}</Text>;
@@ -48,7 +48,7 @@ export function Pick<T extends string>(props: { label: string; value: T; options
     </View>
   );
 }
-export const appOptions = (title: string) => [{ value: "", title }, ...apps("automation").map((a) => ({ value: a.id, title: a.name }))];
+export const appOptions = (title: string) => [{ value: "", title }, ...appList().map((a) => ({ value: a.id, title: a.name }))];
 /** 几个应用：下拉里加，点叉去掉。 */
 export function Apps(props: { label: string; add: string; ids: string[]; onChange: (ids: string[]) => void }) {
   return (
@@ -69,7 +69,7 @@ export function Apps(props: { label: string; add: string; ids: string[]; onChang
 }
 /** 记下现在连着的网络。名字自己起，系统的名字要定位权限。 */
 export function Network(props: { name: string; known: boolean; onName: (name: string) => void; onPick: (network: string) => void }): JSX.Element {
-  const pick = () => program.json<string>("automation", ["network"]).then((network) => (network ? props.onPick(network) : toast(say("现在没连网络", "Not connected to a network"), true)), (error: Error) => toast(error.message, true));
+  const pick = () => system.connected().then(({ network }) => (network ? props.onPick(network) : toast(say("现在没连网络", "Not connected to a network"), true)), (error: Error) => toast(error.message, true));
   return (
     <View style={{ gap: 8 }}>
       <Write testID="network" label={say("给它起个名字", "Name it")} value={props.name} placeholder={say("家里", "Home")} onChange={props.onName} />

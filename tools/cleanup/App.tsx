@@ -3,7 +3,7 @@ import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
 import { Check } from "../shared/Controls";
 import { sizeText } from "../shared/units";
 import { Room } from "./Desk";
-import { allRules, can, chosen, clean, isPicked, looker, openTrash, pick, ready, reveal, setOnly, total, trouble } from "./store";
+import { allRules, busy, can, chosen, clean, cleanedPart, isPicked, looker, openTrash, pick, ready, reveal, setOnly, stopClean, total, trouble } from "./store";
 
 /** 面板里快速清一下；要细看去大窗口。 */
 function Show() {
@@ -11,7 +11,7 @@ function Show() {
   looker.enter();
   cleanup(looker.leave);
   setOnly(null);
-  void looker.start();
+  looker.start();
   const rules = () => [...allRules()].sort((a, b) => Number(a.look) - Number(b.look));
   const go = async () => {
     if ((await ask(say(`把 ${chosen().length} 类、${sizeText(total())} 移到废纸篓？清空废纸篓后才真的腾出空间`, `Move ${chosen().length} groups (${sizeText(total())}) to the Trash? Space is freed once you empty it`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
@@ -21,9 +21,9 @@ function Show() {
   };
   effect(() => setChrome({
     search: false, title: say("快速清理缓存", "Clear caches quickly"),
-    status: ready() ? say(`选了 ${sizeText(total())}`, `${sizeText(total())} selected`) : say("正在量", "Measuring"),
+    status: busy() ? say(`正在移到废纸篓，${Math.floor(100 * cleanedPart())}%`, `Moving to the Trash, ${Math.floor(100 * cleanedPart())}%`) : ready() ? say(`选了 ${sizeText(total())}`, `${sizeText(total())} selected`) : say("正在量", "Measuring"),
     actions: [
-      ...(ready() && chosen().length ? [{ title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+enter", run: go }] : []),
+      ...(busy() ? [{ title: say("停下", "Stop"), run: stopClean }] : ready() && chosen().length ? [{ title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+enter", run: go }] : []),
       { title: say("看系统数据里有什么", "See what’s in System Data"), run: () => openCommand("desk", { id: "data" }) },
       { title: say("打开废纸篓", "Open Trash"), run: openTrash },
     ],

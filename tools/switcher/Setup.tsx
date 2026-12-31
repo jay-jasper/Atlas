@@ -1,5 +1,5 @@
 // 切换器自己的窗口：上面画着按住 ⌥ 出来的那一排，点旁边的键就照着动，换个数看窗口多了怎么变；下面画着程序坞和它的预览。
-import { accent, Act, AppsSetting, call, Desk, DeskBar, fade, inkOn, page, perform, program, say, saveSetting, Segments, setting, SettingRow, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, AppsSetting, call, Desk, DeskBar, fade, inkOn, page, perform, say, saveSetting, screen, Segments, setting, SettingRow, Symbol, Toggle } from "atlas-sdk";
 import { Image, type JSX, resource, Scroll, signal, Text, View } from "nsh";
 import { windowState } from "nsh/desktop";
 import { type Chosen, split } from "./yield";
@@ -40,9 +40,9 @@ export function Setup() {
   // 去系统设置里打开以后回来，马上看得到
   const again = signal(0);
   const many = signal<Many>("5");
-  const pictures = resource(() => `${windowState()?.focused} ${again()}`, () => program.json<boolean>("switcher", ["pictures"], { seconds: 10 }).catch(() => true));
+  const pictures = resource(() => `${windowState()?.focused} ${again()}`, () => screen.access().catch(() => true));
   const askPictures = async () => {
-    await program.json("switcher", ["pictures", "ask"], { seconds: 60 });
+    await screen.allow();
     again.set(again() + 1);
   };
   const without = (gone: (card: Card) => boolean, note: string): Scene => {
@@ -136,7 +136,7 @@ export function Setup() {
             </View>
             <View style={{ flex: 1, gap: 9, alignItems: "flex-start" }}>
               <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("窗口的小图", "Window pictures")}</Text>
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("现在只显示图标和标题。要看到窗口里的样子，得让 Atlas 录屏。图只留在内存里，最多十分钟，锁屏就清掉", "You see icons and titles for now. To show what’s inside each window, Atlas needs screen recording. Pictures stay in memory for ten minutes at most and are cleared when you lock the screen") : say("已经能看到窗口里的样子。图只留在内存里，最多十分钟，锁屏就清掉", "You can see what’s inside each window. Pictures stay in memory for ten minutes at most and are cleared when you lock the screen")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("现在只显示图标和标题。要看到窗口里的样子，得让 Atlas 录屏。图只留在内存里，关了就清掉", "You see icons and titles for now. To show what’s inside each window, Atlas needs screen recording. Pictures stay in memory and are cleared when it closes") : say("已经能看到窗口里的样子。图只留在内存里，关了就清掉", "You can see what’s inside each window. Pictures stay in memory and are cleared when it closes")}</Text>
               <If when={pictures() === false}><Act title={say("让 Atlas 录屏", "Allow screen recording")} onPress={() => perform(askPictures)} /></If>
             </View>
           </View>

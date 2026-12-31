@@ -1,47 +1,45 @@
-// 鼠标：侧键和指针是一样，滚轮是一样，各自能关。两样都在拦鼠标事件，所以合成一个本地程序，都关着就不运行。
-import { openWindow, perform, program, type Running, saveSetting, say, setting, toast, tool } from "atlas-sdk";
-import { effect } from "nsh";
+// 鼠标：侧键和指针是一样，滚轮是一样，各自能关。两样都在拦鼠标事件，所以一起交给 Atlas，都关着就不听。
+import { type ButtonDoes, input, type MouseOptions, openWindow, perform, saveSetting, say, setting, toast, tool } from "atlas-sdk";
+import { halting, keepUp } from "../shared/keepUp";
 import { fire } from "./commands";
 import { buttons, calledOf, combos, Desk, does, learned, learning, more, natural, runs, speeds, ways } from "./Desk";
 
-const wanted = () => ({
-  buttons: setting("on") === true ? {
-    map: Object.fromEntries(buttons().map(({ id, number }) => [number, does(id)])),
-    keys: Object.fromEntries(buttons().flatMap(({ id, number }) => (combos()[id] ? [[number, combos()[id]]] : []))),
-    linear: setting("linear") === true, speeds: speeds(), bounce: Number(setting("bounce") ?? 0), ways: ways(), skip: setting("skip") ?? [], learn: learning(),
-  } : null,
-  wheel: setting("wheel") === true ? { smooth: setting("smooth") !== false, speed: Number(setting("speed") ?? 60), natural: natural(), skip: setting("wheelSkip") ?? [] } : null,
-});
-/** 有一样开着才运行，设置变了就告诉它，都关了就停。一件一件做，连着点开关也不会乱。 */
-function follow(): void {
-  let helper: Running | undefined;
-  let last: Promise<unknown> = Promise.resolve();
-  let message = wanted();
-  effect(() => {
-    message = wanted();
-    const run = Boolean(message.buttons ?? message.wheel);
-    last = last.then(async () => {
-      if (!run) {
-        await helper?.stop();
-        helper = undefined;
-        return;
-      }
-      helper ??= await program.start<{ ready?: boolean; problem?: string; run?: number; learned?: number }>("mouse", ["stay"], {
-        // 它意外退出、重新启动以后什么都不知道，要再说一遍
-        message(m) {
-          if (m.ready) void helper?.send(message);
-          if (m.problem) toast(m.problem, true);
-          if (m.learned !== undefined) void perform(() => learned(m.learned!));
-          const pressed = buttons().find(({ number }) => number === String(m.run));
-          if (pressed) void fire(calledOf(pressed.id), runs()[pressed.id]);
-        },
-        end: () => { helper = undefined; },
-        keep: true,
-      });
-      await helper.send(message);
-    }).catch((error: unknown) => console.warn(String(error)));
-  });
+const lit = () => (["on", "wheel"] as const).filter((id) => setting(id) === true);
+const { halted, halt } = halting(() => !lit().length);
+/** 选了“按一个快捷键”还没录的，按了没反应，也不给应用。 */
+const actionOf = (id: string): ButtonDoes => {
+  const what = does(id);
+  if (what === "run") return "tell";
+  if (what === "keys") return combos()[id] ? { send: combos()[id]! } : "block";
+  return what as ButtonDoes;
+};
+/** 两样都关着是空的。关着的那样也写明是空的：换设置时要把原来的换掉。 */
+export function wanted(): MouseOptions | null {
+  const [on, wheel] = [setting("on") === true, setting("wheel") === true];
+  if (halted() || (!on && !wheel)) return null;
+  return {
+    buttons: on ? Object.fromEntries(buttons().map(({ id, number }) => [number, actionOf(id)])) : {},
+    backIn: on ? ways() : {}, skip: on ? setting<string[] | undefined>("skip") ?? [] : [], learn: on && learning(), bounce: on ? Number(setting("bounce") ?? 0) : 0, straight: on && setting("linear") === true, speeds: on ? speeds() : {},
+    wheel: wheel ? { smooth: setting("smooth") !== false, step: Number(setting("speed") ?? 60), natural: natural(), skip: setting<string[] | undefined>("wheelSkip") ?? [] } : null,
+  };
 }
+const nameOfPart = (id: string) => (id === "wheel" ? say("滚轮", "The wheel") : id === "pointer" ? say("指针速度", "Pointer speed") : calledOf(buttons().find(({ number }) => number === id)?.id ?? id));
+function stopped(): void {
+  if (halted()) return;
+  toast(say("鼠标的改动都停用了，在 Atlas 里可以重新打开", "All mouse changes are off. Turn them back on in Atlas"));
+  void perform(() => halt(() => Promise.all(lit().map((id) => saveSetting(id, false)))));
+}
+const follow = () => keepUp(wanted, (now, gone) => input.mouse(now, {
+  button(number) {
+    const pressed = buttons().find((one) => one.number === String(number));
+    if (pressed) void fire(calledOf(pressed.id), runs()[pressed.id]);
+  },
+  learned: (number) => void perform(() => learned(number)),
+  problem: (text) => toast(text, true),
+  refused: (all) => all.forEach(({ id, by }) => by && toast(say(`${nameOfPart(id)}被“${by}”先用着，这里没有生效`, `${nameOfPart(id)} is already used by ${by}, so it has no effect here`), true)),
+  stopped: () => { gone(); stopped(); },
+  end: () => { gone(); toast(say("听鼠标的那部分一直出错，先停下了。关掉再打开试试", "The part that listens to the mouse kept failing and has stopped. Turn it off and on again"), true); },
+}));
 const flip = (id: "on" | "wheel", opened: () => string, closed: () => string) => async () => {
   const on = setting(id) !== true;
   await saveSetting(id, on);

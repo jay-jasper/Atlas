@@ -1,4 +1,4 @@
-import { activity, Button, colors, openCommand, program, type Running, say, setChrome, setProblem, setting, toast, tool, widget } from "atlas-sdk";
+import { activity, apps, Button, colors, media, openCommand, perform, say, setChrome, setProblem, setting, tool, why, widget } from "atlas-sdk";
 import { cleanup, effect, Image, signal, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { clock } from "../shared/units";
@@ -13,19 +13,15 @@ const position = () => {
   const at = n.at + (playing() && n.when ? Math.max(0, tick() / 1000 - n.when) * n.rate! : 0);
   return n.length ? Math.min(at, n.length) : at;
 };
-let helper: Promise<Running> | undefined;
+let hearing: Promise<unknown> | undefined;
+/** 封面没换时不会再说一遍，接着用原来的。 */
 const connect = () =>
-  (helper ??= program.start<{ now?: Now; problem?: string }>("nowplaying", ["stay"], {
-    message(m) {
-      if (m.now) { now.set(m.now.none ? m.now : { ...m.now, cover: m.now.cover ?? now()?.cover, thumb: m.now.thumb ?? now()?.thumb }); show(); }
-      if (m.problem) toast(m.problem, true);
-    },
-    end({ err }) { helper = undefined; if (err.trim()) setProblem(err.trim()); },
-    keep: true,
-  }));
-/** 系统里的编号：2 是播放或暂停，4 下一首，5 上一首。 */
-const send = async (message: object) => (await connect()).send(message);
-const press = (n: number) => () => send({ send: n });
+  (hearing ??= media.onNow((next) => {
+    now.set(next.none ? next : { ...next, cover: next.cover ?? now()?.cover, thumb: next.thumb ?? now()?.thumb });
+    setProblem(null);
+    show();
+  }, (code) => { hearing = undefined; setProblem(why(code)); }).catch((error: Error) => { hearing = undefined; setProblem(error.message); }));
+const press = (what: "toggle" | "next" | "previous") => () => perform(() => media.press(what));
 function show(): void {
   const n = now();
   widget.set({ rows: n?.title ? [{ id: "toggle", title: n.title, note: [n.artist, playing() ? "" : say("暂停了", "Paused")].filter(Boolean).join("  "), image: n.cover || n.from?.icon || undefined }, { id: "next", title: say("下一首", "Next track") }] : [], empty: say("没有在播放", "Nothing playing") });
@@ -46,7 +42,7 @@ function tellIsland(): void {
   told = text;
   if (next && left < Infinity) hide = setTimeout(tellIsland, left);
 }
-activity.onButton((_, button) => void press(button === "next" ? 4 : button === "previous" ? 5 : 2)());
+activity.onButton((_, button) => void press(button === "next" || button === "previous" ? button : "toggle")());
 function Show() {
   void connect();
   const timer = setInterval(() => tick.set(Date.now()), 500);
@@ -54,10 +50,10 @@ function Show() {
   effect(() => setChrome({
     search: false, title: say("正在播放", "Now playing"),
     actions: now()?.title ? [
-      { title: playing() ? say("暂停", "Pause") : say("播放", "Play"), shortcut: "mod+enter", run: press(2) },
-      { title: say("下一首", "Next track"), shortcut: "mod+right", run: press(4) },
-      { title: say("上一首", "Previous track"), shortcut: "mod+left", run: press(5) },
-      ...(now()!.app ? [{ title: say("打开播放它的应用", "Open the app playing it"), shortcut: "mod+o", run: () => send({ open: now()!.app }) }] : []),
+      { title: playing() ? say("暂停", "Pause") : say("播放", "Play"), shortcut: "mod+enter", run: press("toggle") },
+      { title: say("下一首", "Next track"), shortcut: "mod+right", run: press("next") },
+      { title: say("上一首", "Previous track"), shortcut: "mod+left", run: press("previous") },
+      ...(now()!.app ? [{ title: say("打开播放它的应用", "Open the app playing it"), shortcut: "mod+o", run: () => apps.open(now()!.app!) }] : []),
     ] : [],
   }));
   const small = { fontSize: 13, lineHeight: 20, color: colors().sub } as const;
@@ -79,9 +75,9 @@ function Show() {
               </View>
             </If>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title={say("上一首", "Previous")} onPress={() => void press(5)()} />
-              <Button title={playing() ? say("暂停", "Pause") : say("播放", "Play")} onPress={() => void press(2)()} />
-              <Button title={say("下一首", "Next")} onPress={() => void press(4)()} />
+              <Button title={say("上一首", "Previous")} onPress={() => void press("previous")()} />
+              <Button title={playing() ? say("暂停", "Pause") : say("播放", "Play")} onPress={() => void press("toggle")()} />
+              <Button title={say("下一首", "Next")} onPress={() => void press("next")()} />
             </View>
           </View>
         </View>
@@ -93,7 +89,7 @@ let later: ReturnType<typeof setTimeout> | undefined;
 /** 拖的时候只在停下来时发一次。 */
 function seek(at: number): void {
   clearTimeout(later);
-  later = setTimeout(() => void send({ seek: at }), 200);
+  later = setTimeout(() => perform(() => media.seek(at)), 200);
 }
-widget.onPick((id) => (id === "next" ? press(4)() : id === "toggle" ? press(2)() : openCommand("show")));
-tool({ show: { view: () => <Show /> }, toggle: { run: press(2) }, next: { run: press(4) }, previous: { run: press(5) } }, () => { void connect(); effect(tellIsland); });
+widget.onPick((id) => (id === "next" ? press("next")() : id === "toggle" ? press("toggle")() : openCommand("show")));
+tool({ show: { view: () => <Show /> }, toggle: { run: press("toggle") }, next: { run: press("next") }, previous: { run: press("previous") } }, () => { void connect(); effect(tellIsland); });

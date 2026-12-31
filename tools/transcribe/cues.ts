@@ -1,4 +1,4 @@
-// 字幕的时间怎么挪，和 native/subtitles 里的 `moved` 一样，界面上先算给用户看。
+// 字幕的时间怎么挪，和 `subtitles.ts` 的 `shifted` 一样，界面上先算给用户看。
 import { say } from "atlas-sdk";
 
 export type Cue = [from: number, to: number, text: string];

@@ -7,7 +7,7 @@ export type Item = "cpu" | "network" | "memory" | "heat" | "gpu" | "power" | "fa
 export type Style = "meter" | "text" | "graph" | "lines";
 /** 一样东西和它的样子，例如 `cpu.meter`。 */
 export type Piece = `${Item}.${Style}`;
-/** 慢的几样，取样程序里叫什么；读不到的不列。 */
+/** 慢的几样，和 `system.stats` 里的名字一样；读不到的不列。 */
 export type Slow = "gpu" | "heat" | "power" | "fans" | "battery";
 
 /** 菜单栏最多放几样，是 Atlas 定的。 */
@@ -110,7 +110,7 @@ export interface Eyes {
   /** 出事了，要看一眼是谁。 */
   proof?: number;
 }
-/** 现在要多勤快：快的几秒一次，慢的每样几秒一次，程序列表几秒一次。没写的取样程序不读。 */
+/** 现在要多勤快：快的几秒一次，慢的每样几秒一次，程序列表几秒一次。没写的不读。 */
 export function planOf(eyes: Eyes, bar: Piece[], heatLimit: boolean) {
   const every = (seconds: number) => ({ gpu: seconds, heat: seconds, power: seconds, fans: seconds });
   const shown = bar.flatMap((piece) => ITEMS[itemOf(piece)].slow ?? []);

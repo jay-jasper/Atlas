@@ -1,7 +1,7 @@
-import { ask, clipboard, colors, commands, copyText, Form, List, openCommand, program, say, searchText, selection, setChrome, TextField, toast, tool } from "atlas-sdk";
-import { effect, platform, signal, Text } from "nsh";
+import { apps, ask, clipboard, colors, commands, copyText, Form, List, openCommand, say, searchText, selection, setChrome, TextField, toast, tool, visit } from "atlas-sdk";
+import { effect, signal, Text } from "nsh";
 import { saved } from "../shared/saved";
-import { fill, type Hole, holesOf, type Link, STARTERS, tidyTarget, writeDate } from "./links";
+import { fill, type Hole, holesOf, type Link, placeOf, STARTERS, tidyTarget, writeDate } from "./links";
 
 const links = saved<Link[] | null>("links", null);
 const START = STARTERS.map((link, i) => ({ ...link, id: `starter-${i}` }));
@@ -24,11 +24,10 @@ async function remove(link: Link): Promise<void> {
   await commands.delete(link.id);
 }
 
-// Windows 上由脚本打开，引号会让后面的字变成命令，所以先编码掉
-const safe = (target: string) => (platform.os === "windows" ? target.replaceAll('"', "%22") : target);
-const open = (target: string) => program.run("quicklinks-open", [safe(target)]).then(({ code, err }) => {
-  if (code) throw new Error(say(`打不开：${err.trim() || target}`, `Couldn’t open: ${err.trim() || target}`));
-});
+async function open(target: string): Promise<void> {
+  const to = placeOf(target);
+  if (!(await (to.app ? apps.open(to.place) : visit(to.place)))) throw new Error(say(`打不开：${target}`, `Couldn’t open: ${target}`));
+}
 /** 固定的几个空先填好；选中内容要先收起面板才读得到。 */
 async function known(link: Link): Promise<Record<string, string>> {
   const values: Record<string, string> = {};

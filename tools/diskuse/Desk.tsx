@@ -23,7 +23,7 @@ export function Room(props: { at?: string; path?: string }) {
   keymap.bind("mod+1", () => at.set("twins"), here);
   keymap.bind("mod+2", () => at.set("old"), here);
   keymap.bind("mod+o", () => void perform(() => choose(now())), here);
-  keymap.bind("mod+r", () => { if (folder() && now().state() !== "going" && !now().moving()) void now().start(); }, here);
+  keymap.bind("mod+r", () => { if (folder() && now().state() !== "going" && !now().moving()) now().start(); }, here);
   keymap.bind("mod+backspace", () => void perform(() => tidy(now())), here);
   keymap.bind("escape", () => (now().state() === "going" || now().moving() ? now().stop() : now().pick({})), here);
   return (
@@ -130,6 +130,7 @@ function Told(props: { from: Finder }) {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 600, color: page().text }}>{done().moved ? say(`${done().moved} 个进了废纸篓，清空以后${done().rough ? "大约" : ""}腾出 ${sizeText(done().freed)}`, `${done().moved} moved to the Trash. Emptying it frees ${done().rough ? "about " : ""}${sizeText(done().freed)}`) : say("一个都没有移走", "Nothing was moved")}</Text>
             <Each of={done().kept.slice(0, 3)}>{(one) => <Text style={{ ...small(), numberOfLines: 1 }}>{say(`${paths.nameOf(one().path)}：${one().why}`, `${paths.nameOf(one().path)}: ${one().why}`)}</Text>}</Each>
+            <If when={done().problem}>{(why) => <Text style={small()}>{say(`没做完：${why()}`, `Not finished: ${why()}`)}</Text>}</If>
             <If when={done().kept.length > 3}><Text style={small()}>{say(`还有 ${done().kept.length - 3} 个也没动`, `${done().kept.length - 3} more were left alone`)}</Text></If>
           </View>
           <Act bare symbol="xmark" title={say("知道了", "Dismiss")} onPress={props.from.dismiss} />

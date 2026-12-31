@@ -20,7 +20,7 @@ async function shown() {
     platform: "macos", locale: "zh-CN", width: 800, height: 520,
     host: { handlers: {
       ...nothing, "settings.all": {}, "db.run": async (steps: unknown) => run(steps as never),
-      "program.run": async (data: unknown) => ({ code: 0, out: JSON.stringify((data as { args: string[] }).args.slice(1).map((file) => file.replace("/图/", "/工具/images/"))), err: "" }),
+      "held.store": async (data: unknown) => (data as { paths: string[] }).paths.map((file) => file.replace("/图/", "/工具/kept/")),
       "ai.now": { id: "a", name: "甲家", kind: "openai", fast: "", good: "", fixed: false }, "ai.links": [{ id: "a", name: "甲家", kind: "openai" }, { id: "b", name: "乙家", kind: "openai" }],
       "ai.ask": async (data: unknown) => {
         const one = data as Asked;
@@ -56,7 +56,7 @@ test("别处带来的文字不自己发；到上限不自己换，点了才换�
   await app.host.send("key", { key: "enter" } as never);
   await app.waitFor("text:甲家的用量到上限了");
   await app.wait(200);
-  expect(asked.map((one) => [one.link, one.turns[0]!.images])).toEqual([[null, ["/工具/images/a.png"]]]);
+  expect(asked.map((one) => [one.link, one.turns[0]!.images])).toEqual([[null, ["/工具/kept/a.png"]]]);
   await app.press("role:button[用 乙家 再试]");
   await app.wait(400);
   expect(asked.slice(1).map((one) => [one.link, one.session])).toEqual([["b", ""]]);

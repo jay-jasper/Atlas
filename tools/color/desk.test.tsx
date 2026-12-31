@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 const P3 = "color(display-p3 1 0.2 0.1)";
-const IMAGE = { image: "", width: 40, height: 30, colors: [{ color: "oklab(0.7 0.1 0.1)", part: 0.8 }, { color: "oklab(0.4 0 -0.1)", part: 0.2 }] };
+const COLORS = [{ color: "oklab(0.7 0.1 0.1)", part: 0.8 }, { color: "oklab(0.4 0 -0.1)", part: 0.2 }];
 async function start(command: string, { platform = "macos", saved = {} as Record<string, unknown>, settings = {} as Record<string, unknown>, input = null as object | null } = {}) {
   const copied: string[] = [];
   const ran: string[] = [];
@@ -14,7 +14,8 @@ async function start(command: string, { platform = "macos", saved = {} as Record
       if (sql.startsWith("INSERT")) kept[params[0]] = JSON.parse(params[1]);
       return sql.startsWith("SELECT") && kept[params[0]] !== undefined ? [{ value: JSON.stringify(kept[params[0]]) }] : [];
     }),
-    "program.run": async ({ name }: any) => (ran.push(name), { code: 0, err: "", out: JSON.stringify(name === "colorpick" ? P3 : IMAGE) }),
+    "screen.pickColor": P3,
+    "image.colors": async ({ path }: any) => (ran.push(path), COLORS), "image.thumb": "", "image.info": { width: 40, height: 30, count: 1 },
   };
   const app = await open("./App.tsx", { platform, locale: "zh-CN", width: 1000, height: 700, host: { handlers } } as never);
   await app.host.send("run", { command, input } as never);
@@ -55,7 +56,7 @@ test("删掉色板能放回来", async () => {
 test("图片取色用访达里选中的那张，能存成色板", async () => {
   const { app, ran, kept } = await start("palette");
   await app.waitFor("80%");
-  expect(ran).toEqual(["imgcolors"]);
+  expect(ran).toEqual(["/tmp/海边.png"]);
   await app.host.send("act", { title: "存成色板" } as never);
   await app.waitUntil(() => kept.palettes?.length === 1);
   expect([kept.palettes[0].name, kept.palettes[0].colors.length]).toEqual(["海边", 2]);

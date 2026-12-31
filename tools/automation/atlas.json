@@ -13,7 +13,7 @@
     "en": "Two things you can hand over.\n\nAutomations: when something happens, do a few steps in order. Open or quit apps, move files, run scripts or other tools. Calendar events can set them off too, before, at the start or at the end. Add conditions such as only when plugged in, only on weekdays or only with a certain display. Start from a ready-made one, try it first, and check the history later, including why something was skipped.\n\nScenes: plug in at work and your settings change; unplug and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nUse only one if you like. What you don’t use never runs in the background."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "automation",
   "platforms": [
     "macos"
@@ -150,9 +150,65 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "留意你选的那些事，发生时打开退出应用、挪文件、跑你写的脚本；换场景时改深色、音量、墙纸。有日历的自动化才读日历，存好时系统会先问你",
-      "en": "Watches for the events you pick, then opens or quits apps, moves files or runs your scripts. Scenes change appearance, volume and wallpaper. Reads your calendar only if an automation uses it, and macOS asks you first"
+    "apps.read": {
+      "zh": "看哪些应用开着、在用哪个，用来判断要不要触发",
+      "en": "Sees which apps are open and in front, to know when to act"
+    },
+    "apps.open": {
+      "zh": "打开你选的应用",
+      "en": "Opens the apps you pick"
+    },
+    "apps.control": {
+      "zh": "退出、隐藏你选的应用",
+      "en": "Quits or hides the apps you pick"
+    },
+    "system.read": {
+      "zh": "看接没接显示器、电源、耳机，连着哪个网络",
+      "en": "Sees displays, power, headphones and which network you’re on"
+    },
+    "system.switches": {
+      "zh": "换场景时改深色、墙纸这些，离开时改回来",
+      "en": "Changes appearance and wallpaper for a scene, then puts them back"
+    },
+    "audio.control": {
+      "zh": "换场景时改音量，离开时改回来",
+      "en": "Changes the volume for a scene, then puts it back"
+    },
+    "clipboard.read": {
+      "zh": "有“复制了文字”的自动化时，看新复制的文字，不保存",
+      "en": "Looks at newly copied text if an automation needs it. Nothing is saved"
+    },
+    "clipboard.write": {
+      "zh": "去掉网址里的追踪参数后放回去",
+      "en": "Puts the link back once tracking is removed"
+    },
+    "calendar.read": {
+      "zh": "有日历的自动化才读，存好时系统会先问你",
+      "en": "Only if an automation uses your calendar. macOS asks you first"
+    },
+    "links.visit": {
+      "zh": "到时候打开你填的网址或文件",
+      "en": "Opens the links or files you set, when it’s time"
+    },
+    "shell.script": {
+      "zh": "跑你自己写的脚本",
+      "en": "Runs scripts you write"
+    },
+    "shell:shortcuts": {
+      "zh": "列出和运行你的快捷指令",
+      "en": "Lists and runs your shortcuts"
+    },
+    "files.write:~/Downloads": {
+      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
+      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
+    },
+    "files.write:~/Desktop": {
+      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
+      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
+    },
+    "files.write:~/Pictures": {
+      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
+      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
     },
     "tools.run": {
       "zh": "运行你选的命令，例如锁屏、保持唤醒",
@@ -231,5 +287,38 @@
         "accent": "#ef8a62"
       }
     }
-  ]
+  ],
+  "runs": {
+    "shortcutList": {
+      "program": "shortcuts",
+      "args": [
+        "list"
+      ]
+    },
+    "shortcut": {
+      "program": "shortcuts",
+      "args": [
+        "run",
+        {
+          "name": "name",
+          "like": ".{1,200}"
+        }
+      ]
+    },
+    "shortcutWith": {
+      "program": "shortcuts",
+      "args": [
+        "run",
+        {
+          "name": "name",
+          "like": ".{1,200}"
+        },
+        "-i",
+        {
+          "name": "file",
+          "like": "/.{1,1000}"
+        }
+      ]
+    }
+  }
 }

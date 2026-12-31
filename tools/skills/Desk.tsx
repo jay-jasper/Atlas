@@ -5,7 +5,7 @@ import { currentWindow, Menu } from "nsh/desktop";
 import { Detail, menuOf } from "./Detail";
 import { type Cell, type Column, columnsOf, type Row, short, told, wanting } from "./model";
 import { columnName, columnShort, Dot, levelColor, meaning } from "./parts";
-import { busy, know, load, refresh, rows, scan, trouble } from "./store";
+import { allowFolder, busy, know, load, refresh, rows, scan, trouble } from "./store";
 
 const here = { when: "always", scope: "window" } as const;
 const calm = { when: "notEditing", scope: "window" } as const;
@@ -69,6 +69,7 @@ export function Table(props: { at?: string }) {
   const wrongs = () => [
     ...(scan() && trouble() ? [say(`刚才没读成，下面是上次的。${trouble()}`, `Couldn’t read just now, so this is from last time. ${trouble()}`)] : []),
     ...(scan()?.problems ?? []).map((one) => { const path = short(one.path, scan()!.home); return one.line ? say(`${path} 第 ${one.line} 行读不懂，里面写的都没算进来`, `Can’t read ${path} at line ${one.line}, so nothing in it is counted`) : say(`${path} 打不开，里面写的都没算进来`, `Can’t open ${path}, so nothing in it is counted`); }),
+    ...(scan()?.blocked ?? []).map((path) => say(`${short(path, scan()!.home)} 连到了别处，还没让 Atlas 看，里面的都没算进来`, `${short(path, scan()!.home)} points somewhere Atlas can’t look yet, so nothing in it is counted`)),
     ...(scan()?.lost ?? []).map((path) => say(`找不到 ${short(path, scan()!.home)}，可能挪走了，或者磁盘没接上`, `Can’t find ${short(path, scan()!.home)}. It may have moved, or its disk isn’t connected`)),
   ];
   return (
@@ -95,6 +96,7 @@ export function Table(props: { at?: string }) {
                   <If when={wrongs().length}>
                     <View role="alert" style={{ paddingVertical: 10, paddingHorizontal: 22, gap: 3, backgroundColor: fade(accent(), 0.1) }}>
                       <Each of={wrongs().slice(0, 4)}>{(line) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{line()}</Text>}</Each>
+                      <If when={scan()?.blocked.length}><View style={{ flexDirection: "row", paddingTop: 5 }}><Act title={say("选它连到的文件夹", "Choose the folder it points to")} onPress={() => perform(allowFolder)} /></View></If>
                     </View>
                   </If>
                   <View style={{ flex: 1 }}>

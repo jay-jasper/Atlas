@@ -25,36 +25,35 @@ test("多久没动：写清是打开还是修改，没有记录就说不知道",
 
 /** 假消息要等手上这一步完了才送得到，所以分几次等。 */
 const settle = async (app: { wait: (ms: number) => Promise<void> }) => { await app.wait(50); await app.wait(250); await app.wait(50); };
-/** 假的程序：不真的扫，也不真的移。 */
-async function start(input: object | null, hold = false) {
-  const [sent, started]: [any[], string[][]] = [[], []];
-  const line = (message: unknown) => it.host.send("program.line", { id: started.length, line: JSON.stringify(message) } as never).catch(() => {});
+const COUNT = { seen: 9, cloud: 1, packages: 0, blocked: 0, read: 1, all: 2 };
+/** 假的 Atlas：不真的扫，也不真的移。`hold` 是一直找不完。 */
+async function start(command: string, input: object | null, { hold = false, rows = [] as object[] } = {}) {
+  const asked: [string, any][] = [];
+  const tell = (id: string, what: object) => it.host.send("job", { id, what: { say: what } } as never).catch(() => {});
+  /** 一起送的几条先后不定，都到了再送最后那句。 */
+  const say = (id: string, all: object[], last?: object) => void setTimeout(() => Promise.all(all.map((what) => tell(id, what))).then(() => { if (last) void tell(id, last); }), 5);
+  let going = "";
+  const answer = (name: string, act: (data: any) => unknown) => ({ [name]: async (data: any) => { asked.push([name, data]); return act(data) ?? null; } });
   const handlers = {
-    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "settings.all": {}, "commands.hotkeyList": [], "files.pick": ["/x"],
-    "program.start": async ({ args }: any) => started.push(args), "program.stop": null,
-    "program.write": async ({ text }: any) => {
-      const m = JSON.parse(text);
-      sent.push(m);
-      // 一起送的几条先后不定，都到了再送最后那句
-      const tell = (all: object[], last?: object) => Promise.all(all.map(line)).then(() => { if (last) void line(last); });
-      setTimeout(() => {
-        if (m.find === "twins") void tell([{ step: { seen: 9, cloud: 1, packages: 0, blocked: 0, read: 1, all: 2 } }, { group: group(0, one("/x/甲.mov"), one("/x/里/甲.mov", { changed: 5 })) }], hold ? undefined : { done: true, stopped: false });
-        if (m.find === "large") void tell([{ large: one("/x/旧.zip", { changed: 5, opened: Date.now() - 800 * DAY }) }], { done: true, stopped: false });
-        if (m.stop) void tell([], { done: true, stopped: true });
-        if (m.trash) void tell([{ moved: { path: m.trash[0], frees: 3e8 } }], { tidied: true, stopped: false });
-      }, 5);
-      return true;
-    },
+    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "ui.ask": 0, "settings.all": {}, "commands.hotkeyList": [], "files.pick": ["/x"], "files.space": { all: 1e12, free: 1e11 },
+    ...answer("files.same", ({ job }) => { going = job; say(job, [{ began: true }, { step: COUNT }, { group: group(0, one("/x/甲.mov"), one("/x/里/甲.mov", { changed: 5 })) }], hold ? undefined : { step: COUNT, done: true, stopped: false }); }),
+    ...answer("files.large", ({ job }) => { going = job; say(job, [{ began: true }, { large: one("/x/旧.zip", { changed: 5, opened: Date.now() - 800 * DAY }) }], { done: true, stopped: false }); }),
+    ...answer("files.scan", ({ job }) => { going = job; say(job, [{ began: true }], { files: 7, size: 5e9, blocked: 0, done: !hold }); }),
+    ...answer("files.inside", ({ path = "/" }) => ({ path, size: 5e9, small: 0, up: path === "/" ? null : "/", rows: path === "/" ? rows : [] })),
+    ...answer("files.enough", () => { say(going, [], { done: true, stopped: true }); }),
+...answer("files.tidy", ({ paths }) => [{ moved: { path: paths[0], frees: 3e8 } }]),
+    ...answer("job.stop", () => {}),
   };
   const it = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 940, height: 680, host: { handlers } } as never);
   await it.wait(50);
-  await it.host.send("run", { command: "desk", input } as never);
+  await it.host.send("run", { command, input } as never);
   await settle(it);
-  return { app: it, sent, started };
+  const names = () => asked.map(([name]) => name);
+  return { app: it, asked, names, tell: (what: object) => tell(going, what) };
 }
 test("不选文件夹不扫；默认不勾；一组勾了一份，剩下的勾不上；点头才移", async () => {
-  const { app, sent, started } = await start(null);
-  expect(started).toEqual([]);
+  const { app, asked, names } = await start("desk", null);
+  expect(names()).toEqual([]);
   await app.press("label:选文件夹");
   await settle(app);
   await app.waitFor("1 组一模一样的，最多能腾出 300 MB");
@@ -66,24 +65,56 @@ test("不选文件夹不扫；默认不勾；一组勾了一份，剩下的勾�
   app.onDialog(() => null);
   await app.press("label:移到废纸篓");
   await app.wait(50);
-  expect(sent).toEqual([{ find: "twins", path: "/x" }]);
+  expect([names(), asked[0]![1].path]).toEqual([["files.same"], "/x"]);
   app.onDialog(() => "移到废纸篓");
   await app.press("label:移到废纸篓");
   await settle(app);
   await app.waitFor("1 个进了废纸篓，清空以后腾出 300 MB");
-  expect(sent[1]).toEqual({ trash: ["/x/甲.mov"] });
+  expect([names().at(-1), asked.at(-1)![1].paths, asked.at(-1)![1].scan === asked[0]![1].scan]).toEqual(["files.tidy", ["/x/甲.mov"], true]);
 });
 test("能停，找到的留着；另一页要自己点了才找", async () => {
-  const { app, sent } = await start({ files: ["/x"] }, true);
+  const { app, names } = await start("desk", { files: ["/x"] }, { hold: true });
   await app.waitFor("大小一样的正在比内容，比了 50%");
   await app.press("label:停下");
   await settle(app);
   await app.waitFor("1 组一模一样的，最多能腾出 300 MB");
   await app.press("role:radio[很久没动的]");
   await app.wait(50);
-  expect(sent.length).toBe(2);
+  expect(names()).toEqual(["files.same", "files.enough"]);
   await app.press("label:在“x”里找");
   await settle(app);
   await app.waitFor("1 个大文件，一共 300 MB");
   await app.waitFor("2 年没动");
+});
+test("中途断了从头再找，以前找到的不重复列；关了窗口就放掉", async () => {
+  const { app, names, tell } = await start("desk", { files: ["/x"] });
+  await app.waitFor("1 组一模一样的，最多能腾出 300 MB");
+  await tell({ began: true });
+  await settle(app);
+  await app.waitFor("正在找重复的…");
+  await tell({ group: group(0, one("/x/甲.mov"), one("/x/里/甲.mov", { changed: 5 })) });
+  await settle(app);
+  await app.waitFor("1 组一模一样的，最多能腾出 300 MB");
+  await app.window("desk-desk").pressClose();
+  await app.wait(50);
+  expect(names().at(-1)).toBe("job.stop");
+});
+test("看占用：一层层问，移走的先问过；断了重扫时说一声", async () => {
+  const { app, asked, names, tell } = await start("show", null, { hold: true, rows: [{ name: "影片", size: 4e9, folder: true }] });
+  await app.waitFor("影片");
+  expect(asked[0]![1].path).toBe("/");
+  await app.host.send("key", { key: "down" } as never);
+  await app.host.send("act", { title: "进去看" } as never);
+  await settle(app);
+  expect(asked.at(-1)![1].path).toBe("/影片");
+  await tell({ began: true });
+  await settle(app);
+  await app.waitFor("中途断了，正在重新扫，已看过 0 个文件，磁盘还剩 100 GB");
+  await app.host.send("back", {} as never);
+  await settle(app);
+  await app.host.send("key", { key: "down" } as never);
+  await app.host.send("act", { title: "移到废纸篓" } as never);
+  await settle(app);
+  const moved = asked.find(([name]) => name === "files.tidy");
+  expect([moved?.[1].paths, names().includes("job.stop")]).toEqual([["/影片"], false]);
 });

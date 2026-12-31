@@ -1,11 +1,12 @@
 // 转写和字幕共用的东西：手上的录音和字幕、各自做到哪了。转好的字幕一按就到字幕那一页接着调。
-import { openWindow, program, say, selection } from "atlas-sdk";
+import { files as disk, type Heard, type Job, language as tongues, openWindow, say, selection, speech } from "atlas-sdk";
 import { computed, signal } from "nsh";
-import { type Made, nameOf, run } from "../shared/files";
+import { type Made, nameOf } from "../shared/files";
 import type { Fix } from "../shared/fixes";
 import { saved } from "../shared/saved";
 import { type Doc, rates } from "./cues";
-import { type Format, type Heard, written } from "./script";
+import { type Format, written } from "./script";
+import { badNote, parse, plain, shifted, write } from "./subtitles";
 
 export type Page = "make" | "subtitles";
 export const SOUNDS = ["mp3", "m4a", "wav", "aac", "aiff", "caf", "flac", "mp4", "mov", "m4v"];
@@ -23,8 +24,14 @@ export function leftText(at: number, spent: number): string {
   return seconds < 60 ? say(`大约还要 ${seconds} 秒`, `About ${seconds} s left`) : say(`大约还要 ${Math.ceil(seconds / 60)} 分钟`, `About ${Math.ceil(seconds / 60)} min left`);
 }
 
-/** 一列文件和做它们的程序。做成的记着，再加新的只做新的。`after` 是做完一批接着做什么。 */
-function batch(name: string, options: () => Record<string, unknown>, problem: () => string, after?: (made: Made[]) => Promise<void>) {
+/** 做一个文件要用的：说做到哪了，交出怎么停。 */
+interface Doing {
+  step: (at: number) => void;
+  /** 这一步能停，停了就抛错。 */
+  hold: <T>(job: Job<T>) => Job<T>;
+}
+/** 一列文件和怎么做一个。做成的记着，再加新的只做新的。`after` 是做完一批接着做什么。 */
+function batch(make: () => (file: string, doing: Doing) => Promise<Omit<Made, "file">>, problem: () => string, after?: (made: Made[]) => Promise<void>) {
   const files = signal<string[]>([]);
   const picked = signal<string | null>(null);
   const results = signal<Record<string, Made>>({});
@@ -67,10 +74,21 @@ function batch(name: string, options: () => Record<string, unknown>, problem: ()
       if (failed()) return;
       const began = Date.now();
       busy.set({ files: now, at: 0, text: "", left: "" });
-      const work = run(name, { ...options(), files: now }, { step: (at, text) => busy.set({ files: now, at, text, left: leftText(at, (Date.now() - began) / 1000) }) });
-      stop = work.stop;
+      // 中途改了设置，这一批还照开始时的
+      const one = make();
+      let halted = false;
+      let halt = () => {};
+      stop = () => { halted = true; halt(); };
       try {
-        const made = await work.done;
+        const made: Made[] = [];
+        // 一个一个做，一个失败不影响别的
+        for (const [n, file] of now.entries()) {
+          const text = now.length > 1 ? `${n + 1}/${now.length}  ${nameOf(file)}` : nameOf(file);
+          const step = (part: number) => { const at = (n + part) / now.length; busy.set({ files: now, at, text, left: leftText(at, (Date.now() - began) / 1000) }); };
+          step(0);
+          made.push(await one(file, { step, hold: (job) => { halt = job.stop; if (halted) job.stop(); return job; } }).then((done) => ({ file, ...done }), (error: Error) => ({ file, failed: error.message })));
+          if (halted) throw new Error(say("已取消", "Canceled"));
+        }
         results.update((all) => ({ ...all, ...Object.fromEntries(made.map((m) => [m.file, m])) }));
         await after?.(made);
       } catch (error) {
@@ -91,12 +109,17 @@ const heard = signal<Record<string, Heard & { asked: string }>>({});
 const kept = signal<Record<string, Partial<Record<Format, { out: string; text: string }>>>>({});
 const asked = () => JSON.stringify([options().language, options().hints]);
 const all = batch(
-  "transcribe",
-  () => ({ language: options().language, hints: options().hints.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean) }),
+  () => {
+    const [language, words, how] = [options().language, options().hints.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean), asked()];
+    return async (file, { step, hold }) => {
+      const got = await hold(speech.listen({ file, ...(language ? { language } : {}), words, onProgress: step }));
+      heard.update((old) => ({ ...old, [file]: { ...got, asked: how } }));
+      return {};
+    };
+  },
   () => "",
   async (made) => {
     const good = made.filter((m) => !m.failed);
-    heard.update((old) => ({ ...old, ...Object.fromEntries(good.map((m) => [m.file, { ...(JSON.parse(m.note!) as Heard), asked: asked() }])) }));
     await fixes.ready.catch(() => {});
     await save(good.map((m) => m.file)).catch((error: Error) => all.failed.set(say(`转好了，但没存成：${error.message}`, `Transcribed, but not saved: ${error.message}`)));
   },
@@ -120,7 +143,7 @@ export function script(path: string) {
   const one = heard()[path];
   if (!one) return null;
   const old = kept()[path]?.[options().format];
-  return { text: scripts()[path] ?? "", language: one.language, out: old?.out, saved: old?.text === scripts()[path] };
+  return { text: scripts()[path] ?? "", language: one.name, out: old?.out, saved: old?.text === scripts()[path] };
 }
 /** 转好了，但现在这种格式还没存过，或者存完又改了错词。 */
 export const unsaved = () => all.files().filter((path) => script(path)?.saved === false);
@@ -130,7 +153,7 @@ export async function save(paths = unsaved()): Promise<void> {
   const format = options().format;
   const texts = Object.fromEntries(paths.map((path) => [path, scripts()[path]!]));
   if (!paths.length) return;
-  const made = await program.json<Made[]>("transcribe", ["write"], { input: JSON.stringify({ format, texts }) });
+  const made: Made[] = await Promise.all(paths.map((file) => disk.beside(file, texts[file]!, { end: format }).then((out) => ({ file, out }), (error: Error) => ({ file, failed: error.message }))));
   kept.update((old) => ({ ...old, ...Object.fromEntries(made.filter((m) => m.out).map((m) => [m.file, { ...old[m.file], [format]: { out: m.out!, text: texts[m.file]! } }])) }));
   const bad = made.find((m) => m.failed);
   if (bad) throw new Error(bad.failed);
@@ -143,8 +166,25 @@ export const language = signal("");
 /** 推后几秒；没写是 0，写错了是 `NaN`。 */
 export const seconds = () => (shift().trim() ? Number(shift().replace("−", "-")) : 0);
 export const subs = batch(
-  "subtitles",
-  () => ({ shift: seconds(), speed: Number(speed()), format: format(), to: language() }),
+  () => {
+    const [by, times, wanted, to] = [seconds(), Number(speed()), format(), language()];
+    return async (file, { step, hold }) => {
+      const old = parse(await disk.read(file));
+      const next = shifted(old, by, times);
+      if (!next.lines.length) throw new Error(say("提前得太多，一条都不剩了", "That shift leaves nothing"));
+      let more: string[] | undefined;
+      if (to) {
+        // 逐条里的换行先并起来，回来才对得上
+        const texts = next.lines.map((line) => plain(line.text, next.format).replace(/\n/g, " "));
+        const from = await tongues.detect(texts.slice(0, 40).join("\n"));
+        let count = 0;
+        more = await hold(tongues.translate(texts, { from: from ?? undefined, to, download: true, onPart: () => step(++count / texts.length) }));
+      }
+      const end = wanted || next.format;
+      const out = await disk.beside(file, write(next, end, more), { end, add: end === extOf(file) ? say(" 改过", " edited") : "" });
+      return { out, note: badNote(old) };
+    };
+  },
   () => (Number.isFinite(seconds()) ? "" : say("秒数写成 1.5 或 -2 这样", "Write the seconds like 1.5 or -2")),
 );
 
@@ -152,7 +192,10 @@ export const subs = batch(
 export const docs = signal<Record<string, Doc | { failed: string }>>({});
 export async function open(path: string): Promise<void> {
   if (docs()[path]) return;
-  const doc = await program.json<Doc>("subtitles", ["open", path]).catch((error: Error) => ({ failed: error.message }));
+  const doc = await disk.read(path).then((text): Doc => {
+    const one = parse(text);
+    return { format: one.format, note: badNote(one), cues: one.lines.map((line) => [line.from, line.to, plain(line.text, one.format).trim()]) };
+  }).catch((error: Error) => ({ failed: error.message }));
   docs.update((all) => ({ ...all, [path]: doc }));
 }
 /** 每个片子差几秒都不一样，换了字幕就从头调。 */

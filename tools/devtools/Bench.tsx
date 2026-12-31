@@ -2,7 +2,7 @@
 import { accent, Act, copyText, Desk, DeskBar, fade, files, page, perform, say, Segments, Sheet, Symbol, working } from "atlas-sdk";
 import { type InputRef, keymap, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { nameOf, pathOf, run } from "../shared/files";
+import { here } from "../shared/paths";
 import { times } from "./clock";
 import { isCurl } from "./curl";
 import { encoded, opened } from "./guess";
@@ -12,6 +12,7 @@ import { expected, hashes, NAMES } from "./md5";
 import { Group, Lines, MONO, Title } from "./parts";
 import { Unpack } from "./Unpack";
 
+const { nameOf, pathOf } = here;
 // 窗口关了再开，刚才的还在
 const at = signal<"look" | "make">("look");
 const text = signal("");
@@ -19,17 +20,21 @@ const text = signal("");
 const file = signal("");
 const wanted = signal("");
 const fileHashes = signal<{ name: string; value: string }[]>([]);
+const KINDS_OF = ["md5", "sha1", "sha256", "sha384", "sha512"] as const; // 顺序和 `NAMES` 一样
 let round = 0;
 const read = (path: string) =>
   perform(async () => {
     const mine = ++round;
     file.set(path);
     fileHashes.set([]);
-    const job = run("devtools", { files: [path] }, { step: () => {} });
-    const [made] = await working(say(`正在算 ${nameOf(path)}`, `Hashing ${nameOf(path)}`), job.done, job.stop);
-    if (mine !== round) return;
-    if (made!.failed) { file.set(""); throw new Error(made!.failed); }
-    fileHashes.set(made!.note!.split(" ").map((value, i) => ({ name: NAMES[i]!, value })));
+    const job = files.hash(path, KINDS_OF);
+    try {
+      const sums = await working(say(`正在算 ${nameOf(path)}`, `Hashing ${nameOf(path)}`), job, job.stop);
+      if (mine === round) fileHashes.set(KINDS_OF.map((kind, i) => ({ name: NAMES[i]!, value: sums[kind]! })));
+    } catch (error) {
+      if (mine === round) file.set("");
+      throw error;
+    }
   });
 
 /** 从命令进来带着的东西。 */

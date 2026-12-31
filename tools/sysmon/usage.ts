@@ -11,9 +11,9 @@ export function monthStart(at: Date, start: number): string {
   const day = Math.min(28, Math.max(1, Math.round(start) || 1));
   return dayOf(at.getDate() >= day ? new Date(at.getFullYear(), at.getMonth(), day) : new Date(at.getFullYear(), at.getMonth() - 1, day));
 }
-export function add(into: Map<string, Use>, rows: [string, number, number][]): Map<string, Use> {
+export function add(into: Map<string, Use>, rows: Use[]): Map<string, Use> {
   const next = new Map(into);
-  for (const [app, down, up] of rows) {
+  for (const { app, down, up } of rows) {
     const old = next.get(app);
     next.set(app, { app, down: (old?.down ?? 0) + down, up: (old?.up ?? 0) + up });
   }

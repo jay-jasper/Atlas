@@ -13,7 +13,7 @@
     "en": "Keep a set of hosts for development, testing and production, and switch them on or off without editing the system file by hand.\n\nA backup is made before every change and you can restore it. macOS asks for an administrator password each time."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos",
@@ -67,9 +67,9 @@
     }
   ],
   "permissions": {
-    "program": {
+    "system.hosts": {
       "zh": "改系统的 Hosts 文件，每次系统会要管理员密码",
-      "en": "Changes the system’s hosts file. macOS asks for an admin password each time"
+      "en": "Changes the system’s hosts file. The system asks for an admin password each time"
     }
   }
 }

@@ -13,7 +13,7 @@
     "en": "Storage settings often show a large block called System Data with no way to look inside. This opens it up: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders nobody could be matched to are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this Mac.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos"
@@ -172,9 +172,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "量缓存和系统数据里各个文件夹有多大，不读内容；把你选的缓存移到废纸篓",
-      "en": "Measures caches and the folders inside System Data without reading them, and moves the caches you pick to the Trash"
+    "files.scan": {
+      "zh": "量缓存和系统数据里各个文件夹有多大，不读内容",
+      "en": "Measures caches and the folders inside System Data without reading them"
+    },
+    "caches.clear": {
+      "zh": "把你选的缓存移到废纸篓",
+      "en": "Moves the caches you pick to the Trash"
     },
     "clipboard.write": {
       "zh": "复制清理用的命令",

@@ -13,7 +13,7 @@
     "en": "Wipe the keyboard without typing nonsense. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "input",
   "platforms": [
     "macos"
@@ -49,9 +49,9 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "在擦的时候吃掉键盘和触控板的输入",
-      "en": "Swallows keyboard and trackpad input while you clean"
+    "input.lock": {
+      "zh": "在擦的时候吃掉键盘和触控板的输入，屏幕变黑",
+      "en": "Swallows keyboard and trackpad input and blacks out the screen while you clean"
     }
   }
 }

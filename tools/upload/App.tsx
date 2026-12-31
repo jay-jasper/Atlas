@@ -1,29 +1,38 @@
-import { activity, Button, Choices, clipboard, closePanel, colors, copyText, db, Field, files as dialogs, Form, List, openCommand, program, say, searchText, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
+import { activity, allowAddress, Button, Choices, clipboard, closePanel, colors, copyText, db, Field, files as dialogs, Form, List, openCommand, openLink, say, searchText, secrets, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
 import { resource, signal, Text, View } from "nsh";
-import { AUTHS, EMPTY, filled, HOSTS, type Host, mine, ready as canSend, type Web, wanted } from "./hosts";
-import { nameOf, run } from "../shared/files";
+import { AUTHS, EMPTY, filled, homeOf, HOSTS, type Host, keyOf, mine, ready as canSend, type Web } from "./hosts";
+import { bucket, placeOf, sendAll, tryOut, web } from "./send";
+import { KeyField, keepKeys } from "../shared/keyField";
+import { nameOf } from "../shared/files";
 import { saved } from "../shared/saved";
 
-/** 密钥跟着设置存在这个工具自己的加密数据库里。Atlas 的备份只有它自己的设置，这个工具也不同步，所以密钥不出这台电脑。 */
+/** 除了密钥的设置。密钥另外交给 Atlas 存，这里读不到。 */
 const store = saved("store", EMPTY);
 const now = () => ({ ...EMPTY, ...store() });
 const ready = db.run([{ sql: "CREATE TABLE IF NOT EXISTS sent (link TEXT PRIMARY KEY, name TEXT, at INTEGER)" }]);
 const picture = (link: string) => /\.(png|jpe?g|gif|webp|avif|heic)$/i.test(link);
 const written = (link: string, name: string) => (now().copy === "markdown" ? `${picture(link) ? "!" : ""}[${name}](${link})` : link);
 
+/** 换过地址就不算有，要重新填。 */
+const hasKey = () => secrets.has(keyOf(now()), { for: homeOf(now()) }).catch(() => false);
 async function send(paths: string[]): Promise<void> {
   await store.ready;
-  if (!canSend(now())) return openCommand("setup");
+  await keepKeys();
+  const has = await hasKey();
+  if (!canSend(now(), has)) return openCommand("setup");
+  const target = now().kind === "s3" ? bucket(now()) : web(now(), has);
+  if (target.home && !(await allowAddress(target.home))) return toast(say("没有允许连这个地址", "Connecting to this address wasn’t allowed"), true);
   closePanel();
   const title = paths.length > 1 ? say(`上传 ${paths.length} 个文件`, `Uploading ${paths.length} files`) : say(`上传 ${nameOf(paths[0]!)}`, `Uploading ${nameOf(paths[0]!)}`);
-  const job = run("upload", { ...wanted(now()), files: paths }, { step: (progress) => activity.set({ id: "send", title, progress }) });
+  const job = sendAll(target, paths, now().kind === "s3" ? (path) => placeOf(now().path, path) : nameOf, (progress) => activity.set({ id: "send", title, progress }));
+  activity.set({ id: "send", title, progress: 0 });
   try {
     const done = await working(title, job.done, job.stop);
     const good = done.filter((d) => !d.failed);
     await ready;
     if (good.length) {
-      await db.run(good.map((d) => ({ sql: "INSERT OR REPLACE INTO sent (link, name, at) VALUES (?, ?, ?)", params: [d.note!, nameOf(d.file), Date.now()] })));
-      await clipboard.write({ text: good.map((d) => written(d.note!, nameOf(d.file))).join("\n") });
+      await db.run(good.map((d) => ({ sql: "INSERT OR REPLACE INTO sent (link, name, at) VALUES (?, ?, ?)", params: [d.link!, nameOf(d.file), Date.now()] })));
+      await clipboard.write({ text: good.map((d) => written(d.link!, nameOf(d.file))).join("\n") });
     }
     const bad = done.find((d) => d.failed);
     if (bad) toast(`${good.length ? say(`${good.length} 个传好了。`, `${good.length} uploaded. `) : ""}${nameOf(bad.file)}：${bad.failed}`, true);
@@ -38,11 +47,15 @@ function Setup() {
   setChrome({ search: false, title: say("上传到哪", "Where to upload") });
   const said = signal("");
   const change = (next: Partial<typeof EMPTY>) => void store.set({ ...now(), ...next });
-  const field = (key: "end" | "region" | "bucket" | "key" | "secret" | "base" | "path", label: string, hint = "") => <TextField testID={key} label={label} value={now()[key]} onChange={(v) => change({ [key]: v })} placeholder={hint} />;
+  const field = (key: "end" | "region" | "bucket" | "key" | "base" | "path", label: string, hint = "") => <TextField testID={key} label={label} value={now()[key]} onChange={(v) => change({ [key]: v })} placeholder={hint} />;
   const test = async () => {
     said.set(say("正在试", "Testing"));
     try {
-      said.set((await program.json<string>("upload", ["test"], { input: JSON.stringify(wanted(now())), seconds: 60 })) || say("通了，能上传", "It works"));
+      await keepKeys();
+      const has = await hasKey();
+      const { home } = now().kind === "s3" ? bucket(now()) : web(now(), has);
+      if (home && !(await allowAddress(home))) throw new Error(say("没有允许连这个地址", "Connecting to this address wasn’t allowed"));
+      said.set(await tryOut(now(), has));
     } catch (error) {
       said.set((error as Error).message);
     }
@@ -59,7 +72,7 @@ function Setup() {
         <View style={{ flex: 1 }}>{field("region", say("区域", "Region"), "auto")}</View>
       </View>
       {field("key", say("访问编号", "Access key ID"))}
-      <TextField testID="secret" label={say("密钥", "Secret access key")} value={now().secret} secret onChange={(secret) => change({ secret })} />
+      <KeyField testID="secret" label={say("密钥", "Secret access key")} name={keyOf(now())} home={homeOf(now())} />
       {field("base", say("别人用什么网址看", "Public address"), "https://img.example.com")}
       {field("path", say("存成什么名字", "File name"), EMPTY.path)}
       <Toggle label={say("桶名写在域名里", "Bucket in the host name")} note={say("阿里云 OSS、腾讯云 COS 要打开", "Needed for some providers")} value={now().inHost} onChange={(inHost) => change({ inHost })} />
@@ -77,12 +90,11 @@ function Setup() {
 /** 图床的几格。认识的图床只要网址和密钥，别的收在“自己填”里。 */
 function WebFields(props: { change: (next: Partial<typeof EMPTY>) => void }) {
   const host = () => HOSTS[now().host];
-  const web = () => mine(now());
-  // 每个图床各记各的，换来换去不会把这家的密钥送到那家
-  const put = (next: Partial<Web>) => props.change({ webs: { ...now().webs, [now().host]: { ...web(), ...next } } });
-  const line = (key: "url" | "field" | "name" | "pick", label: string, hint = "", note?: string) => <TextField testID={key} label={label} value={web()[key]} onChange={(v) => put({ [key]: v })} placeholder={hint} note={note} />;
+  const mineNow = () => mine(now());
+  const put = (next: Partial<Web>) => props.change({ webs: { ...now().webs, [now().host]: { ...mineNow(), ...next } } });
+  const line = (key: "url" | "field" | "name" | "pick", label: string, hint = "", note?: string) => <TextField testID={key} label={label} value={mineNow()[key]} onChange={(v) => put({ [key]: v })} placeholder={hint} note={note} />;
   const plain = () => /^http:/i.test(filled(now()).url) ? say("http 不加密，同一个网络里的人能看到密钥", "http isn’t encrypted, so others on the network can see the key") : undefined;
-  const auth = () => AUTHS.find((one) => one.id === web().auth)!;
+  const auth = () => AUTHS.find((one) => one.id === mineNow().auth)!;
   return (
     <>
       <Field label={say("哪种图床", "Image host")}>
@@ -97,15 +109,15 @@ function WebFields(props: { change: (next: Partial<typeof EMPTY>) => void }) {
           </View>
           <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
             <Field label={say("密钥放在哪", "Send the key in")}>
-              <Choices label={say("密钥放在哪", "Send the key in")} value={web().auth} options={AUTHS.map((one) => ({ value: one.id, title: one.title() }))} onChange={(auth) => put({ auth })} />
+              <Choices label={say("密钥放在哪", "Send the key in")} value={mineNow().auth} options={AUTHS.map((one) => ({ value: one.id, title: one.title() }))} onChange={(auth) => put({ auth })} />
             </Field>
             <If when={auth().usual}><View style={{ flex: 1 }}>{line("name", say("叫什么名字", "Named"), auth().usual)}</View></If>
           </View>
         </View>
       </If>
-      <If when={now().host !== "own" || web().auth !== "none"}><TextField testID="token" label={say("密钥", "Key")} value={web().token} secret onChange={(token) => put({ token })} note={host().where()} /></If>
+      <If when={now().host !== "own" || mineNow().auth !== "none"}><KeyField testID="token" label={say("密钥", "Key")} name={keyOf(now())} home={homeOf(now())} tidy={(key) => (filled(now()).auth === "bearer" ? key.replace(/^Bearer\s+/i, "") : key)} note={host().where()} /></If>
       <If when={now().host === "own"}>
-        <TextField testID="more" lines={3} label={say("另外带上", "Also send")} value={web().more} onChange={(more) => put({ more })} placeholder={"Accept: application/json\nalbum_id=3"} note={say("一行一样。“名字: 值”是请求头，“名字=值”是表单里的一格", "One per line. “Name: value” is a header, “name=value” is a form field")} />
+        <TextField testID="more" lines={3} label={say("另外带上", "Also send")} value={mineNow().more} onChange={(more) => put({ more })} placeholder={"Accept: application/json\nalbum_id=3"} note={say("一行一样。“名字: 值”是请求头，“名字=值”是表单里的一格", "One per line. “Name: value” is a header, “name=value” is a form field")} />
       </If>
     </>
   );
@@ -123,7 +135,7 @@ function Sent() {
       selectFirst={searchText() !== ""}
       placeholder={say("找传过的", "Find an upload")}
       empty={say("还没有传过", "Nothing uploaded yet")}
-      actions={(r) => [{ title: say("复制链接", "Copy link"), run: () => copyText(written(r.link, r.name)) }, { title: say("打开", "Open"), run: () => program.run("open-link", [r.link]) }]}
+      actions={(r) => [{ title: say("复制链接", "Copy link"), run: () => copyText(written(r.link, r.name)) }, { title: say("打开", "Open"), run: () => openLink(r.link) }]}
     />
   );
 }

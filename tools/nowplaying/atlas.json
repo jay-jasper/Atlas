@@ -13,7 +13,7 @@
     "en": "See the cover and progress, pause, skip or drag to another point without going back to the player.\n\nIt tells you which app is playing.\n\nWith Notch island installed, the current song can appear beside the notch, where you can pause and skip. It’s off until you turn it on."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
     "macos"
@@ -102,9 +102,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "问系统现在在放什么，发出播放、暂停、换歌的指令",
-      "en": "Asks macOS what is playing and sends play, pause and skip"
+    "media.control": {
+      "zh": "看现在在放什么，发出播放、暂停、换歌的指令",
+      "en": "Sees what is playing and sends play, pause and skip"
+    },
+    "apps.open": {
+      "zh": "打开正在播放的应用",
+      "en": "Opens the app that’s playing"
     }
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { idOf, plain, readHeader } from "./header";
+import { byName, fresh, idOf, plain, readHeader } from "./header";
 
 test("读 Raycast 写法的注释头", () => {
   const one = readHeader(`#!/bin/bash
@@ -31,4 +31,16 @@ test("编号合规矩，颜色码去得掉", () => {
   expect(/^[a-z0-9-]+$/.test(idOf("/脚本/你好.sh"))).toBe(true);
   expect(idOf("/a") === idOf("/b")).toBe(false);
   expect(plain("\u001b[31m红\u001b[0m")).toBe("红");
+});
+
+test("名字里的数字按大小排", () => {
+  expect(["b", "a10", "a2", "A1"].sort(byName)).toEqual(["A1", "a2", "a10", "b"]);
+});
+
+test("新脚本的开头自己读得回来，名字里的斜杠换掉", () => {
+  const { file, text } = fresh("a/b\n c", false);
+  expect(file).toBe("a-b  c.sh");
+  expect(text.startsWith("#!/bin/zsh\n")).toBe(true);
+  expect(readHeader(text, file).title).toBe("a/b  c");
+  expect(fresh("x", true).text.startsWith("\ufeff# @raycast.title x")).toBe(true);
 });

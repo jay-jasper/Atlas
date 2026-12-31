@@ -13,7 +13,7 @@
     "en": "Hold ⌘ for a moment to see every shortcut in the current app, with the ones macOS uses at the end. Click one to run it, or scroll when there are too many to fit. Hold ⇧, ⌥ or ⌃ as well to light up only the ones that match.\n\nIf it appears when you don’t want it, switch to pressing ⌘ twice and holding. You can change how long to hold, or turn it off.\n\nYou can also search shortcuts in Atlas and find the ones that clash."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "input",
   "platforms": [
     "macos"
@@ -95,9 +95,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读当前应用的菜单和系统设置里的快捷键，留意 ⌘ 有没有按住，替你点你选的那一条",
-      "en": "Reads the current app’s menus and your system shortcuts, notices when ⌘ is held, and clicks the item you pick"
+    "overlay.shortcuts": {
+      "zh": "按住 ⌘ 时列出当前应用和系统的快捷键，点一下就执行",
+      "en": "Lists shortcuts for the current app and macOS while you hold ⌘, and runs the one you click"
+    },
+    "elements.read": {
+      "zh": "读当前应用的菜单和系统设置里的快捷键，给你搜、查重复的",
+      "en": "Reads the current app’s menus and your system shortcuts so you can search them and find conflicts"
+    },
+    "elements.press": {
+      "zh": "在 Atlas 里搜到以后，替你点你选的那一条",
+      "en": "Runs the shortcut you pick after searching in Atlas"
     }
   }
 }

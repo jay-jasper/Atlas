@@ -1,5 +1,5 @@
-// 最忙的程序：一个应用的进程合成一行。有界面在看时，取样程序每三秒给一次。
-import { program, say, toast } from "atlas-sdk";
+// 最忙的程序：一个应用的进程合成一行。有界面在看时，Atlas 每三秒给一次。
+import { files, processes, say, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import { type Process, type Row, type Target } from "./rows";
 import { listing, problem as stopped, refresh, rows, watch } from "./sampler";
@@ -17,7 +17,7 @@ export function busiest() {
 /** 按钮上怎么写。 */
 export const endTitle = (one: Target) => (one.app ? say(`结束整个 ${one.name}`, `Quit all of ${one.name}`) : say(`结束 ${one.name}`, `End ${one.name}`));
 /** 请它结束，返回它是不是没了。 */
-export const end = (one: Target, force: boolean) => program.json<boolean>("sysmon", [one.app ? "quit" : "end", String(one.pid), one.started, ...(force ? ["force"] : [])], { seconds: 10 });
+export const end = (one: Target, force: boolean) => processes.quit(one, force);
 
 /** 结束分两步：先请它退出；不肯退，再问要不要强制。大窗口和小窗共用。 */
 export function useEnding() {
@@ -47,4 +47,9 @@ export function useEnding() {
   };
 }
 export type Endings = ReturnType<typeof useEnding>;
-export const reveal = (one: Target) => program.json("sysmon", ["reveal", String(one.pid)], { seconds: 10 });
+/** 在访达里显示：是应用就显示应用，不是就显示那个程序。 */
+export async function reveal(one: Target): Promise<void> {
+  const path = (await processes.list({ near: [one.pid] })).find((p) => p.pid === one.pid && p.started === one.started)?.path ?? "";
+  const place = one.app ? /^.*?\.app(?=\/)/.exec(path)?.[0] : /^(.*\.app)\/Contents\/MacOS\/[^/]+$/.exec(path)?.[1];
+  if (!path || !(await files.reveal(place ?? path))) throw new Error(say("它已经不在了", "It’s no longer running"));
+}

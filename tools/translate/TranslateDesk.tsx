@@ -1,5 +1,5 @@
 // 翻译台：一张对开的稿纸，左页写原文，右页是译文，一段对一段。翻过的收在左边。
-import { accent, Act, BAR, copyText, fade, files, look, openWindow, page, perform, program, say, SearchBox, Segments, Symbol, toast, Tune } from "atlas-sdk";
+import { accent, Act, type AtlasError, BAR, copyText, fade, files, look, openWindow, page, perform, say, SearchBox, Segments, Symbol, toast, Tune } from "atlas-sdk";
 import { announce, effect, type InputRef, type JSX, keymap, List, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { here } from "../shared/paths";
@@ -28,7 +28,7 @@ const about = (entry: Entry | null) => {
   turn++;
   current.set(entry);
 };
-const wayOf = () => `${from()} ${to() || `${now().mine} ${now().other}`}`;
+const wayOf = () => `${from()} ${to() || `${now().mine} ${now().other}`} ${now().join}`;
 
 /** 模型的名字可能很长。 */
 const brief = (name: string) => (name.length > 14 ? `${name.slice(0, 13)}…` : name);
@@ -219,7 +219,9 @@ export function TranslateDesk(props: { picture: (file: string) => unknown }) {
   const dropped = (path: string) => perform(async () => {
     over.set(false);
     if (PICTURES.test(path)) return props.picture(path);
-    const words = await program.json<string | null>("translate", ["read", path], { seconds: 10 });
+    // 太大的、不是文字的不读
+    const [file] = await files.info([path]);
+    const words = file && !file.gone && !file.folder && file.size <= 2_000_000 ? await files.read(path).catch((error: unknown) => { if ((error as AtlasError).detail === "notText") return null; throw error; }) : null;
     if (words === null) return toast(say("这个文件里没有能读的文字", "There’s no readable text in this file"), true);
     about(null);
     write(words);

@@ -1,23 +1,7 @@
 // 网络好不好：一句话说清是哪一段的毛病。只判断，不碰网络。
-import { say } from "atlas-sdk";
+import { type NetCheck, type NetSpeed, say } from "atlas-sdk";
 
-/** 量一次得到的。没有的就是没量到。 */
-export interface Look {
-  /** 连着网。 */
-  up: boolean;
-  /** Wi-Fi 开着没有，只在没连上时说。 */
-  radio?: boolean;
-  wifi?: boolean;
-  /** 信号，dBm，越接近 0 越好。 */
-  signal?: number;
-  /** 到路由器来回多少毫秒。 */
-  router?: number;
-  outer?: "ok" | "login" | "dns" | "web" | "down";
-  /** 到外面来回多少毫秒。 */
-  delay?: number;
-  /** 手机热点这类按流量算的。 */
-  costly?: boolean;
-}
+export type Look = NetCheck;
 export type Fault = "off" | "login" | "weak" | "router" | "outer" | "unsure" | "dns" | "web" | "near" | "far" | "fine";
 /** 看最近几次。一次两次慢不算。 */
 export const KEPT = 5;
@@ -79,7 +63,7 @@ export function factsOf(now: Look): { id: string; name: string; value: string; n
   ];
 }
 
-export interface Speed { down: number; up: number; delay?: number; used?: number }
+export type Speed = NetSpeed;
 /** 运营商说的“兆”，按比特算。 */
 export function mega(bits: number): string {
   const n = bits / 1e6;

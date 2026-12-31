@@ -1,5 +1,5 @@
 // 取过的颜色和色板，几条命令和主窗口都用这一份。
-import { clipboard, program, say, setting, toast } from "atlas-sdk";
+import { clipboard, image, release, say, screen, setting, toast } from "atlas-sdk";
 import { contrast, formats, isWide, nearest, over, parseColor, toHex } from "../shared/color";
 import { saved } from "../shared/saved";
 
@@ -41,7 +41,7 @@ export const removePalette = (id: string) => palettes.set(palettes().filter((p) 
 
 /** 在屏幕上点一个颜色，只有 Mac 能用；没点是 `null`。 */
 export async function fromScreen(): Promise<string | null> {
-  const color = await program.json<string | null>("colorpick", [], { seconds: 3600 });
+  const color = await screen.pickColor();
   return color && parseColor(color) ? color : null;
 }
 /** 取一个，复制，记下来。 */
@@ -64,7 +64,18 @@ export interface Found {
   colors: { color: string; part: number }[];
 }
 /** `clipboard`、`screen` 或者图片在哪。截屏时取消是 `null`。 */
-export const readImage = (from: string) => program.json<Found | null>("imgcolors", ["read", from], { seconds: 600 });
+export async function readImage(from: string): Promise<Found | null> {
+  const held = from === "clipboard" ? await clipboard.currentImage() : from === "screen" ? await screen.pick() : null;
+  if (from === "clipboard" && !held) throw new Error(say("剪贴板里没有图片", "There’s no image on the clipboard"));
+  if (from === "screen" && !held) return null;
+  const at = held ?? from;
+  try {
+    const [small, colors, { width, height }] = await Promise.all([image.thumb(at), image.colors(at), image.info(at)]);
+    return { image: small, width, height, colors };
+  } finally {
+    if (held) release(held);
+  }
+}
 
 const BODY = 4.5;
 const LARGE = 3;

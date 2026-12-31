@@ -1,31 +1,9 @@
 // 每分钟记一条，留 24 小时；一直越过用户设的线才算数。
-export interface Memory {
-  used: number;
-  all: number;
-  compressed: number;
-  swap: number;
-  /** 系统说的内存压力：1 正常，2 有点紧，4 很紧。 */
-  pressure: number;
-}
+import type { BatteryStats, Stats } from "atlas-sdk";
+
+export type Memory = Stats["memory"];
 /** 没有电池的电脑没有这一样。 */
-export interface Battery {
-  level?: number;
-  cycles: number;
-  /** 设计能用多少次。 */
-  most?: number;
-  heat?: number;
-  /** 正的是充进去，负的是用掉。 */
-  watts: number;
-  /** 现在充满和新的时候各能装多少 mAh。 */
-  full?: number;
-  first?: number;
-  /** 充电器多少瓦。 */
-  adapter?: number;
-  plugged: boolean;
-  charging: boolean;
-  /** 还要几分钟充满或用完。 */
-  left?: number;
-}
+export type Battery = BatteryStats;
 export interface Sample {
   cpu: number;
   cores: number[];

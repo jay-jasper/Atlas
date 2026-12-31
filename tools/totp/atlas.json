@@ -13,7 +13,7 @@
     "en": "Get your two-step codes on the computer instead of reaching for your phone. Scan a code on the screen to add an account.\n\nCodes are read on your computer, and you can make an encrypted backup before moving to a new one."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -121,10 +121,6 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "你要扫码时截一小块屏幕，在本机认二维码",
-      "en": "Takes a picture of the area you select and reads the QR code on this Mac"
-    },
     "clipboard.write": {
       "zh": "复制验证码，标成敏感的",
       "en": "Copies codes, marked as sensitive"
@@ -132,6 +128,10 @@
     "text.insert": {
       "zh": "把验证码放到光标处",
       "en": "Inserts a code at the cursor"
+    },
+    "screen.capture": {
+      "zh": "你要扫码时截一小块屏幕，在本机认二维码",
+      "en": "Takes a picture of the area you select and reads the QR code on this computer"
     }
   }
 }

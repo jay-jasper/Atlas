@@ -1,16 +1,16 @@
-import { Choices, Field, program, say, TextField, toast, Toggle, tool } from "atlas-sdk";
+import { Choices, Field, type FileInfo, files, perform, say, TextField, toast, Toggle, tool } from "atlas-sdk";
 import { computed, signal, View } from "nsh";
 import { Files } from "../shared/files";
 import { rename, type Renamed, type Rule } from "./names";
 
 async function undo(): Promise<void> {
-  const count = await program.json<number>("rename", ["undo"], { seconds: 60 });
+  const count = await files.undoRename();
   toast(say(`${count} 个文件改回了原来的名字`, `${count} files have their old names back`));
 }
-/** 照片给的是拍摄那天，别的给创建的时刻，按当地时间算是哪天。 */
-function day(at: string | number): string {
-  if (typeof at === "string") return at;
-  const d = new Date(at);
+/** 照片用拍摄那天，别的用创建的时刻，按当地时间算是哪天。 */
+function day({ taken, made, changed }: FileInfo): string {
+  if (taken) return taken;
+  const d = new Date(made || changed || Date.now());
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 }
 function Names(props: { given?: string[] }) {
@@ -35,21 +35,28 @@ function Names(props: { given?: string[] }) {
   const changed = () => next().list.filter((r) => !r.problem);
   return (
     <Files
-      program="rename"
       given={props.given}
       title={say("批量改名", "Batch rename")}
       folders
       ordered
       hint={say("把文件拖进来，或者先在访达里选好再打开", "Drop files here, or select them in Finder first")}
       about={about}
-      onFiles={(files) => {
-        paths.set(files);
-        const fresh = files.filter((f) => !dates()[f]);
-        if (fresh.length) void program.json<(string | number)[]>("rename", ["dates"], { input: JSON.stringify(fresh), seconds: 60 }).then((all) => dates.set({ ...dates(), ...Object.fromEntries(fresh.map((f, i) => [f, day(all[i]!)])) }));
+      all={async (given) => {
+        const chosen = changed();
+        const places = await files.rename(chosen.map((one) => ({ from: one.path, name: one.name })));
+        const now = new Map(chosen.map((one, n) => [one.path, { out: places[n]!, note: one.name }]));
+        return given.map((path) => now.get(path) ?? { note: say("没有变", "Unchanged") });
+      }}
+      onFiles={(given) => {
+        paths.set(given);
+        const fresh = given.filter((f) => !dates()[f]);
+        if (fresh.length) void perform(async () => {
+          const all = await files.info(fresh, { taken: true });
+          dates.set({ ...dates(), ...Object.fromEntries(fresh.map((f, i) => [f, day(all[i]!)])) });
+        });
       }}
       go={() => (changed().length ? say(`改 ${changed().length} 个`, `Rename ${changed().length}`) : say("改名", "Rename"))}
       problem={() => next().error || (wrong() ? say("有标红的名字，先改好", "Fix the names marked in red first") : changed().length ? "" : say("名字都没有变", "No name changes yet"))}
-      options={() => ({ names: Object.fromEntries(changed().map((r) => [r.path, r.name])) })}
       more={() => [{ title: say("撤销上次批量改名", "Undo the last rename"), shortcut: "mod+shift+z", run: undo }]}
     >
       <View style={{ flexDirection: "row", gap: 16 }}>

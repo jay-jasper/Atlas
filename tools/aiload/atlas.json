@@ -13,7 +13,7 @@
     "en": "Local models keep using memory after you’re done with them. See what Ollama and LM Studio have loaded and how much each one takes, then unload it with a click.\n\nThis only frees the memory. The downloaded files stay where they are."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "monitor",
   "platforms": [
     "macos",
@@ -40,9 +40,25 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读 Ollama、LM Studio 加载了哪些模型，卸载你选的",
-      "en": "Reads which models Ollama and LM Studio have loaded and unloads the one you pick"
+    "network:127.0.0.1": {
+      "zh": "问本机的 Ollama 和 LM Studio 加载了哪些模型，卸载你选的",
+      "en": "Asks Ollama and LM Studio on this computer which models are loaded, and unloads the one you pick"
+    },
+    "shell:lms": {
+      "zh": "用 LM Studio 自己的命令卸载",
+      "en": "Uses LM Studio’s own command to unload"
+    }
+  },
+  "runs": {
+    "unload": {
+      "program": "~/.lmstudio/bin/lms",
+      "args": [
+        "unload",
+        {
+          "name": "model",
+          "like": "[\\w@./:+ -]{1,200}"
+        }
+      ]
     }
   }
 }

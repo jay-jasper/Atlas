@@ -1,9 +1,9 @@
 // 鼠标自己的窗口：左边画着一只鼠标，每个键做什么就写在线的另一头；右边画着滚三格会怎么走。
-import { accent, Act, AppsSetting, Desk as Frame, DeskBar, fade, page, perform, program, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Symbol, toast, Toggle, Choices } from "atlas-sdk";
+import { accent, Act, AppsSetting, Desk as Frame, DeskBar, fade, input, page, perform, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Symbol, toast, Toggle, Choices } from "atlas-sdk";
 import { Canvas, cleanup, effect, type JSX, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { ShortcutInput } from "nsh/base";
 import { Menu, windowState } from "nsh/desktop";
-import { appName, apps } from "../shared/apps";
+import { appList, appName } from "../shared/appList";
 import { Slide } from "../shared/Controls";
 import { type Combo, parseKeys } from "../shared/keys";
 import { saved } from "../shared/saved";
@@ -22,7 +22,7 @@ export const runs = saved<Record<string, Chosen>>("runs", {});
 export const more = saved<Record<string, string>>("more", {});
 /** 正等着用户按一下要加的键。 */
 export const learning = signal(false);
-/** 用户给某个应用挑的后退前进的发法，没写的由 `native/Rules.swift` 的 `way` 决定。 */
+/** 用户给某个应用挑的后退前进的发法，没写的由 Atlas 决定，见 `app/senses/MouseRules.swift` 的 `way`。 */
 export const ways = saved<Record<string, "swipe" | "raw" | "keys">>("ways", {});
 const ACTIONS = (id: string) => [
   { value: "none", title: say("不管它", "Leave alone") }, { value: "back", title: say("后退", "Back") }, { value: "forward", title: say("前进", "Forward") },
@@ -56,7 +56,7 @@ export async function learned(number: number): Promise<void> {
 }
 
 export function Desk() {
-  const mice = resource(() => program.json<{ key: string; name: string }[]>("mouse", ["mice"], { seconds: 10 }).catch(() => []));
+  const mice = resource(() => input.mice().catch(() => []));
   const names = () => (mice() ?? []).map((m) => m.name);
   const picking = signal<string | null>(null);
   /** 选了“运行一条命令”就马上接着挑。 */
@@ -259,13 +259,13 @@ function Rest() {
   );
 }
 function Ways() {
-  const add = () => Menu.popup(apps("mouse").filter((a) => !ways()[a.id]).map((a) => ({ label: a.name, onSelect: () => void perform(() => ways.set({ ...ways(), [a.id]: "keys" })) })));
+  const add = () => Menu.popup(appList().filter((a) => !ways()[a.id]).map((a) => ({ label: a.name, onSelect: () => void perform(() => ways.set({ ...ways(), [a.id]: "keys" })) })));
   const drop = (id: string) => {
     const { [id]: _, ...rest } = ways();
     return ways.set(rest);
   };
   // 先读好，点“加应用”时马上就有
-  apps("mouse");
+  appList();
   return (
     <View style={{ paddingVertical: 9, gap: 9 }}>
       <View style={{ gap: 3 }}>
@@ -275,9 +275,9 @@ function Ways() {
       <Each of={Object.keys(ways())} key={(id) => id}>
         {(id) => (
           <View style={{ minHeight: 30, gap: 8, flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{appName("mouse", id())}</Text>
-            <Choices label={say(`${appName("mouse", id())} 里怎么后退`, `How to go back in ${appName("mouse", id())}`)} value={ways()[id()] ?? "keys"} options={[{ value: "keys", title: say("按 ⌘[ 和 ⌘]", "Press ⌘[ and ⌘]") }, { value: "swipe", title: say("像两指轻扫", "Like a swipe") }, { value: "raw", title: say("侧键原样给它", "Pass the button on") }]} onChange={(next) => void perform(() => ways.set({ ...ways(), [id()]: next }))} />
-            <Act bare symbol="xmark" title={say(`去掉 ${appName("mouse", id())}`, `Remove ${appName("mouse", id())}`)} onPress={() => perform(() => drop(id()))} />
+            <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{appName(id())}</Text>
+            <Choices label={say(`${appName(id())} 里怎么后退`, `How to go back in ${appName(id())}`)} value={ways()[id()] ?? "keys"} options={[{ value: "keys", title: say("按 ⌘[ 和 ⌘]", "Press ⌘[ and ⌘]") }, { value: "swipe", title: say("像两指轻扫", "Like a swipe") }, { value: "raw", title: say("侧键原样给它", "Pass the button on") }]} onChange={(next) => void perform(() => ways.set({ ...ways(), [id()]: next }))} />
+            <Act bare symbol="xmark" title={say(`去掉 ${appName(id())}`, `Remove ${appName(id())}`)} onPress={() => perform(() => drop(id()))} />
           </View>
         )}
       </Each>
@@ -327,7 +327,7 @@ function Mouse(props: { lit: boolean; change: (id: string, what: string) => void
   );
 }
 
-/** 滚轮每格之间隔多久、一格走多少，和 `native/Wheel.swift` 里一样地算。 */
+/** 滚轮每格之间隔多久、一格走多少，和 `app/senses/Rolling.swift` 里一样地算。 */
 const [GAP, SOFT, SPAN] = [130, 75, 620];
 const travelled = (ms: number, step: number, smooth: boolean) => [0, GAP, 2 * GAP].reduce((sum, at) => sum + (ms < at ? 0 : smooth ? step * (1 - Math.exp(-(ms - at) / SOFT)) : step), 0);
 /** 滚三格，页面走了多远。灰的一格一格跳，彩的是现在。 */

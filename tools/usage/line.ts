@@ -1,98 +1,80 @@
-// 在 Claude Code 的设置里加、去掉状态行。只动那一处，别的一个字符都不变，去掉后和原来一模一样。
-export interface Edit {
-  text: string;
-  /** 给用户看会改哪几行。 */
-  minus: string[];
-  plus: string[];
+// 在 Claude Code 的设置里加、去掉状态行。官方文档：code.claude.com/docs/en/statusline 的 `rate_limits`。不碰登录信息，也不多发请求。
+// 只算要改哪一项；别的项由 Atlas 盖着，这里看不到，改的时候一个字符都不动。
+export const SETTINGS = "~/.claude/settings.json";
+/** 脚本和它记下的数放在这里。 */
+export const FOLDER = "~/.claude/atlas";
+export const SCRIPT_AT = `${FOLDER}/claude-line.sh`;
+export const LIMITS_AT = `${FOLDER}/claude-limits`;
+/** 状态行的命令由 shell 跑，所以能写 `$HOME`。 */
+const RUN = '/bin/sh "$HOME/.claude/atlas/claude-line.sh"';
+
+export interface Settings {
+  statusLine?: unknown;
+  disableAllHooks?: unknown;
 }
 export type Now = "none" | "ours" | "theirs" | "odd";
-
-interface Member { key: string; from: number; value: number; to: number }
-/** 一个对象里每一项在哪：`from` 是名字开头，`value` 到 `to` 是值。`at` 是 `{` 的位置，文字要已经能读懂。 */
-function members(text: string, at: number): Member[] {
-  const blank = (i: number) => { while (/\s/.test(text[i] ?? "")) i++; return i; };
-  const word = (i: number) => { for (i++; text[i] !== '"'; i++) if (text[i] === "\\") i++; return i + 1; };
-  const all: Member[] = [];
-  let i = blank(at + 1);
-  while (text[i] === '"') {
-    const from = i;
-    const end = word(i);
-    const value = blank(blank(end) + 1);
-    let deep = 0;
-    for (i = value; ; ) {
-      const c = text[i]!;
-      if (c === '"') { i = word(i); if (!deep) break; continue; }
-      if (!deep && /[,}\s]/.test(c)) break; // 数字、true、null 到头了
-      if (c === "{" || c === "[") deep++;
-      if (c === "}" || c === "]") deep--;
-      i++;
-      if (!deep && (c === "}" || c === "]")) break;
-    }
-    all.push({ key: JSON.parse(text.slice(from, end)) as string, from, value, to: i });
-    i = blank(i);
-    if (text[i] === ",") i = blank(i + 1);
-  }
-  return all;
+/** 改哪一项；没有 `value` 是去掉。 */
+export interface Change {
+  at: string[];
+  value?: unknown;
 }
 const quote = (text: string) => `'${text.replace(/'/g, "'\\''")}'`;
-const start = (text: string) => text.indexOf("{");
-function read(text: string): { statusLine?: { type?: unknown; command?: unknown }; disableAllHooks?: unknown } {
-  const all: unknown = text.trim() ? JSON.parse(text) : {};
-  if (typeof all !== "object" || all === null || Array.isArray(all)) throw new Error("unexpected settings");
-  return all;
-}
-/** 用户原来的命令；没有是空的。 */
-function original(command: string, script: string): string {
-  const rest = command.slice(quote(script).length).trim();
-  return rest ? rest.slice(1, -1).replace(/'\\''/g, "'") : "";
-}
-export function lineOf(text: string, script: string): Now {
-  const { statusLine: line } = read(text);
-  if (line === undefined) return "none";
-  if (typeof line !== "object" || line === null || typeof line.command !== "string" || !line.command.trim()) return "odd";
-  return line.command.startsWith(quote(script)) ? "ours" : "theirs";
+const commandOf = ({ statusLine: line }: Settings): string | undefined => {
+  const command = typeof line === "object" && line !== null ? (line as { command?: unknown }).command : undefined;
+  return typeof command === "string" && command.trim() ? command : undefined;
+};
+export function lineOf(settings: Settings): Now {
+  if (settings.statusLine === undefined) return "none";
+  const command = commandOf(settings);
+  return command === undefined ? "odd" : command.startsWith(RUN) ? "ours" : "theirs";
 }
 /** 钩子全关了的，状态行也不会跑。 */
-export const blocked = (text: string) => read(text).disableAllHooks === true;
+export const blocked = (settings: Settings) => settings.disableAllHooks === true;
 
-function command(text: string): Member {
-  const line = members(text, start(text)).find((m) => m.key === "statusLine")!;
-  return members(text, line.value).find((m) => m.key === "command")!;
-}
-const swap = (text: string, at: Member, next: string): Edit => {
-  const now = `"command": ${JSON.stringify(next)}`;
-  return { text: text.slice(0, at.value) + JSON.stringify(next) + text.slice(at.to), minus: [text.slice(at.from, at.to)], plus: [now] };
-};
 /** 接上。已有状态行的只换命令那一项：我们的脚本先记数字，再把同样的内容交给原来的命令。 */
-export function connect(text: string, script: string): Edit {
-  const now = lineOf(text, script);
-  if (now === "ours") return { text, minus: [], plus: [] };
-  if (now === "odd") throw new Error("odd");
-  if (now === "theirs") {
-    const at = command(text);
-    return swap(text, at, `${quote(script)} ${quote(JSON.parse(text.slice(at.value, at.to)) as string)}`);
-  }
-  const line = { type: "command", command: quote(script) };
-  if (!text.trim()) text = "{}\n";
-  const at = start(text) + 1;
-  const [first] = members(text, at - 1);
-  const gap = first ? text.slice(at, first.from) : "\n  ";
-  const indent = /\n([ \t]*)$/.exec(gap)?.[1];
-  // 原来全写在一行的，也写在一行
-  const added = `"statusLine": ${indent === undefined ? JSON.stringify(line) : JSON.stringify(line, null, indent || "  ").replace(/\n/g, `\n${indent}`)}`;
-  return { text: `${text.slice(0, at)}${gap}${added}${first ? "," : gap.includes("\n") && !/^\s*\n/.test(text.slice(at)) ? "\n" : ""}${text.slice(at)}`, minus: [], plus: `${indent ?? ""}${added}${first ? "," : ""}`.split("\n") };
+export function connect(settings: Settings): Change | null {
+  const now = lineOf(settings);
+  if (now === "none") return { at: ["statusLine"], value: { type: "command", command: RUN } };
+  return now === "theirs" ? { at: ["statusLine", "command"], value: `${RUN} ${quote(commandOf(settings)!)}` } : null;
 }
 /** 去掉。不是我们的就不动；后来自己换掉的也不动。 */
-export function disconnect(text: string, script: string): Edit {
-  if (lineOf(text, script) !== "ours") return { text, minus: [], plus: [] };
-  const at = command(text);
-  const old = original(JSON.parse(text.slice(at.value, at.to)) as string, script);
-  if (old) return swap(text, at, old);
-  const all = members(text, start(text));
-  const n = all.findIndex((m) => m.key === "statusLine");
-  const [line, after, before] = [all[n]!, all[n + 1], all[n - 1]];
-  const minus = text.slice(line.from, line.to).split("\n");
-  if (after) return { text: text.slice(0, line.from) + text.slice(after.from), minus, plus: [] };
-  if (before) return { text: text.slice(0, before.to) + text.slice(line.to), minus, plus: [] };
-  return { text: `${text.slice(0, start(text))}{}${text.slice(text.lastIndexOf("}") + 1)}`, minus, plus: [] };
+export function disconnect(settings: Settings): Change | null {
+  if (lineOf(settings) !== "ours") return null;
+  const rest = commandOf(settings)!.slice(RUN.length).trim();
+  return rest ? { at: ["statusLine", "command"], value: rest.slice(1, -1).replace(/'\\''/g, "'") } : { at: ["statusLine"] };
 }
+
+/** 用了多少、几点重置、什么时候记的。时间是毫秒。 */
+export function limitsIn(text: string): { minutes: number; used: number; resets: number; at: number }[] {
+  return text.split("\n").flatMap((line) => {
+    const all = line.split(" ").map(Number);
+    const [minutes, used, resets, at] = all;
+    return line && all.length === 4 && all.every(Number.isFinite) ? [{ minutes: minutes!, used: used!, resets: resets! * 1000, at: at! * 1000 }] : [];
+  });
+}
+
+/**
+ * 只留四个数和时间，写在脚本旁边。用户原来的状态行命令是第一个参数，拿到同样的内容，输出原样送回。
+ * 几个会话轮着跑，闲着的那个手里是旧数：同一段时间里用量只会涨，变小的不收，除非半小时没人更新了。
+ * 用 `claude-line.test.sh` 试。
+ */
+export const SCRIPT = String.raw`#!/bin/sh
+# Atlas：记下 Claude 的额度用了多少、几点重置，别的都不留。原来的状态行照样显示。
+D=$(/bin/cat)
+(
+  F="$(/usr/bin/dirname "$0")/claude-limits"
+  g() { printf %s "$D" | /usr/bin/plutil -extract "rate_limits.$1" raw -o - - 2>/dev/null; }
+  w() {
+    U=$(g "$2.used_percentage"); R=$(g "$2.resets_at"); O=$(/usr/bin/grep "^$1 " "$F" 2>/dev/null)
+    printf '%s\n' "$O" | LC_ALL=C /usr/bin/awk -v m="$1" -v u="$U" -v r="$R" -v n="$(/bin/date +%s)" '
+      NR == 1 {
+        good = u ~ /^[0-9.]+$/ && r ~ /^[0-9.]+$/
+        if (NF == 4 && (!good || $3 > r + 600 || ($3 > r - 600 && u + 0 < $2 + 0 && n - $4 < 1800))) print
+        else if (good) printf "%s %s %d %d\n", m, u, r, n
+      }'
+  }
+  { w 300 five_hour; w 10080 seven_day; } > "$F.$$" && if [ -s "$F.$$" ]; then /bin/mv -f "$F.$$" "$F"; else /bin/rm -f "$F.$$"; fi
+) > /dev/null 2>&1 < /dev/null &
+[ -n "$1" ] || exit 0
+printf '%s\n' "$D" | /bin/sh -c "$1"
+`;

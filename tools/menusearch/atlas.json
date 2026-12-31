@@ -13,7 +13,7 @@
     "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus. Initials work too: nf finds New Folder.\n\nYou can open the icons on the right side of the menu bar the same way. An app that’s stuck gets skipped, so it won’t hold up the rest."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
     "macos"
@@ -55,9 +55,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读当前应用的菜单和菜单栏图标，替你点你选的那一条",
-      "en": "Reads the current app’s menus and menu bar icons and clicks the one you pick"
+    "elements.read": {
+      "zh": "列出当前应用的菜单和菜单栏右边的图标，给你搜",
+      "en": "Lists the current app’s menus and the menu bar icons for you to search"
+    },
+    "elements.press": {
+      "zh": "替你点你选的那一条",
+      "en": "Clicks the one you pick"
     }
   }
 }

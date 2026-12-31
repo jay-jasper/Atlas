@@ -13,7 +13,7 @@
     "en": "Save several proxies and switch between them, or turn them off, without opening network settings.\n\nAfter each change it reads the setting back to make sure it really took effect."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos"
@@ -68,9 +68,13 @@
     }
   ],
   "permissions": {
-    "program": {
+    "system.proxy": {
       "zh": "读和改当前网络的代理设置",
       "en": "Reads and changes the proxy of your current network"
+    },
+    "network.any": {
+      "zh": "切过去之前，先看代理软件开着没有",
+      "en": "Checks that the proxy app is running before switching to it"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

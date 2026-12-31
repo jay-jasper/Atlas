@@ -7,8 +7,14 @@ const one = (pid: number, name: string, cpu: number, memory: number, mine: boole
 const list = { programs: [one(1, "甲", 10, 3 * G, true), one(2, "乙", 90, G, false), one(3, "画图", 5, G, true, 3), one(4, "画图助手", 20, G, true, 3)], apps: [{ pid: 3, started: "1", mine: true, name: "画图板", icon: "p" }], icons: {} };
 const look = { chinese: true, language: "zh", bar: true };
 
-async function start(command: string | null, end: (args: string[], name: string) => unknown = () => true, more: { settings?: object; sample?: object } = {}) {
-  const programs: string[] = [];
+async function start(command: string | null, end: (args: string[]) => unknown = () => true, more: { settings?: object; sample?: object } = {}) {
+  /** 开始听、停下了什么。 */
+  const heard: string[] = [];
+  const names = new Map<string, string>();
+  const listen = (name: string) => (data: unknown) => { heard.push(name); names.set((data as { job: string }).job, name); return null; };
+  const ears = { stats: "", list: "" };
+  let plan: { every: number; list: number; slow: Record<string, number> } = { every: 0, list: 0, slow: {} };
+  let finish = (_: unknown) => {};
   const told: string[] = [];
   const plans: { every: number; list: number; slow: Record<string, number> }[] = [];
   const bars: { parts: { text?: string; alert?: boolean }[]; tip: string }[] = [];
@@ -20,14 +26,32 @@ async function start(command: string | null, end: (args: string[], name: string)
     "notify.show": async (data: unknown) => void told.push(((d) => (d.body ? `${d.title}。${d.body}` : d.title))(data as { title: string; body?: string })),
     "menuBar.set": async (data: unknown) => void bars.push(data as never), "menuBar.menu": async (data: unknown) => void menus.push((data as { items: never[] }).items),
     "settings.set": async (data: unknown) => { const { id, value } = data as { id: string; value: unknown }; saved.push({ id, value }); settings = { ...settings, [id]: value }; void app.host.send("settings", settings as never); },
-    "db.run": async (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": async (data: unknown) => { const { name } = data as { name: string }; const { args } = data as { args: string[] }; if (name === "netcheck") { programs.push(["量网络", ...args].join(" ")); return args.length ? 4 : 3; } programs.push(name); return name === "sysmon" ? 1 : 2; }, "program.stop": async (data: unknown) => void programs.push(`停 ${(data as { id: number }).id}`),
-    "program.write": async (data: unknown) => (plans.push(JSON.parse((data as { text: string }).text)), true),
-    "program.run": async (data: unknown) => ({ code: 0, out: JSON.stringify(end((data as { args: string[] }).args, (data as { name: string }).name)), err: "" }),
+    "db.run": async (steps: unknown) => (steps as unknown[]).map(() => []), "system.kinds": ["cpu", "heat", ...(more.sample ? ["battery"] : [])],
+    "system.stats": async (data: unknown) => {
+      const { job, kinds, every, slower } = data as { job: string; kinds: string[]; every: number; slower?: Record<string, number> };
+      const list = kinds.includes("programs");
+      ears[list ? "list" : "stats"] = job;
+      plan = list ? { ...plan, list: every } : { ...plan, every, slow: slower! };
+      plans.push(plan);
+    },
+    "job.stop": async (data: unknown) => {
+      const { id } = data as { id: string };
+      if (id === ears.list) { ears.list = ""; plans.push((plan = { ...plan, list: 0 })); }
+      if (names.has(id)) heard.push(`停 ${names.get(id)}`);
+    },
+    "net.onCheck": listen("量网络"), "net.onUsage": listen("记网速"),
+    "net.speed": (data: unknown) => { listen("测速")(data); return new Promise((done) => (finish = done)); },
+    "system.batteryHealth": async () => end(["health"]), "system.devices": async () => end(["devices"]),
+    "processes.quit": async (data: unknown) => { const { pid, started, app, force } = data as { pid: number; started: string; app?: boolean; force: boolean }; return end([app ? "quit" : "end", String(pid), started, ...(force ? ["force"] : [])]); },
+    "processes.slow": async (data: unknown) => { const { all, on } = data as { all: { pid: number; started: string }[]; on: boolean }; return end(["slow", on ? "on" : "off", ...all.flatMap((one) => [String(one.pid), one.started])]); },
   };
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1080, height: 780, clock: { time: START }, host: { handlers, params: look } } as never);
-  const line = (message: unknown) => app.host.send("program.line", { id: 1, line: JSON.stringify(message) });
+  const say = async (id: string | undefined, what: object) => { if (id) await app.host.send("job", { id, what } as never); };
+  /** 一次的数，或者一次程序列表；没在听就没人收。 */
+  const line = (message: object) => "programs" in message ? say(ears.list, { say: { programs: message } }) : (({ cpu, cores, read, write, down, up, free, size, ...rest }) => say(ears.stats, { say: { ...rest, cpu: { all: cpu, cores }, disk: { read, write }, network: { down, up }, space: { free, size } } }))(message as typeof sample);
+  const tell = (name: string, what: object) => say([...names].findLast(([, one]) => one === name)?.[0], { say: what });
+  await app.wait(20);
   await app.host.send("look", look as never);
-  await line({ has: ["heat", ...(more.sample ? ["battery"] : [])] });
   await line({ ...sample, ...more.sample });
   if (command) {
     await app.host.send("run", { command, input: null });
@@ -35,7 +59,7 @@ async function start(command: string | null, end: (args: string[], name: string)
     await line({ ...sample, ...more.sample });
     await line(list);
   }
-  return { app, told, programs, line, plans, bars, saved, menus };
+  return { app, told, heard, line, tell, plans, bars, saved, menus, finish: (found: unknown) => finish(found), fall: () => say(ears.stats, { ended: "failed:restarted" }) };
 }
 
 test("开着大窗口时每秒取一次、三秒列一次程序，关了就慢下来", async () => {
@@ -115,34 +139,34 @@ test("设置：点一下加减、换样子；提醒关了再开还是刚才的�
 
 const battery = { level: 82, cycles: 214, most: 1000, heat: 31, watts: -12.4, full: 5600, first: 6200, plugged: false, charging: false, left: 245 };
 test("按应用记：平时不开程序；打开才开，列出谁在用；关了就停", async () => {
-  const { app, programs, saved } = await start("network");
+  const { app, heard, tell, saved } = await start("network");
   await app.waitFor("看看是哪个应用在用网");
-  expect(programs).toEqual(["sysmon", "量网络"]);
+  expect(heard).toEqual(["量网络"]);
   await app.press("role:button[开始记]");
   await app.wait(50);
-  expect([saved.at(-1), programs]).toEqual([{ id: "usage", value: true }, ["sysmon", "量网络", "netmon"]]);
-  await app.host.send("program.line", { id: 2, line: JSON.stringify({ apps: [["画图板", 5_000_000, 50_000], ["读信", 5000, 0]], icons: {} }) });
+  expect([saved.at(-1), heard]).toEqual([{ id: "usage", value: true }, ["量网络", "记网速"]]);
+  await tell("记网速", { apps: [{ app: "画图板", down: 5_000_000, up: 50_000 }, { app: "读信", down: 5000, up: 0 }], icons: {}, seconds: 5 });
   await app.waitFor("label:画图板，下载 5 MB，上传 50 KB");
   await app.press("role:radio[现在]");
   expect(app.shows("label:画图板，下载 1 MB/s，上传 10 KB/s")).toBe(true);
   await app.host.send("settings", { usage: false } as never);
   await app.wait(50);
-  expect(programs.at(-1)).toBe("停 2");
+  expect(heard.at(-1)).toBe("停 记网速");
 });
 test("电源：有电池才有电池那几块；设备打开了才问，低了提醒", async () => {
   const asked: string[] = [];
-  const answers = (args: string[], name: string) => (asked.push(name), name === "btbattery" ? [{ name: "鼠标", parts: [{ "": 64 }], charging: false }, { name: "键盘", parts: [{ "": 18 }], charging: false }] : args[0] === "health" ? { health: 91, condition: "正常" } : true);
+  const answers = ([what = ""]: string[]) => (asked.push(what), what === "devices" ? [{ name: "鼠标", parts: [{ part: "", level: 64 }], charging: false }, { name: "键盘", parts: [{ part: "", level: 18 }], charging: false }] : what === "health" ? { percent: 91, state: "normal" } : true);
   const { app, told } = await start("power", answers, { sample: { battery } });
   await app.waitFor("91%");
-  expect([app.shows("还能用 4 小时 5 分"), app.shows("214 次，设计 1000 次"), asked]).toEqual([true, true, ["sysmon"]]);
+  expect([app.shows("还能用 4 小时 5 分"), app.shows("214 次，设计 1000 次"), asked]).toEqual([true, true, ["health"]]);
   await app.press("role:button[看设备电量]");
   await app.waitFor("键盘");
-  expect(asked.filter((name) => name === "btbattery").length).toBe(1);
+  expect(asked.filter((name) => name === "devices").length).toBe(1);
   expect(told).toEqual(["键盘 电量低。18%"]);
 });
 test("网络好不好：说清断在哪；点了才测速，离开就停；没在看就不量", async () => {
-  const { app, programs } = await start("network");
-  const look = (message: unknown, id = 3) => app.host.send("program.line", { id, line: JSON.stringify(message) });
+  const { app, heard, tell, finish } = await start("network");
+  const look = (message: object) => tell("量网络", message);
   await app.waitFor("正在看网络…");
   const good = { up: true, wifi: true, signal: -52, router: 4, outer: "ok", delay: 30, costly: false };
   await look(good);
@@ -152,18 +176,18 @@ test("网络好不好：说清断在哪；点了才测速，离开就停；没�
   await app.waitFor("外网不通");
   for (let i = 0; i < 6; i++) await look({ up: true, wifi: true, signal: -52, outer: "down" });
   expect(app.shows("路由器不通")).toBe(true);
-  expect(programs.filter((one) => one.includes("speed"))).toEqual([]);
+  expect(heard).toEqual(["量网络"]);
   await app.press("role:button[测一下]");
   await app.wait(50);
-  expect(programs.at(-1)).toBe("量网络 speed");
-  await look({ down: 312e6, up: 48e6, used: 4e8 }, 4);
+  expect(heard.at(-1)).toBe("测速");
+  finish({ down: 312e6, up: 48e6, used: 4e8 });
   await app.waitFor("↓ 312 Mbps");
   expect(app.shows("几个人同时看 4K 也够。这次用了 400 MB")).toBe(true);
   await app.press("role:button[再测一次]");
   await app.wait(50);
   await app.press("role:radio[概览]");
   await app.wait(50);
-  expect(programs.slice(-2).sort()).toEqual(["停 3", "停 4"]);
+  expect(heard.slice(-2).sort()).toEqual(["停 测速", "停 量网络"]);
 });
 test("没有电池的电脑不出现电池", async () => {
   const { app } = await start("power");
@@ -244,11 +268,12 @@ test("键盘：打开时没选着；按了方向键才选，⌘⌫ 问要不要�
   expect(app.shows("结束整个“画图板”？它的 2 个进程会一起关掉")).toBe(true);
 });
 test("取数的程序停了：旧数留着，点“重新开始”再开一个", async () => {
-  const { app, programs } = await start("desk", undefined, { settings: { heat: 0 } });
+  const { app, plans, fall } = await start("desk", undefined, { settings: { heat: 0 } });
   await app.waitFor("一切正常");
-  for (let i = 0; i < 5; i++) await app.host.send("program.end", { id: 1, code: 1, err: "坏了" } as never);
+  await fall();
   await app.waitFor("取数的程序停了");
-  const before = programs.filter((name) => name === "sysmon").length;
+  const before = plans.length;
   await app.press("role:button[重新开始]");
-  await app.waitUntil(() => programs.filter((name) => name === "sysmon").length > before);
+  await app.waitUntil(() => plans.length > before);
+  expect(app.shows("取数的程序停了")).toBe(false);
 });

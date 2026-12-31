@@ -7,7 +7,7 @@ import { sizeText } from "../shared/units";
 import type { Found } from "./data";
 import { Grown } from "./Grown";
 import { Inside } from "./Inside";
-import { allRules, busy, can, chosen, clean, type Cleaned, isPicked, looker, only, openTrash, pick, ready, reveal, type Rule, setOnly, stopScan, total, trouble } from "./store";
+import { allRules, busy, can, chosen, clean, cleanedPart, type Cleaned, isPicked, looker, only, openTrash, pick, ready, reveal, type Rule, setOnly, stopClean, stopScan, total, trouble } from "./store";
 
 const here = { when: "always", scope: "window" } as const;
 const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
@@ -39,7 +39,7 @@ function Clean(props: { toData: () => void }) {
   const result = signal<Cleaned | null>(null);
   looker.enter();
   cleanup(looker.leave);
-  void looker.start();
+  looker.start();
   const able = () => allRules().filter((r) => !r.look);
   const watched = () => allRules().filter((r) => r.look);
   const biggest = () => Math.max(1, ...allRules().map((r) => r.size));
@@ -53,10 +53,10 @@ function Clean(props: { toData: () => void }) {
     result.set(null);
     result.set(await clean());
   };
-  keymap.bind("mod+r", () => { if (!busy()) void looker.start(); }, here);
+  keymap.bind("mod+r", () => { if (!busy()) looker.start(); }, here);
   keymap.bind("mod+enter", () => void perform(go), here);
   const carried = () => allRules().find((r) => r.id === only());
-  const title = () => (busy() ? say("正在移到废纸篓…", "Moving to the Trash…") : !ready() ? say("正在量…", "Measuring…") : chosen().length ? say(`能腾出 ${sizeText(total())}`, `Free up ${sizeText(total())}`) : say("一项都没勾", "Nothing is ticked"));
+  const title = () => (busy() ? say(`正在移到废纸篓，${Math.floor(100 * cleanedPart())}%`, `Moving to the Trash, ${Math.floor(100 * cleanedPart())}%`) : !ready() ? say("正在量…", "Measuring…") : chosen().length ? say(`能腾出 ${sizeText(total())}`, `Free up ${sizeText(total())}`) : say("一项都没勾", "Nothing is ticked"));
   const note = () => (carried() ? say(`只勾了“${carried()!.name}”`, `Only “${carried()!.name}” is ticked`) : ready() ? say("都是能自动重建的，登录、密码和你的文件都不动", "All of it rebuilds itself. Sign-ins, passwords and your files stay") : say("量好一项出一项", "Items appear as they’re measured"));
   return (
     <If when={!trouble()} else={<Nothing symbol="exclamationmark.triangle" title={say("没量成", "Couldn’t measure")} note={trouble()}><Act title={say("再试一次", "Try again")} onPress={looker.start} /></Nothing>}>
@@ -70,7 +70,7 @@ function Clean(props: { toData: () => void }) {
               <Text style={{ ...small(), numberOfLines: 1 }}>{note()}</Text>
             </View>
             <If when={carried()}><Act title={say("能放心清的都勾上", "Tick everything safe")} onPress={() => setOnly(null)} /></If>
-            <Act strong symbol="trash" title={say("移到废纸篓", "Move to Trash")} disabled={busy() || !ready() || !chosen().length} onPress={() => perform(go)} />
+            <If when={busy()} else={<Act strong symbol="trash" title={say("移到废纸篓", "Move to Trash")} disabled={!ready() || !chosen().length} onPress={() => perform(go)} />}><Act symbol="stop.fill" title={say("停下", "Stop")} onPress={stopClean} /></If>
           </View>
           <If when={result()}>
             {(done) => (

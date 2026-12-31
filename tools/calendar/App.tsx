@@ -5,7 +5,7 @@ import { Glance } from "./Bar";
 import { oftenName } from "./bits";
 import { type Beside, barOf, menuOf, joinable, keyOf } from "./flow";
 import { connect as connectReminders, wanted } from "../todo/remind";
-import { add, agenda, allowed, calendars, china, connect, copyLink, covers, dayInfo, dayName, type Event, first, hidden, join, lookAt, monthKey, needMonth, noAccess, now, open, remove, showCalendar, showInCalendar, soon, span, startOf, target, tick, tickOff, unwant, want } from "./live";
+import { add, agenda, allowed, calendars, china, connect, copyLink, covers, dayInfo, dayName, enter, type Event, first, hidden, join, lookAt, monthKey, needMonth, noAccess, now, remove, showCalendar, showInCalendar, soon, span, startOf, target, tick, tickOff, unwant, want } from "./live";
 import { Planner } from "./Planner";
 import { Prefs } from "./Prefs";
 import { settle } from "./said";
@@ -47,7 +47,7 @@ function Month(props: { text?: string }) {
     setChrome({
       placeholder: say("写一句就能新建，例如：明天下午3点 评审 1小时", "Type to add, for example: lunch with Sam tomorrow at 1pm"),
       actions: [
-        ...(searchText().trim() ? [{ title: say("加进日历", "Add to calendar"), run: make }] : today ? [{ title: say(`加入“${today.title.slice(0, 20)}”`, `Join ${today.title.slice(0, 20)}`), run: () => { closePanel(); return open(today.link!); } }] : []),
+        ...(searchText().trim() ? [{ title: say("加进日历", "Add to calendar"), run: make }] : today ? [{ title: say(`加入“${today.title.slice(0, 20)}”`, `Join ${today.title.slice(0, 20)}`), run: () => { closePanel(); return enter(today); } }] : []),
         { title: say("上个月", "Previous month"), shortcut: "mod+[", run: () => turn(-1) },
         { title: say("下个月", "Next month"), shortcut: "mod+]", run: () => turn(1) },
         { title: say("回到今天", "Today"), shortcut: "mod+t", run: () => at.set(startOf(Date.now())) },
@@ -59,7 +59,7 @@ function Month(props: { text?: string }) {
   const week = () => { const names = look().chinese ? ["日", "一", "二", "三", "四", "五", "六"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; return names.map((_, i) => names[(i + first() - 1) % 7]!); };
   const drop = (e: Event) => perform(async () => { if ((await ask(say(`删除“${e.title}”？重复的只删这一次`, `Delete “${e.title}”? Only this one if it repeats`), [say("删除", "Delete"), say("取消", "Cancel")])) === 0) await remove(e); });
   return (
-    <If when={allowed() !== false} else={<View style={{ padding: 20, gap: 12 }}><Text style={{ fontSize: 14, lineHeight: 21, color: colors().text }}>{noAccess().text}</Text><Button title={noAccess().button} onPress={() => void noAccess().run()} /></View>}>
+    <If when={allowed() !== false} else={<View style={{ padding: 20, gap: 12 }}><Text style={{ fontSize: 14, lineHeight: 21, color: colors().text }}>{noAccess().text}</Text><Button title={noAccess().button} onPress={() => void perform(noAccess().run)} /></View>}>
       <View style={{ flex: 1, flexDirection: "row" }}>
         <View style={{ width: 400, paddingLeft: 16, paddingRight: 8, paddingVertical: 12, gap: 4 }}>
           <Text style={{ fontSize: 15, fontWeight: 600, color: colors().text, paddingHorizontal: 8, paddingBottom: 4 }}>{new Date(at()).toLocaleDateString(look().chinese ? "zh-CN" : "en-US", { year: "numeric", month: "long" })}</Text>
@@ -102,7 +102,7 @@ function Month(props: { text?: string }) {
                     <Text style={{ fontSize: 14, lineHeight: 20, color: colors().text }}>{e().title}</Text>
                     <Text style={small}>{[span(e()), e().place.startsWith("http") ? "" : e().place].filter(Boolean).join("  ")}</Text>
                     <View style={{ flexDirection: "row", gap: 6, paddingTop: 3 }}>
-                      <If when={e().link}>{(link) => <Button title={say("入会", "Join")} onPress={() => { closePanel(); void open(link()); }} />}</If>
+                      <If when={e().link}><Button title={say("入会", "Join")} onPress={() => { closePanel(); void perform(() => enter(e())); }} /></If>
                       <If when={e().done === undefined} else={<Button title={e().done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done")} onPress={() => void perform(() => tickOff(e()))} />}>
                         <Button title={say("在日历里看", "Show in Calendar")} onPress={() => { closePanel(); void perform(() => showInCalendar(e())); }} />
                         <If when={e().writable}><Button title={say("删除", "Delete")} onPress={() => void drop(e())} /></If>
@@ -127,7 +127,7 @@ function Calendars() {
         <Each of={calendars()} key={(c) => c.id}>
           {(c) => <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c().color }} /><Check on={!hidden().includes(c().id)} label={`${c().title}  ${c().account}`} onChange={(on) => void showCalendar(c().id, on)} /></View>}
         </Each>
-        <If when={allowed() === false}><Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{noAccess().text}</Text><Button title={noAccess().button} onPress={() => void noAccess().run()} /></If>
+        <If when={allowed() === false}><Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{noAccess().text}</Text><Button title={noAccess().button} onPress={() => void perform(noAccess().run)} /></If>
         <If when={allowed() && !calendars().length}><Text style={{ fontSize: 13, color: colors().sub }}>{say("系统里还没有日历", "No calendars yet")}</Text></If>
       </View>
     </Scroll>
@@ -136,7 +136,7 @@ function Calendars() {
 /** `which` 是能进的会不止一场，只列这几场让用户选。 */
 function Coming(props: { which?: boolean }) {
   const all = () => (props.which ? joinable(soon(), now()) : soon());
-  const actions = (e: Event): Action[] => [...(e.link ? [{ title: say("入会", "Join"), run: () => { closePanel(); return open(e.link!); } }] : []), { title: say("打开周历看它", "Show in the week"), run: () => { closePanel(); lookAt(e); } }, { title: say("在日历里看", "Show in Calendar"), run: () => { closePanel(); return showInCalendar(e); } }];
+  const actions = (e: Event): Action[] => [...(e.link ? [{ title: say("入会", "Join"), run: () => { closePanel(); return enter(e); } }] : []), { title: say("打开周历看它", "Show in the week"), run: () => { closePanel(); lookAt(e); } }, { title: say("在日历里看", "Show in Calendar"), run: () => { closePanel(); return showInCalendar(e); } }];
   return (
     <List
       items={all().filter((e) => e.title.toLowerCase().includes(searchText().trim().toLowerCase()))}
@@ -170,7 +170,7 @@ function bar(): void {
     if (id === "plain") return saveSetting("plain", setting("plain") !== true);
   });
 }
-widget.onPick((id) => { const e = soon().find((one) => keyOf(one) === id); return e?.link ? open(e.link) : openCommand("desk", e ? { id: `event ${id}` } : {}); });
+widget.onPick((id) => { const e = soon().find((one) => keyOf(one) === id); return e?.link ? enter(e) : openCommand("desk", e ? { id: `event ${id}` } : {}); });
 tool({
   desk: { window: { title: () => say("日历", "Calendar"), width: 1120, height: 760, minWidth: 780, minHeight: 480, view: (input) => <Planner id={input.id} /> } },
   month: { view: (input) => <Month text={input.text} /> },

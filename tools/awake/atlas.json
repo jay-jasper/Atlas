@@ -13,7 +13,7 @@
     "en": "Keep the computer awake for a download, a backup or a long job, and let it stop by itself at the time you set.\n\nPick how long or until when, wait for an app to quit or for your downloads to finish, or stay awake for as long as it’s plugged in. Put the icon in the menu bar to turn it on and off with a click and see how much time is left.\n\nThe screen can still turn off as usual. On battery, it stops once the charge drops to the level you choose. Closing the lid still puts your Mac to sleep."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos"
@@ -124,9 +124,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "让系统先别睡眠；选了“下载完再睡”，会看下载文件夹里有没有没下完的",
-      "en": "Asks macOS not to sleep. If you choose to wait for downloads, it checks your Downloads folder for unfinished files"
+    "system.awake": {
+      "zh": "让系统先别睡眠",
+      "en": "Asks the system not to sleep"
+    },
+    "apps.read": {
+      "zh": "列出开着的应用，等你选的那个退出",
+      "en": "Lists open apps and waits for the one you pick to quit"
+    },
+    "files.read:~/Downloads": {
+      "zh": "选了“下载完再睡”，看下载文件夹里有没有没下完的",
+      "en": "If you choose to wait for downloads, checks your Downloads folder for unfinished files"
     }
   },
   "menuBar": {

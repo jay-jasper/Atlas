@@ -1,5 +1,5 @@
 // 监控台的“电源”：电池现在怎样、老了多少，整机用多少电，下面是蓝牙设备。没有电池的电脑没有电池那几块。
-import { accent, Act, db, fade, Nothing, page, perform, program, say, saveSetting, Sheet, Symbol, toast } from "atlas-sdk";
+import { accent, Act, db, fade, Nothing, page, perform, say, saveSetting, Sheet, Symbol, system, toast } from "atlas-sdk";
 import { keymap, resource, Scroll, type ScrollRef, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { percent, state } from "./bar";
@@ -9,7 +9,7 @@ import type { Battery, Timed } from "./history";
 import { readable } from "./sampler";
 
 const watts = (n: number) => `${n < 0.05 ? 0 : n < 9.95 ? n.toFixed(1) : Math.round(n)} W`;
-const settings = () => perform(() => program.json("sysmon", ["battery-settings"]));
+const settings = () => perform(() => system.openPage("com.apple.Battery-Settings.extension"));
 
 /** `below` 是一打开就看下面的蓝牙设备。 */
 export function Power(props: { time: Time; now: Timed; below: boolean }) {
@@ -52,13 +52,13 @@ export function Power(props: { time: Time; now: Timed; below: boolean }) {
 function Pack(props: { of: Battery; time: Time }) {
   const { range, day, then, line, plot } = props.time;
   // 百分比和状态要问系统自己，慢，打开这一页时问一次
-  const own = resource(() => program.json<{ health?: number; condition?: string }>("sysmon", ["health"], { seconds: 20 }).catch(() => ({}) as { health?: number; condition?: string }));
+  const own = resource(() => system.batteryHealth().catch(() => ({}) as Awaited<ReturnType<typeof system.batteryHealth>>));
   const b = () => props.of;
   const flow = () => then(true)?.battery?.watts;
   const [into, out] = [() => text(flow(), (n) => watts(Math.max(0, n))), () => text(flow(), (n) => watts(Math.max(0, -n)))];
   keymap.bind("mod+enter", settings, { when: "always", scope: "window" });
   const rows = (): [string, string][] => [
-    [say("状态", "Condition"), own() ? (own()!.condition ?? say("读不到", "Unavailable")) : "…"],
+    [say("状态", "Condition"), own() ? (({ normal: say("正常", "Normal"), service: say("建议维修", "Service recommended") } as Record<string, string>)[own()!.state ?? ""] ?? own()!.state ?? say("读不到", "Unavailable")) : "…"],
     [say("循环", "Cycles"), b().most ? say(`${b().cycles} 次，设计 ${b().most} 次`, `${b().cycles} of ${b().most}`) : String(b().cycles)],
     ...(b().heat ? [[say("电池温度", "Battery temperature"), `${b().heat!.toFixed(1)}°`] as [string, string]] : []),
     [say("充电器", "Adapter"), b().adapter ? `${b().adapter} W` : say("没有插", "Not connected")],
@@ -88,7 +88,7 @@ function Pack(props: { of: Battery; time: Time }) {
       <Sheet style={{ width: 284, height: 232, padding: 18, gap: 8 }}>
         <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("电池健康", "Battery health")}</Text>
         <View style={{ marginBottom: 2, flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-          <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{own() ? text(own()!.health, percent) : "…"}</Text>
+          <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{own() ? text(own()!.percent, percent) : "…"}</Text>
           <Text style={{ fontSize: 12, color: page().sub }}>{say("最大容量", "maximum capacity")}</Text>
         </View>
         <Each of={rows()} key={(row) => row[0]}>

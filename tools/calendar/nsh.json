@@ -6,7 +6,7 @@
   "locales": ["zh-CN"],
   "capabilities": {
     "host": true,
-    "windows": true
+    "windows": { "kinds": ["normal", "panel", "overlay"], "levels": ["normal", "floating", "aboveDock", "desktopIcon", "screenSaver"], "overlay": true, "max": 24 }
   },
   "dependencies": {
     "atlas-sdk": {

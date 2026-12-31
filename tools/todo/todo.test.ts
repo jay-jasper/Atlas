@@ -160,19 +160,21 @@ async function shown(more: object = {}, settings: object = {}, first: Todo[] = [
       if (sql.startsWith("DELETE FROM todos")) table.delete(params[0]);
       return sql.startsWith("SELECT * FROM todos") ? [...table.values()] : [];
     }) as never,
-    "program.run": note("program.run", { code: 0, out: JSON.stringify({ source: "app:com.apple.Notes", name: "备忘录" }), err: "" }), "program.start": note("program.start", 1), "program.write": note("program.write", true), "program.stop": note("program.stop"),
+    "apps.running": note("apps.running", [{ pid: 1, id: "com.apple.finder", name: "访达", front: false }, { pid: 2, id: "com.apple.Notes", name: "备忘录", front: true }]), "files.remember": note("files.remember"), "job.stop": note("job.stop"),
+    "reminders.onChanged": note("reminders.onChanged"), "reminders.left": [], "reminders.save": note("reminders.save", { undo: "u", id: "" }),
+    "calendar.onChanged": note("calendar.onChanged"), "calendar.access": { allowed: false, asked: false, round: "1" }, "calendar.allow": note("calendar.allow", true), "calendar.between": [],
     ...more,
   } as never } } as never);
   await app.wait(80);
   const run = async (command: string, input: object | null = null) => { await app.host.send("run", { command, input } as never); await app.wait(60); };
   return { app, did, table, run };
 }
-test("收件箱：选中的收进来，带着来源，不收两遍；没开提醒事项就不启动它的程序", async () => {
+test("收件箱：选中的收进来，带着来源，不收两遍；没开提醒事项就不去听", async () => {
   const { did, table, run } = await shown({ "selection.current": { text: "看看这个方案" } });
   await run("inbox");
   await run("inbox");
   expect([...table.values()].map((t) => [t.title, t.day, t.source, t.sourceName])).toEqual([["看看这个方案", null, "app:com.apple.Notes", "备忘录"]]);
-  expect(did.some((d) => d.name === "program.start")).toBe(false);
+  expect(did.some((d) => d.name.endsWith(".onChanged"))).toBe(false);
 });
 test("旧版本同步来的没有新的几项，本机的清单和备注还在", async () => {
   const old = make("1", { title: "交周报", list: "工作", memo: "带上图", made: 5 });
@@ -210,23 +212,34 @@ test("大窗口：建清单、往里加、拆小步骤、推迟", async () => {
   await app.wait(60);
   expect([...table.values()].filter((t) => t.title === "评审").map((t) => [t.id === "会", t.repeat])).toEqual([[true, "day"], [false, ""]]);
 });
-test("提醒事项：开着才启动，列在时间轴里，打勾告诉它", async () => {
-  const { app, did, run } = await shown({}, { reminders: true });
-  expect(did.filter((d) => d.name === "program.start").map((d) => d.data.name)).toEqual(["reminders"]);
-  const tell = (m: object) => app.host.send("program.line", { id: 1, line: JSON.stringify(m) } as never);
-  await tell({ allowed: true, asked: true });
-  await tell({ items: [{ id: "x", title: "买牛奶", list: "家里", color: "#888888", notes: "", made: 1 }] });
+/** 听的那件事说一句。 */
+const hear = async ({ app, did }: Awaited<ReturnType<typeof shown>>, name: string, what: object) => { await app.host.send("job", { id: did.filter((d) => d.name === name).at(-1)!.data.job, what: { say: what } } as never); await app.wait(60); };
+test("提醒事项：开着才听，列在时间轴里，打勾告诉它；变了会重读", async () => {
+  let left: object[] = [{ id: "x", title: "买牛奶", list: "家里", listId: "l", color: "#888888", notes: "", made: 1 }];
+  const all = await shown({ "reminders.left": () => left }, { reminders: true });
+  const { app, did, run } = all;
+  expect(did.filter((d) => d.name.endsWith(".onChanged")).map((d) => d.name)).toEqual(["reminders.onChanged"]);
+  await hear(all, "reminders.onChanged", { allowed: true, asked: true, round: "1" });
   await run("desk");
   expect(app.shows("买牛奶")).toBe(true);
-  const press = app.press("role:checkbox[买牛奶]");
-  await app.wait(40);
-  const sent = JSON.parse(did.filter((d) => d.name === "program.write").at(-1)!.data.text);
-  expect([sent.tick, sent.done]).toEqual(["x", true]);
-  await tell({ ticked: sent.n });
-  await tell({ items: [] });
-  await press;
+  await app.press("role:checkbox[买牛奶]");
   await app.wait(60);
+  expect(did.filter((d) => d.name === "reminders.save").map((d) => d.data)).toEqual([{ set: { done: true }, id: "x" }]);
+  left = [];
+  await hear(all, "reminders.onChanged", { allowed: true, asked: true, round: "1" });
   expect(app.shows("买牛奶")).toBe(true); // 留着好反悔
+});
+test("收进来的文件：让 Atlas 记着，重开也能点开；双击会运行的只给看在哪", async () => {
+  const { app, did, run } = await shown({ "files.info": (d: unknown) => { const [path] = (d as { paths: string[] }).paths; if (path === "/别的电脑/b.pdf") throw new Error("denied:files"); return [{ path, name: "a.pdf" }]; }, "files.launch": (d: unknown) => { did.push({ name: "files.launch", data: d }); throw new Error("denied:program /x"); }, "files.reveal": () => { did.push({ name: "files.reveal", data: null }); return true; } }, {}, [make("b", { title: "b.pdf", source: "/别的电脑/b.pdf" })]);
+  await run("inbox", { files: ["/这里/a.pdf"] });
+  expect([did.filter((d) => d.name === "files.remember").map((d) => d.data), did.some((d) => d.name === "apps.running")]).toEqual([[{ paths: ["/这里/a.pdf"] }], false]);
+  await run("inbox-list");
+  await app.wait(60);
+  // 装着打不开的（双击会运行的）就给他看在哪
+  await app.host.send("key", { key: "down" } as never);
+  await app.host.send("key", { key: "enter" } as never);
+  await app.wait(60);
+  expect([did.filter((d) => d.name === "files.launch").length, did.some((d) => d.name === "files.reveal")]).toEqual([1, true]);
 });
 
 const [MON, TUE] = ["2026-12-28", "2026-12-29"];
@@ -405,23 +418,22 @@ test("今天没事先拿出收件箱里的；一件也没有给例子，点了�
   await none.app.wait(60);
   expect([none.table.size, none.app.texts().some((t) => t.includes("按回车记下“交周报”"))]).toEqual([0, true]);
 });
-test("右边那一栏默认收着，打开那一刻才启动、才问；拖上去就定了几点和多久，不写日历", async () => {
-  const { app, did, table, run } = await shown({}, {}, [make("甲", { day: real(1) })]);
+test("右边那一栏默认收着，打开那一刻才听、才问；拖上去就定了几点和多久，不写日历", async () => {
+  const at = new Date().setHours(12, 0, 0, 0);
+  const all = await shown({ "calendar.between": [{ id: "e", title: "评审", start: at, end: at + 3_600_000, allDay: false, color: "#2f7de1" }] }, {}, [make("甲", { day: real(1) })]);
+  const { app, did, table, run } = all;
   await run("desk");
-  const started = () => did.filter((d) => d.name === "program.start").map((d) => d.data.name);
-  expect(started()).toEqual([]);
+  const calls = () => did.filter((d) => d.name.startsWith("calendar.")).map((d) => d.name);
+  expect(calls()).toEqual([]);
   await app.press("role:button[打开今天的日程]");
   await app.wait(100);
-  expect([started(), did.filter((d) => d.name === "program.write").map((d) => JSON.parse(d.data.text))]).toEqual([["agenda"], [{ ask: true }]]);
-  await app.host.send("program.line", { id: 1, line: JSON.stringify({ allowed: true, asked: true }) } as never);
-  const at = new Date().setHours(12, 0, 0, 0);
-  await app.host.send("program.line", { id: 1, line: JSON.stringify({ events: [{ id: "e", title: "评审", start: at, end: at + 3_600_000, allDay: false, color: "#2f7de1" }] }) } as never);
-  await app.wait(60);
+  expect(calls()).toEqual(["calendar.onChanged", "calendar.allow"]);
+  await hear(all, "calendar.onChanged", { allowed: true, asked: true, round: "1" });
   expect(app.shows("评审")).toBe(true);
   await app.drag("role:button[改“甲”]", "id:day");
   await app.wait(80);
   const one = table.get("甲")!;
-  expect([one.day, typeof one.time, (one.time as number) % 15, one.minutes, did.filter((d) => d.name === "program.write").length]).toEqual([real(), "number", 0, 30, 1]);
+  expect([one.day, typeof one.time, (one.time as number) % 15, one.minutes, calls().length]).toEqual([real(), "number", 0, 30, 2]);
 });
 test("菜单栏小窗：打开时没有选中的，写一句没说哪天就是今天，点圆圈就勾", async () => {
   const { app, table } = await shown({}, {}, [make("甲", { day: real() }), make("以后", { day: real(5) })]);

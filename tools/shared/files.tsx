@@ -2,6 +2,7 @@
 import { Button, colors, files as dialogs, look, program, type Running, say, selection, setChrome, type Action } from "atlas-sdk";
 import { cleanup, effect, type JSX, Scroll, signal, Text, View } from "nsh";
 import { here } from "./paths";
+import { sizeText } from "./units";
 
 export interface Made {
   file: string;
@@ -31,12 +32,69 @@ export function run(name: string, input: Record<string, unknown>, on: { step: (a
   });
   return { done, stop: () => { stopped = true; void running?.stop(); cancel(); } };
 }
-/** 在访达里显示。每个文件工具的程序都带着。 */
-export const reveal = (name: string, paths: string[]) => program.json(name, ["reveal", ...paths]);
+/** 省了多少，压小一类的都这么写。 */
+export const savedText = (old: number, now: number) => {
+  const part = Math.round(100 * (1 - now / Math.max(old, 1)));
+  return say(`${sizeText(old)} 变成 ${sizeText(now)}，小了 ${part}%`, `${sizeText(old)} to ${sizeText(now)}, ${part}% smaller`);
+};
+
+type Make = (file: string, onStop: (stop: () => void) => void, step: (part: number) => void) => Promise<Omit<Made, "file">>;
+/** 不用自带程序的：同时做 `many` 个，一个失败不影响别的。 */
+export function each(files: string[], make: Make, step: (at: number, text: string) => void, many = 1): { done: Promise<Made[]>; stop: () => void } {
+  let stopped = false;
+  const stops = new Set<() => void>();
+  const parts = files.map(() => 0);
+  const made: Made[] = [];
+  let ready = 0;
+  let next = 0;
+  const work = async () => {
+    while (!stopped && next < files.length) {
+      const n = next++;
+      const file = files[n]!;
+      const tell = (part: number) => {
+        parts[n] = part;
+        if (!stopped) step(parts.reduce((sum, one) => sum + one, 0) / files.length, files.length > 1 ? `${Math.min(ready + 1, files.length)}/${files.length}  ${nameOf(file)}` : nameOf(file));
+      };
+      let stop: (() => void) | undefined;
+      const onStop = (one: () => void) => {
+        if (stopped) return one();
+        if (stop) stops.delete(stop);
+        stops.add((stop = one));
+      };
+      tell(0);
+      made[n] = await make(file, onStop, tell).then((one) => ({ file, ...one }), (error: Error) => ({ file, failed: error.message }));
+      if (stop) stops.delete(stop);
+      ready++;
+      tell(1);
+    }
+  };
+  const done = Promise.all(Array.from({ length: Math.min(many, files.length) }, work)).then(() => {
+    if (stopped) throw new Error(say("已取消", "Canceled"));
+    return made;
+  });
+  return { done, stop: () => { stopped = true; stops.forEach((stop) => stop()); } };
+}
+/** 全部一起做：要么都成，要么一个都没动。 */
+function together(files: string[], all: NonNullable<FilesProps["all"]>, step: (at: number, text: string) => void) {
+  let stopped = false;
+  let stop = () => {};
+  const done = all(files, (one) => { stop = one; }, (at) => step(at, "")).then((made) => made.map((one, n): Made => ({ file: files[n]!, ...one })), (error: unknown) => {
+    throw stopped ? new Error(say("已取消", "Canceled")) : error;
+  });
+  return { done, stop: () => { stopped = true; stop(); } };
+}
+/** 在访达里显示。带程序的由程序去做。 */
+export const reveal = (name: string | undefined, paths: string[]) => (name ? program.json(name, ["reveal", ...paths]) : dialogs.reveal(paths));
 
 export interface FilesProps {
-  /** 本地程序的名字。 */
-  program: string;
+  /** 本地程序的名字，或者用 `make` 一个一个做，用 `all` 一起做。 */
+  program?: string;
+  /** 做一个文件。`onStop` 交出怎么停下，`step` 说这一个做到哪了，0 到 1。 */
+  make?: Make;
+  /** `make` 同时做几个，默认一个。 */
+  many?: number;
+  /** 一次做全部，返回的和 `files` 一一对应。 */
+  all?: (files: string[], onStop: (stop: () => void) => void, step: (at: number) => void) => Promise<Omit<Made, "file">[]>;
   title: string;
   /** 能处理哪些扩展名。不写就都行。 */
   types?: string[];
@@ -101,7 +159,8 @@ export function Files(props: FilesProps) {
     made.set([]);
     began = Date.now();
     busy.set({ at: 0, text: "" });
-    const job = run(props.program, { ...props.options?.(files()), files: files() }, { step: (at, text) => busy.set({ at, text }) });
+    const step = (at: number, text: string) => busy.set({ at, text });
+    const job = props.make ? each(files(), props.make, step, props.many) : props.all ? together(files(), props.all, step) : run(props.program!, { ...props.options?.(files()), files: files() }, { step });
     stop = job.stop;
     try {
       made.set(await job.done);

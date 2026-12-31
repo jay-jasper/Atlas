@@ -13,7 +13,7 @@
     "en": "Record what your computer is playing, a single app or the microphone, and keep them as separate files for easier editing.\n\nSound is written to disk as you go, so a crash doesn’t cost you everything. Files are saved in Music/Atlas."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
     "macos"
@@ -74,9 +74,21 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "听你选的声音，录成文件存到“音乐/Atlas”",
-      "en": "Listens to the sources you pick and saves recordings to Music/Atlas"
+    "microphone": {
+      "zh": "选了录麦克风时才用",
+      "en": "Only when you choose to record the microphone"
+    },
+    "audio.system": {
+      "zh": "录电脑里的声音，或者你选的那个应用",
+      "en": "Records system audio, or the app you pick"
+    },
+    "files.write:~/Music/Atlas": {
+      "zh": "把录音存到“音乐/Atlas”",
+      "en": "Saves recordings to Music/Atlas"
+    },
+    "apps.read": {
+      "zh": "列出正在出声的应用，让你挑一个来录",
+      "en": "Lists the apps that are playing sound so you can pick one"
     },
     "notifications": {
       "zh": "录音自己停了时告诉你",

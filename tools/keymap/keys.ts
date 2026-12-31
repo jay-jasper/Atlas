@@ -1,5 +1,5 @@
 // 记着的映射，和 F1、F2 现在是什么。
-import { program, say, setting, toast } from "atlas-sdk";
+import { input, say, setting, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import type { Chosen } from "../mouse/commands";
 import type { Combo } from "../shared/keys";
@@ -24,11 +24,12 @@ export const echo = () => Number(setting("echo") ?? 0);
 
 /** 每换一次加一，窗口照着重新读。 */
 export const fnRound = signal(0);
-export const readFn = () => program.json<boolean>("fnkey", ["read"], { seconds: 10 });
+export const readFn = () => input.fnKeys();
 /** 不写 `want` 就换成另一样。 */
 export async function setFn(want?: boolean): Promise<void> {
-  if (want !== undefined && (await readFn()) === want) return fnRound.update((n) => n + 1);
-  const on = await program.json<boolean>("fnkey", ["toggle"], { seconds: 10 });
+  const now = await readFn();
+  if (want === now) return fnRound.update((n) => n + 1);
+  const on = await input.setFnKeys(!now);
   fnRound.update((n) => n + 1);
   toast(on ? say("F1、F2 现在是功能键，按住 fn 调亮度", "F1, F2 are function keys now. Hold fn for brightness") : say("F1、F2 现在调亮度和音量，按住 fn 才是功能键", "F1, F2 change brightness and volume now. Hold fn for function keys"));
 }

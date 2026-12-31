@@ -8,14 +8,14 @@ const FIRST = { on: false, middle: "none", front: "forward", rear: "back", linea
 async function start(settings: object = {}, before: Record<string, unknown> = {}, more: object = {}) {
   const said: [string, any][] = [];
   const kept = new Map(Object.entries(before).map(([name, value]) => [name, JSON.stringify(value)]));
-  let count = 0;
+  let job = "";
   const handlers = {
     "tool.ready": null, "tool.problem": null, "ui.set": null, "ui.window": null, "ui.toast": async (data: any) => (said.push(["toast", data.text]), null), "ui.card": async () => (said.push(["card", null]), null), "settings.all": { ...FIRST, ...settings }, "settings.apps": [], "commands.hotkeyList": [],
     "settings.set": async (data: unknown) => (said.push(["set", data]), null),
-    "program.start": async (data: any) => (said.push(["start", data.name]), ++count),
-    "program.write": async (data: any) => (said.push(["write", JSON.parse(data.text)]), true),
-    "program.stop": async (data: any) => (said.push(["stop", data.id]), null),
-    "program.run": async ({ args }: any) => ({ code: 0, err: "", out: JSON.stringify(args[0] === "apps" ? [{ id: "a.draw", name: "画图", icon: "" }] : [{ key: "1:2", name: "办公室的鼠标" }]) }),
+    "input.mouse": async ({ job: id, ...data }: any) => { job = id; said.push(["start", "mouse"], ["now", data]); return null; },
+    "job.tell": async ({ data }: any) => (said.push(["now", data]), true),
+    "job.stop": async () => (said.push(["stop", "mouse"]), null),
+    "input.mice": [{ key: "1:2", name: "办公室的鼠标" }], "apps.all": [{ id: "a.draw", name: "画图", icon: "" }],
     "db.run": (steps: any) => steps.map(({ sql, params = [] }: any) => {
       if (sql.startsWith("INSERT")) kept.set(params[0], params[1]);
       return sql.startsWith("SELECT") && kept.has(params[0]) ? [{ value: kept.get(params[0]) }] : [];
@@ -26,31 +26,35 @@ async function start(settings: object = {}, before: Record<string, unknown> = {}
   await app.wait(80);
   const of = (name: string) => said.filter(([one]) => one === name).map(([, data]) => data);
   const change = async (next: object) => { await app.host.send("settings", { ...FIRST, ...settings, ...next } as never); await app.wait(60); };
-  const line = async (data: object) => { await app.host.send("program.line", { id: count, line: JSON.stringify(data) } as never); await app.wait(60); };
-  return { app, of, change, line, kept: (name: string) => JSON.parse(kept.get(name) ?? "null") };
+  const line = async (say: object) => { await app.host.send("job", { id: job, what: { say } } as never); await app.wait(60); };
+  const end = async (ended: string) => { await app.host.send("job", { id: job, what: { ended } } as never); await app.wait(60); };
+  return { app, of, change, line, end, kept: (name: string) => JSON.parse(kept.get(name) ?? "null") };
 }
 
-test("刚装好两样都关着，不运行程序；开一样只管一样，两样共用一个程序，都关了就停", async () => {
+const NOTHING = { buttons: {}, backIn: {}, skip: [], learn: false, bounce: 0, straight: false, speeds: {} };
+test("刚装好两样都关着，不听鼠标；开一样只管一样，两样一起听，都关了就停", async () => {
   const { of, change } = await start();
   expect(of("start")).toEqual([]);
   await change({ wheel: true });
-  expect(of("write").at(-1)).toEqual({ buttons: null, wheel: { smooth: true, speed: 60, natural: {}, skip: [] } });
+  expect(of("now").at(-1)).toEqual({ ...NOTHING, wheel: { smooth: true, step: 60, natural: {}, skip: [] } });
   await change({ wheel: true, on: true, linear: true });
   expect(of("start")).toEqual(["mouse"]);
-  expect(of("write").at(-1).buttons).toEqual({ map: { "2": "none", "3": "back", "4": "forward" }, keys: {}, linear: true, speeds: {}, bounce: 0, ways: {}, skip: [], learn: false });
+  expect(of("now").at(-1)).toEqual({ ...NOTHING, buttons: { "2": "none", "3": "back", "4": "forward" }, straight: true, wheel: { smooth: true, step: 60, natural: {}, skip: [] } });
   await change({ on: true });
-  expect([of("write").at(-1).wheel, of("stop")]).toEqual([null, []]);
+  expect([of("now").at(-1).wheel, of("stop")]).toEqual([null, []]);
   await change({});
-  expect(of("stop")).toEqual([1]);
+  expect(of("stop")).toEqual(["mouse"]);
 });
-test("程序意外重启以后，再说一遍设置", async () => {
-  const { app, of } = await start({ on: true });
-  const before = of("write").length;
-  await app.host.send("program.end", { id: 1, code: 9, err: "" } as never);
-  await app.waitUntil(() => of("start").length === 2);
-  await app.host.send("program.line", { id: 2, line: '{"ready":true}' } as never);
-  await app.waitUntil(() => of("write").length > before);
-  expect(of("write").at(-1).buttons.map["3"]).toBe("back");
+test("停了以后设置一变就再听；按 ⌃⌥⌘⎋ 停的，开关也关掉", async () => {
+  const { of, end, change } = await start({ on: true });
+  await end("failed:restarted");
+  expect(of("toast").length).toBe(1);
+  await change({ on: true, linear: true });
+  expect(of("start").length).toBe(2);
+  await end("failed:escaped");
+  expect(of("set")).toEqual([{ id: "on", value: false }]);
+  await change({});
+  expect([of("start").length, of("stop")]).toEqual([2, []]);
 });
 test("两条命令各换各的", async () => {
   const { app, of } = await start({ wheel: true });
@@ -68,19 +72,19 @@ test("窗口：开关、远近都存；没选过方向的鼠标跟着系统", as
 });
 test("快捷键、速度、连点、后退的发法都告诉程序，键用系统的编号", async () => {
   const { app, of, change } = await start({ on: true, middle: "keys", bounce: "70" }, { combos: { middle: { key: 40, flags: 1 << 20 } }, speeds: { "1:2": 1.5 }, ways: { "a.draw": "swipe" } });
-  const { map, keys, speeds, bounce, ways } = of("write").at(-1).buttons;
-  expect([map["2"], keys, speeds, bounce, ways]).toEqual(["keys", { "2": { key: 40, flags: 1 << 20 } }, { "1:2": 1.5 }, 70, { "a.draw": "swipe" }]);
+  const { buttons, speeds, bounce, backIn } = of("now").at(-1);
+  expect([buttons["2"], speeds, bounce, backIn]).toEqual([{ send: { key: 40, flags: 1 << 20 } }, { "1:2": 1.5 }, 70, { "a.draw": "swipe" }]);
   await app.host.send("run", { command: "setup", input: null });
   await app.waitFor("原来的 1.5 倍");
   expect(app.shows("现在：滤掉连点、改过后退前进")).toBe(true);
   await app.press("label:办公室的鼠标 改回原来的速度");
-  await app.waitUntil(() => !Object.keys(of("write").at(-1).buttons.speeds).length);
+  await app.waitUntil(() => !Object.keys(of("now").at(-1).speeds).length);
   await app.press("label:连点、后退前进和例外");
   await app.waitFor("画图");
   await app.press("role:radio[关]");
   expect(of("set")).toEqual([{ id: "bounce", value: "0" }]);
   await app.press("label:去掉 画图");
-  await app.waitUntil(() => !Object.keys(of("write").at(-1).buttons.ways).length);
+  await app.waitUntil(() => !Object.keys(of("now").at(-1).backIn).length);
   await change({ on: false });
 });
 test("录好的快捷键能写回录键框认的样子", () => {
@@ -107,20 +111,20 @@ test("按了键就运行选好的那条；工具卸了、停住了、没给权�
   const ran: string[] = [];
   const set = { on: true, middle: "run", rear: "run" };
   const { of, line } = await start(set, { runs: { middle: LOCK }, more: { 5: "run" } }, others(ran));
-  expect([of("write").at(-1).buttons.map, ran]).toEqual([{ "2": "run", "3": "run", "4": "forward", "5": "run" }, []]);
-  await line({ run: 2 });
+  expect([of("now").at(-1).buttons, ran]).toEqual([{ "2": "tell", "3": "tell", "4": "forward", "5": "tell" }, []]);
+  await line({ button: 2 });
   expect([ran, of("toast")]).toEqual([[LOCK.command], []]);
-  await line({ run: 3 });
-  await line({ run: 5 });
+  await line({ button: 3 });
+  await line({ button: 5 });
   expect(of("toast").map((t) => t.slice(0, 8))).toEqual(["靠后的侧键还没选", "第 6 个键还没"]);
   const gone = await start(set, { runs: { middle: LOCK } }, others([], ALL.slice(0, 1)));
-  await gone.line({ run: 2 });
+  await gone.line({ button: 2 });
   expect(gone.of("toast")).toEqual([excuse("中键", LOCK, "gone")]);
   const broken = await start(set, { runs: { middle: LOCK } }, { ...others([]), "tools.run": false });
-  await broken.line({ run: 2 });
+  await broken.line({ button: 2 });
   expect(broken.of("toast")).toEqual([excuse("中键", LOCK, "broken")]);
   const no = await start(set, { runs: { middle: LOCK } }, { "tools.run": async () => { throw new Error("denied:tools.run"); } });
-  await no.line({ run: 2 });
+  await no.line({ button: 2 });
   expect(no.of("toast")).toEqual([excuse("中键", LOCK, "denied")]);
 });
 test("窗口：没用到就不问有哪些命令；按一下就加一个键，只等这一下", async () => {
@@ -130,10 +134,10 @@ test("窗口：没用到就不问有哪些命令；按一下就加一个键，�
   await app.waitFor("更多的键");
   expect(ran).toEqual([]);
   await app.press("label:加一个键");
-  await app.waitUntil(() => of("write").at(-1).buttons.learn);
+  await app.waitUntil(() => of("now").at(-1).learn);
   await line({ learned: 5 });
   await app.waitFor("第 6 个键");
-  expect([kept("more"), of("write").at(-1).buttons.learn]).toEqual([{ 5: "none" }, false]);
+  expect([kept("more"), of("now").at(-1).learn]).toEqual([{ 5: "none" }, false]);
 });
 test("窗口：打字找，回车选；没打字时回车什么都不选；Esc 收起；不在了的写明", async () => {
   const { app, kept } = await start({ on: true, middle: "run" }, { runs: { rear: LOCK } }, others([]));

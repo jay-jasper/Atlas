@@ -13,7 +13,7 @@
     "en": "⌘Tab only gets you to an app. Hold ⌥, press Tab, and let go on the exact window, including full-screen ones and those on other desktops. Keep holding and type to narrow the list; it remembers what you picked last time. Apps that are open with no windows come last; pick one to open it.\n\nWindows shrink as they pile up, then turn into a list with one large preview. A frozen app can’t hold it up, and it works while you’re typing a password.\n\nPress W to close a window you don’t need, M to minimize, H to hide, or Q twice to quit the app.\n\nTurn on Dock previews to see all of an app’s windows when you rest the pointer on its Dock icon. Click one to switch, or close it right there. You can also have a second click on the icon hide the app.\n\nWhen a remote desktop or virtual machine is full screen, the shortcut goes to the system inside it. Common apps are already listed, and you can change the list."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "desktop",
   "platforms": [
     "macos"
@@ -260,9 +260,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读有哪些窗口，把你选的叫到前面、关掉或收起来；打开程序坞预览以后，还看鼠标停在哪个图标上；打开“再点一次就隐藏”以后，还看你点了程序坞的哪个图标",
-      "en": "Reads which windows are open and brings forward, closes or hides the one you pick. With Dock previews on, it also sees which icon you point at. With click again to hide on, it sees which Dock icon you click"
+    "windows.switcher": {
+      "zh": "按住 ⌥ 按 Tab 时列出所有窗口，松手切过去，也能关掉、收起来",
+      "en": "Lists your windows while you hold ⌥ and press Tab, switches when you let go, and can close or hide them"
+    },
+    "windows.dock": {
+      "zh": "打开程序坞预览以后，看鼠标停在哪个图标上，列出它的窗口；打开“再点一次就隐藏”以后，还看你点了哪个图标",
+      "en": "With Dock previews on, sees which icon you point at and lists its windows. With click again to hide on, it also sees which Dock icon you click"
+    },
+    "windows.control": {
+      "zh": "“找一个窗口”把窗口的标题列出来给你搜，切到你选的那个，或者关掉它",
+      "en": "Find a window lists window titles for you to search, then switches to the one you pick or closes it"
     }
   }
 }

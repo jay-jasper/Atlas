@@ -1,24 +1,8 @@
-import { ask, Button, Choices, colors, Field, Form, List, notify, openCommand, program, say, searchText, setChrome, setting, TextField, toast, tool, widget } from "atlas-sdk";
+import { addAddress, ask, Button, Choices, colors, Field, Form, List, notify, openCommand, openLink, say, searchText, setChrome, setting, TextField, toast, tool, widget } from "atlas-sdk";
 import { effect, signal, Text } from "nsh";
 import { saved } from "../shared/saved";
+import { type Account, readAll, type Row, type Why } from "./source";
 
-type Why = "review" | "failed" | "mention";
-interface Account {
-  id: string;
-  kind: "github" | "gitlab";
-  /** 自建的地址；官方的空着。 */
-  base: string;
-  /** 跟着设置存在这个工具自己的加密数据库里。 */
-  token: string;
-}
-interface Row {
-  id: string;
-  why: Why;
-  title: string;
-  place: string;
-  link: string;
-  at: string;
-}
 const accounts = saved<Account[]>("accounts", []);
 /** 每个账号上次读到的；这次读不到就留着旧的。 */
 const rows = saved<Record<string, Row[]>>("rows", {});
@@ -30,7 +14,7 @@ const hostOf = (a: Account) => (a.base ? a.base.replace(/^https?:\/\//, "") : a.
 /** 有新消息的旧提醒会再出现，所以连时间一起记。 */
 const mark = (r: Row) => `${r.id} ${r.at}`;
 const showing = () => accounts().flatMap((a) => rows()[a.id] ?? []).filter((r) => !hidden().includes(mark(r))).sort((a, b) => b.at.localeCompare(a.at));
-const open = (link: string) => program.run("codenotify", ["open", link]);
+const open = (link: string) => openLink(link);
 let first = true;
 async function load(): Promise<void> {
   await Promise.all([accounts.ready, rows.ready, hidden.ready]);
@@ -38,7 +22,7 @@ async function load(): Promise<void> {
   loading.set(true);
   try {
     const before = new Set(showing().map((r) => r.id));
-    const got = await program.json<{ id: string; rows?: Row[]; failed?: string }[]>("codenotify", ["load"], { input: JSON.stringify(accounts()), seconds: 60 });
+    const got = await readAll(accounts());
     problems.set(Object.fromEntries(got.filter((g) => g.failed).map((g) => [g.id, g.failed!])));
     await rows.set({ ...rows(), ...Object.fromEntries(got.filter((g) => g.rows).map((g) => [g.id, g.rows!])) });
     await hidden.set(hidden().slice(-500));
@@ -80,7 +64,8 @@ function Edit(props: { id?: string }) {
     const one = { ...form(), base: form().base.trim().replace(/\/+$/, ""), token: form().token.trim() };
     if (one.base && !/^https?:\/\/[^/\s]+/.test(one.base)) return toast(say("地址要以 https:// 开头", "The address must start with https://"), true);
     // 先真的问一次，不对就不存
-    const [got] = await program.json<{ failed?: string }[]>("codenotify", ["load"], { input: JSON.stringify([one]), seconds: 60 });
+    if (one.base && !(await addAddress(one.base))) return;
+    const [got] = await readAll([one]);
     if (got?.failed) return toast(got.failed, true);
     await accounts.set(old ? accounts().map((a) => (a.id === old.id ? one : a)) : [...accounts(), one]);
     await openCommand("list");

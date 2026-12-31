@@ -1,17 +1,18 @@
 // 卸载：先把会清掉的列出来，每一项写明凭什么说是它的，点了“移到废纸篓”才动手。卸过的在这里放回去。
-import { accent, Act, copyText, fade, files, page, perform, say, Symbol, toast } from "atlas-sdk";
-import { Image, Scroll, signal, Text, untracked, View } from "nsh";
+import { accent, Act, apps, copyText, fade, files, type Job, type Leftover as Item, type Leftovers, page, perform, type Removed, say, Symbol, toast, why } from "atlas-sdk";
+import { cleanup, Image, Scroll, signal, Text, untracked, View } from "nsh";
 import { Check } from "../shared/Controls";
 import { sizeText } from "../shared/units";
 import { clockOf, type Row } from "./list";
-import { busyMoving, getList, type Item, type Past, pasts, type Plan, plan, remove } from "./store";
+import { busyMoving, pasts, remove } from "./store";
+import { dearOf, proofOf, unsureOf, whatOf } from "./words";
 
 const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
 const tilde = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
 
 /** 要卸掉的清单。只有最下面那个按钮会动手。 */
 export function PlanList(props: { row: Row; back: () => void; gone: () => void }) {
-  const found = signal<Plan | null>(null);
+  const found = signal<Leftovers | null>(null);
   const picked = signal<Record<string, boolean>>({});
   const problem = signal("");
   /** 移走了的，和没动成的原因。 */
@@ -19,12 +20,15 @@ export function PlanList(props: { row: Row; back: () => void; gone: () => void }
   const asking = signal(false);
   const fetching = signal(false);
   const { path } = untracked(() => props.row);
-  const read = () => plan(path).then((all) => {
+  let looking: Job<Leftovers> | undefined;
+  cleanup(() => looking?.stop());
+  /** `list` 是先下载 Homebrew 的公开清单。 */
+  const read = (list = false) => (looking = apps.leftovers(path, { list })).then((all) => {
     // 用户改过的听用户的；Homebrew 装的、查不清的，应用不在这里卸
     picked.set({ ...Object.fromEntries(all.items.map((i) => [i.path, i.sure && !(all.brew && (i.path === path || !all.brew.token))])), ...picked() });
     found.set(all);
-  }, (error: Error) => void problem.set(error.message));
-  void read();
+  });
+  read().catch((error: Error) => problem.set(error.message));
   const items = () => found()?.items ?? [];
   const locked = (item: Item) => item.path === path && found()?.brew !== undefined;
   const chosen = () => items().filter((i) => picked()[i.path] && went()[i.path] !== true);
@@ -39,9 +43,9 @@ export function PlanList(props: { row: Row; back: () => void; gone: () => void }
     went.set(Object.fromEntries(Object.entries(went()).filter(([, one]) => one === true)));
     try {
       const gone = await remove(path, some.map((i) => i.path), (told) => {
-        if (told.asking) asking.set(true);
-        else if (told.moved) went.set({ ...went(), [told.moved]: true });
-        else if (told.failed) went.set({ ...went(), [told.failed]: told.why ?? say("没有动成", "It didn’t work") });
+        if ("asking" in told) asking.set(true);
+        else if ("moved" in told) went.set({ ...went(), [told.moved]: true });
+        else went.set({ ...went(), [told.failed]: why(told.why) || say("没有动成", "It didn’t work") });
       });
       const failed = some.filter((i) => typeof went()[i.path] === "string").length;
       if (app && gone && !failed) return props.gone();
@@ -61,8 +65,7 @@ export function PlanList(props: { row: Row; back: () => void; gone: () => void }
   const fetchList = () => perform(async () => {
     fetching.set(true);
     try {
-      await getList();
-      await read();
+      await read(true);
     } finally {
       fetching.set(false);
     }
@@ -115,13 +118,14 @@ export function PlanList(props: { row: Row; back: () => void; gone: () => void }
 }
 
 /** Homebrew 装的由它自己卸；查不清的先停下来说明，不硬删。 */
-function Brewed(props: { token?: string; why?: string; command: string }) {
+function Brewed(props: NonNullable<Leftovers["brew"]>) {
+  const unsure = () => (props.why ? unsureOf(props.why) : "");
   return (
     <View style={{ padding: 14, gap: 9, borderRadius: 14, backgroundColor: fade(accent(), 0.1) }}>
       <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 600, color: page().text }}>{props.token ? say("这是用 Homebrew 装的", "Installed with Homebrew") : say("先停一下，没查清是不是 Homebrew 装的", "Not sure whether Homebrew installed this")}</Text>
       <Text style={small()}>{props.token
         ? say("要让 Homebrew 来卸，不然它一直以为还装着。留下的东西可以先在这里清掉，再到终端里运行：", "Let Homebrew uninstall it, or it will think the app is still there. Clear the leftovers here first if you like, then run this in Terminal:")
-        : say(`${props.why}。弄清楚以前不替你卸。到终端里运行这条，看看清单里有没有它：`, `${props.why}. It won’t be uninstalled here until that’s clear. Run this in Terminal to see whether it’s on the list:`)}</Text>
+        : say(`${unsure()}。弄清楚以前不替你卸。到终端里运行这条，看看清单里有没有它：`, `${unsure()}. It won’t be uninstalled here until that’s clear. Run this in Terminal to see whether it’s on the list:`)}</Text>
       <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: "ui-monospace", userSelect: "text", color: page().text }}>{props.command}</Text>
       <View style={{ alignItems: "flex-start" }}><Act strong={props.token !== undefined} symbol="doc.on.doc" title={props.token ? say("复制卸载命令", "Copy the uninstall command") : say("复制命令", "Copy the command")} onPress={() => perform(() => copyText(props.command))} /></View>
     </View>
@@ -131,7 +135,7 @@ function Brewed(props: { token?: string; why?: string; command: string }) {
 function Leftover(props: { item: Item; on: boolean; locked: boolean; went?: true | string; onChange: (on: boolean) => void }) {
   const item = () => props.item;
   const moved = () => props.went === true;
-  const care = () => (props.locked ? "" : item().dear ? say(`${item().dear}，没替你勾`, `It ${item().dear}, so it’s left unticked`) : item().size === undefined ? say("没有权限看里面，没替你勾", "Can’t look inside without permission, so it’s left unticked") : "");
+  const care = () => (props.locked ? "" : item().dear ? say(`${dearOf(item())}，没替你勾`, `It ${dearOf(item())}, so it’s left unticked`) : item().size === undefined ? say("没有权限看里面，没替你勾", "Can’t look inside without permission, so it’s left unticked") : "");
   return (
     <View style={{ paddingVertical: 7, gap: 10, flexDirection: "row", alignItems: "flex-start", opacity: moved() ? 0.45 : 1, transitionProperty: "opacity", transitionDuration: 180 }}>
       <View style={{ width: 16, paddingTop: 1 }}>
@@ -139,10 +143,10 @@ function Leftover(props: { item: Item; on: boolean; locked: boolean; went?: true
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ gap: 8, flexDirection: "row" }}>
-          <Text style={{ flex: 1, fontSize: 13, lineHeight: 17, numberOfLines: 1, color: page().text }}>{[item().what, item().admin ? say("要管理员密码", "needs an admin password") : ""].filter(Boolean).join(say("，", ", "))}</Text>
+          <Text style={{ flex: 1, fontSize: 13, lineHeight: 17, numberOfLines: 1, color: page().text }}>{[whatOf(item()), item().admin ? say("要管理员密码", "needs an admin password") : ""].filter(Boolean).join(say("，", ", "))}</Text>
           <Text style={{ fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"], color: page().sub }}>{item().size === undefined ? say("大小不知道", "size unknown") : sizeText(item().size!)}</Text>
         </View>
-        <If when={props.locked || item().proof}><Text style={small()}>{props.locked ? say("不在这里卸", "Not removed here") : item().proof}</Text></If>
+        <If when={props.locked || proofOf(item())}><Text style={small()}>{props.locked ? say("不在这里卸", "Not removed here") : proofOf(item())}</Text></If>
         <If when={care()}>{(text) => <Text style={{ ...small(), color: page().text }}>{text()}</Text>}</If>
         <View role="button" accessibilityLabel={say(`在访达里显示 ${item().path}`, `Show ${item().path} in Finder`)} onPress={() => perform(() => files.reveal(item().path))} hoverStyle={{ opacity: 0.65 }}><Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 2, color: page().sub }}>{tilde(item().path)}</Text></View>
         <If when={typeof props.went === "string" && props.went}>{(why) => <Text role="alert" style={{ fontSize: 12, lineHeight: 17, fontWeight: 600, color: page().text }}>{why()}</Text>}</If>
@@ -152,7 +156,7 @@ function Leftover(props: { item: Item; on: boolean; locked: boolean; went?: true
 }
 
 /** 卸过的，一次一行。废纸篓里还有的都能放回去。 */
-export function PastList(props: { close: () => void; back: (past: Past) => void }) {
+export function PastList(props: { close: () => void; back: (past: Removed) => void }) {
   return (
     <View style={{ width: 336, backgroundColor: page().water, borderLeftWidth: 1, borderColor: page().shore }}>
       <View style={{ paddingTop: 16, paddingLeft: 18, paddingRight: 14, paddingBottom: 6, flexDirection: "row", alignItems: "center" }}>

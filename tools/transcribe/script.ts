@@ -1,13 +1,8 @@
 // 听到的话写成哪种格式。识别只做一次，换格式、改错词都在这里重写，不用再听。
+import type { Heard } from "atlas-sdk";
 import { type Fix, fixer } from "../shared/fixes";
 import type { Cue } from "./cues";
 
-export interface Heard {
-  /** 听到的是哪种语言。 */
-  language: string;
-  /** 每一句，长的已经切成字幕放得下的几条；几条接起来是整句。 */
-  lines: Cue[][];
-}
 export const FORMATS = ["txt", "srt", "vtt", "md"] as const;
 export type Format = (typeof FORMATS)[number];
 
@@ -17,7 +12,7 @@ function stamp(seconds: number, dot: string): string {
   return `${two(all / 3_600_000)}:${two((all / 60_000) % 60)}:${two((all / 1000) % 60)}${dot}${String(all % 1000).padStart(3, "0")}`;
 }
 /** 改错词只换字，时间一点不动。 */
-export function written(heard: Heard, format: Format, title: string, fixes: Fix[]): string {
+export function written(heard: Pick<Heard, "lines">, format: Format, title: string, fixes: Fix[]): string {
   const fix = fixer(fixes);
   const lines = heard.lines.filter((cues) => cues.length).map((cues) => {
     const texts = fix(cues.map((cue) => cue[2]));

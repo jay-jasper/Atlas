@@ -13,8 +13,3 @@ func appList() -> [[String: Any]] {
     }
 }
 func appTitle(_ url: URL) -> String { FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "") }
-/// 打开，已经开着就叫到前面。
-func openApp(_ id: String) {
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return tell(["problem": say("没有找到这个应用", "That app isn’t installed")]) }
-    NSWorkspace.shared.openApplication(at: url, configuration: .init())
-}

@@ -13,7 +13,7 @@
     "en": "Your computer shows a code. Scan it with your phone and send files and text both ways in the browser, with nothing to install on the phone.\n\nEverything stays on your local network. Close the window and the page is gone. Files from the phone go to Downloads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.3",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -122,7 +122,7 @@
     }
   ],
   "permissions": {
-    "program": {
+    "network.share": {
       "zh": "窗口开着时在局域网里开一个临时网页，手机传来的存到“下载”",
       "en": "Opens a temporary page on your local network while the window is open, and saves what your phone sends to Downloads"
     },

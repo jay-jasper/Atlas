@@ -1,4 +1,4 @@
-import { type Action, ask, Button, clipboard, colors, db, files as dialogs, Form, insert, List, openCommand, program, say, searchText, setChrome, TextField, toast, tool, working } from "atlas-sdk";
+import { type Action, ask, Button, clipboard, colors, db, files as dialogs, Form, insert, List, openCommand, release, say, screen, searchText, setChrome, TextField, toast, tool, vision, working } from "atlas-sdk";
 import { cleanup, effect, Image, resource, signal, Text, View } from "nsh";
 import { type Account, account, code, link, lock, locked, read, readFile, unlock } from "./codes";
 
@@ -34,9 +34,8 @@ async function take(row: Row): Promise<string> {
   return value;
 }
 async function scan(): Promise<void> {
-  const found = await program.json<string[] | null>("totp", ["scan"], { seconds: 300 });
-  if (found === null) return;
-  await accept(found);
+  const shot = await screen.pick();
+  if (shot) await accept(await vision.codes(shot).finally(() => release(shot)));
 }
 async function accept(found: string[]): Promise<void> {
   const good: Account[] = [];
@@ -54,7 +53,7 @@ async function bring(): Promise<void> {
   try { await add(readFile(file.text)); } catch { toast(say("看不懂这个文件。能读 Atlas 的备份、每行一个 otpauth 链接的文字，和 Aegis、2FAS 没加密的备份", "Couldn’t read this file. Atlas backups, text with one otpauth link per line, and unencrypted Aegis or 2FAS backups work"), true); }
 }
 function All() {
-  const rows = resource(async () => (round(), all()));
+  const rows = resource(() => ({ n: round() }), all);
   const now = signal(Date.now());
   const values = signal<Record<string, string>>({});
   const timer = setInterval(() => now.set(Date.now()), 1000);
@@ -119,7 +118,7 @@ function Edit(props: { id?: string }) {
   );
 }
 function Qr(props: { id: string }) {
-  const image = resource(async () => { const row = (await all()).find((r) => r.id === props.id); return row ? { row, src: await program.json<string>("totp", ["show"], { input: link(row) }) } : null; });
+  const image = resource(async () => { const row = (await all()).find((r) => r.id === props.id); return row ? { row, src: await vision.showCode(link(row)) } : null; });
   setChrome({ search: false, title: say("用手机上的验证器扫", "Scan with your phone’s authenticator") });
   return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}><If when={image()}>{(got) => <><Image src={got().src} accessibilityLabel={say("二维码", "QR code")} style={{ width: 240, height: 240, borderRadius: 8 }} /><Text style={{ fontSize: 13, color: colors().sub }}>{say("谁扫到它，谁就能算出你的验证码，别让人拍到", "Anyone who scans this can make your codes, so keep it private")}</Text></>}</If></View>;
 }
@@ -154,5 +153,5 @@ tool({
   qr: { view: (input) => <Qr id={input.id ?? ""} /> },
   backup: { view: () => <Password /> },
   unlock: { view: (input) => <Password text={input.text} /> },
-  picture: { run: async (input) => { const paths = input.files ?? []; if (!paths.length) return toast(say("要从别的工具交来一张图", "Send an image here from another tool"), true); await accept(await program.json<string[]>("totp", ["file", ...paths])); } },
+  picture: { run: async (input) => { const paths = input.files ?? []; if (!paths.length) return toast(say("要从别的工具交来一张图", "Send an image here from another tool"), true); await accept((await Promise.all(paths.map((path) => vision.codes(path)))).flat()); } },
 });

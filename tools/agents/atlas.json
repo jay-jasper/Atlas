@@ -13,7 +13,7 @@
     "en": "When Claude Code or Codex stops to wait for you, finishes or hits an error, you hear about it right away. The one you’re already looking at stays quiet. One click takes you back to its terminal.\n\nSessions you haven’t looked at yet are kept apart from the ones you have, and one shortcut jumps to the latest. You can also keep your Mac awake while AI is working.\n\nTerminal, iTerm2, recent versions of Ghostty and tmux go to the exact tab. kitty needs its remote control turned on, and WezTerm is most accurate with a single window. Other terminals are brought forward, and you find the tab yourself.\n\nConnect it once before you start: it adds a few lines to the Claude Code and Codex settings so it can follow each session. The two kinds of reminder can be turned off separately."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "ai",
   "platforms": [
     "macos"
@@ -115,9 +115,25 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "在它们的设置里加几行，看会话的状态和你是不是正看着，把那个终端叫到前面，让电脑先别睡",
-      "en": "Adds a few lines to their settings, watches session state and whether you’re looking at it, brings the terminal forward and keeps your Mac awake"
+    "agents.hooks": {
+      "zh": "在它们的设置里加几行，知道会话在忙、在等你还是做完了。设置里别的内容它看不到",
+      "en": "Adds a few lines to their settings so it knows when a session is working, waiting or done. It can’t see anything else in those settings"
+    },
+    "apps.terminal": {
+      "zh": "看你是不是正看着那个会话，点一下就切到它的标签页",
+      "en": "Checks whether you’re already looking at a session, and switches to its tab when you ask"
+    },
+    "apps.read": {
+      "zh": "知道你换到了哪个应用，正看着的会话就不提醒",
+      "en": "Knows when you switch apps, so the session you’re looking at stays quiet"
+    },
+    "processes.read": {
+      "zh": "看会话还开着没有，批准的命令是不是还在跑",
+      "en": "Checks whether a session is still open and an approved command is still running"
+    },
+    "system.awake": {
+      "zh": "AI 在忙时让电脑先别睡，这一项你打开了才用",
+      "en": "Keeps your Mac awake while AI is working, if you turn that on"
     },
     "notifications": {
       "zh": "在等你、做完了、出错了时告诉你",

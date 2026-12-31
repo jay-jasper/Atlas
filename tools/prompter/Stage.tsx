@@ -1,10 +1,10 @@
 // 大窗口：上边垂下来的就是提词窗，样子和真的一样；左边是稿子，中间写稿，每段上面写着念到这里过了多久，点一下从那里开始。
-import { accent, Act, BAR, Desk, DeskBar, fade, look, Nothing, page, perform, program, say, Segments, SideItem, Symbol, Tune } from "atlas-sdk";
+import { accent, Act, BAR, Desk, DeskBar, audio, fade, look, Nothing, openInAtlas, page, perform, say, Segments, SideItem, Symbol, Tune } from "atlas-sdk";
 import { cleanup, computed, keymap, resource, signal, Text, untracked, View } from "nsh";
 import { Editor, type EditorRef, Input, Popover, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { Dress, popup } from "./Dress";
-import { again, all, byId, change, clock, create, drop, earsFor, edit, fetchPack, flush, gone, lastId, loading, type Mode, nameOf, now, paceText, pick, putBack, ready, round, type Script, start, strip, timeText } from "./prompter";
+import { again, all, byId, change, clock, create, drop, earsFor, edit, fetchPack, flush, gone, lastId, loading, type Mode, nameOf, now, paceText, pick, putBack, ready, refused, round, type Script, start, strip, timeText } from "./prompter";
 import { countOf, marksOf, partsOf, secondsOf } from "./words";
 
 /** 预览里的字缩小多少，一屏才看得到几行。 */
@@ -217,7 +217,7 @@ function Hint(props: { text: string }) {
   const state = (): { text: string; act?: { title: string; run: () => unknown } } => {
     const have = ears();
     if (mode() === "even") return { text: say("一直往上走，快慢在这里调，念的时候也能调", "Keeps moving at this speed. You can change it while you read") };
-    if (have?.mic === "no") return { text: say("没有麦克风权限，会先匀速走。打开以后就能用", "No microphone access, so it will scroll steadily until you turn it on"), act: { title: say("打开设置", "Open Settings"), run: () => program.json("prompter", ["settings"]) } };
+    if (have?.mic === "no") return { text: say("没有麦克风权限，会先匀速走。打开以后就能用", "No microphone access, so it will scroll steadily until you turn it on"), act: { title: say("打开设置", "Open Settings"), run: () => (refused() ? openInAtlas() : audio.openSettings()) } };
     if (mode() === "voice") return { text: say("你出声它就走，停下它也停。只听有没有声音，不认字", "Moves while you talk and waits when you stop. It only listens for sound, not words") };
     if (loading() !== null) return { text: say(`正在下载识别包，${Math.round(loading()! * 100)}%`, `Downloading speech files, ${Math.round(loading()! * 100)}%`) };
     if (have?.pack === "none") return { text: say(`这台电脑的系统听不懂${have.name}，会先匀速走`, `This Mac can’t recognize ${have.name}, so it will scroll steadily`) };

@@ -1,27 +1,20 @@
 // 菜单栏右边的图标：边问边出，先摆上次看到的，问完再换成新的。
-import { say } from "atlas-sdk";
+import { say, type Tray } from "atlas-sdk";
 
-export interface Icon {
-  pid: number;
-  n: number;
-  titles: string[];
-  find: string[];
-  icon: string;
-}
 export interface News {
-  icons?: Icon[];
+  icons?: Tray[];
   /** 问完了：哪几个应用没回答。 */
   silent?: { pid: number; name: string }[];
 }
 export interface Shown {
-  icons: Icon[];
+  icons: Tray[];
   silent: string[];
   done: boolean;
 }
-const order = (a: Icon, b: Icon) => a.titles[0]!.localeCompare(b.titles[0]!) || a.pid - b.pid || a.n - b.n;
+const order = (a: Tray, b: Tray) => a.titles[0]!.localeCompare(b.titles[0]!) || a.pid - b.pid || a.n - b.n;
 /** 一次问话。`old` 是上次的结果，没轮到的应用先用它的。 */
-export function asking(old: Icon[]) {
-  const fresh: Icon[] = [];
+export function asking(old: Tray[]) {
+  const fresh: Tray[] = [];
   const answered = new Set<number>();
   return (news: News): Shown => {
     for (const icon of news.icons ?? []) (fresh.push(icon), answered.add(icon.pid));

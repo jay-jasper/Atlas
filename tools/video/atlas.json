@@ -13,7 +13,7 @@
     "en": "When a video is too big to send, bring it down to a size that works, or keep only the sound.\n\nTo share a moment, cut a part and turn it into a GIF. You see roughly how big it’ll be before you start.\n\nEverything happens on your computer. The original stays as it is and the result is saved next to it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos"
@@ -67,10 +67,6 @@
     "selection.read": {
       "zh": "用你在访达里选中的文件",
       "en": "Uses the files you selected in Finder"
-    },
-    "program": {
-      "zh": "读你给的视频，把做好的存在旁边",
-      "en": "Reads the videos you give it and saves the results next to them"
     }
   }
 }

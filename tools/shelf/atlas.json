@@ -13,7 +13,7 @@
     "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nDragging out makes a copy and leaves the original where it is. Hold ⌘ before you drag to move it instead.\n\nYou can also send the current selection to it, and choose whether things stay after you drag them out."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos"
@@ -94,7 +94,7 @@
     }
   ],
   "permissions": {
-    "program": {
+    "overlay": {
       "zh": "显示能拖进拖出的架子，看你是不是拖着东西在晃鼠标",
       "en": "Shows the shelf and notices when you shake the mouse while dragging"
     },

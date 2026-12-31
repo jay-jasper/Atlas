@@ -13,7 +13,7 @@
     "en": "Get more out of an ordinary mouse. Choose what the middle and side buttons do: go back and forward, switch desktops, change the volume, press any shortcut or run another tool’s command, such as locking the screen. If your mouse has more buttons, press one to add it. The middle button can also scroll long pages for you.\n\nSet the pointer speed for each mouse, and turn acceleration off. If an old mouse turns one click into two, filter the extra one out.\n\nAn ordinary wheel jumps line by line. Smooth scrolling makes it glide like a trackpad, and each mouse can have its own direction.\n\nButtons and wheel switch on separately, so use just one if you like. Leave out any app where you don’t want them. Trackpads and Magic Mouse aren’t affected."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "input",
   "platforms": [
     "macos"
@@ -726,9 +726,13 @@
     }
   ],
   "permissions": {
-    "program": {
+    "input.mouse": {
       "zh": "听鼠标按键和滚轮，替你按快捷键，改指针速度和加速度。打开哪样才听哪样，左键和右键只在滤连点和自动滚动时听",
       "en": "Listens to mouse buttons and the wheel, presses shortcuts for you and changes pointer speed and acceleration. Each part listens only while it’s on, and the left and right buttons only for filtering clicks and auto scroll"
+    },
+    "apps.read": {
+      "zh": "列出能选的应用",
+      "en": "Lists the apps you can pick"
     },
     "tools.run": {
       "zh": "按鼠标键时，运行你给它选的那条命令，例如锁屏。没选过就用不到",

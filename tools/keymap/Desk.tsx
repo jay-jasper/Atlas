@@ -3,7 +3,7 @@ import { accent, Act, AppsSetting, Choices, Desk as Frame, DeskBar, fade, inkOn,
 import { Image, type JSX, resource, Scroll, signal, Text, View } from "nsh";
 import { windowState } from "nsh/desktop";
 import { type Chosen, follow, missing, Picker, RunRow } from "../mouse/commands";
-import { appName, apps } from "../shared/apps";
+import { appList, appName } from "../shared/appList";
 import { parseKeys, showKeys } from "../shared/keys";
 import { appOf, echo, finder, fnRound, guards, readFn, runs, setFn, swaps } from "./keys";
 
@@ -118,7 +118,7 @@ function Cap(props: { one: Key; chosen: boolean; pick: (code: number) => void })
   return (
     <View
       role="button"
-      accessibilityLabel={run() ? say(`${cap}，运行${runs()[code]?.title ?? "命令，还没选"}`, `${cap}, runs ${runs()[code]?.title ?? "a command, not chosen yet"}`) : app() ? say(`${cap}，打开${appName("keymap", app()!)}`, `${cap}, opens ${appName("keymap", app()!)}`) : cap}
+      accessibilityLabel={run() ? say(`${cap}，运行${runs()[code]?.title ?? "命令，还没选"}`, `${cap}, runs ${runs()[code]?.title ?? "a command, not chosen yet"}`) : app() ? say(`${cap}，打开${appName(app()!)}`, `${cap}, opens ${appName(app()!)}`) : cap}
       disabled={!hyper()}
       onPress={() => props.pick(code)}
       hoverStyle={{ backgroundColor: page().selected }}
@@ -144,7 +144,7 @@ function Cap(props: { one: Key; chosen: boolean; pick: (code: number) => void })
   );
 }
 const AppIcon = (props: { id: string; size: number }) => (
-  <If when={apps("keymap").find((a) => a.id === props.id)?.icon} else={<Symbol name="app.dashed" size={props.size - 6} color={page().text} />}>{(icon) => <Image src={icon()} style={{ width: props.size, height: props.size }} />}</If>
+  <If when={appList().find((a) => a.id === props.id)?.icon} else={<Symbol name="app.dashed" size={props.size - 6} color={page().text} />}>{(icon) => <Image src={icon()} style={{ width: props.size, height: props.size }} />}</If>
 );
 const Chip = (props: { children: string }) => <View style={{ ...face(), minWidth: 30, height: 24, paddingHorizontal: 8 }}><Text style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{props.children}</Text></View>;
 const Head = (props: { children: string }) => <Text role="header" style={{ minHeight: 26, fontSize: 15, fontWeight: 600, color: page().text }}>{props.children}</Text>;
@@ -175,7 +175,7 @@ function CapsLock(props: { chosen: number | null; choose: () => void }) {
           <If when={props.chosen !== null} else={<Text style={{ flex: 1, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点键盘上的一个键，选按住大写锁定再按它时，打开哪个应用或者运行哪条命令", "Click a key above to choose the app it opens or the command it runs while you hold Caps Lock")}</Text>}>
             <Text style={{ fontSize: 13, color: page().text }}>{say("按住大写锁定，再按", "Hold Caps Lock and press")}</Text>
             <Chip>{letter()}</Chip>
-            <Choices label={say(`按 ${letter()} 做什么`, `What ${letter()} does`)} value={run() ? RUN : appOf()[String(props.chosen)] ?? ""} options={[{ value: "", title: say("什么都不做", "Nothing") }, { value: RUN, title: say("运行一条命令", "Run a command") }, ...apps("keymap").map((a) => ({ value: a.id, title: a.name }))]} onChange={open} />
+            <Choices label={say(`按 ${letter()} 做什么`, `What ${letter()} does`)} value={run() ? RUN : appOf()[String(props.chosen)] ?? ""} options={[{ value: "", title: say("什么都不做", "Nothing") }, { value: RUN, title: say("运行一条命令", "Run a command") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={open} />
           </If>
         </View>
         <If when={run()}><RunRow title={say(`${letter()} 运行的命令`, `Command for ${letter()}`)} one={runs()[String(props.chosen)]} choose={props.choose} /></If>
@@ -234,7 +234,7 @@ function Finder() {
 
 function Swaps() {
   const [app, from, to] = [signal(""), signal(""), signal("")];
-  const where = (id: string) => (id ? appName("keymap", id) : say("所有应用", "All apps"));
+  const where = (id: string) => (id ? appName(id) : say("所有应用", "All apps"));
   const add = async () => {
     const [a, b] = [parseKeys(from()), parseKeys(to())];
     if (!a || !b) return toast(say("快捷键没认出来，写成 ⌘⇧K 或 cmd+shift+k", "Couldn’t read that. Write it like ⌘⇧K or cmd+shift+k"), true);
@@ -262,7 +262,7 @@ function Swaps() {
           <View style={{ flex: 1 }}><TextField label={say("当作", "Acts as")} placeholder={say("或 cmd+shift+k", "or cmd+shift+k")} value={to()} onChange={(v) => to.set(v)} /></View>
         </View>
         <View style={{ gap: 10, flexDirection: "row", alignItems: "center" }}>
-          <View style={{ flex: 1 }}><Choices label={say("在哪个应用里", "In which app")} value={app()} options={[{ value: "", title: say("所有应用", "All apps") }, ...apps("keymap").map((a) => ({ value: a.id, title: a.name }))]} onChange={(v) => app.set(v)} /></View>
+          <View style={{ flex: 1 }}><Choices label={say("在哪个应用里", "In which app")} value={app()} options={[{ value: "", title: say("所有应用", "All apps") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={(v) => app.set(v)} /></View>
           <Act title={say("加上", "Add")} symbol="plus" onPress={() => perform(add)} />
         </View>
       </View>

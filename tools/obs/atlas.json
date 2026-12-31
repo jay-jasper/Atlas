@@ -13,7 +13,7 @@
     "en": "Change scenes and start or stop recording and streaming without switching to OBS.\n\nIt connects to the computer you enter, which can be a different one."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "recording",
   "platforms": [
     "macos",
@@ -83,9 +83,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "连你填的那台电脑上的 OBS",
-      "en": "Connects to OBS on the computer you enter"
+    "network:127.0.0.1": {
+      "zh": "连这台电脑上的 OBS",
+      "en": "Connects to OBS on this computer"
+    },
+    "network.custom": {
+      "zh": "OBS 在另一台电脑上时，连你填的那台，先问你",
+      "en": "Connects to OBS on another computer you enter, after asking you"
     }
   }
 }

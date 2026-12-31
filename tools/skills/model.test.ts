@@ -11,10 +11,10 @@ const PLACES: Place[] = [
 const copy = (name: string, places: number[], more: Partial<Copy> & { off?: Agent[]; deep?: boolean } = {}): Copy => {
   const { off = [], deep = false, ...rest } = more;
   const path = (n: number) => `${PLACES[n]!.path}/${name}`;
-  return { key: `${path(places[0]!)}/SKILL.md`, name, folder: name, page: `${path(places[0]!)}/SKILL.md`, command: false, about: "说明", when: "", tools: [], manual: false, print: "1", files: 1, partial: false, marks: [], broken: null, target: null, spots: places.map((place) => ({ place, path: path(place), link: false, deep, off, offIn: [], limited: null })), ...rest };
+  return { key: `${path(places[0]!)}/SKILL.md`, name, folder: name, page: `${path(places[0]!)}/SKILL.md`, command: false, about: "说明", when: "", tools: [], manual: false, print: "1", files: 1, partial: false, marks: [], broken: null, away: null, target: null, spots: places.map((place) => ({ place, path: path(place), link: false, deep, off, offIn: [], limited: null })), ...rest };
 };
 const server = (name: string, agent: Agent, more: Partial<Server> = {}): Server => ({ name, agent, scope: "user", root: null, file: `/u/.${agent}`, program: "npx", host: null, args: 0, literal: [], state: "on", offIn: [], untyped: false, ...more });
-const scan = (copies: Copy[], servers: Server[] = [], places = PLACES): Scan => ({ agents: ["claude", "codex", "cursor"], places, copies, servers, problems: [], lost: [], home: "/u" });
+const scan = (copies: Copy[], servers: Server[] = [], places = PLACES): Scan => ({ agents: ["claude", "codex", "cursor"], places, copies, servers, problems: [], lost: [], blocked: [], home: "/u" });
 const one = (all: Row[], name: string) => all.find((row) => row.name === name)!;
 const ids = (row: Row) => row.marks.map((mark) => mark.id);
 

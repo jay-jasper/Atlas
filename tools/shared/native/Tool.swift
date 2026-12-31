@@ -4,7 +4,9 @@ import AppKit
 /// 做不成的原因，直接给用户看。
 struct Problem: Error {
     let text: String
-    init(_ zh: String, _ en: String) { text = say(zh, en) }
+    /// 给 SDK 用的代号，`atlas-senses` 只说它，见 `sdk/src/host.ts` 的 `sentence`。
+    var code: String?
+    init(_ zh: String, _ en: String, code: String? = nil) { (text, self.code) = (say(zh, en), code) }
     init(_ text: String) { self.text = text }
 }
 

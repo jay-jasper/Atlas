@@ -1,14 +1,14 @@
-import { colors, copyText, List, openCommand, program, results, say, searchText, setSearchText, toast, tool } from "atlas-sdk";
+import { colors, copyText, List, type Listening, openCommand, openLink, processes, results, say, searchText, setSearchText, toast, tool } from "atlas-sdk";
 import { Image, signal, Text, View } from "nsh";
 import { endProcess } from "../shared/end";
-import { type Listening, matches, portsIn, short, sorted } from "./ports";
+import { matches, portsIn, short, sorted } from "./ports";
 
-const list = () => program.json<Listening[]>("ports", ["list"], { seconds: 20 });
+const list = () => processes.ports();
 const nameOf = (one: Listening) => (one.app && one.app !== one.name ? `${one.name || one.command.split(" ")[0]}（${one.app}）` : one.name || one.command.split(" ")[0]!);
 const portText = (one: Listening) => one.ports.map((port) => `:${port}`).join(" ");
 
 async function end(one: Listening): Promise<void> {
-  const done = await endProcess("ports", nameOf(one), one.pid, one.started);
+  const done = await endProcess(nameOf(one), one);
   if (done !== null) toast(done ? say(`${portText(one)} 空出来了`, `${portText(one)} is free`) : say("还是没能结束它", "It’s still running"), !done);
 }
 
@@ -53,7 +53,7 @@ function Ports(props: { text?: string }) {
       empty={all() === null ? "" : /^\s*:?\d+\s*$/.test(searchText()) ? say("这个端口没有人用", "Nothing is using this port") : say("没有找到", "Nothing found")}
       actions={(one) => [
         { title: say("结束进程", "End process"), run: () => end(one).finally(load) },
-        { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: () => program.run("ports", ["open", `http://localhost:${one.ports[0]}`]) },
+        { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: () => openLink(`http://localhost:${one.ports[0]}`) },
         { title: say("复制命令", "Copy command"), run: () => copyText(one.command) },
       ]}
       always={[{ title: say("刷新", "Refresh"), shortcut: "mod+r", run: load }]}

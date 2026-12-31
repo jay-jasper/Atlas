@@ -13,7 +13,7 @@
     "en": "Cables that look the same can be very different. Plug one in and read, in plain words, how fast it is and how many watts it carries.\n\nThe details come from the port and the charger, so a cable that reports little will show little."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "monitor",
   "platforms": [
     "macos"
@@ -42,7 +42,7 @@
     }
   ],
   "permissions": {
-    "program": {
+    "system.read": {
       "zh": "读接口和充电器报的信息",
       "en": "Reads what the ports and charger report"
     }

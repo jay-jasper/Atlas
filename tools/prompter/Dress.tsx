@@ -1,5 +1,5 @@
 // 提词窗长什么样、听哪种话。大窗口里点“字和样子”弹出来的，和设置页里的，是同一套。
-import { Act, fade, page, perform, program, say, SettingGroup, SettingRow, SettingsPage, Segments, Toggle } from "atlas-sdk";
+import { Act, audio, fade, page, perform, say, speech, SettingGroup, SettingRow, SettingsPage, Segments, Toggle } from "atlas-sdk";
 import { resource, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { Device } from "../shared/Device";
@@ -34,8 +34,8 @@ export function Dress() {
 const FIRST_LANGUAGES = ["zh-CN", "en-US", "yue-CN", "zh-TW", "ja-JP", "ko-KR"];
 /** 工具的设置页：样子、快捷键由 Atlas 的零件画，中间是自己的。 */
 export function Prefs() {
-  const list = (what: string) => resource(() => program.json<{ id: string; name: string }[]>("prompter", [what]).catch(() => []));
-  const [languages, mics] = [list("languages"), list("mics")];
+  const languages = resource(() => speech.languages().catch(() => []));
+  const mics = resource(() => audio.mics().catch(() => []));
   const rank = (id: string) => (FIRST_LANGUAGES.indexOf(id) + 1 || FIRST_LANGUAGES.length + 1);
   /** 选过的拔掉了、没列出来，也写着，不然看着像没选。 */
   const options = (first: string, all: { id: string; name: string }[] | undefined, chosen: string) => {

@@ -13,7 +13,7 @@
     "en": "Press once and the words appear as people speak. Your microphone is you and the computer’s sound is everyone else, written separately. Take your own notes alongside and they’re kept together.\n\nIt’s all transcribed on this Mac and nothing is uploaded. Audio is discarded as soon as it’s heard. It starts only when you press the button, always shows that it’s on, and stops by itself after 20 minutes of silence. Get everyone’s consent before you start.\n\nList the words it always gets wrong once and they’re corrected every time.\n\nAfterwards you can rename it, search what was said, save it as a file, or hand it to AI chat to write up. You see the text before it’s sent.\n\nOn speakers, the microphone hears the others a second time. Most of that is removed automatically, but headphones work best. It doesn’t tell the other people apart. Needs macOS 26 or later."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "speech",
   "platforms": [
     "macos"
@@ -153,9 +153,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "只在你按了开始以后听话筒和电脑里的声音，在本机变成字，声音不保存、不上传",
-      "en": "Listens to the microphone and computer audio only after you press Start, and turns it into text on this Mac. Audio is never saved or uploaded"
+    "microphone": {
+      "zh": "只在你按了开始以后听话筒，在本机变成字，声音不保存、不上传",
+      "en": "Listens to the microphone only after you press Start, and turns it into text on this Mac. Audio is never saved or uploaded"
+    },
+    "audio.system": {
+      "zh": "只在你按了开始以后听电脑里的声音，那是会上的其他人，声音不保存、不上传",
+      "en": "Listens to computer audio, the other people in the meeting, only after you press Start. Audio is never saved or uploaded"
+    },
+    "apps.read": {
+      "zh": "列出正在出声的应用，让你只听开会的那个",
+      "en": "Lists the apps that are playing sound so you can pick the meeting app"
     },
     "clipboard.write": {
       "zh": "复制会议的文字",

@@ -13,7 +13,7 @@
     "en": "Select text, press a key, and the translation appears by your cursor as it’s being written. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you. If it guesses the original’s language wrong, click it and choose. The translation can go right where the original was.\n\nText copied from a PDF is put back into paragraphs first. Long pieces are translated in parts at the same time, so you can start reading right away.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or the AI you connected only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right, matched paragraph by paragraph and scrolling together. Your history sits beside them, and you can undo a delete.\n\nNot sure about a result? Translate it back and compare it with the original, as a rough check. Star sentences right in the small window, then save them all to a file for Anki or a spreadsheet."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "speech",
   "color": "teal",
   "logo": "assets/logo.svg",
@@ -521,9 +521,21 @@
       "zh": "你打开了用 AI 翻时，把要翻的文字交给它",
       "en": "If you turn on AI translation, sends it the text to translate"
     },
-    "program": {
-      "zh": "用系统的离线翻译和词典，念出声音；拍下你框的地方，在本机认字。你打开了 DeepL 时，文字会发给它，图片不会",
-      "en": "Uses the offline macOS translator and dictionaries, and reads text aloud. Captures the area you pick and reads its text on this Mac. If you turn on DeepL, the text is sent there, never the picture"
+"screen.capture": {
+      "zh": "拍下你框的地方，在本机认字。图片不会发出去",
+      "en": "Captures the area you pick and reads its text on this Mac. The picture is never sent anywhere"
+    },
+    "overlay": {
+      "zh": "把翻好的图片放在小窗里给你看",
+      "en": "Shows the translated picture in a small window"
+    },
+    "network:api-free.deepl.com": {
+      "zh": "你打开了 DeepL、用免费的密钥时，把要翻的文字发给它",
+      "en": "If you turn on DeepL with a free key, sends it the text to translate"
+    },
+    "network:api.deepl.com": {
+      "zh": "你打开了 DeepL、用付费的密钥时，把要翻的文字发给它",
+      "en": "If you turn on DeepL with a paid key, sends it the text to translate"
     }
   }
 }

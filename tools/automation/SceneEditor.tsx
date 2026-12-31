@@ -1,5 +1,5 @@
 // 改一个场景：左边是“什么时候用”，右边是“变成什么样”。没写的不动。
-import { accent, Act, Choices, fade, files, page, perform, program, say, Segments, Sheet, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, Choices, fade, files, page, perform, say, Segments, Sheet, Symbol, system, Toggle } from "atlas-sdk";
 import { Scroll, signal, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { removeScene, save as keep, sceneOf } from "./director";
@@ -21,7 +21,7 @@ export const nameScene = (name: string) => scene() && scene.set({ ...scene()!, n
 
 /** 能开关的那几样叫什么。打开场景那几页才问。 */
 export const switchNames = signal<{ id: string; name: string }[]>([]);
-export const loadNames = () => { if (!switchNames().length) void program.json<{ id: string; name: string }[]>("scenes", ["keys"]).then((all) => switchNames.set(all), (error: unknown) => console.warn(String(error))); };
+export const loadNames = () => { if (!switchNames().length) void system.switches().then((all) => switchNames.set(all.filter((one) => one.id !== "wifi" && one.id !== "bluetooth")), (error: unknown) => console.warn(String(error))); };
 
 export function SceneEditor(props: { done: () => void }) {
   const one = () => scene()!;

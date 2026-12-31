@@ -13,7 +13,7 @@
     "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on your computer and the audio never leaves it. Add names and terms first for better accuracy, and list the words it always gets wrong so they’re corrected every time.\n\nOne pass is enough: switch between plain text, SRT, VTT and timed text whenever you like, save any of them, or copy the whole thing.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix files that open as gibberish, and add a translation under each line with the offline system translator.\n\nNew files are saved next to the originals, which stay as they are."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "speech",
   "platforms": [
     "macos"
@@ -142,10 +142,6 @@
     "clipboard.write": {
       "zh": "复制转好的稿子",
       "en": "Copies the transcript"
-    },
-    "program": {
-      "zh": "读你选的录音和字幕，把结果存在旁边。声音不离开这台电脑，译文由系统翻译，不联网",
-      "en": "Reads the recordings and subtitles you pick and saves the results next to them. The audio stays on this Mac, and macOS translates offline"
     },
     "selection.read": {
       "zh": "用你在访达里选中的录音和字幕",

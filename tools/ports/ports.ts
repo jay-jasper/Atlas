@@ -1,18 +1,5 @@
 // 从报错文字里找端口，按端口和名字筛。
-export interface Listening {
-  pid: number;
-  started: string;
-  user: string;
-  mine: boolean;
-  ports: number[];
-  /** 局域网里别的机器也能连。 */
-  everyone: boolean;
-  name: string;
-  command: string;
-  folder: string;
-  app: string;
-  icon: string;
-}
+import type { Listening } from "atlas-sdk";
 
 /** 文字里的端口：`:3000`、`port 3000`，或者就是一个数字。 */
 export function portsIn(text: string): number[] {

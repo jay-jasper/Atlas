@@ -1,23 +1,13 @@
-// 声音的事都在这里：设备、各应用的音量、和本地程序说话。只有一个本地程序，没调过的应用它完全不碰。
-import { program, type Running, say, setProblem, toast, widget } from "atlas-sdk";
+// 声音的事都在这里：设备、各应用的音量。真的去换、去调的是 Atlas，没调过的应用它完全不碰。
+import { type AppVolume, audio, type MixedApp, say, setProblem, type SoundDevice, sounds, toast, type Way, why, widget } from "atlas-sdk";
 import { cleanup, signal } from "nsh";
 import { saved } from "../shared/saved";
 
-export interface Device {
-  id: string;
-  name: string;
-  kind: string;
-  now: boolean;
-  muted: boolean;
-  canMute: boolean;
-  /** 0 到 1；调不了就没有。 */
-  volume?: number;
-}
-export type Way = "out" | "in";
-export interface App { id: string; name: string; icon: string; playing: boolean; failed?: string }
-/** `volume` 1 是原来的音量，最大 2。`device` 空着就跟着系统。 */
-export interface Want { volume: number; muted: boolean; device: string; name?: string }
-interface Message { ready?: boolean; devices?: Record<Way, Device[]>; apps?: App[]; old?: boolean; mic?: boolean; some?: boolean; lock?: string }
+export type { Way };
+export type Device = SoundDevice;
+export type App = MixedApp;
+/** `name` 是记着给设置里看的，那个应用没开着也叫得出名字。 */
+export type Want = AppVolume & { name?: string };
 
 const PLAIN: Want = { volume: 1, muted: false, device: "" };
 const found = signal<Record<Way, Device[]> | null>(null);
@@ -47,45 +37,58 @@ export const current = (way: Way) => found()?.[way].find((d) => d.now);
 export const outputs = () => devices("out").filter((d) => d.kind !== "aggregate");
 
 let eyes = 0;
-let helper: Promise<Running> | undefined;
-export function connect(): Promise<Running> {
-  helper ??= Promise.all([options.ready, wants.ready]).then(() =>
-    program.start<Message>("soundhub", ["stay"], {
-      message: hear,
-      end({ err }) { helper = undefined; if (err.trim()) setProblem(err.trim()); },
-      keep: true,
-    }));
-  helper.catch(() => { helper = undefined; });
-  return helper;
-}
-export const send = async (message: object) => void (await (await connect()).send(message));
-
-function hear(m: Message): void {
-  // 刚启动，或者意外退出后重新启动：它什么都不知道，全说一遍。等一下再发，重启后的编号才换好
-  if (m.ready) return void setTimeout(() => void send({ order: options().order, lock: options().lock, soft: soft(), wants: wants(), look: eyes > 0 }));
-  if (m.devices) found.set(m.devices);
-  if (m.apps) { sounding.set(m.apps); old.set(m.old === true); }
-  if (m.lock) void options.set({ ...options(), lock: m.lock });
-  if (m.mic !== undefined) toast(m.mic ? (m.some ? say("麦克风静音了，有的设备不让关", "Microphone muted. Some devices don’t allow it") : say("麦克风静音了", "Microphone muted")) : say("麦克风打开了", "Microphone on"));
+type Watching = Awaited<ReturnType<typeof audio.onDevices>>;
+type Mixing = Awaited<ReturnType<typeof audio.mixer>>;
+let watching: Promise<Watching> | undefined;
+let mixing: Promise<Mixing> | undefined;
+/** 听不下去了，在工具卡上写明；下次用到再接上。 */
+const lost = (again: () => void) => (reason: string) => {
+  again();
+  setProblem(why(reason));
+};
+const watch = () => (watching ??= options.ready.then(() => audio.onDevices((now) => {
+  found.set(now);
+  setProblem(null);
   show();
+}, { order: options().order, lock: options().lock, soft: soft() }, {
+  // 用户亲手换了麦克风，固定的跟着换
+  onLock: (lock) => void options.set({ ...options(), lock }),
+  onEnd: lost(() => { watching = undefined; }),
+})).catch((error: Error) => { watching = undefined; throw error; }));
+const mix = () => (mixing ??= wants.ready.then(() => audio.mixer((all, tooOld) => {
+  sounding.set(all);
+  old.set(tooOld);
+  show();
+}, { wants: wants(), looking: eyes > 0 }, lost(() => { mixing = undefined; }))).catch((error: Error) => { mixing = undefined; throw error; }));
+/** 一打开工具就接上：排好的先后、固定的麦克风、调过的应用，关着窗口也管用。 */
+export async function connect(): Promise<void> {
+  await watch();
+  // 没答应看各应用的，设备照样能调
+  await mix().catch((error: unknown) => console.warn(String(error)));
 }
+
 /** 界面开着时叫一次：看着的时候才勤快地查谁在出声。 */
 export function watchApps(): void {
-  if (eyes++ === 0) void send({ look: true });
-  cleanup(() => { if (--eyes === 0) void send({ look: false }); });
+  const look = (looking: boolean) => void mix().then((now) => now.set({ looking }), (error: Error) => toast(error.message, true));
+  if (eyes++ === 0) look(true);
+  cleanup(() => { if (--eyes === 0) look(false); });
 }
 
-export const toggleMic = () => send({ mic: true });
-export const setDevice = (way: Way, id: string, change: { use?: true; volume?: number; mute?: boolean }) => send({ way, id, ...change });
+export async function toggleMic(): Promise<void> {
+  const { muted, some } = await audio.muteMics();
+  void sounds.play(muted ? "Tink" : "Pop").catch(() => {});
+  toast(muted ? (some ? say("麦克风静音了，有的设备不让关", "Microphone muted. Some devices don’t allow it") : say("麦克风静音了", "Microphone muted")) : say("麦克风打开了", "Microphone on"));
+}
+export const setDevice = (way: Way, id: string, change: { use?: true; volume?: number; mute?: boolean }) => audio.setDevice(way, id, change);
 /** 一直用这个麦克风；空的是不固定。 */
 export async function setLock(id: string): Promise<void> {
   await options.set({ ...options(), lock: id });
-  await send({ lock: id });
+  await (await watch()).set({ lock: id });
 }
 /** 耳机断开时把外放压到多少；-1 是不管。 */
 export async function setSoft(to: number): Promise<void> {
   await options.set({ ...options(), soft: to });
-  await send({ soft: to });
+  await (await watch()).set({ soft: to });
 }
 /** 往前排一位。没连着的也留在顺序里。 */
 export async function moveUp(way: Way, id: string): Promise<void> {
@@ -97,7 +100,7 @@ export async function moveUp(way: Way, id: string): Promise<void> {
   now.splice(at - 1, 0, id);
   const names = { ...options().names, ...Object.fromEntries((found()?.[way] ?? []).map((d) => [d.id, d.name])) };
   await options.set({ ...options(), names, order: { ...options().order, [way]: [...now, ...away] } });
-  await send({ order: options().order });
+  await (await watch()).set({ order: options().order });
 }
 
 export async function change(id: string, next: Partial<Want>): Promise<void> {
@@ -110,7 +113,7 @@ export async function change(id: string, next: Partial<Want>): Promise<void> {
 export const resetAll = () => put({});
 async function put(all: Record<string, Want>): Promise<void> {
   await wants.set(all);
-  await send({ wants: all });
+  await (await mix()).set({ wants: all });
   show();
 }
 

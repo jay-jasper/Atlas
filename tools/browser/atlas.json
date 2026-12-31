@@ -13,7 +13,7 @@
     "en": "Open work links in one browser and personal ones in another. Rules look at the address, or at the app you clicked in, and pick the browser and profile.\n\nIt has to be your default browser to receive links, and you can switch back at any time. It never goes online or records what you open."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos"
@@ -102,9 +102,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "登记成默认浏览器来接链接，再交给你选的浏览器；不联网，不记录你打开了什么",
-      "en": "Registers as the default browser to receive links and passes them to the browser you chose. No network, no history"
+    "links.handle": {
+      "zh": "登记成默认浏览器来接链接，再交给你选的浏览器；不记录你打开了什么",
+      "en": "Receives links as the default browser and passes them to the one you chose. Never records what you open"
+    },
+    "apps.read": {
+      "zh": "列出你的应用，好按从哪个应用点的来定规则",
+      "en": "Lists your apps so a rule can depend on where you clicked"
     }
   }
 }

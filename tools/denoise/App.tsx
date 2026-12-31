@@ -1,4 +1,4 @@
-import { Button, colors, Field, program, type Running, say, Toggle, tool } from "atlas-sdk";
+import { Button, colors, Field, media, say, Toggle, tool, why } from "atlas-sdk";
 import { cleanup, signal, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { Files } from "../shared/files";
@@ -11,36 +11,39 @@ function Clean(props: { given?: string[] }) {
   /** 试听到哪一步：没开、在准备、在放原来的（0）还是去噪的（1）。 */
   const trying = signal<"off" | "wait" | 0 | 1>("off");
   const problem = signal("");
-  let helper: Running | undefined;
-  const stop = () => { trying.set("off"); void helper?.stop(); helper = undefined; };
+  let playing: Awaited<ReturnType<typeof media.compare>> | undefined;
+  let round = 0;
+  const stop = () => { round++; trying.set("off"); playing?.(); playing = undefined; };
   cleanup(stop);
   const listen = async () => {
     stop();
     problem.set("");
     trying.set("wait");
-    const one = await program.start<{ ready?: boolean; problem?: string }>("denoise", ["try"], {
-      message(m) {
-        if (m.ready) trying.set(1);
-        if (m.problem) { problem.set(m.problem); stop(); }
-      },
-      end: ({ err }) => { if (helper === one) { helper = undefined; trying.set("off"); if (err.trim()) problem.set(err.trim()); } },
-    });
-    if (trying() !== "wait") return one.stop();
-    helper = one;
-    await one.send({ file: first(), ...options() });
+    const mine = round;
+    const end = (text: string) => { if (mine === round) { stop(); problem.set(text); } };
+    try {
+      const one = await media.compare(first()!, options(), () => { if (mine === round) trying.set(1); }, (code) => end(why(code)));
+      if (mine !== round) return one();
+      playing = one;
+    } catch (error) {
+      end((error as Error).message);
+    }
   };
-  const which = (n: 0 | 1) => { trying.set(n); void helper?.send({ which: n }); };
+  const which = (n: 0 | 1) => { trying.set(n); void playing?.set({ which: n }); };
   const small = { fontSize: 12, lineHeight: 18, color: colors().sub } as const;
   return (
     <Files
-      program="denoise"
+      make={async (file, onStop, onProgress) => {
+        const job = media.clean(file, { ...options(), add: say("（去噪）", " (clean)"), onProgress });
+        onStop(job.stop);
+        return { out: (await job).path };
+      }}
       given={props.given}
       onFiles={(files) => { if (files[0] !== first()) { stop(); first.set(files[0]); } }}
       title={say("去掉噪声", "Remove noise")}
       types={["mp3", "m4a", "wav", "aac", "aiff", "caf", "flac", "mp4", "mov", "m4v"]}
       hint={say("把录音或视频拖进来，留下人声", "Drop audio or video here to keep only the voice")}
       go={(n) => (n > 1 ? say(`处理 ${n} 个`, `Clean ${n}`) : say("去掉噪声", "Remove noise"))}
-      options={() => ({ ...options() })}
     >
       <Field label={say(`去掉多少：${options().amount}%`, `Amount: ${options().amount}%`)}>
         <Slide value={options().amount / 100} step={0.05} label={say("去掉多少", "Amount")} onChange={(v) => change({ amount: Math.round(v * 100) })} />

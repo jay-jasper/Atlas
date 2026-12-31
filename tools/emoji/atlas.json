@@ -13,7 +13,7 @@
     "en": "Search by name, such as “laugh” or “fire”, and it goes in at the cursor.\n\nThere are kaomoji too: try “table flip”, “shrug” or “hug”. Typing “kaomoji happy” in the emoji list works as well.\n\nSet the skin tone once and it’s used from then on."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
     "macos"
@@ -115,10 +115,6 @@
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
-    },
-    "program": {
-      "zh": "读系统自带的表情名字",
-      "en": "Reads the emoji names that come with macOS"
     }
   }
 }

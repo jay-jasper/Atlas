@@ -1,5 +1,5 @@
 // 应用管理的大窗口。第一眼是两句能点的话：多少个很久没用、多少个有新版本。下面是表，点一行右边就是它。
-import { accent, Act, AppsSetting, BAR, Desk, DeskBar, fade, files, Looks, Nothing, openInAtlas, copyText, page, perform, program, say, saveSetting, SearchBox, Segments, setting, SettingGroup, SettingRow, Shortcuts, Symbol, toast, Toggle } from "atlas-sdk";
+import { accent, Act, apps as mac, AppsSetting, BAR, Desk, DeskBar, fade, files, Looks, Nothing, openInAtlas, copyText, page, perform, say, saveSetting, SearchBox, Segments, setting, SettingGroup, SettingRow, Shortcuts, Symbol, toast, Toggle } from "atlas-sdk";
 import { cleanup, computed, effect, Image, type InputRef, keymap, List, type ListRef, type Point, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { AlertDialog, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -7,7 +7,8 @@ import { here as paths } from "../shared/paths";
 import { sizeText } from "../shared/units";
 import { ago, brewLine, type By, clockOf, type Entry, type Group, grouped, hasNewer, idle, isIgnored, isSkipped, merge, type Row, rows, type Update, type Which } from "./list";
 import { PastList, PlanList } from "./Remove";
-import { apps, busyChecking, busyMoving, check, checking, lastCheck, load, measured, pasts, putBack, quiet, skip, stopChecking, trouble, updates, wayTo } from "./store";
+import { apps, bigIcon, busyChecking, busyMoving, check, checking, lastCheck, load, measured, pasts, putBack, quiet, skip, stopChecking, trouble, updates, wayTo } from "./store";
+import { fromOf } from "./words";
 
 const here = { when: "always", scope: "window" } as const;
 const calm = { when: "notEditing", scope: "window" } as const;
@@ -81,7 +82,7 @@ function Main(props: { which: Which; clean?: string }) {
     void Menu.popup([
       real && { label: say("在访达里显示", "Show in Finder"), symbol: "folder", onSelect: () => void perform(() => files.reveal(row.path)) },
       way && { label: way.title, symbol: way.symbol, onSelect: () => void perform(way.run) },
-      real && !way && { label: say("打开", "Open"), symbol: "arrow.up.forward.app", onSelect: () => void perform(() => program.run("updates", ["open", "launch", row.path])) },
+      real && !way && { label: say("打开", "Open"), symbol: "arrow.up.forward.app", onSelect: () => void perform(() => mac.open(row.path)) },
       hasNewer(row, quiet()) && { label: say("这一版不提醒", "Skip this version"), symbol: "bell.slash", onSelect: () => skip(row.path, update!.found) },
       real && !isIgnored(row, quiet()) && { label: say("不看它的更新", "Ignore its updates"), symbol: "eye.slash", onSelect: () => void ignore(row.id!, true) },
       real && { type: "separator" as const },
@@ -308,7 +309,7 @@ function Side(props: { path: string; row?: Row; clean: boolean; go: (clean: bool
   // 卸载时表里可能先没了它，名字和图标还留着
   let last = untracked(() => props.row);
   const row = () => (last = props.row ?? last);
-  const big = resource(() => (props.path.startsWith("brew:") ? Promise.resolve("") : program.json<string>("appclean", ["icon", props.path])));
+  const big = resource(() => (props.path.startsWith("brew:") ? Promise.resolve("") : bigIcon(props.path)));
   return (
     <View style={{ width: 336, backgroundColor: page().water, borderLeftWidth: 1, borderColor: page().shore }}>
       <If when={row()} else={<Nothing symbol="app.dashed" title={apps() ? say("找不到这个应用了", "That app is gone") : say("正在读…", "Reading…")}><If when={apps()}><Act title={say("关上", "Close")} onPress={props.close} /></If></Nothing>}>
@@ -335,11 +336,11 @@ function About(props: { row: Row; clean: () => void }) {
   const fact = (name: () => string, value: () => string) => <View style={{ minHeight: 28, gap: 12, flexDirection: "row", alignItems: "center" }}><Text style={{ width: 58, ...small() }}>{name()}</Text><Text style={{ flex: 1, fontSize: 13, numberOfLines: 2, userSelect: "text", color: page().text }}>{value()}</Text></View>;
   const words = (u: Update): [string, string?] => {
     if (isIgnored(row(), quiet())) return [say("你说过不看它的更新", "You chose to ignore its updates")];
-    if (u.state === "newer") return isSkipped(row(), quiet()) ? [say(`${u.found} 这一版你说过不提醒`, `You skipped ${u.found}`)] : [say(`可以更新到 ${u.found}`, `Version ${u.found} is available`), say(`从这里查到的：${u.from}`, `Source: ${u.from}`)];
-    if (u.state === "unlike") return [say("说不准有没有新版本", "Can’t tell if there’s a newer version"), say(`${u.from}写的是 ${u.found}，装着的是 ${row().version}，不是一种编号`, `${u.from} says ${u.found}, yours says ${row().version}. They aren’t the same kind of number`)];
+    if (u.state === "newer") return isSkipped(row(), quiet()) ? [say(`${u.found} 这一版你说过不提醒`, `You skipped ${u.found}`)] : [say(`可以更新到 ${u.found}`, `Version ${u.found} is available`), say(`从这里查到的：${fromOf(u)}`, `Source: ${fromOf(u)}`)];
+    if (u.state === "unlike") return [say("说不准有没有新版本", "Can’t tell if there’s a newer version"), say(`${fromOf(u)}写的是 ${u.found}，装着的是 ${row().version}，不是一种编号`, `${fromOf(u)} says ${u.found}, yours says ${row().version}. They aren’t the same kind of number`)];
     if (u.state === "failed") return [say("这次没问成", "No answer this time"), say("没有网，或者对方太忙，过会儿再查一遍", "Offline or too busy. Check again later")];
     if (u.state === "none") return [say("没有地方可查", "Nowhere to check"), say("要到它自己里面看有没有新版本", "Look for updates inside the app itself")];
-    return [say("已经是新的", "Up to date"), say(`从这里查到的：${u.from}`, `Source: ${u.from}`)];
+    return [say("已经是新的", "Up to date"), say(`从这里查到的：${fromOf(u)}`, `Source: ${fromOf(u)}`)];
   };
   return (
     <Scroll style={{ flex: 1 }}>

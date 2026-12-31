@@ -1,10 +1,10 @@
 // 录音间：左边是键盘最下面那一排，点哪个键就按住哪个键说话；右边是说过的话。
-import { accent, Act, ai, AiLine, AiTrouble, copyText, Desk, DeskBar, fade, inkOn, Nothing, page, perform, program, say, SearchBox, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, ai, audio, AiLine, AiTrouble, copyText, Desk, DeskBar, fade, inkOn, Nothing, page, perform, say, SearchBox, SettingRow, Shortcuts, speech, Symbol, Toggle } from "atlas-sdk";
 import { List, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Device } from "../shared/Device";
 import { FixTable } from "../shared/FixTable";
-import { change, changeFixes, clear, fixes, forget, now, type Said, saidWith, spoken, trouble, whenOf } from "./voice";
+import { change, changed, changeFixes, clear, fixes, forget, now, type Said, saidWith, spoken, trouble, whenOf } from "./voice";
 
 /** 键盘最下面一排，从左到右。有 `key` 的能选。 */
 const KEYS: { face: string; wide: number; key?: string }[] = [
@@ -17,7 +17,7 @@ const words = (text: string) => text.split(/[,，、\n]/).map((one) => one.trim(
 
 export function Booth() {
   const word = signal("");
-  const rows = resource(() => saidWith(word()));
+  const rows = resource(() => ({ n: changed(), word: word() }), (now) => saidWith(now.word));
   return (
     <Desk>
       <DeskBar clear title={say("语音输入", "Dictation")} note={say("在本机听写，声音不离开这台电脑", "Recognized on this Mac. Audio never leaves it")} />
@@ -67,8 +67,8 @@ function Line(props: { said: Said }) {
 }
 
 function Controls() {
-  const mics = resource(() => program.json<{ id: string; name: string }[]>("dictation", ["mics"]).catch(() => []));
-  const languages = resource(() => program.json<{ id: string; name: string }[]>("dictation", ["languages"]).catch(() => []));
+  const mics = resource(() => audio.mics().catch(() => []));
+  const languages = resource(() => speech.languages().catch(() => []));
   const listed = () => {
     const all = languages()?.length ? languages()! : [{ id: spoken(), name: spoken() }];
     const rank = (id: string) => { const at = FIRST_LANGUAGES.indexOf(id); return at < 0 ? FIRST_LANGUAGES.length : at; };

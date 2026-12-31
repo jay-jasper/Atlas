@@ -13,7 +13,7 @@
     "en": "A record of which apps used the microphone or camera, or recorded the screen, and when.\n\nChoose when you want to be told right away."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "monitor",
   "platforms": [
     "macos"
@@ -78,7 +78,7 @@
     }
   ],
   "permissions": {
-    "program": {
+    "system.read": {
       "zh": "读系统日志里亮橙点、绿点的记录",
       "en": "Reads the system log entries behind the orange and green dots"
     },

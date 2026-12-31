@@ -1,15 +1,10 @@
 // 耳机、鼠标、键盘还剩多少电。打开开关才读，第一次读时系统会问能不能用蓝牙。
-import { notify, program, say, setting } from "atlas-sdk";
+import { type Gadget, notify, say, setting, system } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
 import { quiet } from "./quiet";
 
-export interface Device {
-  name: string;
-  /** 左、右、盒各多少；普通设备只有一个，名字是空的。 */
-  parts: Record<string, number>[];
-  charging: boolean;
-}
+export type Device = Gadget;
 export interface Seen extends Device {
   at: number;
 }
@@ -21,8 +16,9 @@ export const loading = signal(false);
 /** 半小时没有新消息就算旧的。 */
 export const old = (d: Seen, now = Date.now()) => now - d.at > 30 * 60_000;
 /** 充电盒不算：耳机有电就能用。 */
-export const least = (d: Device) => Math.min(...d.parts.filter((p) => !Object.keys(p).some((k) => k === "盒" || k === "Case")).flatMap((p) => Object.values(p)), 100);
-export const levels = (d: Device) => d.parts.map((p) => Object.entries(p).map(([k, v]) => `${k ? `${k} ` : ""}${v}%`).join("")).join("  ");
+export const least = (d: Device) => Math.min(...d.parts.filter((p) => p.part !== "case").map((p) => p.level), 100);
+const nameOf = (part: string) => ({ left: say("左", "L"), right: say("右", "R"), case: say("盒", "Case") })[part];
+export const levels = (d: Device) => d.parts.map(({ part, level }) => `${part ? `${nameOf(part)} ` : ""}${level}%`).join("  ");
 export const ago = (at: number, now = Date.now()) => {
   const m = Math.round((now - at) / 60_000);
   return m < 1 ? say("刚刚", "just now") : m < 60 ? say(`${m} 分钟前`, `${m} min ago`) : m < 1440 ? say(`${Math.round(m / 60)} 小时前`, `${Math.round(m / 60)} h ago`) : say(`${Math.round(m / 1440)} 天前`, `${Math.round(m / 1440)} d ago`);
@@ -48,7 +44,7 @@ export async function ask(): Promise<void> {
   loading.set(true);
   try {
     await seen.ready;
-    const now = (await program.json<Device[]>("btbattery", [], { seconds: 30 })).map((d) => ({ ...d, at: Date.now() }));
+    const now = (await system.devices()).map((d) => ({ ...d, at: Date.now() }));
     await seen.set([...now, ...untracked(seen).filter((s) => !now.some((d) => d.name === s.name))]);
     missing.set("");
     if (!quiet()) for (const d of low(now, Number(setting("deviceLow") ?? 20), told)) void notify({ id: `device ${d.name}`, title: say(`${d.name} 电量低`, `${d.name} is low`), body: levels(d), command: "devices" });

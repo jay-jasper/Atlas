@@ -1,6 +1,7 @@
-import { type Action, ai, AiError, type AiJob, AiTrouble, ask, colors, look, copyText, db, files as dialogs, List, openCommand, program, say, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
+import { type Action, ai, AiError, type AiJob, AiTrouble, allowAddress, ask, AtlasError, colors, look, copyText, db, type FeedPost, files as dialogs, type Job, List, net, openCommand, openLink, type Page, say, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
 import { cleanup, effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { TextView } from "nsh/base";
+import { feedsIn } from "./opml";
 
 interface Feed {
   url: string;
@@ -23,7 +24,10 @@ interface Entry {
   star: number;
   source: string;
 }
-interface Loaded { of?: string; url: string; title: string; site: string; etag: string; modified: string; same?: boolean; failed?: string; over?: boolean; entries: { id: string; title: string; link: string; body: string; at: number }[] }
+interface Loaded { url: string; title: string; site: string; etag: string; modified: string; entries: FeedPost[] }
+const loaded = ({ url, etag, modified }: Page, { title, site, posts }: { title: string; site: string; posts: FeedPost[] }): Loaded => ({ url, etag, modified, title, site, entries: posts });
+/** 图片不下载，只留说明。 */
+const picture = () => say("图：", "Image: ");
 const ready = db.run([
   { sql: "CREATE TABLE IF NOT EXISTS feeds (url TEXT PRIMARY KEY, title TEXT NOT NULL, site TEXT NOT NULL, etag TEXT NOT NULL, modified TEXT NOT NULL, failed TEXT)" },
   { sql: "CREATE TABLE IF NOT EXISTS entries (id TEXT NOT NULL, feed TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL, body TEXT NOT NULL, full TEXT, at INTEGER NOT NULL, seen INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0, star INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (feed, id))" },
@@ -47,23 +51,30 @@ async function put(got: Loaded, url: string, fresh = false): Promise<void> {
     ...got.entries.map((e, n) => ({ sql: "INSERT INTO entries (id, feed, title, link, body, at, seen, read) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(feed, id) DO UPDATE SET title = excluded.title, link = excluded.link, body = excluded.body, seen = excluded.seen", params: [e.id, url, e.title, e.link, e.body, e.at || now - n, now, fresh && n >= 20 ? 1 : 0] })),
   ]);
 }
+/** 同时更新几个源。 */
+const AT_ONCE = 8;
+async function load(f: Feed): Promise<void> {
+  try {
+    const got = await net.page(f.url, { as: "feed", etag: f.etag, modified: f.modified, picture: picture() });
+    if (!got.same && !got.feed) throw new Error(say("内容不是订阅源了", "This is no longer a feed"));
+    if (got.feed) await put(loaded(got, got.feed), f.url);
+    else await db.run([{ sql: "UPDATE feeds SET failed = NULL WHERE url = ?", params: [f.url] }]);
+  } catch (error) {
+    await db.run([{ sql: "UPDATE feeds SET failed = ? WHERE url = ?", params: [(error as Error).message, f.url] }]);
+  }
+}
 async function refresh(): Promise<void> {
   if (loading()) return;
   const all = await feeds();
   if (!all.length) return show();
   loading.set(true);
-  await new Promise<void>((resolve) => {
-    let left = Promise.resolve();
-    void program.start<Loaded>("rss", ["load"], {
-      message(m) {
-        if (m.over) return;
-        left = left.then(async () => { if (m.failed) await db.run([{ sql: "UPDATE feeds SET failed = ? WHERE url = ?", params: [m.failed, m.of!] }]); else if (!m.same) await put(m, m.of!); else await db.run([{ sql: "UPDATE feeds SET failed = NULL WHERE url = ?", params: [m.of!] }]); }).catch((error: Error) => console.warn(error.message));
-      },
-      end: () => void left.then(resolve),
-    }).then((job) => job.send(all.map(({ url, etag, modified }) => ({ url, etag, modified }))).then(() => {}), () => resolve());
-  });
-  await db.run([{ sql: "DELETE FROM entries WHERE read = 1 AND star = 0 AND seen < ?", params: [Date.now() - KEPT * 86_400_000] }, { sql: "DELETE FROM gists WHERE NOT EXISTS (SELECT 1 FROM entries e WHERE e.feed = gists.feed AND e.id = gists.id)" }]);
-  loading.set(false);
+  try {
+    // 一个失败不影响别的
+    await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let f = all.shift(); f; f = all.shift()) await load(f); }));
+    await db.run([{ sql: "DELETE FROM entries WHERE read = 1 AND star = 0 AND seen < ?", params: [Date.now() - KEPT * 86_400_000] }, { sql: "DELETE FROM gists WHERE NOT EXISTS (SELECT 1 FROM entries e WHERE e.feed = gists.feed AND e.id = gists.id)" }]);
+  } finally {
+    loading.set(false);
+  }
   round.update((n) => n + 1);
   await show();
 }
@@ -74,21 +85,56 @@ async function show(): Promise<void> {
 }
 const key = (e: Pick<Entry, "feed" | "id">) => JSON.stringify([e.feed, e.id]);
 const mark = (e: Entry, column: "read" | "star", on: boolean) => change([{ sql: `UPDATE entries SET ${column} = ? WHERE feed = ? AND id = ?`, params: [on ? 1 : 0, e.feed, e.id] }]);
-const out = (link: string) => program.json("rss", ["open", link]);
-async function subscribe(typed: string): Promise<void> {
-  const got = await working(say("正在找订阅源", "Looking for a feed"), program.json<Loaded>("rss", ["find", typed], { seconds: 90 }));
+const out = (link: string) => openLink(link);
+/** 网页没写源在哪时，再试几个常见的地方。 */
+const USUAL = ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml"];
+/** 贴的是源就用它，是网页就找它的源。`doing` 拿到正在下的，用来停。 */
+async function find(typed: string, doing: (job: Job<unknown>) => void): Promise<Loaded> {
+  const text = typed.trim().replace(/^feed:(\/\/)?/i, "");
+  const get = (url: string) => { const job = net.page(url, { as: "feed", picture: picture() }); doing(job); return job; };
+  const first = text.includes("://") ? text : `https://${text}`;
+  const page = await get(first).catch(async (error: unknown) => {
+    // 自己家里的服务器，用户答应了才连
+    if (error instanceof AtlasError && error.code === "denied" && error.detail === "near" && (await allowAddress(first))) return get(first);
+    throw error;
+  });
+  if (page.feed) return loaded(page, page.feed);
+  const until = Date.now() + 90_000;
+  for (const url of [...(page.feeds ?? []), ...USUAL.map((path) => new URL(path, page.url).href)]) {
+    if (Date.now() > until) break;
+    const got = await get(url).catch((error: unknown) => { if ((error as AtlasError).detail === "stopped") throw error; });
+    if (got?.feed) return loaded(got, got.feed);
+  }
+  throw new Error(say("这个网站没有提供订阅源", "This site doesn’t offer a feed"));
+}
+/** 返回订阅上了没有，以前订阅过的也算。 */
+async function subscribe(typed: string): Promise<boolean> {
+  let doing: Job<unknown> | undefined;
+  let got: Loaded;
+  try {
+    got = await working(say("正在找订阅源", "Looking for a feed"), find(typed, (job) => (doing = job)), () => doing?.stop());
+  } catch (error) {
+    // 用户自己停的不用说
+    if (!(error instanceof AtlasError && (error.detail === "stopped" || error.detail === "network.any"))) toast((error as Error).message, true);
+    return false;
+  }
   const have = (await feeds()).some((f) => f.url === got.url);
-  if (have) return toast(say("已经订阅了", "Already subscribed"));
+  if (have) {
+    toast(say("已经订阅了", "Already subscribed"));
+    return true;
+  }
   await put(got, got.url, true);
   round.update((n) => n + 1);
   await show();
   setSearchText("");
   toast(say(`订阅了“${got.title}”`, `Subscribed to ${got.title}`));
+  return true;
 }
 async function bring(): Promise<void> {
   const file = await dialogs.open(["opml", "xml"]);
   if (!file) return;
-  const all = await program.json<{ url: string; title: string }[]>("rss", ["opml"], { input: file.text });
+  const all = feedsIn(file.text);
+  if (!all) return toast(say("这不是 OPML 文件", "This isn’t an OPML file"), true);
   await change(all.map((f) => ({ sql: "INSERT OR IGNORE INTO feeds (url, title, site, etag, modified) VALUES (?, ?, '', '', '')", params: [f.url, f.title || f.url] })));
   toast(say(`导入了 ${all.length} 个源，正在更新`, `Imported ${all.length} feeds. Updating`));
   void refresh();
@@ -100,9 +146,7 @@ async function carry(): Promise<void> {
 }
 const looksLikeLink = (t: string) => /^(https?:\/\/|feed:)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(t.trim());
 function Entries(props: { only?: "star"; feed?: string }) {
-  const found = resource(async () => {
-    round();
-    const typed = searchText().trim();
+  const found = resource(() => ({ n: round(), typed: searchText().trim() }), async ({ typed }) => {
     const where = [props.only === "star" ? "star = 1" : typed || props.feed ? "1" : "read = 0", ...(props.feed ? ["feed = ?"] : []), ...(typed && !looksLikeLink(typed) ? ["(e.title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"] : [])];
     const like = `%${typed.replace(/[\\%_]/g, "\\$&")}%`;
     return await rows<Entry>(`SELECT e.*, f.title AS source FROM entries e LEFT JOIN feeds f ON f.url = e.feed WHERE ${where.join(" AND ")} ORDER BY at DESC LIMIT 300`, [...(props.feed ? [props.feed] : []), ...(typed && !looksLikeLink(typed) ? [like, like] : [])]);
@@ -137,7 +181,7 @@ function Entries(props: { only?: "star"; feed?: string }) {
   );
 }
 function Feeds() {
-  const found = resource(async () => (round(), feeds()));
+  const found = resource(() => ({ n: round() }), feeds);
   return (
     <List
       items={(found() ?? []).filter((f) => `${f.title} ${f.url}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
@@ -166,7 +210,8 @@ function Read(props: { id: string }) {
     if (!e || busy()) return;
     busy.set(true);
     try {
-      const text = await program.json<string>("rss", ["full", e.link], { seconds: 60 });
+      const text = (await net.page(e.link, { as: "article", picture: picture() })).article;
+      if (!text) throw new Error(say("没找到正文，可能要登录或者靠脚本才显示", "Couldn’t find the article. It may need a sign-in or scripts"));
       await db.run([{ sql: "UPDATE entries SET full = ? WHERE feed = ? AND id = ?", params: [text, feed, id] }]);
       entry.set({ ...e, full: text });
     } catch (error) { toast((error as Error).message, true); }
@@ -246,7 +291,7 @@ tool({
   one: { view: (input) => <Entries feed={input.id} /> },
   feeds: { view: () => <Feeds /> },
   read: { view: (input) => <Read id={input.id ?? "[]"} /> },
-  add: { run: async (input) => { if (input.text) { await subscribe(input.text); await openCommand("list"); } else await openCommand("feeds"); } },
+  add: { run: async (input) => { if (input.text) { if (await subscribe(input.text)) await openCommand("list"); } else await openCommand("feeds"); } },
 }, () => {
   void show();
   void refresh();

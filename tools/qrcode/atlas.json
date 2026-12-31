@@ -13,7 +13,7 @@
     "en": "Turn a link or text into a QR code for your phone.\n\nOr go the other way: pick a code on your screen and read what it says without reaching for a phone."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "clipboard-text",
   "platforms": [
     "macos"
@@ -58,9 +58,17 @@
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
     },
-    "program": {
-      "zh": "画二维码，截取屏幕上的二维码",
-      "en": "Draws codes and captures the one on your screen"
+    "screen.capture": {
+      "zh": "截取你框的那一块，在本机认二维码",
+      "en": "Captures the part you select and reads the code on this computer"
+    },
+    "files.write:~/Downloads": {
+      "zh": "把二维码图片存到下载文件夹",
+      "en": "Saves the QR code to your Downloads folder"
+    },
+    "links.open": {
+      "zh": "打开二维码里的网址，要你自己点",
+      "en": "Opens the link in a code when you choose to"
     }
   }
 }

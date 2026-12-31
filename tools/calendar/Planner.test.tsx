@@ -9,47 +9,48 @@ const two = (n: number) => String(n).padStart(2, "0");
 const calendars = [{ id: "a", title: "工作", account: "iCloud", color: "#2f7de1", writable: true, default: true }, { id: "b", title: "家里", account: "iCloud", color: "#34a853", writable: true, default: false }];
 const make = (id: string, title: string, start: number, end: number, more = {}) => ({ id, title, start, end, allDay: false, calendar: "工作", calendarId: "a", color: "#2f7de1", place: "", notes: "", writable: true, repeats: false, repeat: "", guests: 0, cut: false, ...more });
 
-/** 假的本地程序：记下说过的话，按说的改自己那份日程。 */
-async function shown({ command = "desk", allowed = true, events = [make("1", "评审", at(H), at(H + 1)), make("2", "站会", at(H + 2), at(H + 2, 30), { repeats: true, repeat: "week" })], soon = [] as ReturnType<typeof make>[], settings = {} as object, fail = "", input = null as object | null, chores = [] as object[]} = {}) {
+/** 假的 Atlas：记下叫过什么，按说的改自己那份日程。 */
+async function shown({ command = "desk", allowed = true, events = [make("1", "评审", at(H), at(H + 1)), make("2", "站会", at(H + 2), at(H + 2, 30), { repeats: true, repeat: "week" })], soon = [] as ReturnType<typeof make>[], settings = {} as object, fail = "", input = null as object | null, chores = [] as object[], busy = null as string | null, more = {} as object, time = null as number | null } = {}) {
   const said: any[] = [];
   const started: string[] = [];
-  const toReminders: any[] = [];
+  const ticks: any[] = [];
   let all = events;
-  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.window", "ui.open", "ui.close", "ui.toast", "ui.key", "widget.set", "menuBar.menu", "clipboard.write", "notify.show", "activity.set", "menuBar.set", "settings.set"].map((name) => [name, null]));
-  const tell = (line: unknown) => void app.host.send("program.line", { id: 1, line: JSON.stringify(line) }).catch(() => {}); // 测试结束后还没说完的不要紧
-  const push = () => tell({ calendars, events: all, soon });
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1120, height: 760, host: { handlers: {
-    ...quiet, "settings.all": { lead: 5, cover: "off", china: "off", ...settings }, "settings.list": [], "commands.hotkeyList": [], "db.run": (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": (d: unknown) => { started.push((d as { name: string }).name); return (d as { name: string }).name === "reminders" ? 2 : 1; },
-    "program.write": (data: unknown) => {
-      const m = JSON.parse((data as { text: string }).text);
-      if ((data as { id: number }).id === 2) {
-        toReminders.push(m);
-        const back = (line: object) => void app.host.send("program.line", { id: 2, line: JSON.stringify(line) }).catch(() => {});
-        if (m.tick) back({ ticked: m.n });
-        return true;
-      }
-      said.push(m);
-      if (m.hidden || m.from) push();
-      if (m.ask) tell({ allowed: true });
-      if (m.find) tell({ found: all.filter((e) => e.title.includes(m.find)), for: m.for });
-      if (!m.n) return true;
-      if (fail && m.do !== "undo") { tell({ done: m.n, failed: fail }); return true; }
-      if (m.do === "create") all = [...all, make(`new${m.n}`, m.set.title, m.set.start, m.set.end, { allDay: m.set.allDay })];
-      if (m.do === "edit") all = all.map((e) => (e.id === m.id ? { ...e, ...m.set } : e));
-      if (m.do === "remove") all = all.filter((e) => e.id !== m.id);
-      tell({ done: m.n });
-      push();
-      return true;
-    },
+  let count = 0;
+  const access = { allowed, asked: allowed, round: "1" };
+  const ears: Record<string, string> = {};
+  const tell = (name: string, what: unknown) => void app.host.send("job", { id: ears[name], what: { say: what } } as never).catch(() => {}); // 测试结束后还没说完的不要紧
+  const first: Record<string, () => unknown> = { calendar: () => ({ ...access }), reminders: () => ({ allowed: true, asked: true, round: "1" }) };
+  const listen = (name: string) => (data: unknown) => { started.push(name); ears[name] = (data as { job: string }).job; return null; };
+  const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.window", "ui.open", "ui.close", "ui.toast", "ui.key", "widget.set", "menuBar.menu", "clipboard.write", "notify.show", "activity.set", "menuBar.set", "settings.set", "job.stop", "calendar.join", "calendar.show", "overlay.count", "overlay.spot"].map((name) => [name, null]));
+  const act = (made: (d: any, n: number) => object, change: (d: any, n: number) => void) => (data: unknown) => {
+    const n = ++count;
+    said.push(made(data, n));
+    if (fail) throw new Error(fail);
+    change(data, n);
+    return { undo: `u${n}`, id: "", start: 0 };
+  };
+  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1120, height: 760, ...(time ? { clock: { time } } : {}), host: { handlers: {
+    ...quiet, "settings.all": { lead: 5, cover: "off", china: "off", ...settings }, "settings.list": [], "commands.hotkeyList": [], "db.run": (steps: unknown) => (steps as unknown[]).map(() => []),
+    "system.busy": () => busy,
+    "calendar.onChanged": listen("calendar"), "calendar.week": { first: 1, least: 1 }, "calendar.lists": calendars,
+    "calendar.allow": () => { said.push({ ask: true }); Object.assign(access, { allowed: true, asked: true }); tell("calendar", { ...access }); return true; },
+    // 写了 `limit` 的是“接下来”，别的是格子里要的那一段
+    "calendar.between": (d: unknown) => ((d as { limit?: number }).limit ? soon : all) as never,
+    "calendar.search": (d: unknown) => { const { text } = d as { text: string }; said.push({ find: text }); return all.filter((e) => e.title.includes(text)) as never; },
+    "calendar.save": act(({ id, start, set, rest }) => (id === undefined ? { do: "create", set } : { do: "edit", id, at: start, rest, set }), ({ id, set }, n) => { all = id === undefined ? [...all, make(`new${n}`, set.title, set.start, set.end, { allDay: set.allDay })] : all.map((e) => (e.id === id ? { ...e, ...set } : e)); }),
+    "calendar.remove": act(({ id, start, rest }) => ({ do: "remove", id, at: start, rest }), ({ id }) => { all = all.filter((e) => e.id !== id); }),
+    "calendar.undo": (d: unknown) => { said.push({ do: "undo", of: (d as { undo: string }).undo }); return null; },
+    "reminders.onChanged": listen("reminders"), "reminders.left": chores as never,
+    "reminders.save": (d: unknown) => { ticks.push(d); return { undo: "r", id: "" }; },
+    ...more,
   } as never } } as never);
-  tell({ hello: true });
-  tell(allowed ? { allowed: true } : { allowed: false, asked: false });
+  await app.wait(30);
+  for (const name of started) tell(name, first[name]!());
   await app.wait(80); // 等它读完自己存的东西
-  if (chores.length) await app.host.send("program.line", { id: 2, line: JSON.stringify({ allowed: true, asked: true, items: chores }) });
   await app.host.send("run", { command, input } as never);
   await app.wait(50);
-  const did = () => said.filter((m) => m.n).map(({ n: _, ...m }) => m);
-  return { app, said, did, started, toReminders, name: (title: string, from: number, to: number) => `role:button[${title} ${two(new Date(from).getHours())}:${two(new Date(from).getMinutes())}–${two(new Date(to).getHours())}:${two(new Date(to).getMinutes())}]` };
+  const did = () => said.filter((m) => m.do);
+  return { app, said, did, started, ticks, tell, name: (title: string, from: number, to: number) => `role:button[${title} ${two(new Date(from).getHours())}:${two(new Date(from).getMinutes())}–${two(new Date(to).getHours())}:${two(new Date(to).getMinutes())}]` };
 }
 
 test("拖着改时间，拖下边改长短，能撤销；只点一下是打开卡片", async () => {
@@ -62,7 +63,7 @@ test("拖着改时间，拖下边改长短，能撤销；只点一下是打开�
   await app.wait(50);
   expect(did()[1].set).toEqual({ start: at(H + 1), end: at(H + 2, 30), allDay: false });
   await app.keyboard.press("mod+z");
-  expect(did().at(-1)).toEqual({ do: "undo", of: 2 });
+  expect(did().at(-1)).toEqual({ do: "undo", of: "u2" });
   await app.press(name("评审", at(H + 1), at(H + 2, 30)));
   expect([app.count("role:dialog"), did().length]).toEqual([1, 3]);
 });
@@ -153,7 +154,7 @@ type App = Awaited<ReturnType<typeof shown>>["app"];
 type Node = NonNullable<ReturnType<App["accessibility"]>>;
 const flat = (node: Node | null): Node[] => (node ? [node, ...(node.children ?? []).flatMap(flat)] : []);
 const chosen = (app: App) => flat(app.accessibility()).filter((n) => n.selected && n.role !== "tab").map((n) => n.label?.split(" ")[0]);
-const today = (new Date().getDay() - 0 + 7) % 7; // 假的本地程序不说一周从哪天开始，照周日算
+const today = (new Date().getDay() - 0 + 7) % 7; // 假的 Atlas 说一周从周日开始
 test("按住空白往下拖就是一段，松手填标题，回车写进去；单击仍是一小时", async () => {
   const { app, did } = await shown({ events: [] });
   await app.wait(60);
@@ -172,12 +173,12 @@ test("按住空白往下拖就是一段，松手填标题，回车写进去；�
   expect(did().at(-1).set.end - did().at(-1).set.start).toBe(3_600_000);
 });
 test("没写进去：写好的字还在，原因写在卡片里", async () => {
-  const { app } = await shown({ events: [], fail: "这份日历只能看" });
+  const { app } = await shown({ events: [], fail: "denied:calendar.locked" });
   await app.press("role:button[新建日程]");
   await app.type("label:写一句", "对方案");
   await app.press("role:button[加进日历]");
   await app.wait(60);
-  expect([app.count("role:dialog"), app.shows("role:alert"), app.shows("这份日历只能看")]).toEqual([1, true, true]);
+  expect([app.count("role:dialog"), app.shows("role:alert"), app.shows("那份日历改不了")]).toEqual([1, true, true]);
 });
 test("键盘：打开时没有选中的，方向键走，回车看，⌫ 删，问号列出键", async () => {
   const { app, did } = await shown({ events: [make("1", "评审", at(H), at(H + 5)), make("2", "站会", at(H + 5), at(H + 5, 30), { repeats: true, repeat: "week" })] });
@@ -258,12 +259,12 @@ test("提醒事项默认关着，不启动；开着才列出来，打勾告诉�
   expect((await shown()).started).toEqual(["calendar"]);
   const day = (n: number) => { const d = new Date(at(0, 0, n)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
   const one = { list: "家里", color: "#ff9500", notes: "", made: 1 };
-  const { app, started, toReminders, did } = await shown({ events: [], settings: { reminders: true }, chores: [{ ...one, id: "x", title: "买牛奶", day: day(0) }, { ...one, id: "y", title: "续护照", day: day(-20) }, { ...one, id: "z", title: "没定日子的" }] });
+  const { app, started, ticks, did } = await shown({ events: [], settings: { reminders: true }, chores: [{ ...one, id: "x", title: "买牛奶", day: day(0) }, { ...one, id: "y", title: "续护照", day: day(-20) }, { ...one, id: "z", title: "没定日子的" }] });
   await app.wait(60);
   expect([started, app.shows("买牛奶"), app.shows("续护照，晚了 20 天"), app.shows("没定日子的")]).toEqual([["calendar", "reminders"], true, true, false]);
   await app.press("role:checkbox[提醒事项“买牛奶”]");
   await app.wait(60);
-  expect([toReminders.filter((m) => m.tick).map((m) => [m.tick, m.done]), app.count("role:dialog"), app.shows("买牛奶"), did().length]).toEqual([[["x", true]], 0, true, 0]);
+  expect([ticks.map((m) => [m.id, m.set.done]), app.count("role:dialog"), app.shows("买牛奶"), did().length]).toEqual([[["x", true]], 0, true, 0]);
 });
 test("周数默认没有，打开就写在周、月和小月历上", async () => {
   const off = await shown();
@@ -297,4 +298,46 @@ test("菜单栏右键：新建打开大窗口就能写；小窗先摆一周，�
   await app.host.send("barItem", { id: "new" });
   await app.wait(80);
   expect(app.shows("label:写一句")).toBe(true);
+});
+test("进会不用工具给网址：只说是哪一场", async () => {
+  const now = Date.now();
+  const { app } = await shown({ command: "join", soon: [make("1", "评审", now + 5 * 60_000, now + 45 * 60_000, { link: "https://a" })] });
+  await app.wait(40);
+  expect(app.host.calls().filter((c) => c.name === "calendar.join").map((c) => c.data)).toEqual([{ id: "1", start: now + 5 * 60_000 }]);
+});
+test("Atlas 那边重开过，以前的撤销收起来；用户没让看，写明去哪开", async () => {
+  const { app, did, name, tell } = await shown();
+  await app.drag(name("评审", at(H), at(H + 1)), { x: 0, y: 52 });
+  await app.wait(50);
+  tell("calendar", { allowed: true, asked: true, round: "2" });
+  await app.wait(50);
+  await app.keyboard.press("mod+z");
+  expect(did().map((m) => m.do)).toEqual(["edit"]);
+  const no = await shown({ more: { "calendar.onChanged": () => { throw new Error("denied:calendar.read"); } } });
+  expect(no.app.shows("你没有允许这个工具用日历。到 Atlas 的“工具”页可以改")).toBe(true);
+});
+test("开会前一分钟盖住整个屏幕：点加入就进；正在开会改成通知", async () => {
+  const time = at(12);
+  const start = time + 40_000;
+  const soon = [make("1", "评审", start, start + 3_600_000, { link: "https://a", place: "二楼" })];
+  const calls = (app: App, name: string) => app.host.calls().filter((c) => c.name === name).length;
+  const { app } = await shown({ command: "nothing", soon, settings: { cover: "calls", lead: 0 }, time });
+  await app.wait(16_000);
+  expect([app.shows("role:button[加入会议]"), app.shows("role:button[不参加]"), calls(app, "notify.show")]).toEqual([true, true, 0]);
+  // 先等一分钟：再盖上，还能进
+  await app.press("role:button[一分钟后再提醒]");
+  await app.wait(40);
+  expect(app.shows("role:button[加入会议]")).toBe(false);
+  await app.wait(61_000);
+  expect(app.shows("已经开始了")).toBe(true);
+  // 刚弹出来的那一下 Esc 不算
+  await app.host.send("escape", null as never);
+  await app.wait(40);
+  expect(app.shows("role:button[加入会议]")).toBe(true);
+  await app.press("role:button[加入会议]");
+  await app.wait(40);
+  expect([calls(app, "calendar.join"), app.shows("role:button[加入会议]")]).toEqual([1, false]);
+  const inCall = await shown({ command: "nothing", soon, settings: { cover: "calls", lead: 0 }, busy: "call", time });
+  await inCall.app.wait(16_000);
+  expect([inCall.app.shows("role:button[加入会议]"), calls(inCall.app, "notify.show")]).toEqual([false, 1]);
 });

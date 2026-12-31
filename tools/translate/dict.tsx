@@ -1,10 +1,10 @@
 // 系统词典：查一个词、念出来。小窗、查词典、翻译台都用它。不联网。
-import { program, type Running } from "atlas-sdk";
+import { AtlasError, language, speech } from "atlas-sdk";
 import { effect, signal, Text, View } from "nsh";
 import { type Entry, parse } from "./entry";
 
 export async function lookUp(word: string): Promise<Entry | null> {
-  const text = word.trim() ? await program.json<string | null>("dict", ["look", word], { seconds: 10 }) : null;
+  const text = await language.define(word);
   return text === null ? null : parse(text);
 }
 
@@ -21,21 +21,27 @@ export function meaning(word: () => string) {
   return entry;
 }
 
-export const openInDictionary = (word: string) => program.run("open-dict", [word]);
+export const openInDictionary = (word: string) => language.look(word);
 
-let mouth: Running | undefined;
+let mouth: { stop: () => void } | undefined;
 /** 正在念哪段字。 */
 export const speaking = signal("");
-/** 念出来；正在念这一段就停。`language` 空着时当成英文。 */
-export async function speak(text: string, language: string): Promise<void> {
+/** 念出来；正在念这一段就停。`tongue` 空着时当成英文。 */
+export async function speak(text: string, tongue: string): Promise<void> {
   const again = speaking() === text;
-  void mouth?.stop(); // 念到一半不想听了，再按一下
+  mouth?.stop(); // 念到一半不想听了，再按一下
   mouth = undefined;
   speaking.set(again ? "" : text);
   if (again) return;
-  const one = await program.start("dict", ["say"], { message() {}, end: () => mouth === one && speaking.set("") });
+  const one = speech.say([{ text, language: tongue || "en" }]);
   mouth = one;
-  await one.send({ text, language: language || "en" });
+  try {
+    await one;
+  } catch (error) {
+    if (!(error instanceof AtlasError && error.detail === "stopped")) throw error;
+  } finally {
+    if (mouth === one) speaking.set("");
+  }
 }
 
 /** 一个词的释义。`line` 是行高，稿纸上要和横线对齐。 */

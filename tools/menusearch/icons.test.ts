@@ -1,8 +1,9 @@
 import { expect, test } from "nsh/test";
-import { asking, type Icon, quietLine } from "./icons";
+import type { Tray } from "atlas-sdk";
+import { asking, quietLine } from "./icons";
 
-const icon = (pid: number, n = 0, name = `应用${pid}`) => ({ pid, n, titles: [name], find: [], icon: "" }) as Icon;
-const ids = (all: Icon[]) => all.map((one) => `${one.pid}.${one.n}`);
+const icon = (pid: number, n = 0, name = `应用${pid}`) => ({ pid, n, titles: [name], find: [], icon: "" }) as Tray;
+const ids = (all: Tray[]) => all.map((one) => `${one.pid}.${one.n}`);
 test("先答的先出，没轮到的先用上次的，问完就清掉不在了的", () => {
   const next = asking([icon(1), icon(2), icon(3), icon(3, 1)]);
   expect(ids(next({ icons: [icon(3)] }).icons)).toEqual(["1.0", "2.0", "3.0"]);

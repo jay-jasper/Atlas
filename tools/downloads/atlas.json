@@ -7,7 +7,7 @@
     "en": "Paste the file you just downloaded into a chat, open it or delete it, without hunting for the Downloads folder.\n\nYou can also send files selected in Finder to any folder by typing a few letters."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": ["macos", "windows"],
   "color": "blue",
@@ -20,7 +20,10 @@
     { "id": "send", "title": { "zh": "把选中的文件移到…", "en": "Move selected files to…" }, "mode": "view", "accepts": ["files"], "icon": "assets/move.svg", "keywords": ["move", "folder", "send", "移动", "文件夹", "整理"] }
   ],
   "permissions": {
-    "program": { "zh": "读“下载”文件夹，打开、移动、删除你选的文件", "en": "Reads your Downloads folder, and opens, moves or trashes the files you pick" },
+    "files.write:~/Downloads": { "zh": "列出刚下载的文件，打开、移走或删掉你选的", "en": "Lists what you just downloaded, and opens, moves or trashes the files you pick" },
+    "files.write:~": { "zh": "把文件送进你选的文件夹", "en": "Moves files into the folder you choose" },
+    "text.insert": { "zh": "把文件贴进你正在用的应用", "en": "Pastes files into the app you are using" },
+    "clipboard.write": { "zh": "复制文件", "en": "Copies files" },
     "selection.read": { "zh": "知道你在访达里选了哪些文件", "en": "Knows which files you selected in Finder" }
   }
 }

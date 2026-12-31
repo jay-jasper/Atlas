@@ -7,6 +7,6 @@ test("一个月从几号算", () => {
   expect(dayOf(at)).toBe("2026-01-05");
 });
 test("累加", () => {
-  const all = add(add(new Map(), [["a", 1, 2]]), [["a", 3, 4], ["b", 5, 6]]);
+  const all = add(add(new Map(), [{ app: "a", down: 1, up: 2 }]), [{ app: "a", down: 3, up: 4 }, { app: "b", down: 5, up: 6 }]);
   expect([...all.values()]).toEqual([{ app: "a", down: 4, up: 6 }, { app: "b", down: 5, up: 6 }]);
 });

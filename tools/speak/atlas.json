@@ -7,7 +7,7 @@
     "en": "Select text and listen, whether you’re proofreading or resting your eyes. Queue several pieces, change the speed and skip sentence by sentence.\n\nIt uses the voices that come with macOS and never goes online."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "speech",
   "platforms": ["macos"],
   "color": "blue",
@@ -20,7 +20,6 @@
     { "id": "show", "title": { "zh": "正在朗读", "en": "Now reading" }, "mode": "view", "search": false, "icon": "assets/read.svg", "keywords": ["speak", "queue", "朗读", "队列", "语速"] }
   ],
   "permissions": {
-    "program": { "zh": "用系统自带的声音念出来", "en": "Speaks with the voices built into your Mac" },
     "selection.read": { "zh": "读你选中的文字", "en": "Reads the text you selected" },
     "clipboard.read": { "zh": "念剪贴板里的文字，只在你叫它念的时候读", "en": "Reads the clipboard aloud, only when you ask" }
   }

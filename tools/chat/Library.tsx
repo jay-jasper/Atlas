@@ -1,5 +1,5 @@
 // AI 对话的大窗口：左边是以前的对话，中间像写信一样一问一答，下面写。
-import { accent, Act, ai, AiTrouble, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openWindow, page, perform, program, say, SearchBox, SideHead, SideItem } from "atlas-sdk";
+import { accent, Act, ai, AiTrouble, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openWindow, page, perform, say, screen, SearchBox, SideHead, SideItem } from "atlas-sdk";
 import { cleanup, effect, type InputRef, keymap, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -88,8 +88,8 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
   const add = (files: string[]) => images.set([...new Set([...images(), ...files.filter(isImage)])]);
   const pick = async () => add(await dialogs.pick({ many: true, files: true }));
   const shoot = async () => {
-    const file = await program.json<string>("chat", ["shot"], { seconds: 300 });
-    if (file) add([file]);
+    const shot = await screen.pick();
+    if (shot) add([shot.path]);
   };
   const choose = async () => {
     const [links, now] = [await ai.links(), one.using()];

@@ -1,23 +1,8 @@
 // 一个应用的进程合成一行。
-export interface Process {
-  pid: number;
-  started: string;
-  cpu: number;
-  memory: number;
-  mine: boolean;
-  name: string;
-  /** 替哪个应用干活，是它的进程号；0 是不属于应用。 */
-  app: number;
-  /** 每秒往磁盘写多少。 */
-  write?: number;
-}
-export interface App {
-  pid: number;
-  started: string;
-  mine: boolean;
-  name: string;
-  icon: string;
-}
+import type { BusyApp, BusyProgram } from "atlas-sdk";
+
+export type Process = BusyProgram;
+export type App = BusyApp;
 /** 要结束的东西。应用走正常的退出，它能问要不要保存。 */
 export interface Target {
   pid: number;

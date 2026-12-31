@@ -1,7 +1,7 @@
 // 转写和字幕的窗口：左边两列文件，录音和字幕；右边是录音转成的稿子，或者能直接调的字幕。
 import { accent, Act, copyText, Desk, DeskBar, fade, files as dialogs, look, Nothing, page as colors, perform, say, Segments, Sheet, SideItem, Symbol, TextField } from "atlas-sdk";
 import { cleanup, effect, keymap, Scroll, signal, Text, untracked, View } from "nsh";
-import { nameOf, pathOf, reveal } from "../shared/files";
+import { nameOf, pathOf } from "../shared/files";
 import { FixTable } from "../shared/FixTable";
 import { SpeechLanguage } from "../shared/speech";
 import { clear, fixes, open, options, outdated, page, refused, save, script, sounds, SOUNDS, subs, SUBS, take, tune, unsaved } from "./desk";
@@ -24,7 +24,7 @@ export function Room() {
   keymap.bind("mod+shift+c", () => { const now = page() === "make" && sounds.current() && script(sounds.current()!); if (now) void perform(() => copyText(now.text)); }, always);
   keymap.bind("mod+.", () => list().cancel(), always);
   keymap.bind("mod+o", () => void pick(), always);
-  keymap.bind("mod+shift+f", () => { if (list().outs().length) void perform(() => reveal("transcribe", list().outs())); }, always);
+  keymap.bind("mod+shift+f", () => { if (list().outs().length) void perform(() => dialogs.reveal(list().outs())); }, always);
   keymap.bind("mod+1", () => page.set("make"), always);
   keymap.bind("mod+2", () => page.set("subtitles"), always);
   return (
@@ -93,7 +93,7 @@ export function Go(props: { of: typeof sounds; title: string }) {
   return (
     <If when={props.of.busy()} else={
       <>
-        <If when={props.of.outs().length}><Act title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => reveal("transcribe", props.of.outs()))} /></If>
+        <If when={props.of.outs().length}><Act title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => dialogs.reveal(props.of.outs()))} /></If>
         <If when={props.of.todo().length}><Act strong title={props.of.todo().every((f) => props.of.results()[f]) ? say("重试", "Try again") : props.title} onPress={() => void props.of.go()} /></If>
       </>
     }>
@@ -136,7 +136,7 @@ function Script() {
       <View style={{ paddingHorizontal: 22, paddingBottom: 14, gap: 14 }}>
         <View style={{ gap: 22, flexDirection: "row", alignItems: "flex-end" }}>
           <View style={{ flex: 1, gap: 22, flexDirection: "row", alignItems: "flex-start", opacity: sounds.busy() ? 0.45 : 1, pointerEvents: sounds.busy() ? "none" : "auto" }}>
-            <SpeechLanguage program="transcribe" auto value={options().language} onChange={(language) => change({ language })} />
+            <SpeechLanguage auto value={options().language} onChange={(language) => change({ language })} />
             <View style={{ flex: 1 }}><TextField testID="hints" label={say("会出现的人名、术语", "Names and terms")} value={options().hints} onChange={(hints) => change({ hints })} placeholder={say("用逗号隔开，可以不填", "Separate with commas. Optional")} /></View>
           </View>
           <Act title={fixes().length ? say(`总听错的词 ${fixes().length}`, `Corrections ${fixes().length}`) : say("总听错的词", "Corrections")} symbol="character.cursor.ibeam" on={fixing()} onPress={() => fixing.set(!fixing())} />

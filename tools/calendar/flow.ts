@@ -1,4 +1,4 @@
-// 该看哪一场：提醒、入会、菜单栏写什么。只算，不碰界面和本地程序。
+// 该看哪一场：提醒、入会、菜单栏写什么。只算，不碰界面，也不读日历。
 import { type BarContent, type BarItem, look, say } from "atlas-sdk";
 import { minutesOf } from "./grid";
 import type { Event } from "./live";

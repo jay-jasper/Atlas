@@ -69,7 +69,7 @@ export function Glance() {
             <If when={view() === "power"}><Pad><Charge now={now()} /></Pad></If>
             <If when={view() === "disk"}>
               <Pad>
-                <Each of={now().disks.length ? now().disks : [{ name: say("磁盘", "Disk"), free: now().free, size: now().size }]} key="index">
+                <Each of={now().disks.length ? now().disks : now().size ? [{ name: say("磁盘", "Disk"), free: now().free, size: now().size }] : []} key="index">
                   {(disk) => (
                     <View role="group" style={{ paddingBottom: 6, gap: 6 }}>
                       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -114,7 +114,7 @@ function Vital(props: { symbol: string; name: string; value: string }) {
 function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void }) {
   const s = () => props.now;
   const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk"), power: s().battery ? say("电池", "Battery") : say("设备", "Devices") })[props.line];
-  const value = () => ({ cpu: percent(s().cpu), memory: pressure(s().memory.pressure), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: say(`剩 ${short(s().free)}`, `${short(s().free)} free`), power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
+  const value = () => ({ cpu: percent(s().cpu), memory: pressure(s().memory.pressure), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: s().size ? say(`剩 ${short(s().free)}`, `${short(s().free)} free`) : "–", power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
   const more = () => ({ memory: percent(100 * used(s())), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "", power: s().battery ? state(s().battery!) : say(`${devices().filter((d) => !old(d)).length} 个`, String(devices().filter((d) => !old(d)).length)) })[props.line];
   return (
     <View

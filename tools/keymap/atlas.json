@@ -13,7 +13,7 @@
     "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick or runs another tool’s command, such as locking the screen. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nUse F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nHit ⌘Q instead of ⌘W and the whole app is gone. Turn on the guard and it takes a hold or a second press, everywhere or only in the apps you pick. If an old keyboard types letters twice, filter those out too.\n\nUsed to Windows? Turn on ⌘X to cut, ⌘V to move and F2 to rename in Finder. Finder does the moving, so ⌘Z undoes it.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "input",
   "platforms": [
     "macos"
@@ -417,9 +417,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "改大写锁定键，听键盘，拦下误按的 ⌘Q 和 ⌘W，打开你选的应用，切换系统的功能键设置。打开了访达里的键，才在访达最前时管 ⌘X、⌘V 和 F2。这几样都关着时不听键盘",
-      "en": "Changes Caps Lock, listens to the keyboard, holds back accidental ⌘Q and ⌘W, opens the apps you pick and switches the system’s function key setting. If you turn on the Finder keys, it also handles ⌘X, ⌘V and F2 while Finder is in front. It doesn’t listen while all of these are off"
+    "input.keyboard": {
+      "zh": "改大写锁定键，换快捷键，拦下误按的 ⌘Q 和 ⌘W，滤掉重复的字，切换系统的功能键设置。打开了访达里的键，才在访达最前时管 ⌘X、⌘V 和 F2。这几样都关着时不听键盘。工具只知道你配过的键按了没有",
+      "en": "Changes Caps Lock, swaps shortcuts, holds back accidental ⌘Q and ⌘W, filters repeated letters and switches the system’s function key setting. If you turn on the Finder keys, it also handles ⌘X, ⌘V and F2 while Finder is in front. It doesn’t listen while all of these are off, and only learns when a key you set up is pressed"
+    },
+    "apps.read": {
+      "zh": "列出能选的应用",
+      "en": "Lists the apps you can pick"
+    },
+    "apps.open": {
+      "zh": "按住大写锁定再按字母时，打开你给它选的应用",
+      "en": "Opens the app you pick for Caps Lock with a letter"
     },
     "tools.run": {
       "zh": "按住大写锁定再按字母时，运行你给它选的那条命令，例如锁屏。没选过就用不到",

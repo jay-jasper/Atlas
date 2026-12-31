@@ -13,7 +13,7 @@
     "en": "See how much you use Claude Code and Codex each day, and what it would cost.\n\nAt the top you’ll find how much of each subscription limit is left, when it resets and whether it will last at your current pace. You’re told once when 20% is left. If the service itself is having trouble, it says so.\n\nCodex limits show up by themselves. Claude’s are read from Claude Code’s status line on a Mac, after you connect it: you see the exact lines that change, a backup is made, your own status line keeps showing, and you can restore it any time.\n\nIt reads only usage numbers, never your conversations or sign-in. The price list and status pages are public."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "ai",
   "platforms": [
     "macos",
@@ -67,9 +67,41 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读 Claude Code 和 Codex 记录里的用量数字，不读对话；下载公开的价格表，看官方状态页有没有故障；你点了以后，在 Claude Code 的设置里改状态行那一项",
-      "en": "Reads the usage numbers in Claude Code and Codex logs, not your conversations. Downloads a public price list and checks the official status pages. If you choose to, changes the status line entry in Claude Code’s settings"
+    "files.read:~/.claude/projects": {
+      "zh": "读 Claude Code 记录里的用量数字，不读对话",
+      "en": "Reads the usage numbers in Claude Code’s logs, not your conversations"
+    },
+    "files.read:~/.config/claude/projects": {
+      "zh": "Claude Code 的记录有时放在这里，也只读用量数字",
+      "en": "Claude Code sometimes keeps its logs here. Only the usage numbers are read"
+    },
+    "files.read:~/.codex/sessions": {
+      "zh": "读 Codex 记录里的用量数字，不读对话",
+      "en": "Reads the usage numbers in Codex’s logs, not your conversations"
+    },
+    "files.read:~/.codex/archived_sessions": {
+      "zh": "读 Codex 归档了的记录，也只读用量数字",
+      "en": "Reads Codex’s archived logs, again only the usage numbers"
+    },
+    "files.write:~/.claude/settings.json": {
+      "zh": "你点了连上以后，只改状态行那一项。别的项看不到",
+      "en": "If you choose to connect, changes only the status line entry. It can’t see the others"
+    },
+    "files.write:~/.claude/atlas": {
+      "zh": "连上以后，放一个记额度的小脚本和它记下的几个数",
+      "en": "Once connected, keeps a small script here and the few numbers it notes down"
+    },
+    "network:raw.githubusercontent.com": {
+      "zh": "下载公开的价格表",
+      "en": "Downloads a public price list"
+    },
+    "network:status.claude.com": {
+      "zh": "看 Claude 官方状态页有没有故障",
+      "en": "Checks Claude’s official status page"
+    },
+    "network:status.openai.com": {
+      "zh": "看 OpenAI 官方状态页有没有故障",
+      "en": "Checks OpenAI’s official status page"
     },
     "notifications": {
       "zh": "额度快用完时告诉你",

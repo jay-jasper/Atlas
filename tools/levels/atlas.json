@@ -13,7 +13,7 @@
     "en": "Check your level before a recording or a call: loud enough, but not distorting.\n\nIt measures the microphone or the computer’s own sound, and records nothing."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
     "macos"
@@ -42,9 +42,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "听麦克风或电脑的声音来算响度，不录下来",
-      "en": "Listens to a microphone or system audio to measure it. Nothing is recorded"
+    "audio.system": {
+      "zh": "听电脑的声音来算响度，不录下来",
+      "en": "Listens to system audio to measure it. Nothing is recorded"
+    },
+    "microphone": {
+      "zh": "选了麦克风时听它来算响度，不录下来",
+      "en": "Listens to the microphone you pick to measure it. Nothing is recorded"
     }
   }
 }

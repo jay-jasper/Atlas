@@ -1,5 +1,5 @@
 // 会议记录的窗口：左边是以前的会，中间是谁说了什么，右边是自己边听边写的。没在记也没点开哪一场，就是开始前的那一页。
-import { accent, Act, Choices, clipboard, copyText, Desk, DeskBar, fade, Field, files, page, perform, program, say, SearchBox, SideHead, SideItem, Symbol, TextField, toast, Toggle, tools } from "atlas-sdk";
+import { accent, Act, audio, Choices, clipboard, copyText, Desk, DeskBar, fade, Field, files, page, perform, say, SearchBox, SideHead, SideItem, Symbol, TextField, toast, Toggle, tools } from "atlas-sdk";
 import { cleanup, effect, keymap, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { spanOf } from "../chat/spans";
@@ -60,7 +60,8 @@ export function Library(props: { id?: string }) {
 
 const INVITE = () => say("我想把这次会议转成文字，方便会后整理。文字只存在我的电脑上，不留录音。可以吗？", "I’d like to turn this meeting into text so I can write it up afterwards. The text stays on my computer and no audio is kept. Is that OK with everyone?");
 function Begin() {
-  const found = resource(() => program.json<{ mics: { id: string; name: string }[]; apps: { id: string; name: string }[] }>("meeting", ["sources"]));
+  const mics = resource(audio.mics);
+  const apps = resource(audio.apps);
   const set = (next: Partial<ReturnType<typeof options>>) => void perform(() => options.set({ ...options(), ...next }));
   const words = signal<string | null>(null);
   const keepWords = () => { const typed = words(); if (typed !== null && typed !== options().words) set({ words: typed }); };
@@ -79,12 +80,12 @@ function Begin() {
               <Text style={{ fontSize: 14, lineHeight: 21, color: page().sub }}>{say("话筒里是你，电脑里的声音是对方。都在这台电脑上听写，不上传，也不留录音。", "Your microphone is you, and the computer’s sound is everyone else. It’s all transcribed on this Mac. Nothing is uploaded and no audio is kept.")}</Text>
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 16 }}>
-              <SpeechLanguage program="meeting" value={options().language || say("zh-CN", "en-US")} onChange={(language) => set({ language })} />
+              <SpeechLanguage value={options().language || say("zh-CN", "en-US")} onChange={(language) => set({ language })} />
               <Field label={say("对方的声音", "Everyone else")}>
-                <Choices label={say("对方的声音", "Everyone else")} value={options().app} options={[{ value: "", title: say("电脑里的所有声音", "All computer audio") }, ...listed(found()?.apps, options().app), { value: "none", title: say("不听", "Off") }]} onChange={(app) => set({ app })} />
+                <Choices label={say("对方的声音", "Everyone else")} value={options().app} options={[{ value: "", title: say("电脑里的所有声音", "All computer audio") }, ...listed(apps(), options().app), { value: "none", title: say("不听", "Off") }]} onChange={(app) => set({ app })} />
               </Field>
               <Field label={say("我的声音", "Me")} note={say("会议软件里静音了，这里还是听得到你。不想记的时候按暂停", "Muting yourself in the meeting app doesn’t mute you here. Press Pause instead")}>
-                <Choices label={say("我的声音", "Me")} value={options().mic} options={[{ value: "", title: say("系统现在用的话筒", "System microphone") }, ...listed(found()?.mics, options().mic), { value: "none", title: say("不听", "Off") }]} onChange={(mic) => set({ mic })} />
+                <Choices label={say("我的声音", "Me")} value={options().mic} options={[{ value: "", title: say("系统现在用的话筒", "System microphone") }, ...listed(mics(), options().mic), { value: "none", title: say("不听", "Off") }]} onChange={(mic) => set({ mic })} />
               </Field>
             </View>
             <TextField label={say("会提到的名字和词", "Names and terms that may come up")} note={say("可以不写。写了会听得更准，用逗号分开", "Optional. Helps it get them right. Separate with commas")} value={words() ?? options().words} onChange={words.set} />

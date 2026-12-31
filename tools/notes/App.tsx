@@ -129,9 +129,8 @@ function Write(props: { id?: string; text?: string }) {
   );
 }
 function All(props: { gone?: boolean }) {
-  const found = resource(async () => {
-    round();
-    const like = `%${searchText().trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const found = resource(() => ({ n: round(), typed: searchText() }), async ({ typed }) => {
+    const like = `%${typed.trim().replace(/[\\%_]/g, "\\$&")}%`;
     return await ask(`gone IS ${props.gone ? "NOT NULL" : "NULL"} AND text LIKE ? ESCAPE '\\'`, [like]);
   });
   const actions = (n: Note): Action[] => props.gone ? [
@@ -161,7 +160,7 @@ function All(props: { gone?: boolean }) {
 }
 /** 别的工具按编号打开一条，例如待办里关联的。 */
 function Linked(props: { id: string }) {
-  const found = resource(async () => { round(); return (await ask("id = ?", [props.id]))[0] ?? null; });
+  const found = resource(() => ({ n: round() }), async () => (await ask("id = ?", [props.id]))[0] ?? null);
   const restore = () => change("UPDATE notes SET gone = NULL WHERE id = ?", [props.id]);
   effect(() => {
     if (found() && !found()!.gone) return;
@@ -181,8 +180,8 @@ function Linked(props: { id: string }) {
 /** 替待办选一条笔记，选好了交回去。 */
 function Pick(props: { ask: string }) {
   const { id, title } = JSON.parse(props.ask) as { id: string; title: string };
-  const found = resource(async () => {
-    const like = `%${searchText().trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const found = resource(() => ({ typed: searchText() }), async ({ typed }) => {
+    const like = `%${typed.trim().replace(/[\\%_]/g, "\\$&")}%`;
     return await ask("gone IS NULL AND text LIKE ? ESCAPE '\\'", [like]);
   });
   return (

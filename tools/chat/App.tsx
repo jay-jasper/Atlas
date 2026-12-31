@@ -1,4 +1,4 @@
-import { ai, AiError, type AiJob, AiLine, AiTrouble, ask as question, Button, closePanel, colors, commands, copyText, Form, handleKeys, insert, List, openCommand, openWindow, page, program, say, searchText, selection, setChrome, setSearchText, SettingGroup, SettingsPage, TextField, toast, tool } from "atlas-sdk";
+import { ai, AiError, type AiJob, AiLine, AiTrouble, ask as question, Button, closePanel, colors, commands, copyText, Form, handleKeys, insert, List, openCommand, openWindow, page, say, screen, searchText, selection, setChrome, setSearchText, SettingGroup, SettingsPage, TextField, toast, tool } from "atlas-sdk";
 import { cleanup, effect, resource, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { compare } from "../diff/diff";
@@ -34,9 +34,11 @@ function Talk(props: { id?: string; text?: string; files?: string[]; send?: bool
     await openCommand("chat", { id: chat()?.id, text: quote(), files: images() });
   };
   const shoot = async () => {
+    // 先说要截，再收面板：面板一收，Atlas 就看不出用户正用着它了
+    const wanted = screen.pick();
     closePanel();
-    const file = await program.json<string>("chat", ["shot"], { seconds: 300 });
-    await openCommand("chat", { id: chat()?.id, text: quote(), files: file ? [...images(), file] : images() });
+    const shot = await wanted;
+    await openCommand("chat", { id: chat()?.id, text: quote(), files: shot ? [...images(), shot.path] : images() });
   };
   if (props.send && props.text?.trim()) untracked(() => void one.send(props.text!.trim(), []));
   handleKeys((key) => { if (key === "enter") void send(searchText().trim()); });

@@ -1,22 +1,12 @@
 // 找到的文件怎么分、能腾出多少、多久没动、怎么说。
-import { say } from "atlas-sdk";
+import { type Copies, type FoundFile, say } from "atlas-sdk";
+import { here as paths } from "../shared/paths";
 
-export interface One {
-  path: string;
-  size: number;
-  /** 移走能腾出多少。 */
-  frees: number;
-  /** 上次修改，毫秒。 */
-  changed: number;
-  /** 在别处还有一个名字（硬链接），移走不腾空间，也不给勾。 */
-  tied: boolean;
-  /** 和别的文件共用一块空间（APFS 克隆），能腾出多少说不准。 */
-  shared: boolean;
-  /** 上次打开、放进这个文件夹。系统没记就没有。 */
-  opened?: number | null;
-  added?: number | null;
-}
-export interface Group { id: number; size: number; files: One[] }
+/** 文件夹里的一样东西在哪。 */
+export const inside = (folder: string, name: string) => (/[\\/]$/.test(folder) ? folder + name : `${folder}${paths.windows ? "\\" : "/"}${name}`);
+
+export type One = FoundFile;
+export type Group = Copies;
 export type Picked = Record<string, true>;
 
 /** 能不能勾：一组里至少留一份。 */

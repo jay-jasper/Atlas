@@ -13,7 +13,7 @@
     "en": "Drop a script into a folder and it becomes a command in Atlas. Search for it, give it a shortcut, or run it on what you’ve selected.\n\nScripts written for Raycast work too. A new script only runs after you’ve looked at what’s in it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "automation",
   "platforms": [
     "macos",
@@ -96,9 +96,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "运行你放进文件夹、看过内容的脚本",
-      "en": "Runs the scripts you put in the folder, after you’ve read them"
+    "files.write:~/Atlas Scripts": {
+      "zh": "读你的脚本，新建的也放在这里",
+      "en": "Reads your scripts, and puts new ones here"
+    },
+    "shell.script": {
+      "zh": "运行你放进文件夹、看过内容的脚本。脚本能做你能做的任何事",
+      "en": "Runs the scripts you put in the folder, after you’ve read them. A script can do anything you can"
     },
     "selection.read": {
       "zh": "把选中的内容交给脚本",

@@ -1,7 +1,7 @@
-import { ask, Button, Choices, colors, commands, copyText, Field, files, Form, insert, type Input, List, openCommand, program, type Running, say, searchText, selection, setChrome, TextField, toast, tool } from "atlas-sdk";
-import { effect, resource, Scroll, signal, Text, View } from "nsh";
+import { ask, AtlasError, Button, Choices, colors, commands, copyText, Field, files, Form, insert, type Input, type Job, List, openCommand, say, searchText, selection, setChrome, shell, type ShellDone, TextField, toast, tool } from "atlas-sdk";
+import { effect, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { saved } from "../shared/saved";
-import { type Header, idOf, plain, readHeader } from "./header";
+import { byName, fresh, type Header, idOf, plain, readHeader } from "./header";
 
 interface Script extends Header { id: string; path: string; name: string; hash: string }
 /** 用户另外加的文件夹。 */
@@ -10,9 +10,20 @@ const folders = saved<string[]>("folders", []);
 const trusted = saved<Record<string, string>>("trusted", {});
 const registered = saved<Record<string, string>>("registered", {});
 const all = signal<Script[] | null>(null);
+const windows = platform.os === "windows";
+/** 自己的脚本放在这里。 */
+const MINE = "~/Atlas Scripts";
+const KINDS = windows ? ["ps1", "bat", "cmd", "sh", "bash", "py", "rb", "js", "mjs", "ts", "pl", "php", "lua"] : ["sh", "bash", "zsh", "fish", "py", "rb", "js", "mjs", "ts", "pl", "php", "swift", "applescript", "scpt", "lua", "command"];
+const edit = (path: string) => files.launch(path, "text-editor");
 async function load(): Promise<Script[]> {
-  const found = await program.json<{ path: string; name: string; hash: string; head: string }[]>("scripts", ["list", ...(await folders.ready)]);
-  const list = found.map(({ head, ...one }) => ({ ...readHeader(head, one.name), ...one, id: idOf(one.path) }));
+  // 文件夹没了、还没建的，就当它是空的
+  const inside = async (folder: string) => {
+    const found = await files.list(folder).catch((error: AtlasError) => { if (error.code === "gone") return []; throw error; });
+    return found.filter((one) => !one.folder && one.size < 2_000_000 && !one.name.includes(".template.") && KINDS.includes(one.name.split(".").at(-1)!.toLowerCase())).sort((a, b) => byName(a.name, b.name));
+  };
+  const found = (await Promise.all([MINE, ...(await folders.ready)].map(inside))).flat();
+  const read = await Promise.all(found.map((one) => files.readSeen(one.path).catch(() => null)));
+  const list = found.flatMap(({ path, name }, n) => (read[n] ? [{ ...readHeader(read[n].text.slice(0, 6000), name), path, name, hash: read[n].sha256, id: idOf(path) }] : []));
   all.set(list);
   return list;
 }
@@ -30,29 +41,37 @@ async function register(list: Script[]): Promise<void> {
 
 interface Going { script: Script; out: string; done?: number; problem?: string }
 const going = signal<Going | null>(null);
-let running: Running | undefined;
+let running: Job<ShellDone> | undefined;
 const stop = () => running?.stop();
-/** 跑一次，等它完。`show` 时边跑边给界面看。 */
+/** 跑一次，等它完，边跑边给界面看。 */
 async function execute(script: Script, given: string[], input: { text?: string; files?: string[] }): Promise<{ code: number; out: string; err: string }> {
-  await running?.stop();
+  running?.stop();
+  await running?.catch(() => {});
   going.set({ script, out: "" });
   let [out, err] = ["", ""];
-  return new Promise((resolve, reject) => {
-    let ended = false;
-    program.start<{ out?: string; err?: string; done?: number; problem?: string }>("scripts", ["run"], {
-      message(m) {
-        if (m.out) out = (out + m.out).slice(-400_000);
-        if (m.err) err = (err + m.err).slice(-100_000);
-        if (m.out || m.err) going.update((g) => g && { ...g, out: plain((g.out + (m.out ?? m.err)).slice(-400_000)) });
-        if (m.problem) { ended = true; going.update((g) => g && { ...g, problem: m.problem }); reject(new Error(m.problem)); }
-        if (m.done !== undefined) { ended = true; going.update((g) => g && { ...g, done: m.done }); resolve({ code: m.done, out: plain(out), err: plain(err) }); }
-      },
-      end({ err: why }) { running = undefined; if (!ended) { going.update((g) => g && { ...g, done: -1 }); reject(new Error(why.trim() || say("停掉了", "Stopped"))); } },
-    }).then((one) => {
-      running = one;
-      void one.send({ path: script.path, hash: script.hash, arguments: given.map((v, n) => (script.arguments[n]?.encoded ? encodeURIComponent(v) : v)), folder: script.folder, ...input });
-    }, reject);
+  const text = input.text ?? "";
+  const mine = shell.script({ file: script.path, sha256: script.hash }, {
+    args: given.map((v, n) => (script.arguments[n]?.encoded ? encodeURIComponent(v) : v)), folder: script.folder, input: text,
+    env: { ATLAS_SELECTION: text, ATLAS_FILES: (input.files ?? []).join("\n"), RAYCAST: "0" },
+    onOut(piece, error) {
+      if (error) err = (err + piece).slice(-100_000);
+      else out = (out + piece).slice(-400_000);
+      going.update((g) => g && { ...g, out: plain((g.out + piece).slice(-400_000)) });
+    },
   });
+  running = mine;
+  try {
+    const { code } = await mine;
+    going.update((g) => g && { ...g, done: code });
+    return { code, out: plain(out), err: plain(err) };
+  } catch (error) {
+    const missing = error instanceof AtlasError && error.code === "gone" && !error.detail.includes("/");
+    const problem = missing ? say(`这台电脑上没有 ${error.detail}`, `${error.detail} isn’t installed`) : (error as Error).message;
+    going.update((g) => g && { ...g, problem });
+    throw new Error(problem);
+  } finally {
+    if (running === mine) running = undefined;
+  }
 }
 const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
 /** 直接跑：结果按脚本说的给。要填参数、没看过的先打开界面。 */
@@ -80,16 +99,16 @@ const code = { fontSize: 12, lineHeight: 19, fontFamily: "Menlo", color: "" };
 function Review(props: { id?: string }) {
   const script = () => all()?.find((one) => one.id === props.id);
   if (!all()) void load();
-  const text = resource(async () => (script() ? program.json<{ text: string; hash: string }>("scripts", ["text", script()!.path]) : undefined));
+  const text = resource(() => script()?.path, (path) => files.readSeen(path));
   const again = () => Boolean(script() && trusted()[script()!.path]);
   const accept = async () => {
     const one = script();
     const seen = text();
     if (!one || !seen) return;
-    await trusted.set({ ...trusted(), [one.path]: seen.hash });
-    await go({ ...one, hash: seen.hash });
+    await trusted.set({ ...trusted(), [one.path]: seen.sha256 });
+    await go({ ...one, hash: seen.sha256 });
   };
-  effect(() => setChrome({ search: false, title: script()?.title ?? "", actions: text() ? [{ title: say("看过了，运行", "I’ve read it. Run"), shortcut: "mod+enter", run: accept }, { title: say("用文本编辑打开", "Open in TextEdit"), run: () => program.json("scripts", ["edit", script()!.path]) }] : [] }));
+  effect(() => setChrome({ search: false, title: script()?.title ?? "", actions: text() ? [{ title: say("看过了，运行", "I’ve read it. Run"), shortcut: "mod+enter", run: accept }, { title: say("用文本编辑打开", "Open in TextEdit"), run: () => edit(script()!.path) }] : [] }));
   return (
     <View style={{ flex: 1, padding: 20, gap: 12 }}>
       <Text style={{ fontSize: 13, lineHeight: 20, color: colors().text }}>{again() ? say("这个脚本改过了。脚本能动你的文件，也能联网，看一眼再运行", "This script has changed. Scripts can change your files and use the network, so read it before running") : say("第一次运行。脚本能动你的文件，也能联网，看一眼再运行", "First run. Scripts can change your files and use the network, so read it before running")}</Text>
@@ -145,9 +164,11 @@ function New() {
   const name = signal("");
   const make = async () => {
     if (!name().trim()) throw new Error(say("起个名字", "Give it a name"));
-    const path = await program.json<string>("scripts", ["new", name().trim()]);
+    await files.makeDir(MINE);
+    const { file, text } = fresh(name().trim(), windows);
+    const path = await files.write(`${MINE}/${file}`, text, { fresh: true });
     // 自己刚建的，内容就是模板，不用再看一遍；改了以后还是会给看
-    await program.json("scripts", ["edit", path]);
+    await edit(path);
     await register(await load());
     toast(say("建好了，在文本编辑里写完就能用", "Created. Write it in TextEdit, then run it"));
     openCommand("list");
@@ -174,12 +195,12 @@ function All() {
       empty={all() ? (searchText() ? say("没有找到", "Nothing found") : say("还没有脚本。按 ⌘N 建一个，或者把写好的放进脚本文件夹", "No scripts yet. Press ⌘N, or drop yours into the scripts folder")) : ""}
       actions={(one) => [
         { title: say("运行", "Run"), run: () => go(one) },
-        { title: say("改脚本", "Edit"), shortcut: "mod+enter", run: () => program.json("scripts", ["edit", one.path]) },
+        { title: say("改脚本", "Edit"), shortcut: "mod+enter", run: () => edit(one.path) },
         { title: say("看内容", "Show contents"), run: () => openCommand("review", { id: one.id }) },
       ]}
       always={[
         { title: say("新建", "New"), shortcut: "mod+n", run: () => openCommand("new") },
-        { title: say("打开脚本文件夹", "Open the scripts folder"), shortcut: "mod+o", run: () => program.json("scripts", ["folder"]) },
+        { title: say("打开脚本文件夹", "Open the scripts folder"), shortcut: "mod+o", run: async () => { await files.launch(await files.makeDir(MINE)); } },
         { title: say("再加一个文件夹，例如 Raycast 的", "Add a folder, such as Raycast’s"), run: async () => {
           const [folder] = await files.pick({ folders: true, files: false });
           if (!folder || folders().includes(folder)) return;

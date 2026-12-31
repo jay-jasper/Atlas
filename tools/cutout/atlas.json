@@ -13,7 +13,7 @@
     "en": "Lift a person or an object out of its background and get a picture with a transparent background.\n\nUse a picture, or pick an area of the screen. It’s done on your computer, with nothing uploaded."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "capture",
   "platforms": [
     "macos"
@@ -57,13 +57,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读你选的图片或屏幕上的一块，在本机抠图",
-      "en": "Reads the image or area you pick and cuts it out on this Mac"
-    },
     "selection.read": {
       "zh": "处理你在访达里选中的图片",
       "en": "Works on the images you selected in Finder"
+    },
+    "screen.capture": {
+      "zh": "截取你框的那一块来抠图",
+      "en": "Captures the part you select to cut out the subject"
+    },
+    "clipboard.write": {
+      "zh": "复制抠好的图",
+      "en": "Copies the finished picture"
     }
   }
 }

@@ -7,7 +7,7 @@ import { CalendarList, longDay, text, tint, whenText } from "./bits";
 import { type Card, Details, meant, Pop } from "./Cards";
 import { subject } from "./flow";
 import { atMinute, minutesOf, plusDays, shift, stretch, walk, type Way, weekOf, weeksOf } from "./grid";
-import { agenda, allowed, asked, calendars, china, clock, copyLink, covers, edit, type Event, events, find, first, found, join, last, monthKey, needMonth, noAccess, now, open, remove, reminders, soon, span, startOf, target, tickOff, undo, unwant, want } from "./live";
+import { agenda, allowed, asked, calendars, china, clock, copyLink, covers, edit, enter, type Event, events, find, first, found, join, last, monthKey, needMonth, noAccess, now, openReminders, remove, reminders, soon, span, startOf, target, tickOff, undo, unwant, want } from "./live";
 import { GUTTER, type Hands, Month, numbered, type Preview, same, SIDE, Small, Week, WEEKS, type Which } from "./Paper";
 import { sample } from "./sample";
 
@@ -159,9 +159,9 @@ export function Planner(props: { id?: string }) {
     look: (e, press) => { if (on()) on.set({ id: e.id, start: e.start }); openCard(e, false, press.pagePosition); },
     menu: (e, where) => popup(e.done !== undefined ? [
       { label: e.done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done"), symbol: "checkmark.circle", run: () => tickOff(e) },
-      { label: say("去提醒事项里改", "Edit in Reminders"), symbol: "checklist", run: () => open("reminders") },
+      { label: say("去提醒事项里改", "Edit in Reminders"), symbol: "checklist", run: openReminders },
     ] : [
-      Boolean(e.link) && { label: say("加入会议", "Join meeting"), symbol: "video", run: () => open(e.link!) },
+      Boolean(e.link) && { label: say("加入会议", "Join meeting"), symbol: "video", run: () => enter(e) },
       Boolean(e.link) && { label: say("复制会议链接", "Copy the meeting link"), symbol: "link", run: () => copyLink(e) },
       Boolean(e.link) && "-",
       { label: say("看它", "Show details"), symbol: "info.circle", run: () => openCard(e, false, where) },
@@ -220,7 +220,7 @@ export function Planner(props: { id?: string }) {
   const quiet = { when: "notEditing", scope: "window" } as const;
   for (const way of ["up", "down", "left", "right"] as const) keymap.bind(way, () => { if (!word().trim() && !keys() && !(card() && !("event" in card()!))) step(way); }, { ...quiet, repeat: true });
   keymap.bind("shift+/", () => keys.set(!keys()), quiet);
-  keymap.bind("j", () => void perform(() => { const e = chosen(); return e?.link ? open(e.link) : join(); }), quiet);
+  keymap.bind("j", () => void perform(() => { const e = chosen(); return e?.link ? enter(e) : join(); }), quiet);
   effect(() => {
     const e = chosen();
     if (!e || card() || keys()) return;
@@ -335,7 +335,7 @@ function Ahead(props: { open: (e: Event) => void }) {
               </View>
             </View>
             <If when={more()}>{(n) => <Text style={{ fontSize: 12, color: page().sub }}>{say(`今天后面还有 ${n()} 场`, `${n()} more today`)}</Text>}</If>
-            <If when={e().link}>{(link) => <Act strong title={say("入会", "Join")} symbol="video" onPress={() => perform(() => open(link()))} />}</If>
+            <If when={e().link}><Act strong title={say("入会", "Join")} symbol="video" onPress={() => perform(() => enter(e()))} /></If>
           </View>
         )}
       </If>

@@ -1,48 +1,21 @@
-// 日历的状态：和本地程序说话、提醒、改和撤销。面板、菜单栏和大窗口都从这里拿。
-import { activity, closePanel, copyText, look, notify, openCommand, openWindow, program, type Running, say, setting, toast, widget } from "atlas-sdk";
+// 日历的状态：读日程、提醒、改和撤销。面板、菜单栏和大窗口都从这里拿。
+import { activity, apps, AtlasError, calendar, type CalendarEvent, type CalendarList, closePanel, copyText, type EventFields, look, notify, openCommand, openWindow, say, setting, system, toast, widget } from "atlas-sdk";
 import { computed, signal } from "nsh";
 import { saved } from "../shared/saved";
+import { cover } from "./Cover";
 import { due, joinable, keyOf, near, subject } from "./flow";
-import type { Often } from "./said";
+import { dateKey, holidays, refresh as refreshHolidays } from "./holidays";
+import { moon, term } from "./lunar";
 import { all as chores, tick as tickReminder } from "../todo/remind";
 import { dateOf } from "../shared/when";
 
-export interface Event {
-  id: string;
-  title: string;
-  start: number;
-  end: number;
-  allDay: boolean;
-  calendar: string;
-  color: string;
-  place: string;
-  /** 会议链接。 */
-  link?: string;
-  notes: string;
-  /** 那份日历能不能改。 */
-  writable: boolean;
-  repeats: boolean;
-  repeat: Often;
-  calendarId: string;
-  /** 几位参加人。撤销带不回来，所以删以前要问。 */
-  guests: number;
-  /** 备注太长，这里只有开头。 */
-  cut: boolean;
+export interface Event extends CalendarEvent {
   /** 提醒事项里的才有：做完了没有。 */
   done?: boolean;
   /** 提醒事项晚了几天。 */
   late?: number;
 }
-export interface Calendar {
-  id: string;
-  title: string;
-  account: string;
-  color: string;
-  writable: boolean;
-  default: boolean;
-}
 export interface Day {
-  day: number;
   /** 农历，节日优先。 */
   moon?: string;
   full?: string;
@@ -51,15 +24,16 @@ export interface Day {
   off?: boolean;
   holiday?: string;
 }
-type Message = { hello?: boolean; allowed?: boolean; asked?: boolean; calendars?: Calendar[]; events?: Event[]; soon?: Event[]; month?: string; days?: Day[]; first?: number; least?: number; done?: number; failed?: string; busy?: string; found?: Event[]; for?: number };
 export const hidden = saved<string[]>("hidden", []);
 /** 还不知道是 `null`。 */
 export const allowed = signal<boolean | null>(null);
 export const asked = signal(false);
-export const calendars = signal<Calendar[]>([]);
+/** 用户没让这个工具用日历，或者读不出来，为什么。 */
+export const refused = signal("");
+export const calendars = signal<CalendarList[]>([]);
 export const events = signal<Event[]>([]);
 export const soon = signal<Event[]>([]);
-export const months = signal<Record<string, Day[]>>({});
+/** 一周从星期几开始，1 是周日。 */
 export const first = signal(1);
 /** 一年的第一周至少要有几天在那一年，周数照它算。 */
 export const least = signal(4);
@@ -79,79 +53,91 @@ export const agenda = computed((): Event[] => [...events(), ...reminders()]);
 export const tickOff = (e: Pick<Event, "id">) => tickReminder(e.id.slice(REMINDER.length));
 /** 每 15 秒走一次，菜单栏跟着它。 */
 export const now = signal(Date.now());
-let helper: Promise<Running> | undefined;
+let listening: Promise<unknown> | undefined;
+let round = "";
+/** 开始听日历有没有变，变了就重读。第一次 Atlas 会问用户让不让这个工具看，系统还不问。 */
 export const connect = () =>
-  (helper ??= program.start<Message>("calendar", ["stay"], {
-    message(m) {
-      if (m.hello) restarted();
-      if (m.allowed !== undefined) { allowed.set(m.allowed); asked.set(m.asked ?? true); if (m.allowed) void hidden.ready.then(() => send({ hidden: hidden() })); show(); }
-      if (m.calendars) calendars.set(m.calendars);
-      if (m.events) events.set(m.events);
-      if (m.soon) { soon.set(m.soon); show(); }
-      if (m.month) { months.set({ ...months(), [m.month]: m.days! }); first.set(m.first ?? 1); least.set(m.least ?? 4); }
-      if (m.found && m.for === seeking) found.set(m.found);
-      if (m.done !== undefined) { const one = waiting.get(m.done); waiting.delete(m.done); if (m.failed) one?.no(new Error(m.failed)); else one?.ok(); }
-      // 正在开会，整屏的换成普通通知
-      if (m.busy) { const e = soon().find((one) => one.id === m.busy); if (e) void remind(e); }
-    },
-    end: () => { helper = undefined; restarted(); },
-    keep: true,
+  (listening ??= calendar.onChanged((access) => {
+    refused.set("");
+    // Atlas 那边重开过，以前的撤销不了了
+    if (round && round !== access.round) steps.set([]);
+    round = access.round;
+    allowed.set(access.allowed);
+    asked.set(access.asked);
+    void readWeek();
+    if (access.allowed) return void refresh();
+    for (const each of [events, soon, calendars]) each.set([]);
+    show();
+  }, () => { listening = undefined; setTimeout(() => void connect(), 30_000); }).catch((error: unknown) => {
+    listening = undefined;
+    refused.set(error instanceof Error ? error.message : String(error));
+    allowed.set(false);
   }));
-export const send = async (message: object) => (await connect()).send(message);
-
-// 改和撤销。每一步都等本地程序说成了没有；怎么撤销记在它那边，这里只记说什么
-let serial = 0;
-const waiting = new Map<number, { ok: () => void; no: (error: Error) => void }>();
-async function act(what: string, more: object): Promise<number> {
-  const n = ++serial;
-  const done = new Promise<void>((ok, no) => waiting.set(n, { ok, no }));
-  try {
-    await send({ do: what, n, ...more });
-  } catch (error) {
-    waiting.delete(n);
-    throw error;
-  }
-  await done;
-  return n;
+async function readWeek(): Promise<void> {
+  const week = await calendar.week();
+  first.set(week.first);
+  least.set(week.least);
 }
-const steps = signal<{ n: number; text: string }[]>([]);
+let [reads, spans] = [0, 0];
+/** 全部重读一遍。后问的先到也不会被旧的盖掉。 */
+export async function refresh(): Promise<void> {
+  const n = ++reads;
+  try {
+    await hidden.ready;
+    const at = Date.now();
+    const [lists, week] = await Promise.all([calendar.lists(), calendar.between(at, at + 7 * 86_400_000, { hidden: hidden(), limit: 60 }), readSpan()]);
+    if (n !== reads) return;
+    calendars.set(lists);
+    soon.set(week);
+    show();
+  } catch (error) {
+    // 刚被收走权限的，过一会儿会再说一声
+    if (!(error instanceof AtlasError && error.code === "system")) console.warn(String(error));
+  }
+}
+
+// 改和撤销。怎么撤销记在 Atlas 那边，这里只记编号和说什么
+const steps = signal<{ /** 第几步。 */ n: number; undo: string; text: string }[]>([]);
+let serial = 0;
 /** 最近做的一件，能撤销。 */
 export const last = () => steps().at(-1);
-const step = async (text: string, what: string, more: object) => { const n = await act(what, more); steps.update((all) => [...all.slice(-19), { n, text }]); };
-/** 本地程序重来了：没等到的算没成，以前的撤销不了，要看哪一段再说一遍。 */
-function restarted(): void {
-  for (const one of waiting.values()) one.no(new Error(say("刚才没做成，再试一次", "That didn’t go through. Try again")));
-  waiting.clear();
-  steps.set([]);
-  if (wanted.size) tellSpan();
+async function step(text: string, run: () => Promise<{ undo: string }>): Promise<void> {
+  const { undo } = await run();
+  steps.update((all) => [...all.slice(-19), { n: ++serial, undo, text }]);
+  await refresh();
 }
-export type Fields = { title: string; place: string; notes: string; calendar: string; start: number; end: number; allDay: boolean; repeat: Often };
+export type Fields = EventFields;
 const brief = (title: string) => (title.length > 24 ? `${title.slice(0, 24)}…` : title || say("没有名字", "Untitled"));
-export const add = (one: Omit<Fields, "place" | "notes" | "calendar"> & Partial<Fields>) => step(say(`加了“${brief(one.title)}”`, `Added “${brief(one.title)}”`), "create", { set: one });
+export const add = (one: Omit<Fields, "place" | "notes" | "calendar"> & Partial<Fields>) => step(say(`加了“${brief(one.title)}”`, `Added “${brief(one.title)}”`), () => calendar.save(one));
 /** `rest` 是这次和以后都改。 */
-export const edit = (e: Event, set: Partial<Fields>, rest = false) => step(say(`改好了“${brief(set.title ?? e.title)}”`, `Changed “${brief(set.title ?? e.title)}”`), "edit", { id: e.id, at: e.start, set, rest });
-export const remove = (e: Event, rest = false) => step(say(`删掉了“${brief(e.title)}”`, `Deleted “${brief(e.title)}”`), "remove", { id: e.id, at: e.start, rest });
+export const edit = (e: Event, set: Partial<Fields>, rest = false) => step(say(`改好了“${brief(set.title ?? e.title)}”`, `Changed “${brief(set.title ?? e.title)}”`), () => calendar.save(set, { event: e, rest }));
+export const remove = (e: Event, rest = false) => step(say(`删掉了“${brief(e.title)}”`, `Deleted “${brief(e.title)}”`), () => calendar.remove(e, { rest }));
 export async function undo(): Promise<void> {
   const one = last();
   if (!one) return;
   // 撤销不成也不再留着，不然更早的几步永远轮不到
   steps.update((all) => all.filter((s) => s !== one));
-  await act("undo", { of: one.n });
+  await calendar.undo(one.undo);
+  await refresh();
 }
-export const showInCalendar = (e: Event) => act("show", { id: e.id, at: e.start });
+export const showInCalendar = (e: Event) => calendar.show(e);
+/** 进它的会。 */
+export const enter = (e: Pick<Event, "id" | "start">) => calendar.join(e);
+export const openReminders = () => apps.open("com.apple.reminders");
 /** 新日程放进哪份。 */
 export const target = () => calendars().find((c) => c.writable && c.default) ?? calendars().find((c) => c.writable);
 
 /** 搜到的；`null` 是没在搜。 */
 export const found = signal<Event[] | null>(null);
-let seeking = 0;
+let seeking: ReturnType<typeof calendar.search> | undefined;
 export function find(text: string): void {
-  seeking++;
-  if (text.trim()) void send({ find: text.trim(), for: seeking });
-  else found.set(null);
+  seeking?.stop();
+  seeking = undefined;
+  if (!text.trim()) return found.set(null);
+  const mine = (seeking = calendar.search(text.trim(), { hidden: hidden() }));
+  mine.then((all) => { if (seeking === mine) found.set(all); }, (error: unknown) => { if (seeking === mine) console.warn(String(error)); });
 }
 
-export const open = (link: string) => program.json("calendar", ["open", link]);
 export const two = (n: number) => String(n).padStart(2, "0");
 export const clock = (at: number) => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 export const startOf = (at: number) => new Date(at).setHours(0, 0, 0, 0);
@@ -168,7 +154,7 @@ export async function join(key?: string): Promise<void> {
   const one = key ? soon().find((e) => keyOf(e) === key) : undefined;
   const all = one ? [one].filter((e) => e.link) : joinable(soon(), Date.now());
   if (all.length > 1) return openCommand("soon", { id: "join" });
-  if (all[0]) { closePanel(); await open(all[0].link!); return; }
+  if (all[0]) { closePanel(); await enter(all[0]); return; }
   const next = one ?? near(soon(), Date.now())[0] ?? soon().find((e) => !e.allDay && e.start > Date.now());
   if (next) lookAt(next);
   else toast(say("一周内没有日程", "Nothing in the next week"));
@@ -190,11 +176,12 @@ export function tick(): void {
     told.add(keyOf(e));
     void remind(e);
   }
-  const cover = setting<string>("cover") ?? "off";
-  const full = soon().find((e) => !e.allDay && Math.abs(e.start - at) <= 60_000 && !called.has(keyOf(e)) && (cover === "all" || e.link));
-  if (cover !== "off" && full) {
+  const which = setting<string>("cover") ?? "off";
+  const full = soon().find((e) => !e.allDay && Math.abs(e.start - at) <= 60_000 && !called.has(keyOf(e)) && (which === "all" || e.link));
+  if (which !== "off" && full) {
     called.add(keyOf(full));
-    void send({ call: { id: full.id, title: full.title, start: full.start, time: span(full), place: full.place.startsWith("http") ? "" : full.place, link: full.link ?? "" } });
+    // 正在开会，整屏的换成普通通知
+    void cover({ title: full.title, start: full.start, about: [span(full), full.place.startsWith("http") ? "" : full.place].filter(Boolean).join("   "), ...(full.link ? { join: () => enter(full) } : {}) }).then((shown) => { if (!shown) void remind(full); }, (error: unknown) => console.warn(String(error)));
   }
   show();
 }
@@ -204,23 +191,37 @@ const remind = (e: Event) => notify({ id: keyOf(e), title: e.title, body: `${awa
 const wanted = new Map<string, [number, number]>();
 export function want(who: string, from: number, to: number): void {
   wanted.set(who, [from, to]);
-  tellSpan();
+  if (allowed()) void hidden.ready.then(readSpan).catch((error: unknown) => console.warn(String(error)));
 }
-function tellSpan(): void {
+async function readSpan(): Promise<void> {
+  const n = ++spans;
   const all = [...wanted.values()];
-  void send({ from: Math.min(...all.map((w) => w[0])), to: Math.max(...all.map((w) => w[1])) });
+  if (!all.length) return;
+  const found = await calendar.between(Math.min(...all.map((w) => w[0])), Math.max(...all.map((w) => w[1])), { hidden: hidden() });
+  if (n === spans) events.set(found);
 }
 export const unwant = (who: string) => void wanted.delete(who);
 export const monthKey = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${two(d.getMonth() + 1)}`; };
 export const china = () => setting<string>("china") !== "off" && (setting<string>("china") === "on" || look().chinese);
-/** 换了要不要农历，就是另一份。 */
-const infoKey = (at: number) => `${monthKey(at)}${china() ? " cn" : ""}`;
-/** 这个月的农历、节气和放假安排，没读过才去读。 */
+/** 看看那一年的放假安排有没有变。 */
 export function needMonth(at: number): void {
-  const [key, d] = [infoKey(at), new Date(at)];
-  if (!months()[key]) void send({ month: key, y: d.getFullYear(), m: d.getMonth() + 1, china: china() });
+  if (china()) void refreshHolidays(new Date(at).getFullYear());
 }
-export const dayInfo = (at: number): Day | undefined => months()[infoKey(at)]?.[new Date(at).getDate() - 1];
+/** 农历和节气算过的留着。 */
+const moons = new Map<number, Day>();
+export function dayInfo(at: number): Day | undefined {
+  if (!china()) return undefined;
+  const date = new Date(at);
+  const [y, m, d] = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  let sky = moons.get(at);
+  if (!sky) {
+    const [found, turn] = [moon(y, m, d), term(y, m, d)];
+    sky = { ...(found ? { moon: found.short, full: found.full } : {}), ...(turn ? { term: turn } : {}) };
+    moons.set(at, sky);
+  }
+  const holiday = holidays(y)[dateKey(y, m, d)];
+  return holiday ? { ...sky, off: holiday.off, holiday: holiday.name } : sky;
+}
 /** 这一天有没有它。 */
 export function covers(e: Pick<Event, "start" | "end" | "allDay">, day: number): boolean {
   const end = new Date(day).setHours(24, 0, 0, 0);
@@ -228,13 +229,13 @@ export function covers(e: Pick<Event, "start" | "end" | "allDay">, day: number):
 }
 export async function showCalendar(id: string, on: boolean): Promise<void> {
   await hidden.set(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
-  await send({ hidden: hidden() });
+  await refresh();
 }
 /** 复制给别人看的：“12月30日 周三 14:00–15:30”。 */
 export const copyLink = async (e: Pick<Event, "link">) => { if (e.link) { await copyText(e.link); toast(say("复制了会议链接", "Meeting link copied")); } };
 /** 没有权限时怎么说，按钮做什么。 */
-export const noAccess = () => ({
-  text: asked() ? say("系统没让 Atlas 读日历。到“系统设置 › 隐私与安全性 › 日历”里打开，几秒后这里就有了", "macOS isn’t letting Atlas read your calendars. Turn it on in System Settings › Privacy & Security › Calendars and they’ll show up here") : say("要看到你的日程、到点提醒、把新的写进去，得先允许读日历。日程不会发到别处", "To show your events, remind you and add new ones, this needs to read your calendars. Your events aren’t sent anywhere"),
+export const noAccess = () => (refused() ? { text: refused(), button: say("再试一次", "Try again"), run: connect } : {
+  text: asked() ? say("系统没让 Atlas 读日历。到“系统设置 › 隐私与安全性 › 日历”里打开，这里马上就有了", "macOS isn’t letting Atlas read your calendars. Turn it on in System Settings › Privacy & Security › Calendars and they’ll show up here") : say("要看到你的日程、到点提醒、把新的写进去，得先允许读日历。日程不会发到别处", "To show your events, remind you and add new ones, this needs to read your calendars. Your events aren’t sent anywhere"),
   button: asked() ? say("去系统设置", "Open System Settings") : say("允许读日历", "Allow calendar access"),
-  run: () => (asked() ? open("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Calendars") : send({ ask: true })),
+  run: () => (asked() ? system.guide("calendar") : calendar.allow()),
 });

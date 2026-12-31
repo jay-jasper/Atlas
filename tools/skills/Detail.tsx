@@ -1,11 +1,11 @@
 // 点一行以后的右边：要看一眼的、放在哪几处、能做什么、原文。原文是别人写的，只当文字显示。
-import { Act, copyText, fade, files, page, perform, program, say, Segments, toast } from "atlas-sdk";
+import { Act, copyText, fade, files, page, perform, say, Segments, toast } from "atlas-sdk";
 import { type JSX, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { here } from "../shared/paths";
 import { AGENTS, type Agent, agentName, cellOf, codexLists, type Copy, type Hit, isGone, offLines, type Place, type Row, type Scan, type Server, short, told, verdict } from "./model";
 import { levelColor, meaning } from "./parts";
-import { know, scan } from "./store";
+import { allowFolder, know, scan } from "./store";
 
 const mac = platform.os === "macos";
 const text = () => ({ fontSize: 13, lineHeight: 19, color: page().text }) as const;
@@ -14,10 +14,10 @@ const code = "font-[ui-monospace]";
 
 /** 断了的显示不出来，打开放它的文件夹。 */
 export const reveal = async (path: string) => { if (!(await files.reveal(path)) && !(await files.reveal(here.folderOf(path)))) toast(say("找不到了，刷新一下再看", "It’s gone. Refresh and look again"), true); };
-export const openPage = (copy: Copy) => program.json("skills", ["open", copy.page!]);
+export const openPage = (copy: Copy) => files.launch(copy.page!);
 export function menuOf(row: Row, copy?: Copy) {
   const path = copy?.spots[0]!.path ?? row.servers[0]?.file;
-  const off = (agent: "claude" | "codex") => copy && !copy.broken && scan() && copy.spots.some((spot) => scan()!.places[spot.place]!.scope !== "plugin" && !["none", "off"].includes(cellOf(scan()!, copy, spot, agent)));
+  const off = (agent: "claude" | "codex") => copy && !copy.broken && !copy.away && scan() && copy.spots.some((spot) => scan()!.places[spot.place]!.scope !== "plugin" && !["none", "off"].includes(cellOf(scan()!, copy, spot, agent)));
   return [
     !!path && { label: say("在访达里显示", "Show in Finder"), symbol: "folder", onSelect: () => void perform(() => reveal(path)) },
     !!copy?.page && { label: say("用默认的应用打开", "Open in your default app"), symbol: "arrow.up.forward.app", onSelect: () => void perform(() => openPage(copy)) },
@@ -67,10 +67,10 @@ export function Detail(props: { row: Row; width?: number; close: () => void }) {
           <If when={row().servers.length}>
             <Part title={say("写在哪", "Where it’s set up")}><Each of={row().servers}>{(one) => <Setup one={one()} home={scan()?.home ?? ""} />}</Each></Part>
           </If>
-          <If when={copy()?.broken ? undefined : copy()}>
+          <If when={copy()?.broken || copy()?.away ? undefined : copy()}>
             {(one) => (
               <View style={{ gap: 20 }}>
-                <If when={row().copies.filter((each) => !each.broken).length > 1}>
+                <If when={row().copies.filter((each) => !each.broken && !each.away).length > 1}>
                   <View style={{ flexDirection: "row" }}><Segments label={say("看哪一份", "Which copy")} value={String(at())} options={row().copies.slice(0, 5).map((_, n) => ({ value: String(n), title: say(`第 ${n + 1} 份`, `Copy ${n + 1}`) }))} onChange={(to) => at.set(Number(to))} /></View>
                 </If>
                 <Part title={say("能做什么", "What it can do")}><Text style={{ ...text(), userSelect: "text" }}>{abilities(one())}</Text></Part>
@@ -103,7 +103,10 @@ function Marks(props: { row: Row }) {
           </View>
         )}
       </Each>
-      <View style={{ flexDirection: "row" }}><Act title={say("知道了", "Got it")} onPress={() => perform(() => know([props.row]))} /></View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <If when={props.row.copies.some((copy) => copy.away)}><Act title={say("选文件夹", "Choose folder")} onPress={() => perform(allowFolder)} /></If>
+        <Act title={say("知道了", "Got it")} onPress={() => perform(() => know([props.row]))} />
+      </View>
     </View>
   );
 }
@@ -158,8 +161,10 @@ function abilities(copy: Copy): string {
   ];
   return all.join("\n");
 }
+/** 太长的只显示前面。 */
+const MOST = 200_000;
 function Original(props: { copy: Copy }) {
-  const all = resource(() => props.copy.page ?? "", (path) => program.json<{ text: string; more: boolean }>("skills", ["read", path]).catch((error: Error) => ({ text: "", more: false, failed: error.message })));
+  const all = resource(() => props.copy.key, (path) => files.read(path).then((text) => ({ text: text.slice(0, MOST), more: text.length > MOST }), (error: Error) => ({ text: "", more: false, failed: error.message })));
   const failed = () => (all() as { failed?: string } | undefined)?.failed;
   return (
     <Part title={say("原文", "Original text")}>

@@ -13,7 +13,7 @@
     "en": "Remove wind and keyboard noise from a recording and keep the voice. It works on videos too.\n\nListen to a comparison before you commit. Your original stays as it is, the result is a new file, and it all happens on your computer."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
     "macos"
@@ -45,10 +45,6 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读你选的文件，在这台电脑上去噪，写一个新文件",
-      "en": "Reads the files you pick, cleans them on this Mac and writes a new file"
-    },
     "selection.read": {
       "zh": "处理访达里选中的录音和视频",
       "en": "Works on the recordings and videos selected in Finder"

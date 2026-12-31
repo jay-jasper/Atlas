@@ -13,7 +13,7 @@
     "en": "Type “send the weekly report tomorrow 3pm for 1 hour” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and the free gaps marked. Finished ones fade in place until the day is over. Drag to change the day, time or order, or stay on the keyboard: arrows to select, Space to finish, T for today, M for tomorrow. Move everything overdue to today at once, or go through it one by one.\n\nGet reminders, and put them off for ten minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and small steps, link a note from Quick notes, or hand a task to Calendar.\n\nWhen some text, a link or a file can wait, select it and drop it in the inbox with one step. It remembers where it came from, so one click takes you back.\n\nOn a Mac, an optional menu bar icon shows how many are left today and lets you tick them off. Open today’s schedule on the right to see what still fits. You can also list what’s left in Apple Reminders. Turn on sync to keep the same list on all your computers."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "productivity",
   "color": "blue",
   "logo": "assets/logo.svg",
@@ -240,9 +240,33 @@
       "zh": "在速记板里选一条笔记关联，打开关联的那条，或者把一件事放进日历",
       "en": "Picks a note to link in Quick notes, opens the linked one, or hands a to-do to Calendar"
     },
-    "program": {
-      "zh": "打开收进来的文件和网页，记下它从哪个应用来；你打开时，也读系统的提醒事项和今天的日程",
-      "en": "Opens the files and pages you collected and remembers which app they came from. If you turn them on, reads Apple Reminders and today’s events too"
+    "apps.read": {
+      "zh": "收进来时，记下它从哪个应用来",
+      "en": "Remembers which app something was collected from"
+    },
+    "apps.open": {
+      "zh": "点一下，回到收进来时的那个应用",
+      "en": "Takes you back to the app something came from"
+    },
+    "links.open": {
+      "zh": "打开收进来的网页",
+      "en": "Opens the pages you collected"
+    },
+    "browser.tab": {
+      "zh": "你在设置里选了“应用和网页”时，记下是从哪个网页来的",
+      "en": "If you choose “App and page” in settings, remembers which page something came from"
+    },
+    "reminders.read": {
+      "zh": "你打开时，把系统提醒事项里没做完的也列出来",
+      "en": "If you turn it on, lists what’s left in Apple Reminders too"
+    },
+    "reminders.write": {
+      "zh": "在待办里给提醒事项打勾",
+      "en": "Ticks off reminders from your to-dos"
+    },
+    "calendar.read": {
+      "zh": "你打开右边那一栏时，显示今天的日程。只看，不改",
+      "en": "Shows today’s events when you open the side column. Never changes them"
     },
     "selection.read": {
       "zh": "把你选中的内容收进来",

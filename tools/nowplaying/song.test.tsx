@@ -17,14 +17,15 @@ test("写封面、谁唱的、放到哪；没封面用应用的图标，倍速�
 
 const stage = async (island: boolean) => {
   const [said, wrote]: [any[], any[]] = [[], []];
+  let id = "";
   const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "widget.set", "ui.toast"].map((name) => [name, () => null]));
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", host: { handlers: {
-    ...quiet, "settings.all": { island }, "program.start": 1,
-    "program.write": (data: any) => { wrote.push(JSON.parse(data.text)); return true; },
+    ...quiet, "settings.all": { island }, "media.onNow": (data: any) => { id = data.job; return true; },
+    "media.press": (data: any) => { wrote.push(data.what); return true; },
     "activity.set": (data: any) => { said.push(data); return null; },
   } as never } } as never);
   await app.wait(60);
-  const now = async (one: object) => { await app.host.send("program.line", { id: 1, line: JSON.stringify({ now: one }) } as never); await app.wait(30); };
+  const now = async (one: object) => { await app.host.send("job", { id, what: { say: one } } as never); await app.wait(30); };
   return { app, said, wrote, now };
 };
 const song = { title: "歌", artist: "人", rate: 1, at: 1, when: 1000, cover: "", thumb: "" };
@@ -40,7 +41,7 @@ test("打开以后：放歌就出现，没变不重复说；按了按钮回到�
   expect(said.map((s) => s.title)).toEqual(["歌"]);
   await app.host.send("activityButton", { id: "song", button: "next" } as never);
   await app.wait(30);
-  expect(wrote).toEqual([{ send: 4 }]);
+  expect(wrote).toEqual(["next"]);
   await now({ none: true });
   expect(said.at(-1)).toEqual({ id: "song", title: "" });
 });

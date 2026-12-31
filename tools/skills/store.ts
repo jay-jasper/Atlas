@@ -1,8 +1,9 @@
-// 读一次、记住用户选的文件夹和看过什么。只读，读的事都在本地程序里。
-import { files, program, say, toast } from "atlas-sdk";
+// 读一次、记住用户选的文件夹和看过什么。只读，读的事在 `scan.ts`。
+import { files, say, toast } from "atlas-sdk";
 import { computed, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
 import { type Agent, dismiss, type Quiet, type Row, rowsOf, type Scan, type Seen, settle } from "./model";
+import { scanAll } from "./scan";
 
 /** 用户加的项目，和放在别处的配置文件夹。从访达打开的 Atlas 读不到终端里设的变量，只能让用户选。 */
 export const folders = saved<string[]>("folders", []);
@@ -20,7 +21,7 @@ export async function load(): Promise<void> {
   busy.set(true);
   try {
     await Promise.all([folders.ready, extra.ready, seen.ready, quiet.ready]);
-    const found = await program.json<Scan>("skills", ["scan"], { input: JSON.stringify(untracked(() => ({ folders: folders(), extra: extra() }))), seconds: 120 });
+    const found = await scanAll(untracked(() => ({ folders: folders(), extra: extra() })));
     // 第一次、刚加进来的项目：先记下，不算新的
     const old = untracked(seen);
     const next = settle(found, old, []);
@@ -50,6 +51,10 @@ export async function addFolder(): Promise<void> {
   if (!picked.length) return;
   await folders.set([...folders(), ...picked]);
   await load();
+}
+/** 技能放在别处，用快捷方式连过来的：选一下那个文件夹，以后就能看。 */
+export async function allowFolder(): Promise<void> {
+  if ((await files.pick({ folders: true, files: false, many: true })).length) await load();
 }
 export async function dropFolder(path: string): Promise<void> {
   await folders.set(folders().filter((one) => one !== path));

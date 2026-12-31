@@ -1,7 +1,7 @@
 import { expect, test } from "nsh/test";
 import { ago, least, low, order } from "./devices";
 
-const one = (level: number, charging = false) => ({ name: "鼠标", parts: [{ "": level }], charging });
+const one = (level: number, charging = false) => ({ name: "鼠标", parts: [{ part: "" as const, level }], charging });
 test("低了只提醒一次，充上电或回升十个点以上才重新算", () => {
   const told = new Set<string>();
   const says = (level: number, charging = false) => low([one(level, charging)], 20, told).length;
@@ -14,5 +14,5 @@ test("旧的放最后，电少的放前面", () => {
   expect([0, 31, 200, 3000].map((m) => ago(1e12 - m * 60_000, 1e12))).toEqual(["刚刚", "31 分钟前", "3 小时前", "2 天前"]);
 });
 test("只看左右耳机，充电盒不算", () => {
-  expect(least({ name: "耳机", parts: [{ 左: 60 }, { 右: 45 }, { 盒: 5 }], charging: false })).toBe(45);
+  expect(least({ name: "耳机", parts: [{ part: "left", level: 60 }, { part: "right", level: 45 }, { part: "case", level: 5 }], charging: false })).toBe(45);
 });

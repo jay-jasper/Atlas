@@ -13,7 +13,7 @@
     "en": "Get captions for whatever is playing on your computer, with a translation if you want one. Useful for videos and meetings in another language.\n\nIt works on your computer and saves nothing. If the captions are in the way, let the pointer click through them."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "speech",
   "platforms": [
     "macos"
@@ -68,9 +68,21 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "听电脑正在播放的声音或麦克风，在屏幕上显示字幕，不保存，不上传",
-      "en": "Listens to what your Mac plays or to the microphone and shows captions. Nothing is saved or uploaded"
+    "overlay": {
+      "zh": "在屏幕下方显示字幕",
+      "en": "Shows the captions near the bottom of your screen"
+    },
+    "audio.system": {
+      "zh": "听电脑正在播放的声音，在本机变成字，不保存，不上传",
+      "en": "Listens to what your Mac plays and turns it into text here. Nothing is saved or uploaded"
+    },
+    "microphone": {
+      "zh": "你选了听麦克风时才用，同样不保存，不上传",
+      "en": "Only if you choose the microphone. Nothing is saved or uploaded"
+    },
+    "apps.read": {
+      "zh": "列出正在出声的应用，让你只听其中一个",
+      "en": "Lists the apps that are playing sound so you can pick one"
     }
   }
 }

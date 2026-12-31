@@ -1,4 +1,4 @@
-import { closePanel, program, say, setting, toast, tool } from "atlas-sdk";
+import { AtlasError, closePanel, input, say, setting, toast, tool } from "atlas-sdk";
 
 let running = false;
 tool({
@@ -7,15 +7,18 @@ tool({
       if (running) return;
       closePanel();
       running = true;
-      // 一直开着才行：Atlas 退出，它的输入就断了，马上解开
-      await program.start("keyclean", [String(setting("seconds") ?? 60)], {
-        message() {},
-        end({ code, err }) {
-          running = false;
-          if (code === 0) toast(say("键盘解开了", "Keyboard unlocked"));
-          else if (err.trim() !== "access") toast(err.trim() || say("没有锁上", "Couldn’t lock"), true);
-        },
-      });
+      try {
+        await input.lock({ seconds: Number(setting("seconds") ?? 60) });
+        toast(say("键盘解开了", "Keyboard unlocked"));
+      } catch (error) {
+        const { code, detail } = error instanceof AtlasError ? error : { code: "failed", detail: "" };
+        // 问要不要允许时想得久了，就不突然把屏幕盖住
+        if (code === "denied" && detail === "files") toast(say("可以锁了，再运行一次", "Ready. Run it once more to lock"));
+        // 没有权限的，Atlas 自己会说明、带用户去开
+        else if (code !== "denied" && code !== "system") toast(say("没有锁上", "Couldn’t lock"), true);
+      } finally {
+        running = false;
+      }
     },
   },
 });

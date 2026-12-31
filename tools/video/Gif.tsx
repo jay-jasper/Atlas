@@ -1,4 +1,4 @@
-import { Choices, colors, Field, program, say, TextField } from "atlas-sdk";
+import { Choices, colors, Field, media, say, TextField } from "atlas-sdk";
 import { effect, Image, signal, Text, View } from "nsh";
 import { Files } from "../shared/files";
 import { saved } from "../shared/saved";
@@ -8,7 +8,8 @@ import { sizeText } from "../shared/units";
 const options = saved("gif", { fps: "12", width: "640", speed: "1", most: "" });
 interface Info {
   seconds: number;
-  size: [number, number];
+  width: number;
+  height: number;
 }
 export function Gif(props: { given?: string[] }) {
   const change = (next: Partial<ReturnType<typeof options>>) => void options.set({ ...options(), ...next });
@@ -25,25 +26,28 @@ export function Gif(props: { given?: string[] }) {
     file.set(one);
     info.set(null);
     about.set(null);
+    problem.set("");
     if (!one) return;
     try {
-      const found = await program.json<Info>("gif", ["open", one]);
-      range.set([0, found.seconds]);
-      info.set(found);
+      const { seconds, width, height } = await media.info(one);
+      if (file() !== one) return;
+      if (!width || !height) throw new Error(say("这个文件里没有画面", "There’s no video in this file"));
+      range.set([0, seconds]);
+      info.set({ seconds, width, height });
     } catch (error) {
-      problem.set((error as Error).message);
+      if (file() === one) problem.set((error as Error).message);
     }
   };
   /** 裁剪写占画面的比例，从中间裁。 */
   const box = () => {
-    const [w, h] = info()?.size ?? [1, 1];
+    const { width: w, height: h } = info() ?? { width: 1, height: 1 };
     const want = { whole: 0, square: 1, wide: 16 / 9, tall: 9 / 16 }[crop()] ?? 0;
     if (!want) return undefined;
     const now = w / h;
-    return now > want ? [(1 - want / now) / 2, 0, want / now, 1] : [0, (1 - now / want) / 2, 1, now / want];
+    return now > want ? { x: (1 - want / now) / 2, y: 0, width: want / now, height: 1 } : { x: 0, y: (1 - now / want) / 2, width: 1, height: now / want };
   };
   const plan = () => ({
-    fps: Number(options().fps), width: Number(options().width), speed: Number(options().speed), most: Number(options().most) || undefined, crop: info() ? box() : undefined,
+    fps: Number(options().fps), width: Number(options().width), speed: Number(options().speed), crop: info() ? box() : undefined,
     ...(info() ? { from: range()[0], to: range()[1] } : {}),
   });
   let round = 0;
@@ -54,7 +58,7 @@ export function Gif(props: { given?: string[] }) {
     // 拖的时候不算，停下来再算
     setTimeout(() => {
       if (mine !== round) return;
-      program.json<NonNullable<ReturnType<typeof about>>>("gif", ["guess"], { input: JSON.stringify({ ...now, file: file() }), seconds: 60 }).then(
+      media.guess(file(), now).then(
         (found) => mine === round && (about.set(found), problem.set("")),
         (error: Error) => mine === round && problem.set(error.message),
       );
@@ -66,14 +70,18 @@ export function Gif(props: { given?: string[] }) {
   const most = () => Number(options().most) * 1_000_000;
   return (
     <Files
-      program="gif"
+      make={async (path, onStop, onProgress) => {
+        const job = media.convert(path, { as: "gif", ...plan(), under: most() || undefined, onProgress });
+        onStop(job.stop);
+        const made = await job;
+        return { out: made.path, note: `${sizeText(made.size)}${say("，", ", ")}${made.width} px` };
+      }}
       given={props.given}
       title={say("视频转 GIF", "Video to GIF")}
       types={["mp4", "mov", "m4v"]}
       hint={say("把视频拖进来，或者先在访达里选好再打开", "Drop a video here, or select one in Finder first")}
       go={(n) => (n > 1 ? say(`转换 ${n} 个`, `Convert ${n}`) : say("做成 GIF", "Make GIF"))}
       problem={() => (options().most && !(Number(options().most) > 0) ? say("大小要写大于 0 的数字", "The size must be a number above 0") : "")}
-      options={plan}
       onFiles={(paths) => void open(paths)}
     >
       <If when={problem()}><Text style={{ fontSize: 13, color: colors().text }}>{problem()}</Text></If>

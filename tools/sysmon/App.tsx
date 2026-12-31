@@ -94,7 +94,7 @@ function Overview() {
             </View>
             <Text style={{ fontSize: 13, lineHeight: 20, color: colors().sub }}>
               {[
-                say(`磁盘还剩 ${sizeText(s().free)}，共 ${sizeText(s().size)}`, `${sizeText(s().free)} free of ${sizeText(s().size)}`),
+                s().size ? say(`磁盘还剩 ${sizeText(s().free)}，共 ${sizeText(s().size)}`, `${sizeText(s().free)} free of ${sizeText(s().size)}`) : "",
                 s().memory.swap > 0 ? say(`换到磁盘上的内存 ${sizeText(s().memory.swap, 1024)}`, `${sizeText(s().memory.swap, 1024)} swapped to disk`) : "",
                 [s().heat === null ? "" : said("heat", s()), s().power === null ? "" : said("power", s())].filter(Boolean).join(say("，", ", ")),
                 s().fans.length ? say(`风扇 ${s().fans.map((n) => `${n} 转`).join("、")}`, `Fans ${s().fans.map((n) => `${n} rpm`).join(", ")}`) : "",

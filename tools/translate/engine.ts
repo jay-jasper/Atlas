@@ -1,10 +1,12 @@
 // 怎么翻：选哪个引擎、翻成什么、分批、边翻边给。小窗、翻译台、直接替换共用。
-import { ai, AiError, type AiNow, insert, look, program, type Running, say, toast } from "atlas-sdk";
+import { ai, AiError, type AiNow, insert, language, look, say, toast } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
 import { LANGUAGES } from "../shared/languages";
 import { saved } from "../shared/saved";
+import { deepl, type Plan } from "./deepl";
 import { batchesOf, blocksOf, type Row, rowsOf, spoken, textOf } from "./pages";
 import { touched, usualOf } from "./tongues";
+import { Trouble, troubleOf } from "./trouble";
 
 export type Engine = "system" | "deepl" | "ai";
 export interface Made {
@@ -12,12 +14,7 @@ export interface Made {
   to: string;
   text: string;
 }
-/** 没翻成。`why` 定界面上放哪个按钮，见 `native/Engines.swift` 和 `native/Stream.swift`；AI 的带着原来的错。 */
-export class Trouble extends Error {
-  constructor(readonly why: string, text: string, readonly ai?: AiError) {
-    super(text);
-  }
-}
+export { Trouble };
 export interface Answer extends Made {
   /** `going` 正在出字，`stopped` 是用户叫停的。 */
   state: "going" | "done" | "failed" | "stopped";
@@ -39,8 +36,8 @@ export function finished(source: string, made: Made): Answer {
   return { ...made, state: "done", rows, text: textOf(rows) };
 }
 
-/** DeepL 的密钥跟着设置存在这个工具自己的加密数据库里。`join` 接上断开的行，`all` 开着的几家一起翻，`popped` 小窗里翻的也记。 */
-export const FIRST = { mine: "", other: "", engines: ["system"] as Engine[], deepl: "", history: true, popped: true, join: true, all: false };
+/** `deepl` 是填的哪种密钥，密钥本身由 Atlas 收着。`join` 接上断开的行，`all` 开着的几家一起翻，`popped` 小窗里翻的也记。 */
+export const FIRST = { mine: "", other: "", engines: ["system"] as Engine[], deepl: "" as Plan, history: true, popped: true, join: true, all: false };
 export const options = saved("options", FIRST);
 export const now = () => {
   const o = { ...FIRST, ...options() };
@@ -74,17 +71,18 @@ export function used(made: Made): void {
   }).catch(() => {});
 }
 
-/** 程序要知道的设置：哪家引擎、翻成什么、密钥。 */
-export const asked = (engine: Engine) => {
-  const o = now();
-  return { engine, mine: o.mine, other: o.other, key: engine === "deepl" ? o.deepl : "" };
-};
+/** 从什么翻成什么，用户定了的照着。没定就在本机认：原文已经是平时翻成的那种，就翻成另一种。认不出来 `from` 是空的。 */
+export async function directions(text: string, from = "", to = ""): Promise<{ from: string; to: string }> {
+  const found = from || ((await language.detect(text.slice(0, 2000))) ?? "");
+  const { mine, other } = now();
+  return { from: found, to: to || (found && found.slice(0, 2) === mine.slice(0, 2) ? other : mine) };
+}
 
 /** 一批多少字。系统的在本机，一段一段给它，它翻好一段说一段。 */
 const SIZE: Record<Engine, number> = { system: 0, deepl: 3000, ai: 1800 };
 /** 同时翻几批。AI 最多两批，再多在 Atlas 那边也是排队。 */
 const LINES: Record<Engine, number> = { system: 1, deepl: 3, ai: 2 };
-/** AI 那边断了、忙着，等一等再试的几种。DeepL 的在 `Engines.swift` 里等。 */
+/** AI 那边断了、忙着，等一等再试的几种。DeepL 的在 `deepl.ts` 里等。 */
 const SHAKY = ["network", "broken", "busy"];
 const TRIES = 3;
 /** 一批没成，别的批也一定不成的。 */
@@ -152,31 +150,13 @@ export function translate(engine: Engine, text: string, to: string, more: More =
   };
   const halted = () => new Trouble("stopped", "");
 
-  /** 让自带的程序翻，它一行一行说。 */
-  const native = (texts: string[], extra: object, heard: (n: number, text: string) => void, held: () => void) => new Promise<void>((resolve, reject) => {
-    let running: Running | undefined;
-    let trouble: Trouble | undefined;
-    const stop = () => {
-      void running?.stop();
-      reject(halted());
-    };
-    stops.add(stop);
-    program.start<{ from?: string; to?: string; n?: number; text?: string; wait?: number; why?: string }>("translate", ["go"], {
-      first: () => ({ ...asked(engine), ...way, texts, ...extra }),
-      message(said) {
-        if (stopped) return;
-        if (said.why) trouble = new Trouble(said.why, said.text ?? "");
-        else if (said.wait) held();
-        else if (said.n !== undefined) heard(said.n, said.text ?? "");
-        else if (said.to && engine === "system") way = { from: said.from ?? "", to: said.to };
-      },
-      end({ code, err }) {
-        stops.delete(stop);
-        if (trouble || code !== 0) reject(trouble ?? new Trouble("other", err.trim() || say("翻到一半停了", "It stopped partway")));
-        else resolve();
-      },
-    }).then((one) => { running = one; if (stopped) void one.stop(); }, reject);
-  });
+  /** 系统翻译，翻好一段说一段。 */
+  const local = async (texts: string[], download: boolean, heard: (n: number, text: string) => void) => {
+    const job = language.translate(texts, { from: way.from || undefined, to: way.to, download, onPart: (n, said) => { if (!stopped) heard(n, said); } });
+    stops.add(job.stop);
+    const made = await job.finally(() => stops.delete(job.stop));
+    if (!stopped) made.forEach((said, n) => heard(n, said));
+  };
   const mind = async (n: number, link?: string) => {
     for (let turn = 1; ; turn++) {
       if (stopped) throw halted();
@@ -204,24 +184,29 @@ export function translate(engine: Engine, text: string, to: string, more: More =
     if (engine === "ai") return put(n, await mind(n, link), true);
     // 前后各带几句，长文分开翻也不会认错人和事
     const context = [batches[n - 1]?.text.slice(-300), batches[n + 1]?.text.slice(0, 300)].filter(Boolean).join("\n");
-    // 原文语言只在用户定了时才告诉它，本机认的不如它自己认的准
-    await native([batches[n]!.text], { context, from: more.from ?? "" }, (_, said) => put(n, said, true), () => hold(n));
+    let stop = () => {};
+    const made = await deepl(now().deepl, { text: batches[n]!.text, to: way.to, from: more.from, context }, {
+      waiting: () => hold(n),
+      hold(next) { stops.delete(stop); stops.add(stop = next); if (stopped) next(); },
+    }).finally(() => stops.delete(stop));
+    if (!stopped) put(n, made, true);
   };
 
   const go = async (extra: Pick<More, "link" | "download"> = {}): Promise<Made> => {
     stopped = false;
     const left = batches.map((_, n) => n).filter((n) => !ready.has(n));
-    if (engine === "system") await native(left.map((n) => batches[n]!.text), { download: extra.download ?? false }, (n, said) => put(left[n]!, said, true), () => {});
+    // 用谁翻都先在本机认语言、定方向，分开的几批才一样
+    if (!way.from || !way.to) way = await directions(text, way.from, way.to);
+    if (stopped) throw halted();
+    if (engine === "system") await local(left.map((n) => batches[n]!.text), extra.download ?? false, (n, said) => put(left[n]!, said, true));
     else {
-      // 用谁翻都先在本机认语言、定方向，分开的几批才一样
-      if (!way.from || !way.to) way = await program.json("translate", ["way"], { input: JSON.stringify({ ...asked("system"), ...way, text: text.slice(0, 4000) }), seconds: 20 });
       let wrong: Trouble | undefined;
       const line = async () => {
         for (let n = left.shift(); n !== undefined; n = left.shift()) {
           try {
             await one(n, extra.link);
           } catch (error) {
-            const trouble = error instanceof Trouble ? error : new Trouble("other", (error as Error).message);
+            const trouble = troubleOf(error);
             // 说到一半断了的那批不算，留个位置，再试时重新翻它
             waits.delete(n);
             if (!stopped && batches.length > 1) put(n, "", false);
@@ -239,7 +224,7 @@ export function translate(engine: Engine, text: string, to: string, more: More =
   };
   const guarded = (extra?: Pick<More, "link" | "download">) =>
     go(extra).catch((error: unknown) => {
-      throw error instanceof Trouble ? error : new Trouble("other", (error as Error).message);
+      throw stopped ? halted() : troubleOf(error);
     }).finally(() => {
       clearTimeout(telling);
       telling = undefined;

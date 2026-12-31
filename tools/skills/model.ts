@@ -31,6 +31,8 @@ export interface Copy {
   partial: boolean;
   marks: ({ id: string } & Hit)[];
   broken: "link" | "empty" | null;
+  /** 是快捷方式，指到了用户没让 Atlas 看的地方：那里的位置。 */
+  away: string | null;
   target: string | null;
   spots: Spot[];
 }
@@ -48,7 +50,7 @@ export interface Server {
   offIn: string[];
   untyped: boolean;
 }
-export interface Scan { agents: Agent[]; places: Place[]; copies: Copy[]; servers: Server[]; problems: { path: string; line: number | null }[]; lost: string[]; home: string }
+export interface Scan { agents: Agent[]; places: Place[]; copies: Copy[]; servers: Server[]; problems: { path: string; line: number | null }[]; lost: string[]; /** 连到了用户没让看的地方，里面的都没算。 */ blocked: string[]; home: string }
 
 /** `bad` 坏了，`care` 当心，`note` 留意。 */
 export type Level = "bad" | "care" | "note";
@@ -68,7 +70,7 @@ export interface Row {
   about: string;
 }
 
-const LEVELS: Record<string, Level> = { link: "bad", empty: "bad", header: "bad", untyped: "bad", tools: "care", runs: "care", hooks: "care", fetch: "care", hidden: "care", comment: "care", literal: "care", new: "note", changed: "note", gone: "note", differ: "note", deep: "note", noabout: "note", longabout: "note" };
+const LEVELS: Record<string, Level> = { link: "bad", empty: "bad", header: "bad", untyped: "bad", tools: "care", runs: "care", hooks: "care", fetch: "care", hidden: "care", comment: "care", literal: "care", new: "note", changed: "note", gone: "note", away: "note", differ: "note", deep: "note", noabout: "note", longabout: "note" };
 /** 只有 Claude 认的写法，它读不到的就不用提。 */
 const CLAUDES = ["tools", "runs", "hooks", "longabout"];
 const ORDER = Object.keys(LEVELS);
@@ -132,6 +134,7 @@ function skillRow(scan: Scan, name: string, copies: Copy[]): Row {
   const marks: ({ id: string } & Partial<Hit>)[] = [];
   for (const copy of copies) {
     if (copy.broken) marks.push({ id: copy.broken });
+    if (copy.away) marks.push({ id: "away" });
     const claude = copy.spots.some((spot) => reaches(scan.places[spot.place]!, spot, "claude"));
     marks.push(...copy.marks.filter((mark) => claude || !CLAUDES.includes(mark.id)));
     for (const spot of copy.spots) {
@@ -141,7 +144,7 @@ function skillRow(scan: Scan, name: string, copies: Copy[]): Row {
       if (spot.deep && place.readers.claude && place.scope !== "synced" && !copy.broken) marks.push({ id: "deep" });
     }
   }
-  const whole = copies.filter((copy) => !copy.broken);
+  const whole = copies.filter((copy) => !copy.broken && !copy.away);
   const prints = new Set(whole.map((copy) => copy.print));
   const row: Row = { id: `skill ${name}`, kind: "skill", name, copies, servers: [], cells, marks: gather(marks), same: Math.max(1, ...[...prints].map((print) => whole.filter((copy) => copy.print === print).length)), about: whole.find((copy) => copy.about)?.about ?? "" };
   if (prints.size > 1) row.marks.push({ id: "differ", level: "note", hits: [], count: prints.size });
@@ -240,6 +243,7 @@ export function told(mark: Mark): { title: string; note?: string } {
   switch (mark.id) {
     case "link": return { title: say("快捷方式断了", "The link is broken"), note: say("它指向的文件夹已经不在了", "The folder it points to is gone") };
     case "empty": return { title: say("里面没有 SKILL.md", "There’s no SKILL.md inside"), note: say("没有这个文件，就不算技能", "Without that file it isn’t a skill") };
+    case "away": return { title: say("放在别处，还没让 Atlas 看", "It’s kept elsewhere, and Atlas can’t look there yet"), note: say("这是个快捷方式。选一下它指向的文件夹，就能看到说明和原文", "This is a link. Choose the folder it points to, and its description and text will show") };
     case "header": return { title: say("文件头读不懂", "The header can’t be read"), note: say("多半照样会用，但文件头里的设置都不算数，包括“不许自己用”", "It’s probably still used, but every setting in the header is ignored, including “don’t use on your own”") };
     case "untyped": return { title: say("写了网址，没写类型", "It has an address but no type"), note: say("Claude 会跳过它。在那一段里加上 \"type\": \"http\"，也可能是 sse 或 ws", "Claude skips it. Add \"type\": \"http\" there, or sse or ws") };
     case "tools": return { title: say("能不问就运行任何命令", "Can run any command without asking"), note: say("用到它的那一轮里，Claude 不会先问你", "While it’s in use, Claude won’t ask you first") };

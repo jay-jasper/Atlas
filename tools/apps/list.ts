@@ -1,33 +1,15 @@
 // 一张应用表：装了什么、占多大、多久没用；查过新版本的，把查到的并到同一行。
-import { say } from "atlas-sdk";
+import { type AppUpdate, type InstalledApp, say } from "atlas-sdk";
 
-export interface App {
-  path: string;
-  id: string;
-  name: string;
-  /** 用来找的：名字、全拼、首字母。 */
-  find: string;
-  version: string;
+export interface App extends InstalledApp {
   /** 还没量完、量不到的没有。 */
   size?: number;
-  running: boolean;
   icon?: string;
-  /** 上次用是什么时候，系统没记就没有。 */
-  used?: number;
-  /** 从哪装的。别的都是自己下载的。 */
-  by?: "store" | "brew";
 }
-/** `unlike` 是编号方式不同，比不出来；`none` 没有地方可查；`failed` 没问成。 */
-export type State = "newer" | "same" | "unlike" | "none" | "failed";
-export interface Update {
-  path: string;
-  name: string;
-  version: string;
-  state: State;
-  /** 查到的版本，没查到就没有。 */
-  found?: string;
-  from?: string;
-  go?: { open?: string; launch?: string; copy?: string };
+export type State = AppUpdate["state"];
+export interface Update extends Omit<AppUpdate, "id" | "from"> {
+  /** `brew` 是 Homebrew 装的命令行程序，按它自己上次更新的清单。 */
+  from?: AppUpdate["from"] | "brew";
   /** 签名的开发者和上次看时不是同一个。 */
   signer?: boolean;
 }

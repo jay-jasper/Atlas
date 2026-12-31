@@ -1,12 +1,12 @@
 // “让它慢点”：把一个应用的全部进程放到系统的后台那一档，它让着别的程序跑；随时能放回来，它自己退了也就没了。
-import { program, say, toast } from "atlas-sdk";
+import { processes, say, toast } from "atlas-sdk";
 import { saved } from "../shared/saved";
 import type { Row } from "./rows";
 
 export interface Slowed { id: string; name: string; /** 编号和启动时间。 */ parts: [number, string][] }
 export const slowed = saved<Slowed[]>("slowed", []);
 export const isSlow = (id: string) => slowed().some((one) => one.id === id);
-const ask = (how: "on" | "off", parts: [number, string][]) => program.json<number>("sysmon", ["slow", how, ...parts.flatMap(([pid, started]) => [String(pid), started])], { seconds: 10 });
+const ask = (how: "on" | "off", parts: [number, string][]) => processes.slow(parts.map(([pid, started]) => ({ pid, started })), how === "on");
 const partsOf = (row: Row) => row.parts.map((p): [number, string] => [p.pid, p.started]);
 
 export async function slowDown(row: Row): Promise<void> {

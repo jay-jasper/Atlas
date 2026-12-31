@@ -1,4 +1,4 @@
-import { ask, copyText, Form, List, openCommand, program, say, searchText, setChrome, TextField, toast, tool } from "atlas-sdk";
+import { ask, copyText, Form, List, openCommand, probe, type Proxy, say, searchText, setChrome, system, TextField, toast, tool } from "atlas-sdk";
 import { effect, signal, View } from "nsh";
 import { saved } from "../shared/saved";
 
@@ -11,43 +11,30 @@ interface Plan {
   pac: string;
   skip: string[];
 }
-interface One {
-  on: boolean;
-  host: string;
-  port: number;
-}
-interface State {
-  service: string;
-  http: One;
-  https: One;
-  socks: One;
-  pac: { on: boolean; url: string };
-  skip: string[];
-}
 const SKIP = ["localhost", "127.0.0.1", "*.local", "169.254/16", "192.168.0.0/16", "10.0.0.0/8"];
 const plans = saved<Plan[]>("plans", []);
-const state = signal<State | null>(null);
+const state = signal<Proxy | null>(null);
 const problem = signal("");
 const using = (plan: Plan) => {
   const s = state();
   if (!s) return false;
   return plan.pac ? s.pac.on && s.pac.url === plan.pac : s.http.on === plan.http > 0 && s.socks.on === plan.socks > 0 && (!plan.http || (s.http.host === plan.host && s.http.port === plan.http)) && (!plan.socks || (s.socks.host === plan.host && s.socks.port === plan.socks));
 };
-const any = (s: State) => s.http.on || s.https.on || s.socks.on || s.pac.on;
-const load = () => program.json<State>("proxy", ["state"], { seconds: 20 }).then((s) => (state.set(s), problem.set("")), (error: Error) => problem.set(error.message));
+const any = (s: Proxy) => s.http.on || s.https.on || s.socks.on || s.pac.on;
+const load = () => system.proxy().then((s) => (state.set(s), problem.set("")), (error: Error) => problem.set(error.message));
 const where = (plan: Plan) => plan.pac || [plan.http ? `HTTP ${plan.host}:${plan.http}` : "", plan.socks ? `SOCKS ${plan.host}:${plan.socks}` : ""].filter(Boolean).join("  ");
 async function off(): Promise<void> {
-  state.set(await program.json<State>("proxy", ["off"], { seconds: 60 }));
+  state.set(await system.setProxy({}));
   toast(say("代理关了，直接上网", "Proxy off. Connecting directly"));
 }
 async function on(plan: Plan): Promise<void> {
   // 代理没开着就切过去，等于断网
-  if (!plan.pac && !(await program.json<boolean>("proxy", ["alive", plan.host, String(plan.http || plan.socks)], { seconds: 10 }))) {
+  if (!plan.pac && !(await probe(plan.host, plan.http || plan.socks))) {
     const go = await ask(say(`${plan.host}:${plan.http || plan.socks} 没有回应，代理软件可能没开。切过去会上不了网`, `${plan.host}:${plan.http || plan.socks} isn’t answering. The proxy app may be closed, and you would lose your connection`), [say("还是切过去", "Switch anyway"), say("改为直连", "Go direct"), say("取消", "Cancel")]);
     if (go === 1) return off();
     if (go !== 0) return;
   }
-  state.set(await program.json<State>("proxy", ["on"], { input: JSON.stringify(plan), seconds: 120 }));
+  state.set(await system.setProxy(plan));
   await last.set(plan.id);
   toast(say(`${state()!.service} 现在走“${plan.name}”`, `${state()!.service} now uses “${plan.name}”`));
 }

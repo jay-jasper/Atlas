@@ -1,4 +1,4 @@
-import { Choices, colors, program, say, setChrome, tool } from "atlas-sdk";
+import { audio, Choices, colors, say, setChrome, tool, why } from "atlas-sdk";
 import { cleanup, resource, signal, Text, untracked, View } from "nsh";
 import { saved } from "../shared/saved";
 
@@ -7,37 +7,41 @@ const source = saved("source", "system");
 const FLOOR = -60;
 const part = (db: number) => Math.min(1, Math.max(0, (db - FLOOR) / -FLOOR));
 function Show() {
-  const mics = resource(() => program.json<{ id: string; name: string }[]>("levels", ["sources"]));
+  const mics = resource(audio.mics);
   const now = signal({ peak: [-90, -90], rms: [-90, -90] });
   /** 出现过的最高值，点一下清掉。 */
   const most = signal([-90, -90]);
   const problem = signal("");
-  let helper: Awaited<ReturnType<typeof program.start>> | undefined;
-  let gone = false;
-  untracked(() => void source.ready.then(async () => {
-    const one = await program.start<{ peak?: number[]; rms?: number[]; problem?: string; on?: string }>("levels", ["stay"], {
-      message(m) {
-        if (m.problem) problem.set(m.problem);
-        if (m.on) problem.set("");
-        if (m.peak) {
-          const old = now();
-          // 落得慢一点，看得清
-          now.set({ peak: m.peak.map((v, n) => Math.max(v, old.peak[n]! - 1.2)), rms: m.rms!.map((v, n) => Math.max(v, old.rms[n]! - 1.5)) });
-          most.set(m.peak.map((v, n) => Math.max(v, most()[n]!)));
-        }
-      },
-      end: ({ err }) => problem.set(err.trim()),
-    });
-    if (gone) return one.stop();
-    helper = one;
-    await one.send({ source: source() });
-  }));
-  cleanup(() => { gone = true; void helper?.stop(); });
+  let stop: (() => void) | undefined;
+  /** 换了听哪里就加一，旧的那个说什么都不理。 */
+  let round = 0;
+  const listen = async () => {
+    stop?.();
+    stop = undefined;
+    const mine = ++round;
+    problem.set("");
+    const [from = "", ...mic] = source().split(":");
+    try {
+      const own = await audio.levels(from, (level) => {
+        if (mine !== round) return;
+        const old = now();
+        // 落得慢一点，看得清
+        now.set({ peak: level.peak.map((v, n) => Math.max(v, old.peak[n]! - 1.2)), rms: level.rms.map((v, n) => Math.max(v, old.rms[n]! - 1.5)) });
+        most.set(level.peak.map((v, n) => Math.max(v, most()[n]!)));
+      }, { mic: mic.join(":") || undefined, onEnd: (reason) => { if (mine === round) problem.set(why(reason)); } });
+      if (mine === round) stop = own;
+      else own();
+    } catch (error) {
+      if (mine === round) problem.set((error as Error).message);
+    }
+  };
+  untracked(() => void source.ready.then(() => { if (round === 0) void listen(); }));
+  cleanup(() => { round = -1; stop?.(); });
   setChrome({ search: false, title: say("电平表", "Level meter"), actions: [{ title: say("清掉最高值", "Reset peaks"), run: () => most.set([-90, -90]) }] });
   const text = (db: number) => (db <= -89 ? "-∞" : db.toFixed(1));
   return (
     <View style={{ flex: 1, padding: 24, gap: 22 }}>
-      <Choices label={say("听哪里", "Source")} value={source()} options={[{ value: "system", title: say("电脑的声音", "System audio") }, { value: "mic", title: say("麦克风", "Microphone") }, ...(mics() ?? []).map((m) => ({ value: `mic:${m.id}`, title: m.name }))]} onChange={(value) => { void source.set(value); most.set([-90, -90]); void helper?.send({ source: value }); }} />
+      <Choices label={say("听哪里", "Source")} value={source()} options={[{ value: "system", title: say("电脑的声音", "System audio") }, { value: "mic", title: say("麦克风", "Microphone") }, ...(mics() ?? []).map((m) => ({ value: `mic:${m.id}`, title: m.name }))]} onChange={(value) => { most.set([-90, -90]); void source.set(value).then(listen); }} />
       <If when={problem()} else={
         <View style={{ gap: 18 }}>
           <Each of={[0, 1]}>

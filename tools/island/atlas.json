@@ -13,7 +13,7 @@
     "en": "Hidden most of the time. It appears beside the notch when a timer or a recording is running, or something is waiting for you.\n\nRest the pointer on it and it opens. Passing over it doesn’t. You can also open it with a shortcut: arrow keys to choose, Return to open, Esc to close. When a timer is up, dismiss it right there.\n\nWhat it shows depends on the tools you’ve installed. With Now playing, it can show the current song too. It gets out of the way when another app is full screen."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "desktop",
   "platforms": [
     "macos"
@@ -121,7 +121,7 @@
       "zh": "显示别的工具正在忙的事",
       "en": "Shows what other tools are doing"
     },
-    "program": {
+    "overlay": {
       "zh": "在刘海旁边画一个小窗口",
       "en": "Draws a small window around the notch"
     }

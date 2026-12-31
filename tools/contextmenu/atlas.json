@@ -13,7 +13,7 @@
     "en": "Right-click in Finder to create a file, copy a path or name, open a terminal there or send files to your phone. Add the apps you use most and open files in them with one click.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos"
@@ -105,7 +105,7 @@
     }
   ],
   "permissions": {
-    "program": {
+    "menus.finder": {
       "zh": "在“服务”文件夹里放你打开的菜单项，关掉就删",
       "en": "Puts the menu items you turn on in your Services folder and removes them when you turn them off"
     }

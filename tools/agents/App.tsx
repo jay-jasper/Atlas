@@ -1,11 +1,12 @@
-import { activity, beforeLeaving, colors, List, notify, openCommand, program, type Running, say, searchText, setting, toast, tool, widget } from "atlas-sdk";
+import { activity, agents, apps, AtlasError, beforeLeaving, colors, List, notify, openCommand, say, searchText, setting, toast, tool, widget } from "atlas-sdk";
 import { effect, signal, View } from "nsh";
 import { saved } from "../shared/saved";
 import { type Look, lookOf, next, type Seen, type Session, sorted, step } from "./flow";
-import { change, has, type Who } from "./hooks";
-import { type File, nameOf, Setup } from "./Setup";
+import { follow, type Following } from "./live";
+import { nameOf, Setup } from "./Setup";
+import type { Live } from "./state";
 
-const sessions = signal<Session[]>([]);
+const sessions = signal<Live[]>([]);
 const problem = signal("");
 /** 正不让电脑睡。 */
 const awake = signal(false);
@@ -26,16 +27,18 @@ let before: Session[] | null = null;
 let memory: string[] = [];
 /** 去那个终端。去了就算看过，通知也收掉；找不准标签时说一声。 */
 async function jump(id: string): Promise<void> {
-  const { said } = await program.json<{ said: string }>("agents", ["jump", id], { seconds: 15 });
-  if (said) toast(said);
-  const at = sessions().find((s) => s.id === id)?.at;
-  if (at !== undefined) await seen.set({ ...seen(), [id]: at });
+  const one = sessions().find((s) => s.id === id);
+  if (!one) throw new Error(say("这个会话已经结束了", "That session has ended"));
+  if (one.lost) throw new Error(say("有几个 Codex 开在同一个文件夹里，或者它不在终端里，分不清是哪个，没有跳", "Several Codex sessions share this folder, or it isn’t in a terminal. It’s not clear which one, so nothing was switched"));
+  const { tab, app } = await apps.focusTerminal(one);
+  if (!tab) toast(say(`打开了 ${app}，但找不准是哪个标签，要自己找一下`, `Opened ${app}, but couldn’t tell which tab it is. You’ll need to find it`));
+  await seen.set({ ...seen(), [id]: one.at });
   memory = [...memory, id];
   notify.close(id);
   card();
 }
 const card = () => widget.set({ rows: sorted(sessions(), seen()).filter((s) => !["seen", "stopped"].includes(lookOf(s, seen()))).slice(0, 5).map((s) => ({ id: s.id, title: folder(s) || nameOf(s.who), note: words(lookOf(s, seen())) })), empty: sessions().length ? say("都看过了", "All caught up") : say("没有开着的 AI 会话", "No AI sessions running") });
-function take(now: Session[]): void {
+function take(now: Live[]): void {
   const done = step(before, now, { seen: seen(), told: memory });
   for (const s of now) if (s.state === "waiting") activity.set({ id: s.id, title: `${nameOf(s.who)}  ${folder(s)}`, note: words("waiting"), waiting: true, command: "go", input: { id: s.id } });
   for (const b of before ?? []) if (b.state === "waiting" && now.find((s) => s.id === b.id)?.state !== "waiting") activity.end(b.id);
@@ -68,19 +71,13 @@ function All() {
   );
 }
 // 停用、删除以前，把加进去的几行去掉
-beforeLeaving(async () => {
-  for (const who of ["claude", "codex"] as Who[]) {
-    const file = await program.json<File>("agents", ["read", who]);
-    if (has(file.text, file.hook)) await program.json("agents", ["write", who], { input: JSON.stringify({ was: file.text, now: change(file.text, who, file.hook, false) }) });
-  }
-});
+beforeLeaving(() => agents.disconnect());
 widget.onPick(jump);
 tool({ list: { view: () => <All /> }, setup: { view: () => <Setup /> }, go: { run: (input) => { const id = input.id ?? next(sessions(), seen())?.id; return id ? jump(id) : openCommand("list"); } } }, () => {
   card();
-  let running: Running | undefined;
-  const wish = () => ({ awake: setting("awake") === true });
+  const following = signal<Following | undefined>(undefined);
   void seen.ready.catch(() => undefined).then(async () => {
-    running = await program.start<{ sessions: Session[]; awake: boolean }>("agents", ["stay"], { first: wish, message: (m) => { awake.set(m.awake); take(m.sessions); }, end: ({ err }) => { awake.set(false); problem.set(err.trim() || say("停了", "Stopped")); }, keep: true });
-  }).catch((error: Error) => problem.set(error.message));
-  effect(() => { const now = wish(); void running?.send(now); });
+    following.set(await follow((now, holding) => { awake.set(holding); take(now); }, () => problem.set(say("看不到会话了，重新打开这个工具试试", "Lost track of the sessions. Try turning this tool off and on"))));
+  }).catch((error: Error) => problem.set(error instanceof AtlasError && error.code === "denied" ? say("还没让它看会话的状态，到“工具”页的“权限”里打开", "It isn’t allowed to follow sessions yet. Turn that on under Permissions on the Tools page") : error.message));
+  effect(() => following()?.awake(setting("awake") === true));
 });

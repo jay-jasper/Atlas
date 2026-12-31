@@ -1,8 +1,10 @@
 // 改一条自动化：左边挑“当什么”，右边把“就做什么”一步步接下去，下面能先试跑。
-import { accent, Act, Choices, commands, fade, files, inkOn, page, perform, program, say, Sheet, Symbol, tools, type OtherCommand } from "atlas-sdk";
+import { accent, Act, Choices, commands, fade, files, inkOn, page, perform, say, Sheet, Symbol, tools, type OtherCommand } from "atlas-sdk";
 import { type JSX, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { shortcuts as listShortcuts } from "./deeds";
+import { situation } from "./ears";
 import { app, byId, calendar, change, now, remove, standing } from "./engine";
-import { DAYS, type Only, type State } from "./only";
+import { DAYS, type Only } from "./only";
 import { appOptions, Apps, Head, Network, Pick, Small, Write } from "./parts";
 import { type Kind, KINDS } from "./scenes";
 import { gives, lacks, type Rule, sayWhen, type Then, THENS, type ThenKind, type When, type WhenKind, WHENS } from "./rules";
@@ -31,10 +33,10 @@ const Fresh = (props: { make: () => JSX.Element }) => <View>{props.make()}</View
 export function RuleEditor(props: { done: () => void }) {
   const one = () => rule()!;
   const others = resource(() => tools.list().catch((): OtherCommand[] => []));
-  const shortcuts = resource(() => program.json<string[]>("automation", ["shortcuts"], { seconds: 20 }).catch((): string[] => []));
+  const shortcuts = resource(() => listShortcuts().catch((): string[] => []));
   const set = (next: Partial<Rule>) => { rule.set({ ...one(), ...next }); shown.set(null); };
   // 选屏幕时才要知道接着哪些
-  const state = resource(() => program.json<State>("automation", ["state"], { seconds: 10 }).catch((): State | null => null));
+  const state = resource(() => situation(["power", "display", "network", "front", "running"]));
   const only = () => one().only ?? [];
   const limit = (n: number, next: Partial<Only>) => set({ only: only().map((c, i) => (i === n ? { ...c, ...next } : c)) });
   const when = (next: Partial<When>) => set({ when: { ...one().when, ...next } });

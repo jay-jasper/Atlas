@@ -50,15 +50,18 @@ func menus(_ app: NSRunningApplication, only: Bool = false, limit: Int = 6000) -
     for (n, top) in bar.kids.enumerated() where n > 0 { walk(top, [n], []) } // 第一个是苹果菜单
     return found
 }
-/// 按路径找回来再点。菜单变了，名字对不上就不点。
-func click(_ app: NSRunningApplication, _ path: [Int], _ title: String) throws {
+/// 按路径找回来。菜单变了、名字对不上就没有。
+func menuItem(_ app: NSRunningApplication, _ path: [Int], _ title: String) -> AXUIElement? {
     var element = AXUIElement.of(app).element(kAXMenuBarAttribute)
     for (depth, n) in path.enumerated() {
         var kids = element?.kids ?? []
         if depth > 0, kids.first?.read(kAXRoleAttribute, String.self) == kAXMenuRole { kids = kids[0].kids }
         element = kids.indices.contains(n) ? kids[n] : nil
     }
-    guard let element, (element.read(kAXTitleAttribute, String.self) ?? "").trimmingCharacters(in: .whitespaces) == title else { throw Problem("菜单变了，再搜一次", "The menu changed. Search again") }
+    return (element?.read(kAXTitleAttribute, String.self) ?? "").trimmingCharacters(in: .whitespaces) == title ? element : nil
+}
+func click(_ app: NSRunningApplication, _ path: [Int], _ title: String) throws {
+    guard let element = menuItem(app, path, title) else { throw Problem("菜单变了，再搜一次", "The menu changed. Search again") }
     guard element.act(kAXPressAction) else { throw Problem("这一条现在点不了", "This item can’t be clicked right now") }
 }
 func current() throws -> NSRunningApplication {
@@ -66,18 +69,3 @@ func current() throws -> NSRunningApplication {
     guard let app = NSWorkspace.shared.frontmostApplication else { throw Problem("没有正在用的应用", "No app is in front") }
     return app
 }
-let menuJobs: [String: ([String]) throws -> Any] = [
-    "menus": { args in
-        // 第二个参数是进程号，不写就是正在用的应用
-        let app = try args.count > 1 ? Int32(args[1]).flatMap(NSRunningApplication.init(processIdentifier:)) ?? current() : current()
-        let list = menus(app, only: args.first == "keys")
-        return ["pid": app.processIdentifier, "app": app.localizedName ?? "", "id": app.bundleIdentifier ?? "", "icon": picture(app.icon, 32) ?? "",
-                "items": list.map { ["path": $0.path.map(String.init).joined(separator: "."), "titles": $0.titles, "keys": $0.keys, "on": $0.on, "checked": $0.checked] as [String: Any] }]
-    },
-    "click": { args in
-        guard args.count == 3, let pid = Int32(args[0]), let app = NSRunningApplication(processIdentifier: pid) else { throw Problem("应用已经退出了", "The app quit") }
-        try needAccess()
-        try click(app, args[1].split(separator: ".").compactMap { Int($0) }, args[2])
-        return true
-    },
-]

@@ -1,14 +1,7 @@
 // 系统设置有哪些页、哪些小项，和怎么找。面板和窗口里用同一份。
-import { program } from "atlas-sdk";
+import { type SettingsPageInfo as Page, system } from "atlas-sdk";
 import { signal } from "nsh";
 
-export interface Page {
-  id: string;
-  name: string;
-  en: string;
-  icon: string;
-  items: { anchor: string; title: string; words: string }[];
-}
 export interface Row {
   key: string;
   page: Page;
@@ -19,8 +12,8 @@ export interface Row {
 const all = signal<Page[] | null>(null);
 /** 没读完是 `null`。 */
 export const pages = () => all();
-export const load = async () => void (all() ?? all.set(await program.json<Page[]>("syspages", ["pages"], { seconds: 20 })));
-export const openPage = (row: Row) => program.json("syspages", ["open", row.page.id, row.anchor]);
+export const load = async () => void (all() ?? all.set(await system.pages()));
+export const openPage = (row: Row) => system.openPage(row.page.id, row.anchor);
 
 /** 没打字时只有大页；打了字，小项也找，开头对上的排前面。 */
 export function find(given: Page[], text: string): Row[] {

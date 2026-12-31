@@ -1,8 +1,9 @@
 // 翻译的设置，自己一个窗口，翻译台上的译文还看得见。翻成什么、用谁翻、怎么翻、快捷键。
 import { accent, Act, AiLine, BAR, changeSetting, Desk, fade, inkOn, Looks, openInAtlas, page, perform, say, setting, SettingGroup, SettingRow, Shortcuts, Toggle } from "atlas-sdk";
-import { Scroll, signal, Text, View } from "nsh";
+import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { Device } from "../shared/Device";
+import { keepKey } from "./deepl";
 import { aim, change, type Engine, type FIRST, languageOf, nameOf, now, translate } from "./engine";
 import { Tongue } from "./Paper";
 
@@ -92,7 +93,7 @@ function Line(props: { engine: Engine; at: number; first: boolean }) {
       <If when={on()}>
         <View style={{ paddingLeft: 36, gap: 8 }}>
           <If when={engine === "deepl"}>
-            <Input accessibilityLabel={say("DeepL 的密钥", "DeepL key")} placeholder={say("粘贴密钥", "Paste your key")} autoCorrect={false} autoCapitalize="none" masked value={now().deepl} onChange={({ value }) => { tried.set(null); save({ deepl: value.trim() }); }} style={{ height: 30, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+            <Key changed={() => tried.set(null)} />
           </If>
           <If when={engine === "ai"}><AiLine note={say("用它那个快的模型。换一家只影响翻译", "Uses its fast model. Changing it here only affects translation")} /></If>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -102,6 +103,33 @@ function Line(props: { engine: Engine; at: number; first: boolean }) {
           </View>
         </View>
       </If>
+    </View>
+  );
+}
+/** DeepL 的密钥。存好以后只说“存好了”，工具自己也读不出来。 */
+function Key(props: { changed: () => void }) {
+  const typed = signal("");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const keep = async () => {
+    clearTimeout(timer);
+    const key = typed().trim();
+    if (!key) return;
+    typed.set("");
+    await change({ deepl: await keepKey(key) });
+  };
+  // 粘贴完自己存；一个字一个字打的，离开这一格再存
+  const put = (value: string) => {
+    const pasted = value.length - typed().length > 8;
+    typed.set(value);
+    props.changed();
+    clearTimeout(timer);
+    if (pasted) timer = setTimeout(() => void perform(keep), 300);
+  };
+  cleanup(() => void perform(keep));
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Input accessibilityLabel={say("DeepL 的密钥", "DeepL key")} placeholder={now().deepl ? say("存好了。要换就在这里填新的", "Saved. Type here to replace it") : say("粘贴密钥", "Paste your key")} autoCorrect={false} autoCapitalize="none" masked value={typed()} onChange={({ value }) => put(value)} onSubmit={() => void perform(keep)} onBlur={() => void perform(keep)} style={{ flex: 1, height: 30, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+      <If when={now().deepl}><Act title={say("去掉", "Remove")} onPress={() => perform(async () => { props.changed(); await change({ deepl: await keepKey("") }); })} /></If>
     </View>
   );
 }

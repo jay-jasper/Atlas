@@ -13,7 +13,7 @@
     "en": "Keep the window you’re working in bright and dim everything else.\n\nChoose how dark it gets, or have it start whenever Atlas opens."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "desktop",
   "platforms": [
     "macos"
@@ -81,9 +81,9 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "看哪个窗口在最前面，在它后面铺一层暗色",
-      "en": "Sees which window is in front and puts a dark layer behind it"
+    "overlay": {
+      "zh": "在最前面那个窗口后面铺一层暗色",
+      "en": "Puts a dark layer behind the window in front"
     }
   }
 }

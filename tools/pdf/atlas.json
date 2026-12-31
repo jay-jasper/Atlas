@@ -13,7 +13,7 @@
     "en": "Merge several files, split out some pages or make one smaller, without handing it to a website.\n\nIt’s all done on your computer and saved as a new file."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos"
@@ -47,10 +47,6 @@
     "selection.read": {
       "zh": "用你在访达里选中的文件",
       "en": "Uses the files you selected in Finder"
-    },
-    "program": {
-      "zh": "读你给的 PDF，写出处理后的",
-      "en": "Reads the PDFs you give it and writes new ones"
     }
   }
 }

@@ -13,7 +13,7 @@
     "en": "Paste a website address to subscribe, with no feed address to hunt for. Read articles right here, even offline.\n\nChoose how often to refresh, and save the ones you like."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -120,9 +120,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读你订阅的网站，取文章正文，在浏览器里打开链接",
-      "en": "Reads the sites you subscribe to, gets articles and opens links in your browser"
+    "network.any": {
+      "zh": "读你订阅的网站，取文章正文",
+      "en": "Reads the sites you subscribe to and gets their articles"
+    },
+    "network.custom": {
+      "zh": "订阅你自己家里或公司里的服务器，每个地址先问你",
+      "en": "Subscribes to servers on your own network, asking you about each address first"
+    },
+    "links.open": {
+      "zh": "在浏览器里打开文章",
+      "en": "Opens articles in your browser"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

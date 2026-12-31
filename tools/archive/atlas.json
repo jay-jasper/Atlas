@@ -13,7 +13,7 @@
     "en": "Select an archive to unpack it, or look inside first without extracting anything.\n\nIt works the other way too: select some files and pack them into one."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos",
@@ -74,10 +74,6 @@
     "selection.read": {
       "zh": "用你在访达里选中的文件",
       "en": "Uses the files you selected in Finder"
-    },
-    "program": {
-      "zh": "读你给的压缩包和文件，写出解开的或打好的",
-      "en": "Reads the archives and files you give it, and writes what it extracts or packs"
     }
   }
 }

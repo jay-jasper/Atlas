@@ -5,11 +5,11 @@ import Speech
 struct Line { var from: Double, to: Double, text: String }
 
 /// 系统会听的语言，编号比如 `zh-CN`，名字跟着界面的语言。
-func hearable() async -> [[String: String]] {
+func hearable(_ zh: Bool = chinese) async -> [[String: String]] {
     let all: [Locale] = if #available(macOS 26.0, *), SpeechTranscriber.isAvailable { await SpeechTranscriber.supportedLocales } else { SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true } }
-    return Set(all.map { $0.identifier(.bcp47) }).sorted().map { ["id": $0, "name": languageName($0)] }
+    return Set(all.map { $0.identifier(.bcp47) }).sorted().map { ["id": $0, "name": languageName($0, zh)] }
 }
-func languageName(_ id: String) -> String { Locale(identifier: chinese ? "zh-Hans" : "en").localizedString(forIdentifier: id) ?? id }
+func languageName(_ id: String, _ zh: Bool = chinese) -> String { Locale(identifier: zh ? "zh-Hans" : "en").localizedString(forIdentifier: id) ?? id }
 /// 已经装好、不用再下载的语言，每种只留一个地区。
 func readyLanguages() async -> [String] {
     var all = ["zh-CN", "en-US"]
@@ -48,12 +48,12 @@ final class Ears {
     }
     @available(macOS 26.0, *)
     private func startNew(_ progress: @escaping (Double) -> Void) async throws {
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { throw Problem("系统听不懂这种语言", "macOS can’t transcribe this language") }
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { throw Problem("系统听不懂这种语言", "macOS can’t transcribe this language", code: "unsupported:speech.language") }
         let words = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange, .transcriptionConfidence])
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [words]) {
             let watch = Task { while !Task.isCancelled { progress(request.progress.fractionCompleted); try await Task.sleep(for: .milliseconds(300)) } }
             defer { watch.cancel() }
-            do { try await request.downloadAndInstall() } catch { throw Problem("语言包没有下载成：\(error.localizedDescription)", "Couldn’t download the language: \(error.localizedDescription)") }
+            do { try await request.downloadAndInstall() } catch { throw Problem("语言包没有下载成：\(error.localizedDescription)", "Couldn’t download the language: \(error.localizedDescription)", code: "failed:speech.download \(error.localizedDescription)") }
         }
         let analyzer = SpeechAnalyzer(modules: [words])
         if !hints.isEmpty {
@@ -75,8 +75,8 @@ final class Ears {
     }
     private func startOld() async throws {
         let answer = await withCheckedContinuation { next in SFSpeechRecognizer.requestAuthorization { next.resume(returning: $0) } }
-        guard answer == .authorized else { throw Problem("系统没让 Atlas 识别语音。到“系统设置 › 隐私与安全性 › 语音识别”里打开", "macOS isn’t letting Atlas recognize speech. Turn it on in System Settings › Privacy & Security › Speech Recognition") }
-        guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.supportsOnDeviceRecognition else { throw Problem("这种语言在这个系统上不能离线识别", "This language can’t be recognized offline on this version of macOS") }
+        guard answer == .authorized else { throw Problem("系统没让 Atlas 识别语音。到“系统设置 › 隐私与安全性 › 语音识别”里打开", "macOS isn’t letting Atlas recognize speech. Turn it on in System Settings › Privacy & Security › Speech Recognition", code: "system:speech") }
+        guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.supportsOnDeviceRecognition else { throw Problem("这种语言在这个系统上不能离线识别", "This language can’t be recognized offline on this version of macOS", code: "unsupported:speech.language") }
         let (request, done) = (SFSpeechAudioBufferRecognitionRequest(), DispatchSemaphore(value: 0))
         // 声音不离开这台电脑
         (request.requiresOnDeviceRecognition, request.shouldReportPartialResults, request.addsPunctuation, request.contextualStrings) = (true, true, true, hints)
@@ -143,21 +143,23 @@ final class Ears {
 /// 把一个声音或视频文件听完。`seconds` 是只听前面多久。
 func hear(_ url: URL, _ language: String, hints: [String] = [], seconds: Double? = nil, _ step: @escaping (Double) -> Void = { _ in }) async throws -> (lines: [Line], trust: Double) {
     let asset = AVURLAsset(url: url)
-    guard let tracks = try? await asset.loadTracks(withMediaType: .audio), let length = try? await asset.load(.duration).seconds else { throw Problem("打不开这种文件。先转成 MP4、M4A、MP3 或 WAV", "Can’t open this kind of file. Convert it to MP4, M4A, MP3 or WAV first") }
-    guard !tracks.isEmpty else { throw Problem("里面没有声音", "There’s no sound in it") }
+    guard let tracks = try? await asset.loadTracks(withMediaType: .audio), let length = try? await asset.load(.duration).seconds else { throw Problem("打不开这种文件。先转成 MP4、M4A、MP3 或 WAV", "Can’t open this kind of file. Convert it to MP4, M4A, MP3 or WAV first", code: "failed:sound.open") }
+    guard !tracks.isEmpty else { throw Problem("里面没有声音", "There’s no sound in it", code: "failed:sound.none") }
     let whole = min(seconds ?? length, length)
     let kept = Kept()
     let ears = Ears(language, hints: hints) { line, sure in
         if sure, !line.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { kept.lines.append(line) }
         step(min(0.99, line.to / max(whole, 1)))
     }
+    // 取消、读坏了也要把识别关掉；好好做完的已经关了
+    defer { ears.cancel() }
     try await ears.start()
     let rate = ears.format?.sampleRate ?? 16000
     let reader = try AVAssetReader(asset: asset)
     if let seconds { reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: seconds, preferredTimescale: 600)) }
     let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false])
     reader.add(output)
-    guard reader.startReading() else { throw reader.error ?? Problem("读不了里面的声音", "Couldn’t read the sound") }
+    guard reader.startReading() else { throw reader.error ?? Problem("读不了里面的声音", "Couldn’t read the sound", code: "failed:sound.open") }
     while let buffer = output.copyNextSampleBuffer() {
         try Task.checkCancellation()
         if let part = pcm(buffer) { ears.feed(part) }

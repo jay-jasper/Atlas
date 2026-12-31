@@ -13,7 +13,7 @@
     "en": "Reviews waiting for you, failed builds and mentions from GitHub and GitLab, all in one list. Click one to open it in your browser.\n\nEach of the three reminders can be turned off. You connect with your own token."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "developer",
   "platforms": [
     "macos",
@@ -105,9 +105,21 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "用你的令牌问 GitHub 和 GitLab，在浏览器里打开链接",
-      "en": "Asks GitHub and GitLab with your token and opens links in your browser"
+    "network:api.github.com": {
+      "zh": "用你的令牌问 GitHub",
+      "en": "Asks GitHub with your token"
+    },
+    "network:gitlab.com": {
+      "zh": "用你的令牌问 GitLab",
+      "en": "Asks GitLab with your token"
+    },
+    "network.custom": {
+      "zh": "连你自己填的 GitHub 或 GitLab",
+      "en": "Connects to the GitHub or GitLab address you enter"
+    },
+    "links.open": {
+      "zh": "在浏览器里打开链接",
+      "en": "Opens links in your browser"
     },
     "notifications": {
       "zh": "有新的要你处理时告诉你",

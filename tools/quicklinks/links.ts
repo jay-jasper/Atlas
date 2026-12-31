@@ -37,11 +37,17 @@ export function fill(target: string, values: Record<string, string>): string {
     return !whole && isWeb(target) ? encodeURIComponent(value) : value;
   });
 }
-/** 没写 `https://` 的网址补上；`~` 留给打开的程序认。 */
+/** 没写 `https://` 的网址补上；`~` 留给 Atlas 认。 */
 export function tidyTarget(typed: string): string {
   const target = typed.trim();
   if (/^[~/{]/.test(target) || isWeb(target)) return target;
   return /^[\w-]+(\.[\w-]+)+([/:?#].*)?$/.test(target) ? `https://${target}` : target;
+}
+/** 怎么打开：应用另有办法，别的（网址、文件夹、文件）都一样。`file://` 换成位置。 */
+export function placeOf(target: string): { place: string; app: boolean } {
+  const place = /^file:\/\//i.test(target) ? decodeURIComponent(target.replace(/^file:\/\/(localhost)?/i, "")) : target;
+  const app = !isWeb(place) && /\.(app|exe|lnk)\/?$/i.test(place);
+  return { place: app ? place.replace(/\/$/, "") : place, app };
 }
 export const STARTERS: Omit<Link, "id">[] = [
   { name: "Google", target: "https://www.google.com/search?q={关键词}" },

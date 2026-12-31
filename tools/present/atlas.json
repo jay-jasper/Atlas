@@ -13,7 +13,7 @@
     "en": "Turn on presentation mode before you start: the screen stays on, desktop icons disappear, and Do Not Disturb can come on too. Turn it off and everything goes back to how it was.\n\nThe rest work on their own as well. Show the shortcuts you press, put a ring around your pointer, dim everything but a spotlight, draw right on the screen, or freeze it and zoom in. Each is one command and can have its own shortcut.\n\nYou can also pick a few to come on with presentation mode. Using just one never touches your desktop icons or Focus. Keys are hidden while you type a password, and nothing is saved."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "recording",
   "platforms": [
     "macos"
@@ -397,9 +397,29 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "让屏幕保持亮着，藏起桌面图标，运行你设好的快捷指令；看你按了哪些快捷键、鼠标在哪，画在屏幕上，不保存；放大时先拍一张屏幕。打开哪样才做哪样",
-      "en": "Keeps the screen on, hides desktop icons and runs the shortcuts you set up. Watches the keys you press and where the pointer is to draw them on screen, and saves nothing. Zooming takes a picture of the screen first. Each part only runs while it’s on"
+    "system.awake": {
+      "zh": "演示时屏幕不会自己变黑",
+      "en": "Keeps the screen on while you present"
+    },
+    "system.stage": {
+      "zh": "演示时藏起桌面图标，也能运行你设好的快捷指令打开勿扰；结束就还原",
+      "en": "Hides desktop icons while you present, and can run the shortcuts you set up to turn on Do Not Disturb. Puts everything back when you end"
+    },
+    "input.show": {
+      "zh": "把你按的快捷键画在屏幕上，不保存，输密码时不显示",
+      "en": "Draws the shortcuts you press on screen. Nothing is saved, and keys are hidden while you type a password"
+    },
+    "overlay": {
+      "zh": "在光标边上画一圈光，把别处压暗",
+      "en": "Draws a ring around the pointer and dims the rest"
+    },
+    "overlay.cover": {
+      "zh": "让你直接在屏幕上画，按 Esc 收起",
+      "en": "Lets you draw right on the screen. Press Esc to close"
+    },
+    "screen.capture": {
+      "zh": "放大时先定住屏幕。画面留在 Atlas 里，不保存",
+      "en": "Freezes the screen before zooming in. The picture stays in Atlas and isn’t saved"
     }
   }
 }

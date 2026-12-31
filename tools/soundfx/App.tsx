@@ -1,18 +1,18 @@
-import { activity, Choices, colors, Field, Form, program, say, setChrome, Toggle, tool } from "atlas-sdk";
+import { activity, Choices, colors, Field, Form, say, setChrome, sounds, system, Toggle, tool } from "atlas-sdk";
 import { resource, Text } from "nsh";
 import { saved } from "../shared/saved";
 
 const options = saved("options", { done: "Glass", failed: "Basso", focus: true });
 let last = 0;
-const play = (name: string) => (name ? program.json<boolean>("soundfx", ["play", name, options().focus ? "quiet" : "any"], { seconds: 8 }) : Promise.resolve(false));
+const play = (name: string) => (name ? sounds.play(name, { quiet: options().focus }) : Promise.resolve(false));
 function Setup() {
   setChrome({ search: false, title: say("声音反馈", "Sound feedback") });
-  const names = resource(() => program.json<string[]>("soundfx", ["names"]));
-  const focus = resource(() => program.json<boolean | null>("soundfx", ["focus"]).then((f) => ({ known: f !== null })));
+  const names = resource(() => sounds.names());
+  const focus = resource(() => system.focus().then((f) => ({ known: f !== null })));
   const change = (next: Partial<ReturnType<typeof options>>) => void options.set({ ...options(), ...next });
   const pick = (label: string, key: "done" | "failed") => (
     <Field label={label}>
-      <Choices label={label} value={options()[key]} options={[{ value: "", title: say("不响", "None") }, { value: "system", title: say("系统提示音", "System alert") }, ...(names() ?? []).map((n) => ({ value: n, title: n }))]} onChange={(name) => { change({ [key]: name }); if (name) void program.json("soundfx", ["play", name], { seconds: 8 }); }} />
+      <Choices label={label} value={options()[key]} options={[{ value: "", title: say("不响", "None") }, { value: "system", title: say("系统提示音", "System alert") }, ...(names() ?? []).map((n) => ({ value: n, title: n }))]} onChange={(name) => { change({ [key]: name }); if (name) void sounds.play(name); }} />
     </Field>
   );
   return (

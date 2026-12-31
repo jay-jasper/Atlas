@@ -39,7 +39,7 @@ export function Inside(props: { toClean: (id: string) => void; /** 从“什么�
   const blind = computed(() => found().filter((one) => one.size === undefined));
   const here = { when: "always", scope: "window" } as const;
   keymap.bind("mod+f", () => box?.focus(), here);
-  keymap.bind("mod+r", () => { if (!going()) void unpacker.start(); }, here);
+  keymap.bind("mod+r", () => { if (!going()) unpacker.start(); }, here);
   keymap.bind("escape", () => (open() ? open.set(null) : text() ? text.set("") : side.set(undefined)), here);
   return (
     <If when={found().length} else={

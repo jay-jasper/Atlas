@@ -1,9 +1,11 @@
-// 和本地程序说话：`look` 量能清的缓存，`clean` 移到废纸篓，`unpack` 拆开“系统数据”，只看。
-import { program, type Running, say } from "atlas-sdk";
+// 量能清的缓存、移到废纸篓；拆开“系统数据”，只看。都在 Atlas 那边做，这里只写成话。
+import { AtlasError, caches, files, type Job, say } from "atlas-sdk";
 import { signal } from "nsh";
 import { saved } from "../shared/saved";
 import type { Found } from "./data";
 import { idOf, type Memory, type Past, type Size, thin } from "./growth";
+import { sorter, SWEEP, system } from "./sort";
+import { clearable, spots, watched } from "./spots";
 
 export interface Rule {
   id: string;
@@ -18,26 +20,26 @@ export interface Rule {
   missed: number;
   size: number;
   /** 谁正在用。 */
-  busy?: string;
+  busy?: string | null;
+  /** 第一样在哪，“看看”用。 */
+  first?: string | null;
 }
 
-/** 开着的程序，几处一起用，都不用了才停。 */
-function helper<T>(command: string, on: { start: () => void; message: (message: T) => void; end: (problem: string) => void }) {
-  let one: Running | undefined;
+/** 量一遍，几处一起用，都不用了才停。`begin` 开始量，换了一遍以后旧的不再说话。 */
+function measurer(begin: (alive: () => boolean) => Job<unknown>[], end: (problem: string) => void) {
+  let going: Job<unknown>[] = [];
   let turn = 0;
   let users = 0;
-  const stop = () => { turn++; void one?.stop(); one = undefined; };
-  const start = async () => {
+  const stop = () => { turn++; for (const one of going.splice(0)) one.stop(); };
+  const start = () => {
     stop();
     const mine = turn;
-    on.start();
-    try {
-      const now = await program.start<T>("cleanup", [command], { message: (m) => { if (mine === turn) on.message(m); }, end: ({ err }) => { if (mine === turn) on.end(err.trim()); } });
-      if (mine === turn) one = now;
-      else void now.stop();
-    } catch (error) {
-      if (mine === turn) on.end((error as Error).message);
-    }
+    going = begin(() => mine === turn);
+    Promise.all(going).then(() => { if (mine === turn) end(""); }, (error: Error) => {
+      if (mine !== turn) return;
+      stop();
+      end(error.message);
+    });
   };
   return { start, stop, enter: () => void users++, leave: () => { if (--users === 0) stop(); } };
 }
@@ -61,29 +63,55 @@ export const isPicked = (r: Rule) => can(r) && (picked()[r.id] ?? (single() ? r.
 export const pick = (id: string, on: boolean) => picked.set({ ...picked(), [id]: on });
 export const chosen = () => rules().filter(isPicked);
 export const total = () => chosen().reduce((all, r) => all + r.size, 0);
-export const looker = helper<{ rule?: Rule; done?: boolean }>("look", {
-  start: () => { rules.set([]); measured.set(false); wrong.set(""); },
-  message: (m) => (m.rule ? rules.set([...rules(), m.rule].sort((a, b) => b.size - a.size)) : measured.set(true)),
-  end: (problem) => { if (!measured()) wrong.set(problem || say("量到一半停了", "It stopped partway")); measured.set(true); },
-});
+const add = (more: Rule[]) => rules.set([...rules(), ...more].sort((a, b) => b.size - a.size));
+export const looker = measurer((alive) => {
+  rules.set([]);
+  measured.set(false);
+  wrong.set("");
+  const [free, seen] = [new Map(clearable().map((one) => [one.id, one])), new Map(watched().map((one) => [one.id, one]))];
+  return [
+    caches.look((all) => { if (alive()) add(all.flatMap((one) => { const words = free.get(one.id); return words ? [{ look: false, ask: false, ...words, ...one }] : []; })); }),
+    files.weigh({ places: [...seen.values()].map(({ id, paths }) => ({ id, paths })) }, {
+      // 不让看的地方装没装都不知道，不列
+      some: (all) => { if (alive()) add(all.filter((one) => one.size !== undefined || one.lost !== one.shut).map((one) => ({ id: one.id, name: seen.get(one.id)!.name, what: seen.get(one.id)!.what, look: true, ask: false, size: one.size ?? 0, missed: one.lost ?? one.shut ?? 0, first: one.paths?.[0] }))); },
+    }),
+  ];
+}, (problem) => { wrong.set(problem); measured.set(true); });
 
-const cleaning = signal(false);
-export const busy = () => cleaning();
+/** 正在移的走到哪了，0 到 1；没在移是 `null`。 */
+const cleaning = signal<number | null>(null);
+let clearing: Job<unknown> | undefined;
+export const busy = () => cleaning() !== null;
+export const cleanedPart = () => cleaning() ?? 0;
+export const stopClean = () => clearing?.stop();
 export interface Cleaned { freed: number; done: number; skipped: string[] }
 export async function clean(): Promise<Cleaned> {
-  if (cleaning()) throw new Error(say("还在移，等它好了再来", "Still moving. Try again when it’s done"));
-  cleaning.set(true);
+  if (busy()) throw new Error(say("还在移，等它好了再来", "Still moving. Try again when it’s done"));
+  cleaning.set(0);
   try {
-    return await program.json<Cleaned>("cleanup", ["clean", ...chosen().map((r) => r.id)], { seconds: 600 });
+    const now = caches.clear(chosen().map((r) => r.id), { onProgress: (at) => { if (busy()) cleaning.set(at); } });
+    clearing = now;
+    const { freed, done, left } = await now;
+    const names = new Map(clearable().map((one) => [one.id, one.name]));
+    return {
+      freed, done, skipped: left.map(({ id, by, count, away }) => {
+        const name = names.get(id) ?? id;
+        return by ? say(`${name}：${by} 开着`, `${name}: ${by} is open`) : away ? say(`${name}：文件夹被换到了别的地方，没有动`, `${name}: its folder points somewhere else, so it was left alone`) : say(`${name}：${count} 项系统不让动`, `${name}: macOS protected ${count} items`);
+      }),
+    };
+  } catch (error) {
+    if (error instanceof AtlasError && error.detail === "stopped") throw new Error(say("停下了，已经移走的在废纸篓里", "Stopped. What was already moved is in the Trash"));
+    throw error;
   } finally {
-    cleaning.set(false);
+    clearing = undefined;
+    cleaning.set(null);
     setOnly(null);
     old = true;
-    void looker.start();
+    looker.start();
   }
 }
-export const reveal = (id: string) => program.json("cleanup", ["reveal", id]);
-export const openTrash = () => program.json("cleanup", ["trash"]);
+export const reveal = async (id: string) => { const first = rules().find((r) => r.id === id)?.first; if (first) await files.reveal(first); };
+export const openTrash = () => files.showTrash();
 
 // 系统数据
 
@@ -97,9 +125,7 @@ export const scan = () => progress();
 let old = false;
 let waiting: Found[] = [];
 let steps = 0;
-/** 没单独列出来、但和以前比时要用的。 */
-let minor: { id: string; own: number; shut: number }[] = [];
-let blind: string[] = [];
+let sorted = sorter(false);
 let later: ReturnType<typeof setTimeout> | undefined;
 /** 攒一小会儿再一起放上去，不然一行一行地闪。 */
 function flush(): void {
@@ -110,32 +136,46 @@ function flush(): void {
   if (some.length) items.set([...items(), ...some]);
   if (more) progress.update((now) => now && { ...now, steps: now.steps + more });
 }
-export const unpacker = helper<{ item?: Found; minor?: (typeof minor)[number]; blind?: string; count?: number; edition?: string; /** 有没有完全磁盘访问。不叫 `access`，那个名字 SDK 留着用。 */ whole?: boolean; step?: boolean; disk?: Scan["disk"]; done?: boolean }>("unpack", {
-  start() {
-    flush();
-    old = false;
-    items.set([]);
-    [minor, blind] = [[], []];
-    progress.set({ began: Date.now(), edition: "", access: false, count: 0, steps: 0, state: "going", problem: "" });
-  },
-  message(m) {
-    if (m.disk) return void progress.update((now) => now && { ...now, disk: m.disk });
-    if (m.count !== undefined) return void progress.update((now) => now && { ...now, count: m.count!, edition: m.edition ?? "", access: m.whole ?? false });
-    if (m.minor) return void minor.push(m.minor);
-    if (m.blind) return void blind.push(m.blind);
-    if (m.done) {
-      flush();
-      void remember();
-      return void progress.update((now) => now && { ...now, state: "done", at: Date.now() });
-    }
-    if (m.item) waiting.push(m.item);
-    if (m.step) steps++;
-    later ??= setTimeout(flush, 150);
-  },
-  end(problem) {
-    flush();
-    progress.update((now) => (now?.state === "going" ? { ...now, state: "stopped", problem: problem || say("量到一半停了", "It stopped partway") } : now));
-  },
+export const unpacker = measurer((alive) => {
+  waiting = [];
+  steps = 0;
+  flush();
+  old = false;
+  items.set([]);
+  progress.set({ began: Date.now(), edition: "", access: false, count: 0, steps: 0, state: "going", problem: "" });
+  const soon = () => void (later ??= setTimeout(flush, 150));
+  const update = (more: Partial<Scan>) => progress.update((now) => now && { ...now, ...more });
+  let whole: (yes: boolean) => void;
+  const known = new Promise<boolean>((done) => (whole = done));
+  const weighing = files.weigh({ places: spots().map(({ id, paths }) => ({ id, paths })), sweep: SWEEP }, {
+    start(about) {
+      if (!alive()) return;
+      sorted = sorter(about.whole);
+      // 加一处是问系统的
+      update({ count: about.count + 1, edition: about.edition, access: about.whole });
+      whole(about.whole);
+    },
+    some(all, count) {
+      if (!alive()) return;
+      waiting.push(...all.flatMap((one) => sorted.take(one) ?? []));
+      steps += count;
+      soon();
+    },
+  });
+  const asking = files.space("/", { system: true }).then(async (found) => {
+    const access = await known;
+    if (!alive()) return;
+    update({ disk: { total: found.all, free: found.free } });
+    waiting.push(...system(found, access));
+    steps++;
+    soon();
+  });
+  return [weighing, Object.assign(asking, { stop() {} })];
+}, (problem) => {
+  if (!problem) waiting.push(...[sorted.left() ?? []].flat());
+  flush();
+  if (!problem) void remember();
+  progress.update((now) => now && (problem ? { ...now, state: "stopped", problem } : { ...now, state: "done", at: Date.now() }));
 });
 const kept = saved<Memory>("sizes", { salt: "", all: [] });
 const lost = signal("");
@@ -145,7 +185,7 @@ export const memoryTrouble = () => lost();
 /** 量完了记一笔。没量完的不记，不然下次比就像少了东西。 */
 async function remember(): Promise<void> {
   const { edition, access } = progress()!;
-  const [seen, small, shut] = [items(), minor, blind];
+  const [seen, small, shut] = [items(), sorted.minor, sorted.blind];
   try {
     await kept.ready;
     const salt = kept().salt || Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join("");
@@ -158,7 +198,7 @@ async function remember(): Promise<void> {
   }
 }
 /** 打开那一页才量；量过的留着。 */
-export const openData = () => { if (!progress() || old || progress()!.state === "stopped") void unpacker.start(); };
+export const openData = () => { if (!progress() || old || progress()!.state === "stopped") unpacker.start(); };
 export function stopScan(): void {
   if (progress()?.state !== "going") return;
   unpacker.stop();

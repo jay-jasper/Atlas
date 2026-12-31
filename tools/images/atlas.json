@@ -13,7 +13,7 @@
     "en": "When a picture won’t open, is too big to send, or needs your name on it, do it all in one window. Choose your images once and switch between tasks freely.\n\nThe original and the result sit side by side. Drag to compare them, or zoom in to the actual pixels. You see how much smaller it gets before you start.\n\nTurn HEIC into JPG that opens anywhere, resize, remove the location from photos, or combine several into one PDF. You can also add text or a logo to a whole batch at once.\n\nEverything happens on your computer. Unless you choose to replace them, the originals stay as they are and the results are saved next to them."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos"
@@ -162,10 +162,6 @@
     "selection.read": {
       "zh": "用你在访达里选中的图片",
       "en": "Uses the images you selected in Finder"
-    },
-    "program": {
-      "zh": "读你给的图片，把做好的存在旁边",
-      "en": "Reads the images you give it and saves the results next to them"
     }
   }
 }

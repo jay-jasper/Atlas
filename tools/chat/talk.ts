@@ -1,5 +1,5 @@
 // 一次对话：读出来、发出去、边答边存。面板和大窗口共用。
-import { ai, AiError, type AiJob, type AiLink, ask as question, db, program, say } from "atlas-sdk";
+import { ai, AiError, type AiJob, type AiLink, ask as question, db, kept, say } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
 import { keepImages, options } from "./model";
 
@@ -60,7 +60,7 @@ export async function rename(c: Chat, title: string): Promise<void> {
 export async function drop(c: Chat): Promise<boolean> {
   if ((await question(say(`删除“${c.title}”？`, `Delete “${c.title}”?`), [say("删除", "Delete"), say("取消", "Cancel")])) !== 0) return false;
   const rows = await db.query<{ images: string }>("SELECT images FROM turns WHERE chat = ?", [c.id]);
-  await program.json("chat", ["drop", ...rows.flatMap((r) => JSON.parse(r.images || "[]") as string[])]);
+  await kept.drop(rows.flatMap((r) => JSON.parse(r.images || "[]") as string[]));
   await db.run([{ sql: "DELETE FROM turns WHERE chat = ?", params: [c.id] }, { sql: "DELETE FROM chats WHERE id = ?", params: [c.id] }]);
   tick();
   return true;

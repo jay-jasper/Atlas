@@ -1,8 +1,9 @@
-import { clipboard, colors, db, Grid, insert, look, program, say, searchText, setting, toast, tool } from "atlas-sdk";
+import { clipboard, colors, db, Grid, insert, look, say, searchText, setting, system, toast, tool } from "atlas-sdk";
 import { computed, signal, Text } from "nsh";
 import { saved } from "../shared/saved";
 import { askedFaces, faces } from "./faces";
 import { type Emoji, search, withTone } from "./find";
+import { TABLE } from "./table";
 
 const RECENT = 24;
 type Used = Record<string, { count: number; at: number }>;
@@ -17,10 +18,16 @@ async function spell(list: Emoji[]): Promise<Emoji[]> {
   const known = new Map(rows.map((row) => [row.value, row.p]));
   return list.map((e) => ({ ...e, pinyin: known.get(e.zh) ?? "" }));
 }
+/** 这个系统画得出来的最新一版；再新的只会是个方框。 */
+async function drawable(): Promise<number> {
+  const { os, version } = await system.about();
+  if (os !== "macos") return 15.1;
+  return Number(version.split(".")[0]) >= 26 ? 17 : version.localeCompare("15.4", undefined, { numeric: true }) >= 0 ? 16 : 15.1;
+}
 async function loadEmoji(): Promise<void> {
   if (emoji()) return;
-  const groups = await program.json<{ name: string; all: [string, string, string, string, boolean][] }[]>("emoji", ["all"], { seconds: 20 });
-  const list = groups.flatMap((group) => group.all.map(([text, zh, en, words, tones]) => ({ text, zh, en: en.toLowerCase(), words, tones, group: group.name, pinyin: "" })));
+  const newest = await drawable();
+  const list = TABLE.flatMap(([zh, en, all]) => all.filter(([, , , , , since = 0]) => since <= newest).map(([text, name, english, words, tones]) => ({ text, zh: name, en: english.toLowerCase(), words, tones: tones === 1, group: say(zh, en), pinyin: "" })));
   emoji.set(list);
   emoji.set(await spell(list));
 }

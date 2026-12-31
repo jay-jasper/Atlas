@@ -4,7 +4,7 @@ import { effect, type JSX, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input, TimeField } from "nsh/base";
 import { longDay, OFTEN, oftenName, tint, whenText } from "./bits";
 import { atMinute, endAt, plusDays } from "./grid";
-import { add, agenda, calendars, clock, edit, type Event, type Fields, open, remove, showInCalendar, startOf, tickOff } from "./live";
+import { add, agenda, calendars, clock, edit, enter, type Event, type Fields, openReminders, remove, showInCalendar, startOf, tickOff } from "./live";
 import { type Often, settle, type Slot } from "./said";
 
 export const CARD = 308;
@@ -202,7 +202,7 @@ export function Details(props: { at: { id: string; start: number }; drop?: boole
                     <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{[e().calendar, e().guests ? say(`${e().guests} 位参加人`, `${e().guests} guests`) : "", e().writable ? "" : say("只能看", "read only")].filter(Boolean).join(say("，", ", "))}</Text>
                   </View>
                 </View>
-                <If when={e().link}>{(link) => <View style={{ flexDirection: "row" }}><Act strong title={say("加入会议", "Join meeting")} symbol="video" onPress={() => perform(() => open(link()))} /></View>}</If>
+                <If when={e().link}><View style={{ flexDirection: "row" }}><Act strong title={say("加入会议", "Join meeting")} symbol="video" onPress={() => perform(() => enter(e()))} /></View></If>
                 <If when={e().place && !e().place.startsWith("http")}><View style={{ flexDirection: "row", gap: 7 }}><Symbol name="mappin.and.ellipse" size={12} /><Text style={{ flex: 1, userSelect: "text", fontSize: 13, lineHeight: 18, color: page().text }}>{e().place}</Text></View></If>
                 <If when={e().notes}>{(notes) => <Text style={{ userSelect: "text", fontSize: 12, lineHeight: 18, numberOfLines: 8, color: page().sub }}>{notes()}</Text>}</If>
                 <If when={sure()}><Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{say("删掉以后能撤销，但参加人带不回来", "You can undo this, but the guests won’t come back")}</Text></If>
@@ -247,7 +247,7 @@ function Chore(props: { event: Event; close: () => void }) {
       <If when={e().notes}>{(notes) => <Text style={{ userSelect: "text", fontSize: 12, lineHeight: 18, numberOfLines: 8, color: page().sub }}>{notes()}</Text>}</If>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Act strong title={e().done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done")} symbol={e().done ? "arrow.uturn.backward" : "checkmark"} onPress={() => perform(async () => { await tickOff(e()); props.close(); })} />
-        <Act title={say("去提醒事项里改", "Edit in Reminders")} onPress={() => perform(() => open("reminders"))} />
+        <Act title={say("去提醒事项里改", "Edit in Reminders")} onPress={() => perform(openReminders)} />
       </View>
     </View>
   );

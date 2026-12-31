@@ -13,7 +13,7 @@
     "en": "With more than one browser, it’s hard to remember where you saved something. Search all their bookmarks together, and the history too.\n\nEverything is read on your computer and never uploaded."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
     "macos",
@@ -55,13 +55,21 @@
     }
   ],
   "permissions": {
+    "browser.bookmarks": {
+      "zh": "在本机搜各个浏览器的书签，只拿搜到的那些",
+      "en": "Searches your browsers’ bookmarks on this computer and gets only the matches"
+    },
+    "browser.history": {
+      "zh": "在本机搜各个浏览器的浏览历史，只拿搜到的那些",
+      "en": "Searches your browsers’ history on this computer and gets only the matches"
+    },
+    "links.open": {
+      "zh": "打开你选的网页",
+      "en": "Opens the page you pick"
+    },
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
-    },
-    "program": {
-      "zh": "读浏览器的书签和历史，只在本机看",
-      "en": "Reads browser bookmarks and history, only on this Mac"
     }
   }
 }

@@ -6,7 +6,7 @@ import { longDay, text, tint, whenText } from "./bits";
 import { saved } from "../shared/saved";
 import { keyOf, upcoming } from "./flow";
 import { plusDays, weekOf, weeksOf } from "./grid";
-import { add, agenda, allowed, china, clock, covers, dayInfo, dayName, type Event, first, last, lookAt, needMonth, noAccess, now, open, soon, span, startOf, target, tickOff, undo, unwant, want } from "./live";
+import { add, agenda, allowed, china, clock, covers, dayInfo, dayName, enter, type Event, first, last, lookAt, needMonth, noAccess, now, soon, span, startOf, target, tickOff, undo, unwant, want } from "./live";
 import { settle } from "./said";
 
 const MOST = 6;
@@ -106,7 +106,7 @@ function Next(props: { event: Event }) {
         <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: 600, numberOfLines: 2, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
         <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: page().sub }}>{`${startOf(e().start) === startOf(now()) ? "" : `${dayName(e().start)} `}${span(e())}${say("，", ", ")}${wait() >= 1440 ? say(`${Math.floor(wait() / 1440)} 天后`, `in ${Math.floor(wait() / 1440)} d`) : wait() >= 60 ? say(`${Math.floor(wait() / 60)} 小时后`, `in ${Math.floor(wait() / 60)} h`) : wait() > 0 ? say(`${wait()} 分钟后`, `in ${wait()} min`) : say(`还剩 ${rest()} 分钟`, `${rest()} min left`)}`}</Text>
       </View>
-      <If when={e().link}>{(link) => <Act strong title={say("入会", "Join")} onPress={() => { menuBar.close(); return perform(() => open(link())); }} />}</If>
+      <If when={e().link}><Act strong title={say("入会", "Join")} onPress={() => { menuBar.close(); return perform(() => enter(e())); }} /></If>
     </View>
   );
 }
@@ -160,7 +160,7 @@ function Block(props: { day: number; title: string; all: Event[]; over: (e: Even
             }><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tint(e()) }} /></If>
             <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text, textDecorationLine: e().done ? "line-through" : "none" }}>{e().title || say("没有名字", "Untitled")}</Text>
             <If when={e().link && !props.over(e())}>
-              <View role="button" accessibilityLabel={say(`加入“${e().title}”`, `Join “${e().title}”`)} onPress={() => { menuBar.close(); void perform(() => open(e().link!)); }} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 24, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="video.fill" size={11} color={accent()} /></View>
+              <View role="button" accessibilityLabel={say(`加入“${e().title}”`, `Join “${e().title}”`)} onPress={() => { menuBar.close(); void perform(() => enter(e())); }} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 24, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="video.fill" size={11} color={accent()} /></View>
             </If>
           </View>
         )}

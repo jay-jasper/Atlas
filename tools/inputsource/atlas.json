@@ -13,7 +13,7 @@
     "en": "Switch to English in the terminal and Chinese in your chat app without checking the input source each time.\n\nYou decide what each app uses. If something switched unexpectedly, look back over the last 24 hours."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "input",
   "platforms": [
     "macos"
@@ -57,9 +57,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "看你在用哪个应用，换输入法",
-      "en": "Sees which app you’re using and changes the input source"
+    "input.sources": {
+      "zh": "换输入法",
+      "en": "Changes the input source"
+    },
+    "apps.read": {
+      "zh": "看你在用哪个应用，也用来列出能选的应用",
+      "en": "Sees which app you’re using, and lists the apps you can pick"
+    },
+    "overlay": {
+      "zh": "切换时在鼠标旁边提示",
+      "en": "Shows a hint near the pointer when it changes"
     }
   }
 }

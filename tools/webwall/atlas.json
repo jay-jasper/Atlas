@@ -13,7 +13,7 @@
     "en": "Put a web page or a video at the very bottom of your desktop, whether it’s a clock, a dashboard or a view.\n\nIt sits below all your windows, so it never gets in the way."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "desktop",
   "platforms": [
     "macos"
@@ -41,9 +41,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "在桌面最底层显示你填的网页或你选的视频",
-      "en": "Shows the page or video you choose behind your desktop"
+    "overlay": {
+      "zh": "在桌面最底层铺一层",
+      "en": "Adds a layer behind your desktop"
+    },
+    "network.any": {
+      "zh": "打开你填的网页当壁纸；只用视频的不用答应",
+      "en": "Opens the page you choose as wallpaper. Not needed if you only use videos"
     }
   }
 }

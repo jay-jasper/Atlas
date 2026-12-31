@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
-import { type Listening, matches, portsIn, short, sorted } from "./ports";
+import type { Listening } from "atlas-sdk";
+import { matches, portsIn, short, sorted } from "./ports";
 
 test("从报错里找端口", () => {
   expect(portsIn("Error: listen EADDRINUSE: address already in use :::3000")).toEqual([3000]);

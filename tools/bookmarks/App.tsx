@@ -1,36 +1,45 @@
-import { colors, copyText, db, List, program, say, searchText, tool } from "atlas-sdk";
-import { computed, Image, signal, Text } from "nsh";
-import { filter, type Page, unique } from "./pages";
+import { browser, colors, copyText, type Job, List, say, searchText, system, tool, type WebPages, why } from "atlas-sdk";
+import { cleanup, effect, Image, signal, Text } from "nsh";
 
-interface Found {
-  pages: [string, string, string, string][];
-  failed: [string, string][];
-  icons: Record<string, string>;
-}
 type Kind = "bookmarks" | "history";
+/** `chrome://` 这类只有原来的浏览器认得。 */
+const isWeb = (url: string) => /^https?:\/\//i.test(url);
 
 function Pages(props: { kind: Kind }) {
-  const all = signal<Page[] | null>(null);
-  const failed = signal<[string, string][]>([]);
+  const found = signal<WebPages | null>(null);
+  const problem = signal("");
   const icons = signal<Record<string, string>>({});
-  const load = async () => {
-    const found = await program.json<Found>("bookmarks", [props.kind], { seconds: 60 });
-    const pages = unique(found.pages, props.kind === "history");
-    failed.set(found.failed);
-    icons.set(found.icons);
-    all.set(pages);
-    const names = await db.query<{ value: string; p: string }>("SELECT value, pinyin(value) AS p FROM json_each(?)", [JSON.stringify(pages.map((p) => p.title).filter((t) => /\p{Script=Han}/u.test(t)))]);
-    const known = new Map(names.map((row) => [row.value, row.p]));
-    all.set(pages.map((page) => ({ ...page, pinyin: known.get(page.title) ?? "" })));
-  };
-  void load();
-  const shown = computed(() => filter(all() ?? [], searchText()).slice(0, 300));
+  let going: Job<WebPages> | undefined;
+  let pictured = false;
+  // 打一个字搜一次，前一次没搜完的不要了。结果到以前留着旧的，不闪
+  effect(() => {
+    going?.stop();
+    const mine = browser[props.kind](searchText(), { icons: !pictured });
+    going = mine;
+    mine.then((all) => {
+      if (all.icons) {
+        pictured = true;
+        icons.set(all.icons);
+      }
+      if (going !== mine) return;
+      going = undefined;
+      problem.set("");
+      found.set(all);
+    }, (error: Error) => {
+      if (going !== mine) return;
+      going = undefined;
+      problem.set(error.message);
+      found.set({ pages: [], total: 0, failed: [] });
+    });
+  });
+  cleanup(() => going?.stop());
   const when = (at: number) => new Date(at).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const locked = () => failed().some(([, why]) => why === "permission");
+  const failed = () => found()?.failed ?? [];
+  const locked = () => failed().some((one) => one.why === "system:disk");
   return (
     <List
-      items={shown()}
-      loading={all() === null}
+      items={found()?.pages ?? []}
+      loading={found() === null}
       id={(page) => page.url}
       title={(page) => page.title || page.url}
       detail={(page) => (page.at ? when(page.at) : page.folder || page.site)}
@@ -41,20 +50,20 @@ function Pages(props: { kind: Kind }) {
           <Text style={{ paddingHorizontal: 24, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: colors().sub }}>
             {locked()
               ? say("没读 Safari 的：要在系统设置的“完全磁盘访问权限”里允许 Atlas。按 ⌘K 可以直接打开那一页", "Safari isn’t included. Allow Atlas under Full Disk Access in System Settings. Press ⌘K to open that page")
-              : say(`没读到：${failed().map(([name, why]) => `${name}（${why}）`).join("、")}`, `Couldn’t read: ${failed().map(([name, why]) => `${name} (${why})`).join(", ")}`)}
+              : say(`没读到：${failed().map((one) => `${one.browser}（${why(one.why)}）`).join("、")}`, `Couldn’t read: ${failed().map((one) => `${one.browser} (${why(one.why)})`).join(", ")}`)}
           </Text>
         </If>
       }
       placeholder={props.kind === "history" ? say("找看过的网页", "Find a page you visited") : say("找书签：名字、网址、拼音", "Find a bookmark")}
-      status={all() ? say(`${all()!.length} 条`, `${all()!.length} pages`) : ""}
-      empty={all() === null ? "" : say("没有找到", "Nothing found")}
+      status={found() && !problem() ? say(`${found()!.total} 条`, `${found()!.total} pages`) : ""}
+      empty={found() === null ? "" : problem() || say("没有找到", "Nothing found")}
       text={(page) => page.url}
       actions={(page) => [
-        { title: say("打开", "Open"), run: () => program.json("bookmarks", ["open", page.url]) },
-        { title: say(`用 ${page.browser} 打开`, `Open in ${page.browser}`), shortcut: "mod+enter", run: () => program.json("bookmarks", ["open", page.url, page.browser]) },
+        { title: say("打开", "Open"), run: () => browser.open(page.url, isWeb(page.url) ? undefined : page.browser) },
+        { title: say(`用 ${page.browser} 打开`, `Open in ${page.browser}`), shortcut: "mod+enter", run: () => browser.open(page.url, page.browser) },
         { title: say("复制网址", "Copy link"), shortcut: "shift+enter", run: () => copyText(page.url) },
       ]}
-      always={locked() ? [{ title: say("打开“完全磁盘访问权限”", "Open Full Disk Access"), run: () => program.json("bookmarks", ["allow"]) }] : []}
+      always={locked() ? [{ title: say("打开“完全磁盘访问权限”", "Open Full Disk Access"), run: () => system.guide("disk") }] : []}
     />
   );
 }

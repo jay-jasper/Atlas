@@ -1,64 +1,65 @@
-import { ask, colors, files, handleBack, List, openCommand, program, type Running, say, searchText, setSearchText, toast, tool } from "atlas-sdk";
+import { ask, colors, files, handleBack, type Level, List, openCommand, say, searchText, setSearchText, toast, tool, type Tree, type TreeState } from "atlas-sdk";
 import { cleanup, signal, Text, View } from "nsh";
+import { here as paths } from "../shared/paths";
 import { sizeText } from "../shared/units";
+import { inside } from "./data";
 import { Room } from "./Desk";
 
-interface Row {
-  name: string;
-  size: number;
-  folder: boolean;
-}
-interface State {
-  path: string;
-  size: number;
-  /** 不到 1 MB 的文件加起来。 */
-  small: number;
-  rows: Row[];
-  files: number;
-  done: boolean;
-  blocked: number;
-  top: boolean;
-}
-interface Message extends Partial<State> {
-  disk?: { all: number; free: number };
-  trashed?: string;
-  problem?: string;
-}
+type Row = Level["rows"][number];
 function Show(props: { path?: string }) {
-  const state = signal<State | null>(null);
+  const level = signal<Level | null>(null);
+  const now = signal<TreeState | null>(null);
+  const problem = signal("");
   const disk = signal<{ all: number; free: number } | null>(null);
-  let helper: Running | undefined;
-  let gone = false;
-  const start = async () => {
-    const one = await program.start<Message>("diskuse", ["stay"], {
-      message(m) {
-        if (m.problem) toast(m.problem, true);
-        else if (m.trashed) toast(say(`“${m.trashed}”进了废纸篓，清空后才腾出空间`, `“${m.trashed}” is in the Trash. Empty it to free the space`));
-        else if (m.disk) disk.set(m.disk);
-        else state.set(m as State);
-      },
-      end() {},
-    });
-    if (gone) return void one.stop();
-    helper = one;
-    await one.send({ scan: props.path ?? "/" });
+  let tree: Tree | undefined;
+  /** 正看着哪个文件夹，空的是最外面。 */
+  let here: string | undefined;
+  /** 树留在 Atlas 那边，这里只问正看着的这一层。 */
+  const look = async () => {
+    const [mine, path] = [tree, here];
+    const next = await tree?.inside(path).catch(() => undefined);
+    if (mine !== tree || path !== here) return;
+    if (next) level.set(next);
+    // 重新扫过以后这个文件夹没了，回到最外面
+    else if (path !== undefined && now()?.done) await go(undefined);
   };
-  void start();
-  cleanup(() => { gone = true; void helper?.stop(); handleBack(undefined); });
-  const into = (r: Row) => { setSearchText(""); void helper?.send({ into: r.name }); };
+  const go = (path: string | undefined) => { here = path; return look(); };
+  const start = (path: string) => {
+    tree?.stop();
+    here = undefined;
+    level.set(null);
+    now.set(null);
+    problem.set("");
+    disk.set(null);
+    tree = files.scan(path, (state) => { now.set(state); void look(); }, (why) => { problem.set(why || say("扫到一半停了", "It stopped partway")); });
+    files.space(path).then(disk.set, () => {});
+  };
+  start(props.path ?? "/");
+  cleanup(() => { tree?.stop(); tree = undefined; handleBack(undefined); });
+  const into = (r: Row) => { setSearchText(""); void go(inside(level()!.path, r.name)); };
   handleBack(() => {
-    if (!state() || state()!.top) return false;
+    const up = level()?.up;
+    if (!up) return false;
     setSearchText("");
-    void helper?.send({ up: true });
+    void go(up);
     return true;
   });
+  const trash = async (r: Row) => {
+    const [mine, path] = [tree!, inside(level()!.path, r.name)];
+    if ((await ask(say(`把“${r.name}”（${sizeText(r.size)}）移到废纸篓？`, `Move “${r.name}” (${sizeText(r.size)}) to the Trash?`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
+    const { kept } = await mine.tidy([path]);
+    if (kept[0]) toast(kept[0].why, true);
+    else toast(say(`“${r.name}”进了废纸篓，清空后才腾出空间`, `“${r.name}” is in the Trash. Empty it to free the space`));
+    await look();
+  };
   /** 正看着哪个文件夹，就在哪个里找；还在最外面就让用户再选。 */
-  const find = (id: string) => openCommand("desk", { id, ...(state() && !state()!.top ? { files: [state()!.path] } : {}) });
-  const most = () => state()?.rows[0]?.size ?? 1;
+  const find = (id: string) => openCommand("desk", { id, ...(level()?.up ? { files: [level()!.path] } : {}) });
+  const most = () => level()?.rows[0]?.size ?? 1;
+  const count = () => now()!.files.toLocaleString();
   return (
     <List
-      items={(state()?.rows ?? []).filter((r) => r.name.toLowerCase().includes(searchText().trim().toLowerCase()))}
-      loading={!state()}
+      items={(level()?.rows ?? []).filter((r) => r.name.toLowerCase().includes(searchText().trim().toLowerCase()))}
+      loading={!level() && !problem()}
       id={(r) => r.name}
       title={(r) => r.name}
       detail={(r) => sizeText(r.size)}
@@ -68,34 +69,31 @@ function Show(props: { path?: string }) {
         </View>
       )}
       selectFirst={searchText() !== ""}
-      placeholder={state()?.path ?? ""}
+      placeholder={level()?.path ?? ""}
       header={
         <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 2 }}>
-          <Text style={{ fontSize: 13, color: colors().text, numberOfLines: 1 }}>{state() ? `${state()!.path}  ${sizeText(state()!.size)}` : ""}</Text>
+          <Text style={{ fontSize: 13, color: colors().text, numberOfLines: 1 }}>{level() ? `${level()!.path}  ${sizeText(level()!.size)}` : ""}</Text>
           <Text style={{ fontSize: 12, color: colors().sub }}>
             {[
-              state() ? (state()!.done ? say(`共 ${state()!.files.toLocaleString()} 个文件`, `${state()!.files.toLocaleString()} files`) : say(`正在扫，已看过 ${state()!.files.toLocaleString()} 个文件`, `Scanning, ${state()!.files.toLocaleString()} files so far`)) : "",
+              now() && !problem() ? (now()!.done ? say(`共 ${count()} 个文件`, `${count()} files`) : now()!.round > 1 ? say(`中途断了，正在重新扫，已看过 ${count()} 个文件`, `It was interrupted. Scanning again, ${count()} files so far`) : say(`正在扫，已看过 ${count()} 个文件`, `Scanning, ${count()} files so far`)) : "",
               disk() ? say(`磁盘还剩 ${sizeText(disk()!.free)}`, `${sizeText(disk()!.free)} free on disk`) : "",
-              state()?.small ? say(`这里的小文件加起来 ${sizeText(state()!.small)}`, `small files here add up to ${sizeText(state()!.small)}`) : "",
+              level()?.small ? say(`这里的小文件加起来 ${sizeText(level()!.small)}`, `small files here add up to ${sizeText(level()!.small)}`) : "",
             ].filter(Boolean).join(say("，", ", "))}
           </Text>
         </View>
       }
-      status={state()?.blocked ? say(`${state()!.blocked} 个文件夹没有权限读，没算进来`, `${state()!.blocked} folders couldn’t be read and aren’t counted`) : ""}
-      empty={state() ? say("这里没有大的东西", "Nothing large here") : ""}
+      status={now()?.blocked ? say(`${now()!.blocked} 个文件夹没有权限读，没算进来`, `${now()!.blocked} folders couldn’t be read and aren’t counted`) : ""}
+      empty={problem() || (now()?.done ? say("这里没有大的东西", "Nothing large here") : "")}
       actions={(r) => [
         ...(r.folder ? [{ title: say("进去看", "Look inside"), run: () => into(r) }] : []),
-        { title: say("在访达里显示", "Show in Finder"), run: () => helper?.send({ reveal: r.name }) },
-        {
-          title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+backspace",
-          run: async () => { if ((await ask(say(`把“${r.name}”（${sizeText(r.size)}）移到废纸篓？`, `Move “${r.name}” (${sizeText(r.size)}) to the Trash?`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) === 0) await helper?.send({ trash: r.name }); },
-        },
+        { title: say("在访达里显示", "Show in Finder"), run: () => files.reveal(inside(level()!.path, r.name)) },
+        { title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+backspace", run: () => trash(r) },
       ]}
       always={[
         { title: say("找重复的文件", "Find duplicate files"), run: () => find("twins") },
         { title: say("看很久没动的大文件", "See large untouched files"), run: () => find("old") },
-        { title: say("只看一个文件夹", "Scan one folder"), shortcut: "mod+o", run: async () => { const [path] = await files.pick({ folders: true, files: false }); if (path) await helper?.send({ scan: path }); } },
-        ...(state()?.blocked ? [{ title: say("让 Atlas 能读全部文件", "Let Atlas read every folder"), run: () => helper?.send({ privacy: true }) }] : []),
+        { title: say("只看一个文件夹", "Scan one folder"), shortcut: "mod+o", run: async () => { const [path] = await files.pick({ folders: true, files: false }); if (path) start(path); } },
+        ...(now()?.blocked && !paths.windows ? [{ title: say("让 Atlas 能读全部文件", "Let Atlas read every folder"), run: () => files.askAccess() }] : []),
       ]}
     />
   );

@@ -13,7 +13,7 @@
     "en": "After a long stretch at the screen, it reminds you to look away for a moment. You choose how often and for how long.\n\nIt stays quiet during calls, screen recordings and full-screen apps. You can also take a break right now."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
     "macos"
@@ -73,9 +73,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "看你多久没动、是不是在开会或全屏，到时间盖住屏幕提醒你",
-      "en": "Checks how long you’ve been active and whether you’re in a call or full screen, then covers the screen for your break"
+    "overlay": {
+      "zh": "休息以前先给一条提示",
+      "en": "Shows a heads-up before each break"
+    },
+    "overlay.cover": {
+      "zh": "休息时盖住屏幕，按 Esc 就能结束",
+      "en": "Covers the screen during a break. Press Esc to end it"
     },
     "activity.read": {
       "zh": "知道计时工具是不是正在专注，专注时不弹",

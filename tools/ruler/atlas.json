@@ -13,7 +13,7 @@
     "en": "Put the pointer between two things and read the gap, with no lines to drag. Drag to measure an area, and press P to change units.\n\nClick to keep a measurement on screen and go on to the next, then copy them all at once, or press Esc to clear them. If it misses a faint divider, scroll to make it more sensitive.\n\nRecording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "color",
   "platforms": [
     "macos"
@@ -143,13 +143,17 @@
     }
   ],
   "permissions": {
+    "screen.capture": {
+      "zh": "量的时候先定住屏幕，看清上面的像素。画面留在 Atlas 里，这个工具只拿到尺寸",
+      "en": "Freezes the screen so you can measure its pixels. The picture stays in Atlas, and this tool only gets the sizes"
+    },
+    "overlay": {
+      "zh": "在屏幕最上层画一个框",
+      "en": "Draws a frame on top of the screen"
+    },
     "clipboard.write": {
       "zh": "复制量到的尺寸",
       "en": "Copies the sizes you measured"
-    },
-    "program": {
-      "zh": "看清屏幕上的像素，在屏幕最上层画一个框",
-      "en": "Reads the pixels on screen and draws a frame on top of it"
     }
   },
   "logo": "assets/logo.svg",

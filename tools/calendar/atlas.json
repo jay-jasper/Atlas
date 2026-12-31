@@ -13,7 +13,7 @@
     "en": "See what’s next and how long you have, and join the call with one click. The menu bar keeps the date and your next event in view too.\n\nDay, week and month views have their own window. Drag across empty space to add an event, drag an event to move it, hold it at the edge to reach the next week, and undo mistakes. If events are scrolled out of sight, the edge tells you how many. Arrow keys walk through your events, and ? lists every shortcut.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nOptionally show week numbers, Chinese lunar dates and public holidays, and due items from Apple Reminders that you can tick off right there.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "productivity",
   "color": "red",
   "logo": "assets/logo.svg",
@@ -359,9 +359,37 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读写你的日历，打开会议链接，从 GitHub 更新放假安排；你打开时，也读提醒事项、打勾",
-      "en": "Reads and adds to your calendars, opens meeting links and updates public holidays from GitHub. If you turn it on, reads and ticks off Reminders too"
+    "calendar.read": {
+      "zh": "显示日程、到点提醒、打开会议链接",
+      "en": "Shows your events, reminds you and opens meeting links"
+    },
+    "calendar.write": {
+      "zh": "新建、修改和删除你点的日程",
+      "en": "Adds, changes and deletes the events you choose"
+    },
+    "reminders.read": {
+      "zh": "你打开时，把到期的提醒事项也显示在日历里",
+      "en": "If you turn it on, shows due reminders in the calendar too"
+    },
+    "reminders.write": {
+      "zh": "在日历里给提醒事项打勾",
+      "en": "Ticks off reminders from the calendar"
+    },
+    "apps.open": {
+      "zh": "打开“提醒事项”改到期的事",
+      "en": "Opens Reminders so you can edit due items"
+    },
+    "overlay": {
+      "zh": "快开会时弹出提醒",
+      "en": "Shows a reminder when a meeting is about to start"
+    },
+    "overlay.cover": {
+      "zh": "你打开时，开会前一分钟盖住整个屏幕提醒",
+      "en": "If you turn it on, covers the screen a minute before a meeting"
+    },
+    "network:raw.githubusercontent.com": {
+      "zh": "更新中国放假安排，每周最多一次",
+      "en": "Updates Chinese public holidays, once a week at most"
     },
     "notifications": {
       "zh": "日程快开始时提醒你",

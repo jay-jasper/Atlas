@@ -67,7 +67,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         guard let display = content.displays.first(where: { $0.displayID == screen.id }) else { throw Problem("这块屏幕录不了", "This display can’t be recorded") }
         let out = content.windows.filter { window in
             guard let pid = window.owningApplication?.processID else { return false }
-            return pid == getpid() || ["prompter", "aspect", "island"].contains(URL(fileURLWithPath: path(pid)).lastPathComponent)
+            return pid == getpid() || ["prompter", "aspect", "island"].contains(URL(fileURLWithPath: path(pid)).lastPathComponent) || ["Atlas Prompter", "Atlas Guide"].contains(window.title)
         }
         return (SCContentFilter(display: display, excludingWindows: out), Set(out.map(\.windowID)))
     }

@@ -13,7 +13,7 @@
     "en": "Double-click a downloaded .dmg and the app goes into Applications, then the image ejects. No dragging or tidying up. An older version is replaced and goes to the Trash.\n\nThe signature is checked first. The app is installed only if its signature is intact and macOS accepts it. Otherwise it stops, tells you why, and leaves the image open for you to decide. It never gets around the system’s checks, and the mark that says “downloaded from the internet” is kept.\n\nIt handles only the common kind: one app next to a shortcut to Applications. Images with several apps and .pkg installers are left to you, and so are apps that are running."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos"
@@ -90,9 +90,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "查安装包的签名，把应用放进“应用程序”，再推出安装包",
-      "en": "Checks the signature, puts the app in Applications and ejects the image"
+    "apps.install": {
+      "zh": "看打开的安装包里有什么，查签名，把应用放进“应用程序”，再推出安装包",
+      "en": "Looks inside disk images you open, checks the signature, puts the app in Applications and ejects the image"
+    },
+    "apps.open": {
+      "zh": "打开装好的应用",
+      "en": "Opens the app you installed"
     },
     "notifications": {
       "zh": "装好了，或者没有装时告诉你",

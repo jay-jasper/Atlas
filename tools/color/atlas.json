@@ -13,7 +13,7 @@
     "en": "Click anywhere on the screen and the color is copied, in the format you chose. Colors you’ve picked are kept, and you can sort them into palettes.\n\nChoose a color to see every way of writing it, and click one to copy it. Put it on a background to find out whether text is readable. If it isn’t, you get the closest color that is.\n\nAny photo or poster you like can become a set of color codes too. Picking from the screen and reading images work on Mac only. Everything else works on Windows as well, and nothing goes online."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "color",
   "platforms": [
     "macos",
@@ -270,9 +270,13 @@
       "zh": "选中色号或图片再打开，直接拿来用",
       "en": "Uses the color code or image you have selected right away"
     },
-    "program": {
-      "zh": "看清屏幕上的像素，读图片里的颜色",
-      "en": "Reads the pixels on screen and the colors in an image"
+    "screen.capture": {
+      "zh": "截取你框的那一块，取出里面的颜色",
+      "en": "Captures the part you select to find its colors"
+    },
+    "clipboard.read": {
+      "zh": "你点“用剪贴板里的图片”时读那张图",
+      "en": "Reads the copied image when you choose to use it"
     }
   }
 }

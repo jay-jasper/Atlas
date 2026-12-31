@@ -13,7 +13,7 @@
     "en": "Send pictures and files to a place of your own. When it’s done, the link is already copied.\n\nUse cloud storage such as Cloudflare R2 or Amazon S3, or an image host such as Lsky Pro, Chevereto, SM.MS or ImgBB. All it needs is the address and a key.\n\nYou decide where things go, and nothing passes through an Atlas server. Keys are encrypted on this computer, and they’re never backed up or synced. Links to earlier uploads are easy to find again."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "capture",
   "platforms": [
     "macos",
@@ -76,17 +76,29 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "把你选的文件传到你填的服务地址",
-      "en": "Sends the files you pick to the address you enter"
+    "network.custom": {
+      "zh": "把你选的文件传到你填的地址，每个地址先问你",
+      "en": "Sends the files you pick to the address you enter, asking you about each one first"
+    },
+    "network:sm.ms": {
+      "zh": "你选了 SM.MS 时，把文件传到那里",
+      "en": "Sends files to SM.MS when you choose it"
+    },
+    "network:api.imgbb.com": {
+      "zh": "你选了 ImgBB 时，把文件传到那里",
+      "en": "Sends files to ImgBB when you choose it"
+    },
+    "links.open": {
+      "zh": "在浏览器里打开传过的文件",
+      "en": "Opens past uploads in your browser"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",
       "en": "Copy the result you pick"
     },
     "selection.read": {
-      "zh": "处理你在访达里选中的图片",
-      "en": "Works on the images you selected in Finder"
+      "zh": "上传你在访达里选中的文件",
+      "en": "Uploads the files you selected in Finder"
     }
   }
 }

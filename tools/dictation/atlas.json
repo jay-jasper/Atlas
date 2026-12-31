@@ -13,7 +13,7 @@
     "en": "Hold to talk, let go, and the words appear at the cursor in whatever app you’re using. For longer dictation, press the key twice to go hands-free and once more to finish.\n\nSpeech is recognized on your computer and the audio never leaves it. You can look back at what you said before. List the words it always gets wrong and they’re corrected every time.\n\nFor cleaner text, turn on Tidy up with AI. It uses the AI you connected in Atlas to remove filler words and fix punctuation. If it changes a number or strays from what you said, your own words are typed instead. If you switch apps while it works, the text is copied rather than typed in the wrong place."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.6",
   "category": "speech",
   "platforms": [
     "macos"
@@ -73,9 +73,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "用麦克风听你说话，把字打到光标处。没有“辅助功能”权限时，字会放进剪贴板。声音不离开这台电脑",
-      "en": "Listens to the microphone and types at the cursor. Without Accessibility it copies the text instead. Audio stays on this Mac"
+    "microphone": {
+      "zh": "你按住键或按了命令以后才听，声音不离开这台电脑",
+      "en": "Listens only while you hold the key or start it. Audio stays on this Mac"
+    },
+    "text.insert": {
+      "zh": "把说的字打到光标处。留意你选的那个键有没有按下，不看别的",
+      "en": "Types your words at the cursor. Watches for the one key you pick, nothing else"
     },
     "clipboard.write": {
       "zh": "复制你选的结果",

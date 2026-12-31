@@ -13,7 +13,7 @@
     "en": "Rename a lot of files at once, and see every new name before anything changes.\n\nIf it isn’t what you wanted, undo the last batch."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "files",
   "platforms": [
     "macos",
@@ -55,12 +55,8 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "用你在访达里选中的文件",
-      "en": "Uses the files you selected in Finder"
-    },
-    "program": {
-      "zh": "改你给的文件的名字",
-      "en": "Renames the files you give it"
+      "zh": "改你在访达里选中的文件的名字",
+      "en": "Renames the files you selected in Finder"
     }
   }
 }

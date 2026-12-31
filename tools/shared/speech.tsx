@@ -1,10 +1,10 @@
 // 选说的是哪种语言。
-import { Choices, Field, program, say } from "atlas-sdk";
+import { Choices, Field, say, speech } from "atlas-sdk";
 import { resource } from "nsh";
 
-/** `auto` 是让程序自己听出来。 */
-export function SpeechLanguage(props: { program: string; value: string; auto?: boolean; onChange: (id: string) => void }) {
-  const all = resource(() => program.json<{ id: string; name: string }[]>(props.program, ["languages"]));
+/** `auto` 是自己听出来。 */
+export function SpeechLanguage(props: { value: string; auto?: boolean; onChange: (id: string) => void }) {
+  const all = resource(speech.languages);
   const first = ["zh-CN", "en-US", "yue-CN", "zh-TW", "ja-JP", "ko-KR"];
   const sorted = () => {
     const list = all() ?? (props.value ? [{ id: props.value, name: props.value }] : []);

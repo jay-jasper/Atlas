@@ -1,48 +1,41 @@
-import { beforeLeaving, Button, Choices, colors, fade, look, notify, openCommand, program, say, setChrome, setting, tool, widget } from "atlas-sdk";
+import { beforeLeaving, Button, Choices, colors, fade, look, notify, openCommand, say, setChrome, setting, tool, widget } from "atlas-sdk";
 import { cleanup, computed, effect, Scroll, signal, Text, View } from "nsh";
 import { saved } from "../shared/saved";
 import { Spark } from "../shared/Spark";
-import { canRead, Connect, restore } from "./Connect";
+import { canRead, claudeLimits, Connect, linked, restore } from "./Connect";
 import { alerts, left, level, type Limit, over, pace, parts, type Said } from "./limits";
+import { dayOf as dateOf } from "./logs";
+import { type Trouble, troubles } from "./status";
+import { count, type Counted, type Row } from "./store";
 
-interface Row {
-  day: string;
-  model: string;
-  /** 没走缓存的输入、写缓存、读缓存、输出。 */
-  fresh: number;
-  write: number;
-  read: number;
-  out: number;
-  /** 美元。没有就是不知道这个模型的价格。 */
-  cost?: number;
-}
-interface Usage {
-  rows: Row[];
-  /** 价格表有没有拿到。 */
-  priced: boolean;
-  /** Codex 自己记的订阅额度。 */
-  limits?: { at: string; plan: string; rows: { used: number; minutes: number; resets: number }[] };
+interface Usage extends Counted {
   /** Claude Code 的状态行里说的，没连上是空的。 */
-  claude?: Omit<Limit, "who">[];
-  /** 状态行连着没有。连上以后要等它下一次回答才有数。 */
-  linked?: boolean;
+  claude: Omit<Limit, "who">[];
 }
-interface Trouble { who: "claude" | "codex"; level: 1 | 2 | 3 }
 const usage = signal<Usage | null>(null);
 const at = signal<number | null>(null);
 const problem = signal("");
 const now = signal(Date.now());
 const said = saved<Said>("said", {});
 let running = false;
-async function load(): Promise<void> {
+async function load(again = false): Promise<void> {
   if (running) return;
   running = true;
-  await program.start<{ at?: number; done?: Usage }>("usage", [], {
-    message(m) { if (m.done) { usage.set(m.done); now.set(Date.now()); problem.set(""); show(); void remind().catch((error: unknown) => console.warn(String(error))); } else at.set(m.at ?? null); },
-    end({ code, err }) { running = false; at.set(null); if (code) problem.set(err.trim() || say("没读完", "Couldn’t finish reading")); },
-  }).catch((error: Error) => { running = false; problem.set(error.message); });
+  try {
+    const [counted, claude] = await Promise.all([count((done) => at.set(done), again), claudeLimits().catch((error: unknown) => (console.warn(String(error)), []))]);
+    usage.set({ ...counted, claude });
+    now.set(Date.now());
+    problem.set(counted.denied ? say("还没有允许读记录，点刷新再选一次", "Reading the logs isn’t allowed yet. Refresh to choose again") : "");
+    show();
+    void remind().catch((error: unknown) => console.warn(String(error)));
+  } catch (error) {
+    problem.set((error as Error).message || say("没读完", "Couldn’t finish reading"));
+  } finally {
+    running = false;
+    at.set(null);
+  }
 }
-const dayOf = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dayOf = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return dateOf(d); };
 const tokens = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
 const total = (r: Row) => r.fresh + r.write + r.read + r.out;
 const sum = (rows: Row[], of: (r: Row) => number) => rows.reduce((n, r) => n + of(r), 0);
@@ -121,7 +114,7 @@ function Show() {
   effect(() => {
     const who = asked().split(" ").filter(Boolean);
     if (!who.length) return;
-    const check = () => void program.json<Trouble[]>("usage", ["trouble", ...who], { seconds: 30 }).then((all) => trouble.set(all), (error: unknown) => console.warn(String(error)));
+    const check = () => void troubles(who as Trouble["who"][]).then((all) => trouble.set(all));
     check();
     const again = setInterval(check, 5 * 60_000);
     return () => clearInterval(again);
@@ -129,7 +122,7 @@ function Show() {
   const span = signal<"1" | "7" | "30" | "90">("7");
   const rows = () => (usage()?.rows ?? []).filter((r) => r.day > dayOf(Number(span())));
   const models = () => [...new Set(rows().map((r) => r.model))].map((model) => ({ model, rows: rows().filter((r) => r.model === model) })).sort((a, b) => sum(b.rows, (r) => r.cost ?? 0) - sum(a.rows, (r) => r.cost ?? 0) || sum(b.rows, total) - sum(a.rows, total));
-  effect(() => setChrome({ search: false, title: say("AI 用量", "AI usage"), status: problem() || (at() !== null ? say(`第一次要读完全部记录，${Math.round(at()! * 100)}%`, `Reading your history for the first time, ${Math.round(at()! * 100)}%`) : ""), actions: [{ title: say("刷新", "Refresh"), shortcut: "mod+r", run: load }, ...(canRead ? [{ title: say("从 Claude Code 读额度", "Read limits from Claude Code"), run: () => openCommand("claude") }] : [])] }));
+  effect(() => setChrome({ search: false, title: say("AI 用量", "AI usage"), status: problem() || (at() !== null ? say(`第一次要读完全部记录，${Math.round(at()! * 100)}%`, `Reading your history for the first time, ${Math.round(at()! * 100)}%`) : ""), actions: [{ title: say("刷新", "Refresh"), shortcut: "mod+r", run: () => load(true) }, ...(canRead ? [{ title: say("从 Claude Code 读额度", "Read limits from Claude Code"), run: () => openCommand("claude") }] : [])] }));
   const small = { fontSize: 13, lineHeight: 19, color: colors().sub } as const;
   return (
     <Scroll style={{ flex: 1 }}>
@@ -148,8 +141,8 @@ function Show() {
               <Each of={limits()} key={(l) => `${l.who} ${l.minutes}`}>{(l) => <Bar limit={l()} />}</Each>
               <If when={canRead && !usage()!.claude?.length && asked().includes("claude")}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <Text style={{ ...small, flex: 1 }}>{usage()!.linked ? say("Claude 的额度连上了，等 Claude Code 下一次回答就有", "Claude’s limits are connected and will appear after Claude Code’s next answer") : say("Claude 的额度可以从 Claude Code 的状态行读，要先连一下", "Claude’s limits can be read from Claude Code’s status line once you connect it")}</Text>
-                  <Button title={usage()!.linked ? say("看看", "Details") : say("看看怎么连", "See how")} onPress={() => openCommand("claude")} />
+                  <Text style={{ ...small, flex: 1 }}>{linked() ? say("Claude 的额度连上了，等 Claude Code 下一次回答就有", "Claude’s limits are connected and will appear after Claude Code’s next answer") : say("Claude 的额度可以从 Claude Code 的状态行读，要先连一下", "Claude’s limits can be read from Claude Code’s status line once you connect it")}</Text>
+                  <Button title={linked() ? say("看看", "Details") : say("看看怎么连", "See how")} onPress={() => openCommand("claude")} />
                 </View>
               </If>
               <If when={!canRead && asked().includes("claude")}><Text style={small}>{say("Claude 的额度现在只有 Mac 上能读。在 Claude Code 里输入 /usage 看", "Claude’s limits can only be read on a Mac for now. Type /usage in Claude Code")}</Text></If>
@@ -182,7 +175,7 @@ function Show() {
   );
 }
 beforeLeaving(restore);
-tool({ show: { view: () => <Show /> }, claude: { view: () => <Connect known={() => (usage()?.claude?.length ?? 0) > 0} changed={load} /> } }, () => {
+tool({ show: { view: () => <Show /> }, claude: { view: () => <Connect known={() => (usage()?.claude?.length ?? 0) > 0} changed={() => load()} /> } }, () => {
   void load();
   setInterval(() => void load(), 5 * 60_000);
 });

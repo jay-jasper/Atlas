@@ -1,31 +1,58 @@
-import { AppsSetting, beforeLeaving, colors, look, fade, program, say, setChrome, setting, Symbol, toast, Toggle, tool } from "atlas-sdk";
+import { AppsSetting, beforeLeaving, call, colors, fade, look, type MenuItem, menus, say, setChrome, setting, Symbol, toast, Toggle, tool } from "atlas-sdk";
 import { effect, type JSX, Scroll, signal, Text, untracked, View } from "nsh";
 
-interface Item {
-  id: string;
+interface Item extends Omit<MenuItem, "title"> {
   name: string;
-  on: boolean;
+  symbol: string;
+  /** 要先装哪个工具才能用。 */
+  needs?: string;
 }
-const items = signal<Item[]>([]);
-const wishes = () => JSON.stringify({ terminal: setting<string>("terminal") ?? "com.apple.Terminal", apps: setting<string[]>("apps") ?? [] });
+const fixed = (): Item[] => {
+  const [archives, images] = [say("压缩包", "Archives"), say("图片处理", "Image tools")];
+  const blank = say("未命名", "Untitled");
+  return [
+    { id: "newtxt", name: say("新建文本文件", "New Text File"), icon: "NSTouchBarComposeTemplate", symbol: "doc.badge.plus", action: { create: "txt", name: blank } },
+    { id: "newmd", name: say("新建 Markdown 文件", "New Markdown File"), icon: "NSTouchBarAddDetailTemplate", symbol: "text.badge.plus", action: { create: "md", name: blank } },
+    { id: "path", name: say("复制路径", "Copy Path"), icon: "NSTouchBarFolderTemplate", symbol: "folder", action: { copy: "path" } },
+    { id: "name", name: say("复制文件名", "Copy File Name"), icon: "NSTouchBarTagIconTemplate", symbol: "tag", action: { copy: "name" } },
+    { id: "terminal", name: say("在终端打开", "Open in Terminal"), icon: "NSTouchBarTextBoxTemplate", symbol: "terminal", action: { open: setting<string>("terminal") ?? "com.apple.Terminal", folder: true } },
+    // 链接只能打开有界面的命令，所以是 `share`，不是直接做事的 `send`
+    { id: "phone", name: say("传到手机", "Send to Phone"), icon: "NSTouchBarSendTemplate", symbol: "iphone", needs: say("扫码快传", "Scan to share"), action: { command: "atlas.scanshare/share" } },
+    { id: "look", name: say("看压缩包里面", "Look Inside Archive"), on: "archive", icon: "NSTouchBarQuickLookTemplate", symbol: "eye", needs: archives, action: { command: "atlas.archive/look" } },
+    { id: "pack", name: say("打包", "Make an Archive"), icon: "NSTouchBarDownloadTemplate", symbol: "archivebox", needs: archives, action: { command: "atlas.archive/pack" } },
+    { id: "imgsmall", name: say("压缩图片", "Compress Images"), on: "image", icon: "NSTouchBarExitFullScreenTemplate", symbol: "arrow.down.right.and.arrow.up.left", needs: images, action: { command: "atlas.images/shrink" } },
+    { id: "imgconvert", name: say("转换图片", "Convert Images"), on: "image", icon: "NSTouchBarRefreshTemplate", symbol: "photo", needs: images, action: { command: "atlas.images/convert" } },
+    { id: "rename", name: say("批量改名", "Rename Files"), icon: "NSTouchBarTextListTemplate", symbol: "character.cursor.ibeam", needs: say("批量改名", "Batch rename"), action: { command: "atlas.rename/names" } },
+    { id: "pdf", name: say("PDF 工具", "PDF Tools"), on: "pdf", icon: "NSTouchBarBookmarksTemplate", symbol: "doc.richtext", needs: say("PDF 工具", "PDF tools"), action: { command: "atlas.pdf/edit" } },
+    { id: "video", name: say("压缩视频", "Compress Videos"), on: "movie", icon: "NSTouchBarCommunicationVideoTemplate", symbol: "film", needs: say("视频处理", "Video tools"), action: { command: "atlas.video/shrink" } },
+  ];
+};
+/** 用户加的应用，每个一项，加了就放着。 */
+const OPENER = "open.";
+async function openers(): Promise<MenuItem[]> {
+  const chosen = await call<{ id: string; name: string }[]>("settings.apps", { id: "apps" });
+  return chosen.map(({ id, name }) => ({ id: OPENER + id, title: say(`用“${name}”打开`, `Open in ${name}`), icon: "NSTouchBarOpenInBrowserTemplate", action: { open: id } }));
+}
+const itemOf = ({ name, symbol: _, needs: __, ...item }: Item): MenuItem => ({ ...item, title: name });
+/** 放着的编号。以系统里真的有的为准：用户也能在系统设置里删。 */
+const placed = signal<string[]>([]);
+const wishes = () => JSON.stringify([setting<string>("terminal"), setting<string[]>("apps"), look().language]);
 let last: Promise<unknown> = Promise.resolve();
-/** 一件一件做：连着点几个开关，不会两边同时写“服务”文件夹。 */
+/** 一件一件做：连着点几个开关，后一次看得到前一次放好的。 */
 function inTurn<T>(job: () => Promise<T>): Promise<T> {
   const next = last.then(job);
   last = next.catch(() => {});
   return next;
 }
-/** 读有哪些、开着哪些。换了终端、加减了应用，程序会顺手把放着的改对。 */
-const load = () => inTurn(async () => items.set(await program.json<Item[]>("contextmenu", ["list", wishes()]))).catch((error: Error) => toast(error.message, true));
-
-/** 每一项的图，和要先装哪个工具才能用。 */
-const about = (): Record<string, { symbol: string; needs?: string }> => ({
-  newtxt: { symbol: "doc.badge.plus" }, newmd: { symbol: "text.badge.plus" }, path: { symbol: "folder" }, name: { symbol: "tag" }, terminal: { symbol: "terminal" },
-  phone: { symbol: "iphone", needs: say("扫码快传", "Scan to share") },
-  look: { symbol: "eye", needs: say("压缩包", "Archives") }, pack: { symbol: "archivebox", needs: say("压缩包", "Archives") },
-  imgsmall: { symbol: "arrow.down.right.and.arrow.up.left", needs: say("图片处理", "Image tools") }, imgconvert: { symbol: "photo", needs: say("图片处理", "Image tools") },
-  rename: { symbol: "character.cursor.ibeam", needs: say("批量改名", "Batch rename") }, pdf: { symbol: "doc.richtext", needs: say("PDF 工具", "PDF tools") }, video: { symbol: "film", needs: say("视频处理", "Video tools") },
+/** 照用户现在定的收拾一遍：换了终端、换了语言的重写，加了的应用放上，去掉的拿走。`flip` 是刚点的那一项。 */
+const tidy = (flip?: { id: string; on: boolean }) => inTurn(async () => {
+  const [now, more] = await Promise.all([menus.list(), openers()]);
+  const on = (id: string) => (id === flip?.id ? flip.on : now.includes(id));
+  const want = [...fixed().filter((item) => on(item.id)).map(itemOf), ...more];
+  // 什么都没放、也不用放时不去要权限
+  placed.set(want.length || now.length ? await menus.install(want) : []);
 });
+const load = () => tidy().catch((error: Error) => toast(error.message, true));
 
 const Group = (props: { title: string; note: string; children?: JSX.Element }) => (
   <View style={{ gap: 9 }}>
@@ -54,35 +81,31 @@ function Items() {
   setChrome({ search: false, title: say("右键菜单里放什么", "Choose menu items") });
   const change = async (item: Item, on: boolean) => {
     try {
-      const now = await inTurn(() => program.json<boolean>("contextmenu", ["set", item.id, on ? "on" : "off", wishes()]));
-      items.set(items().map((i) => (i.id === item.id ? { ...i, on: now } : i)));
+      await tidy({ id: item.id, on });
+      if (on && !placed().includes(item.id)) toast(say("这台电脑上没装这个终端，到设置里换一个", "That terminal app isn’t installed. Choose another in settings"), true);
     } catch (error) {
       toast((error as Error).message, true);
-      void load();
+      placed.set(await menus.list());
     }
   };
   const Rows = (props: { of: Item[] }) => (
     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
       <Each of={props.of} key={(item) => item.id}>
-        {(item) => {
-          const needs = () => about()[item().id]?.needs;
-          return <Row symbol={about()[item().id]?.symbol ?? "circle"} label={item().name} note={needs() && say(`要先装“${needs()}”`, `Needs “${needs()}”`)} value={item().on} onChange={(on) => change(item(), on)} />;
-        }}
+        {(item) => <Row symbol={item().symbol} label={item().name} note={item().needs && say(`要先装“${item().needs}”`, `Needs “${item().needs}”`)} value={placed().includes(item().id)} onChange={(on) => change(item(), on)} />}
       </Each>
     </View>
   );
-  const plain = (item: Item) => !about()[item.id]?.needs;
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 24, gap: 24 }}>
         <Group title={say("新建、复制、打开", "Create, copy and open")} note={say("选中文件或文件夹再点右键，在“快速操作”或“服务”里。刚打开的要等几秒才出现", "Right-click a file or folder and look in Quick Actions or Services. New ones take a few seconds to show up")}>
-          <Rows of={items().filter(plain)} />
+          <Rows of={fixed().filter((item) => !item.needs)} />
         </Group>
         <Group title={say("用这些应用打开", "Open in these apps")} note={say("每加一个，右键里就多一条“用它打开”。去掉就没了", "Each app you add gets its own “Open in” item. Remove it here and the item goes too")}>
           <AppsSetting id="apps" label={say("用这些应用打开", "Open in these apps")} />
         </Group>
         <Group title={say("交给 Atlas 里别的工具", "Hand over to other Atlas tools")} note={say("右键选中的文件，直接在那个工具里打开", "Opens the files you right-clicked in that tool")}>
-          <Rows of={items().filter((item) => !plain(item))} />
+          <Rows of={fixed().filter((item) => item.needs)} />
         </Group>
       </View>
     </Scroll>
@@ -99,5 +122,5 @@ function followWishes(): void {
 }
 
 // 工具没了，菜单里的几条就是死的，先拿掉
-beforeLeaving(() => inTurn(() => program.json("contextmenu", ["clear"])));
+beforeLeaving(() => inTurn(menus.clear));
 tool({ items: { view: () => <Items /> } }, followWishes);

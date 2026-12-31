@@ -1,11 +1,10 @@
 // 一页开关。左边上面是开关，亮着就是开；下面一排键是锁屏、睡眠这些，按了就做；右边直接找系统设置的哪一页。
-import { accent, Act, AppsSetting, BAR, Desk, DeskBar, fade, inkOn, Looks, Nothing, openCommand, openInAtlas, page, perform, say, SearchBox, SettingGroup, Shortcuts, Symbol } from "atlas-sdk";
+import { accent, Act, AppsSetting, BAR, Desk, DeskBar, fade, inkOn, Looks, Nothing, openCommand, openInAtlas, page, perform, say, SearchBox, SettingGroup, Shortcuts, type Switch, Symbol, system } from "atlas-sdk";
 import { cleanup, computed, Image, type InputRef, keymap, List, Scroll, signal, Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
 import { type Deed, deeds } from "./deeds";
 import { find, load as loadPages, openPage, pages } from "./pages";
-import { list, set, type Switch } from "./switches";
 
 const SYMBOLS: Record<string, string> = {
   dark: "moon.fill", night: "sunset.fill", truetone: "sun.max.fill", mic: "mic.slash.fill", sound: "speaker.slash.fill", wifi: "wifi", bluetooth: "dot.radiowaves.left.and.right",
@@ -47,14 +46,14 @@ export function Board(props: { settings: boolean }) {
 function Panel() {
   const all = signal<Switch[] | null>(null);
   const problem = signal("");
-  const load = () => list().then((found) => { all.set(found); problem.set(""); }, (error: Error) => problem.set(error.message));
+  const load = () => system.switches().then((found) => { all.set(found); problem.set(""); }, (error: Error) => problem.set(error.message));
   void load();
   // 在别处改了，回到窗口时跟上
   const stop = currentWindow().on("focusChange", ({ focused }) => focused && void load());
   cleanup(stop);
   const flip = (one: Switch) => perform(async () => {
     try {
-      const { on } = await set(one.id, !one.on);
+      const { on } = await system.setSwitch(one.id, !one.on);
       all.update((now) => now && now.map((s) => (s.id === one.id ? { ...s, on } : s)));
     } catch (error) {
       await load();

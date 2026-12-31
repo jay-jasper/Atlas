@@ -16,13 +16,12 @@ export interface Web {
   auth: Auth;
   /** 密钥那一格叫什么。 */
   name: string;
-  token: string;
   /** 另外带上的请求头和表单，一行一样。 */
   more: string;
   /** 链接在回答的哪里，几处用逗号隔开。 */
   pick: string;
 }
-const BLANK: Web = { url: "", field: "", auth: "bearer", name: "", token: "", more: "", pick: "" };
+const BLANK: Web = { url: "", field: "", auth: "bearer", name: "", more: "", pick: "" };
 
 interface Known {
   title: () => string;
@@ -46,7 +45,7 @@ export const HOSTS = {
 export type Host = keyof typeof HOSTS;
 
 export const EMPTY = {
-  kind: "s3" as "s3" | "web", end: "", region: "", bucket: "", key: "", secret: "", base: "", path: "{year}/{month}/{random}.{ext}", inHost: false, copy: "link",
+  kind: "s3" as "s3" | "web", end: "", region: "", bucket: "", key: "", base: "", path: "{year}/{month}/{random}.{ext}", inHost: false, copy: "link",
   host: "lsky" as Host, webs: {} as Partial<Record<Host, Web>>,
 };
 export type Store = typeof EMPTY;
@@ -61,10 +60,12 @@ export function filled(store: Store): Web {
   const bare = /^(\w+:\/\/)?[^/?#]+\/?$/.test(typed);
   return { ...web, ...set, url: url ?? (path && bare ? typed.replace(/\/$/, "") + path : typed) };
 }
-/** 交给本地程序的，只有现在用的那一处，别处的密钥不带。 */
-export function wanted(store: Store): Record<string, unknown> {
-  const { kind, end, region, bucket, key, secret, base, path, inHost } = store;
-  return kind === "s3" ? { kind, end, region, bucket, key, secret, base, path, inHost } : { kind, ...filled(store) };
-}
-/** 填够了没有。 */
-export const ready = (store: Store) => (store.kind === "s3" ? store.bucket !== "" : filled(store).url !== "" && (filled(store).auth === "none" || store.host === "own" || mine(store).token !== ""));
+/** 密钥存成什么名字：每个图床各记各的，换来换去不会把这家的密钥送到那家。 */
+export const keyOf = (store: Store) => (store.kind === "s3" ? "s3" : `web.${store.host}`);
+/** 密钥用在哪个地址。 */
+export const homeOf = (store: Store) => {
+  const typed = (store.kind === "s3" ? store.end : filled(store).url).trim();
+  return typed === "" || typed.includes("://") ? typed : `https://${typed}`;
+};
+/** 填够了没有；`has` 是密钥存过。 */
+export const ready = (store: Store, has: boolean) => (store.kind === "s3" ? store.bucket !== "" : filled(store).url !== "" && (filled(store).auth === "none" || store.host === "own" || has));

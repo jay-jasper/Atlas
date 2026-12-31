@@ -1,5 +1,5 @@
-// 取样程序：一直开着，读到的都放在这里。谁在看、菜单栏里放了什么，决定它多勤快。
-import { db, menuBar, notify, program, type Running, say, setting, widget } from "atlas-sdk";
+// 量到的都放在这里，Atlas 在量。谁在看、菜单栏里放了什么，决定量得多勤。
+import { db, menuBar, notify, say, setting, type StatKind, type Stats, system, widget, why } from "atlas-sdk";
 import { cleanup, computed, effect, signal, untracked } from "nsh";
 import { windowState } from "nsh/desktop";
 import { saved } from "../shared/saved";
@@ -71,12 +71,36 @@ export function verdict(): Verdict | null {
   return now && open && open.at < now.since && (cause === "memory" || open.who[0]?.name === now.row?.name) ? { ...now, since: open.at } : now;
 }
 
-const helper = signal<Running | null>(null);
-/** 取样程序重新启动过几次：它不记得原来多勤快，要再说一遍。 */
-const born = signal(0);
 const plan = computed(() => JSON.stringify(planOf(eyes(), menuBar.on() ? readPieces(setting("bar")) : [], limits().heat > 0)));
-/** 马上再取一次。 */
-export const refresh = () => void helper()?.send(plan());
+/** 正在听的两件：各样的数，和程序列表。`how` 是照什么听的，变了就换一件。 */
+const ears = { stats: { how: "", stop: () => {} }, list: { how: "", stop: () => {} } };
+let turn: Promise<unknown> = Promise.resolve();
+/** 先开新的再停旧的：Atlas 接着上一次的数减，换快慢时不会断一拍。 */
+async function swap(what: keyof typeof ears, how: string, open: () => Promise<() => void>): Promise<void> {
+  const old = ears[what];
+  if (old.how === how) return;
+  ears[what] = { how, stop: how ? await open() : () => {} };
+  old.stop();
+}
+const FAST: StatKind[] = ["cpu", "memory", "disk", "network", "space"];
+/** 排着队换，改得再快也不会多出来。 */
+function tune(next: string): Promise<unknown> {
+  const { every, slow, list } = JSON.parse(next) as ReturnType<typeof planOf>;
+  const fell = (code: string) => { for (const one of Object.values(ears)) one.how = ""; problem.set(why(code) || say("它自己退出了", "it quit")); };
+  return (turn = turn.then(async () => {
+    await swap("stats", JSON.stringify([every, slow]), () => system.stats([...FAST, ...(Object.keys(slow) as Slow[])], { every, slower: slow }, (now) => void take(sampleOf(now)), fell));
+    await swap("list", list ? String(list) : "", () => system.stats(["programs"], { every: list }, ({ programs }) => hear(programs), fell));
+  }).catch((error: unknown) => problem.set(error instanceof Error ? error.message : String(error))));
+}
+/** 马上再列一次程序。 */
+export function refresh(): void {
+  void turn.then(() => { ears.list.stop(); ears.list = { how: "", stop: () => {} }; return tune(untracked(plan)); });
+}
+/** 还没问到的先空着：磁盘剩多少，系统头一次要算两秒。 */
+const sampleOf = (now: Partial<Stats>): Sample => ({
+  cpu: now.cpu!.all, cores: now.cpu!.cores, memory: now.memory!, ...now.disk!, ...now.network!, free: now.space?.free ?? 0, size: now.space?.size ?? 0,
+  gpu: now.gpu ?? null, heat: now.heat ?? null, power: now.power ?? null, fans: now.fans ?? [], battery: now.battery ?? null, address: now.address ?? null, disks: now.disks ?? [],
+});
 
 /** 首页卡片，十秒换一次就够。 */
 let carded = 0;
@@ -183,38 +207,25 @@ async function take(sample: Sample): Promise<void> {
   ]);
 }
 
-type Message = Sample | { has: Slow[] } | { programs?: Process[]; apps?: App[]; icons?: Record<string, string>; failed?: string };
-function hear(message: Message): void {
-  if ("cpu" in message) return void take(message);
-  if ("has" in message) {
-    has.set(message.has);
-    // 等新程序的编号记好了再和它说
-    return void setTimeout(() => born.update((n) => n + 1), 0);
+function hear(message: Stats["programs"]): void {
+  if (message.failed !== undefined) {
+    // 这次没读到就留着刚才的
+    if (eyes().list) listing.update((old) => ({ ...old, failed: why(message.failed!) }));
+    return;
   }
-  if (message.icons && Object.keys(message.icons).length) icons.update((all) => ({ ...all, ...message.icons }));
-  if (proof && message.programs) learn(merge(message.programs, message.apps ?? [], icons()));
+  if (Object.keys(message.icons).length) icons.update((all) => ({ ...all, ...message.icons }));
+  if (proof) learn(merge(message.programs, message.apps, icons()));
   if (!eyes().list) return;
-  // 这次没读到就留着刚才的
-  listing.update((old) => (message.failed ? { ...old, failed: message.failed } : { programs: message.programs, apps: message.apps }));
+  listing.set({ programs: message.programs, apps: message.apps });
   const s = untracked(latest);
   if (s) decide(s);
 }
-async function launch(): Promise<void> {
-  helper.set(await program.start<Message>("sysmon", [], { message: hear, end: ({ err }) => problem.set(err.trim() || say("它自己退出了", "it quit")), keep: true }));
-}
-/** 取数的程序停了，用户点“重新开始”。 */
+/** 量不到了，用户点“重新开始”。 */
 export async function restart(): Promise<void> {
-  const old = untracked(helper);
-  helper.set(null);
-  await old?.stop().catch(() => {}); // 多半已经没了
-  await launch();
   problem.set("");
+  await tune(untracked(plan));
 }
 export async function start(): Promise<void> {
-  effect(() => {
-    born();
-    void helper()?.send(plan());
-  });
   // 放慢的应用又开了新的进程，跟着放慢
   effect(() => { const all = rows(); if (all) void untracked(() => follow(all)); });
   await db.run([{ sql: "CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, cpu REAL, memory REAL, down REAL, up REAL)" }, { sql: "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, full INTEGER, cycles INTEGER)" }]);
@@ -226,5 +237,6 @@ export async function start(): Promise<void> {
     if (Date.now() - last < 10 * 60_000) spot.resume({ ...one });
     else await keep({ ...one, until: Math.max(one.at, last) });
   }
-  await launch();
+  void system.kinds().then((all) => has.set(all.filter((kind): kind is Slow => ["gpu", "heat", "power", "fans", "battery"].includes(kind))), (error: unknown) => console.warn(String(error)));
+  effect(() => void tune(plan()));
 }

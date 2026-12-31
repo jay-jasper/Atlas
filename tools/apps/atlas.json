@@ -13,7 +13,7 @@
     "en": "It opens with two facts: how many apps you haven’t opened in six months and how much they take, and how many have an update. Click either one for the list.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app, each with the reason it’s listed. Sure matches are ticked for you. Anything matched by name only, or shared with another app, isn’t. Games, virtual machines, downloaded models and browser profiles are never ticked for you. Nothing is touched until you confirm. It all moves to the Trash, and you can put it back until you empty it. Apps installed with Homebrew are recognized, and you get the command to uninstall them. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. Versions that can’t be compared are listed separately. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself, it takes you to where you can."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos"
@@ -184,13 +184,43 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "看装了哪些应用、各占多大；退出你要卸载的应用，把它和它留下的文件移到废纸篓，有些要管理员密码；查新版本时，向 App Store、应用自己的更新地址、Homebrew 和 GitHub 问版本号",
-      "en": "Sees which apps are installed and their size. Quits the app you uninstall and moves it and its files to the Trash; some need an admin password. When checking for updates, asks the App Store, each app’s update address, Homebrew and GitHub for version numbers"
+    "apps.read": {
+      "zh": "列出装了哪些应用、各占多大、多久没用；卸过的还能放回去的也在这里",
+      "en": "Lists your apps with their size and when you last used them, and what you uninstalled and can still put back"
+    },
+    "apps.remove": {
+      "zh": "找出应用留下的文件；你确认以后退出它，把你勾的移到废纸篓，有些要管理员密码",
+      "en": "Finds what an app leaves behind. Once you confirm, quits the app and moves what you ticked to the Trash. Some items need an admin password"
+    },
+    "apps.updates": {
+      "zh": "你要查的时候，向 App Store、应用自己的更新地址、Homebrew 和 GitHub 问版本号",
+      "en": "When you ask, checks the App Store, each app’s update address, Homebrew and GitHub for version numbers"
+    },
+    "shell:brew": {
+      "zh": "问 Homebrew 哪些命令行程序有新版本，只问，不更新",
+      "en": "Asks Homebrew which command-line programs have updates. It only asks, never updates"
+    },
+    "apps.open": {
+      "zh": "打开应用，让它自己更新",
+      "en": "Opens an app so it can update itself"
+    },
+    "links.open": {
+      "zh": "到 App Store 或者应用的网站去更新",
+      "en": "Opens the App Store or the app’s website so you can update"
     },
     "clipboard.write": {
       "zh": "复制更新和卸载用的命令",
       "en": "Copies the update and uninstall commands"
+    }
+  },
+  "runs": {
+    "outdated": {
+      "program": "brew",
+      "args": [
+        "outdated",
+        "--formula",
+        "--json=v2"
+      ]
     }
   }
 }

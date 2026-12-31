@@ -1,8 +1,9 @@
 import { expect, test } from "nsh/test";
-import { find, type MenuItem } from "../shared/menus";
+import type { AppMenuItem } from "atlas-sdk";
+import { find } from "../shared/menus";
 import { clashing } from "./clash";
 
-const item = (titles: string[], said: string[], keys = "⌘A") => ({ path: titles.join(), titles, find: said, keys, on: true, checked: false }) as MenuItem;
+const item = (titles: string[], said: string[], keys = "⌘A") => ({ pid: 1, path: titles.join(), titles, find: said, keys, on: true, checked: false }) as AppMenuItem;
 const all = [
   item(["文件", "新建窗口"], ["文件\nwenjian\nwj", "新建窗口\nxinjianchuangkou\nxjck"], "⌘N"),
   item(["编辑", "重做"], ["编辑\nbianji\nbj", "重做\nchongzuo\ncz"], "⇧⌘Z"),

@@ -43,7 +43,7 @@ export function Bench() {
   keymap.bind("mod+enter", () => void go(), always);
   keymap.bind("mod+.", () => cancel(), always);
   keymap.bind("mod+o", () => void pick(), always);
-  keymap.bind("mod+shift+f", () => { if (outs().length) void perform(() => reveal("images", outs())); }, always);
+  keymap.bind("mod+shift+f", () => { if (outs().length) void perform(() => reveal(undefined, outs())); }, always);
 
   return (
     <Desk>

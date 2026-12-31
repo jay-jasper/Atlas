@@ -1,37 +1,18 @@
-import { beforeLeaving, Button, Choices, colors, Field, Form, List, openCommand, program, say, searchText, setChrome, TextField, toast, tool } from "atlas-sdk";
+import { beforeLeaving, Button, Choices, colors, Field, Form, List, type LinkRule, type LinkRules, links, openCommand, say, searchText, setChrome, TextField, toast, tool } from "atlas-sdk";
 import { effect, resource, signal, Text, View } from "nsh";
-import { appName, apps } from "../shared/apps";
+import { appList, appName } from "../shared/appList";
 
-interface Rule {
-  /** 域名，`*.a.com` 含子域名。 */
-  match?: string;
-  /** 从哪个应用点的。 */
-  from?: string;
-  to: string;
-  profile?: string;
-}
-interface Browser {
-  id: string;
-  name: string;
-  icon: string;
-  profiles: { folder: string; name: string }[];
-}
-interface State {
-  on: boolean;
-  rules: { rules: Rule[]; fallback: string; profile?: string; key: string };
-  browsers: Browser[];
-}
 const round = signal(0);
-const state = resource(async () => (round(), program.json<State>("browser", ["state"])));
+const state = resource(() => ({ n: round() }), () => links.look());
 const again = () => round.update((n) => n + 1);
-const save = async (rules: State["rules"]) => { await program.json("browser", ["save"], { input: JSON.stringify(rules) }); again(); };
+const save = async (rules: LinkRules) => { await links.save(rules); again(); };
 /** 浏览器和它的用户配置，合成一个值好放进选单。 */
 const joined = (id: string, profile?: string) => (profile ? `${id}\n${profile}` : id);
 const targets = () => (state()?.browsers ?? []).flatMap((b) => (b.profiles.length ? b.profiles.map((p) => ({ value: joined(b.id, p.folder), title: `${b.name}  ${p.name}` })) : [{ value: b.id, title: b.name }]));
 const nameOf = (id: string, profile?: string) => targets().find((t) => t.value === joined(id, profile))?.title ?? targets().find((t) => t.value.split("\n")[0] === id)?.title ?? say("已经卸载的浏览器", "A browser that’s gone");
 const split = (value: string) => { const [id, profile] = value.split("\n"); return { to: id!, profile }; };
 async function turn(on: boolean): Promise<void> {
-  await program.json("browser", [on ? "on" : "off"], { seconds: 120 });
+  await (on ? links.handle() : links.release());
   again();
   toast(on ? say("以后点的链接会按规则打开", "Links now open by your rules") : say("换回原来的浏览器了", "Your previous browser is back"));
 }
@@ -44,7 +25,7 @@ function All() {
       items={rows().filter((r) => `${r.match ?? ""} ${r.from ?? ""} ${nameOf(r.to, r.profile)}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
       loading={state.loading() && !state()}
       id={(r) => String(r.n)}
-      title={(r) => [r.match, r.from && say(`从 ${appName("browser", r.from)} 点的`, `Clicked in ${appName("browser", r.from)}`)].filter(Boolean).join("  ")}
+      title={(r) => [r.match, r.from && say(`从 ${appName(r.from)} 点的`, `Clicked in ${appName(r.from)}`)].filter(Boolean).join("  ")}
       detail={(r) => nameOf(r.to, r.profile)}
       selectFirst={searchText() !== ""}
       placeholder={say("找规则", "Find a rule")}
@@ -67,12 +48,12 @@ function All() {
 }
 function Edit(props: { id?: string }) {
   const at = props.id === undefined ? -1 : Number(props.id);
-  const rule = signal<Rule | null>(null);
+  const rule = signal<LinkRule | null>(null);
   effect(() => { if (state() && !rule()) rule.set(state()!.rules.rules[at] ?? { match: "", from: "", to: targets()[0]?.value.split("\n")[0] ?? "", profile: targets()[0]?.value.split("\n")[1] }); });
-  const change = (next: Partial<Rule>) => rule.set({ ...rule()!, ...next });
+  const change = (next: Partial<LinkRule>) => rule.set({ ...rule()!, ...next });
   const ok = () => !!(rule()?.match?.trim() || rule()?.from?.trim()) && !!rule()?.to;
   const store = async () => {
-    const one: Rule = { ...rule()!, match: rule()!.match?.trim(), from: rule()!.from?.trim() };
+    const one: LinkRule = { ...rule()!, match: rule()!.match?.trim(), from: rule()!.from?.trim() };
     const all = state()!.rules.rules;
     await save({ ...state()!.rules, rules: at >= 0 ? all.map((r, n) => (n === at ? one : r)) : [one, ...all] });
     await openCommand("list");
@@ -82,7 +63,7 @@ function Edit(props: { id?: string }) {
     <If when={rule()}>
       <Form>
         <TextField testID="match" label={say("网址是", "Address")} note={say("例如 github.com；*.example.com 含子域名；example.com/docs* 只管那一部分。空着就是什么网址都行", "For example github.com. *.example.com includes subdomains, and example.com/docs* covers only that part. Leave empty for any address")} value={rule()!.match ?? ""} onChange={(match) => change({ match })} autoFocus />
-        <Field label={say("从哪个应用点的", "Clicked in")}><Choices label={say("从哪个应用点的", "Clicked in")} value={rule()!.from ?? ""} options={[{ value: "", title: say("哪个都行", "Any app") }, ...apps("browser").map((a) => ({ value: a.id, title: a.name }))]} onChange={(from) => change({ from })} /></Field>
+        <Field label={say("从哪个应用点的", "Clicked in")}><Choices label={say("从哪个应用点的", "Clicked in")} value={rule()!.from ?? ""} options={[{ value: "", title: say("哪个都行", "Any app") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={(from) => change({ from })} /></Field>
         <Field label={say("用它打开", "Open in")}><Choices label={say("用它打开", "Open in")} value={joined(rule()!.to, rule()!.profile)} options={targets()} onChange={(value) => change(split(value))} /></Field>
       </Form>
     </If>
@@ -94,10 +75,10 @@ function Setup() {
     <If when={state()}>
       <Form>
         <Field label={say("没有规则的链接", "Links without a rule")}><Choices label={say("没有规则的链接", "Links without a rule")} value={joined(state()!.rules.fallback, state()!.rules.profile)} options={targets()} onChange={(value) => { const { to, profile } = split(value); void save({ ...state()!.rules, fallback: to, profile }); }} /></Field>
-        <Field label={say("点链接时按住它，自己选", "Hold while clicking to choose")} note={say("选的时候能勾“以后都用它”，就成了一条规则", "Tick “Always” while choosing to make a rule")}><Choices label={say("按住的键", "Key")} value={state()!.rules.key} options={[{ value: "option", title: "Option ⌥" }, { value: "shift", title: "Shift ⇧" }, { value: "control", title: "Control ⌃" }, { value: "", title: say("不用", "Off") }]} onChange={(key) => void save({ ...state()!.rules, key })} /></Field>
+        <Field label={say("点链接时按住它，自己选", "Hold while clicking to choose")} note={say("选的时候能勾“以后都用它”，就成了一条规则", "Tick “Always” while choosing to make a rule")}><Choices label={say("按住的键", "Key")} value={state()!.rules.key} options={[{ value: "option", title: "Option ⌥" }, { value: "shift", title: "Shift ⇧" }, { value: "control", title: "Control ⌃" }, { value: "", title: say("不用", "Off") }]} onChange={(key) => void save({ ...state()!.rules, key: key as LinkRules["key"] })} /></Field>
       </Form>
     </If>
   );
 }
-beforeLeaving(() => program.json("browser", ["off"], { seconds: 55 }));
+beforeLeaving(() => links.release());
 tool({ list: { view: () => <All /> }, rule: { view: (input) => <Edit id={input.id || undefined} /> }, setup: { view: () => <Setup /> }, on: { run: () => turn(true) }, off: { run: () => turn(false) } });

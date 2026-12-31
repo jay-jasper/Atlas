@@ -1,16 +1,16 @@
-import { Choices, closePanel, Field, Form, program, say, setChrome, tool } from "atlas-sdk";
+import { camera, type CameraLook, Choices, closePanel, Field, Form, say, setChrome, tool } from "atlas-sdk";
 import { resource } from "nsh";
-import { helper } from "../shared/helper";
 import { saved } from "../shared/saved";
+import { shown } from "../shared/shown";
 
 const options = saved("options", { camera: "", round: true, size: 260 });
-const mirror = helper("mirror");
+const mirror = shown<CameraLook>(camera.show);
 function Setup() {
   setChrome({ search: false, title: say("手镜设置", "Mirror settings") });
-  const all = resource(() => program.json<{ id: string; name: string }[]>("mirror", ["cameras"]));
+  const all = resource(() => camera.list());
   const change = async (next: Partial<ReturnType<typeof options>>) => {
     await options.set({ ...options(), ...next });
-    if (mirror.on()) await mirror.send(options());
+    if (mirror.on()) await mirror.show(options());
   };
   return (
     <Form>
@@ -32,7 +32,7 @@ tool({
       if (mirror.on()) return mirror.stop();
       await options.ready;
       closePanel();
-      await mirror.send(options());
+      await mirror.show(options());
     },
   },
   setup: { view: () => <Setup /> },

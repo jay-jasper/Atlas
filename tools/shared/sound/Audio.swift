@@ -27,9 +27,12 @@ struct Property {
         var (a, value) = (address, value)
         return AudioObjectSetPropertyData(id, &a, 0, nil, UInt32(MemoryLayout<T>.size), &value) == noErr
     }
-    func watch(_ changed: @escaping () -> Void) {
+    /// 返回不听了用的。
+    @discardableResult func watch(_ changed: @escaping () -> Void) -> () -> Void {
         var a = address
-        AudioObjectAddPropertyListenerBlock(id, &a, .main) { _, _ in changed() }
+        let heard: AudioObjectPropertyListenerBlock = { _, _ in changed() }
+        AudioObjectAddPropertyListenerBlock(id, &a, .main, heard)
+        return { [id] in AudioObjectRemovePropertyListenerBlock(id, &a, .main, heard) }
     }
 }
 let audioSystem = AudioObjectID(kAudioObjectSystemObject)
@@ -62,7 +65,7 @@ final class SoundTap {
     init(only: [AudioObjectID]?, mute: Bool = false, output: String? = nil, _ got: @escaping (AVAudioPCMBuffer, UnsafeMutableAudioBufferListPointer, UnsafePointer<AudioTimeStamp>) -> Void) throws {
         let wanted = only.map { CATapDescription(stereoMixdownOfProcesses: $0) } ?? CATapDescription(stereoGlobalTapButExcludeProcesses: [Property(audioSystem, kAudioHardwarePropertyTranslatePIDToProcessObject).own].compactMap { $0 })
         (wanted.isPrivate, wanted.muteBehavior) = (true, mute ? .mutedWhenTapped : .unmuted)
-        let failed = { (code: OSStatus) in Problem("系统没让 Atlas 听这个声音（\(code)）。到“系统设置 › 隐私与安全性 › 录屏与系统录音”里看看", "macOS didn’t let Atlas hear this (\(code)). Check System Settings › Privacy & Security › Screen & System Audio Recording") }
+        let failed = { (code: OSStatus) in Problem("系统没让 Atlas 听这个声音（\(code)）。到“系统设置 › 隐私与安全性 › 录屏与系统录音”里看看", "macOS didn’t let Atlas hear this (\(code)). Check System Settings › Privacy & Security › Screen & System Audio Recording", code: "system:audio") }
         var code = AudioHardwareCreateProcessTap(wanted, &tap)
         guard code == noErr else { throw failed(code) }
         guard var shape = Property(tap, kAudioTapPropertyFormat).read(AudioStreamBasicDescription()), let format = AVAudioFormat(streamDescription: &shape) else { AudioHardwareDestroyProcessTap(tap); throw failed(-1) }
@@ -104,18 +107,19 @@ final class Following {
     private var tap: SoundTap?
     private var now = Set<AudioObjectID>()
     private var ended = false
+    private var watching: [() -> Void] = []
     /// `app` 不写就是整个系统。`got` 在声音线程上叫：声音、第几秒（和 `CMClock` 同一个钟）。
     init(_ app: String?, _ got: @escaping (AVAudioPCMBuffer, Double) -> Void) throws {
         (self.app, self.got) = (app, got)
         now = mine()
         try open()
-        Property(audioSystem, kAudioHardwarePropertyDefaultOutputDevice).watch { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { try? self?.open() } }
+        watching.append(Property(audioSystem, kAudioHardwarePropertyDefaultOutputDevice).watch { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { try? self?.open() } })
         guard app != nil else { return }
-        Property(audioSystem, kAudioHardwarePropertyProcessObjectList).watch { [weak self] in
+        watching.append(Property(audioSystem, kAudioHardwarePropertyProcessObjectList).watch { [weak self] in
             guard let self else { return }
             let next = mine()
             if next != now { now = next; try? open() }
-        }
+        })
     }
     private func mine() -> Set<AudioObjectID> { app == nil ? [] : Set(soundings().filter { owner(of: $0)?.bundleIdentifier == app }.map(\.object)) }
     private func open() throws {
@@ -125,7 +129,7 @@ final class Following {
         if ended || app != nil && now.isEmpty { return }
         tap = try SoundTap(only: app == nil ? nil : Array(now)) { [got] buffer, _, time in got(buffer, AVAudioTime.seconds(forHostTime: time.pointee.mHostTime)) }
     }
-    func stop() { ended = true; tap?.stop(); tap = nil }
+    func stop() { ended = true; watching.forEach { $0() }; watching = []; tap?.stop(); tap = nil }
 }
 /// 声音有多响，分贝。
 func loudness(_ buffer: AVAudioPCMBuffer) -> Float {

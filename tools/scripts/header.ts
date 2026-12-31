@@ -1,3 +1,5 @@
+import { say } from "atlas-sdk";
+
 // 读脚本开头的注释：和 Raycast 的脚本命令一样写法，拿来就能用。
 export type Mode = "fullOutput" | "compact" | "silent" | "inline";
 export interface Argument {
@@ -58,4 +60,26 @@ export function idOf(path: string): string {
   let hash = 5381;
   for (const c of path) hash = (hash * 33 + c.codePointAt(0)!) % 4294967291;
   return `run-${hash.toString(36)}`;
+}
+/** 名字里的数字按大小排，`2` 在 `10` 前面，和访达一样。 */
+export function byName(a: string, b: string): number {
+  const cut = (text: string) => text.toLowerCase().match(/\d+|\D+/g) ?? [];
+  const [x, y] = [cut(a), cut(b)];
+  for (let n = 0; n < Math.min(x.length, y.length); n++) {
+    const [p, q] = [x[n]!, y[n]!];
+    const both = /^\d/.test(p) && /^\d/.test(q);
+    const order = both ? Number(p) - Number(q) : p < q ? -1 : p > q ? 1 : 0;
+    if (order) return order;
+  }
+  return x.length - y.length;
+}
+/** 一个写好开头的新脚本。 */
+export function fresh(title: string, windows: boolean): { file: string; text: string } {
+  const one = title.replace(/\n/g, " ");
+  const [top, end, show, sign] = windows ? ["", "ps1", "$env:ATLAS_SELECTION", "$env:"] : ["#!/bin/zsh\n", "sh", 'echo "$ATLAS_SELECTION"', "$"];
+  const about = say(`选中的文字从标准输入来，也在 ${sign}ATLAS_SELECTION 里；选中的文件在 ${sign}ATLAS_FILES 里，一行一个`, `Selected text arrives on standard input and in ${sign}ATLAS_SELECTION. Selected files are in ${sign}ATLAS_FILES, one per line`);
+  const more = say("把上面的 show 改成 replace，输出就会替换选中的文字；改成 copy 就复制", "Change show above to replace to swap the selected text with the output, or to copy");
+  // Windows 自带的 PowerShell 没有 BOM 就当成本地编码，中文会乱
+  const mark = windows ? "\ufeff" : "";
+  return { file: `${one.replace(/[/:\\*?"<>|]/g, "-")}.${end}`, text: `${mark}${top}# @raycast.title ${one}\n# @raycast.mode fullOutput\n# @atlas.output show\n\n# ${about}\n# ${more}\n${show}\n` };
 }

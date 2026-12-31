@@ -19,12 +19,13 @@ async function until(app: App, seen: string | (() => boolean), most = 5000): Pro
   }
 }
 /**
- * 假的数据库和翻译程序。译文是原文加上目标语言；`慢` 开头的要等很久，`坏` 开头的没下语言包。
- * `lines` 自己定程序说什么，数字是等多少毫秒。
+ * 假的数据库和 Atlas 的翻译。译文是原文加上目标语言；`慢` 开头的要等很久，`坏` 开头的没下语言包。
+ * `lines` 自己定说什么：数字是等多少毫秒，`why` 是没成的代号，`status` 是 DeepL 回的；`{ n, text }` 是翻好一段。
  */
 async function shown(options: Record<string, unknown> | null = null, more: { handlers?: Record<string, unknown>; lines?: (asked: Go, n: number) => Line[]; command?: string; input?: unknown; rows?: Row[]; recent?: string[] } = {}) {
   const rows: Row[] = more.rows ?? [];
   const asked: Go[] = [];
+  const sent: { url: string; headers: Record<string, unknown> }[] = [];
   const notes: Record<string, unknown> = { options, recent: more.recent };
   let app: App;
   const KEYS = ["id", "text", "made", "source", "target", "engine", "at", "starred"];
@@ -48,47 +49,59 @@ async function shown(options: Record<string, unknown> | null = null, more: { han
     } else if (sql.startsWith("SELECT id, text")) return rows.filter((r) => !sql.includes("starred = 1") || r.starred).map((r) => ({ ...r }));
     return [];
   });
-  const usual = ({ texts, to, from }: Go): Line[] => {
+  const usual = ({ texts, to }: Go): Line[] => {
     const into = to || "en";
-    return [...(texts[0]!.startsWith("慢") ? [900] : []), { from: from || "zh-Hans", to: into }, ...(texts[0]!.startsWith("坏") ? [{ why: "download", text: "要先下载语言包" }] : texts.map((text, n) => ({ n, text: `${text} [${into}]` })))];
+    return [...(texts[0]!.startsWith("慢") ? [900] : []), ...(texts[0]!.startsWith("坏") ? [{ why: "failed:translate.download" }] : texts.map((text, n) => ({ n, text: `${text} [${into}]` })))];
   };
-  let count = 0;
-  const stopped = new Set<number>();
+  const stopped = new Set<string>();
+  /** 照 `lines` 一条条说，返回 DeepL 那边最后回什么。 */
+  const play = async (go: Go, id: string) => {
+    asked.push(go);
+    let answer = { status: 200, text: "", texts: [...go.texts] };
+    for (const line of (more.lines ?? usual)(go, asked.length)) {
+      if (line instanceof Promise) await line;
+      else if (typeof line === "number") for (let past = 0; past < line && !stopped.has(id); past += 20) await new Promise((done) => setTimeout(done, 20));
+      if (stopped.has(id)) throw new Error("failed:stopped");
+      if (line instanceof Promise || typeof line === "number") continue;
+      const said = line as { n?: number; text?: string; why?: string; status?: number };
+      if (said.why) throw new Error(said.why);
+      if (said.status) answer = { ...answer, status: said.status, text: "{}" };
+      else if (go.engine === "deepl") answer = { ...answer, text: JSON.stringify({ translations: [{ text: said.text }] }) };
+      else {
+        answer.texts[said.n!] = said.text!;
+        app.host.send("job", { id, what: { say: said } } as never).catch(() => {}); // 不等它画完，测试可能先结束
+      }
+    }
+    return answer;
+  };
   const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.toast", "ui.window", "ui.progress", "clipboard.write", "menuBar.menu"].map((name) => [name, null]));
   app = await open("./App.tsx", {
     platform: "macos", locale: "zh-CN", width: 1140, height: 700,
     host: { handlers: {
       ...nothing, "settings.all": {}, "db.run": async (steps: unknown) => run(steps as never),
-      "program.start": () => ++count,
-      "program.stop": (data: unknown) => { stopped.add((data as { id: number }).id); return null; },
-      "program.write": (data: unknown) => {
-        const { id, text } = data as { id: number; text: string };
-        const go = JSON.parse(text) as Go;
-        asked.push(go);
-        void (async () => {
-          for (const line of (more.lines ?? usual)(go, asked.length)) {
-            if (line instanceof Promise) await line;
-            else if (typeof line === "number") await new Promise((done) => setTimeout(done, line));
-            else if (!stopped.has(id)) await app.host.send("program.line", { id, line: JSON.stringify(line) });
-          }
-          if (!stopped.has(id)) await app.host.send("program.end", { id, code: 0, err: "" });
-        })();
-        return true;
+      "language.detect": async (data: unknown) => (/\p{Script=Han}/u.test((data as { text: string }).text) ? "zh-Hans" : "en"),
+      "language.define": null,
+      "language.translate": async (data: unknown) => {
+        const { job, ...go } = data as Go & { job: string };
+        return (await play({ ...go, engine: "system" }, job)).texts;
       },
-      "program.run": async (data: unknown) => {
-        const { name, args, input } = data as { name: string; args: string[]; input: string };
-        if (name === "dict") return { code: 0, out: "null", err: "" };
-        if (args[0] === "read") return { code: 0, out: JSON.stringify("文件里的字"), err: "" };
-        const { from, to } = JSON.parse(input) as { from: string; to: string };
-        return { code: 0, out: JSON.stringify({ from: from || "zh-Hans", to: to || "en" }), err: "" };
+      "net.send": async (data: unknown) => {
+        const { job, url, headers, body } = data as { job: string; url: string; headers: Record<string, unknown>; body: string };
+        sent.push({ url, headers });
+        const { text, source_lang, target_lang, context } = JSON.parse(body);
+        const { status, text: said } = await play({ engine: "deepl", texts: text, from: source_lang ?? "", to: target_lang, context }, job);
+        return { status, url, headers: { "retry-after": "0.5" }, text: said };
       },
+      "job.stop": async (data: unknown) => void stopped.add((data as { id: string }).id),
+      "files.info": async (data: unknown) => (data as { paths: string[] }).paths.map((path) => ({ path, size: 10, folder: false })),
+      "files.read": { text: "文件里的字" },
       ...more.handlers,
     } },
   });
   await app.host.send("run", { command: more.command ?? "desk", input: more.input ?? null });
   await app.waitFor("id:text");
   const said = () => asked.map((one) => one.texts.join("|"));
-  return { app, rows, asked, said, stopped, notes };
+  return { app, rows, asked, sent, said, stopped, notes };
 }
 
 test("接着写算同一段，换一段就不算", () => {
@@ -133,7 +146,7 @@ test("换方向；从历史打开不再翻一次；收藏的清空后还在，�
 test("出错写在页边，不混进译文，点了才下载；关掉记录就不记", async () => {
   const { app, rows, asked } = await shown({ history: false });
   await app.type("id:text", "坏了");
-  await until(app, "要先下载语言包");
+  await until(app, "第一次翻这两种语言，要先下载语言包，下好以后不联网也能翻");
   expect(app.count("id:note")).toBe(1);
   expect(app.shows("role:button[复制]") && !app.enabled("role:button[复制]")).toBe(true);
   await app.press("role:button[下载]");
@@ -148,7 +161,7 @@ test("出错写在页边，不混进译文，点了才下载；关掉记录就�
 });
 
 test("系统翻译翻好一段出一段；没翻完能停，再接着只翻缺的", async () => {
-  const { app, asked, rows } = await shown(null, { lines: ({ texts }, n) => [{ from: "zh-Hans", to: "en" }, ...(n === 1 ? [{ n: 0, text: "One" }, 60_000] : []), ...texts.map((text, i) => ({ n: i, text: `<${text}>` }))] });
+  const { app, asked, rows } = await shown(null, { lines: ({ texts }, n) => [...(n === 1 ? [{ n: 0, text: "One" }, 60_000] : []), ...texts.map((text, i) => ({ n: i, text: `<${text}>` }))] });
   await app.paste("id:text", { text: "第一段在这里。\n\n第二段在这里。\n\n第三段在这里。" });
   await until(app, () => app.shows("One▍"));
   expect(rows).toEqual([]);
@@ -167,7 +180,7 @@ test("原文语言点着改，马上重翻；另起一页回到自动", async ()
   await app.press("role:button[原文是哪种语言，简体中文]");
   await app.press("role:radio[日本語]");
   await until(app, () => asked.length === 2, 300);
-  expect(asked.map((one) => one.from)).toEqual(["", "ja"]);
+  expect(asked.map((one) => one.from)).toEqual(["zh-Hans", "ja"]);
   await until(app, "role:button[原文是哪种语言，日本語]");
   await app.press("role:button[另起一页]");
   await until(app, "role:button[原文是哪种语言，自动认]");
@@ -264,30 +277,33 @@ test("长文分批，几批一起翻，先好的先出，顺序不乱；断了�
 
 test("DeepL：太快和额度用完分开说；一批没成，别的留着，再试只翻它", async () => {
   let bad = true;
+  let busy = 0;
   const door = gate();
-  const { app, asked } = await shown({ engines: ["deepl"], deepl: "编的" }, {
-    lines: ({ texts }) => (bad && texts[0]!.startsWith("第2份") ? [{ wait: 1 }, door.wait, { why: "busy", text: "DeepL 说问得太快了" }] : [{ n: 0, text: `[${texts[0]!.slice(0, 3)}]` }]),
+  const { app, asked, sent } = await shown({ engines: ["deepl"], deepl: "free" }, {
+    lines: ({ texts }) => (bad && texts[0]!.startsWith("第2份") ? [...(busy++ ? [door.wait] : []), { status: 429 }] : [{ n: 0, text: `[${texts[0]!.slice(0, 3)}]` }]),
   });
   await app.paste("id:text", { text: PARTS.map((one) => one + "长".repeat(1000)).join("\n\n") });
   await until(app, "DeepL让等一等，马上自己再试");
   door.open();
-  await until(app, "DeepL 说问得太快了");
+  await until(app, "DeepL 说问得太快了，等了几次还是不行。过一会儿再试", 9000);
   expect(app.shows("[第1份]\n\n……\n\n[第3份]\n\n[第4份]")).toBe(true);
-  expect(asked.length).toBe(4);
+  // 那一批自己又试了四次；密钥只写名字，不经过这里
+  expect([asked.length, busy]).toEqual([8, 5]);
+  expect(sent[0]).toEqual({ url: "https://api-free.deepl.com/v2/translate", headers: { Authorization: { secret: "deepl", before: "DeepL-Auth-Key " }, "Content-Type": "application/json" } });
   bad = false;
   await app.press("role:button[再试]");
   await until(app, "[第1份]\n\n[第2份]\n\n[第3份]\n\n[第4份]");
-  expect(asked.length).toBe(5);
-  expect(asked[4]!.context!.length).toBe(601);
+  expect(asked.length).toBe(9);
+  expect(asked[8]!.context!.length).toBe(601);
 
-  const out = await shown({ engines: ["deepl"], deepl: "编的" }, { lines: () => [{ why: "quota", text: "DeepL 这个月的额度用完了" }] });
+  const out = await shown({ engines: ["deepl"], deepl: "free" }, { lines: () => [{ status: 456 }] });
   await out.app.type("id:text", "你好");
   await until(out.app, "DeepL 这个月的额度用完了");
   expect(out.app.shows("role:button[换一个引擎]")).toBe(true);
 });
 
 test("只翻正在看的那家，点了别的再翻它的", async () => {
-  const { app, asked } = await shown({ engines: ["system", "deepl"], deepl: "编的" }, { lines: ({ engine }) => [{ from: "zh-Hans", to: "en" }, { n: 0, text: engine }] });
+  const { app, asked } = await shown({ engines: ["system", "deepl"], deepl: "free" }, { lines: ({ engine }) => [{ n: 0, text: engine }] });
   await app.type("id:text", "你好");
   await until(app, "system");
   expect(asked.map((one) => one.engine)).toEqual(["system"]);
@@ -304,7 +320,7 @@ test("小窗：带着字打开马上翻，句子记进历史，单词不记", as
   await until(app, () => rows.length === 1);
   expect(said().length).toBe(1);
   const word = await shown(null, { command: "text", input: { text: "ambiguous" } });
-  await until(word.app, "ambiguous [en]");
+  await until(word.app, "ambiguous [zh-Hans]");
   await word.app.wait(200);
   expect(word.rows).toEqual([]);
 });
@@ -360,7 +376,7 @@ test("语言表：用过的在最上面，能搜，回车选第一个；翻过�
 });
 
 test("翻回来核对：不点不翻；点了用同一家翻回原文语言，一段对一段；再看一眼不重翻", async () => {
-  const { app, asked, rows } = await shown({ engines: ["deepl", "system"], deepl: "编的" });
+  const { app, asked, rows } = await shown({ engines: ["deepl", "system"], deepl: "free" });
   await app.paste("id:text", { text: "早上好\n\n出去走走" });
   await until(app, () => rows.length === 1);
   await app.wait(300);
@@ -369,7 +385,7 @@ test("翻回来核对：不点不翻；点了用同一家翻回原文语言，�
   await app.press(`role:button[翻回来核对，会再用 ${String(rows[0]!.made).length} 个字的 DeepL 额度]`);
   await until(app, "只供参考。意思对得上，也不代表翻对了");
   await until(app, () => !app.shows("正在翻回来"));
-  expect([asked[1]!.engine, asked[1]!.from, asked[1]!.to]).toEqual(["deepl", "en", "zh-Hans"]);
+  expect([asked[1]!.engine, asked[1]!.from, asked[1]!.to]).toEqual(["deepl", "EN", "ZH-HANS"]);
   // 原文没动，也没多记一条历史
   expect([app.value("id:text"), rows.length]).toEqual(["早上好\n\n出去走走", 1]);
   await app.press("role:radio[系统翻译]");
@@ -381,11 +397,11 @@ test("翻回来核对：不点不翻；点了用同一家翻回原文语言，�
 
 test("翻回来出错写在那一块里，再试只翻它；系统翻译不写额度", async () => {
   let bad = true;
-  const { app, asked } = await shown(null, { lines: ({ texts, from }) => (from && bad ? [{ why: "download", text: "要先下载语言包" }] : [{ from: "zh-Hans", to: "en" }, ...texts.map((text, n) => ({ n, text: `<${text}>` }))]) });
+  const { app, asked } = await shown(null, { lines: ({ texts, from }) => (from === "en" && bad ? [{ why: "failed:translate.download" }] : [...texts.map((text, n) => ({ n, text: `<${text}>` }))]) });
   await app.type("id:text", "早上好");
   await until(app, "<早上好>");
   await app.press("role:button[翻回来核对]");
-  await until(app, "要先下载语言包");
+  await until(app, "第一次翻这两种语言，要先下载语言包，下好以后不联网也能翻");
   expect(app.shows("<早上好>")).toBe(true);
   bad = false;
   await app.press("role:button[下载]");
@@ -394,8 +410,8 @@ test("翻回来出错写在那一块里，再试只翻它；系统翻译不写�
 });
 
 test("小窗里收藏：和翻译台是同一份，再点一下取消；收藏的那份译文不会被盖掉", async () => {
-  const lines = ({ engine }: Go) => [{ from: "zh-Hans", to: "en" }, { n: 0, text: engine }];
-  const { app, rows } = await shown({ engines: ["system", "deepl"], deepl: "编的" }, { command: "text", input: { text: "今天天气很好，出去走走" }, lines });
+  const lines = ({ engine }: Go) => [{ n: 0, text: engine }];
+  const { app, rows } = await shown({ engines: ["system", "deepl"], deepl: "free" }, { command: "text", input: { text: "今天天气很好，出去走走" }, lines });
   await until(app, () => rows.length === 1);
   await app.press("role:button[DeepL翻的]");
   await until(app, () => app.count("role:button[收藏]") === 2);
@@ -442,7 +458,7 @@ test("收藏存成文件：全部收藏都在，用户取消就什么都不说",
 });
 
 test("翻译台：收藏的是哪家翻的就亮哪家，换一家看不会盖掉", async () => {
-  const { app, rows } = await shown({ engines: ["system", "deepl"], deepl: "编的" }, { lines: ({ engine }) => [{ from: "zh-Hans", to: "en" }, { n: 0, text: engine }] });
+  const { app, rows } = await shown({ engines: ["system", "deepl"], deepl: "free" }, { lines: ({ engine }) => [{ n: 0, text: engine }] });
   await app.type("id:text", "你好");
   await until(app, () => rows.length === 1);
   const foot = () => app.count("role:button[取消收藏]");

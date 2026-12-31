@@ -1,48 +1,43 @@
 import { expect, test } from "nsh/test";
-import { blocked, connect, disconnect, lineOf } from "./line";
+import { blocked, connect, disconnect, limitsIn, lineOf, type Settings } from "./line";
 
-const S = "/a b/it's/claude-line.sh";
-const back = (text: string) => { const on = connect(text, S); expect(lineOf(on.text, S)).toBe("ours"); JSON.parse(on.text); return disconnect(on.text, S).text; };
+/** 照着改，和 Atlas 改文件的结果一样。 */
+function apply(settings: Settings, change: { at: string[]; value?: unknown } | null): Settings {
+  const next = JSON.parse(JSON.stringify(settings)) as any;
+  if (!change) return next;
+  const [last, ...above] = [...change.at].reverse();
+  const place = above.reverse().reduce((at, name) => at[name], next);
+  if (change.value === undefined) delete place[last!];
+  else place[last!] = change.value;
+  return next;
+}
 
-test("没有状态行：加上再去掉，一个字符都不差", () => {
-  for (const text of [
-    '{\n  "model": "x",\n  "env": { "A": "}, \\"statusLine\\": {" },\n  "list": [1, [2], {"a": "]"}],\n  "n": -1.5e3,\n  "ok": true\n}\n',
-    '{\n\t"model": "x"\n}', '{"model":"x","a":[1,2]}', '{ "a": null }\n', "{}", "{}\n",
-  ]) expect(back(text)).toBe(text);
-  expect(back("")).toBe("{}\n");
-  expect(JSON.parse(connect("", S).text)).toEqual({ statusLine: { type: "command", command: `'/a b/it'\\''s/claude-line.sh'` } });
-});
-test("别的几行一个字符都不动，只多出来几行", () => {
-  const text = '{\n  "model": "x",\n  "list": [1,   2]\n}\n';
-  const { text: next, plus, minus } = connect(text, S);
-  expect(minus).toEqual([]);
-  expect(next.split("\n").filter((line) => !plus.includes(line)).join("\n")).toBe(text);
+test("没有状态行：加上再去掉，和原来一样", () => {
+  const on = apply({}, connect({}));
+  expect(lineOf(on)).toBe("ours");
+  expect(on.statusLine).toEqual({ type: "command", command: '/bin/sh "$HOME/.claude/atlas/claude-line.sh"' });
+  expect(apply(on, disconnect(on))).toEqual({});
 });
 test("已有状态行：接着原来的，别的设置留着，去掉就还原", () => {
   const own = `jq -r '"[\\(.model)] $5"' | sed 's/a b/c/'`;
-  const text = `{\n  "statusLine": {\n    "type": "command",\n    "padding":   2,\n    "command":  ${JSON.stringify(own)},\n    "refreshInterval": 5\n  },\n  "z": 1\n}\n`;
-  expect(lineOf(text, S)).toBe("theirs");
-  const on = connect(text, S);
-  const line = JSON.parse(on.text).statusLine;
-  expect([line.padding, line.refreshInterval]).toEqual([2, 5]);
-  expect(line.command.startsWith("'/a b/")).toBe(true);
-  expect(on.minus.length + on.plus.length).toBe(2);
-  expect(disconnect(on.text, S).text).toBe(text);
-  expect(connect(on.text, S).text).toBe(on.text); // 再点一次不会套两层
+  const before = { statusLine: { type: "command", padding: 2, command: own } };
+  expect(lineOf(before)).toBe("theirs");
+  const change = connect(before);
+  expect(change!.at).toEqual(["statusLine", "command"]);
+  const on = apply(before, change);
+  expect((on.statusLine as any).padding).toBe(2);
+  expect(connect(on)).toBe(null); // 再点一次不会套两层
+  expect(apply(on, disconnect(on))).toEqual(before);
 });
-test("连上以后用户自己换掉的，不去动", () => {
-  const text = '{"statusLine":{"type":"command","command":"mine"}}';
-  expect(disconnect(text, S).text).toBe(text);
+test("连上以后用户自己换掉的，和看不懂的，都不去动", () => {
+  expect(disconnect({ statusLine: { type: "command", command: "mine" } })).toBe(null);
+  for (const statusLine of [null, "x", { type: "command" }, { command: " " }]) {
+    expect(lineOf({ statusLine })).toBe("odd");
+    expect(connect({ statusLine })).toBe(null);
+  }
+  expect([blocked({ disableAllHooks: true }), blocked({})]).toEqual([true, false]);
 });
-test("加上以后又改了别的，只去掉自己的", () => {
-  const on = JSON.parse(connect('{\n  "a": 1\n}\n', S).text);
-  const moved = JSON.stringify({ a: 1, statusLine: on.statusLine }, null, 2);
-  expect(JSON.parse(disconnect(moved, S).text)).toEqual({ a: 1 });
-  expect(JSON.parse(disconnect(JSON.stringify({ a: 1, statusLine: on.statusLine, b: 2 }), S).text)).toEqual({ a: 1, b: 2 });
-});
-test("看不懂的不碰", () => {
-  for (const text of ["{ bad", "[]", '{"a":1} // 说明']) expect(() => connect(text, S)).toThrow();
-  expect(lineOf('{"statusLine":{"type":"command"}}', S)).toBe("odd");
-  expect(() => connect('{"statusLine":null}', S)).toThrow();
-  expect([blocked('{"disableAllHooks":true}'), blocked("")]).toEqual([true, false]);
+test("读记下的数，坏的那行不要", () => {
+  expect(limitsIn("300 23.5 2000000000 1999990000\n坏的\n10080 41 2000500000\n")).toEqual([{ minutes: 300, used: 23.5, resets: 2e12, at: 1999990000000 }]);
+  expect(limitsIn("")).toEqual([]);
 });

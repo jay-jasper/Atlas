@@ -1,7 +1,7 @@
 import { expect, test } from "nsh/test";
 import { merge, type Process, sorted } from "./processes";
 
-const one = (pid: number, name: string, cpu: number, memory: number, app = 0): Process => ({ pid, started: `s${pid}`, cpu, memory, mine: true, name, app });
+const one = (pid: number, name: string, cpu: number, memory: number, app = 0): Process => ({ pid, started: `s${pid}`, cpu, memory, mine: true, name, app, write: 0 });
 const browser = { pid: 10, started: "s10", mine: true, name: "浏览器", icon: "b" };
 
 test("一个应用的进程合成一行，别的各是各的", () => {

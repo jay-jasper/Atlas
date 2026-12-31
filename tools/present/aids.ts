@@ -1,9 +1,8 @@
-// 演示用得上的几样：各有一个本地程序，开着才运行。演示模式改系统的那几样另有一个，
-// 只有进了演示模式才运行，所以只用按键显示的人不会被动到桌面图标和勿扰。
-import { activity, closePanel, perform, program, type Running, say, setting, toast, widget } from "atlas-sdk";
+// 演示用得上的几样：都由 Atlas 画在屏幕上，开着才占东西。演示模式才改系统的那几样，
+// 所以只用按键显示的人不会被动到桌面图标和勿扰。
+import { activity, closePanel, input, type KeysLook, overlay, perform, type PointerLook, say, screen, setting, type Stage, system, toast, why, widget } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
-import { helper } from "../shared/helper";
-import { saved } from "../shared/saved";
+import { shown } from "../shared/shown";
 
 export type Aid = "keys" | "halo" | "spot";
 export const AIDS: Aid[] = ["keys", "halo", "spot"];
@@ -14,22 +13,20 @@ const join = (all: string[]) => all.join(say("，", ", "));
 
 // MARK: 按键显示、光标高亮、聚光灯
 
-const keys = helper<{ ready?: boolean }>("keyshow", (m) => {
-  if (m.ready && !presenting()) toast(say("按的快捷键会显示在屏幕上", "Shortcuts you press now show on screen"));
-});
-/** 光圈和聚光灯是同一个程序，都关了才停。 */
-const pointer = helper("cursorhl");
+const keys = shown<KeysLook>((look, end) => input.show(look, { end, ready: () => { if (!presenting()) toast(say("按的快捷键会显示在屏幕上", "Shortcuts you press now show on screen")); } }));
+/** 光圈和聚光灯是同一层，都关了才收。 */
+const pointer = shown<PointerLook>(overlay.pointer);
 const glow = signal({ halo: false, spot: false });
 export const isOn = (aid: Aid) => (aid === "keys" ? keys.on() : pointer.on() && glow()[aid]);
-const keyLook = () => ({ all: setting("which") === "all", place: setting("place") });
-const glowLook = () => ({ ripple: setting("ripple") !== false, size: Number(setting("size") ?? 24), color: setting("color") });
+const keyLook = (): KeysLook => ({ all: setting("which") === "all", place: setting<KeysLook["place"]>("place") });
+const glowLook = (): PointerLook => ({ ripple: setting("ripple") !== false, size: Number(setting("size") ?? 24), color: setting<PointerLook["color"]>("color") });
 
 async function put(aid: Aid, on: boolean): Promise<void> {
-  if (aid === "keys") return on ? keys.send(keyLook()) : keys.stop();
+  if (aid === "keys") return on ? keys.show(keyLook()) : keys.stop();
   glow.set({ ...(pointer.on() ? glow() : { halo: false, spot: false }), [aid]: on });
   if (!glow().halo && !glow().spot) return pointer.stop();
   closePanel();
-  await pointer.send({ ...glow(), ...glowLook() });
+  await pointer.show({ ...glow(), ...glowLook() });
 }
 export async function flip(aid: Aid): Promise<void> {
   const on = !isOn(aid);
@@ -41,12 +38,12 @@ export async function flip(aid: Aid): Promise<void> {
 // MARK: 画笔
 
 export const pen = signal<"draw" | "zoom" | null>(null);
-let board: Promise<Running> | undefined;
+let board: Promise<() => void> | undefined;
 async function putAway(): Promise<void> {
   const old = board;
   board = undefined;
   pen.set(null);
-  await (await old?.catch(() => undefined))?.stop();
+  (await old?.catch(() => undefined))?.();
 }
 /** 再按一次就收起来，按另一条就换过去。 */
 export async function draw(what: "draw" | "zoom"): Promise<void> {
@@ -55,12 +52,9 @@ export async function draw(what: "draw" | "zoom"): Promise<void> {
   if (same) return;
   closePanel();
   pen.set(what);
-  const mine = program.start("screendraw", [what], {
-    message() {},
-    end({ err }) {
-      if (board === mine) { board = undefined; pen.set(null); }
-      if (err.trim()) toast(err.trim(), true);
-    },
+  const mine = (what === "draw" ? overlay.draw : screen.zoom)((code) => {
+    if (board === mine) { board = undefined; pen.set(null); }
+    if (code) toast(why(code), true);
   });
   board = mine;
   await mine.catch(async (error: unknown) => { await putAway(); throw error; });
@@ -70,49 +64,43 @@ export async function draw(what: "draw" | "zoom"): Promise<void> {
 
 const since = signal<number | null>(null);
 export const presenting = () => since() !== null;
-/** 改过系统，还没还原。只有它是真的，启动时才去看有没有要还原的。 */
-const changed = saved("changed", false);
-const recover = () => program.json<string[]>("present", ["recover"], { seconds: 30 });
-let recovered: Promise<unknown> = Promise.resolve();
-let room: { send: Running["send"]; gone: Promise<void> } | undefined;
+/** 演示模式动了系统的哪几样。`null` 是一样都没选。 */
+let room: { awake?: () => void; stage?: Stage } | null = null;
 /** 进演示模式以前就开着的，结束时不关。 */
 let before: Aid[] = [];
 
 async function begin(): Promise<void> {
-  const system = { awake: setting("awake") !== false, icons: setting("icons") !== false, focus: setting("focus") === true };
   before = AIDS.filter(isOn);
   const more = AIDS.filter((aid) => setting(WITH[aid]) === true && !before.includes(aid));
-  const opened = more.map((aid) => say(`${nameOf(aid)}开了`, `${nameOf(aid).toLowerCase()} is on`));
-  if (Object.values(system).includes(true)) await enter(system, opened);
-  else toast(join([say("演示模式开了", "Presentation mode is on"), ...opened]));
   since.set(Date.now());
-  for (const aid of more) await put(aid, true);
+  const [done, opened, failed]: [string[], string[], string[]] = [[], [], []];
+  // 有一样没开成，不耽误别的
+  for (const aid of more) await put(aid, true).then(() => opened.push(say(`${nameOf(aid)}开了`, `${nameOf(aid).toLowerCase()} is on`)), () => failed.push(say(`${nameOf(aid)}没打开`, `${nameOf(aid).toLowerCase()} couldn’t be turned on`)));
+  const wants = { awake: setting("awake") !== false, icons: setting("icons") !== false, focus: setting("focus") === true };
+  if (Object.values(wants).includes(true)) await enter(wants, done, failed);
+  else done.push(say("演示模式开了", "Presentation mode is on"));
+  toast([join([...done, ...opened]), join(failed)].filter(Boolean).join(say("。", ". ")), failed.length > 0);
 }
-async function enter(system: object, opened: string[]): Promise<void> {
-  await recovered;
-  await changed.set(true);
-  let ended: string[] | undefined;
-  let leave = () => {};
-  const gone = new Promise<void>((done) => (leave = done));
-  const { send } = await program.start<{ done?: string[]; failed?: string[]; ended?: string[] }>("present", ["stay"], {
-    message(m) {
-      if (m.ended) return void (ended = m.ended);
-      const failed = m.failed ?? [];
-      toast([join([...(m.done ?? []), ...opened]), join(failed)].filter(Boolean).join(say("。", ". ")), failed.length > 0);
-    },
-    // 没说一声就退了，是它自己断了：照它记下的再还原一遍
-    end: () => void perform(async () => {
-      room = undefined;
-      try {
-        await close();
-        const failed = ended ?? (await recover());
-        await changed.set(false);
-        toast(failed.length ? join(failed) : say("演示结束，都恢复原样了", "Presentation over. Everything is back as it was"), failed.length > 0);
-      } finally { leave(); }
-    }),
-  });
-  room = { send, gone };
-  await send({ on: true, ...system });
+async function enter({ awake, ...looks }: { awake: boolean; icons: boolean; focus: boolean }, done: string[], failed: string[]): Promise<void> {
+  const mine: NonNullable<typeof room> = (room = {});
+  if (awake) {
+    try {
+      mine.awake = await system.awake({ screen: true }, () => { mine.awake = undefined; toast(say("屏幕可能会自己变黑了", "The screen may turn off by itself now"), true); });
+      done.push(say("屏幕不会自己变黑", "the screen stays on"));
+    } catch { failed.push(say("保持唤醒没成功", "staying awake failed")); }
+  }
+  if (!looks.icons && !looks.focus) return;
+  try {
+    // 改了什么由 Atlas 记着，中间断了也还原得了
+    mine.stage = await system.stage(looks, () => void perform(restore));
+    const did = { icons: say("桌面图标藏起来了", "desktop icons are hidden"), iconsAlready: say("桌面图标本来就藏着", "desktop icons were already hidden"), focus: say("勿扰打开了", "Focus is on") };
+    const not = { icons: say("桌面图标没藏起来", "desktop icons couldn’t be hidden"), focus: say("勿扰没打开", "Focus couldn’t be turned on"), focusSetup: say("勿扰要先设一下", "Focus needs a quick setup") };
+    done.push(...mine.stage.done.map((one) => did[one]));
+    failed.push(...mine.stage.failed.map((one) => not[one]));
+  } catch (error) {
+    console.warn(String(error));
+    failed.push(looks.focus ? say("桌面图标和勿扰没动", "desktop icons and Focus were left alone") : say("桌面图标没藏起来", "desktop icons couldn’t be hidden"));
+  }
 }
 /** 关掉演示模式打开的，和讲的时候又打开的。 */
 async function close(): Promise<void> {
@@ -121,29 +109,27 @@ async function close(): Promise<void> {
   for (const aid of AIDS) if (isOn(aid) && !before.includes(aid)) await put(aid, false);
 }
 async function finish(): Promise<void> {
-  const { send, gone } = room ?? {};
+  const was = room;
+  room = null;
   await close();
-  if (!send) return toast(say("演示结束", "Presentation over"));
-  await send({ on: false });
-  await gone;
+  if (!was) return toast(say("演示结束", "Presentation over"));
+  was.awake?.();
+  // 还原到一半断了的，Atlas 会照记着的接着还原
+  const left = (await was.stage?.restore().catch(() => [])) ?? [];
+  const words = { icons: say("桌面图标没能放回来", "Desktop icons couldn’t be brought back"), focus: say("勿扰没能关掉", "Focus couldn’t be turned off") };
+  toast(left.length ? join(left.map((one) => words[one])) : say("演示结束，都恢复原样了", "Presentation over. Everything is back as it was"), left.length > 0);
 }
 let last: Promise<unknown> = Promise.resolve();
 /** 一次做一件，连按两下不会开出两份。 */
 export const toggle = () => (last = last.catch(() => {}).then(() => (presenting() ? finish() : begin())));
-/** 停用、删除这个工具以前。 */
-export const restore = () => last.catch(() => {}).then(() => (presenting() ? finish() : undefined));
+/** 停用、删除这个工具以前；和 Atlas 那边保持不下去了的时候。 */
+export const restore = () => (last = last.catch(() => {}).then(() => (presenting() ? finish() : undefined)));
 
 /** 读到设置以后做一次。 */
 export function follow(): void {
-  recovered = changed.ready.then(async (yes) => {
-    if (!yes) return;
-    const failed = await recover();
-    await changed.set(false);
-    if (failed.length) toast(join(failed), true);
-  }).catch((error: unknown) => console.warn(String(error)));
   // 开着时改了样子，马上看得到
-  effect(() => { const next = keyLook(); untracked(() => keys.on() && void perform(() => keys.send(next))); });
-  effect(() => { const next = glowLook(); untracked(() => pointer.on() && void perform(() => pointer.send({ ...glow(), ...next }))); });
+  effect(() => { const next = keyLook(); untracked(() => keys.on() && void perform(() => keys.show(next))); });
+  effect(() => { const next = glowLook(); untracked(() => pointer.on() && void perform(() => pointer.show({ ...glow(), ...next }))); });
   effect(() => {
     if (presenting()) activity.set({ id: "present", title: say("演示模式", "Presentation mode"), since: since()!, command: "toggle" });
     else activity.end("present");

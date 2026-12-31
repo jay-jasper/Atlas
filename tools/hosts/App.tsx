@@ -1,7 +1,8 @@
-import { ask, Form, List, openCommand, program, say, searchText, setChrome, TextField, toast, tool } from "atlas-sdk";
+import { ask, Form, List, openCommand, say, searchText, setChrome, system, TextField, toast, tool } from "atlas-sdk";
 import { effect, resource, signal, Text, View } from "nsh";
 import { colors } from "atlas-sdk";
 import { saved } from "../shared/saved";
+import { wrong } from "./lines";
 
 interface Plan {
   id: string;
@@ -10,12 +11,12 @@ interface Plan {
   on: boolean;
 }
 const plans = saved<Plan[]>("plans", []);
-const read = () => program.json<{ base: string; all: string; backups: string[] }>("hosts", ["read"]);
+const read = () => system.hosts();
 /** 写成了才记下来开没开，不然界面和真的对不上。 */
 async function apply(next: Plan[], base?: string): Promise<void> {
   const same = JSON.stringify(plans().filter((p) => p.on).map((p) => [p.name, p.text])) === JSON.stringify(next.filter((p) => p.on).map((p) => [p.name, p.text]));
   if (!same || base !== undefined) {
-    await program.json("hosts", ["apply"], { input: JSON.stringify({ base, plans: next.filter((p) => p.on).map(({ name, text }) => ({ name, text })) }), seconds: 300 });
+    await system.setHosts(next.filter((p) => p.on).map(({ name, text }) => ({ name, text })), base);
     toast(say("Hosts 改好了，DNS 缓存也清了", "Hosts updated and DNS cache cleared"));
   }
   await plans.set(next);
@@ -63,12 +64,11 @@ function Edit(props: { id?: string }) {
   const problem = signal("");
   // 读不到就不让改，免得拿空的盖掉
   if (base) read().then((r) => (text.set(r.base), first.set(r.base)), (error: Error) => problem.set(error.message));
-  let round = 0;
   effect(() => {
     const now = text();
-    const mine = ++round;
-    if (now === null) return;
-    setTimeout(() => mine === round && void program.json<number[]>("hosts", ["wrong"], { input: now }).then((lines) => mine === round && bad.set(lines)), 250);
+    // 停下来再说，不然刚打一半就说写错了
+    const timer = setTimeout(() => bad.set(now === null ? [] : wrong(now)), 250);
+    return () => clearTimeout(timer);
   });
   const store = async () => {
     if (base) await apply(plans(), text()!);
@@ -106,7 +106,7 @@ function Backups() {
       actions={(b) => [{
         title: say("恢复成这一份", "Restore this one"),
         async run() {
-          await program.json("hosts", ["restore", b], { seconds: 300 });
+          await system.restoreHosts(b);
           // 备份里开着哪些方案，跟着写回去的文件走
           const now = (await read()).all;
           await plans.set(plans().map((p) => ({ ...p, on: now.includes(p.text.trim()) && now.includes(`# ${p.name}\n`) })));

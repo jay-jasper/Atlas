@@ -216,24 +216,25 @@ extension NSView {
 }
 
 /// 盖住全部屏幕，焦点给鼠标所在那块。
+@MainActor
+func freeze(_ all: [(screen: NSScreen, shot: Shot)], _ make: (Shot, CGSize) -> Frozen) -> [Cover] {
+    all.map { screen, shot in
+        let cover = Cover(screen.frame)
+        let view = make(shot, screen.frame.size)
+        cover.contentView = view
+        cover.orderFrontRegardless()
+        let mouse = NSEvent.mouseLocation
+        guard screen.frame.contains(mouse) else { return cover }
+        view.mouse = CGPoint(x: ((mouse.x - screen.frame.minX) * shot.scale).rounded(.down), y: ((screen.frame.maxY - mouse.y) * shot.scale).rounded(.down))
+        cover.makeKeyAndOrderFront(nil)
+        cover.makeFirstResponder(view)
+        return cover
+    }
+}
+/// 整个程序只为这一下：盖住，弄完就退出。
 func freeze(_ make: @escaping (Shot, CGSize) -> Frozen) {
     Task { @MainActor in
-        do {
-            var covers: [Cover] = []
-            for (screen, shot) in try await shots() {
-                let cover = Cover(screen.frame)
-                let view = make(shot, screen.frame.size)
-                cover.contentView = view
-                cover.orderFrontRegardless()
-                covers.append(cover)
-                let mouse = NSEvent.mouseLocation
-                guard screen.frame.contains(mouse) else { continue }
-                view.mouse = CGPoint(x: ((mouse.x - screen.frame.minX) * shot.scale).rounded(.down), y: ((screen.frame.maxY - mouse.y) * shot.scale).rounded(.down))
-                cover.makeKeyAndOrderFront(nil)
-                cover.makeFirstResponder(view)
-            }
-            kept = covers
-        } catch { give(up: explain(error)) }
+        do { kept = freeze(try await shots(), make) } catch { give(up: explain(error)) }
     }
     stay()
 }

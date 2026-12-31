@@ -1,94 +1,91 @@
 // 扫码快传：窗口开着就有一个临时网页，手机扫码能拿电脑给的、也能传回来。窗口一关，网页就没了。
-import { accent, Act, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openCommand, page, perform, program, type Running, say, selection, Sheet, Symbol, toast, tool } from "atlas-sdk";
+import { accent, Act, copyText, Desk, DeskBar, fade, files as dialogs, inkOn, Nothing, openCommand, type Offered, page, perform, say, selection, share, type Share as Sharing, type Shared, Sheet, Symbol, toast, tool, vision, why } from "atlas-sdk";
 import { cleanup, effect, Image, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { nameOf, pathOf } from "../shared/files";
 import { sizeText } from "../shared/units";
 
-interface Offer { id: number; name: string; size: number }
-interface Page { link: string; picture: string; address: string; others: { name: string; address: string }[] }
+interface Page extends Shared { picture: string }
 interface Got { id: number; from: string; file?: string; size?: number; words?: string }
-type Message = Partial<Page> & { offered?: Offer[]; visit?: string; file?: string; size?: number; words?: string; from?: string; problem?: string; moving?: number; moved?: number; name?: string; at?: number; sending?: boolean; whole?: boolean };
 const QR = 208;
 const percent = (at: number) => `${Math.round(at * 100)}%`;
 
 function Share(props: { files?: string[]; text?: string }) {
   const web = signal<Page | null>(null);
   const failed = signal("");
-  const offered = signal<Offer[]>([]);
+  const offered = signal<Offered[]>([]);
   const got = signal<Got[]>([]);
   const visitor = signal("");
   const moving = signal<Record<number, { name: string; at: number; sending: boolean }>>({});
   const text = signal(props.text ?? "");
   const over = signal(false);
-  let helper: Running | undefined;
+  let sharing: Sharing | undefined;
   /** 每开一次加一；旧的说的话不听。 */
   let round = 0;
   let count = 0;
-  const send = (message: object) => void helper?.send(message);
-  const receive = (m: Message) => {
-    if (m.link) web.set(m as Page);
-    if (m.offered) offered.set(m.offered);
-    if (m.visit !== undefined) visitor.set(m.visit || say("一台设备", "A device"));
-    if (m.moving !== undefined) moving.set({ ...moving(), [m.moving]: { name: m.name ?? "", at: m.at ?? 0, sending: m.sending === true } });
-    if (m.moved !== undefined) {
-      const { [m.moved]: _, ...rest } = moving();
-      moving.set(rest);
-    }
-    if (m.file || m.words) got.set([{ id: ++count, from: m.from ?? "", file: m.file, size: m.size, words: m.words }, ...got()]);
-    if (m.problem) toast(m.problem, true);
-  };
+  let given = props.files ?? [];
+  const keep = (one: Omit<Got, "id">) => got.set([{ id: ++count, ...one }, ...got()]);
   const open = async (address = "") => {
     const mine = ++round;
-    const old = helper;
-    helper = undefined;
+    const now = <A extends unknown[]>(run: (...all: A) => void) => (...all: A) => { if (mine === round) run(...all); };
+    sharing?.close();
+    sharing = undefined;
     web.set(null);
     failed.set("");
     visitor.set("");
-    await old?.stop();
+    moving.set({});
     try {
-      const next = await program.start<Message>("scanshare", ["stay", "", address], {
-        message: (m) => mine === round && receive(m),
-        end: ({ err }) => {
-          if (mine !== round) return;
-          helper = undefined;
+      const next = await share.open({
+        onOpen: now((page) => void perform(async () => {
+          const picture = await vision.showCode(page.link, QR * 2);
+          if (mine === round) web.set({ ...page, picture });
+        })),
+        onOffered: now((all) => offered.set(all)),
+        onVisit: now((device) => visitor.set(device || say("一台设备", "A device"))),
+        onFile: now(({ path, size, from }) => keep({ file: path, size, from })),
+        onText: now((words, from) => keep({ words, from })),
+        onMoving: now((id, one) => {
+          const { [id]: _, ...rest } = moving();
+          moving.set(one ? { ...rest, [id]: one } : rest);
+        }),
+        onTrouble: now((name, code) => toast(`${name}  ${why(code)}`, true)),
+        onEnd: now((code) => {
+          sharing = undefined;
           web.set(null);
-          failed.set(err.trim() || say("网页意外关了", "The page closed unexpectedly"));
-        },
-      });
-      if (mine !== round) return void next.stop();
-      helper = next;
+          failed.set(why(code) || say("网页意外关了", "The page closed unexpectedly"));
+        }),
+      }, { address });
+      if (mine !== round) return next.close();
+      sharing = next;
       // 换了地址，挑好的还在
-      const paths = given;
-      if (paths.length) send({ add: paths });
-      if (text().trim()) send({ text: text() });
+      if (given.length) await next.add(given);
+      if (text().trim()) await next.text(text());
     } catch (error) {
       if (mine === round) failed.set((error as Error).message);
     }
   };
-  let given = props.files ?? [];
-  const add = (paths: string[]) => {
+  const add = (paths: string[]) => perform(async () => {
     if (!paths.length) return;
     given = [...new Set([...given, ...paths])];
-    send({ add: paths });
-  };
+    await sharing?.add(paths);
+  });
   const coming = () => Object.entries(moving()).filter(([, one]) => !one.sending);
-  const drop = (offer: Offer) => {
+  const drop = (offer: Offered) => {
     given = given.filter((path) => nameOf(path) !== offer.name);
-    send({ remove: offer.id });
+    void perform(() => sharing?.remove(offer));
   };
-  const pick = async () => add(await dialogs.pick({ many: true, files: true, folders: true }));
+  const pick = async () => void add(await dialogs.pick({ many: true, files: true, folders: true }));
   void open();
   cleanup(() => {
     round++;
-    void helper?.stop();
+    sharing?.close();
   });
   let typing: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const now = text();
     clearTimeout(typing);
-    typing = setTimeout(() => send({ text: now }), 300);
+    typing = setTimeout(() => void perform(() => sharing?.text(now)), 300);
   });
   const here = { when: "always", scope: "window" } as const;
   keymap.bind("mod+o", () => void perform(pick), here);
@@ -106,7 +103,7 @@ function Share(props: { files?: string[]; text?: string }) {
         onFileDragLeave={() => over.set(false)}
         onFileDrop={({ uris }) => {
           over.set(false);
-          add(uris.map(pathOf));
+          void add(uris.map(pathOf));
         }}
         style={{ flex: 1, flexDirection: "row" }}
       >
@@ -161,7 +158,7 @@ function Share(props: { files?: string[]; text?: string }) {
                 {(one) => (
                   <Row symbol={one().file ? "photo.on.rectangle" : "text.alignleft"} title={one().file ? nameOf(one().file!) : one().words!} note={one().file ? sizeText(one().size ?? 0) : ""} lines={one().file ? 1 : 4}>
                     {one().file
-                      ? <Act title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => program.run("scanshare", ["reveal", one().file!]))} />
+                      ? <Act title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => dialogs.reveal(one().file!))} />
                       : <Act title={say("复制", "Copy")} onPress={() => perform(() => copyText(one().words!))} />}
                   </Row>
                 )}

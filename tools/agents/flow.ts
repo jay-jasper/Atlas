@@ -1,10 +1,10 @@
 // 会话的先后：什么时候提醒、什么算看过、下一个该去哪。只算，不碰界面。
-import type { Who } from "./hooks";
+import type { AgentKind } from "atlas-sdk";
 
 export type State = "waiting" | "working" | "done" | "failed" | "stopped" | "unsure" | "new";
 export interface Session {
   id: string;
-  who: Who;
+  who: AgentKind;
   state: State;
   folder: string;
   at: number;

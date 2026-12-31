@@ -13,7 +13,7 @@
     "en": "Lock the screen, sleep or empty the Trash by typing a few letters.\n\nTick the apps you want to quit together, and keep the ones you always need. Eject one disk at a time, and if it won’t come out, see what’s using it.\n\nDark mode, microphone, Wi-Fi, Bluetooth, Night Shift and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
     "macos"
@@ -344,9 +344,29 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "锁屏、睡眠、退出应用，读取和改变系统的开关，打开你选的那页系统设置",
-      "en": "Locks, sleeps and quits apps, reads and changes system switches, and opens the settings page you pick"
+    "system.power": {
+      "zh": "你点了才锁屏、睡眠、注销、重启、关机",
+      "en": "Locks, sleeps, logs out, restarts or shuts down when you ask"
+    },
+    "system.switches": {
+      "zh": "看和改你点的那几个开关",
+      "en": "Shows system switches and changes the ones you press"
+    },
+    "system.disks": {
+      "zh": "列出能推出的磁盘，推出你选的，推不出来时看是谁在用",
+      "en": "Lists disks, ejects the ones you pick, and finds what’s using one that won’t eject"
+    },
+    "system.trash": {
+      "zh": "数废纸篓里有几项，你确认以后清空",
+      "en": "Counts items in the Trash and empties it after you confirm"
+    },
+    "apps.read": {
+      "zh": "列出开着的应用，让你挑着退出",
+      "en": "Lists open apps so you can pick which to quit"
+    },
+    "apps.control": {
+      "zh": "退出你选的应用，隐藏其他应用",
+      "en": "Quits the apps you pick and hides the others"
     }
   }
 }

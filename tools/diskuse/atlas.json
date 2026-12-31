@@ -13,7 +13,7 @@
     "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one to blame.\n\nChoose a folder to find files with exactly the same content. It compares size, then the beginning, then everything. One copy of each always stays, and files are checked again before they move. Anything inside apps and photo libraries, or not downloaded to this computer, is left alone.\n\nIt also lists large files you haven’t touched in a long time, and says whether that’s when they were last opened or last modified. If the system has no record, it says so.\n\nNothing is ticked for you. What you select goes to the Trash rather than being deleted outright."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "system",
   "platforms": [
     "macos",
@@ -160,9 +160,17 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "读文件夹和文件有多大、上次什么时候用过；你选了文件夹找重复时，比较里面的文件内容；把你选的移到废纸篓",
-      "en": "Reads sizes and when files were last used, compares file contents in a folder you choose when looking for duplicates, and moves what you pick to the Trash"
+    "files.scan": {
+      "zh": "看文件夹和文件叫什么、有多大、上次什么时候用过，算出什么占了地方",
+      "en": "Reads the names and sizes of folders and files, and when they were last used, to show what takes up space"
+    },
+    "files.read:~": {
+      "zh": "你在一个文件夹里找重复时，比较里面的文件是不是一模一样",
+      "en": "Compares files in a folder when you look for duplicates in it"
+    },
+    "files.tidy": {
+      "zh": "把你选的移到废纸篓",
+      "en": "Moves what you pick to the Trash"
     }
   }
 }

@@ -1,8 +1,8 @@
 // 挑着退应用、挑着推磁盘，都在搜索面板里。
-import { Button, changeSetting, colors, fade, List, look, perform, say, searchText, Symbol, toast } from "atlas-sdk";
-import { computed, Image, signal, Text, View } from "nsh";
+import { Button, changeSetting, colors, fade, List, look, perform, say, searchText, type StuckVolume, Symbol, system, toast, type Volume } from "atlas-sdk";
+import { cleanup, computed, Image, signal, Text, View } from "nsh";
 import { sizeText } from "../shared/units";
-import { type Disk, kept, type Open, openApps, openDisks, pushOut, quit, type Stuck, sure, whyStuck } from "./deeds";
+import { kept, type Open, openApps, quit, sure, whyStuck } from "./deeds";
 
 const has = (name: string) => name.toLowerCase().includes(searchText().trim().toLowerCase());
 const Pic = (props: { src: string }) => <Image src={props.src} accessibilityLabel="" style={{ width: 26, height: 26 }} />;
@@ -72,18 +72,24 @@ export function Apps() {
 
 /** 一块一块推。推不出来就在上面写是谁占着，能请它退出再推。 */
 export function Disks() {
-  const all = signal<Disk[] | null>(null);
-  const stuck = signal<(Stuck & { path: string }) | null>(null);
+  const all = signal<Volume[] | null>(null);
+  const stuck = signal<(StuckVolume & { path: string }) | null>(null);
   const busy = signal("");
-  const load = async () => void all.set(await openDisks());
-  void perform(load);
+  const load = async () => void all.set(await system.volumes());
+  // 开着时插上、拔掉的，马上跟上
+  let [gone, stop] = [false, () => {}];
+  cleanup(() => { gone = true; stop(); });
+  void perform(async () => {
+    stop = await system.onVolumes(all.set, () => void perform(load));
+    if (gone) stop();
+  });
   const shown = computed(() => (all() ?? []).filter((one) => has(one.name)));
-  const push = async (one: Disk) => {
+  const push = async (one: Volume) => {
     if (busy()) return;
     stuck.set(null);
     busy.set(one.path);
     try {
-      const { done, failed } = await pushOut(one.path);
+      const { done, failed } = await system.eject([one.path]);
       if (failed[0]) stuck.set({ ...failed[0], path: one.path });
       else if (done.length) toast(say(`已推出“${one.name}”，可以拔了`, `Ejected “${one.name}”. You can unplug it`));
     } finally {
@@ -95,12 +101,12 @@ export function Disks() {
   const again = () => {
     const now = stuck();
     const one = all()?.find((disk) => disk.path === now?.path);
-    if (!now || !one || !now.by.length || !now.by.every((app) => app.key)) return null;
+    if (!now || !one || !now.by.length || !now.by.every((one) => one.app)) return null;
     const names = now.by.map((app) => app.name);
     return {
       title: say(`退出${names.map((name) => `“${name}”`).join("")}再推一次`, `Quit ${names.join(", ")} and try again`),
       run: async () => {
-        if (!(await quit(now.by.map(({ name, key }) => ({ name, key: key!, id: "", icon: "" })))).length) await push(one);
+        if (!(await quit(now.by.map((one) => one.app!))).length) await push(one);
       },
     };
   };

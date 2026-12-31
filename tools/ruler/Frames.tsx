@@ -1,29 +1,20 @@
 // 宽高比参考框：挑一个比例，画在屏幕最上层。
-import { closePanel, List, program, type Running, say, searchText, setting } from "atlas-sdk";
+import { closePanel, type Guides, List, say, screen, searchText, setting } from "atlas-sdk";
 import { signal } from "nsh";
+import { shown } from "../shared/shown";
 
 const RATIOS: [string, string, string, number][] = [
   ["16:9", "横屏视频", "Landscape video", 16 / 9], ["9:16", "竖屏短视频", "Vertical video", 9 / 16], ["1:1", "方形", "Square", 1], ["4:5", "竖图", "Portrait post", 4 / 5],
   ["3:4", "竖图", "Portrait photo", 3 / 4], ["4:3", "演示和旧屏幕", "Slides and older screens", 4 / 3], ["3:2", "照片", "Photo", 3 / 2], ["21:9", "宽银幕", "Ultrawide", 21 / 9], ["2.39:1", "电影", "Cinema", 2.39],
 ];
-const on = signal("");
-let helper: Promise<Running> | undefined;
+/** 画着哪个比例，收起以后还记着。 */
+const last = signal("");
+const frame = shown<Guides>(screen.guides);
+const on = () => (frame.on() ? last() : "");
 export async function show(name: string): Promise<void> {
-  on.set(name);
-  if (!name) {
-    const old = helper;
-    helper = undefined;
-    return void (await old)?.stop();
-  }
-  helper ??= program.start("aspect", [], { message() {}, end() { helper = undefined; on.set(""); } });
-  try {
-    await (await helper).send({ ratio: RATIOS.find((r) => r[0] === name)![3], lines: setting("lines") ?? "none" });
-  } catch (error) {
-    // 没启动起来，例如用户没答应；下次再试要重新启动
-    helper = undefined;
-    on.set("");
-    throw error;
-  }
+  if (!name) return frame.stop();
+  last.set(name);
+  await frame.show({ ratio: RATIOS.find((r) => r[0] === name)![3], lines: setting<Guides["lines"]>("lines") ?? "none" });
 }
 /** 正画着就照现在的设置再画一遍。 */
 export const again = async () => { if (on()) await show(on()); };

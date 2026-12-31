@@ -1,9 +1,9 @@
 // 演示自己的窗口：左边画着台下看到的屏幕，选了什么就照着变；右边一张表，每样现在开不开、演示时要不要一起开。
-import { accent, Act, Desk, DeskBar, fade, inkOn, page, perform, program, say, saveSetting, Segments, setting, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, Desk, DeskBar, fade, inkOn, page, perform, say, saveSetting, Segments, setting, Shortcuts, Symbol, system, Toggle } from "atlas-sdk";
 import { Canvas, type JSX, resource, Scroll, type ScrollRef, signal, Text, View } from "nsh";
 import { type Aid, draw, flip, isOn, nameOf, pen, presenting, toggle, WITH } from "./aids";
 
-/** 光圈的颜色，和 `native/cursorhl` 里的一样。 */
+/** 光圈的颜色，和 `app/senses/Glowing.swift` 里的一样。 */
 const COLORS = [{ id: "yellow", hex: "#FFCC00", name: () => say("黄", "Yellow") }, { id: "red", hex: "#FF3B30", name: () => say("红", "Red") }, { id: "blue", hex: "#0A84FF", name: () => say("蓝", "Blue") }, { id: "white", hex: "#FFFFFF", name: () => say("白", "White") }];
 const SYSTEM = [
   { id: "awake", symbol: "sun.max", first: true, name: () => say("屏幕不变黑", "Keep the screen on") },
@@ -129,7 +129,7 @@ function Table() {
 /** 勿扰要借快捷指令。选了它才去查有没有设好。 */
 function Focus() {
   const round = signal(0);
-  const have = resource(() => round(), () => program.json<{ on: boolean; off: boolean }>("present", ["focus"], { seconds: 20 }).catch(() => ({ on: false, off: false })));
+  const have = resource(() => round(), () => system.stageReady().catch(() => ({ on: false, off: false })));
   const line = () => ({ fontSize: 12, lineHeight: 18, color: page().text }) as const;
   const found = (yes: boolean) => (yes ? say("找到了", "Found") : say("还没找到", "Not found yet"));
   return (
@@ -139,7 +139,7 @@ function Focus() {
         <Text style={line()}>{say(`1. 新建一个快捷指令，加上“设定专注模式”，选“打开勿扰模式”，名字写 Atlas 勿扰开。${found(have()?.on === true)}`, `1. Create a shortcut with “Set Focus”, choose Turn Do Not Disturb On, and name it Atlas Focus On. ${found(have()?.on === true)}`)}</Text>
         <Text style={line()}>{say(`2. 再新建一个，选“关闭勿扰模式”，名字写 Atlas 勿扰关。${found(have()?.off === true)}`, `2. Create another that turns it Off, and name it Atlas Focus Off. ${found(have()?.off === true)}`)}</Text>
         <View style={{ gap: 8, flexDirection: "row" }}>
-          <Act title={say("打开快捷指令", "Open Shortcuts")} onPress={() => perform(() => program.json("present", ["shortcuts"]))} />
+          <Act title={say("打开快捷指令", "Open Shortcuts")} onPress={() => perform(() => system.guide("shortcut"))} />
           <Act title={say("再查一次", "Check again")} onPress={() => round.update((n) => n + 1)} />
         </View>
       </View>

@@ -165,7 +165,7 @@ function Start() {
           <If when={failed() || made().length}><Text accessibilityLiveRegion="polite" style={{ fontSize: 13, lineHeight: 18, textAlign: "right", color: page().text }}>{failed() || result()}</Text></If>
           <If when={made().length} else={<Act strong title={title()} disabled={!n()} onPress={() => void go()} />}>
             <If when={outs().length}>
-              <Act strong title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => reveal("images", outs()))} />
+              <Act strong title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => reveal(undefined, outs()))} />
               <If when={!pdf()}><Act title={say("接着处理做好的", "Continue with these")} onPress={() => take(outs(), true)} /></If>
             </If>
           </If>

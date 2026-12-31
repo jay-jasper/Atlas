@@ -1,14 +1,10 @@
-import { List, menuBar, program, type Running, say, searchText, setting, toast, tool, widget } from "atlas-sdk";
+import { apps, List, menuBar, type RunningApp, say, searchText, setting, toast, tool, widget } from "atlas-sdk";
 import { effect, Image, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
 import { untilOf } from "../shared/until";
+import { keep, type Keeping, type Why } from "./keep";
 import { about, barNow, clock, type Kept, lasting, menuOf } from "./plan";
 
-interface App {
-  pid: number;
-  name: string;
-  icon: string;
-}
 const kept = signal<Kept | null>(null);
 /** 上次选的几分钟，0 是一直。开关和菜单栏点一下就用它。 */
 const last = saved("last", 0);
@@ -17,10 +13,10 @@ function show(now: Kept | null): void {
   widget.set({ rows: now ? [{ id: "stop", title: about(now), note: say("点一下停掉", "Click to stop") }] : [], empty: say("电脑照常睡眠", "Your Mac sleeps as usual") });
 }
 
-let helper: Promise<Running> | undefined;
-/** 刚开始的那次，本地程序答应了才说一声。 */
-let fresh = false;
-const WHY: Record<string, [string, string, boolean]> = {
+let running: Keeping | undefined;
+/** 第几次开始的。后来的一次开始了，先前那次就不算数。 */
+let round = 0;
+const WHY: Record<Why | "asked", [string, string, boolean]> = {
   asked: ["已停止，电脑照常睡眠", "Stopped. Your Mac sleeps as usual", false],
   time: ["到时间了，电脑照常睡眠", "Time’s up. Your Mac sleeps as usual", false], app: ["应用退出了，电脑照常睡眠", "The app quit. Your Mac sleeps as usual", false],
   downloaded: ["下载完了，电脑照常睡眠", "Downloads finished. Your Mac sleeps as usual", false], stalled: ["下载十分钟没动静，电脑照常睡眠", "The download stopped moving for 10 minutes. Your Mac sleeps as usual", false],
@@ -29,30 +25,27 @@ const WHY: Record<string, [string, string, boolean]> = {
   unplugged: ["没插电源，电脑照常睡眠", "Not plugged in. Your Mac sleeps as usual", false],
   battery: ["电量低，已停止保持唤醒", "Battery is low. Your Mac can sleep again", false], failed: ["系统没答应保持唤醒", "macOS refused to stay awake", true],
 };
-const connect = () => (helper ??= program.start<{ on: boolean; why?: string }>("awake", [], {
-  message({ on, why }) {
-    const now = kept();
-    if (on) {
-      if (fresh && now) toast(say(`保持唤醒：${about(now)}`, `Staying awake: ${about(now)}`));
-      return void (fresh = false);
-    }
-    show(null);
-    const said = WHY[why ?? ""];
-    if (said) toast(say(said[0], said[1]), said[2]);
-  },
-  end() {
-    helper = undefined;
-    if (kept()) toast(say("保持唤醒意外停了", "Staying awake stopped unexpectedly"), true);
-    show(null);
-  },
-}));
+const tellWhy = (why: Why | "asked") => { const [zh, en, bad] = WHY[why]; toast(say(zh, en), bad); };
 const rules = () => ({ screen: setting<boolean>("screen") ?? true, least: Number(setting("battery") ?? 20) });
 async function start(next: Kept): Promise<void> {
-  const running = await connect();
-  // 先记下再说：本地程序可能马上回“不行”
+  const mine = ++round;
+  let made: Keeping;
+  try {
+    made = await keep(next, rules(), (why) => {
+      if (mine !== round) return;
+      running = undefined;
+      show(null);
+      tellWhy(why);
+    });
+  } catch (error) {
+    if (mine === round) tellWhy((error as Error).message as Why);
+    return;
+  }
+  if (mine !== round) return made.stop();
+  running?.stop();
+  running = made;
   show(next);
-  fresh = true;
-  await running.send({ on: true, ...rules(), until: next.until, app: next.app?.pid, downloads: next.downloads, plugged: next.plugged });
+  toast(say(`保持唤醒：${about(next)}`, `Staying awake: ${about(next)}`));
 }
 async function span(minutes: number): Promise<void> {
   await start(minutes ? { until: Date.now() + minutes * 60_000 } : {});
@@ -60,7 +53,11 @@ async function span(minutes: number): Promise<void> {
 }
 async function stop(): Promise<void> {
   if (!kept()) return toast(say("没有在保持唤醒", "Not keeping awake"));
-  await (await connect()).send({ on: false });
+  round++;
+  running?.stop();
+  running = undefined;
+  show(null);
+  tellWhy("asked");
 }
 /** 菜单里点了多久就换成多久；没带的才是开关。 */
 async function toggle(text?: string): Promise<void> {
@@ -76,8 +73,8 @@ const plugged = (text?: string) => {
 };
 
 function Start() {
-  const apps = signal<App[]>([]);
-  void program.json<App[]>("awake", ["apps"], { seconds: 10 }).then((all) => apps.set(all));
+  const open = signal<RunningApp[]>([]);
+  void apps.running({ icons: 32 }).then((all) => open.set(all));
   const rows = () => {
     const typed = searchText().trim();
     const at = untilOf(typed, Date.now());
@@ -88,7 +85,7 @@ function Start() {
       ...[30, 60, 90, 120, 240].map((n) => row(`${n}`, n === 90 ? say("90 分钟", "90 minutes") : lasting(n), () => span(n), say(`到 ${clock(Date.now() + n * 60_000)}`, `until ${clock(Date.now() + n * 60_000)}`))),
       row("downloads", say("下载完再睡", "Until downloads finish"), () => start({ downloads: true }), say("看下载文件夹", "Watches your Downloads folder")),
       row("plugged", say("插着电时别睡", "While plugged in"), () => start({ plugged: true }), say("拔掉就停", "Stops when unplugged")),
-      ...apps().map((app) => row(`app ${app.pid}`, say(`直到 ${app.name} 退出`, `Until ${app.name} quits`), () => start({ app }), "", app.icon)),
+      ...open().map((app) => row(`app ${app.pid}`, say(`直到 ${app.name} 退出`, `Until ${app.name} quits`), () => start({ app }), "", app.icon ?? "")),
     ].filter((one) => one.title.toLowerCase().includes(typed.toLowerCase()));
     return at === null ? fixed : [row("typed", say(`到 ${clock(at)}`, `Until ${clock(at)}`), () => start({ until: at }), say(`还有 ${Math.round((at - Date.now()) / 60_000)} 分钟`, `${Math.round((at - Date.now()) / 60_000)} minutes from now`)), ...fixed];
   };
@@ -116,7 +113,7 @@ tool({
   // 开着时改了设置，马上照新的来
   effect(() => {
     const now = rules();
-    untracked(() => { if (kept()) void helper?.then((running) => running.send(now)); });
+    untracked(() => running?.change(now));
   });
   effect(() => { if (menuBar.on()) menuBar.menu(menuOf(kept())); });
   effect(() => {

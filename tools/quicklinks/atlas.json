@@ -13,7 +13,7 @@
     "en": "Save a site you search often with a gap for the search term, and jump straight to the results next time.\n\nFolders and apps work too."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
     "macos",
@@ -77,9 +77,13 @@
       "zh": "填进 {选中内容}",
       "en": "Fills in {selection}"
     },
-    "program": {
-      "zh": "打开网址、文件夹和应用",
-      "en": "Opens links, folders and apps"
+    "links.visit": {
+      "zh": "打开你存的网址和文件夹",
+      "en": "Opens the links and folders you saved"
+    },
+    "apps.open": {
+      "zh": "打开你存的应用",
+      "en": "Opens the apps you saved"
     }
   }
 }

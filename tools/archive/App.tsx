@@ -1,29 +1,43 @@
-import { Button, Choices, closePanel, colors, Field, Form, List, program, say, searchText, selection, setChrome, TextField, toast, tool, working, files as dialogs } from "atlas-sdk";
+import { activity, archive, AtlasError, Button, Choices, closePanel, colors, Field, Form, List, type Packed, say, searchText, selection, setChrome, TextField, toast, tool, working, files as dialogs } from "atlas-sdk";
 import { effect, signal, Text } from "nsh";
-import { Files, type Made, nameOf, reveal, run } from "../shared/files";
+import { each, Files, type Made, nameOf } from "../shared/files";
 import { saved } from "../shared/saved";
 import { sizeText } from "../shared/units";
 
-interface Entry {
-  name: string;
-  size: number;
-  folder: boolean;
-  locked: boolean;
-  time: number;
-}
 const TYPES = ["zip", "zipx", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz", "xz", "txz", "zst", "001", "r00", "cbz", "cbr", "jar", "iso", "cpio", "xar"];
 const isArchive = (path: string) => TYPES.includes(path.split(".").at(-1)!.toLowerCase());
 
-/** 要密码时程序只回答 `password`。 */
+/** 要密码、密码不对时，`failed` 写这个。 */
 const LOCKED = "password";
+/** 解得比这久，就让别处也看得到进度；做完时 Atlas 也还认得是用户叫它做的，能在访达里显示。 */
+const LONG = 20_000;
 async function extract(files: string[], password = "", only: string[] = []): Promise<Made[]> {
-  const job = run("archive", { files, password, only }, { step: () => {} });
-  return working(say(`正在解压 ${files.length > 1 ? `${files.length} 个` : nameOf(files[0]!)}`, `Extracting ${files.length > 1 ? `${files.length} archives` : nameOf(files[0]!)}`), job.done, job.stop);
+  const title = say(`正在解压 ${files.length > 1 ? `${files.length} 个` : nameOf(files[0]!)}`, `Extracting ${files.length > 1 ? `${files.length} archives` : nameOf(files[0]!)}`);
+  let progress = 0;
+  let long = false;
+  const show = () => activity.set({ id: "extract", title, progress });
+  const job = each(files, async (file, onStop, onProgress) => {
+    const going = archive.unpack(file, { password, only, onProgress });
+    onStop(going.stop);
+    try {
+      return { out: (await going).path };
+    } catch (error) {
+      if (error instanceof AtlasError && error.detail === LOCKED) return { failed: LOCKED };
+      throw error;
+    }
+  }, (at) => { progress = at; if (long) show(); });
+  const timer = setTimeout(() => { long = true; show(); }, LONG);
+  try {
+    return await working(title, job.done, job.stop);
+  } finally {
+    clearTimeout(timer);
+    if (long) activity.end("extract");
+  }
 }
 async function finish(made: Made[]): Promise<void> {
   const failed = made.filter((m) => m.failed);
   const outs = made.flatMap((m) => (m.out ? [m.out] : []));
-  if (outs.length) await reveal("archive", outs);
+  if (outs.length) await dialogs.reveal(outs).catch(() => {}); // 解得太久、用户早就去忙别的，就不弹出来
   if (!failed.length) return toast(say(`已解压 ${outs.length === 1 ? nameOf(outs[0]!) : `${outs.length} 个`}`, `Extracted ${outs.length === 1 ? nameOf(outs[0]!) : `${outs.length} archives`}`));
   const first = failed[0]!;
   toast(first.failed === LOCKED ? say(`${nameOf(first.file)} 要密码，用“看压缩包里面”打开它`, `${nameOf(first.file)} needs a password. Open it with “Look inside an archive”`) : `${nameOf(first.file)}：${first.failed}`, true);
@@ -31,17 +45,23 @@ async function finish(made: Made[]): Promise<void> {
 
 function Look(props: { given?: string[] }) {
   const file = signal(props.given?.find(isArchive) ?? "");
-  const entries = signal<Entry[] | null>(null);
+  const entries = signal<Packed[] | null>(null);
+  const whole = signal({ count: 0, size: 0 });
   const problem = signal("");
   const asking = signal<{ only: string[] } | null>(null);
   const password = signal("");
   const load = async (path: string) => {
     file.set(path);
     entries.set(null);
+    whole.set({ count: 0, size: 0 });
     problem.set("");
     try {
-      entries.set(await program.json<Entry[]>("archive", ["list", path], { seconds: 120 }));
+      const { entries: found, ...rest } = await archive.list(path);
+      if (file() !== path) return;
+      whole.set(rest);
+      entries.set(found);
     } catch (error) {
+      if (file() !== path) return;
       problem.set((error as Error).message);
       entries.set([]);
     }
@@ -77,7 +97,7 @@ function Look(props: { given?: string[] }) {
         text={(e) => e.name}
         selectFirst={searchText() !== ""}
         placeholder={say("在里面找文件", "Find a file inside")}
-        status={file() ? `${nameOf(file())}  ${say(`${entries()?.length ?? 0} 项，解开 ${sizeText((entries() ?? []).reduce((sum, e) => sum + e.size, 0))}`, `${entries()?.length ?? 0} items, ${sizeText((entries() ?? []).reduce((sum, e) => sum + e.size, 0))} extracted`)}` : ""}
+        status={file() ? `${nameOf(file())}  ${say(`${whole().count} 项，解开 ${sizeText(whole().size)}`, `${whole().count} items, ${sizeText(whole().size)} extracted`)}` : ""}
         empty={entries() === null ? "" : problem() || say("没有找到", "Nothing found")}
         actions={(e) => [{ title: say("只解压这个", "Extract only this"), run: () => go([e.name]) }]}
         always={[
@@ -106,13 +126,17 @@ function Pack(props: { given?: string[] }) {
   const password = signal("");
   return (
     <Files
-      program="archive"
+      all={async (files, onStop, onProgress) => {
+        const job = archive.pack(files, { kind: kind(), password: kind() === "zip" ? password() : "", onProgress });
+        onStop(job.stop);
+        const made = await job;
+        return files.map((_, n) => (n ? {} : { out: made.path, note: `${nameOf(made.path)}  ${sizeText(made.size)}` }));
+      }}
       given={props.given}
       title={say("打包", "Make an archive")}
       folders
       hint={say("把文件和文件夹拖进来，或者先在访达里选好再打开", "Drop files and folders here, or select them in Finder first")}
       go={(n) => say(`打包 ${n} 项`, `Archive ${n} ${n === 1 ? "item" : "items"}`)}
-      options={() => ({ kind: kind(), password: kind() === "zip" ? password() : "" })}
     >
       <Field label={say("格式", "Format")}>
         <Choices label={say("格式", "Format")} value={kind()} options={[{ value: "zip", title: say("zip，谁都能打开", "zip, opens anywhere") }, { value: "7z", title: say("7z，更小", "7z, smaller") }, { value: "tar.gz", title: "tar.gz" }]} onChange={(v) => void kind.set(v)} />

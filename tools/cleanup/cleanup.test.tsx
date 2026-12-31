@@ -1,6 +1,9 @@
+import type { Weighed } from "atlas-sdk";
 import { expect, open, test } from "nsh/test";
 import { ago, type Found, groups, sideOf, sum } from "./data";
 import { changes, idOf, type Past, pastOf, thin } from "./growth";
+import { sorter, system } from "./sort";
+import { clearable, spots, watched } from "./spots";
 
 const one = (id: string, kind: Found["kind"], level: Found["level"], size: number | undefined, more: Partial<Found> = {}): Found => ({ id, kind, level, name: id, what: "", how: "", paths: [`/x/${id}`], size, ...more });
 const ALL = [one("甲", "cache", "free", 10), one("乙", "cache", "judge", 30), one("丙", "other", "judge", 900), one("丁", "vm", "judge", 200), one("戊", "system", "keep", undefined, { why: "看不到" })];
@@ -15,27 +18,57 @@ test("分段：量完按大小，没认出来的总在最后；没量完先后�
   expect([ago(now, now), ago(now - 90 * 86_400_000, now)]).toEqual(["今天动过", "3 个月没动过"]);
 });
 
-const rule = (id: string, name: string, size: number, more = {}) => ({ id, name, what: "会重建", look: false, ask: false, missed: 0, size, ...more });
-const RULES = [rule("npm", "npm 下载的包", 3e9), rule("chrome", "Chrome 的缓存", 1e9, { busy: "Chrome" }), rule("spotify", "Spotify 的缓存", 2e9, { ask: true }), rule("backup", "手机备份", 9e9, { look: true })];
-const FOUND = [one("npm", "pkg", "free", 3e9, { own: 3e9, shut: 0, name: "npm 下载的包", clean: "npm" }), one("docker", "vm", "judge", 40e9, { own: 40e9, shut: 0, name: "Docker 的镜像", command: "docker system df", how: "先看再清" }), one("mail", "app", "keep", undefined, { name: "邮件", why: "看不到" })];
+/** 一个字也不许少，编号不重复，带去清理页的真的有那一项。 */
+test("单子：每一项都写全了，带去清理页的真的有", () => {
+  const all = spots();
+  expect(new Set(all.map((one) => one.id)).size).toBe(all.length);
+  expect(all.filter((one) => !one.name || !one.what || !one.how || !one.paths.length).map((one) => one.id)).toEqual([]);
+  expect(all.filter((one) => one.clean && !clearable().some((rule) => rule.id === one.clean)).length).toBe(0);
+  expect([...clearable(), ...watched()].filter((one) => !one.name || !one.what).length).toBe(0);
+});
+const GB = 1e9;
+const seen = (id: string, size: number, more: Partial<Weighed> = {}): Weighed => ({ id, size, own: size, shut: 0, changed: 1000, paths: [`/x/${id}`], parts: [], ...more });
+test("一处处写成一行行：谁的、看不到的为什么、零碎的合成一行", () => {
+  const all = sorter(false);
+  const app = all.take(seen("at./x/com.sample", GB, { owner: "画图", shut: 2 }))!;
+  expect([app.kind, app.level, app.name, app.more]).toEqual(["app", "judge", "“画图”的数据", true]);
+  expect([all.take(seen("at./x/a", GB, { owner: "macOS" }))!.level, all.take(seen("at./x/谁", GB))!.kind, all.take(seen("at./x/谁", GB))!.name]).toEqual(["keep", "other", "谁"]);
+  expect([all.take(seen("brew", 4e6))!.clean, all.take(seen("brew", 4e6))!.paths]).toEqual(["brew", ["/x/brew"]]);
+  // 小的、看不到的、不让看的容器都不单独列
+  expect([all.take(seen("xcode", 10)), all.take(seen("at./x/小", 9e6)), all.take(seen("at./x/也小", 8e6)), all.take({ id: "at./x/锁着", lost: 1, shut: 0 }), all.take({ id: "wechat", lost: 1, shut: 1, home: true })]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  expect([all.minor.map((one) => one.id), all.blind]).toEqual([["xcode", "at./x/小", "at./x/也小"], ["at./x/锁着"]]);
+  expect([all.take({ id: "mail", lost: 1, shut: 0, home: true })!.why, all.take({ id: "syslogs", lost: 4, shut: 0, home: false })!.why, all.take({ id: "mail", lost: 1, shut: 0, home: true })!.size]).toEqual(["没有“完全磁盘访问权限”，看不到", "只有系统自己能看", undefined]);
+  const rest = all.left()!;
+  expect([rest.name, rest.size, rest.parts!.map((part) => part.path)]).toEqual(["零零碎碎的 2 个文件夹", 17e6, ["/x/小", "/x/也小"]]);
+  expect(sorter(true).left()).toBe(undefined);
+  const more = system({ volumes: [{ role: "VM", size: 2 * GB }], snapshots: 2 }, false);
+  expect(more.map((one) => [one.id, one.size])).toEqual([["volume.VM", 2 * GB], ["snapshots", undefined], ["containers", undefined]]);
+  expect(system({}, true)).toEqual([]);
+});
+
+const CACHES = [{ id: "npm", size: 3 * GB, missed: 0, first: "/x/npm" }, { id: "chrome", size: GB, missed: 0, busy: "Chrome", first: "/x/c" }, { id: "spotify", size: 2 * GB, missed: 0, first: "/x/s" }];
+const FOUND: Weighed[] = [seen("npm", 3 * GB), seen("docker", 40 * GB), { id: "mail", lost: 1, shut: 0, home: true }];
 /** 假消息要等手上这一步完了才送得到，所以分几次等。 */
 const settle = async (app: { wait: (ms: number) => Promise<void> }) => { await app.wait(50); await app.wait(250); await app.wait(50); };
-/** 假的程序：什么也不真的量，更不会清。 */
+/** 假的 Atlas：什么也不真的量，更不会清。`hold` 是拆“系统数据”一直量不完。 */
 async function start(input: object | null = null, hold = false, kept: object | null = null) {
   const wrote: any[] = [];
-  const [ran, started, stopped]: [string[][], string[], number[]] = [[], [], []];
-  const line = (id: number, message: unknown) => it.host.send("program.line", { id, line: JSON.stringify(message) } as never).catch(() => {});
+  const [ran, started, stopped]: [string[][], string[], string[]] = [[], [], []];
+  const held = new Map<string, (why: Error) => void>();
   const handlers = {
-    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "settings.all": {}, "commands.hotkeyList": [],
-    "program.run": async ({ args }: any) => (ran.push(args), { code: 0, out: JSON.stringify(args[0] === "clean" ? { freed: 3e9, done: 1, skipped: [] } : true), err: "" }),
-    "program.start": async ({ args }: any) => {
-      const id = started.push(args[0]);
-      const all = args[0] === "look" ? RULES.map((r) => ({ rule: r })) : [{ disk: { total: 1e12, free: 1e11 } }, { count: 3, edition: "e", whole: true }, ...FOUND.flatMap((item) => [{ item }, { step: true }])];
-      // 一起送的几条先后不定，都到了再送“说完了”
-      setTimeout(() => Promise.all(all.map((message) => line(id, message))).then(() => { if (!hold) void line(id, { done: true }); }), 5);
-      return id;
+    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "settings.all": {}, "commands.hotkeyList": [], "files.space": { all: 1e12, free: 1e11, volumes: [], snapshots: 0 },
+    "caches.look": async () => { started.push("look"); return { some: CACHES, steps: 24 }; },
+    "caches.clear": async ({ ids }: any) => { ran.push(ids); return { freed: 3 * GB, done: 1, left: [] }; },
+    "files.weigh": async ({ job, sweep }: any) => {
+      if (!sweep) return { some: [seen("backup", 9 * GB)], steps: 5 };
+      started.push("unpack");
+      const about = { count: 2, edition: "e", whole: true };
+      if (!hold) return { some: FOUND, steps: 2, about };
+      // 一直没答，中途说的话也收得到
+      for (const say of [about, { some: FOUND, steps: 2 }]) setTimeout(() => void it.host.send("job", { id: job, what: { say } } as never).catch(() => {}), 20);
+      return new Promise((_, stop) => held.set(job, stop));
     },
-    "program.stop": async ({ id }: any) => void stopped.push(id),
+    "job.stop": async ({ id }: any) => { if (held.has(id)) { stopped.push("unpack"); held.get(id)!(new Error("failed:stopped")); held.delete(id); } },
     "db.run": async (steps: any[]) => steps.map(({ sql, params }) => (sql.startsWith("INSERT") ? (wrote.push(JSON.parse(params[1])), []) : sql.startsWith("SELECT") && kept ? [{ value: JSON.stringify(kept) }] : [])),
   };
   const it = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 940, height: 680, host: { handlers } } as never);
@@ -47,6 +80,8 @@ async function start(input: object | null = null, hold = false, kept: object | n
 test("只清缓存的人，不去翻系统数据；正在用的、麻烦的不勾；点头才移", async () => {
   const { app, ran, started } = await start();
   await app.waitFor("能腾出 3 GB");
+  await app.waitFor("Chrome 开着，先关掉它");
+  await app.waitFor("iPhone 和 iPad 的备份");
   expect([started, ran]).toEqual([["look"], []]);
   app.onDialog(() => null);
   await app.press("label:移到废纸篓");
@@ -55,13 +90,13 @@ test("只清缓存的人，不去翻系统数据；正在用的、麻烦的不�
   app.onDialog(() => "移到废纸篓");
   await app.press("label:移到废纸篓");
   await app.waitFor("3 GB 进了废纸篓，清空以后腾出空间");
-  expect(ran).toEqual([["clean", "npm"]]);
+  expect(ran).toEqual([["npm"]]);
 });
 test("系统数据：只看不动，能清的带去清理页只勾它；看过的不重来", async () => {
   const { app, ran, started } = await start({ id: "data" });
   await app.waitFor("拆出来 43 GB，3 GB 可以放心清");
   await app.waitFor("邮件");
-  await app.press("role:button[Docker 的镜像 40 GB]");
+  await app.press("role:button[Docker 的镜像和数据 40 GB]");
   await app.waitFor("docker system df");
   await app.press("role:button[npm 下载的包 3 GB]");
   await app.press("label:去清理");
@@ -76,12 +111,12 @@ test("能停下，量到的留着；关了窗口就不量了", async () => {
   await app.waitFor("看了 3 处，一共 3 处");
   await app.press("label:停下");
   await app.wait(50);
-  expect([stopped, app.shows("Docker 的镜像")]).toEqual([[1], true]);
+  expect([stopped, app.shows("Docker 的镜像和数据")]).toEqual([["unpack"], true]);
   await app.press("label:重新量");
   await settle(app);
   await app.window("desk-desk").pressClose();
   await app.wait(50);
-  expect(stopped).toEqual([1, 2]);
+  expect(stopped).toEqual(["unpack", "unpack"]);
 });
 
 const DAY = 86_400_000;
@@ -115,11 +150,11 @@ test("第一次说清没有可比的，量完记一笔，没量完不记；第�
   await half.app.waitFor("没有量完，这次没有记");
   expect(half.wrote).toEqual([]);
   const { app, wrote } = await start({ id: "grown" }, false, { salt: "盐", all: [{ at: Date.now() - DAY, edition: "e", access: true, sizes: { npm: [2.9e9, 0], docker: [28e9, 0] }, blind: [] }] });
-  await app.waitFor("12 GB 多在“Docker 的镜像”");
+  await app.waitFor("12 GB 多在“Docker 的镜像和数据”");
   expect(wrote[0].all.length).toBe(2);
   await app.press("label:一周前");
   await app.waitFor("还没有一周前的记录");
   await app.press("label:上次");
-  await app.press("role:button[Docker 的镜像 +12 GB]");
+  await app.press("role:button[Docker 的镜像和数据 +12 GB]");
   await app.waitFor("docker system df");
 });

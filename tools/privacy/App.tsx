@@ -1,4 +1,4 @@
-import { ask, db, List, notify, program, say, searchText, setting, tool, widget } from "atlas-sdk";
+import { ask, db, List, notify, say, searchText, type Sensor, setting, system, tool, widget, why } from "atlas-sdk";
 import { resource, signal } from "nsh";
 import { saved } from "../shared/saved";
 
@@ -13,6 +13,8 @@ interface Row extends Using {
   from: number;
   to: number | null;
 }
+/** 记录里一直用短的。 */
+const KIND: Record<Sensor["kind"], Kind> = { microphone: "mic", camera: "cam", screen: "scr", location: "loc" };
 const now = signal<(Using & { from: number })[]>([]);
 const problem = signal("");
 const changed = signal(0);
@@ -47,7 +49,7 @@ async function take(next: Using[]): Promise<void> {
 const show = () => widget.set({ rows: now().map((u) => ({ id: "show", title: u.name, note: words(u.kind) })), empty: problem() || say("没有应用在用麦克风或摄像头", "Nothing is using the microphone or camera") });
 const length = (s: number) => (s < 60 ? say(`${Math.round(s)} 秒`, `${Math.round(s)} s`) : s < 3600 ? say(`${Math.round(s / 60)} 分钟`, `${Math.round(s / 60)} min`) : say(`${(s / 3600).toFixed(1)} 小时`, `${(s / 3600).toFixed(1)} h`));
 function History() {
-  const rows = resource(async () => (changed(), await ready, db.query<Row>("SELECT key, kind, id, name, since AS \"from\", until AS \"to\" FROM used ORDER BY since DESC LIMIT 1000")));
+  const rows = resource(() => ({ n: changed() }), async () => (await ready, db.query<Row>("SELECT key, kind, id, name, since AS \"from\", until AS \"to\" FROM used ORDER BY since DESC LIMIT 1000")));
   const live = (r: Row) => now().some((u) => u.kind === r.kind && u.id === r.id && u.from === r.from);
   const mark = (r: Row) => `${r.kind} ${r.id}`;
   return (
@@ -79,5 +81,6 @@ function History() {
 }
 tool({ show: { view: () => <History /> } }, () => {
   show();
-  void program.start<{ now: Using[] }>("privacy", ["stay"], { message: (m) => void take(m.now), end: ({ err }) => { problem.set(err.trim() || say("停了", "Stopped")); show(); }, keep: true });
+  const stopped = (reason: string) => { problem.set(reason || say("停了", "Stopped")); show(); };
+  system.onSensors((all) => void take(all.map((one) => ({ ...one, kind: KIND[one.kind] }))), (code) => stopped(why(code))).catch((error: Error) => stopped(error.message));
 });

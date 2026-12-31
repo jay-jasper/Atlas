@@ -13,7 +13,7 @@
     "en": "Your script sits right by the camera, so you look at the lens while you read.\n\nTurn on Follow me and it keeps pace with your voice. What you’ve read fades, and when you stop, it stops. Skip a line, add a few words or repeat a sentence and it still finds its place. Speech is recognized on your Mac and the audio never leaves it. Prefer no microphone? It scrolls steadily at the speed you choose. Or let it move only while you’re talking.\n\nWrite in the teleprompter’s own window, see how long it will take and start from any part. Drag or resize the prompter, and click any word to jump there. Change the text size, line spacing, alignment and background, or mirror it for a teleprompter glass.\n\nIt doesn’t show in Atlas recordings, though other recorders may pick it up."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.6",
   "category": "recording",
   "platforms": [
     "macos"
@@ -226,9 +226,13 @@
     }
   ],
   "permissions": {
-    "program": {
-      "zh": "在屏幕上放一小块字。只有你选了跟读或出声才走，才用麦克风听你念；在本机听，不录下来，声音不离开这台电脑。macOS 26 以前的系统，跟读还会多问一次“语音识别”。Atlas 录屏时录不进去这块字，别的录屏软件可能会录到",
-      "en": "Shows a small text window. Uses the microphone only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. Before macOS 26, Follow me also asks for Speech Recognition. Atlas leaves the window out of recordings, other recorders may not"
+    "overlay": {
+      "zh": "在摄像头旁边放一小块字。Atlas 录屏时录不进去，别的录屏软件可能会录到",
+      "en": "Shows a small text window by the camera. Atlas leaves it out of recordings, other recorders may not"
+    },
+    "microphone": {
+      "zh": "只有你选了跟读或出声才走，才听你念；在本机听，不录下来，声音不离开这台电脑。macOS 26 以前的系统，跟读还会多问一次“语音识别”",
+      "en": "Only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. Before macOS 26, Follow me also asks for Speech Recognition"
     }
   },
   "logo": "assets/logo.svg"

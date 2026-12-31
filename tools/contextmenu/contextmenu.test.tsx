@@ -1,32 +1,56 @@
 import { expect, open, test } from "nsh/test";
 
-/** 全是假的：不往“服务”里放东西。 */
-async function start(settings: Record<string, unknown> = {}) {
+/** 全是假的：不往“服务”里放东西。`asked` 是每次要放哪几项。 */
+async function start(settings: Record<string, unknown> = {}, placed: string[] = [], missing: string[] = []) {
+  const asked: any[][] = [];
   const did: string[] = [];
-  const items = [{ id: "newtxt", name: "新建文本文件", on: false }, { id: "name", name: "复制文件名", on: false }, { id: "phone", name: "传到手机", on: false }];
+  let now = placed;
   const handlers = {
-    "tool.ready": null, "ui.set": null, "ui.toast": null, "ui.key": null, "settings.all": settings, "settings.apps": [],
-    "settings.set": async ({ id, value }: any) => { settings[id] = value; await app.host.send("settings", { ...settings } as never); },
-    "program.run": async ({ args }: any) => (did.push(args.slice(0, -1).join(" ") || args[0]), { code: 0, out: JSON.stringify(args[0] === "list" ? items : args[2] === "on"), err: "" }),
+    "tool.ready": null, "tool.left": null, "ui.set": null, "ui.toast": async ({ text }: any) => void did.push(text), "ui.key": null, "settings.all": settings,
+    "settings.apps": async () => ((settings.apps as string[]) ?? []).map((id) => ({ id, name: id.split(".").at(-1), icon: null })),
+    "menus.list": async () => now,
+    "menus.install": async ({ items }: any) => (asked.push(items), (now = items.map((item: any) => item.id).filter((id: string) => !missing.includes(id)))),
+    "menus.clear": async () => (did.push("clear"), (now = []), null),
   };
   const app: any = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 680, height: 900, host: { handlers } } as never);
   await app.wait(80);
-  return { app, did };
+  const run = async () => { await app.host.send("run", { command: "items", input: null }); await app.wait(80); };
+  return { app, asked, did, run, ids: () => asked.map((items) => items.map((item) => item.id).join()) };
 }
 
-test("刚装好什么都不做；开了一项只放那一项", async () => {
-  const { app, did } = await start();
-  expect(did).toEqual([]);
-  await app.host.send("run", { command: "items", input: null });
-  await app.wait(80);
+test("刚装好什么都不做；开了一项只放那一项，关了就去掉", async () => {
+  const { app, asked, ids, run } = await start();
+  await run();
+  expect(asked).toEqual([]);
   await app.press("label:复制文件名");
   await app.wait(50);
-  expect(did).toEqual(["list", "set name on"]);
+  expect(asked[0]).toEqual([{ id: "name", title: "复制文件名", icon: "NSTouchBarTagIconTemplate", action: { copy: "name" } }]);
   expect(app.shows("text:要先装“扫码快传”")).toBe(true);
-});
-test("换了应用就把菜单改对", async () => {
-  const { app, did } = await start();
-  await app.host.send("settings", { apps: ["com.apple.TextEdit"] } as never);
+  await app.press("label:复制文件名");
   await app.wait(50);
-  expect(did).toEqual(["list"]);
+  expect(ids()).toEqual(["name", ""]);
+});
+test("换了应用就把菜单改对，开着的留着", async () => {
+  const { app, asked, ids } = await start({}, ["path"]);
+  const settings = { apps: ["com.apple.TextEdit"], terminal: "com.apple.Terminal" };
+  const next = await start(settings, ["path", "terminal"]);
+  await app.host.send("settings", { apps: [] } as never);
+  await app.wait(50);
+  expect(ids()).toEqual(["path"]);
+  expect(asked[0]![0].action).toEqual({ copy: "path" });
+  await next.app.host.send("settings", { ...settings, terminal: "com.googlecode.iterm2" } as never);
+  await next.app.wait(50);
+  expect(next.ids()).toEqual(["path,terminal,open.com.apple.TextEdit"]);
+  expect(next.asked[0]!.slice(1).map((item) => item.action)).toEqual([{ open: "com.googlecode.iterm2", folder: true }, { open: "com.apple.TextEdit" }]);
+  expect(next.asked[0]![2].title).toBe("用“TextEdit”打开");
+});
+test("没装那个终端就说一声；停用以前全部去掉", async () => {
+  const { app, did, run } = await start({}, [], ["terminal"]);
+  await run();
+  await app.press("label:在终端打开");
+  await app.wait(50);
+  expect(did).toEqual(["这台电脑上没装这个终端，到设置里换一个"]);
+  await app.host.send("leave", null);
+  await app.wait(50);
+  expect(did.at(-1)).toBe("clear");
 });

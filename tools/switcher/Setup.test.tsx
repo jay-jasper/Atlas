@@ -1,20 +1,19 @@
 import { open, expect, test } from "nsh/test";
 
+const WINDOWS = [
+  { id: 7, title: "第三章", app: "com.notes", name: "备忘录", icon: "", spot: "here", find: "第三章 备忘录\ndisanzhangbeiwanglu\ndszbwl" },
+  { id: 8, title: "", app: "com.apple.Safari", name: "Safari", icon: "", spot: "full", find: "safari\nsafari\ns" },
+  { id: 9, title: "", app: "com.apple.calculator", name: "计算器", icon: "", spot: "empty", find: "计算器\njisuanqi\njsq" },
+];
 async function start(settings: Record<string, unknown> = {}, pictures = true, broken = "") {
   const said: [string, any][] = [];
-  let count = 0;
+  const note = (name: string, answer: unknown = null) => async (data: unknown) => (said.push([name, data]), answer);
   const handlers = {
-    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.toast": null, "ui.close": null, "settings.all": { on: true, key: "alt", dock: false, ignore: ["a.game"], ...settings }, "settings.apps": [],
-    "settings.set": async (data: unknown) => (said.push(["set", data]), null),
-    "db.run": async (steps: any) => (said.push(["db", steps]), steps.map(() => [])), "program.start": async (data: any) => (said.push(["start", data.name]), ++count),
-    "program.write": async (data: any) => (said.push(["write", JSON.parse(data.text)]), true),
-    "program.stop": async (data: any) => (said.push(["stop", data.id]), null),
-    "program.run": async ({ args }: any) => {
-      said.push(["run", args]);
-      if (broken && args[0] === "windows") return { code: 1, out: "", err: broken };
-      const out = args[0] === "windows" ? [{ id: 7, title: "第三章", app: "备忘录", icon: "", spot: "here", find: "第三章 备忘录\ndisanzhangbeiwanglu\ndszbwl" }, { id: 8, title: "", app: "Safari", icon: "", spot: "full", find: "safari\nsafari\ns" }, { id: 9, title: "", app: "计算器", icon: "", spot: "empty", find: "计算器\njisuanqi\njsq" }] : args[0] === "pictures" ? pictures || args[1] === "ask" : true;
-      return { code: 0, out: JSON.stringify(out), err: "" };
-    },
+    "tool.ready": null, "ui.set": null, "ui.window": null, "ui.toast": null, "ui.close": null, "ui.guide": null, "tool.problem": note("problem"), "settings.all": { on: true, key: "alt", dock: false, ignore: ["a.game"], ...settings }, "settings.apps": [],
+    "settings.set": note("set"), "db.run": async (steps: any) => steps.map(() => []),
+    "windows.switcher": note("switcher"), "windows.dock": note("dock"), "job.tell": note("tell", true), "job.stop": note("stop"),
+    "windows.all": async (data: unknown) => { said.push(["all", data]); if (broken) throw new Error(broken); return WINDOWS; },
+    "windows.go": note("go", true), "windows.close": note("close", true), "screen.access": pictures, "screen.allow": note("allow", true),
   };
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1040, height: 720, host: { handlers } } as never);
   await app.wait(50);
@@ -22,31 +21,36 @@ async function start(settings: Record<string, unknown> = {}, pictures = true, br
   return { app, of };
 }
 
-test("默认只开切换器；程序坞预览打开才运行，关了就停；它意外重启以后再说一遍设置", async () => {
+test("默认只开切换器；程序坞预览打开才开，设置变了就换，关了就停", async () => {
   const { app, of } = await start();
-  expect(of("start")).toEqual(["switcher"]);
-  const first = of("write")[0];
-  expect([first.on, first.ignore, first.key, first.away, first.point, first.habits, first.skin.accent.startsWith("#")]).toEqual([true, ["a.game"], "alt", true, true, {}, true]);
-  await app.host.send("settings", { on: true, key: "alt", dock: true, ignore: [] } as never);
-  await app.waitUntil(() => of("start").length === 2);
-  expect(of("start")[1]).toBe("dockpeek");
-  await app.host.send("program.line", { id: 2, line: '{"ready":true}' } as never);
-  await app.waitUntil(() => of("write").filter((m) => !m.key).length >= 2);
-  expect(of("write").at(-1)).toMatchObject({ on: true, ignore: [], away: true });
-  await app.host.send("settings", { on: false, key: "alt", dock: false, ignore: [] } as never);
+  expect([of("switcher").length, of("dock").length]).toEqual([1, 0]);
+  const { job, now } = of("switcher")[0];
+  expect([now.key, now.ignore, now.away, now.bare, now.point, now.skin.accent.startsWith("#")]).toEqual(["alt", ["a.game"], true, true, true, true]);
+  await app.host.send("settings", { on: true, key: "cmd", dock: true, ignore: [] } as never);
+  await app.waitUntil(() => of("dock").length === 1 && of("tell").length > 0);
+  expect(of("tell").at(-1)).toMatchObject({ id: job, keep: true, data: { key: "cmd", ignore: [] } });
+  expect(of("dock")[0].now).toMatchObject({ peek: true, again: false, ignore: [], away: true });
+  await app.host.send("settings", { on: false, key: "cmd", dock: false, ignore: [] } as never);
   await app.waitUntil(() => of("stop").length === 2);
-  expect(of("stop").sort()).toEqual([1, 2]);
+  expect(of("stop").map((one) => one.id).sort()).toEqual([job, of("dock")[0].job].sort());
 });
 test("再点一次就隐藏：没开预览也能单独用，两样都关才停；让出按键的名单、没窗口的应用告诉切换器", async () => {
   const { app, of } = await start({ yield: ["com.utmapp.UTM"], bare: false });
-  expect([of("write")[0].yield, of("write")[0].bare]).toEqual([["com.utmapp.UTM"], false]);
+  expect([of("switcher")[0].now.yield, of("switcher")[0].now.bare]).toEqual([["com.utmapp.UTM"], false]);
   await app.host.send("settings", { on: true, key: "alt", dock: false, again: true, ignore: [] } as never);
-  await app.waitUntil(() => of("start").length === 2);
-  await app.waitUntil(() => of("write").some((m) => m.again));
-  expect(of("write").find((m) => m.again)).toMatchObject({ peek: false, again: true });
+  await app.waitUntil(() => of("dock").length === 1);
+  expect(of("dock")[0].now).toMatchObject({ peek: false, again: true });
   await app.host.send("settings", { on: true, key: "alt", dock: false, again: false, ignore: [] } as never);
   await app.waitUntil(() => of("stop").length === 1);
-  expect(of("stop")).toEqual([2]);
+  expect(of("stop")[0].id).toBe(of("dock")[0].job);
+});
+test("Atlas 那边停了，改设置时重新开", async () => {
+  const { app, of } = await start();
+  await app.host.send("job", { id: of("switcher")[0].job, what: { ended: "failed:restarted" } } as never);
+  await app.wait(30);
+  await app.host.send("settings", { on: true, key: "cmd", dock: false, ignore: [] } as never);
+  await app.waitUntil(() => of("switcher").length === 2);
+  expect(of("switcher")[1].now.key).toBe("cmd");
 });
 test("让出按键的名单：没装的收着，能展开、能去掉", async () => {
   const { app, of } = await start({ yield: ["com.utmapp.UTM", "tv.parsec.www"] });
@@ -96,17 +100,19 @@ test("设置窗口：点键，画里照着动；开关、换键都存；没给�
   await app.press("label:Esc 不换了");
   expect(app.shows("id:overlay")).toBe(true);
   await app.press("label:让 Atlas 录屏");
-  await app.waitUntil(() => of("run").some((args) => args[1] === "ask"));
-});
-test("记住打过的字选了谁，下次告诉程序；不存窗口标题", async () => {
-  const { app, of } = await start();
-  await app.host.send("program.line", { id: 1, line: '{"learn":"bwl","app":"com.notes"}' } as never);
-  await app.waitUntil(() => of("write").at(-1).habits.bwl === "com.notes");
-  expect(JSON.stringify(of("db")).includes("com.notes")).toBe(true);
+  await app.waitUntil(() => of("allow").length === 1);
 });
 test("找一个窗口：列不出来和没有找到分开说；不要别的桌面时少要一样", async () => {
-  const { app, of } = await start({ away: false }, true, "应用没有回话");
+  const { app, of } = await start({ away: false }, true, "limit:time");
   await app.host.send("run", { command: "windows", input: null });
-  await app.waitFor("列不出窗口：应用没有回话");
-  expect(of("run").at(-1)).toEqual(["windows", "--here", "a.game"]);
+  await app.waitFor("列不出窗口：等太久了，停掉了");
+  expect(of("all").at(-1)).toMatchObject({ away: false, bare: true, ignore: ["a.game"] });
+});
+test("找一个窗口：选了就切过去", async () => {
+  const { app, of } = await start();
+  await app.host.send("run", { command: "windows", input: null });
+  await app.waitFor("第三章");
+  await app.press("第三章");
+  await app.waitUntil(() => of("go").length === 1);
+  expect(of("go")[0].id).toBe(7);
 });

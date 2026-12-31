@@ -1,53 +1,59 @@
 import { expect, open, test } from "nsh/test";
 
-/** 假的 Atlas：记下对本地程序说过的话。 */
+/** 假的 Atlas：记下现在拿着几份“别睡”，电量由测试说。 */
 async function shown(settings: object = {}) {
-  const wrote: any[] = [];
   const did: Record<string, any[]> = {};
   const note = (name: string) => (data: unknown) => { (did[name] ??= []).push(data); return null; };
   const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.toast", "ui.key", "widget.set", "menuBar.set", "menuBar.menu"].map((name) => [name, note(name)]));
+  const [held, power]: [Map<string, any>, string[]] = [new Map(), []];
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 800, height: 440, host: { handlers: {
-    ...quiet, "settings.all": settings, "db.run": (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": 1, "program.run": { code: 0, out: "[]", err: "" },
-    "program.write": (data: unknown) => { wrote.push(JSON.parse((data as { text: string }).text)); return true; },
+    ...quiet, "settings.all": settings, "db.run": (steps: unknown) => (steps as unknown[]).map(() => []),
+    "system.awake": (data: any) => { held.set(data.job, data); return true; },
+    "system.onBattery": (data: any) => { power.push(data.job); return true; },
+    "system.battery": { percent: 80, plugged: true, charging: false },
+    "job.stop": ({ id }: any) => { held.delete(id); return true; },
   } as never } } as never);
   await app.host.send("look", { chinese: true, bar: true } as never);
   await app.wait(80);
-  const run = async (command: string, text?: string) => { await app.host.send("run", { command, input: text === undefined ? null : { text } } as never); await app.wait(40); };
-  const says = async (line: object) => { await app.host.send("program.line", { id: 1, line: JSON.stringify(line) } as never); await app.wait(40); };
-  return { app, wrote, did, run, says, last: (name: string) => did[name]?.at(-1) };
+  const say = async (id: string, what: object) => { await app.host.send("job", { id, what } as never); await app.wait(40); };
+  /** 能力程序答应了。 */
+  const hold = async () => { for (const id of [...held.keys()]) await say(id, { say: true }); await app.wait(40); };
+  const run = async (command: string, text?: string) => { await app.host.send("run", { command, input: text === undefined ? null : { text } } as never); await app.wait(40); await hold(); };
+  const battery = (now: object) => say(power.at(-1)!, { say: now });
+  const change = async (next: object) => { await app.host.send("settings", next as never); await app.wait(40); await hold(); };
+  return { held, did, run, battery, change, say, last: (name: string) => did[name]?.at(-1) };
 }
+const ON = { icon: "assets/bar-on.svg" };
 
-test("开关：点一下开，再点一下停；自动化叫好几次也不会关掉", async () => {
-  const { wrote, run, says, last } = await shown({ screen: true, battery: 20 });
+test("开关：点一下开，再点一下停；自动化叫好几次也不会关掉；拔电源就停", async () => {
+  const { held, run, battery, last } = await shown({ screen: true, battery: 20 });
   expect(last("menuBar.set").parts).toBe(undefined);
   await run("toggle");
-  expect([wrote.at(-1).on, wrote.at(-1).until]).toEqual([true, undefined]);
-  await says({ on: true });
-  expect(last("menuBar.set").parts[0]).toEqual({ icon: "assets/bar-on.svg" });
+  expect([...held.values()].map((one) => one.screen)).toEqual([true]);
+  expect(last("menuBar.set").parts[0]).toEqual(ON);
   await run("toggle");
-  expect(wrote.at(-1)).toEqual({ on: false });
-  await says({ on: false, why: "asked" });
-  expect(last("menuBar.set").parts).toBe(undefined);
+  expect([held.size, last("menuBar.set").parts]).toEqual([0, undefined]);
   await run("plugged");
-  expect([wrote.at(-1).on, wrote.at(-1).plugged]).toEqual([true, true]);
-  const before = wrote.length;
+  const [first] = held.keys();
   await run("plugged");
-  expect(wrote.length).toBe(before);
-  await says({ on: false, why: "unplugged" });
+  expect([...held.keys()]).toEqual([first!]);
+  await battery({ percent: 79, plugged: false, charging: false });
+  expect(held.size).toBe(0);
   expect(last("ui.toast").text.includes("电源")).toBe(true);
   expect(last("menuBar.set").parts).toBe(undefined);
 });
-test("开着时选了别的时长就换；用户定好的不会被自动化换掉；改设置马上生效", async () => {
-  const { app, wrote, run, says } = await shown({ screen: true, battery: 20 });
+test("用户定好的不会被自动化换掉；改设置马上生效；电量低就停；能力程序不行了要说", async () => {
+  const { held, run, battery, change, say, last } = await shown({ screen: true, battery: 20 });
   await run("toggle", "60");
-  expect(Math.round((wrote.at(-1).until - Date.now()) / 60_000)).toBe(60);
-  await says({ on: true });
-  const before = wrote.length;
+  const [first] = held.keys();
   await run("plugged");
-  expect(wrote.length).toBe(before);
-  await app.host.send("settings", { screen: false, battery: 30 } as never);
-  await app.wait(40);
-  expect(wrote.at(-1)).toEqual({ screen: false, least: 30 });
-  await run("plugged", "now");
-  expect(wrote.at(-1).plugged).toBe(true);
+  expect([...held.keys()]).toEqual([first!]);
+  await change({ screen: false, battery: 30 });
+  expect([...held.values()].map((one) => one.screen)).toEqual([false]);
+  await battery({ percent: 29, plugged: false, charging: false });
+  expect(held.size).toBe(0);
+  await run("toggle");
+  const [next] = held.keys();
+  await say(next!, { ended: "failed:restarted" });
+  expect(last("menuBar.set").parts).toBe(undefined);
 });
