@@ -992,7 +992,7 @@ pub mod tests {
             all["platforms"] = platforms;
             parse(&all.to_string()).unwrap_err()
         };
-        assert_eq!(with(json!(["macos", "windows", "macOS"])), Problem { key: "manifest.system", detail: "macOS".into() });
+        assert_eq!(with(json!(["macos", "windows", "MacOS"])), Problem { key: "manifest.system", detail: "MacOS".into() });
         let (other, name) = if std::env::consts::OS == "macos" { ("windows", "Windows") } else { ("macos", "macOS") };
         assert_eq!(with(json!([other])), Problem { key: "manifest.platform", detail: name.into() });
     }

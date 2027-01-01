@@ -48,7 +48,8 @@ impl Run {
         self.program.rsplit(['/', '\\']).next().unwrap_or_default()
     }
     pub fn is_fine(&self) -> bool {
-        let place = self.program == self.name() || self.program.starts_with("~/") || std::path::Path::new(&self.program).is_absolute() || self.program.contains(":\\");
+        // `/opt/…` 在 Windows 上不算完整路径，但清单两边共用，写了不算错
+        let place = self.program == self.name() || self.program.starts_with('/') || self.program.starts_with("~/") || std::path::Path::new(&self.program).is_absolute() || self.program.contains(":\\");
         place && may_run(self.name()) && self.args.iter().all(|arg| match arg {
             Arg::Fixed(_) => true,
             Arg::Blank(blank) => !blank.name.is_empty() && Regex::new(&blank.like).is_ok(),

@@ -83,13 +83,15 @@ struct HintTrigger {
     enum Say: Equatable { case nothing, wait(Double), cancel }
     /// 两下之间最多隔多久，按着时多久算是“按住”。
     static let (gap, press) = (0.35, 0.22)
-    var double = false
-    var hold = 1.0
+    var double: Bool
+    var hold: Double
     private var now: HintMods = []
     private var down = -10.0
     /// 刚好好地点了一下 ⌘，是什么时候松开的。
     private var tapped = -10.0
     private var clean = false
+    // 旧一点的 Swift 里，有 `private` 的就不给现成的
+    init(double: Bool = false, hold: Double = 1) { (self.double, self.hold) = (double, hold) }
     /// 刚点了一下，也许还有第二下。
     var half: Bool { double && tapped > 0 }
 

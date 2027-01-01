@@ -36,8 +36,9 @@ pub fn folder(written: &str) -> Option<PathBuf> {
         Some(rest) => home().join(rest.strip_prefix('/').filter(|rest| !rest.is_empty())?),
         None => PathBuf::from(written),
     };
+    // `..` 看原来写的：Windows 上拼起来时 `..` 已经被算掉了，看不出来
     // Windows 上 `/etc` 这样的不算完整路径，但清单两边共用，写了不算错，只是那边没有
-    let plain = (path.is_absolute() || written.starts_with('/')) && path != Path::new("/") && !written.contains(['*', '?']) && path.components().all(|part| !matches!(part, Component::ParentDir | Component::CurDir));
+    let plain = (path.is_absolute() || written.starts_with('/')) && path != Path::new("/") && !written.contains(['*', '?']) && Path::new(written).components().all(|part| !matches!(part, Component::ParentDir | Component::CurDir));
     plain.then_some(path)
 }
 /// 真实的位置，跟着替身走到底；还没有的，看最近的那层文件夹。断了的替身和带 `..` 的不算。

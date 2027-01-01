@@ -1022,7 +1022,9 @@ mod tests {
         for folder in ["in", "out", "kept", "other"] {
             std::fs::create_dir_all(base.join(folder)).unwrap();
         }
-        let (read, write) = (format!("files.read:{}", base.join("in").display()), format!("files.write:{}", base.join("out").display()));
+        // Windows 上真实的位置前面有 `\\?\`，清单里不会这么写
+        let written = |name: &str| base.join(name).display().to_string().trim_start_matches(r"\\?\").to_owned();
+        let (read, write) = (format!("files.read:{}", written("in")), format!("files.write:{}", written("out")));
         let mut manifest = sample();
         manifest["permissions"] = json!({ read.clone(): "读", write.clone(): "写" });
         let manifest = parse(&manifest.to_string()).unwrap();
@@ -1165,7 +1167,7 @@ mod tests {
         assert_eq!(may(&manifest, &grants, &[], Path::new("/nope"), &[(home.join("Downloads/x"), Touch::Read)]), May::Yes(vec![home.clone()]));
         // 夹着密钥的设置：盖住才给，亲手选的也一样；整个抄走不行
         let ask = |path: &str, touch| may(&manifest, &grants, &[home.join(".claude.json")], Path::new("/nope"), &[(home.join(path), touch)]);
-        for (path, touch) in [(".claude.json", Touch::Read), (".claude.json", Touch::Write), ("x/.mcp.json", Touch::Read), (".ssh/config", Touch::Masked), ("Library", Touch::ReadAll)] {
+        for (path, touch) in [(".claude.json", Touch::Read), (".claude.json", Touch::Write), ("x/.mcp.json", Touch::Read), (".ssh/config", Touch::Masked), (if cfg!(windows) { "AppData" } else { "Library" }, Touch::ReadAll)] {
             assert_eq!(ask(path, touch), May::No(String::new()), "{path}");
         }
         assert_eq!(ask("x/.mcp.json", Touch::Masked), May::Yes(vec![home.clone()]));
