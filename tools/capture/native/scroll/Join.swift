@@ -209,7 +209,12 @@ final class Joiner {
         let top = (0..<third).last { stuck[$0] }.map { min($0 + 9, third) } ?? 0
         let bottom = (0..<third).last { stuck[h - 1 - $0] }.map { min($0 + 9, third) } ?? 0
         // 侧栏：靠边的几格里有东西，却从来没动过
-        let still = (0..<w).map { x in !flows[x] && (top..<(h - bottom)).reduce(0) { $0 + Int(stay[$1 * w + x]) } > 3 + moving[x] * 8 }
+        let still = (0..<w).map { (x: Int) -> Bool in
+            if flows[x] { return false }
+            var all = 0
+            for y in top..<(h - bottom) { all += Int(stay[y * w + x]) }
+            return all > 3 + Int(moving[x]) * 8
+        }
         // 字的边可能只占了下一格的一点点，那一格没在滚就也算上
         let side = { (at: (Int) -> Int) -> Int in
             let quiet = (0..<(w * 45 / 100)).prefix { !flows[at($0)] }
@@ -224,9 +229,15 @@ final class Joiner {
         let (low, high) = (b.at + f.top, a.at + h - f.bottom)
         guard high - low > 8 else { return min(max((b.at + a.at + h) / 2, b.at), a.at + h) }
         let off = (low..<high).map { y -> Int in
-            (f.left..<(w - f.right)).reduce(0) { $0 + abs(Int(a.page.rows[(y - a.at) * w + $1]) - Int(b.page.rows[(y - b.at) * w + $1])) }
+            let (one, two) = ((y - a.at) * w, (y - b.at) * w)
+            var all = 0
+            for x in f.left..<(w - f.right) { all += abs(Int(a.page.rows[one + x]) - Int(b.page.rows[two + x])) }
+            return all
         }
-        let cost = { (n: Int) in Double(off[max(0, n - 3)...min(off.count - 1, n + 3)].reduce(0, +)) + Double(abs(n - off.count / 2)) * 0.2 }
+        let cost = { (n: Int) -> Double in
+            let near: Int = off[max(0, n - 3)...min(off.count - 1, n + 3)].reduce(0, +)
+            return Double(near) + Double(abs(n - off.count / 2)) * 0.2
+        }
         return low + off.indices.min { cost($0) < cost($1) }!
     }
     func image(longest: Int? = nil) -> CGImage? {
