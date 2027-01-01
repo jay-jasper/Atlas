@@ -244,17 +244,21 @@ fn trays(_: &Value, work: &Work) -> Done {
         work.say(all.iter().enumerate().map(|(n, (_, name, _))| {
             // 名字常常有好几行，第一行才是它叫什么
             let name = name.lines().next().unwrap_or_default();
-            json!({ "pid": pid, "n": n, "titles": [name], "find": [findable(name)], "icon": "" })
+            json!({ "pid": pid, "n": n, "app": name, "titles": [name], "find": [findable(name)], "icon": "" })
         }).collect());
     }
     *lock(&SEEN) = all.into_iter().map(|(id, name, _)| (id, name)).collect();
     Ok(json!([]))
 }
-fn press_icon(n: usize) -> Done {
+/// `app` 是记住的名字：资源管理器重开、图标多了少了以后，编号就对不上了，按名字找。
+fn press_icon(n: usize, app: &str) -> Done {
     let gone = || Trouble("gone:icon".into());
-    let (id, _) = lock(&SEEN).get(n).cloned().ok_or_else(gone)?;
+    let id = lock(&SEEN).get(n).map(|one| one.0.clone()).unwrap_or_default();
     let ask = front::automation().ok_or_else(|| Trouble("unsupported:".into()))?;
-    let one = icons(&ask).into_iter().find(|one| !id.is_empty() && one.0 == id).ok_or_else(gone)?;
+    let all = icons(&ask);
+    let named = |one: &(Vec<i32>, String, IUIAutomationElement)| app.is_empty() || one.1.lines().next() == Some(app);
+    let at = all.iter().position(|one| !id.is_empty() && one.0 == id && named(one)).or_else(|| all.iter().position(|one| !app.is_empty() && named(one)));
+    let one = &all[at.ok_or_else(gone)?];
     press_it(&one.2)
 }
 
@@ -262,7 +266,7 @@ fn press_icon(n: usize) -> Done {
 fn press(data: &Value, _: &Work) -> Done {
     if let Some(n) = data["n"].as_u64() {
         line::aware();
-        return press_icon(n as usize);
+        return press_icon(n as usize, data["app"].as_str().unwrap_or_default());
     }
     let text = |name: &str| data[name].as_str().filter(|text| !text.is_empty()).ok_or_else(|| Trouble(format!("failed:{name}")));
     let (path, title) = (text("path")?, text("title")?);

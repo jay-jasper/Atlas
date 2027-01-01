@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.6`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.8`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6`；菜单栏图标的颜色、彩色图、好几个、滚轮和拖文件要 `1.8` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -421,7 +421,18 @@ effect(() => {
 });
 ```
 
-会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。目前只有 Mac 有，Windows 上 `menuBar.on()` 一直是 `false`。
+会变的文字写上 `wide`（最宽会是什么），不然数字一变长，左边别人的图标就会跟着挪。写了 `drag: true` 就能按住图标往下拖，用 `menuBar.onDrag((down, done) => …)` 收：`down` 是往下拖了多少，松手时 `done` 是 `true`，这时要用户接着填什么，就用 `menuBar.show()` 打开小窗，照着写 `tools/timers/App.tsx`。
+
+下面这些要 `1.8`：
+
+- **颜色和图：** 每一样能写 `color`（`red`、`orange`、`yellow`、`green`、`blue`、`purple`、`gray`，跟着系统深浅变；或者自己定一个 `#rrggbb`）。`{ image: "assets/a.png" }` 是彩色图，也收 `data:image/png;base64,…`，最大 4 MB。`{ ring: 0.4 }` 是圆环。`busy: true` 把图标换成转着的圆环。
+- **停了也留着：** `keep: true` 让图标在工具停了以后还是最后的样子，例如写着今天几号，不用为它一直开着后台。
+- **几个图标：** 清单 `menuBar.more` 里一个一个写，例如 `{ "id": "net", "title": "网速", "icon": "assets/net.svg" }`，也能写 `command`、`note`、`menu`、`hears`。代码里用 `menuBar.icon("net")`，用法和 `menuBar` 一样。用户挑了才知道有哪几个的，运行时用 `menuBar.more([…])` 加，个数不限。每个图标由用户单独放。
+- **滚轮、中键、拖文件：** 在 `hears` 里写 `"scroll"`、`"middle"`、`"drop"`，用 `onScroll((steps) => …)`、`onMiddle`、`onDrop((files) => …)` 收。工具没运行时也会先启动再告诉你。滚轮不算用户刚用过工具，不能借它弹东西。
+- **放出来、收起来：** `menuBar.place(true)` 替用户放，只在他刚用过这个工具时有效，例如点了你界面里的开关；`place(false)` 随时都行。
+- **别的应用的图标：** `elements.trays` 列出来，`elements.press` 点开，要 `elements.read`、`elements.press` 两项权限。想存着下次用，存 `app`、`n` 和 `titles`，再点时 `pid` 写 0。
+
+Windows 上图标放在任务栏右边，是一个小方块，只画得下一样。想定画哪一样就写 `small`；不写就挑最要紧的：要看一眼的、量出来的、很短的字、符号。放不下的字会写进鼠标停着时的提示。`drag`、`drop` 和图标旁的长字只有 Mac 有，用 `menuBar.can("drop")` 先问一句，再给 Windows 用户另一条路。
 
 右键菜单由你来排，要 `1.5`。每一项都有图标：写 `symbol`（系统符号的名字）或 `icon`（包里的线条图标），都不写就用那条命令的；写 `id` 的和有子菜单的没有命令可用，自己写上。不会变的写在清单里，工具没运行时也能用：
 
@@ -441,9 +452,9 @@ effect(() => {
 ```
 
 - 直接写命令的编号，就用命令的名字。用户给命令设的快捷键会自动写在右边。
-- `"-"` 是分隔线；只有 `title` 的是一组的小标题；有 `items` 的是子菜单，只能有一层。
-- `symbol` 是系统符号的名字，`icon` 是包里的线条图标，`note` 是名字下面的一行小字，`text` 是带给命令的文字，在 `run(input)` 的 `input.text` 里收。
-- 一层最多 30 项。不写 `menu` 就列前 8 条命令。最下面的“设置”“在 Atlas 里管理”“从菜单栏移除”由 Atlas 给，拿不掉。
+- `"-"` 是分隔线；只有 `title` 的是一组的小标题；有 `items` 的是子菜单，里面还能再有。
+- `symbol` 是系统符号的名字，`icon` 是包里的线条图标，`image` 是彩色图，`note` 是名字下面的一行小字，`text` 是带给命令的文字，在 `run(input)` 的 `input.text` 里收。
+- 不写 `menu` 就列前 8 条命令。最下面的“设置”“在 Atlas 里管理”“从菜单栏移除”由 Atlas 给，拿不掉。
 
 会变的在运行时换，换的是自己的整段，写法一样，还能打勾（`on`）、变灰（`off`）、用 `id` 交给自己处理：
 

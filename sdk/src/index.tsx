@@ -1,4 +1,4 @@
-// Atlas 工具的开发包，对应接口 1.6。
+// Atlas 工具的开发包，对应接口 1.8。
 export { ask, AtlasError, call, changeSetting, closePanel, colors, look, type Look, post, say, setProblem, setting, t, toast, why } from "./host";
 export {
   beforeLeaving, handleKeys,
@@ -49,7 +49,7 @@ export { type Ended, program, type Ran, type Running, type RunOptions } from "./
 export { ai, type AiAnswer, AiError, type AiJob, type AiLink, type AiNow, type AiQuestion, type AiTurn, AiLine, AiTrouble } from "./ai";
 export { schedule } from "./schedule";
 export { widget, type WidgetRow } from "./widget";
-export { type BarContent, type BarItem, type BarPart, menuBar } from "./menuBar";
+export { type BarColor, type BarContent, type BarIcon, type BarItem, type BarPart, menuBar } from "./menuBar";
 export { working } from "./progress";
 export { sync, type SyncChange, type SyncItem, type SyncRules } from "./sync";
 export { type Triggers, triggers, type TriggerState } from "./text";

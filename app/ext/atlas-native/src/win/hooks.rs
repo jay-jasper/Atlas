@@ -25,6 +25,8 @@ pub enum What {
     /// `right` 是右键，中键两个都不是。
     Down { left: bool, right: bool },
     Up { left: bool, right: bool },
+    /// 滚轮，向上为正，一格是 120，触控板一次不满一格。
+    Scroll(i32),
 }
 
 #[derive(Clone, Copy)]
@@ -164,6 +166,7 @@ unsafe extern "system" fn on_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             WM_LBUTTONUP => Some(What::Up { left: true, right: false }),
             WM_RBUTTONUP => Some(What::Up { left: false, right: true }),
             WM_MBUTTONUP => Some(What::Up { left: false, right: false }),
+            WM_MOUSEWHEEL => Some(What::Scroll(i32::from((mouse.mouseData >> 16) as u16 as i16))),
             _ => None,
         };
         if let Some(what) = what.filter(|_| mouse.dwExtraInfo != OURS) {

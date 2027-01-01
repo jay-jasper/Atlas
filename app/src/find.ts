@@ -6,10 +6,11 @@ import { t } from "./text";
 
 export const FINDABLE = {
   overview: [], tools: [], store: [],
-  general: ["settings.login", "settings.menuBar", "bar.tools", "settings.language", "shortcut.open", "pref.screen", "pref.spot", "pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "picks.title", "market.auto"],
+  general: ["settings.login", "settings.language", "shortcut.open", "pref.screen", "pref.spot", "pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "picks.title", "market.auto"],
   launcher: ["launcher.shows", "launcher.height", "launcher.width", "launcher.cards", "launcher.commands", "launcher.sources", "pref.order", "pref.hidden", "files.folders", "launcher.elsewhere", "pref.always", "pref.engine", "pref.care", "pref.pinyin", "pref.learn", "pref.history", "pref.selection", "pref.rows", "pref.density", "pref.side", "pref.preview"],
   keyboard: ["pref.escape", "pref.home", "pref.moves", "pref.keyboard", "pref.twice"],
   shortcuts: ["pref.offerKeys", "shortcut.tools", "alias.title", "shortcut.others"],
+  bar: ["settings.menuBar", "pref.barShows", "pref.barQuick", "bar.tools", "bar.others"],
   ai: ["ai.main", "ai.spare", "ai.veil", "pref.askTab", "ai.linked", "ai.more", "ai.byKey", "ai.who", "ai.usage"],
   chains: [],
   widgets: ["widgets.desktop"],
@@ -32,7 +33,7 @@ const ALSO: Partial<Record<Page | Findable, string>> = {
   ai: "人工智能,大模型,模型,密钥,artificial intelligence,llm,api key,chatgpt,claude", chains: "工作流,宏,流程,一键执行,workflow,macro,sequence", widgets: "桌面组件,挂件,卡片,desktop widgets",
   themes: "主题,皮肤,配色,界面,theme,skin,style", notices: "提醒,消息,alerts,reminders", sync: "云同步,多台电脑,icloud,cloud", backup: "备份设置,迁移,换电脑,migrate,transfer",
   permissions: "授权,隐私,privacy,access", advanced: "开发者,调试,developer,debug", about: "版本,帮助,help,version",
-  "settings.login": "开机启动,开机自启,自启动,自动启动,startup,launch at login,autostart", "settings.menuBar": "状态栏,任务栏图标,托盘,status bar,tray", "bar.tools": "状态栏图标,托盘图标,status bar icons", "settings.language": "中文,英文,切换语言,locale,chinese,english",
+  "settings.login": "开机启动,开机自启,自启动,自动启动,startup,launch at login,autostart", "settings.menuBar": "状态栏,任务栏图标,托盘,status bar,tray", "bar.tools": "状态栏图标,托盘图标,status bar icons", bar: "状态栏,托盘,任务栏,status bar,tray,menubar", "pref.barQuick": "常用,收藏,favorites", "bar.others": "隐藏的图标,刘海,bartender,ice,hidden icons,notch", "settings.language": "中文,英文,切换语言,locale,chinese,english",
   "shortcut.open": "呼出,唤起,唤醒,启动键,summon,activation,launch key", "pref.screen": "显示器,多屏,副屏,monitor,display", "pref.spot": "窗口位置,居中,window position,center", "pref.toastAt": "通知位置,气泡,toast position", "pref.toastStay": "通知时长,气泡时长,toast duration",
   "pref.sounds": "声音,音效,静音,sound effects,mute", "pref.degrees": "摄氏度,华氏度,celsius,fahrenheit", "pref.currency": "汇率,货币,币种,exchange rate,currency", "pref.city": "时区,位置,time zone,location", "picks.title": "划词,选词,浮动工具条,popup,selection toolbar", "market.auto": "自动升级,插件更新,auto update,upgrade",
   "launcher.shows": "首页,主屏,紧凑模式,home screen,compact mode", "launcher.height": "搜索栏高度,search bar height", "launcher.width": "搜索栏宽度,搜索框宽度,search bar width", "launcher.sources": "搜索范围,搜索结果,search scope,indexing", "pref.order": "排序,结果顺序,ranking,sort order", "pref.hidden": "屏蔽,排除,忽略,黑名单,exclude,ignore,blocklist",

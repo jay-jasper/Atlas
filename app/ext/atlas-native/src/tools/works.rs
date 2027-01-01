@@ -27,7 +27,31 @@ fn senses() -> Result<Command, String> {
     }
     Ok(Command::new(place("atlas-senses", "senses").ok_or("failed:atlas-senses is missing")?))
 }
-fn heard(tool: &str, own: &str, what: Value) {
+/// Atlas 自己派的活用这个名字；工具的编号都带点，不会重。
+const SELF: &str = "atlas";
+/// 自己派的活，中途说了什么。
+static SAID: Mutex<Vec<(String, Value)>> = Mutex::new(vec![]);
+fn said() -> std::sync::MutexGuard<'static, Vec<(String, Value)>> {
+    SAID.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// 主程序自己要做的，不经过哪个工具。等它做完，返回中途说的和最后给的。
+pub fn for_atlas(call: &str, data: Value) -> Result<(Vec<Value>, Value), String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_string();
+    let (helper, _) = who(call).ok_or_else(|| format!("unknown:{call}"))?;
+    let language = runner::languages().into_iter().next().unwrap_or_else(|| "en".into());
+    let (to, from) = std::sync::mpsc::channel();
+    helper.give(Wanted { tool: SELF, own: &own, call, language: &language, data, stays: false }, Box::new(move |done| _ = to.send(done)));
+    let done = from.recv().unwrap_or_else(|error| Err(error.to_string()));
+    let mut all = said();
+    let (mine, rest): (Vec<_>, Vec<_>) = all.drain(..).partition(|(id, _)| *id == own);
+    *all = rest;
+    done.map(|last| (mine.into_iter().map(|(_, what)| what).collect(), last))
+}
+fn heard(tool: &str, own: &str, mut what: Value) {
+    if tool == SELF {
+        return said().push((own.to_owned(), what["say"].take()));
+    }
     // 用户拖到暂存架上的，是他亲手交来的。这一项只有暂存架（`Shelf.swift`、`win/shelf.rs`）会说，工具自己放上去的不在里面；别的活不能说 `handed`
     if what["say"]["handed"].is_array() {
         hand(tool, &what["say"]["handed"]);

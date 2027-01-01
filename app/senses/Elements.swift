@@ -16,6 +16,11 @@ enum Elements {
             guard let app = Int32(exactly: pid).flatMap(NSRunningApplication.init(processIdentifier:)), !app.isTerminated else { throw Trouble("gone:app") }
             return app
         }
+        // 记住的图标：应用重开以后 `pid` 会变，按编号找
+        if let id = job.data["app"] as? String {
+            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated }) else { throw Trouble("gone:app") }
+            return app
+        }
         guard let app = NSWorkspace.shared.frontmostApplication else { throw Trouble("gone:app") }
         return app
     }
@@ -91,7 +96,7 @@ enum Elements {
             let (name, image) = (app.localizedName ?? "", picture(app.icon, 32) ?? "")
             return mine.map { one in
                 let titles = one.title.isEmpty || one.title == name ? [name] : [name, one.title]
-                return ["pid": app.processIdentifier, "n": one.n, "titles": titles, "find": titles.map(findable), "icon": image]
+                return ["pid": app.processIdentifier, "n": one.n, "app": app.bundleIdentifier ?? "", "titles": titles, "find": titles.map(findable), "icon": image]
             }
         }, say: { job.say($0) })
         return silent.map { ["pid": $0.processIdentifier, "name": $0.localizedName ?? ""] as [String: Any] }
@@ -104,7 +109,9 @@ enum Elements {
         let app = try Self.app(job)
         if let n = job.data["n"] as? Int {
             guard let all = icons(of: app) else { throw quiet(app) }
-            guard let one = all.first(where: { $0.n == n })?.element else { throw Trouble("gone:icon") }
+            // 应用多放、少放一个，第几个就变了，先按名字认；名字会变的（例如写着数字）再按第几个
+            let name = job.data["name"] as? String ?? ""
+            guard let one = (all.first { !name.isEmpty && $0.title == name } ?? all.first { $0.n == n })?.element else { throw Trouble("gone:icon") }
             // 菜单开着时，有的应用要等菜单收起才回答
             guard act(one, kAXPressAction, 1.5) || one.act(kAXShowMenuAction) else { throw Trouble("failed:cantPress") }
             return true

@@ -491,6 +491,26 @@ test("快捷键页给应用配：搜一个加上，起别名，去掉", async ()
   expect(app.shows("邮件")).toBe(false);
 });
 
+test("菜单栏图标页：小窗里留哪几样；工具的图标一个一个放；别家的能点开、配快捷键", async () => {
+  const icons = [{ pid: 9, n: 0, app: "com.a", titles: ["网盘"], icon: "" }, { pid: 9, n: 1, app: "", titles: ["没编号的"], icon: "" }];
+  const did: unknown[] = [];
+  const app = await stage({ "Shell.accessibility": "allowed", "Tools.trays": { icons, silent: [] }, "Tools.pressTray": (one: never) => void did.push(one) });
+  await app.host.send("bars", null as never);
+  await app.host.send("page", "bar");
+  await app.press("role:switch[搜索框]");
+  await app.press("label:拿下应用市场");
+  expect(JSON.parse(app.storage().prefs!).barShows).toEqual(["busy", "quick", "main", "settings", "quit"]);
+  await app.press("role:switch[计时器 · 番茄钟]");
+  expect(JSON.parse(app.storage().bars!)).toEqual(["timer#pomodoro"]);
+  await app.press("label:打开，网盘");
+  expect(did).toEqual([{ pid: 9, n: 0, app: "com.a", name: "" }]);
+  expect(app.count("label:配快捷键，没编号的")).toBe(0); // 重开以后认不出，不给配
+  await app.press("label:配快捷键，网盘");
+  await app.press("label:打开，网盘");
+  expect(did[1]).toEqual({ app: "com.a", n: 0, name: "" });
+  expect(Object.values(JSON.parse(app.storage().things!) as Record<string, { kind: string }>)[0]!.kind).toBe("tray");
+});
+
 /** 假的“AI”：存了什么记下来，接好的列表跟着变。 */
 const fakeAi = (links: Record<string, unknown>[] = []) => {
   const did: unknown[] = [];

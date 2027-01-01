@@ -13,7 +13,7 @@
     "en": "Keep the coins you care about in one list, with the price now, the change over 24 hours and how the day went. Click one to open it in place for 24-hour, 7-day and 30-day charts, the high, the low and the volume.\n\nType a price and get one notification when it’s reached. The alert then turns itself off.\n\nOn a Mac you can put it in the menu bar with the price or change of one to three coins next to the icon, or just the icon. With nothing open, no prices in the menu bar and no alerts, it stays off the network.\n\nPrices are Binance’s public market data in USDT, treated as US dollars, which is very close. They’re shown in US dollars, or in yuan, euros and other currencies at the European Central Bank’s reference rate, with its date. That isn’t an exchange’s own price in that currency. Alerts keep the currency you set them in.\n\nIf Binance isn’t available where you are, it switches to CoinPaprika, updated about every 10 minutes, and says so. No account needed, and no trading."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",

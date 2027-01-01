@@ -3,7 +3,8 @@ import { effect, keymap, mount, openUrl, setFontScale, untracked, UrlScheme } fr
 import * as parts from "nsh/base";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
 import { linkFor, loadAi, presetOf } from "./src/ai";
-import { inBar, loadBars, startBars } from "./src/bar";
+import { pressTray, trayTrouble } from "./src/trays";
+import { inBar, loadBars, moreInBar, startBars } from "./src/bar";
 import { t } from "./src/text";
 import tray from "./assets/tray.svg";
 import trayBusy from "./assets/tray-busy.svg";
@@ -35,7 +36,7 @@ import { Panel, PANEL_WIDTH, type PanelHandle, type PanelProps } from "./src/ui/
 import { onConnectAi, permissionName } from "./src/ui/Permissions";
 import { displayAt, homeArea, panelOrigin, spotOf } from "./src/ui/place";
 import { openMain, setUpMain } from "./src/ui/Main";
-import { toggleMenuBar } from "./src/ui/MenuBar";
+import { toggleMenuBar, rowFor, shownRows } from "./src/ui/MenuBar";
 import { openAssist, openGrid } from "./src/ui/Overlay";
 import { loadPicks, picked, pickOver } from "./src/ui/PickBar";
 import { showQueue } from "./src/ui/QueueBar";
@@ -149,6 +150,7 @@ async function openThing({ id, kind, value }: Thing) {
   }
   hide();
   recordUse(id);
+  if (kind === "tray") return void pressTray(id).catch((error: unknown) => notify(trayTrouble(error, name), true));
   if (kind === "setting") {
     const { page, key } = settingAt(id);
     const one = switchOf(key);
@@ -182,13 +184,14 @@ function Atlas() {
   effect(() =>
     Tray.set(!inMenuBar() ? null : {
       icon: pausedNames().length ? trayPaused : working().length ? trayBusy : tray,
-      onClick: ({ bounds }) => (bounds ? toggleMenuBar(bounds, { search: show, run: start, main: openMain, quit: () => void quit() }) : openMain()), // 系统不说图标在哪时，直接开主界面
+      onClick: ({ bounds }) => (bounds ? toggleMenuBar(bounds, { search: show, run: (id, input) => { const thing = thingOf(id); return thing ? void openThing(thing) : start(id, input); }, main: openMain, quit: () => void quit() }) : openMain()), // 系统不说图标在哪时，直接开主界面
       tooltip: pausedNames().length ? t("tray.paused", { tools: pausedNames().join(t("guide.and")) }) : "Atlas",
       menu: [
         { label: t("tray.open"), symbol: "magnifyingglass", onSelect: show },
-        { label: t("menubar.main"), symbol: "macwindow", onSelect: () => openMain() },
-        { label: updates().length ? `${t("main.store")}，${t("market.count", { count: updates().length })}` : t("main.store"), symbol: "bag", onSelect: () => openMain("store") },
-        { label: t("menubar.settings"), symbol: "gearshape", onSelect: () => openSettings() },
+        ...shownRows().filter((id) => id !== "quit").map((id) => {
+          const { title, symbol, page } = rowFor(id)!;
+          return { label: id === "store" && updates().length ? `${title}，${t("market.count", { count: updates().length })}` : title, symbol, onSelect: () => openMain(page) };
+        }),
         { type: "separator" },
         { label: t("tray.quit"), symbol: "power", onSelect: () => void quit() },
       ],
@@ -316,7 +319,7 @@ function Atlas() {
   effect(() => setFontScale(pref("size") === 1 ? "system" : pref("size")));
   effect(() => Shell.watchTwice(pref("twice")));
   effect(() => {
-    Tools.setLook({ languages: languages(), language: languages()[0] ?? "en", chinese: chinese(), ...lookOf(skin()) }, Object.fromEntries(tools().map((tool) => [tool.id, { ...lookOf(skinOf(tool.id), tool), bar: inBar(tool.id) }])));
+    Tools.setLook({ languages: languages(), language: languages()[0] ?? "en", chinese: chinese(), ...lookOf(skin()) }, Object.fromEntries(tools().map((tool) => [tool.id, { ...lookOf(skinOf(tool.id), tool), bar: inBar(tool.id), bars: moreInBar(tool) }])));
   });
   void startShortcut(pressed).then((ok) => {
     if (!ok && !welcoming()) notify(t("hotkey.taken", { keys: keymap.label(shortcut()) }), true);

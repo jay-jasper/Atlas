@@ -1,4 +1,5 @@
 import { Choices, colors, openCommand, openWindow, say, setChrome, tool, widget } from "atlas-sdk";
+import { keepBar } from "./bar";
 import { Image, Scroll, Text, View } from "nsh";
 import { Check, Slide } from "../shared/Controls";
 import { Desk } from "./Mixer";
@@ -44,7 +45,10 @@ tool(
     mic: { run: toggleMic },
     apps: { view: () => <Apps /> },
   },
-  () => void connect(),
+  () => {
+    keepBar();
+    void connect();
+  },
   undefined,
   () => openWindow("show", { id: "settings" }),
 );

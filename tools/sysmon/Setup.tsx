@@ -1,5 +1,5 @@
 // 系统监控的设置：上面是一条真的菜单栏，放上什么马上看到；下面是提醒，一行一句话。
-import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, openInAtlas, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
+import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
 import { type JSX, platform, Scroll, signal, Text, View } from "nsh";
 import { type Item, itemOf, ITEMS, MOST, partOf, type Piece, readPieces, STANDARD, type Style, styleOf } from "./bar";
 import { over } from "./history";
@@ -114,8 +114,8 @@ function Strip() {
       </Sheet>
       <If when={!menuBar.on()}>
         <View style={{ paddingLeft: 14, paddingRight: 8, paddingVertical: 8, gap: 10, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.12) }}>
-          <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say("图标还没放到菜单栏里。在 Atlas 的工具页里打开", "The icon isn’t in the menu bar yet. Turn it on from the tool’s page in Atlas")}</Text>
-          <Act title={say("去打开", "Open Atlas")} onPress={openInAtlas} />
+          <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say("图标还没放到菜单栏里", "The icon isn’t in the menu bar yet")}</Text>
+          <Act title={say("放上去", "Show it")} onPress={() => void menuBar.place(true)} />
         </View>
       </If>
       <SettingRow title={say("越线时，在图标旁写上是谁", "Name the app when a line is crossed")} note={say("例如 Aurora 134%，降下来就收走。要先在下面打开处理器或内存的提醒", "For example Aurora 134%. It goes away when things calm down. Needs the CPU or memory alert below")}>

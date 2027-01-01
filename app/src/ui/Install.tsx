@@ -320,7 +320,7 @@ function About(props: { tool: Tool; keys: Record<string, string>; choose: (comma
         </View>
       </If>
       <SuggestedKeys tool={props.tool} keys={props.keys} choose={props.choose} />
-      <If when={canBar(props.tool) && platform.os === "macos"}>
+      <If when={canBar(props.tool)}>
         <Group colors={c()}>
           <Line colors={c()} title={t("bar.title")} note={props.tool.menuBar?.note || t("bar.note")}>
             <Toggle label={t("bar.title")} on={wantsBar(props.tool)} onChange={(on) => barChoice.update((all) => ({ ...all, [props.tool.id]: on }))} />

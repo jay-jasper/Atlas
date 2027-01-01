@@ -61,6 +61,7 @@ export function RowIcon(props: { row: Row; size?: number }) {
   const size = props.size ?? 28;
   if (kind === "setting") return <Plain size={size} name={SYMBOLS[settingAt(id).page]} />;
   if (kind === "system" && platform.os !== "macos") return <Plain size={size} name="gear" />;
+  if (kind === "tray") return <Plain size={size} name={SYMBOLS.bar} />;
   if (kind === "chain") return <Plain size={size} name="point.topleft.down.to.point.bottomright.curvepath" />;
   if (kind === "link") return <Plain size={size} name="link" />;
   if (kind === "go") {

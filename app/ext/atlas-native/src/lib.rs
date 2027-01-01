@@ -4,8 +4,6 @@
 mod ai;
 #[cfg_attr(windows, path = "win/apps.rs")]
 mod apps;
-#[cfg(target_os = "macos")]
-#[path = "bar_mac.rs"]
 mod bar;
 mod calc;
 #[cfg(target_os = "macos")]
@@ -1081,6 +1079,8 @@ impl Tools {
     /// Atlas 退出前要收拾的。
     pub async fn leave(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
+        // 不收掉的话，Windows 的托盘里要等鼠标划过才没
+        tools::runner::on_main(|main| bar::set_all(main, vec![]));
         off_thread(|| {
             queue::stop();
             windows::leave();
@@ -1150,17 +1150,30 @@ impl Tools {
         Ok(())
     }
 
-    /// 菜单栏里放哪些工具的图标，和右键菜单里的几项。只有 Mac 上有。
+    /// 菜单栏或托盘里放哪些工具的图标，和右键菜单里的几项。
     pub fn bars(sys: System, wanted: JsonValue) -> Result<(), String> {
         atlas_only(&sys)?;
-        #[cfg(target_os = "macos")]
-        {
-            let wanted = serde_json::from_value(wanted).map_err(|e| e.to_string())?;
-            tools::runner::on_main(move |mtm| bar::set_all(mtm, wanted));
-        }
-        #[cfg(windows)]
-        drop(wanted);
+        let wanted = serde_json::from_value(wanted).map_err(|e| e.to_string())?;
+        tools::runner::on_main(move |main| bar::set_all(main, wanted));
         Ok(())
+    }
+
+    /// 别的应用在菜单栏、托盘里的图标：`{icons, silent}`，`silent` 是没回应的应用。
+    pub async fn trays(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(|| {
+            let (some, silent) = tools::works::for_atlas("elements.trays", serde_json::json!({}))?;
+            let own = std::process::id();
+            let icons: Vec<_> = some.iter().filter_map(|part| part.as_array()).flatten().filter(|one| one["pid"] != own).cloned().collect();
+            Ok(serde_json::json!({ "icons": icons, "silent": silent }).into())
+        })
+        .await
+    }
+
+    /// 替用户点其中一个，写法和 `elements.press` 一样。
+    pub async fn press_tray(sys: System, one: JsonValue) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::works::for_atlas("elements.press", one.into()).map(drop)).await
     }
 
     /// 等工具发来的下一件事。

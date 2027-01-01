@@ -1,8 +1,8 @@
-// 工具命令以外、用户另外配过的：应用、系统设置、文件、文件夹、Atlas 的设置。能有快捷键、别名，能放上首页。
+// 工具命令以外、用户另外配过的：应用、系统设置、文件、文件夹、Atlas 的设置、别的应用的菜单栏图标。能有快捷键、别名，能放上首页。
 // 命令的快捷键跟着工具存，连着做的跟着它自己存，都不在这里。
 import { signal, Storage } from "nsh";
 
-export type ThingKind = "app" | "system" | "file" | "folder" | "setting" | "place";
+export type ThingKind = "app" | "system" | "file" | "folder" | "setting" | "place" | "tray";
 export interface Thing {
   id: string;
   kind: ThingKind;
@@ -13,7 +13,7 @@ export interface Thing {
 }
 
 const KEY = "things";
-const KINDS: readonly string[] = ["app", "system", "file", "folder", "setting", "place"] satisfies ThingKind[];
+const KINDS: readonly string[] = ["app", "system", "file", "folder", "setting", "place", "tray"] satisfies ThingKind[];
 const all = signal<Record<string, Thing>>({});
 export const things = () => Object.values(all());
 export const thingOf = (id: string): Thing | undefined => (Object.hasOwn(all(), id) ? all()[id] : undefined);

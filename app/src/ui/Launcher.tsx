@@ -22,7 +22,7 @@ import { Badge, RowIcon } from "./RowIcon";
 import { Section } from "./Settings";
 
 /** 用户配过的那几种，各叫什么。 */
-export const KINDS = { app: "kind.app", system: "source.system", file: "kind.file", folder: "kind.folder", setting: "main.settings", place: "files.note" } as const satisfies Record<ThingKind, string>;
+export const KINDS = { app: "kind.app", system: "source.system", file: "kind.file", folder: "kind.folder", setting: "main.settings", place: "files.note", tray: "bar.icon" } as const satisfies Record<ThingKind, string>;
 
 async function addFolder(): Promise<void> {
   const folder = await FileDialog.openFolder({ title: t("files.add") });

@@ -13,7 +13,7 @@
     "en": "It opens with one sentence: what’s slowing your Mac down, how many cores it’s using and for how long. Slow it down or end it right there. When nothing’s wrong, it says so. Parts of macOS and Atlas itself can’t be ended.\n\nThe monitor desk shows who on the left and how much on the right. When CPU, memory, temperature or disk space crosses its line, the apps behind it are noted and kept for 24 hours. Point at a moment on the graph to see who it was back then.\n\nChoose what the menu bar shows and how. Click it for a small window, or right-click to pause alerts for an hour.\n\nWhen the network misbehaves, the Network page tells you whether it’s weak Wi-Fi, the router or the internet beyond it. It can test your speed too, using Apple’s servers, only when you ask. On a Mac it can also record usage by app. The Power page shows how your battery is aging, and what’s left in your headphones, mouse and keyboard. Usage and device batteries stay off until you want them.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low, along with the app responsible. You draw the lines. When nobody’s looking, it slows itself down too."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "monitor",
   "color": "green",
   "logo": "assets/logo.svg",
@@ -383,6 +383,29 @@
           "en": "Open the monitor desk"
         },
         "symbol": "macwindow"
+      }
+    ],
+    "more": [
+      {
+        "id": "net",
+        "title": {
+          "zh": "网速",
+          "en": "Network speed"
+        },
+        "icon": "assets/net.svg",
+        "note": {
+          "zh": "上传和下载单独放一个图标，主图标里就不再写了",
+          "en": "Upload and download speed in an icon of its own. The main icon then leaves it out"
+        },
+        "menu": [
+          {
+            "command": "network"
+          },
+          {
+            "command": "desk",
+            "symbol": "macwindow"
+          }
+        ]
       }
     ]
   },

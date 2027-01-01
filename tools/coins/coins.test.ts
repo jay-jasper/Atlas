@@ -119,6 +119,8 @@ test("排序、菜单栏：换位置，最少留一个最多三个，每项有�
   expect(flat(menuOf(coins, ["a"], true, [{ id: "x", coin: "a", price: 5, above: true, since: 0, on: true }]) as Item[]).filter((one) => !one.symbol)).toEqual([]);
   expect(barNow([{ symbol: "BTC", quote: binance({ price: 48608.99 }) }, { symbol: "ETH", quote: null }], "").parts).toEqual([{ icon: "assets/bar.svg" }, { text: "BTC 48,609", wide: "BTC 00,000" }, { text: "ETH –", wide: "ETH –" }]);
   const quotes = [{ symbol: "BTC", quote: binance({ price: 48608.99, change: -0.179 }) }, { symbol: "X", quote: binance({ price: 2, change: 123.4 }) }, { symbol: "ETH", quote: null }];
-  expect(barNow(quotes, "", "change").parts!.slice(1)).toEqual([{ text: "BTC −0.18%", wide: "BTC +00.00%" }, { text: "X +123.40%", wide: "X +000.00%" }, { text: "ETH –", wide: "ETH –" }]);
-  expect(barNow(quotes, "", "both").parts![1]).toEqual({ text: "BTC 48,609 −0.18%", wide: "BTC 00,000 +00.00%" });
+  expect(barNow(quotes, "", "change").parts!.slice(1)).toEqual([{ text: "BTC", wide: "BTC" }, { text: "−0.18%", wide: "+00.00%" }, { text: "X", wide: "X" }, { text: "+123.40%", wide: "+000.00%" }, { text: "ETH –", wide: "ETH –" }]);
+  expect(barNow(quotes, "", "both").parts!.slice(1, 3)).toEqual([{ text: "BTC 48,609", wide: "BTC 00,000" }, { text: "−0.18%", wide: "+00.00%" }]);
+  const colored = (way: "red" | "green") => barNow(quotes, "", "change", DOLLARS, way).parts!.flatMap((one) => one.color ?? []);
+  expect([colored("red"), colored("green")]).toEqual([["green", "red"], ["red", "green"]]);
 });

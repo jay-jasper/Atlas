@@ -13,6 +13,7 @@ const NAMES: [string, string][] = [
   ["your Mac", "your PC"], ["Your Mac", "Your PC"],
   ["登录项", "启动应用"], ["login items", "startup apps"],
   ["文本编辑", "记事本"], ["TextEdit", "Notepad"],
+  ["菜单栏图标", "托盘图标"], ["从菜单栏", "从托盘"], ["在菜单栏里", "在托盘里"], ["menu bar icon", "tray icon"], ["Menu bar icon", "Tray icon"], ["from Menu Bar", "from the Tray"], ["in the menu bar", "in the tray"],
   ["macOS", "Windows"],
 ];
 

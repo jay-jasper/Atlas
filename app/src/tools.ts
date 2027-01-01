@@ -16,7 +16,9 @@ import { SUMS_PAGE } from "./sums";
 import { thingOf, things } from "./things";
 
 /** 工具给的右键菜单里的一项，原生那边已经挑好语言、截短了。 */
-export interface BarEntry { command?: string; text?: string; id?: string; title?: string; note?: string; symbol?: string; icon?: string | null; on?: boolean; off?: boolean; items?: BarEntry[] }
+export interface BarEntry { command?: string; text?: string; id?: string; title?: string; note?: string; symbol?: string; icon?: string | null; image?: string | null; on?: boolean; off?: boolean; items?: BarEntry[] }
+/** 主图标以外的一个。`icon` 是完整的位置。 */
+export interface MoreBar { id: string; title: string; icon?: string | null; command?: string | null; note?: string; menu?: BarEntry[]; hears?: string[] }
 
 export interface Command {
   /** `工具/命令`，不会变。 */
@@ -94,7 +96,7 @@ export interface Tool {
   pictures?: string[];
   has?: ("window" | "menuBar" | "widget" | "results" | "sync")[];
   /** 能在菜单栏里有自己的图标。 */
-  menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean; menu?: BarEntry[] } | null;
+  menuBar?: { icon?: string | null; command?: string | null; note?: string; suggested?: boolean; menu?: BarEntry[]; hears?: string[]; more?: MoreBar[] } | null;
   /** 能装在哪几个系统上。 */
   platforms?: string[];
   /** 支持哪几种语言，和现在用的是哪种。没说的是空的。 */
@@ -234,7 +236,7 @@ export function rowOf(id: string): Row | undefined {
 
 /** 告诉搜索现在有哪些命令；连着做的、设置的名字换了，应用和文件配了别名，都要再说一遍。 */
 export function tellSearch(): void {
-  const mine = things().filter((one) => one.kind === "app" || one.kind === "system" || one.kind === "file" || one.kind === "folder");
+  const mine = things().filter((one) => one.kind !== "setting" && one.kind !== "place");
   Search.setCommands([
     { id: FILES_PAGE, title: placeTitle(FILES_PAGE), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files", ...(LOOKS_INSIDE ? ["文件内容", "File contents"] : [])], tool: "" },
     { id: SUMS_PAGE, title: placeTitle(SUMS_PAGE), alias: "", names: ["Calculator history", "算过的"], keywords: ["计算器", "Calculator"], tool: "" },

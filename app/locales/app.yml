@@ -2751,6 +2751,72 @@ card.open:
 card.keys:
   zh: '快捷键'
   en: 'Shortcuts'
+main.bar:
+  zh: '菜单栏图标'
+  en: 'Menu bar icons'
+bar.icon:
+  zh: '菜单栏图标'
+  en: 'Menu bar icon'
+pref.barShows:
+  zh: '点 Atlas 图标时有什么'
+  en: 'What the Atlas icon opens'
+pref.barQuick:
+  zh: '常用的'
+  en: 'Favorites'
+bar.block.search:
+  zh: '搜索框'
+  en: 'Search box'
+bar.block.busy:
+  zh: '正在忙的事'
+  en: 'What’s in progress'
+bar.block.quick:
+  zh: '常用的'
+  en: 'Favorites'
+bar.addRow:
+  zh: '再加一行'
+  en: 'Add a row'
+bar.pick:
+  zh: '选一个'
+  en: 'Choose'
+bar.quickHome:
+  zh: '现在和首页一样。挪动、加上或拿下一个，就照你排的来。'
+  en: 'Same as Home for now. Move, add or remove one to make it your own.'
+bar.quickOwn:
+  zh: '照你排的来。'
+  en: 'In the order you chose.'
+bar.follow:
+  zh: '和首页一样'
+  en: 'Match Home'
+bar.find:
+  zh: '搜命令或应用'
+  en: 'Search commands or apps'
+bar.others:
+  zh: '别的应用的图标'
+  en: 'Icons from other apps'
+bar.othersNote:
+  zh: '被刘海挡住、收起来的也在这里，能点开，也能配快捷键和别名。'
+  en: 'Includes ones hidden by the notch. Open them here, or give them a shortcut or alias.'
+bar.again:
+  zh: '重新看看'
+  en: 'Refresh'
+bar.needs:
+  zh: '要先让 Atlas 控制这台 Mac，才看得到、点得开别的应用的图标'
+  en: 'Let Atlas control this Mac to see and open icons from other apps'
+bar.key:
+  zh: '配快捷键'
+  en: 'Set shortcut'
+bar.none:
+  zh: '没看到别的应用的图标'
+  en: 'No icons from other apps'
+bar.unread:
+  zh: '没读到，过一会儿再试'
+  en: 'Couldn’t read them. Try again in a moment.'
+bar.gone:
+  zh: '没找到%{name}的图标，它可能没开'
+  en: 'Couldn’t find the icon for %{name}. It may not be running.'
+bar.stuck:
+  zh: '%{name}没有反应'
+  en: '%{name} didn’t respond'
 bar.manage:
   zh: '在 Atlas 里管理…'
   en: 'Manage in Atlas…'
@@ -2764,11 +2830,11 @@ bar.note:
   zh: '在菜单栏里放一个它自己的图标，右键有它的命令和设置。'
   en: 'Give it an icon of its own in the menu bar. Right-click for its commands and settings.'
 bar.tools:
-  zh: '工具的菜单栏图标'
-  en: 'Tools in the menu bar'
+  zh: '工具的图标'
+  en: 'Icons from tools'
 bar.toolsNote:
-  zh: '每个工具一个图标，要用哪个放哪个。装着但没放的，在 Atlas 里照样能用。'
-  en: 'One icon per tool; show only the ones you want. The rest still work from Atlas.'
+  zh: '要用哪个放哪个。没放的，在 Atlas 里照样能用。'
+  en: 'Show only the ones you want. The rest still work from Atlas.'
 tools.bar:
   zh: '能放菜单栏的'
   en: 'Menu bar'

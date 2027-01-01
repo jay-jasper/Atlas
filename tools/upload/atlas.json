@@ -13,7 +13,7 @@
     "en": "Send pictures and files to a place of your own. When it’s done, the link is already copied.\n\nUse cloud storage such as Cloudflare R2 or Amazon S3, or an image host such as Lsky Pro, Chevereto, SM.MS or ImgBB. All it needs is the address and a key.\n\nYou decide where things go, and nothing passes through an Atlas server. Keys are encrypted on this computer, and they’re never backed up or synced. Links to earlier uploads are easy to find again."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "capture",
   "platforms": [
     "macos",
@@ -75,6 +75,28 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "sent",
+    "note": {
+      "zh": "把文件拖到图标上就传，链接直接复制好。点开看传过的",
+      "en": "Drop files on the icon to upload them and copy the link. Click it for past uploads"
+    },
+    "hears": [
+      "drop"
+    ],
+    "menu": [
+      {
+        "command": "send"
+      },
+      {
+        "command": "sent"
+      },
+      {
+        "command": "setup"
+      }
+    ]
+  },
   "permissions": {
     "network.custom": {
       "zh": "把你选的文件传到你填的地址，每个地址先问你",

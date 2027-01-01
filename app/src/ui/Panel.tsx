@@ -3,6 +3,7 @@ import type { InputRef } from "nsh";
 import { Shell, Tools } from "atlas-native";
 import { openInstall } from "./Install";
 import { Input } from "nsh/base";
+import { pressTray, trayTrouble } from "../trays";
 import { t, words } from "../text";
 import { type Direction, keyOf, LOOK, step, stops, targetOf } from "../home";
 import { checkMarket, during, everyOffer, fetchOffer, findOffers, isBusy, missing, marketTime, type Offer, type Order, offers, offline, reasonOf, updateAll, updates, whyNot } from "../market";
@@ -432,7 +433,7 @@ export function Panel(props: PanelProps) {
       return toggleOnHome(row.id);
     }
     if (!editing()) {
-      if (["command", "app", "system", "file", "folder", "place", "chain", "setting"].includes(row.kind)) learnPick(query(), row.id);
+      if (["command", "app", "system", "file", "folder", "place", "chain", "setting", "tray"].includes(row.kind)) learnPick(query(), row.id);
       if (searching() && !inFiles() && !inSums() && !inMarket()) remember(query());
     }
     if (row.kind === "go") return goElsewhere(goOf(row));
@@ -445,6 +446,10 @@ export function Panel(props: PanelProps) {
     if (row.kind === "chain") return runCommand(row.id);
     if (row.kind === "tool") return goTo([...path(), row.id]);
     if (row.kind === "place") return goTo([row.id]);
+    if (row.kind === "tray") {
+      props.close(); // 先收起来，那个应用的菜单才弹得出
+      return void pressTray(row.id).catch((error: unknown) => props.notify(trayTrouble(error, row.title), true));
+    }
     if (row.kind === "result") return pickAnswer(answers()[Number(row.id)]!);
     if (row.kind === "offer") return void take(everyOffer().find((offer) => offer.id === row.id)!);
     if (row.kind === "command") return runCommand(row.id, withHeld(row.id, asked() === row.id ? filled() : undefined));
@@ -561,7 +566,7 @@ export function Panel(props: PanelProps) {
         { title: t("action.card"), run: () => openCard(commands().get(row.id)?.tool.id ?? "") },
       ];
     }
-    if (row.kind === "place") return [{ title: t("action.open"), run: () => void run(row) }, ...naming(row), ...placing(row)];
+    if (row.kind === "place" || row.kind === "tray") return [{ title: t("action.open"), run: () => void run(row) }, ...naming(row), ...placing(row)];
     const failed = () => props.notify(t("toast.gone", { name: row.title }), true);
     const control = (title: "app.hide" | "app.quit" | "app.restart" | "app.kill", what: string, shortcut?: string): Action => ({
       title: t(title), shortcut,
@@ -811,6 +816,7 @@ export function Panel(props: PanelProps) {
       const one = switchOf(key);
       return one ? t(one.on() ? "setting.on" : "setting.off") : key ? t(`main.${page}`) : t("main.settings");
     }
+    if (row.kind === "tray") return t("bar.icon");
     if (row.kind === "place") return t(row.id === SUMS_PAGE ? "sums.note" : "files.note");
     if (row.kind === "app" && isRunning(row.value)) return t("kind.running");
     if (row.rates) return t("answer.rates", { date: row.rates });

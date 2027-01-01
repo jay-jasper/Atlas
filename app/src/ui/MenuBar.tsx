@@ -8,12 +8,15 @@ import { shortcut } from "../settings";
 import { cardColors, glass } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
-import { quickCommands, toolOf } from "../tools";
+import type { Row } from "../search";
+import { commands, quickCommands, rowOf, toolOf } from "../tools";
+import { pref } from "../prefs";
 import type { Page } from "./Main";
 import { accent, Keys, onAccent, Symbol } from "./parts";
 import { Texture } from "./Texture";
 import { displayAt } from "./place";
-import { Badge } from "./RowIcon";
+import { SYMBOLS } from "./pages";
+import { Badge, RowIcon } from "./RowIcon";
 
 export interface MenuBarProps {
   search: () => void;
@@ -99,36 +102,52 @@ export function Busy(props: { one: Activity & { tool: string; name: string }; pr
   );
 }
 
+/** 位置定好的几块，别的是下面一行一行的。 */
+export const BLOCKS = ["search", "busy", "quick"];
+/** 一行：Atlas 自己的几样，或者主界面的一页。 */
+export function rowFor(id: string): { symbol: string; title: string; keys?: string; page?: Page } | undefined {
+  if (id === "main") return { symbol: "macwindow", title: t("menubar.main"), page: "overview" };
+  if (id === "settings") return { symbol: "gearshape", title: t("menubar.settings"), keys: "mod+,", page: "general" };
+  if (id === "quit") return { symbol: "power", title: t("tray.quit"), keys: "mod+q" };
+  return id in SYMBOLS ? { symbol: SYMBOLS[id as Page], title: t(`main.${id as Page}`), page: id as Page } : undefined;
+}
+export const shownRows = () => pref("barShows").filter((id) => !BLOCKS.includes(id) && rowFor(id));
+/** 小窗里的常用命令：用户挑过就是他挑的，没挑过跟着首页。 */
+export const quickRows = (): Row[] =>
+  (pref("barQuick").length ? pref("barQuick") : quickCommands().slice(0, COLUMNS * 2).map((one) => one.id)).flatMap((id) => rowOf(id) ?? []);
+
 export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (height: number) => void }) {
   const c = cardColors;
-  const quick = () => quickCommands().slice(0, COLUMNS * 2);
+  const has = (block: string) => pref("barShows").includes(block);
+  const quick = () => (has("quick") ? quickRows() : []);
   /** 方向键选中的；没按过就没有。 */
   const chosen = signal<string | null>(null);
   const then = (work: () => void) => () => {
     props.close();
     work();
   };
-  const rows = [
-    { id: "main", symbol: "macwindow", title: () => t("menubar.main"), keys: undefined, run: then(() => props.main("overview")) },
-    { id: "store", symbol: "square.grid.2x2", title: () => t("main.store"), keys: undefined, run: then(() => props.main("store")) },
-    { id: "settings", symbol: "gearshape", title: () => t("menubar.settings"), keys: "mod+,", run: then(() => props.main("general")) },
-    { id: "quit", symbol: "power", title: () => t("tray.quit"), keys: "mod+q", run: then(props.quit) },
+  const rows = () => [
+    ...shownRows().map((id) => {
+      const row = rowFor(id)!;
+      return { ...row, id, run: then(() => (row.page ? props.main(row.page) : props.quit())) };
+    }),
   ];
   const stops = (): Stop[] => {
     const top = Math.ceil(quick().length / COLUMNS) * TILE;
     return [
       ...quick().map((command, i): Stop => ({ key: command.id, x: ((i % COLUMNS) + 0.5) * TILE, y: (Math.floor(i / COLUMNS) + 0.5) * TILE, below: true })),
-      ...rows.map((row, i): Stop => ({ key: row.id, x: WIDTH / 2, y: top + (i + 0.5) * ROW, below: true })),
+      ...rows().map((row, i): Stop => ({ key: row.id, x: WIDTH / 2, y: top + (i + 0.5) * ROW, below: true })),
     ];
   };
-  const press = (id: string) => (rows.find((row) => row.id === id)?.run ?? then(() => props.run(id)))();
+  const press = (id: string) => (rows().find((row) => row.id === id)?.run ?? then(() => props.run(id)))();
   const always = { when: "always", scope: "window" } as const;
   for (const to of ["up", "down", "left", "right"] as Direction[]) keymap.bind(to, () => chosen.set(step(stops(), chosen(), to)), always);
   keymap.bind("enter", () => void (chosen() && press(chosen()!)), always);
-  keymap.bind("mod+,", rows[2]!.run, always); // ⌘Q 系统自己会处理
+  keymap.bind("mod+,", then(() => props.main("general")), always); // ⌘Q 系统自己会处理
   return (
     <View role="menu" accessibilityLabel="Atlas" onLayout={({ bounds }) => props.onHeight?.(bounds.size.height)} style={{ width: WIDTH, padding: 12, gap: 10, ...glass(), borderRadius: 18 }}>
       <Texture />
+      <If when={has("search")}>
       <View
         role="button"
         accessibilityLabel={t("search.hint")}
@@ -140,7 +159,8 @@ export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (h
         <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: c().sub }}>{t("menubar.search")}</Text>
         <Keys keys={shortcut()} colors={c()} />
       </View>
-      <If when={working().length}>
+      </If>
+      <If when={has("busy") && working().length}>
         <View style={{ gap: 6 }}>
           <Each of={working().slice(0, 4)} key={(one) => `${one.tool} ${one.id}`}>
             {(one) => <Busy one={one()} press={then(() => (one().command ? props.run(`${one().tool}/${one().command}`, one().input) : props.main("tools", one().tool)))} />}
@@ -160,6 +180,7 @@ export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (h
           </View>
         )}
       </Each>
+      <If when={has("quick")}>
       <If when={quick().length} else={
         <View style={{ paddingVertical: 14, gap: 4, alignItems: "center" }}>
           <Text style={{ fontSize: 13, fontWeight: 600, color: c().text }}>{t("empty.title")}</Text>
@@ -178,16 +199,17 @@ export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (h
                 activeStyle={{ opacity: 0.6 }}
                 style={{ width: TILE, height: TILE, paddingTop: 9, gap: 6, borderRadius: 12, alignItems: "center", backgroundColor: chosen() === command().id ? c().selected : "transparent" }}
               >
-                <Badge size={36} color={command().tool} icon={command().icon} />
+                <If when={commands().get(command().id)} else={<RowIcon row={command()} size={36} />}>{(own) => <Badge size={36} color={own().tool} icon={own().icon} />}</If>
                 <Text style={{ maxWidth: TILE - 6, fontSize: 11, numberOfLines: 1, color: c().text }}>{command().title}</Text>
               </View>
             )}
           </Each>
         </View>
       </If>
-      <View style={{ height: 1, marginHorizontal: 8, backgroundColor: alpha(c().text, 0.1) }} />
+      </If>
+      <If when={rows().length && BLOCKS.some(has)}><View style={{ height: 1, marginHorizontal: 8, backgroundColor: alpha(c().text, 0.1) }} /></If>
       <View style={{ marginTop: -4 }}>
-        <Each of={rows} key={(row) => row.id}>
+        <Each of={rows()} key={(row) => row.id}>
           {(row) => (
             <View
               role="menuitem"
@@ -197,7 +219,7 @@ export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (h
               style={{ height: ROW, paddingHorizontal: 10, gap: 10, borderRadius: 9, flexDirection: "row", alignItems: "center", backgroundColor: chosen() === row().id ? c().selected : "transparent" }}
             >
               <View style={{ width: 18, alignItems: "center" }}><Symbol name={row().symbol} size={13} color={c().sub} /></View>
-              <Text style={{ flex: 1, fontSize: 13, color: c().text }}>{row().title()}</Text>
+              <Text style={{ flex: 1, fontSize: 13, color: c().text }}>{row().title}</Text>
               <If when={row().id === "store" && updates().length}>
                 <View style={{ height: 18, minWidth: 18, paddingHorizontal: 6, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: accent() }}>
                   <Text accessibilityLabel={t("market.count", { count: updates().length })} style={{ fontSize: 11, fontWeight: 600, color: onAccent() }}>{String(updates().length)}</Text>

@@ -142,13 +142,18 @@ def alone(name, near=None):
     return None
 
 
+def given(name, text):
+    """`...iconOf("")` 展开：那个函数返回的对象里写了什么，退回一层缩进。"""
+    return re.sub(r"^  ", "", re.search(rf"^function {name}\(.*?\n  return {{\n(.*?\n)  }};", text, re.M | re.S)[1], flags=re.M)
+
+
 def whole(name):
     """一个对象里的每一项。"""
     for text in source.values():
         head = re.search(rf"^export const {name} = (?:Object\.assign\([^\n]*)?{{\n", text, re.M)
         if not head:
             continue
-        body = text[head.end():text.index("\n}", head.end()) + 1]
+        body = re.sub(r"^  \.\.\.(\w+)\(.*\),\n", lambda m: given(m[1], text), text[head.end():text.index("\n}", head.end()) + 1], flags=re.M)
         starts = [m for m in re.finditer(rf"^  {COMMENT.replace(chr(92) + 'n', chr(92) + 'n  ')}(?:async )?(\w+)(?=[:(<,])", body, re.M | re.S)]
         rows = []
         for n, start in enumerate(starts):

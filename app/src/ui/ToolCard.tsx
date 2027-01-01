@@ -114,7 +114,7 @@ interface Place {
 }
 const PLACES: Place[] = [
   { id: "card", title: "home.widget", note: () => t("home.widgetNote"), fits: (tool) => Boolean(tool.widget && tool.enabled), on: (tool) => hasCard(tool.id), set: (tool, on) => showCard(tool.id, on), picture: (props) => <HomePicture {...props} /> },
-  { id: "bar", title: "bar.title", note: (tool) => tool.menuBar?.note || t("bar.note"), fits: (tool) => Boolean(canBar(tool) && tool.enabled && platform.os === "macos"), on: (tool) => inBar(tool.id), set: (tool, on) => void showInBar(tool.id, on), picture: (props) => <BarPicture {...props} /> },
+  { id: "bar", title: "bar.title", note: (tool) => tool.menuBar?.note || t("bar.note"), fits: (tool) => Boolean(canBar(tool) && tool.enabled), on: (tool) => inBar(tool.id), set: (tool, on) => void showInBar(tool.id, on), picture: (props) => <BarPicture {...props} /> },
   {
     id: "sync", title: "card.sync", note: (tool) => (Tools.syncStatus() ? tool.sync!.what : `${tool.sync!.what}\n${t("card.syncFirst")}`), fits: (tool) => Boolean(tool.sync), on: (tool) => tool.sync!.on,
     set: (tool, on) => { Tools.setSync(tool.id, on); refreshTools(); }, picture: (props) => <SyncPicture {...props} />,

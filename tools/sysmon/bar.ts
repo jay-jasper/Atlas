@@ -10,8 +10,10 @@ export type Piece = `${Item}.${Style}`;
 /** 慢的几样，和 `system.stats` 里的名字一样；读不到的不列。 */
 export type Slow = "gpu" | "heat" | "power" | "fans" | "battery";
 
-/** 菜单栏最多放几样，是 Atlas 定的。 */
+/** 一个图标里最多放几样，再多菜单栏就放不下了。 */
 export const MOST = 6;
+/** 网速单独的那个图标，编号在清单里。 */
+export const NET = "net";
 export const STANDARD = "cpu.meter cpu.text network.lines";
 export const ITEMS: Record<Item, { name: () => string; styles: Style[]; slow?: Slow }> = {
   cpu: { name: () => say("处理器", "CPU"), styles: ["meter", "text", "graph"] },

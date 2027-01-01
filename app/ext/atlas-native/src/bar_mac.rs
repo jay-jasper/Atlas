@@ -1,130 +1,39 @@
-//! 每个工具自己的菜单栏图标。放哪些由界面定，画什么由工具给，点了告诉界面。
-//! NSH 的 `Tray` 整个程序只有一个，留给 Atlas 自己。
+//! 工具的图标在 Mac 的菜单栏里怎么画、怎么收点击、滚轮和拖来的文件。内容见 `bar.rs`。
 
-use std::{cell::RefCell, collections::HashMap, path::{Path, PathBuf}};
+use std::{cell::{Cell, RefCell}, collections::HashMap, path::Path, ptr::NonNull};
 
 use block2::RcBlock;
-use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::{AnyObject, Bool, NSObject, NSObjectProtocol}, sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject}, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSApplication, NSBezierPath, NSColor, NSCompositingOperation, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage, NSMenu,
-    NSMenuItem, NSScreen, NSStatusBar, NSRectFillUsingOperation, NSStatusItem, NSStringDrawing, NSVariableStatusItemLength,
+    NSAccessibility, NSApplication, NSBezierPath, NSColor, NSCompositingOperation, NSDragOperation, NSDraggingDestination, NSDraggingInfo, NSEvent, NSEventMask, NSEventModifierFlags, NSEventPhase, NSEventType, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage, NSMenu,
+    NSMenuItem, NSScreen, NSStatusBar, NSRectFillUsingOperation, NSStatusItem, NSStringDrawing, NSVariableStatusItemLength, NSWindowDelegate,
 };
-use objc2_foundation::{NSDate, NSDictionary, NSPoint, NSRect, NSSize, NSString, ns_string};
-use serde::Deserialize;
+use objc2_foundation::{NSArray, NSData, NSDate, NSDictionary, NSPoint, NSRect, NSSize, NSString, ns_string};
 use serde_json::{Value, json};
 
-use crate::tools::emit;
+use super::{Color, Item, Key, Shown, TURNS, Wanted, What};
+use crate::{clipboard::board::{FILE, path_in}, tools::emit};
 
 /// 菜单栏里能画多高，和几样东西之间空多少。
 const TALL: f64 = 18.0;
 const GAP: f64 = 4.0;
-/// 曲线一格多宽，最多几格；量条多宽。
+/// 曲线一格多宽，量条多宽，圆环多大、多粗。
 const STEP: f64 = 2.0;
-const MOST: usize = 24;
 const METER: f64 = 6.0;
+const RING: f64 = 14.0;
+const THICK: f64 = 2.5;
+/// 彩色图最宽是高的几倍。
+const WIDEST: f64 = 12.0;
 /// 手抖多少不算拖。
 const SLACK: f64 = 6.0;
-/// 文字最长几个字，一共最多几样。
-const LONG: usize = 24;
-const PARTS: usize = 6;
-
-/// 图标里的一样东西，从左到右排。
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Part {
-    #[serde(flatten)]
-    pub what: What,
-    /// 只把这一样画成红的。
-    #[serde(default)]
-    pub alert: bool,
-    /// 文字最宽会是什么，照它留地方，数字变长时左边的图标不动。
-    #[serde(default)]
-    pub wide: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum What {
-    /// 系统符号的名字。
-    Symbol(String),
-    /// 包里的图标，白色线条。
-    Icon(String),
-    Text(String),
-    /// 上下两行小字，例如上传和下载。
-    Lines([String; 2]),
-    /// 一条曲线，每格 0 到 1，新的在右边；给几格就画几格宽。
-    Graph(Vec<f64>),
-    /// 一根竖着的量条，0 到 1。
-    Meter(f64),
-}
-
-/// 工具给的内容。没给就只有图标。
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct Shown {
-    pub parts: Vec<Part>,
-    /// 鼠标停着时、读屏软件念的。
-    pub tip: String,
-    /// 要用户马上看一眼，整个画成红的。
-    pub alert: bool,
-    /// 按住往下拖有用，见 `drag`。
-    pub drag: bool,
-}
-
-/// 右键菜单里的一项，界面已经挑好、截好了。
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct Item {
-    /// 空的点不了：有 `items` 是子菜单，有字是小标题，什么都没有是分隔线。
-    pub id: String,
-    pub title: String,
-    pub note: Option<String>,
-    pub symbol: Option<String>,
-    /// 包里的图标，完整的位置。
-    pub icon: Option<PathBuf>,
-    /// 现在的快捷键，例如 `ctrl+alt+left`。只是写给人看，菜单开着时按才算。
-    pub keys: Option<String>,
-    pub on: bool,
-    pub off: bool,
-    pub items: Vec<Item>,
-}
-
-/// 界面要放的一个图标。
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Wanted {
-    pub tool: String,
-    /// 工具没给内容时画的图标，和它的包在哪。
-    pub icon: Option<PathBuf>,
-    pub folder: PathBuf,
-    pub name: String,
-    pub items: Vec<Item>,
-}
-
-/// 只留放得下的。
-pub fn tidy(mut shown: Shown) -> Shown {
-    shown.parts.truncate(PARTS);
-    let short = |text: &str| text.chars().take(LONG).collect::<String>();
-    let part = |v: f64| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
-    for one in &mut shown.parts {
-        one.wide = short(&one.wide);
-        match &mut one.what {
-            What::Text(text) => *text = short(text),
-            What::Lines(lines) => lines.iter_mut().for_each(|line| *line = short(line)),
-            What::Graph(all) => *all = all[all.len().saturating_sub(MOST)..].iter().map(|v| part(*v)).collect(),
-            What::Meter(v) => *v = part(*v),
-            What::Symbol(_) | What::Icon(_) => {}
-        }
-    }
-    // 不能指到包外面去
-    shown.parts.retain(|one| !matches!(&one.what, What::Icon(path) if !crate::tools::manifest::is_inside(path)));
-    shown.tip = shown.tip.chars().take(200).collect();
-    shown
-}
+/// 触控板滚多远算一格。
+const NOTCH: f64 = 12.0;
 
 struct Bar {
     wanted: Wanted,
     item: Retained<NSStatusItem>,
-    /// 按钮不留住它，这里留着。
-    _press: Retained<Press>,
+    /// 收点击和拖来的文件。按钮和窗口都不留住它，这里留着。
+    press: Retained<Press>,
 }
 
 impl Drop for Bar {
@@ -134,15 +43,18 @@ impl Drop for Bar {
 }
 
 thread_local! {
-    static BARS: RefCell<HashMap<String, Bar>> = RefCell::default();
-    static SHOWN: RefCell<HashMap<String, Shown>> = RefCell::default();
+    static BARS: RefCell<HashMap<Key, Bar>> = RefCell::default();
+    /// 听滚轮和中键的，有图标要才听。
+    static EARS: RefCell<Option<Retained<AnyObject>>> = RefCell::default();
+    /// 触控板攒着的，不够一格。
+    static ROLLED: Cell<f64> = const { Cell::new(0.0) };
 }
 
 define_class!(
     // SAFETY: NSObject 对子类没有要求；没有实现 Drop。
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[ivars = String]
+    #[ivars = Key]
     struct Press;
 
     unsafe impl NSObjectProtocol for Press {}
@@ -155,10 +67,10 @@ define_class!(
             let second = event.is_some_and(|e| matches!(e.r#type(), NSEventType::RightMouseUp | NSEventType::RightMouseDown) || e.modifierFlags().contains(NSEventModifierFlags::Control));
             if second {
                 self.open_menu(mtm);
-            } else if SHOWN.with_borrow(|all| all.get(self.ivars()).is_some_and(|shown| shown.drag)) && self.drag(mtm) {
+            } else if super::shown(self.ivars()).drag && self.drag(mtm) {
                 // 拖过了，不算点
             } else if let Some(at) = place(mtm, self.ivars()) {
-                emit(self.ivars(), "bar", at);
+                self.tell("bar", at);
             }
         }
 
@@ -166,17 +78,63 @@ define_class!(
         fn picked(&self, item: &NSMenuItem) {
             let id = item.representedObject().and_then(|id| id.downcast::<NSString>().ok());
             if let Some(id) = id {
-                emit(self.ivars(), "barItem", json!({ "id": id.to_string() }));
+                self.tell("barItem", json!({ "id": id.to_string() }));
             }
+        }
+    }
+
+    // 菜单栏图标的窗口是系统给的，收拖来的东西只能靠它的委托
+    unsafe impl NSWindowDelegate for Press {}
+
+    unsafe impl NSDraggingDestination for Press {
+        #[unsafe(method(draggingEntered:))]
+        fn entered(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            let fits = !files_of(info).is_empty();
+            self.light(fits);
+            if fits { NSDragOperation::Copy } else { NSDragOperation::None }
+        }
+
+        #[unsafe(method(draggingExited:))]
+        fn exited(&self, _: Option<&ProtocolObject<dyn NSDraggingInfo>>) {
+            self.light(false);
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> Bool {
+            self.light(false);
+            let files = files_of(info);
+            if files.is_empty() {
+                return Bool::NO;
+            }
+            // 用户亲手拖来的，只把这几个交给它读写
+            crate::tools::works::hand(&self.ivars().0, &json!(files));
+            self.tell("barDrop", json!({ "files": files, "place": place(self.mtm(), self.ivars()) }));
+            Bool::YES
         }
     }
 );
 
+fn files_of(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<String> {
+    let items = info.draggingPasteboard().pasteboardItems();
+    items.map(|items| items.iter().filter_map(|item| path_in(&[(FILE.to_owned(), item.dataForType(&NSString::from_str(FILE))?.to_vec())])).collect()).unwrap_or_default()
+}
+
 impl Press {
-    fn new(mtm: MainThreadMarker, tool: &str) -> Retained<Press> {
-        let this = Press::alloc(mtm).set_ivars(tool.to_owned());
+    fn new(mtm: MainThreadMarker, key: &Key) -> Retained<Press> {
+        let this = Press::alloc(mtm).set_ivars(key.clone());
         // SAFETY: NSObject 的初始化。
         unsafe { msg_send![super(this), init] }
+    }
+
+    fn tell(&self, name: &'static str, what: Value) {
+        tell(self.ivars(), name, what);
+    }
+
+    /// 拖到上面时亮起来，松手或离开就灭。
+    fn light(&self, on: bool) {
+        if let Some(button) = BARS.with_borrow(|all| all.get(self.ivars()).map(|bar| bar.item.clone())).and_then(|item| item.button(self.mtm())) {
+            button.highlight(on);
+        }
     }
 
     /// 从按下跟到松手。往下拖出一段才算拖，边拖边报拖了多远；没拖是 `false`。
@@ -190,7 +148,7 @@ impl Press {
             let done = next.is_none_or(|e| e.r#type() == NSEventType::LeftMouseUp);
             dragged |= down > SLACK;
             if dragged {
-                emit(self.ivars(), "barDrag", json!({ "down": (down - SLACK).max(0.0), "done": done, "place": done.then(|| place(mtm, self.ivars())).flatten() }));
+                self.tell("barDrag", json!({ "down": (down - SLACK).max(0.0), "done": done, "place": done.then(|| place(mtm, self.ivars())).flatten() }));
             }
             if done {
                 return dragged;
@@ -199,9 +157,8 @@ impl Press {
     }
 
     fn open_menu(&self, mtm: MainThreadMarker) {
-        let tool = self.ivars();
-        let Some((status, items)) = BARS.with_borrow(|all| all.get(tool).map(|bar| (bar.item.clone(), bar.wanted.items.clone()))) else { return };
-        let menu = build(mtm, &items, self);
+        let Some((status, wanted)) = BARS.with_borrow(|all| all.get(self.ivars()).map(|bar| (bar.item.clone(), bar.wanted.clone()))) else { return };
+        let menu = build(mtm, &wanted.items, &wanted.folder, self);
         // 挂上菜单再点一下，位置和高亮都由系统来；用完摘掉，左键才还是开小窗
         status.setMenu(Some(&menu));
         if let Some(button) = status.button(mtm) {
@@ -211,8 +168,66 @@ impl Press {
     }
 }
 
+/// 是哪个图标的事，跟着一起说。
+fn tell(key: &Key, name: &'static str, mut what: Value) {
+    what["which"] = json!(key.1);
+    emit(&key.0, name, what);
+}
+
+/// 滚轮和中键按钮自己不收，在应用里听；只听落在这些图标上的。
+fn listen(mtm: MainThreadMarker) {
+    let wanted = BARS.with_borrow(|all| all.values().any(|bar| bar.wanted.hears("scroll") || bar.wanted.hears("middle")));
+    if wanted == EARS.with_borrow(Option::is_some) {
+        return;
+    }
+    if let Some(ears) = EARS.take() {
+        // SAFETY: 是下面那句给的。
+        return unsafe { NSEvent::removeMonitor(&ears) };
+    }
+    let heard = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+        // SAFETY: 系统给的事件，这期间一直在。
+        hear(mtm, unsafe { event.as_ref() });
+        event.as_ptr()
+    });
+    // SAFETY: 原样交回系统给的事件。
+    EARS.set(unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::ScrollWheel | NSEventMask::OtherMouseUp, &heard) });
+}
+fn hear(mtm: MainThreadMarker, event: &NSEvent) {
+    let Some(window) = event.window(mtm) else { return };
+    let hit = BARS.with_borrow(|all| all.iter().find(|(_, bar)| bar.item.button(mtm).and_then(|b| b.window()).is_some_and(|w| w == window)).map(|(key, bar)| (key.clone(), bar.wanted.hears("scroll"), bar.wanted.hears("middle"))));
+    let Some((key, scroll, middle)) = hit else { return };
+    if event.r#type() == NSEventType::OtherMouseUp {
+        if middle && event.buttonNumber() == 2 {
+            tell(&key, "barMiddle", json!({}));
+        }
+        return;
+    }
+    // 松手以后的惯性不算，不然轻轻一拨就滚很远
+    if !scroll || !event.momentumPhase().is_empty() {
+        return;
+    }
+    if event.phase().contains(NSEventPhase::Began) {
+        ROLLED.set(0.0);
+    }
+    let up = event.scrollingDeltaY() * if event.isDirectionInvertedFromDevice() { -1.0 } else { 1.0 };
+    let (steps, rest) = notches(ROLLED.get(), up, event.hasPreciseScrollingDeltas());
+    ROLLED.set(rest);
+    if steps != 0 {
+        tell(&key, "barScroll", json!({ "steps": steps }));
+    }
+}
+/// 滚了几格，向上为正，和剩下不够一格的。鼠标滚轮动一下至少算一格。
+fn notches(kept: f64, up: f64, fine: bool) -> (i64, f64) {
+    if !fine {
+        return (if up == 0.0 { 0 } else { up.abs().round().clamp(1.0, 5.0).copysign(up) as i64 }, 0.0);
+    }
+    let all = kept + up;
+    let steps = (all / NOTCH).trunc();
+    (steps as i64, all - steps * NOTCH)
+}
+
 /// 照着排成系统的菜单。
-fn build(mtm: MainThreadMarker, items: &[Item], press: &Press) -> Retained<NSMenu> {
+fn build(mtm: MainThreadMarker, items: &[Item], folder: &Path, press: &Press) -> Retained<NSMenu> {
     let menu = NSMenu::new(mtm);
     menu.setAutoenablesItems(false);
     for item in items {
@@ -227,14 +242,20 @@ fn build(mtm: MainThreadMarker, items: &[Item], press: &Press) -> Retained<NSMen
         let row = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(&item.title), (!below).then_some(sel!(picked:)), &NSString::from_str(&key)) };
         row.setKeyEquivalentModifierMask(held);
         if below {
-            row.setSubmenu(Some(&build(mtm, &item.items, press)));
+            row.setSubmenu(Some(&build(mtm, &item.items, folder, press)));
         } else {
             unsafe {
                 row.setTarget(Some(press));
                 row.setRepresentedObject(Some(&NSString::from_str(&item.id)));
             }
         }
+        let own = item.image.as_deref().and_then(|image| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&super::bytes(folder, image)?)));
         let image = match (&item.symbol, &item.icon) {
+            _ if own.is_some() => own.inspect(|image| {
+                let NSSize { width, height } = image.size();
+                let scale = 18.0 / width.max(height).max(1.0);
+                image.setSize(NSSize::new(width * scale, height * scale));
+            }),
             (Some(name), _) if !name.is_empty() => NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None),
             (_, Some(path)) => NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(&path.to_string_lossy())).inspect(|image| {
                 image.setSize(NSSize::new(18.0, 18.0)); // 自带的图标四边留了空，这么大才和系统符号一样
@@ -294,68 +315,71 @@ fn keys(all: &str) -> Option<(String, NSEventModifierFlags)> {
 }
 
 /// 图标在哪，和它在的那块屏能用的地方。从主屏左上角算，向下为正。
-fn place(mtm: MainThreadMarker, tool: &str) -> Option<Value> {
-    let item = BARS.with_borrow(|all| all.get(tool).map(|bar| bar.item.clone()))?;
+fn place(mtm: MainThreadMarker, key: &Key) -> Option<Value> {
+    let item = BARS.with_borrow(|all| all.get(key).map(|bar| bar.item.clone()))?;
     let window = item.button(mtm)?.window()?;
     let high = NSScreen::screens(mtm).firstObject()?.frame().size.height;
     let flip = |r: NSRect| json!({ "x": r.origin.x, "y": high - r.origin.y - r.size.height, "width": r.size.width, "height": r.size.height });
     Some(json!({ "icon": flip(window.frame()), "screen": flip(window.screen()?.visibleFrame()) }))
 }
 
-/// 要放的就是这些，多的拿掉。
+/// 现在放着哪些。
+pub fn placed(_: MainThreadMarker) -> Vec<Key> {
+    BARS.with_borrow(|all| all.keys().cloned().collect())
+}
+
 pub fn set_all(mtm: MainThreadMarker, wanted: Vec<Wanted>) {
-    BARS.with_borrow_mut(|all| all.retain(|tool, _| wanted.iter().any(|w| w.tool == *tool)));
+    BARS.with_borrow_mut(|all| all.retain(|key, _| wanted.iter().any(|w| w.key() == *key)));
     for one in wanted {
-        let same = BARS.with_borrow(|all| all.get(&one.tool).is_some_and(|bar| bar.wanted == one));
-        if same {
+        let key = one.key();
+        if BARS.with_borrow(|all| all.get(&key).is_some_and(|bar| bar.wanted == one)) {
             continue;
         }
-        let tool = one.tool.clone();
-        let made = BARS.with_borrow_mut(|all| match all.get_mut(&tool) {
+        let made = BARS.with_borrow_mut(|all| match all.get_mut(&key) {
             Some(bar) => {
                 bar.wanted = one;
                 true
             }
-            None => make(mtm, one).map(|bar| all.insert(tool.clone(), bar)).is_some(),
+            None => make(mtm, one).map(|bar| all.insert(key.clone(), bar)).is_some(),
         });
         if made {
-            draw(mtm, &tool);
+            draw(mtm, &key);
         }
     }
+    listen(mtm);
 }
 
 fn make(mtm: MainThreadMarker, wanted: Wanted) -> Option<Bar> {
     let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
+    let key = wanted.key();
     // 用户拖过的位置，下次还在
-    item.setAutosaveName(Some(&NSString::from_str(&format!("atlas-{}", wanted.tool))));
-    let press = Press::new(mtm, &wanted.tool);
+    let name = if key.1.is_empty() { format!("atlas-{}", key.0) } else { format!("atlas-{}-{}", key.0, key.1) };
+    item.setAutosaveName(Some(&NSString::from_str(&name)));
+    let press = Press::new(mtm, &key);
     let button = item.button(mtm)?;
     // SAFETY: `pressed:` 就在上面；目标由 `Bar` 留着。
     unsafe {
         button.setTarget(Some(&press));
         button.setAction(Some(sel!(pressed:)));
     }
-    Some(Bar { wanted, item, _press: press })
+    Some(Bar { wanted, item, press: press })
 }
 
-/// 工具给了新内容；空的是工具停了，回到只有图标。
-pub fn set(mtm: MainThreadMarker, tool: &str, shown: Option<Shown>) {
-    let same = SHOWN.with_borrow_mut(|all| match shown {
-        Some(shown) => all.insert(tool.to_owned(), shown.clone()).is_some_and(|old| old == shown),
-        None => all.remove(tool).is_none(),
-    });
-    if !same {
-        draw(mtm, tool);
-    }
-}
-
-fn draw(mtm: MainThreadMarker, tool: &str) {
-    let Some((item, wanted)) = BARS.with_borrow(|all| all.get(tool).map(|bar| (bar.item.clone(), bar.wanted.clone()))) else { return };
+pub fn draw(mtm: MainThreadMarker, key: &Key) {
+    let Some((item, wanted, press)) = BARS.with_borrow(|all| all.get(key).map(|bar| (bar.item.clone(), bar.wanted.clone(), bar.press.clone()))) else { return };
     let Some(button) = item.button(mtm) else { return };
-    let shown = SHOWN.with_borrow(|all| all.get(tool).cloned()).unwrap_or_default();
+    let shown = super::shown(key);
+    if let Some(window) = button.window() {
+        if wanted.hears("drop") {
+            window.setDelegate(Some(ProtocolObject::from_ref(&*press)));
+            window.registerForDraggedTypes(&NSArray::from_retained_slice(&[NSString::from_str(FILE)]));
+        } else {
+            window.unregisterDraggedTypes();
+        }
+    }
     // 能拖的从按下就要跟
     button.sendActionOn(if shown.drag { NSEventMask::LeftMouseDown } else { NSEventMask::LeftMouseUp } | NSEventMask::RightMouseUp);
-    button.setImage(Some(&picture(&shown, wanted.icon.as_deref(), &wanted.folder)));
+    button.setImage(Some(&picture(&shown, wanted.icon.as_deref(), &wanted.folder, super::turn())));
     let tip = NSString::from_str(if shown.tip.is_empty() { &wanted.name } else { &shown.tip });
     button.setToolTip(Some(&tip));
     button.setAccessibilityLabel(Some(&tip));
@@ -363,10 +387,27 @@ fn draw(mtm: MainThreadMarker, tool: &str) {
 
 /// 量好位置的一样东西。
 enum Piece {
-    Image(Retained<NSImage>),
+    /// 后面的是彩色的，不上色。
+    Image(Retained<NSImage>, bool),
     Text(Vec<Retained<NSString>>, f64),
     Graph(Vec<f64>),
     Meter(f64),
+    Ring(f64),
+    /// 转到第几步。
+    Busy(u32),
+}
+
+fn shade(color: Color) -> Retained<NSColor> {
+    match color {
+        Color::Exact([r, g, b]) => NSColor::colorWithSRGBRed_green_blue_alpha(f64::from(r) / 255.0, f64::from(g) / 255.0, f64::from(b) / 255.0, 1.0),
+        Color::Red => NSColor::systemRedColor(),
+        Color::Orange => NSColor::systemOrangeColor(),
+        Color::Yellow => NSColor::systemYellowColor(),
+        Color::Green => NSColor::systemGreenColor(),
+        Color::Blue => NSColor::systemBlueColor(),
+        Color::Purple => NSColor::systemPurpleColor(),
+        Color::Gray => NSColor::systemGrayColor(),
+    }
 }
 
 fn text_style(size: f64, color: &NSColor) -> Retained<NSDictionary<NSString, AnyObject>> {
@@ -380,12 +421,14 @@ fn width(text: &NSString, size: f64) -> f64 {
     unsafe { text.sizeWithAttributes(Some(&text_style(size, &NSColor::blackColor()))) }.width.ceil()
 }
 
-/// 全部拼成一张图。系统照菜单栏的深浅上色；`alert` 的自己上红色。
-pub fn picture(shown: &Shown, icon: Option<&Path>, folder: &Path) -> Retained<NSImage> {
+/// 全部拼成一张图。系统照菜单栏的深浅上色；有别的颜色的自己上。
+pub fn picture(shown: &Shown, icon: Option<&Path>, folder: &Path, turn: u32) -> Retained<NSImage> {
     let file = |path: &Path| NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(&path.to_string_lossy()));
-    let mut pieces: Vec<(Piece, f64, bool)> = shown.parts.iter().filter_map(|part| Some(match &part.what {
-        What::Symbol(name) => sized(NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)?, 15.0),
-        What::Icon(path) => sized(file(&folder.join(path))?, TALL),
+    let load = |image: &str| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&super::bytes(folder, image)?));
+    let mut pieces: Vec<(Piece, f64, Option<Color>)> = shown.parts.iter().filter_map(|part| Some(match &part.what {
+        What::Symbol(name) => sized(NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)?, 15.0, false),
+        What::Icon(image) => sized(load(image)?, TALL, false),
+        What::Image(image) => sized(load(image)?, TALL, true),
         What::Text(text) => {
             let text = NSString::from_str(text);
             let wide = width(&text, 13.0);
@@ -398,30 +441,37 @@ pub fn picture(shown: &Shown, icon: Option<&Path>, folder: &Path) -> Retained<NS
         }
         What::Graph(all) => (Piece::Graph(all.clone()), all.len() as f64 * STEP),
         What::Meter(v) => (Piece::Meter(*v), METER),
+        What::Ring(v) => (Piece::Ring(*v), RING),
     }).map(|(piece, wide)| {
         let least = match &piece {
             Piece::Text(_, size) if !part.wide.is_empty() => width(&NSString::from_str(&part.wide), *size),
             _ => 0.0,
         };
-        (piece, wide.max(least), part.alert)
+        (piece, wide.max(least), if part.alert || shown.alert { Some(Color::Red) } else { part.color })
     })).collect();
     if pieces.is_empty() {
         let own = icon.and_then(file).or_else(|| NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str("app"), None));
-        pieces.extend(own.map(|image| sized(image, TALL)).map(|(piece, wide)| (piece, wide, false)));
+        pieces.extend(own.map(|image| sized(image, TALL, false)).map(|(piece, wide)| (piece, wide, shown.alert.then_some(Color::Red))));
+    }
+    if shown.busy {
+        // 占图标的地方，宽度不变，旁边的不跟着挪
+        let red = shown.alert.then_some(Color::Red);
+        match pieces.first_mut() {
+            Some(first) if matches!(first.0, Piece::Image(..)) => *first = (Piece::Busy(turn), first.1.max(RING), red),
+            _ => pieces.insert(0, (Piece::Busy(turn), RING, red)),
+        }
     }
     let wide = pieces.iter().map(|(_, wide, _)| wide).sum::<f64>() + GAP * pieces.len().saturating_sub(1) as f64;
-    let all = shown.alert;
-    let alert = all || pieces.iter().any(|(.., alert)| *alert);
-    // 有红的就不是系统上色的图了，别的要自己跟着菜单栏的深浅
-    let plain = if alert { NSColor::labelColor() } else { NSColor::blackColor() };
+    let painted = pieces.iter().any(|(piece, _, color)| color.is_some() || matches!(piece, Piece::Image(_, true)));
+    // 有颜色的就不是系统上色的图了，别的要自己跟着菜单栏的深浅
+    let plain = if painted { NSColor::labelColor() } else { NSColor::blackColor() };
     let paint = RcBlock::new(move |_: NSRect| -> Bool {
         let mut x = 0.0;
-        for (piece, wide, red) in &pieces {
-            let red = all || *red;
-            let ink = if red { NSColor::systemRedColor() } else { plain.clone() };
+        for (piece, wide, color) in &pieces {
+            let ink = color.map_or_else(|| plain.clone(), shade);
             ink.set();
             put(piece, x, *wide, &ink);
-            if let (true, Piece::Image(_)) = (alert, piece) {
+            if let (true, Piece::Image(_, false)) = (painted, piece) {
                 NSRectFillUsingOperation(NSRect::new(NSPoint::new(x, 0.0), NSSize::new(*wide, TALL)), NSCompositingOperation::SourceAtop);
             }
             x += wide + GAP;
@@ -429,17 +479,19 @@ pub fn picture(shown: &Shown, icon: Option<&Path>, folder: &Path) -> Retained<NS
         Bool::YES
     });
     let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(wide.max(1.0), TALL), false, &paint);
-    image.setTemplate(!alert);
+    image.setTemplate(!painted);
     image
 }
 
 /// 等比放进 `most` 高的格子。
-fn sized(image: Retained<NSImage>, most: f64) -> (Piece, f64) {
+fn sized(image: Retained<NSImage>, most: f64, colored: bool) -> (Piece, f64) {
     let NSSize { width, height } = image.size();
-    let scale = if height > 0.0 { most.min(TALL) / height.max(width * 0.8) } else { 1.0 };
+    // 线条图标大小要差不多，宽的压一压；彩色图可以是横条，只按高算
+    let side = if colored { height.max(width / WIDEST) } else { height.max(width * 0.8) };
+    let scale = if height > 0.0 { most.min(TALL) / side } else { 1.0 };
     let size = NSSize::new((width * scale).round().max(1.0), (height * scale).round().max(1.0));
     image.setSize(size);
-    (Piece::Image(image), size.width)
+    (Piece::Image(image, colored), size.width)
 }
 
 fn fill(x: f64, y: f64, wide: f64, tall: f64) {
@@ -447,9 +499,18 @@ fn fill(x: f64, y: f64, wide: f64, tall: f64) {
     NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(NSRect::new(NSPoint::new(x, y), NSSize::new(wide, tall)), round, round).fill();
 }
 
+/// 圆环的一段，从 `from` 顺时针走 `part` 圈，正上方是 0。
+fn arc(x: f64, wide: f64, from: f64, part: f64) {
+    let line = NSBezierPath::bezierPath();
+    let start = 90.0 - from * 360.0;
+    line.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle_clockwise(NSPoint::new(x + wide / 2.0, TALL / 2.0), (RING - THICK) / 2.0, start, start - part * 360.0, true);
+    line.setLineWidth(THICK);
+    line.stroke();
+}
+
 fn put(piece: &Piece, x: f64, wide: f64, ink: &NSColor) {
     match piece {
-        Piece::Image(image) => {
+        Piece::Image(image, _) => {
             let NSSize { width, height } = image.size();
             image.drawInRect(NSRect::new(NSPoint::new(x, ((TALL - height) / 2.0).round()), NSSize::new(width, height)));
         }
@@ -474,24 +535,22 @@ fn put(piece: &Piece, x: f64, wide: f64, ink: &NSColor) {
             ink.set();
             fill(x, 2.0, wide, (v * (TALL - 4.0)).max(1.0));
         }
+        Piece::Ring(_) | Piece::Busy(_) => {
+            ink.colorWithAlphaComponent(0.3).set();
+            arc(x, wide, 0.0, 0.9999); // 整整一圈系统会当成什么都没有
+            ink.set();
+            match piece {
+                Piece::Ring(v) if *v > 0.0 => arc(x, wide, 0.0, v.min(0.9999)),
+                Piece::Busy(at) => arc(x, wide, f64::from(*at) / f64::from(TURNS), 0.28),
+                _ => {}
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn keeps_what_fits() {
-        let given: Shown = serde_json::from_value(json!({
-            "parts": [{ "graph": (0..40).map(|i| i as f64).collect::<Vec<_>>() }, { "icon": "../secret.svg" }, { "text": "很".repeat(60) }, { "meter": -3 }, { "lines": ["1K", "2K"] }],
-        })).unwrap();
-        let shown = tidy(given);
-        assert_eq!(shown.parts.len(), 4); // 包外面的图标不要
-        assert!(matches!(&shown.parts[0].what, What::Graph(all) if all.len() == MOST && all.iter().all(|v| *v == 1.0)));
-        assert!(matches!(&shown.parts[1].what, What::Text(text) if text.chars().count() == LONG));
-        assert_eq!(shown.parts[2].what, What::Meter(0.0));
-    }
 
     /// 官方工具菜单里的每一项都有图标，名字也没写错。没写的用命令自己的，见 `bar.ts`。
     #[test]
@@ -531,7 +590,7 @@ mod tests {
 
     #[test]
     fn draws_wider_for_more() {
-        let of = |parts: Value| picture(&serde_json::from_value(json!({ "parts": parts })).unwrap(), None, Path::new("/"));
+        let of = |parts: Value| picture(&serde_json::from_value(json!({ "parts": parts })).unwrap(), None, Path::new("/"), 0);
         let one = of(json!([{ "text": "12%" }]));
         let two = of(json!([{ "text": "12%" }, { "graph": [0.1, 0.9] }]));
         assert_eq!(two.size().width, one.size().width + GAP + 2.0 * STEP);
@@ -540,5 +599,23 @@ mod tests {
         // 留好了地方，数字长了宽度不变
         assert_eq!(of(json!([{ "text": "9%", "wide": "100%" }])).size(), of(json!([{ "text": "100%", "wide": "100%" }])).size());
         assert!(!of(json!([{ "text": "9%" }, { "meter": 1, "alert": true }])).isTemplate());
+        assert!(!of(json!([{ "text": "9%", "color": "green" }])).isTemplate());
+        assert_eq!(of(json!([{ "ring": 0.5 }])).size().width, RING);
+    }
+
+    #[test]
+    fn busy_takes_the_place_of_the_icon() {
+        let of = |busy: bool, parts: Value| picture(&serde_json::from_value(json!({ "parts": parts, "busy": busy })).unwrap(), None, Path::new("/"), 3).size().width;
+        assert_eq!(of(true, json!([{ "symbol": "timer" }, { "text": "3" }])), of(false, json!([{ "symbol": "timer" }, { "text": "3" }])));
+        assert_eq!(of(true, json!([{ "text": "3" }])), of(false, json!([{ "text": "3" }])) + RING + GAP);
+    }
+
+    #[test]
+    fn counts_the_notches() {
+        assert_eq!(notches(0.0, 0.1, false), (1, 0.0));
+        assert_eq!(notches(0.0, -3.0, false), (-3, 0.0));
+        assert_eq!(notches(0.0, 7.0, true), (0, 7.0));
+        assert_eq!(notches(7.0, 7.0, true), (1, 2.0));
+        assert_eq!(notches(0.0, -25.0, true), (-2, -1.0));
     }
 }

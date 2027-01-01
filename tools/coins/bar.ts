@@ -1,5 +1,5 @@
 // 菜单栏：图标旁写一到三个币的价或涨跌，也能只留图标。旧价不写出来，写横线。
-import { type BarContent, type BarItem, menuBar, say } from "atlas-sdk";
+import { type BarContent, type BarItem, type BarPart, menuBar, say } from "atlas-sdk";
 import { effect } from "nsh";
 import type { Coin } from "./catalog";
 import { rateLine, rateTrouble, show, shown as money } from "./exchange";
@@ -7,18 +7,23 @@ import { agoText, hurry, liveOf, paprikaShown, quoteOf, trouble } from "./market
 import { DOLLARS, moneyText, type Shown } from "./money";
 import { changeText, shortPrice } from "./prices";
 import type { Quote } from "./source";
-import { type Alert, alerts, barCoins, type Beside, beside, change, coins, forget, MOST_BAR, pickBar, prefs, sayAlert } from "./store";
+import { type Alert, alerts, barCoins, type Beside, beside, change, coins, forget, MOST_BAR, pickBar, prefs, sayAlert, type Tint, tint } from "./store";
 
 const ICON = { icon: "assets/bar.svg" };
 /** `null` 是没有现价。 */
-export function barNow(shown: { symbol: string; quote: Quote | null }[], tip: string, what: Beside = "price", money: Shown = DOLLARS): BarContent {
+export function barNow(shown: { symbol: string; quote: Quote | null }[], tip: string, what: Beside = "price", money: Shown = DOLLARS, way: Tint = "none"): BarContent {
   return {
-    parts: [ICON, ...shown.map(({ symbol, quote }) => {
-      if (!quote) return { text: `${symbol} –`, wide: `${symbol} –` };
+    parts: [ICON, ...shown.flatMap(({ symbol, quote }): BarPart[] => {
+      if (!quote) return [{ text: `${symbol} –`, wide: `${symbol} –` }];
       const [price, moved] = [moneyText(quote.price, money, shortPrice), changeText(quote.change)];
-      const line = (price: string, moved: string) => [symbol, ...(what === "change" ? [] : [price]), ...(what === "price" ? [] : [moved])].join(" ");
+      const line = (price: string) => [symbol, ...(what === "change" ? [] : [price])].join(" ");
+      // 只有涨跌上颜色，照用户定的红涨还是绿涨
+      const color = way === "none" || !quote.change ? undefined : (quote.change > 0) === (way === "red") ? "red" : "green";
       // 数字换成最宽的，价在跳，旁边的图标不跟着挪；涨跌按两位数留，正负号来回变也不挪
-      return { text: line(price, moved), wide: line(price.replace(/\d/g, "0"), moved.length > 6 ? moved.replace(/\d/g, "0") : "+00.00%") };
+      return [
+        { text: line(price), wide: line(price.replace(/\d/g, "0")) },
+        ...(what === "price" ? [] : [{ text: moved, wide: moved.length > 6 ? moved.replace(/\d/g, "0") : "+00.00%", ...(color && { color } as const) }]),
+      ];
     })],
     tip,
   };
@@ -62,7 +67,7 @@ export function keepBar(): void {
   let said = "";
   effect(() => {
     if (!menuBar.on()) return void (said = "");
-    const next = barNow(prefs().bare ? [] : barCoins().map((coin) => ({ symbol: coin.symbol, quote: liveOf(coin) ?? null })), tipNow(), beside(), money());
+    const next = barNow(prefs().bare ? [] : barCoins().map((coin) => ({ symbol: coin.symbol, quote: liveOf(coin) ?? null })), tipNow(), beside(), money(), tint());
     const text = JSON.stringify(next);
     if (text !== said) menuBar.set(next);
     said = text;

@@ -1,4 +1,4 @@
-import { activity, allowAddress, Button, Choices, clipboard, closePanel, colors, copyText, db, Field, files as dialogs, Form, List, openCommand, openLink, say, searchText, secrets, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
+import { activity, allowAddress, Button, Choices, clipboard, closePanel, colors, copyText, db, Field, files as dialogs, Form, List, menuBar, openCommand, openLink, say, searchText, secrets, selection, setChrome, TextField, toast, Toggle, tool, working } from "atlas-sdk";
 import { resource, signal, Text, View } from "nsh";
 import { AUTHS, EMPTY, filled, homeOf, HOSTS, type Host, keyOf, mine, ready as canSend, type Web } from "./hosts";
 import { bucket, placeOf, sendAll, tryOut, web } from "./send";
@@ -24,7 +24,7 @@ async function send(paths: string[]): Promise<void> {
   if (target.home && !(await allowAddress(target.home))) return toast(say("没有允许连这个地址", "Connecting to this address wasn’t allowed"), true);
   closePanel();
   const title = paths.length > 1 ? say(`上传 ${paths.length} 个文件`, `Uploading ${paths.length} files`) : say(`上传 ${nameOf(paths[0]!)}`, `Uploading ${nameOf(paths[0]!)}`);
-  const job = sendAll(target, paths, now().kind === "s3" ? (path) => placeOf(now().path, path) : nameOf, (progress) => activity.set({ id: "send", title, progress }));
+  const job = sendAll(target, paths, now().kind === "s3" ? (path) => placeOf(now().path, path) : nameOf, (progress) => { activity.set({ id: "send", title, progress }); paint(title, progress); });
   activity.set({ id: "send", title, progress: 0 });
   try {
     const done = await working(title, job.done, job.stop);
@@ -41,8 +41,17 @@ async function send(paths: string[]): Promise<void> {
     toast((error as Error).message, true);
   } finally {
     activity.end("send");
+    paint();
   }
 }
+/** 菜单栏图标：传的时候旁边转一圈，传完回到只有图标。 */
+function paint(tip = "", progress?: number): void {
+  if (!menuBar.on()) return;
+  const ring = progress === undefined ? undefined : { ring: progress };
+  void menuBar.set(ring ? { parts: [{ icon: "assets/bar.svg" }, ring], small: ring, tip } : {});
+}
+menuBar.onDrop((files) => (files.length ? send(files) : undefined));
+
 function Setup() {
   setChrome({ search: false, title: say("上传到哪", "Where to upload") });
   const said = signal("");

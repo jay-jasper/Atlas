@@ -1,6 +1,6 @@
 // 行情板：一行一个币，点一下就地展开看大图、设提醒。搜索框里打字，下面换成能加的币。
 import { accent, Act, copyText, Desk, DeskBar, fade, look, menuBar, Nothing, openLink, page, perform, say, SearchBox, Segments, toast } from "atlas-sdk";
-import { type InputRef, keymap, PanResponder, platform, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
+import { type InputRef, keymap, PanResponder, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import { catalog, type Coin, find, FIRST, freshCatalog, looking, nameOf } from "./catalog";
 import { rateLine, rateTrouble, show, shown, timesNow } from "./exchange";
@@ -221,7 +221,7 @@ function Detail(props: { coin: Coin }) {
       <Remind coin={coin()} now={live()?.price} />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Act title={say("复制价格", "Copy price")} disabled={!live()} onPress={() => perform(() => copyPrice(coin()))} />
-        <If when={platform.os === "macos" && menuBar.on()}>
+        <If when={menuBar.can("wide") && menuBar.on()}>
           <Act title={inBar() ? say("从菜单栏拿掉", "Remove from menu bar") : say("写在菜单栏", "Show in menu bar")} disabled={inBar() ? barCoins().length === 1 : barCoins().length >= MOST_BAR} onPress={() => perform(() => pickBar(coin().id))} />
         </If>
         <View style={{ flex: 1 }} />

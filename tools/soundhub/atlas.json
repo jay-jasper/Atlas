@@ -13,7 +13,7 @@
     "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call. On a Mac you can also send an app to a different output, or boost it to twice its volume.\n\nDecide once which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nWorried about sound blasting out when your headphones die? Choose a level in settings and the speakers are turned down the moment they disconnect. It’s off to begin with.\n\nOnly the apps you adjust are affected, and nothing is recorded. On a Mac, the first time you adjust an app the system asks to let Atlas hear system audio. Adjusting devices never asks."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "audio",
   "platforms": [
     "macos",
@@ -145,6 +145,26 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "show",
+    "note": {
+      "zh": "在图标上滚一滚就调音量，按中键静音。右键换喇叭",
+      "en": "Scroll on the icon to change the volume, middle-click to mute. Right-click to switch outputs"
+    },
+    "hears": [
+      "scroll",
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "show"
+      },
+      {
+        "command": "mic"
+      }
+    ]
+  },
   "permissions": {
     "audio.control": {
       "zh": "看有哪些声音设备，换默认的，调音量、静音",

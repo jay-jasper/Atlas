@@ -16,6 +16,8 @@ export interface Look {
   accent: string;
   /** 用户把这个工具的图标放在菜单栏里了。 */
   bar: boolean;
+  /** 主图标以外，用户放着的那几个的编号。 */
+  bars: string[];
   /** `own` 是用着工具自己配的；跟 Atlas 一样时是 Atlas 那套主题的编号，`system` 是跟系统。 */
   theme: string;
   /** 工具在清单 `looks` 里配的几套，和现在用的是哪套；`follow` 是跟 Atlas 一样。 */
@@ -33,6 +35,7 @@ const plain: Look = {
   page: { panel: "#f4f4f6", text: "#1d1d1f", sub: "#5e5e65", selected: "#0000000f", water: "#ffffff", shore: "#e9e9ed", land: "#ffffff" },
   accent: "#0a66d0",
   bar: false,
+  bars: [],
   theme: "system",
   look: "follow",
   looks: [],

@@ -2,7 +2,7 @@
 import { Shell, Tools } from "atlas-native";
 import { computed, signal } from "nsh";
 import { loadAi } from "./ai";
-import { dropMenu, giveMenu, runOf, showInBar } from "./bar";
+import { addBars, barOf, dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
 import { onDue, plan, type Planned, unplan } from "./schedule";
@@ -13,7 +13,7 @@ import { recordUse } from "./search";
 import { chooseLook } from "./state";
 import type { Bounds } from "nsh";
 import { t } from "./text";
-import { type BarEntry, type Command, commands, type KnownCommand, refreshTools, seen, startsItself, toolOf, tools } from "./tools";
+import { type BarEntry, type Command, commands, type KnownCommand, type MoreBar, refreshTools, seen, startsItself, toolOf, tools } from "./tools";
 
 /** 工具要 Atlas 画的部分。 */
 export interface Chrome {
@@ -220,6 +220,15 @@ export function stopTool(id: string, resting = false): void {
   forgetActivities(id);
   listeners.delete(id);
   Tools.stop(id);
+}
+
+/** 说的是哪个菜单栏图标，主图标是空的。 */
+interface OfBar { which: string }
+/** 用户动了它的菜单栏图标：算刚用过，再告诉它。 */
+function touched(tool: string, name: string, data: unknown): void {
+  invite(tool, 1);
+  lastUsed.set(tool, Date.now());
+  send(tool, name, data);
 }
 
 /** 想知道别的工具做完没有的工具。只说成没成，不说是什么事。 */
@@ -580,29 +589,35 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       return;
     }
     case "bar": {
-      const command = toolOf(tool)?.menuBar?.command;
+      const command = barOf(toolOf(tool), (data as OfBar).which)?.command;
       if (command) return run(`${tool}/${command}`);
-      invite(tool, 1);
-      lastUsed.set(tool, Date.now());
-      return send(tool, "bar", data as never);
+      return touched(tool, "bar", data);
     }
-    case "barMenu":
-      return giveMenu(tool, data as BarEntry[]);
-    case "barDrag": {
-      invite(tool, 1);
-      lastUsed.set(tool, Date.now());
-      return send(tool, "barDrag", data as never);
+    case "barMenu": {
+      const { which, items } = data as OfBar & { items: BarEntry[] };
+      return giveMenu(tool, items, which);
     }
+    case "barMore":
+      return addBars(tool, data as MoreBar[]);
+    case "barPlace": {
+      // 收起来随时都行，放出来要用户刚用过它
+      const { which, on } = data as OfBar & { on: boolean };
+      if (barOf(toolOf(tool), which) && (!on || welcome(tool))) showInBar(tool, on, which);
+      return;
+    }
+    case "barDrag": case "barDrop": case "barMiddle":
+      return touched(tool, name, data);
+    // 滚轮路过也会碰到，不算用户打开过它
+    case "barScroll":
+      return send(tool, name, data as never);
     case "barItem": {
-      const { id } = data as { id: string };
+      const { id, which } = data as OfBar & { id: string };
       if (id === "settings") return configure(tool);
       if (id === "atlas") return screen.openCard(tool);
-      if (id === "hide") return showInBar(tool, false);
+      if (id === "hide") return showInBar(tool, false, which);
       const picked = runOf(id);
       if (picked) return run(picked.command, picked.text === undefined ? null : { text: picked.text });
-      invite(tool, 1);
-      lastUsed.set(tool, Date.now());
-      return send(tool, "barItem", { id: id.slice(4) });
+      return touched(tool, "barItem", { which, id: id.slice(4) });
     }
     case "commandList": {
       // 要打开界面的不算：自动运行时没有人在看

@@ -93,7 +93,13 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         // 装着工具界面的窗口：里面的跟着一样大
         WM_SIZE => _ = child(window).map(|inner| fill(window, inner)),
-        _ => return unsafe { DefWindowProcW(window, kind, w, l) },
+        _ => {
+            // 托盘图标上的点击，和任务栏重开、换深浅、换缩放
+            if inbox() == Some(window) {
+                crate::bar::hear(kind, w, l);
+            }
+            return unsafe { DefWindowProcW(window, kind, w, l) };
+        }
     }
     LRESULT(0)
 }

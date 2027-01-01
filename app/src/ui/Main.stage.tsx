@@ -64,6 +64,7 @@ host.on("market", (tools) => {
 });
 host.on("theme", (id) => chooseTheme(id as ThemeId));
 host.on("empty", () => setTools([]));
+host.on("bars", () => setTools(mine.map((one) => (one.id === "timer" ? { ...one, menuBar: { more: [{ id: "pomodoro", title: "番茄钟" }] } } : one))));
 host.on("speak", () => setTools([...mine, speak]));
 host.on("menu", () => menu.set(true));
 host.on("install", () => installing.set(true));

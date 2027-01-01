@@ -77,7 +77,7 @@ test("搜索面板：复制价格；放着不动两分钟就不再问", async ()
 });
 test("菜单栏：写着价就慢慢问，只留图标就不问；断网两分钟后写横线", async () => {
   const { app, now, did, go, quotes } = await shown({}, { bar: true });
-  const text = () => did["menuBar.set"]!.at(-1).parts[1]?.text;
+  const text = () => did["menuBar.set"]!.at(-1).parts.slice(1).map((one: { text?: string }) => one.text).join(" ");
   await go(M);
   expect([text(), quotes() <= 3]).toEqual(["BTC 48,000", true]);
   await app.host.send("barItem", { id: "beside both" } as never);

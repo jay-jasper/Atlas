@@ -2,7 +2,7 @@ import { ask, beforeLeaving, colors, List, menuBar, openCommand, openWindow, say
 import { computed, effect, Image, Scroll, signal, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { sizeText, speedText } from "../shared/units";
-import { culprit, itemOf, menuOf, MOST, partOf, percent, readPieces, said } from "./bar";
+import { culprit, itemOf, menuOf, MOST, NET, partOf, percent, said } from "./bar";
 import { Dashboard } from "./Desk";
 import { Glance } from "./Glance";
 import { type Minute, type Sample, slots, type Timed } from "./history";
@@ -12,7 +12,7 @@ import { record } from "./net";
 import { quietText, toggleQuiet } from "./quiet";
 import { freeAll, isSlow, slowDown, speedUp } from "./slow";
 import { words } from "./verdict";
-import { current, has, latest, limits, live, minutes, pressure, problem, refresh, restart, start, verdict, watch } from "./sampler";
+import { current, has, latest, limits, live, mainPieces, minutes, pressure, problem, refresh, restart, start, verdict, watch } from "./sampler";
 import { Setup } from "./Setup";
 
 const LIVE = 60;
@@ -151,7 +151,7 @@ function paintBar(): void {
   effect(() => {
     if (!menuBar.on()) return;
     const now = latest();
-    const all = readPieces(setting("bar")).map((piece) => ({ item: itemOf(piece), part: partOf(piece, live(), limits()) })).filter((one) => one.part);
+    const all = mainPieces().map((piece) => ({ item: itemOf(piece), part: partOf(piece, live(), limits()) })).filter((one) => one.part);
     // 越线时说名字，默认关：会把左边别人的图标挤开一次
     const line = limits();
     const who = setting("blame") === true && now && ((line.cpu > 0 && now.cpu > line.cpu) || (line.memory && now.memory.pressure >= 4)) ? current()?.who[0] : undefined;
@@ -161,7 +161,16 @@ function paintBar(): void {
     });
   });
 }
+const net = menuBar.icon(NET);
+/** 单独的网速图标。 */
+function paintNet(): void {
+  effect(() => {
+    const now = latest();
+    if (net.on() && now) net.set({ parts: [partOf("network.lines", live(), limits())!], tip: said("network", now) });
+  });
+}
 menuBar.panel(() => <Glance />, { width: 320 });
+net.panel(() => <Glance />, { width: 320 });
 menuBar.onItem((id) => (id === "quiet" ? toggleQuiet() : openWindow("settings")));
 beforeLeaving(freeAll);
 
@@ -174,6 +183,7 @@ tool({
   settings: { window: { title: () => say("系统监控设置", "System monitor settings"), width: 760, height: 760, minWidth: 640, minHeight: 480, view: () => <Setup /> } },
 }, () => {
   paintBar();
+  paintNet();
   effect(() => { if (menuBar.on()) menuBar.menu(menuOf(quietText())); });
   record();
   follow();

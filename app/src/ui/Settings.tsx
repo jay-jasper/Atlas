@@ -3,10 +3,9 @@ import { Shell, Tools } from "atlas-native";
 import { Input } from "nsh/base";
 import { appInfo, cleanup, colorScheme, Image, type JSX, keymap, openUrl, platform, resource, signal, Text, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
-import { barTools, inBar, showInBar } from "../bar";
 import icon from "../../assets/icon.svg";
 import { t } from "../text";
-import { changeShortcut, chinese, chooseLanguage, inMenuBar, type Language, language, openAtLogin, opensAtLogin, shortcut, shortcutTaken, showInMenuBar } from "../settings";
+import { changeShortcut, chinese, chooseLanguage, type Language, language, openAtLogin, opensAtLogin, shortcut, shortcutTaken } from "../settings";
 import { developer, reload, setDeveloper } from "../developer";
 import { changed, pref, resetPrefs, setPref } from "../prefs";
 import { brokenReason, restart } from "../runner";
@@ -74,21 +73,10 @@ export function General() {
         <Line colors={pageColors()} find="settings.language" title={t("settings.language")} note={t("settings.languageNote")}>
           <Choice colors={pageColors()} label={t("settings.language")} options={languages()} value={language()} onChange={chooseLanguage} />
         </Line>
-        <Line colors={pageColors()} find="settings.menuBar" title={t("settings.menuBar")} note={t("settings.menuBarNote")}>
-          <Toggle label={t("settings.menuBar")} on={inMenuBar()} onChange={showInMenuBar} />
-        </Line>
         <OpenKey />
         <PrefChoice name="screen" options={[["mouse", t("screen.mouse")], ["window", t("screen.window")], ["primary", t("screen.primary")]]} />
         <Line colors={pageColors()} find="pref.spot" title={t("pref.spot")} note={t(changed("spot") ? "spot.moved" : "spot.note")}><Reset name="spot" /></Line>
       </Section>
-      <If when={barTools().length && platform.os === "macos"}>
-        <Section title={t("bar.tools")}>
-          <Text style={{ paddingHorizontal: 14, paddingVertical: 10, fontSize: 12, lineHeight: 17, color: pageColors().sub }}>{t("bar.toolsNote")}</Text>
-          <Each of={barTools().filter((tool) => tool.enabled)} key={(tool) => tool.id}>
-            {(tool) => <Line colors={pageColors()} icon={<Badge size={24} color={tool()} />} title={tool().name}><Toggle label={tool().name} on={inBar(tool().id)} onChange={(on) => showInBar(tool().id, on)} /></Line>}
-          </Each>
-        </Section>
-      </If>
       <Section title={t("general.picks")}><PickSetting /></Section>
       <More has={["pref.toastAt", "pref.toastStay", "pref.sounds", "pref.degrees", "pref.currency", "pref.city", "market.auto"]}>
       <Section title={t("general.toast")}>

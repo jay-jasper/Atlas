@@ -453,17 +453,24 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             Ok(emit(tool, "widget", content).into())
         }
         "menuBar.set" => {
-            #[cfg(target_os = "macos")]
-            {
-                let (tool, shown) = (tool.to_owned(), crate::bar::tidy(serde_json::from_value(data).map_err(|e| e.to_string())?));
-                super::runner::on_main(move |mtm| crate::bar::set(mtm, &tool, Some(shown)));
-            }
+            // 没写哪个的是主图标
+            let key = (tool.to_owned(), data["which"].as_str().unwrap_or_default().to_owned());
+            let shown = crate::bar::tidy(serde_json::from_value(data).map_err(|e| e.to_string())?);
+            super::runner::on_main(move |main| crate::bar::set(main, key, shown));
             Ok(Value::Null)
         }
         "menuBar.menu" => {
             let all: Vec<super::manifest::Entry> = serde_json::from_value(data["items"].clone()).map_err(|e| e.to_string())?;
-            Ok(emit(tool, "barMenu", super::manifest::menu(&all, &[], true).into()).into())
+            Ok(emit(tool, "barMenu", json!({ "which": data["which"].as_str().unwrap_or_default(), "items": super::manifest::menu(&all, &[]) })).into())
         }
+        // 运行时加的图标，写法和清单的 `more` 一样；换掉的是这个工具加过的全部
+        "menuBar.more" => {
+            let all: Vec<super::manifest::MoreBar> = serde_json::from_value(data["icons"].clone()).map_err(|e| e.to_string())?;
+            let more = with_store(|store| store.get(tool).map(|t| super::more_bars(t, &all)))?.ok_or("off")?;
+            Ok(emit(tool, "barMore", more.into()).into())
+        }
+        // 放不放由界面看：用户刚用过这个工具才行
+        "menuBar.place" => Ok(emit(tool, "barPlace", json!({ "which": data["which"].as_str().unwrap_or_default(), "on": data["on"] == true })).into()),
         "apps.open" => {
             let id = data["id"].as_str().unwrap_or_default();
             // 装了两份的，编号分不清是哪一份，所以也收位置

@@ -84,6 +84,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("rates.now", "rates.read"),
     ("menuBar.set", ""),
     ("menuBar.menu", ""),
+    ("menuBar.more", ""),
+    ("menuBar.place", ""),
     ("ui.ask", ""),
     ("ui.progress", ""),
     ("db.run", ""),

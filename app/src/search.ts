@@ -16,7 +16,7 @@ import { askTime } from "./when";
 export interface Row {
   id: string;
   /** `go` 是没搜到时的去处，`chain` 是连着做的几步。 */
-  kind: "answer" | "link" | "color" | "place" | "command" | "chain" | "setting" | "tool" | "app" | "system" | "folder" | "file" | "offer" | "result" | "go";
+  kind: "answer" | "link" | "color" | "place" | "command" | "chain" | "setting" | "tray" | "tool" | "app" | "system" | "folder" | "file" | "offer" | "result" | "go";
   title: string;
   /** 应用和文件的位置，系统设置的地址，答案要复制的内容，命令和工具为空。 */
   value: string;

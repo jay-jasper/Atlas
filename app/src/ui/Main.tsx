@@ -20,6 +20,7 @@ import { About, Advanced, General, Permissions, Sync, Themes } from "./Settings"
 import { AiPage } from "./AiPage";
 import { Launcher, Widgets } from "./Launcher";
 import { Backups } from "./Backups";
+import { Bars } from "./Bars";
 import { Chains } from "./Chains";
 import { Keyboard } from "./KeyboardPage";
 import { Notices } from "./Notices";
@@ -237,6 +238,7 @@ function Setting(props: { page: Page; welcome: () => void; run: MainProps["run"]
       <If when={props.page === "sync"}><Sync /></If>
       <If when={props.page === "keyboard"}><Keyboard /></If>
       <If when={props.page === "shortcuts"}><Shortcuts /></If>
+      <If when={props.page === "bar"}><Bars /></If>
       <If when={props.page === "ai"}><AiPage install={(tool) => goPage("store", tool)} /></If>
       <If when={props.page === "chains"}><Chains run={(id) => props.run(id)} /></If>
       <If when={props.page === "notices"}><Notices /></If>

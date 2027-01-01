@@ -117,7 +117,7 @@ pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
         "language": language, "languages": m.languages(), "name": m.name.pick(mine), "summary": m.summary.pick(mine), "about": m.about.pick(mine), "foreign": introduction(&m.summary, &m.about).foreign(wanted), "version": m.version, "category": m.category,
         "background": m.background, "leave": m.leave, "sync": m.sync.as_ref().map(|what| json!({ "on": tool.sync, "what": what.pick(mine) })), "home": m.home, "widget": m.widget, "color": m.color, "logo": m.logo.as_deref().map(file), "pictures": m.pictures.iter().map(|path| file(path)).collect::<Vec<_>>(), "has": m.has(),
         "platforms": if m.platforms.is_empty() { json!(manifest::SYSTEMS) } else { json!(m.platforms) },
-        "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested, "menu": manifest::menu(&b.menu, mine, true) })), "commands": commands.collect::<Vec<_>>(),
+        "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested, "menu": manifest::menu(&b.menu, mine), "hears": b.hears, "more": b.more.iter().map(|one| one_bar(one, mine, &tool.folder)).collect::<Vec<_>>() })), "commands": commands.collect::<Vec<_>>(),
         "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
         "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
     });
@@ -201,6 +201,14 @@ pub fn inspect(folder: &Path, wanted: &[String]) -> Value {
     all
 }
 
+/// 工具运行时加的图标，换成界面要的样子。编号不对、没名字的不要。
+pub fn more_bars(tool: &store::Installed, all: &[manifest::MoreBar]) -> Vec<Value> {
+    all.iter().filter(|one| one.fits()).map(|one| one_bar(one, &[], &tool.folder)).collect()
+}
+fn one_bar(one: &manifest::MoreBar, mine: &[String], folder: &Path) -> Value {
+    json!({ "id": one.id, "title": one.title.pick(mine), "icon": one.icon.as_deref().map(|path| folder.join(path)), "command": one.command, "note": one.note.pick(mine), "menu": manifest::menu(&one.menu, mine), "hears": one.hears })
+}
+
 /// 市场：能装的工具，和装着的哪些有新版。
 pub fn market(wanted: &[String]) -> Result<Value, String> {
     with_store(|store| {
@@ -213,7 +221,6 @@ pub fn market(wanted: &[String]) -> Result<Value, String> {
             let commands: Vec<_> = tool.commands.iter().filter(|c| lacks == Some("system") || manifest::runs_here(&c.platforms)).collect();
             let has = tool.has.iter().filter(|name| match name.as_str() {
                 "window" => commands.iter().any(|c| c.mode == manifest::Mode::Window),
-                "menuBar" => lacks == Some("system") || cfg!(target_os = "macos"),
                 _ => true,
             });
             let past = tool.versions.iter().filter(|v| lacks.is_some() || v.lacks() != Some("system"));

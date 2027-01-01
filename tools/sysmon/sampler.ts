@@ -4,7 +4,7 @@ import { cleanup, computed, effect, signal, untracked } from "nsh";
 import { windowState } from "nsh/desktop";
 import { saved } from "../shared/saved";
 import { sizeText, speedText } from "../shared/units";
-import { type Eyes, percent, planOf, readPieces, type Slow, state } from "./bar";
+import { type Eyes, itemOf, NET, percent, planOf, readPieces, type Slow, state } from "./bar";
 import { alarm, averager, type Battery, DAY, type DiskTold, diskTell, type Limits, type Minute, over, type Sample, type Timed } from "./history";
 import { blame, blamed, type Cause, type Incident, keep, merged, recall, spotter } from "./incidents";
 import { quiet } from "./quiet";
@@ -71,7 +71,10 @@ export function verdict(): Verdict | null {
   return now && open && open.at < now.since && (cause === "memory" || open.who[0]?.name === now.row?.name) ? { ...now, since: open.at } : now;
 }
 
-const plan = computed(() => JSON.stringify(planOf(eyes(), menuBar.on() ? readPieces(setting("bar")) : [], limits().heat > 0)));
+const net = menuBar.icon(NET);
+/** 主图标里放的：网速单独放了一个的，这里就不重复。 */
+export const mainPieces = () => readPieces(setting("bar")).filter((piece) => !net.on() || itemOf(piece) !== "network");
+const plan = computed(() => JSON.stringify(planOf(eyes(), [...(menuBar.on() ? mainPieces() : []), ...(net.on() ? ["network.lines" as const] : [])], limits().heat > 0)));
 /** 正在听的两件：各样的数，和程序列表。`how` 是照什么听的，变了就换一件。 */
 const ears = { stats: { how: "", stop: () => {} }, list: { how: "", stop: () => {} } };
 let turn: Promise<unknown> = Promise.resolve();

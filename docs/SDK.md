@@ -461,17 +461,27 @@
 | `schedule.cancel(id)` | 不要了。 | `schedule` |
 | `schedule.on(id, run)` | 到点做什么。要等的都 `await` 完再返回：返回以后，用户又没在用，工具就停了，下次重新启动，内存里什么都不留。 最多做十五分钟。 |  |
 
+直接用是主图标，别的用 `menuBar.icon(编号)`，用法一样。
+
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `menuBar.on()` | 用户把图标放出来了没有。没放就不用算内容。 |  |
-| `menuBar.set(content)` | 换掉图标里的内容。工具停了会回到只有图标。 |  |
-| `menuBar.menu(items)` | 换掉右键菜单里自己的那一段，一层最多 30 项。工具停了会回到清单里写的 `menu`。 |  |
-| `menuBar.panel(view, { width }?)` | 左键点开的小窗，高度跟着内容走。清单里没写 `menuBar.command` 的才用。 |  |
+| `menuBar.on()` | 用户把它放出来了没有。没放就不用算内容。 |  |
+| `menuBar.place(on)` | 放出来或者收起来。放出来只在用户刚用过这个工具时有效，例如他点了你界面里的开关。 |  |
+| `menuBar.set(content)` | 换掉图标里的内容。工具停了会回到只有图标，写了 `keep` 的除外。 |  |
+| `menuBar.menu(items)` | 换掉右键菜单里自己的那一段。工具停了会回到清单里写的 `menu`。 |  |
+| `menuBar.panel(view, { width }?)` | 左键点开的小窗，高度跟着内容走。清单里没写 `command` 的才用。 |  |
 | `menuBar.open()` | 小窗开着没有。开着才需要勤快地更新。 |  |
 | `menuBar.close()` | 收起小窗，例如点了里面的“打开大窗口”。 |  |
-| `menuBar.onDrag(run)` | 按住图标往下拖：`down` 是拖了多少点，`done` 是松手了。边拖边用 `set` 把会得到什么写在图标旁。 |  |
+| `menuBar.onPress(run)` | 左键点了。有 `panel` 或者清单里写了 `command` 的不用。 |  |
+| `menuBar.onDrag(run)` | 按住图标往下拖：`down` 是拖了多少点，`done` 是松手了。边拖边用 `set` 把会得到什么写在图标旁。只有 Mac 有。 |  |
+| `menuBar.onScroll(run)` | 在图标上滚：往上是正的，一格是 1。清单 `hears` 里要有 `scroll`。 |  |
+| `menuBar.onMiddle(run)` | 中键点了。清单 `hears` 里要有 `middle`。 |  |
+| `menuBar.onDrop(run)` | 文件拖到图标上松手了，给的位置马上就能读。清单 `hears` 里要有 `drop`。只有 Mac 有。 |  |
 | `menuBar.show()` | 拖完松手以后打开小窗，例如问一句名字。别的时候让用户自己点。 |  |
 | `menuBar.onItem(run)` | 用户点了右键菜单里你写了 `id` 的一项。 |  |
+| `menuBar.icon(which)` | 清单 `menuBar.more` 里写的、或者 `more` 加的一个图标。 |  |
+| `menuBar.more(icons)` | 运行时加图标，例如用户挑的每样一个。给的是全部，没再列的会拿掉；放不放还是由用户定，或者用 `place`。 |  |
+| `menuBar.can(what)` | 这台电脑的菜单栏做不做得到：`wide` 是图标旁能写字、排好几样，`drag` 是按住往下拖，`drop` 是收文件。 |  |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|

@@ -100,6 +100,11 @@ export const PREFS = {
   /** 给常用的命令提快捷键的建议；`noKeys` 是说了不用的。 */
   offerKeys: flag(true),
   noKeys: list<string>([]),
+  // 菜单栏
+  /** 点 Atlas 图标弹出来的小窗有哪几样：前三样的位置是定好的，其余的照这里的顺序，也可以是主界面的一页。 */
+  barShows: list(["search", "busy", "quick", "main", "store", "settings", "quit"]),
+  /** 小窗里的常用命令，也可以是应用、文件。空的是跟着首页。 */
+  barQuick: list<string>([]),
   // 连着做
   chains: list<Chain>([], (it) => typeof it.id === "string" && typeof it.name === "string" && Array.isArray(it.steps) && it.steps.every((step) => STEPS.includes(step?.kind) && typeof step.value === "string" && typeof step.title === "string")),
 } satisfies Record<string, Rule<never> | Rule<unknown>>;
