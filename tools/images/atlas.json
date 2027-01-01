@@ -159,6 +159,114 @@
       ]
     }
   ],
+  "abilities": [
+    {
+      "id": "convert",
+      "title": {
+        "zh": "转换图片",
+        "en": "Convert images"
+      },
+      "describe": "Convert images to another format, and resize them if asked. New files are saved next to the originals, which stay as they are.",
+      "effect": "add",
+      "input": {
+        "files": {
+          "type": "files",
+          "title": {
+            "zh": "图片",
+            "en": "Images"
+          }
+        },
+        "to": {
+          "type": "choice",
+          "title": {
+            "zh": "转换为",
+            "en": "Format"
+          },
+          "options": [
+            "jpg",
+            "png",
+            "avif",
+            "heic",
+            "tiff"
+          ]
+        },
+        "longest": {
+          "type": "number",
+          "title": {
+            "zh": "长边像素",
+            "en": "Longest side"
+          },
+          "describe": "Longest side in pixels. Leave out to keep the size.",
+          "min": 1,
+          "max": 20000,
+          "optional": true
+        },
+        "quality": {
+          "type": "number",
+          "title": {
+            "zh": "画质",
+            "en": "Quality"
+          },
+          "min": 0.3,
+          "max": 1,
+          "default": 0.85
+        },
+        "strip": {
+          "type": "switch",
+          "title": {
+            "zh": "移除拍摄信息",
+            "en": "Remove photo details"
+          },
+          "describe": "Remove location and camera details.",
+          "default": true
+        }
+      },
+      "output": {
+        "images": "list"
+      }
+    },
+    {
+      "id": "shrink",
+      "title": {
+        "zh": "压缩图片",
+        "en": "Compress images"
+      },
+      "describe": "Make image files smaller in the same format. New files are saved next to the originals, which stay as they are.",
+      "effect": "add",
+      "input": {
+        "files": {
+          "type": "files",
+          "title": {
+            "zh": "图片",
+            "en": "Images"
+          }
+        },
+        "quality": {
+          "type": "number",
+          "title": {
+            "zh": "画质",
+            "en": "Quality"
+          },
+          "min": 0.3,
+          "max": 1,
+          "default": 0.72
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "每张大小上限（KB）",
+            "en": "Size limit per image (KB)"
+          },
+          "describe": "Largest size for each file, in KB.",
+          "min": 1,
+          "optional": true
+        }
+      },
+      "output": {
+        "images": "list"
+      }
+    }
+  ],
   "menuBar": {
     "icon": "assets/bar.svg",
     "command": "convert",

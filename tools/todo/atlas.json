@@ -234,6 +234,139 @@
       "icon": "assets/list.svg"
     }
   ],
+  "abilities": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "查看待办",
+        "en": "List to-dos"
+      },
+      "describe": "List the user's to-dos. `today` includes overdue ones. The answer says which day today is.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "which": {
+          "type": "choice",
+          "title": {
+            "zh": "范围",
+            "en": "Show"
+          },
+          "options": [
+            "today",
+            "open",
+            "done"
+          ],
+          "default": "open"
+        },
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "describe": "Words that must be in the title, note or list name.",
+          "default": ""
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "数量上限",
+            "en": "Limit"
+          },
+          "min": 1,
+          "max": 100,
+          "default": 50
+        }
+      },
+      "output": {
+        "today": "text",
+        "total": "number",
+        "items": "list"
+      }
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "添加待办",
+        "en": "Add to-do"
+      },
+      "describe": "Add one to-do. With a day and time the user gets a reminder. Leave `day` out if they didn't say when.",
+      "effect": "add",
+      "input": {
+        "title": {
+          "type": "text",
+          "title": {
+            "zh": "待办内容",
+            "en": "What to do"
+          }
+        },
+        "day": {
+          "type": "text",
+          "title": {
+            "zh": "日期",
+            "en": "Day"
+          },
+          "describe": "Like 2026-01-31.",
+          "optional": true
+        },
+        "time": {
+          "type": "text",
+          "title": {
+            "zh": "时间",
+            "en": "Time"
+          },
+          "describe": "24-hour, like 15:00. Means today if there is no day.",
+          "optional": true
+        },
+        "list": {
+          "type": "text",
+          "title": {
+            "zh": "清单",
+            "en": "List"
+          },
+          "describe": "Name of a list. Made if it doesn't exist.",
+          "optional": true
+        },
+        "memo": {
+          "type": "text",
+          "title": {
+            "zh": "备注",
+            "en": "Note"
+          },
+          "optional": true
+        }
+      },
+      "output": {
+        "id": "text",
+        "title": "text",
+        "day": "text",
+        "time": "text"
+      }
+    },
+    {
+      "id": "finish",
+      "title": {
+        "zh": "完成待办",
+        "en": "Mark a to-do as done"
+      },
+      "describe": "Mark one to-do as done. A repeating one moves to its next day.",
+      "effect": "change",
+      "labels": true,
+      "input": {
+        "id": {
+          "type": "text",
+          "title": {
+            "zh": "待办",
+            "en": "To-do"
+          },
+          "describe": "The id from todo_list."
+        }
+      },
+      "output": {
+        "finished": "text"
+      }
+    }
+  ],
   "permissions": {
     "notifications": {
       "zh": "在你设置的时间提醒你",

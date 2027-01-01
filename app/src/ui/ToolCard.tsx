@@ -2,6 +2,7 @@
 import { Tools } from "atlas-native";
 import { type JSX, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { guestsFor, loadDoor } from "../abilities";
 import { linkFor } from "../ai";
 import { canBar, inBar, showInBar } from "../bar";
 import { shadesOf } from "../categories";
@@ -10,10 +11,11 @@ import { brokenReason, configure, farewell, restart, start, stopTool, troubleOf 
 import { type Offer, fetchOffer, isBusy, during, reasonOf, refreshMarket, update, updates } from "../market";
 import { alpha, type Colors } from "../theme";
 import { aliasOf, hasCard, hasSettings, refreshTools, runsWhen, seen, showCard, startsItself, type Tool, toolOf } from "../tools";
+import { effectText } from "./AiDoor";
 import { HotkeyLine } from "./HotkeyLine";
 import { languageName, openInstall, sizeText, sourceName } from "./Install";
 import { openMain } from "./Main";
-import { Button, Dark, edge, fieldStyle, Group, Line, Look, Segments, Toggle } from "./parts";
+import { Button, Dark, edge, fieldStyle, Group, Heading, Line, Look, Segments, Toggle } from "./parts";
 import { PermissionLine, permissionName } from "./Permissions";
 import { Badge } from "./RowIcon";
 import { TOOL_HEIGHT } from "./ToolView";
@@ -87,7 +89,7 @@ interface Section {
 const SECTIONS: Section[] = [
   { id: "about", title: "card.about", count: () => undefined, view: (props) => <About {...props} /> },
   { id: "keys", title: "card.keys", count: (tool) => (tool.problem || !seen(tool).length ? null : seen(tool).filter((one) => one.hotkey).length || undefined), view: (props) => <KeyTable tool={props.tool} /> },
-  { id: "permissions", title: "card.permissions", count: (tool) => tool.permissions?.length || null, view: (props) => <Allowed tool={props.tool} /> },
+  { id: "permissions", title: "card.permissions", count: (tool) => (tool.permissions?.length ?? 0) + (tool.abilities?.length ?? 0) || null, view: (props) => <Allowed tool={props.tool} /> },
 ];
 /** 换一个工具还停在同一栏，方便挨个看。 */
 const at = signal<Section["id"]>("about");
@@ -280,16 +282,26 @@ function KeyTable(props: { tool: Tool }) {
 
 function Allowed(props: { tool: Tool }) {
   const c = Look();
+  if (props.tool.abilities?.length) void loadDoor().catch((error: unknown) => console.warn(String(error)));
   const asks = () => props.tool.permissions?.some((one) => one.name === "ai.ask" && one.decision === "allowed");
   return (
     <>
-      <Group colors={c()}>
+      <If when={props.tool.permissions?.length}><Group colors={c()}>
         <Each of={props.tool.permissions ?? []} key={(p) => p.name}>{(permission) => <PermissionLine tool={props.tool} permission={permission()} colors={c()} />}</Each>
         <If when={asks()}>
           <Line colors={c()} title={t("card.whichAi")} note={linkFor(props.tool.id)?.name ?? t("ai.nothing")}><Button colors={c()} title={t("card.change")} label={`${t("card.change")}，${t("card.whichAi")}`} onPress={() => openMain("ai")} /></Line>
         </If>
-      </Group>
+      </Group></If>
       <Text style={{ fontSize: 12, lineHeight: 18, color: c().sub }}>{t("card.permissionsNote")}</Text>
+      <If when={props.tool.abilities?.length}>
+        <Heading colors={c()}>{t("card.forAi")}</Heading>
+        <Group colors={c()}>
+          <Each of={props.tool.abilities!} key={(one) => one.id}>
+            {(one) => <Line colors={c()} title={one().title} note={[effectText(one()), guestsFor(`${props.tool.id}/${one().id}`).join(t("guide.and")) || t("card.noAi")].join(t("guide.and"))} />}
+          </Each>
+          <Line colors={c()} title={t("card.whoCan")}><Button colors={c()} title={t("card.change")} label={`${t("card.change")}，${t("card.whoCan")}`} onPress={() => openMain("ai", undefined, "ai.door")} /></Line>
+        </Group>
+      </If>
     </>
   );
 }

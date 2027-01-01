@@ -10,6 +10,7 @@ import { languages, shortcut } from "../settings";
 import { pageColors } from "../state";
 import { reasonOf, refreshMarket } from "../market";
 import { type Command, fromNative, mainOf, refreshTools, runsWhen, seen, startsItself, type Tool, toolOf } from "../tools";
+import { effectText } from "./AiDoor";
 import { Act, Acts, BARE, Dialog } from "./Dialog";
 import { edge, Group, Heading, KeyField, Keys, Line, Symbol, Toggle } from "./parts";
 import { opensAt } from "./place";
@@ -317,6 +318,13 @@ function About(props: { tool: Tool; keys: Record<string, string>; choose: (comma
             )}
           </Each>
           <If when={canLeak(props.tool)}><Text style={{ fontSize: 13, lineHeight: 19, fontWeight: 600, color: c().text }}>{t("install.leak")}</Text></If>
+        </View>
+      </If>
+      <If when={props.tool.abilities?.length}>
+        <View style={{ gap: 5 }}>
+          <Heading colors={c()}>{t("install.abilities")}</Heading>
+          <Each of={props.tool.abilities!} key={(one) => one.id}>{(one) => <Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{`${one().title}（${effectText(one())}）`}</Text>}</Each>
+          <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{t("install.abilitiesNote")}</Text>
         </View>
       </If>
       <SuggestedKeys tool={props.tool} keys={props.keys} choose={props.choose} />

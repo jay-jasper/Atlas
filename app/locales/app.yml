@@ -690,6 +690,12 @@ manifest.system:
 manifest.command:
   zh: '此命令无效：%{detail}'
   en: 'This command isn’t valid: %{detail}'
+manifest.ability:
+  zh: '此项供 AI 使用的能力无效：%{detail}'
+  en: 'This ability for AI isn’t valid: %{detail}'
+manifest.abilities:
+  zh: '供 AI 使用的能力最多 %{detail} 项'
+  en: 'At most %{detail} abilities for AI'
 manifest.path:
   zh: '文件必须位于工具自己的文件夹中：%{detail}'
   en: 'The file must be inside the tool’s folder: %{detail}'
@@ -3714,3 +3720,324 @@ files.withinShort:
 files.withinLooking:
   zh: '正在查找文件内容…'
   en: 'Looking inside files…'
+effect.read:
+  zh: '仅查看'
+  en: 'View only'
+effect.add:
+  zh: '新增内容'
+  en: 'Adds items'
+effect.change:
+  zh: '会更改或删除内容'
+  en: 'Changes or deletes items'
+effect.send:
+  zh: '会发送到这台电脑以外'
+  en: 'Sends data off this computer'
+ai.door:
+  zh: '让 AI 用 Atlas'
+  en: 'Let AI use Atlas'
+ai.tab.first:
+  zh: '连接 AI'
+  en: 'Connect AI'
+door.intro:
+  zh: '已连接的 AI 可以使用你打开的功能。所有功能默认关闭；新增或更改内容前会询问你。'
+  en: 'Connected AI can use what you turn on here. Everything starts off, and anything that adds or changes items asks you first.'
+door.noSystem:
+  zh: '此系统暂不支持其他 AI 应用连接'
+  en: 'Other AI apps can’t connect on this system yet'
+door.join:
+  zh: '连接'
+  en: 'Connect'
+door.again:
+  zh: '重新连接'
+  en: 'Reconnect'
+door.leave:
+  zh: '断开'
+  en: 'Disconnect'
+door.leaveSure:
+  zh: '确认断开'
+  en: 'Disconnect now'
+door.none:
+  zh: '未连接'
+  en: 'Not connected'
+door.joined:
+  zh: '已连接，未在使用'
+  en: 'Connected, not in use'
+door.live:
+  zh: '正在使用'
+  en: 'In use now'
+door.moved:
+  zh: '连接的是另一份 Atlas，请重新连接'
+  en: 'It points to another copy of Atlas. Reconnect it.'
+door.open:
+  zh: '已打开 %{count} 项'
+  en: '%{count} turned on'
+door.working:
+  zh: '正在连接'
+  en: 'Connecting…'
+door.unknown:
+  zh: '无法识别的应用'
+  en: 'Unrecognized app'
+door.failed:
+  zh: '无法连接：%{reason}'
+  en: 'Couldn’t connect: %{reason}'
+door.other:
+  zh: '其他支持 MCP 的应用'
+  en: 'Other apps that support MCP'
+door.otherNote:
+  zh: '将这段设置粘贴到该应用的 MCP 设置中，首次连接时会询问你'
+  en: 'Paste this into the app’s MCP settings. You’ll be asked the first time it connects.'
+door.copy:
+  zh: '复制设置'
+  en: 'Copy settings'
+door.copied:
+  zh: '已复制'
+  en: 'Copied'
+door.chat:
+  zh: 'AI 对话'
+  en: 'AI Chat'
+door.chatNote:
+  zh: '允许“AI 对话”中的 AI 使用以下功能。通过本机命令连接的 AI 不支持。'
+  en: 'Lets the AI in AI Chat use these too. AI connected through a local command isn’t supported.'
+door.empty:
+  zh: '还没有 AI 可以使用 Atlas'
+  en: 'No AI can use Atlas yet'
+door.emptyNote:
+  zh: '连接后，AI 可以搜索剪贴板、记录待办、转换图片等'
+  en: 'Once connected, AI can search your clipboard, add to-dos, convert images and more'
+door.whose:
+  zh: '选择 AI'
+  en: 'Choose an AI'
+door.can:
+  zh: '%{name} 可以使用的功能'
+  en: 'What %{name} can use'
+door.privateNote:
+  zh: '打开标有“会提供私人内容”的功能后，内容会发送给 %{name}，再由它发送给其 AI 服务商。之后的使用方式不受 Atlas 控制。'
+  en: 'Items marked “shares private content” hand that content to %{name}, which sends it to its AI provider. Atlas can’t control what happens after that.'
+door.privateChat:
+  zh: '打开标有“会提供私人内容”的功能后，内容会发送到你在对话中使用的 AI 服务'
+  en: 'Items marked “shares private content” send that content to the AI you’re chatting with'
+door.private:
+  zh: '会提供私人内容'
+  en: 'shares private content'
+door.asksEach:
+  zh: '每次询问'
+  en: 'asks you each time'
+door.quiet:
+  zh: '不再询问'
+  en: 'no longer asks'
+door.askAgain:
+  zh: '改为每次询问'
+  en: 'Ask each time'
+door.changed:
+  zh: '以下功能已更新并暂时关闭，请查看后再打开：%{names}'
+  en: 'These were updated and turned off until you review them: %{names}'
+door.look:
+  zh: '已更新，请查看后再打开'
+  en: 'Updated. Review it before turning it on.'
+door.nothing:
+  zh: '已安装的工具都没有提供给 AI 使用的功能'
+  en: 'None of your tools offer anything for AI yet'
+door.byOthers:
+  zh: '第三方工具'
+  en: 'Third-party tool'
+door.said:
+  zh: '提供给 AI 的说明'
+  en: 'What the AI is told'
+door.saidNote:
+  zh: '以下内容会原样提供给 AI，名称为 %{name}'
+  en: 'The AI sees this text as is, under the name %{name}'
+door.folders:
+  zh: '可直接使用的文件夹'
+  en: 'Folders it can use'
+door.foldersNote:
+  zh: 'AI 可以直接使用其中的文件。使用其他位置的文件时，每次都会询问你。'
+  en: 'AI can use files in these folders without asking. You’ll be asked each time about files anywhere else.'
+door.noFolder:
+  zh: '还没有文件夹，使用每个文件前都会询问'
+  en: 'None yet, so you’re asked about every file'
+door.moreFolder:
+  zh: '添加其他文件夹'
+  en: 'Add another folder'
+door.addFolder:
+  zh: '添加文件夹…'
+  en: 'Add folder…'
+door.done:
+  zh: 'AI 已完成的任务'
+  en: 'What AI got done'
+door.doneNote:
+  zh: '存为“连着做”后可一键运行，不再使用 AI。记录仅保留在内存中，断开半小时后清除。'
+  en: 'Save one as a chain to run it yourself, without AI. These are kept in memory only and cleared half an hour after the AI disconnects.'
+door.keep:
+  zh: '存为“连着做”'
+  en: 'Save as chain'
+door.keepNote:
+  zh: '保存前会实际运行一次，成功后才保存。固定内容会随设置一起备份。'
+  en: 'It really runs once before saving, and is saved only if that works. Fixed text is included when your settings are backed up.'
+door.noNest:
+  zh: '其中包含另一个“连着做”，不能嵌套。移除该步骤后即可保存。'
+  en: 'It contains another chain, which can’t be nested. Remove that step to save.'
+door.tryKeep:
+  zh: '运行一次并保存'
+  en: 'Run once and save'
+door.trying:
+  zh: '正在运行'
+  en: 'Running…'
+door.tryStopped:
+  zh: '运行未完成，因此没有保存'
+  en: 'It didn’t finish, so nothing was saved'
+door.recent:
+  zh: '最近使用'
+  en: 'Recent use'
+door.recentNote:
+  zh: '仅记录时间、AI、使用的功能和是否成功，不记录内容。保留 90 天，不同步，也不备份。'
+  en: 'Only the time, the AI, the item used and whether it worked. No content. Kept for 90 days, never synced or backed up.'
+door.ok:
+  zh: '已完成'
+  en: 'Done'
+door.notOk:
+  zh: '未完成'
+  en: 'Not done'
+door.more:
+  zh: '显示全部'
+  en: 'Show all'
+door.moreCount:
+  zh: '显示全部，%{count} 字'
+  en: 'Show all, %{count} characters'
+door.less:
+  zh: '收起'
+  en: 'Show less'
+door.busy:
+  zh: '%{guest} 正在使用“%{what}”'
+  en: '%{guest} is using “%{what}”'
+door.window:
+  zh: 'AI 请求确认'
+  en: 'AI needs your OK'
+door.wants:
+  zh: '%{guest} 想在“%{tool}”中执行操作'
+  en: '%{guest} wants to do something in “%{tool}”'
+door.new:
+  zh: '有应用想连接 Atlas'
+  en: 'An app wants to connect to Atlas'
+door.hello:
+  zh: '允许“%{guest}”使用 Atlas 吗？'
+  en: 'Let “%{guest}” use Atlas?'
+door.helloNote:
+  zh: '允许后，它仍不能执行任何操作，需要你在“AI”页打开相应功能'
+  en: 'Even then, it can’t do anything until you turn items on in the AI page'
+door.details:
+  zh: '全部内容'
+  en: 'All details'
+door.files:
+  zh: '需要使用的文件不在可直接使用的文件夹中'
+  en: 'Files outside the folders it can use'
+door.read:
+  zh: '刚刚读取过：%{names}'
+  en: 'It just read: %{names}'
+door.always:
+  zh: '始终允许'
+  en: 'Always allow'
+card.forAi:
+  zh: '可供 AI 使用'
+  en: 'For AI to use'
+card.noAi:
+  zh: '没有 AI 可以使用'
+  en: 'no AI can use it'
+card.whoCan:
+  zh: '可以使用的 AI'
+  en: 'Which AI can use these'
+install.abilities:
+  zh: '可供 AI 和“连着做”使用'
+  en: 'For AI and chains to use'
+install.abilitiesNote:
+  zh: '安装后 AI 仍不能使用，需要你在“AI”页打开'
+  en: 'AI still can’t use these after you install. You turn them on in the AI page.'
+chains.ai:
+  zh: '问 AI'
+  en: 'Ask AI'
+chains.aiText:
+  zh: '要包含的文字'
+  en: 'Text to include'
+chains.aiWant:
+  zh: '给 AI 的要求'
+  en: 'What to ask'
+chains.aiHint:
+  zh: '例如：翻译成英文，只要译文'
+  en: 'For example: translate to English, translation only'
+chains.aiTo:
+  zh: '发送到 %{name}，会使用少量额度'
+  en: 'Sent to %{name}. Uses a little of your quota.'
+chains.from:
+  zh: '“%{name}”的来源'
+  en: 'Where “%{name}” comes from'
+chains.from.none:
+  zh: '留空'
+  en: 'Leave empty'
+chains.from.fixed:
+  zh: '固定内容'
+  en: 'Fixed'
+chains.from.ask:
+  zh: '每次询问'
+  en: 'Ask me each time'
+chains.from.text:
+  zh: '选中的文字'
+  en: 'Selected text'
+chains.from.files:
+  zh: '选中的文件'
+  en: 'Selected files'
+chains.from.step:
+  zh: '第 %{step} 步的 %{what}'
+  en: 'Step %{step}: %{what}'
+chains.from.whole:
+  zh: '第 %{step} 步的全部结果'
+  en: 'Everything from step %{step}'
+chains.pickFile:
+  zh: '选择文件…'
+  en: 'Choose file…'
+chains.noText:
+  zh: '请先选中文字'
+  en: 'Select some text first'
+chains.noFiles:
+  zh: '请先在访达中选中文件'
+  en: 'Select files in Finder first'
+chains.fillAll:
+  zh: '还有内容未填写'
+  en: 'Some fields are still empty'
+chains.go:
+  zh: '运行'
+  en: 'Run'
+chains.done:
+  zh: '已完成“%{name}”'
+  en: 'Finished “%{name}”'
+chains.failed:
+  zh: '已在第 %{step} 步“%{name}”停止：%{reason}'
+  en: 'Stopped at step %{step}, “%{name}”: %{reason}'
+chains.nothing:
+  zh: '第 %{step} 步没有提供“%{name}”所需的内容'
+  en: 'Step %{step} didn’t give anything for “%{name}”'
+chains.warn.change:
+  zh: '其中的步骤会更改或删除内容，运行时不再询问'
+  en: 'Includes steps that change or delete items. They run without asking.'
+chains.warn.send:
+  zh: '其中的步骤会将内容发送到这台电脑以外，运行时不再询问'
+  en: 'Includes steps that send data off this computer. They run without asking.'
+chains.tell:
+  zh: '允许 AI 使用'
+  en: 'Let AI use it'
+chains.tell.note:
+  zh: '用一两句话告诉 AI 它的用途和使用时机，然后在“AI”页打开'
+  en: 'Tell the AI in a sentence or two what it does and when to use it, then turn it on in the AI page'
+chains.tell.ai:
+  zh: '其中包含“问 AI”步骤，因此不能供 AI 使用'
+  en: 'It has an Ask AI step, so AI can’t use it'
+chains.tell.missing:
+  zh: '其中有无法使用的步骤'
+  en: 'One of its steps isn’t available'
+chains.tell.file:
+  zh: '其中的文件来自其他步骤，因此不能供 AI 使用'
+  en: 'Its files come from another step, so AI can’t use it'
+chains.tell.empty:
+  zh: '请先添加步骤'
+  en: 'Add some steps first'
+chains.tellHint:
+  zh: '例如：将选中的文字存为待办'
+  en: 'For example: saves text as a to-do'

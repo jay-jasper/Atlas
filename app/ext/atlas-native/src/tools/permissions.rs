@@ -66,6 +66,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("tool.ready", ""),
     ("tool.alive", ""),
     ("tool.left", ""),
+    // 一项能力做完了，见 `doing.rs`
+    ("abilities.done", ""),
     ("tool.problem", ""),
     ("ui.set", ""),
     ("ui.close", ""),
@@ -509,6 +511,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("schedule.set", "schedule"),
     ("schedule.done", ""),
     ("commands.save", ""),
+    ("abilities.set", ""),
     ("commands.hotkeyList", ""),
     ("commands.setHotkey", ""),
     ("commands.hotkeys", ""),

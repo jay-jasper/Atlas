@@ -113,7 +113,7 @@ export function talk(id: string | undefined, moved: () => void) {
       turns.set([...history, { ...reply }]);
     };
     try {
-      job = ai.ask({ system: options().system, link: now.link || null, model: now.model, keep: true, session: now.session, turns: history.map(({ role, text, images: files }) => ({ role, text: text || (files.length ? say("请看这张图片", "Look at this image") : ""), images: files })) }, (add) => { show({ text: reply.text + add }); moved(); });
+      job = ai.ask({ system: options().system, link: now.link || null, model: now.model, keep: true, abilities: true, session: now.session, turns: history.map(({ role, text, images: files }) => ({ role, text: text || (files.length ? say("请看这张图片", "Look at this image") : ""), images: files })) }, (add) => { show({ text: reply.text + add }); moved(); });
       const done = await job.done;
       if (done.text !== reply.text) show({ text: done.text }); // 陆续到的可能比结果晚，以结果为准
       if (done.link && done.link !== now.link) {

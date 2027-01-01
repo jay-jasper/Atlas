@@ -1,4 +1,5 @@
 import { say, tool } from "atlas-sdk";
+import "./abilities";
 import { keepBar } from "../shared/fileBar";
 import { Bench } from "./Bench";
 import { begin, dropped } from "./work";

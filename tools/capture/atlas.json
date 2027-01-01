@@ -547,6 +547,64 @@
       ]
     }
   ],
+  "abilities": [
+    {
+      "id": "text",
+      "title": {
+        "zh": "识别图片中的文字",
+        "en": "Read text in images"
+      },
+      "describe": "Read the text in images, on this Mac. Works with PNG, JPEG, HEIC, TIFF, GIF, BMP and WebP.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "files": {
+          "type": "files",
+          "title": {
+            "zh": "图片",
+            "en": "Images"
+          }
+        }
+      },
+      "output": {
+        "images": "list"
+      }
+    },
+    {
+      "id": "search",
+      "title": {
+        "zh": "搜索截图",
+        "en": "Search captures"
+      },
+      "describe": "Find the user's screenshots by the text in them, newest first. Empty lists the latest. Returns where each file is and its text.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "default": ""
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "最多结果数",
+            "en": "Maximum results"
+          },
+          "min": 1,
+          "max": 50,
+          "default": 20
+        }
+      },
+      "output": {
+        "items": "list",
+        "unread": "number"
+      }
+    }
+  ],
   "settings": [
     {
       "id": "keep",

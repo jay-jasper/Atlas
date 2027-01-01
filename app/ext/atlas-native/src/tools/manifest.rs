@@ -405,6 +405,9 @@ pub struct Manifest {
     pub looks: Vec<Look>,
     #[serde(default)]
     pub commands: Vec<Command>,
+    /// 能让外面的 AI 和“连着做”用的事。装上后都关着，由用户一项一项打开。
+    #[serde(default)]
+    pub abilities: Vec<super::abilities::Ability>,
     #[serde(default)]
     pub settings: Vec<Setting>,
     /// 权限和用途。
@@ -707,6 +710,8 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
             return problem("manifest.path", icon);
         }
     }
+    super::abilities::check(&m.id, &m.abilities)?;
+    m.abilities.retain(|one| runs_here(&one.platforms));
     let mut taken = std::collections::HashSet::new();
     for (id, keys) in m.commands.iter().filter_map(|c| Some((&c.id, c.hotkey.as_ref()?))) {
         if !global_keys(keys).is_some_and(|keys| taken.insert(keys)) {

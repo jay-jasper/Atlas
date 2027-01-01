@@ -1,5 +1,6 @@
 // 装了哪些工具、有哪些命令、首页怎么摆。
 import { Search, Tools } from "atlas-native";
+import type { Ability } from "./abilities";
 import { computed, signal, Storage } from "nsh";
 import command from "../assets/command.svg";
 import type { CategoryId, PaletteColor } from "./categories";
@@ -127,6 +128,8 @@ export interface Tool {
   results?: boolean;
   settings?: Setting[];
   permissions?: Permission[];
+  /** 能给 AI 和“连着做”用的。 */
+  abilities?: Ability[];
   /** 清单为什么读不了。`key` 是界面文字的名字。 */
   problem?: { key: ProblemKey; detail: string } | null;
 }

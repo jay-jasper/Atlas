@@ -2,6 +2,7 @@ import { closePanel, files, type Input, openWindow, say, selection, setting, too
 import { Browse } from "./Browse";
 import { Collage } from "./Collage";
 import { beautify, card, edit, pin, readText, redact, shoot, showPins, tellPins } from "./flow";
+import "./abilities";
 import { Gallery } from "./Gallery";
 import { Hello } from "./Hello";
 import { ask, stars } from "./shots";

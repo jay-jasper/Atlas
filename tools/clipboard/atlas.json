@@ -417,6 +417,113 @@
       "default": []
     }
   ],
+  "abilities": [
+    {
+      "id": "search",
+      "title": {
+        "zh": "搜索剪贴板历史",
+        "en": "Search clipboard history"
+      },
+      "describe": "Search what the user has copied, newest first. Each item has the first 300 characters; use clipboard_read for the rest. Words must all match. Anything that looks like a password or key is hidden.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "describe": "Words to look for. Empty lists the most recent.",
+          "default": ""
+        },
+        "kind": {
+          "type": "choice",
+          "title": {
+            "zh": "类型",
+            "en": "Type"
+          },
+          "options": [
+            "all",
+            "text",
+            "link",
+            "color",
+            "image",
+            "file"
+          ],
+          "default": "all"
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "数量上限",
+            "en": "Limit"
+          },
+          "min": 1,
+          "max": 50,
+          "default": 20
+        }
+      },
+      "output": {
+        "total": "number",
+        "items": "list"
+      }
+    },
+    {
+      "id": "read",
+      "title": {
+        "zh": "读取单条全文",
+        "en": "Read one item in full"
+      },
+      "describe": "Get the full text of one clipboard item. For an image it is the text recognized in it. Long text comes in parts: pass `next` as `from` to continue.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "id": {
+          "type": "text",
+          "title": {
+            "zh": "记录",
+            "en": "Item"
+          },
+          "describe": "The id from clipboard_search."
+        },
+        "from": {
+          "type": "number",
+          "title": {
+            "zh": "起始字符",
+            "en": "From character"
+          },
+          "min": 0,
+          "default": 0
+        }
+      },
+      "output": {
+        "text": "text",
+        "length": "number"
+      }
+    },
+    {
+      "id": "put",
+      "title": {
+        "zh": "写入剪贴板",
+        "en": "Copy text to the clipboard"
+      },
+      "describe": "Replace what is on the clipboard with this text, so the user can paste it.",
+      "effect": "change",
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "内容",
+            "en": "Text"
+          }
+        }
+      },
+      "output": {
+        "copied": "switch"
+      }
+    }
+  ],
   "permissions": {
     "clipboard.read": {
       "zh": "记录你复制的内容，加密保存在这台电脑上",

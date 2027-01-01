@@ -4,6 +4,7 @@ import {
 } from "atlas-sdk";
 import { effect, resource, Scroll, signal, Storage, Text, View } from "nsh";
 import { Input } from "nsh/base";
+import "./abilities";
 import { barOf, menuOf, picked } from "./bar";
 import { codeless } from "./codeless";
 import { type Argument, argumentsOf, fill, format, type Manner, nest, placeCursor, recase, strangers } from "./fill";

@@ -16,8 +16,8 @@ foreach ($tool in "clipboard", "snippets", "windows") {
   if (Test-Path assets) { Copy-Item -Recurse assets $to }
   Pop-Location
 }
-# 替工具问 AI 的小程序（app/ai）和替工具干活的（app/work）
-foreach ($helper in "ai", "work") {
+# 替工具问 AI 的小程序（app/ai）、替工具干活的（app/work），和给外面的 AI 传话的（app/mcp）
+foreach ($helper in "ai", "work", "mcp") {
   Push-Location $helper
   Run cargo build --release --locked
   Pop-Location

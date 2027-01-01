@@ -1,6 +1,7 @@
 import { type Action, Button, clipboard, colors, List, openCommand, say, searchText, setChrome, toast, tool, tools, widget } from "atlas-sdk";
 import { cleanup, effect, type InputRef, resource, Scroll, signal, Text, View } from "nsh";
 import { Input, TextView } from "nsh/base";
+import "./abilities";
 import { keepBar } from "./bar";
 import { READ, tasks, toHtml } from "./rich";
 import { ask, change, KEPT, type Note, round, show, titleOf } from "./store";

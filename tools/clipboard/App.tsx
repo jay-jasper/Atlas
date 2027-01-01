@@ -3,6 +3,7 @@ import {
   setSearchText, setting, TextField, toast, tool, widget, type WidgetRow,
 } from "atlas-sdk";
 import { cleanup, effect, linkedSignal, resource, signal, Storage, View } from "nsh";
+import "./abilities";
 import { deedsFor, inOrder, paste, undoDeed } from "./actions";
 import { Board } from "./Board";
 import { Glance } from "./Glance";

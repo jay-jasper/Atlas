@@ -1,6 +1,7 @@
 import { accent, type Action, ask, Button, closePanel, colors, handleKeys, List, look, menuBar, openCommand, openWindow, perform, saveSetting, say, searchText, setChrome, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
 import { cleanup, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { Check } from "../shared/Controls";
+import "./abilities";
 import { Glance } from "./Bar";
 import { oftenName } from "./bits";
 import { type Beside, barOf, menuOf, joinable, keyOf } from "./flow";

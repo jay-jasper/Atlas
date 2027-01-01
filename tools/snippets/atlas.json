@@ -277,6 +277,89 @@
       ]
     }
   ],
+  "abilities": [
+    {
+      "id": "search",
+      "title": {
+        "zh": "搜索文字片段",
+        "en": "Search snippets"
+      },
+      "describe": "Search text the user saved to reuse. Words must all match. Empty lists all, pinned first.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "default": ""
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "数量上限",
+            "en": "Limit"
+          },
+          "min": 1,
+          "max": 50,
+          "default": 20
+        }
+      },
+      "output": {
+        "total": "number",
+        "items": "list"
+      }
+    },
+    {
+      "id": "save",
+      "title": {
+        "zh": "保存文字片段",
+        "en": "Save a snippet"
+      },
+      "describe": "Save text as a new snippet. With a keyword, typing it anywhere inserts the text. Use a keyword only if the user asked for one; something like ;addr works well.",
+      "effect": "add",
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "内容",
+            "en": "Text"
+          }
+        },
+        "name": {
+          "type": "text",
+          "title": {
+            "zh": "名称",
+            "en": "Name"
+          },
+          "describe": "Uses the first line if left out.",
+          "optional": true
+        },
+        "keyword": {
+          "type": "text",
+          "title": {
+            "zh": "缩写",
+            "en": "Keyword"
+          },
+          "describe": "No spaces.",
+          "optional": true
+        },
+        "tags": {
+          "type": "list",
+          "title": {
+            "zh": "标签",
+            "en": "Tags"
+          },
+          "optional": true
+        }
+      },
+      "output": {
+        "saved": "switch"
+      }
+    }
+  ],
   "permissions": {
     "text.triggers": {
       "zh": "检查光标前是否输入了缩写，读取的文字不会保存",

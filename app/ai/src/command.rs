@@ -207,6 +207,21 @@ pub fn sign_in(kind: &str) -> Done<Value> {
     Ok(json!(true))
 }
 
+/// 用它自己的命令登记 Atlas 这个 MCP 服务，空的是去掉。不直接改它的设置文件。
+pub fn register(kind: &str, server: &Value) -> Done<Value> {
+    let one = known(kind).filter(|one| ["claude", "codex"].contains(&one.kind)).ok_or_else(|| Trouble::new("missing", "找不到此命令", "Command not found"))?;
+    let path = place(one)?;
+    let server: Vec<&str> = server.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let user: &[&str] = if one.kind == "claude" { &["-s", "user"] } else { &[] };
+    // 原来的先去掉，有的命令不肯盖掉同名的；没有时它会报错，不用管
+    let gone = quick(&path, &[&["mcp", "remove"], user, &["atlas"]].concat())?;
+    if server.is_empty() {
+        return Ok(json!(gone.ok));
+    }
+    let done = quick(&path, &[&["mcp", "add"], user, &["atlas", "--"], &server[..]].concat())?;
+    if done.ok { Ok(json!(true)) } else { Err(Trouble { why: "other", text: done.err.trim().to_owned() }) }
+}
+
 /// 命令的参数，和从标准输入给它的话。
 fn line(ask: &Ask) -> Done<(Vec<String>, String)> {
     let Some((last, _)) = ask.turns.split_last() else { return Ok(Default::default()) };

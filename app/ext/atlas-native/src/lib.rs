@@ -65,7 +65,7 @@ use tools::{permissions::Decision, store::{Installed, Source}};
 
 #[native_module("atlas-native")]
 fn native(registry: &mut Registry) {
-    registry.module::<Search>().module::<Shell>().module::<Tools>().module::<Ai>();
+    registry.module::<Search>().module::<Shell>().module::<Tools>().module::<Ai>().module::<Door>();
 }
 
 #[cfg(target_os = "macos")]
@@ -855,6 +855,12 @@ impl Tools {
     /// 装了哪些工具，类型见 `src/tools.ts`。
     pub fn list(sys: System, languages: Vec<String>) -> Result<JsonValue, String> {
         atlas_only(&sys)?;
+        // 装了、开了、关了、更新了，界面都会重取一遍；连着的 AI 能用的也可能跟着变
+        tools::runner::aside(tools::door::refresh);
+        // 下面锁着工具库时只看内存里的，先读好
+        if let Err(error) = tools::door::load_more() {
+            eprintln!("没读到另外加的能力：{error}");
+        }
         tools::with_store(|s| s.all().iter().map(|(id, tool)| tools::describe(id, tool, &languages)).collect())
     }
 
@@ -978,6 +984,7 @@ impl Tools {
         atlas_only(&sys)?;
         tools::stop(&id);
         data::close(&id);
+        tools::door::forget_tool(&id)?;
         if delete_data {
             tools::safe::forget(&id, &tools::with_store(|s| s.data_dir(&id))?);
         }
@@ -1195,7 +1202,7 @@ impl Tools {
     /// 这个工具还有自己的程序在跑。
     pub fn has_program(sys: System, tool: String) -> Result<bool, String> {
         atlas_only(&sys)?;
-        Ok(program::busy(&tool) || ai::busy(&tool) || tools::works::busy(&tool))
+        Ok(program::busy(&tool) || ai::busy(&tool) || tools::works::busy(&tool) || tools::doing::serving(&tool))
     }
 
     /// 每个工具占多少：`data` 是存的数据，`memory` 是它自己的程序占的内存，都是字节；`on` 是引擎开着。
@@ -1337,6 +1344,121 @@ impl Ai {
     pub async fn clear_usage(sys: System) -> Result<(), String> {
         atlas_only(&sys)?;
         waited(ai::clear_usage).await
+    }
+}
+
+/// 让外面的 AI 用 Atlas，见 `tools/door.rs`。
+#[module]
+pub struct Door;
+
+#[module]
+impl Door {
+    /// 开始等 AI 来连。系统太旧、做不到的返回 `false`。
+    pub async fn begin(sys: System) -> Result<bool, String> {
+        atlas_only(&sys)?;
+        waited(|| match tools::door::begin() {
+            Err(why) if why == "unsupported:" => Ok(false),
+            done => done.map(|()| true),
+        }).await
+    }
+
+    /// 谁连着、开了哪几项、最近用过什么，类型见 `src/abilities.ts`。
+    pub async fn state(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(tools::door::state).await
+    }
+
+    /// 这台电脑上的 AI 应用登记了没有，和给别的应用用的设置。
+    pub async fn apps(sys: System) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(tools::door::apps).await
+    }
+
+    /// 用它自己的命令登记，或者去掉。
+    pub async fn join(sys: System, kind: String, on: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::join(&kind, on)).await
+    }
+
+    /// 答应一个 AI 连，或者不答应。
+    pub async fn admit(sys: System, guest: String, yes: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::admit(&guest, yes)).await
+    }
+
+    /// 断开，打开过的都不算了。
+    pub async fn remove(sys: System, guest: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::drop_guest(&guest)).await
+    }
+
+    /// 给一个 AI 打开或关掉一项，`key` 是 `工具/能力`。
+    pub async fn switch(sys: System, guest: String, key: String, on: bool) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::switch(&guest, &key, on)).await
+    }
+
+    /// 选过“以后不问”的，又要问了。
+    pub async fn ask_again(sys: System, guest: String, key: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::ask_again(&guest, &key)).await
+    }
+
+    /// 它能直接用哪几个文件夹。
+    pub async fn set_folders(sys: System, guest: String, folders: Vec<String>) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::set_folders(&guest, &folders)).await
+    }
+
+    /// 确认小窗里点了哪个：`yes`、`always`、`no`。
+    pub async fn decide(sys: System, ask: u32, choice: String) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || { tools::door::decide(ask.into(), &choice); Ok(()) }).await
+    }
+
+    /// 清空最近用过什么。
+    pub async fn clear_log(sys: System) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(tools::door::clear_log).await
+    }
+
+    /// 一次会话里做成的几步，给“存成连着做”用。只在内存里。
+    pub fn steps(sys: System, session: u32) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        Ok(tools::door::steps(session.into()))
+    }
+
+    /// 界面替 AI 做完了一条“连着做”：`{id, value}` 或者 `{id, failed}`。
+    pub async fn chain_done(sys: System, done: JsonValue) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::doing::done(tools::doing::CHAINS, &done).map(drop)).await
+    }
+
+    /// 哪几条“连着做”能交给 AI，写成能力的样子。
+    pub async fn set_chains(sys: System, all: JsonValue) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || tools::door::set_more(tools::doing::CHAINS, &[], &all)).await
+    }
+
+    /// 工具运行时加的几项。用户刚用过它，界面才会叫这个。
+    pub async fn set_more(sys: System, tool: String, all: JsonValue) -> Result<(), String> {
+        atlas_only(&sys)?;
+        waited(move || {
+            let own: Vec<_> = tools::with_store(|s| s.get(&tool).map(|one| one.abilities().cloned().collect()))?.unwrap_or_default();
+            tools::door::set_more(&tool, &own, &all)
+        })
+        .await
+    }
+
+    /// “连着做”叫一项能力，等它做完。
+    pub async fn run(sys: System, tool: String, ability: String, input: JsonValue) -> Result<JsonValue, String> {
+        atlas_only(&sys)?;
+        waited(move || {
+            let (to, from) = std::sync::mpsc::channel();
+            tools::door::run_own(&tool, &ability, &input, Box::new(move |done| _ = to.send(done)));
+            from.recv().map_err(|error| error.to_string())?
+        })
+        .await
     }
 }
 

@@ -414,7 +414,7 @@ const ON_WINDOWS: &[&str] = &[
 ];
 /// 会盖住屏幕、弹到用户面前的：只有用户刚用过这个工具才做。
 pub const LOUD: &[&str] = &["calendar.allow", "reminders.allow", "net.speed", "screen.scroll", "shelf.toggle", "shelf.add", "island.toggle", "system.logOut", "system.restart", "system.shutDown", "system.emptyTrash", "system.openPage", "links.handle", "screen.pick", "screen.pickColor", "screen.measure", "screen.zoom", "screen.allow", "overlay.draw", "input.lock", "camera.show", "files.print"];
-/// 看和动别的应用窗口里的东西：用户正在用、刚用过这个工具才做。
+/// 看和动别的应用窗口里的东西：用户正在用、刚用过这个工具，或者它正在替“连着做”、用户连接过的 AI 做事，才做。
 pub const HANDS: &[&str] = &["elements.look", "elements.click", "elements.fill", "elements.scrollTo"];
 /// 用户没在用这个工具时，截屏、录屏另要 `screen.background`。
 pub const SEES: &[&str] = &["screen.shot", "screen.record"];
@@ -799,7 +799,8 @@ pub fn verdict(tool: &str, call: &str, data: &mut Value) -> Result<May, String> 
         mine.extend(packed(&folder, &mut data["paths"]));
     }
     let (held_too, all): (Vec<_>, Vec<_>) = touched(call, data).into_iter().partition(|(path, touch)| !matches!(touch, Touch::Beside | Touch::Write | Touch::WriteAll | Touch::MaskedWrite) && scopes::real(path).is_some_and(|path| mine.iter().any(|folder| path.starts_with(folder))));
-    let handed = HANDED.lock().unwrap_or_else(|e| e.into_inner()).get(tool).cloned().unwrap_or_default();
+    let mut handed = HANDED.lock().unwrap_or_else(|e| e.into_inner()).get(tool).cloned().unwrap_or_default();
+    handed.extend(super::doing::files(tool)); // 只在做这一项能力时给的
     let answer = with_store(|store| {
         let tool = store.get(tool).filter(|tool| tool.enabled)?;
         let manifest = tool.manifest.as_ref()?;

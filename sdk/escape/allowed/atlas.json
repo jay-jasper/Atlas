@@ -29,5 +29,6 @@
     "overlay.cover": { "zh": "测试", "en": "Test" }
   },
   "runs": { "version": { "program": "git", "args": ["--version"] } },
+  "abilities": [{ "id": "hello", "title": { "zh": "打招呼", "en": "Say hello" }, "describe": "Say hello.", "effect": "add", "input": { "name": { "type": "text", "default": "小林" } } }],
   "commands": [{ "id": "try", "title": { "zh": "能力测试", "en": "Ability test" } }]
 }

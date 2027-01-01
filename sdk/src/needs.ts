@@ -1,5 +1,7 @@
 // 由 sdk/list.py 从 permissions.rs 和 works.rs 生成，不要手改。每个调用：要哪项权限、给什么、路径在哪一栏。
 export const CALLS: Record<string, [needs: string, gives: string, touches?: string]> = {
+  "abilities.done": ["", ""],
+  "abilities.set": ["", "yes"],
   "activity.button": ["activity.read", ""],
   "activity.outcomes": ["activity.read", ""],
   "activity.press": ["activity.read", ""],

@@ -3,6 +3,8 @@ import { Tools } from "atlas-native";
 import { host, mount, signal, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import command from "../../assets/command.svg";
+import { openDoor } from "../abilities";
+import { equip } from "../chains";
 import { refreshMarket, setBundled } from "../market";
 import { chooseTheme } from "../state";
 import { attach, receive, relearn } from "../runner";
@@ -14,6 +16,7 @@ import type { ThemeId } from "../theme";
 import { goPage, Main, type Page } from "./Main";
 import { Install } from "./Install";
 import { openAsk } from "./AskWindow";
+import { startDoorAsk } from "./DoorAsk";
 import { MenuBar } from "./MenuBar";
 import { loadLauncher } from "../launcher";
 import { bindHotkeys } from "../hotkeys";
@@ -87,6 +90,20 @@ host.on("needy", () => {
 host.on("askerIn", () => setTools([...mine, { ...fresh, permissions: [{ name: "ai.ask", why: "写总结", sensitive: true, decision: null }] }]));
 host.on("needyIn", () => setTools([...mine, needy]));
 host.on("ask", (permission) => { receive({ tool: "board", name: "ask", data: { permission } } as unknown as Parameters<typeof receive>[0]); openAsk(); });
+/** 能给 AI 用的工具，和让 AI 连的门。 */
+const useful = {
+  ...fresh, id: "todo", name: "待办", source: "github" as const, commands: [make("todo/open", "待办")], home: undefined,
+  abilities: [
+    { id: "list", title: "看待办", name: "todo_list", describe: "List the to-dos.", effect: "read" as const, private: true, input: [], output: { items: "list" } },
+    { id: "add", title: "加一件待办", name: "todo_add", describe: "Add one.", effect: "add" as const, private: false, input: [{ id: "title", title: "要做的事", type: "text" as const, describe: "", optional: false, options: [] }], output: { id: "text" } },
+  ],
+};
+host.on("door", () => {
+  setTools([...mine, useful]);
+  equip({ command: () => true, settled: async () => {}, say: log, ability: async (key, input) => { log(`做 ${key} ${JSON.stringify(input)}`); return {}; } });
+  startDoorAsk();
+  void openDoor();
+});
 host.on("suggest", () => setTools([...mine, fresh]));
 host.on("tool", (event) => receive(event as unknown as Parameters<typeof receive>[0]));
 

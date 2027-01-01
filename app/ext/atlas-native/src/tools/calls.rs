@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use crate::guard::guard;
 
 use super::{
-    emit,
+    doing, emit,
     permissions::{Decision, Verdict, check, needs},
     with_store,
     works::{self, May},
@@ -55,6 +55,7 @@ pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
         Ok(Some(Verdict::Allowed)) => run(tool, call, data, reply),
         Ok(Some(Verdict::Ask)) => wait(tool, vec![permission.to_owned()], call, data, reply),
         Ok(_) => {
+            doing::lacks(tool, permission);
             emit(tool, "refused", json!({ "permission": permission }));
             reply(Err(format!("denied:{permission}")));
         }
@@ -64,6 +65,20 @@ pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
 
 /// 等用户决定，已经在问的不再问。一次要好几项的一起问，界面列在一页里。
 fn wait(tool: &str, permissions: Vec<String>, call: &str, data: Value, reply: Reply) {
+    // 在替 AI 做事：不为它弹窗问，除非用户自己也正用着这个工具
+    if doing::serving(tool) {
+        let (own, call) = (tool.to_owned(), call.to_owned());
+        return on_screen(tool, "welcome", json!({}), Box::new(move |welcome| {
+            if welcome == Ok(json!(true)) {
+                return wait_for(&own, permissions, &call, data, reply);
+            }
+            doing::lacks(&own, &permissions[0]);
+            reply(Err(format!("denied:{}", permissions[0])));
+        }));
+    }
+    wait_for(tool, permissions, call, data, reply);
+}
+fn wait_for(tool: &str, permissions: Vec<String>, call: &str, data: Value, reply: Reply) {
     let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
     let new: Vec<_> = permissions.iter().filter(|one| !waiting.iter().any(|w| w.tool == tool && w.permissions.contains(one))).cloned().collect();
     waiting.push(Waiting { tool: tool.to_owned(), permissions, call: call.to_owned(), data, reply });
@@ -143,6 +158,7 @@ fn on_files(tool: &str, call: &str, mut data: Value, reply: Reply) {
         Ok(May::Ask(permissions)) => wait(tool, permissions, call, data, reply),
         Ok(May::No(permission)) if permission.is_empty() => reply(Err("denied:files".into())),
         Ok(May::No(permission)) => {
+            doing::lacks(tool, &permission);
             emit(tool, "refused", json!({ "permission": permission }));
             reply(Err(format!("denied:{permission}")));
         }
@@ -211,7 +227,7 @@ pub fn work(tool: &str, f: impl FnOnce() + Send + 'static) {
 /// 要界面做的事：叫什么，界面收到的事件是什么。界面用 `Tools.choose` 回答。
 const ON_SCREEN: &[(&str, &'static str)] = &[
     ("ui.ask", "question"), ("commands.save", "command"), ("commands.delete", "uncommand"), ("commands.hotkeys", "hotkeys"), ("commands.hotkeyList", "hotkeyList"), ("commands.setHotkey", "hotkey"), ("windows.grid", "grid"), ("network.add", "address"), ("notify.show", "notice"), ("tools.can", "can"), ("tools.open", "hand"),
-    ("tools.list", "commandList"), ("tools.run", "commandRun"), ("rates.now", "rates"),
+    ("tools.list", "commandList"), ("tools.run", "commandRun"), ("rates.now", "rates"), ("abilities.set", "abilitySet"),
 ];
 
 fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
@@ -232,6 +248,9 @@ fn if_welcome(tool: &str, reply: Reply, f: impl FnOnce(Reply) + Send + 'static) 
 /// 截屏、录屏：用户正在用、刚用过这个工具就做，不然还要他答应过“不用的时候也能截”。
 fn if_watched(tool: &str, call: &str, data: Value, reply: Reply) {
     const ALONE: &str = "screen.background";
+    if doing::serving(tool) {
+        return works::call(tool, call, data, reply);
+    }
     let (own, call) = (tool.to_owned(), call.to_owned());
     on_screen(tool, "using", json!({}), Box::new(move |using| {
         if using == Ok(json!(true)) {
@@ -335,7 +354,7 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
             let (mine, name) = (tool.clone(), call.clone());
             let go = move |reply| crate::ai::call(&mine, &folder, &name, data, reply);
             match call.as_str() {
-                "ai.ask" if !crate::ai::may_work_alone(&tool) => on_screen(&tool, "using", json!({}), Box::new(move |yes| if yes == Ok(json!(true)) { go(reply) } else { reply(Err("ai:background:".into())) })),
+                "ai.ask" if doing::serving(&tool) || !crate::ai::may_work_alone(&tool) => on_screen(&tool, "using", json!({}), Box::new(move |yes| if yes == Ok(json!(true)) { go(reply) } else { reply(Err("ai:background:".into())) })),
                 "ai.choose" => if_welcome(&tool, reply, go),
                 _ => go(reply),
             }
@@ -383,7 +402,7 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
     if works::SEES.contains(&call) {
         return if_watched(tool, call, data, reply);
     }
-    if works::HANDS.contains(&call) {
+    if works::HANDS.contains(&call) && !doing::serving(tool) {
         let (own, call) = (tool.to_owned(), call.to_owned());
         return on_screen(tool, "using", json!({}), Box::new(move |yes| if yes == Ok(json!(true)) { works::call(&own, &call, data, reply) } else { reply(Err("denied:now".into())) }));
     }
@@ -582,6 +601,7 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
             Ok(emit(tool, "problem", data).into())
         }
         "tool.alive" => Ok(emit(tool, "alive", Value::Null).into()),
+        "abilities.done" => doing::done(tool, &data),
         "tool.left" => Ok(emit(tool, "left", Value::Null).into()),
         // 面板里的事由界面处理
         "ui.set" => Ok(emit(tool, "set", data).into()),

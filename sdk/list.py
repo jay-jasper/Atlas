@@ -37,12 +37,12 @@ GROUPS = [
     ("上网和密钥", "net signIn share secrets rates =allowAddress =addAddress =openLink =probe"), ("命令和脚本", "shell shortcuts program"),
     ("应用和进程", "apps processes"), ("这台电脑", "system displays input"), ("窗口和屏幕上的东西", "windows spaces overlay =closePanel"),
     ("剪贴板和文字", "clipboard queue triggers selection =insert =copyText =results"),
-    ("AI 和编程助手", "ai agents"), ("浏览器、信息、访达菜单", "browser links messages menus"),
+    ("AI 和编程助手", "ai agents =abilities =abilities.set"), ("浏览器、信息、访达菜单", "browser links messages menus"),
     ("告诉用户", "activity notify schedule menuBar widget =toast =ask =setProblem =working"),
     ("存东西", "db sync =setting =changeSetting =saveSetting"), ("命令和别的工具", "commands tools =openCommand =openWindow"),
 ]
 # 开发包自己在背后用的，工具不用管
-INSIDE = set("ai.used schedule.done tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
+INSIDE = set("abilities.done ai.used schedule.done tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
 trouble = []
 # 每项权限都要有中英文的说法，和权限页上的图标
 icons = (root / "app/src/ui/Permissions.tsx").read_text()

@@ -59,6 +59,7 @@ fn engine(mtm: Main, id: &str) -> Option<Rc<AppView>> {
         }
         Err(error) => {
             emit(id, "failed", json!({ "reason": error }));
+            super::doing::forget(id);
             None
         }
     }
@@ -184,6 +185,7 @@ pub fn stop(id: String) {
             crate::program::forget(&id);
             super::works::forget(&id);
             crate::ai::forget(&id);
+            super::doing::forget(&id);
             crate::bar::stopped(mtm, &id);
             remember_running();
         }

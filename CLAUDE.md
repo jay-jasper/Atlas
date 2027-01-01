@@ -16,6 +16,7 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/ext/atlas-native/` | 主程序的 Rust：剪贴板、窗口、输入文字、同步、加密存储、运行工具 |
 | `app/ext/atlas-native/src/win/` | 同一套功能的 Windows 实现，和 Mac 的文件一一对应，用 `cfg_attr(windows, path = …)` 选。没在真机上跑过 |
 | `app/ai/` | 问 AI 的小程序 `atlas-ai`：各家的接口、登录、本机命令。由 `ext/atlas-native/src/ai.rs` 启动，空闲就退出 |
+| `app/mcp/` | 传话程序 `atlas-mcp`：外面的 AI 应用启动它，它把 MCP 转给开着的 Atlas。不存东西、不做判断；准不准在 `tools/door.rs` |
 | `app/work/`、`app/senses/` | 两个能力程序：替工具干重活的 `atlas-work`（Rust），和靠苹果自带能力的 `atlas-senses`（Swift）。有活才由 `helper.rs` 启动，5 分钟没活就退；哪个函数归谁写在 `works.rs` |
 | `app/work/src/win/` | `atlas-work` 在 Windows 上的实现，连 Mac 上归 `atlas-senses` 的也在这里。纯计算放 `*_rules.rs`，Mac 上也跑测试。AI 会话的钩子是 `hook_main.rs`，和 `agents.rs` 里 Mac 的脚本一样，改一边要改另一边。没在真机上跑过 |
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权，里面的 `allowed/` 检查答应了的真做得成 |
@@ -35,6 +36,7 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 ./package.sh --all                          # 同上，把全部官方工具也带上，自己试用
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
 (cd ai && cargo test)                       # 问 AI 的小程序
+(cd mcp && cargo test) # 传话程序 atlas-mcp
 (cd work && cargo test)                     # 能力程序 atlas-work
 ../sdk/escape/run.sh # 真引擎里的检查：越权的做不成，答应了的做得成
 senses/check.sh                             # 能力程序 atlas-senses 的自检，不碰真的应用、键盘和麦克风
@@ -57,7 +59,9 @@ senses/check.sh                             # 能力程序 atlas-senses 的自�
 - 工具要的权限写在自己的 `atlas.json` 里。`atlas.` 开头的编号只给官方工具。
 - 主程序的偏好都在 `app/src/prefs.ts`，一项一行；能搜到的设置登记在 `app/src/find.ts`，对应的 `Line` 写上 `find`。设置行用 `ui/Pref.tsx` 的零件，不常改的放 `More`。新的偏好要不要进备份，看 `backup.ts` 的 `KEYS`。
 - Mac 的文件名不分大小写，加文件前先 `ls` 看有没有只差大小写的。
-- 会弹到用户面前的事，只有用户刚用过那个工具才做。
+- 会弹到用户面前的事，只有用户刚用过那个工具才做。只有一个例外：用户连接过的 AI 要做他打开过、但要确认的能力，由 Atlas 自己弹（`ui/DoorAsk.tsx`），工具不能借机弹；AI 用过也不算用户刚用过。
+- 给 AI 和“连着做”用的功能写成能力：清单 `abilities` 加工具里的 `abilities.ts`。`effect` 照实写，会给出私人内容的写 `private`，`describe` 用英文。外面的 AI、“连着做”、“AI 对话”都走 `tools/doing.rs`，准不准只在 `abilities.rs` 的 `verdict` 和 `door.rs` 里判断。
+- `with_store` 里面不能再碰会用到工具库的东西（例如开能力的数据库），会锁死；先读好再进去，见 `door.rs` 的 `load_more`。
 - 弹出面板不能有默认焦点环，也不能有像预选中的外观。
 - 要用户拿主意的小窗（授权、提问、安装）没有系统标题栏，零件在 `app/src/ui/Dialog.tsx`；高度跟着内容走（`sizeToContent`），位置用 `place.ts` 的 `opensAt`，不用 NSH 的 `"center"`：它照藏着的搜索面板在哪块屏算，会跑到副屏。
 - 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），设置也在那里：`tool(…)` 最后一项写怎么打开自己的设置页，没写的用现成的 `SettingsPage`（`sdk/src/Settings.tsx`）。Atlas 的“工具”页只放每个工具都有的（开关、放在哪、快捷键、权限、更新、卸载），分栏在 `ToolCard.tsx` 的 `SECTIONS`、能露面的地方在 `PLACES`，多一样加一项；不要再往里加某个工具的设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。

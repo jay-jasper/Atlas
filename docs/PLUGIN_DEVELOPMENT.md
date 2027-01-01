@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.9`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6`；菜单栏图标的颜色、彩色图、好几个、滚轮和拖文件要 `1.8`；`ai.ask` 的 `shape` 和 `tools`、`signIn`、`shortcuts`、`files.print`、`files.tags`、`table`、`elements`、`displays`、`spaces`、`keySounds`、`screen.shot` 和 `screen.record` 要 `1.9` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.9`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6`；`abilities` 要 `1.7`；菜单栏图标的颜色、彩色图、好几个、滚轮和拖文件要 `1.8`；`ai.ask` 的 `shape` 和 `tools`、`signIn`、`shortcuts`、`files.print`、`files.tags`、`table`、`elements`、`displays`、`spaces`、`keySounds`、`screen.shot` 和 `screen.record` 要 `1.9` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -130,6 +130,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `widget` | 首页卡片：`"list"` 由工具用 `widget.set` 填内容，最多 5 行，要一直运行或者定时启动（`schedule`）；或者列 1 到 8 条命令的编号。用户能把卡片放到桌面上 |
 | `looks` | 工具自己配的几套样子，见下面“样子” |
 | `runs` | 要跑的命令，见下面“命令” |
+| `abilities` | 给 AI 和“连着做”用的功能，见下面“让 AI 用你的工具” |
 | `background` | 一直运行。不写的，5 分钟没用就停掉，下次用时再启动。安装页会写明 |
 | `leave` | 停用或删除前要先把系统还原。配合 `beforeLeaving` |
 
@@ -415,7 +416,7 @@ const field = page.items.flatMap(function all(one): AppElement[] { return [one, 
 if (field) await elements.fill(field.ref, "你好");
 ```
 
-- **什么时候能用：** 用户正在用，或者 10 分钟内用过你的工具。别的时候抛 `denied: now`。
+- **什么时候能用：** 用户正在用，或者 10 分钟内用过你的工具；或者它正在替“连着做”、用户连接过的 AI 做能力。别的时候抛 `denied: now`。
 - **用户看得见：** 点和填的时候，屏幕下方写着哪个工具在操作哪个应用。用户按 Esc 就停，抛 `failed: stopped`，这时不要重试。
 - **碰不了的：** 密码框只告诉你有这么一个。Atlas、系统设置、钥匙串、密码管理器、终端、登录和授权的窗口抛 `denied: guarded`。
 - **`ref` 只认这一次：** 窗口变了就抛 `gone: element`，重新 `look` 再来，不要存着。
@@ -435,7 +436,56 @@ const done = await film.end();
 - **滚动截图：** `screen.scroll()` 让用户框一块，滚动后拼成长图。只有用户刚用过你的工具才行。
 - **录屏标记：** 录制时屏幕角上始终显示你的工具名、时长和“停止”按钮，工具关不掉，录像里没有它。
 - **找回：** 工具打开时叫一次 `screen.recover({ folder })`，上次意外中断的录像会存好。
-- **用户没在用时：** 10 分钟内没用过你的工具，截图和录屏另要 `screen.background` 权限。
+- **用户没在用时：** 10 分钟内没用过你的工具，截图和录屏另要 `screen.background` 权限；正在替“连着做”和 AI 做能力时不用。
+
+### 让 AI 用你的工具
+
+命令是给人点的，没有参数也没有返回。想让 Claude Code、Codex 这些 AI 应用，或者用户的“连着做”用上你的工具，就声明“能力”。写一次，几处都能用；你不用懂 MCP，也不用自己开服务。清单里写 `"atlasApi": "1.7"` 和：
+
+```json
+"abilities": [
+  {
+    "id": "search",
+    "title": { "zh": "搜笔记", "en": "Search notes" },
+    "describe": "Search the user's notes. Returns the beginning of each. Use `read` for the full text.",
+    "effect": "read",
+    "private": true,
+    "input": {
+      "text": { "type": "text", "title": { "zh": "找什么", "en": "Look for" }, "describe": "Words that must all be in the note." },
+      "limit": { "type": "number", "min": 1, "max": 50, "default": 20 }
+    },
+    "output": { "items": "list" }
+  }
+]
+```
+
+```ts
+import { abilities } from "atlas-sdk";
+
+abilities({
+  search: async ({ text, limit }) => ({ items: await find(text, limit) }),
+});
+```
+
+| 项 | 说明 |
+|---|---|
+| `title` | 给用户看，按语言写 |
+| `describe` | 给 AI 看，用英文，最多 600 字。写清楚做什么、返回什么、什么时候该用另一项。用户打开前能看到原文 |
+| `effect` | `read` 只看；`add` 只新增；`change` 会改或删；`send` 会离开这台电脑。不写装不上。`add` 默认每次问用户，`change`、`send` 一定每次问 |
+| `private` | 会返回用户的私人内容 |
+| `labels` | 参数里是编号的写 `true`，再在代码里写成 `{ run, label }`，`label` 返回用户看得懂的一句，例如待办的标题，写在确认的小窗里 |
+| `input` | 参数，最多 12 个。`type` 是 `text`、`number`、`switch`、`choice`（配 `options`）、`file`、`files`、`list`。没写 `default`、也没写 `optional` 的必须给 |
+| `output` | 返回什么，“连着做”里挑上一步的结果时用 |
+| `platforms` | 只有某个系统能做的写上 |
+
+- 收到的参数已经照清单查过。返回的要能写成 JSON，最多 256 KB，多的分页。出错就抛，对方看到那句话，写清楚怎么改。
+- 最多做 60 秒。对方不要了会叫 `run.onStop`，做得久的要接。
+- 做的时候**不算用户在用你的工具**：不能弹窗、提示、打开窗口，也不能用 `ai.ask`。还没给的权限不会弹出来问，对方会收到“请用户去 Atlas 里允许”。
+- 文件只有这一次能用，做完就收回，不要记下路径以后再读。
+- 一个工具最多 12 项。挑几件最常用的，AI 看到的越多越容易选错。
+- 默认都关着，由用户给每个 AI 单独打开。更新时改了 `describe`、`input`、`effect` 的那一项会自动关上，等用户再看一遍。
+- 用户自己的东西也能变成能力，例如一条脚本：用户点了以后叫 `abilities.set([…])`，写法和清单里一样，`abilities` 的第二个参数写怎么做。照 `tools/scripts` 写。
+- 自己带 MCP 服务的程序不会直接转给 AI。用 `program` 启动它，外面包一层 `abilities`。
 
 ### 刘海岛
 

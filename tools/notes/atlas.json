@@ -102,6 +102,88 @@
       "icon": "assets/list.svg"
     }
   ],
+  "abilities": [
+    {
+      "id": "search",
+      "title": {
+        "zh": "搜索笔记",
+        "en": "Search notes"
+      },
+      "describe": "Search the user's notes, or list the latest ones. Returns the beginning of each. Use `read` for the full text.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "describe": "Words that must all be in the note. Empty lists the latest.",
+          "default": ""
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "数量上限",
+            "en": "Limit"
+          },
+          "min": 1,
+          "max": 50,
+          "default": 20
+        }
+      },
+      "output": {
+        "items": "list"
+      }
+    },
+    {
+      "id": "read",
+      "title": {
+        "zh": "读取笔记",
+        "en": "Read a note"
+      },
+      "describe": "Read one note in full. Notes are Markdown.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "id": {
+          "type": "text",
+          "title": {
+            "zh": "笔记",
+            "en": "Note"
+          },
+          "describe": "The id from notes_search."
+        }
+      },
+      "output": {
+        "id": "text",
+        "text": "text"
+      }
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "写一条笔记",
+        "en": "Write a note"
+      },
+      "describe": "Save a new note. Markdown works. The first line is its title.",
+      "effect": "add",
+      "input": {
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "内容",
+            "en": "Text"
+          }
+        }
+      },
+      "output": {
+        "id": "text",
+        "title": "text"
+      }
+    }
+  ],
   "menuBar": {
     "icon": "assets/bar.svg",
     "command": "write",

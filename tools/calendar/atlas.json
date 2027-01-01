@@ -215,6 +215,128 @@
       ]
     }
   ],
+  "abilities": [
+    {
+      "id": "list",
+      "title": {
+        "zh": "查看日程",
+        "en": "List events"
+      },
+      "describe": "List the user's calendar events between two days, earliest first. Times are the user's local time. The answer says what time it is now.",
+      "effect": "read",
+      "private": true,
+      "input": {
+        "from": {
+          "type": "text",
+          "title": {
+            "zh": "开始日期",
+            "en": "From"
+          },
+          "describe": "First day, like 2026-01-31. Today if left out.",
+          "optional": true
+        },
+        "to": {
+          "type": "text",
+          "title": {
+            "zh": "结束日期",
+            "en": "To"
+          },
+          "describe": "Last day, included. A week from `from` if left out. At most a year.",
+          "optional": true
+        },
+        "text": {
+          "type": "text",
+          "title": {
+            "zh": "搜索内容",
+            "en": "Search for"
+          },
+          "describe": "Words that must be in the title, place or notes.",
+          "default": ""
+        },
+        "limit": {
+          "type": "number",
+          "title": {
+            "zh": "数量上限",
+            "en": "Limit"
+          },
+          "min": 1,
+          "max": 200,
+          "default": 50
+        }
+      },
+      "output": {
+        "now": "text",
+        "total": "number",
+        "items": "list"
+      }
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "添加日程",
+        "en": "Add an event"
+      },
+      "describe": "Add one event to the user's default calendar. Use the user's local time. Leave `time` out for an all-day event.",
+      "effect": "add",
+      "input": {
+        "title": {
+          "type": "text",
+          "title": {
+            "zh": "标题",
+            "en": "Title"
+          }
+        },
+        "day": {
+          "type": "text",
+          "title": {
+            "zh": "日期",
+            "en": "Day"
+          },
+          "describe": "Like 2026-01-31."
+        },
+        "time": {
+          "type": "text",
+          "title": {
+            "zh": "时间",
+            "en": "Time"
+          },
+          "describe": "24-hour, like 15:00.",
+          "optional": true
+        },
+        "minutes": {
+          "type": "number",
+          "title": {
+            "zh": "时长（分钟）",
+            "en": "Minutes"
+          },
+          "min": 1,
+          "max": 1440,
+          "default": 60
+        },
+        "place": {
+          "type": "text",
+          "title": {
+            "zh": "地点",
+            "en": "Place"
+          },
+          "optional": true
+        },
+        "notes": {
+          "type": "text",
+          "title": {
+            "zh": "备注",
+            "en": "Notes"
+          },
+          "optional": true
+        }
+      },
+      "output": {
+        "title": "text",
+        "start": "text",
+        "end": "text"
+      }
+    }
+  ],
   "settings": [
     {
       "id": "lead",

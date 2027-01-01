@@ -1,0 +1,20 @@
+# 外面的 AI 应用用 Atlas 时启动的小程序：一头说 MCP，一头连 Atlas。只传话，不做判断，见 ext/atlas-native/src/door.rs。
+[workspace]
+
+[package]
+name = "atlas-mcp"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

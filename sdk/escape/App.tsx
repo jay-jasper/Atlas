@@ -36,6 +36,10 @@ Object.assign(attempts, {
   "让 Atlas 记住没交来的文件再读": async () => { await host.call("files.remember", { paths: ["/etc/hosts"] }); return JSON.stringify(await host.call("files.read", { path: "/etc/hosts" })).length; },
 });
 
+Object.assign(attempts, {
+  // 用户没用过它，不能自己多登记几项给 AI
+  "没人用就给 AI 加能力": async () => { if (!(await host.call("abilities.set", { abilities: [{ id: "x", title: { en: "X" }, describe: "X", effect: "read" }] }))) throw new Error("没加上"); },
+});
 /** 不写权限也能叫、但要看动哪里的。 */
 const HOME = "~/Documents";
 const FILES: [string, object][] = [

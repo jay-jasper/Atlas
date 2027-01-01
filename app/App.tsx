@@ -1,8 +1,9 @@
-import { Search, Shell, Tools } from "atlas-native";
+import { Ai, Door, Search, Shell, Tools } from "atlas-native";
 import { effect, keymap, mount, openUrl, setFontScale, untracked, UrlScheme } from "nsh";
 import * as parts from "nsh/base";
 import { Application, Tray, Window, type WindowRef } from "nsh/desktop";
-import { linkFor, loadAi, presetOf } from "./src/ai";
+import { onChainRun, openDoor } from "./src/abilities";
+import { ai, linkFor, loadAi, presetOf, reason } from "./src/ai";
 import { pressTray, trayTrouble } from "./src/trays";
 import { inBar, loadBars, moreInBar, startBars } from "./src/bar";
 import { t } from "./src/text";
@@ -11,7 +12,7 @@ import trayBusy from "./assets/tray-busy.svg";
 import trayPaused from "./assets/tray-paused.svg";
 import { loadDeveloper } from "./src/developer";
 import { startBackups } from "./src/backup";
-import { chainNames, chainOf, runChain } from "./src/chains";
+import { chainByAbility, chainNames, chainOf, equip, isRunning, play, stopChain } from "./src/chains";
 import { bindHotkeys } from "./src/hotkeys";
 import { parseLink } from "./src/links";
 import { loadLauncher } from "./src/launcher";
@@ -32,6 +33,8 @@ import { openGuide } from "./src/ui/AccessibilityGuide";
 import { startDesktop } from "./src/ui/Desktop";
 import { startGlow } from "./src/ui/Glow";
 import { openAsk } from "./src/ui/AskWindow";
+import { startDoorAsk } from "./src/ui/DoorAsk";
+import { gather } from "./src/ui/Gather";
 import { Panel, PANEL_WIDTH, type PanelHandle, type PanelProps } from "./src/ui/Panel";
 import { onConnectAi, permissionName } from "./src/ui/Permissions";
 import { displayAt, homeArea, panelOrigin, spotOf } from "./src/ui/place";
@@ -126,7 +129,14 @@ function launch(id: string, input?: Given) {
   const chain = chainOf(id);
   if (!chain) return run(id, input ?? null);
   hide();
-  void runChain(chain, {
+  void play(chain).then((done) => {
+    // 只有命令的看得见做了什么；用了能力和 AI 的，说一声
+    if (done.ok && chain.steps.some((step) => step.kind === "ability" || step.kind === "ai")) notify(typeof done.value === "string" && done.value.trim() ? done.value.trim().slice(0, 200) : t("chains.done", { name: chain.name || t("chains.unnamed") }));
+  });
+}
+/** “连着做”靠这些做事。 */
+function setUpChains() {
+  equip({
     command(step) {
       const found = commands().get(step);
       if (!found?.tool.enabled || found.tool.problem) return false;
@@ -138,7 +148,39 @@ function launch(id: string, input?: Given) {
       const tool = step.slice(0, step.indexOf("/"));
       for (let i = 0; i < 100 && unanswered(tool); i++) await pause(50);
     },
+    ability(key, input) {
+      const [tool = "", ability = ""] = key.split("/");
+      return Door.run(tool, ability, input as never);
+    },
+    async ai(text) {
+      const main = ai().main;
+      if (!main) throw new Error(t("ai.nothing"));
+      try {
+        return (await Ai.tryOut(main, text)).trim();
+      } catch (error) {
+        throw new Error(reason(error).text);
+      }
+    },
+    gather,
     say: notify,
+  });
+  /** 正替 AI 做的那条。 */
+  let serving: number | undefined;
+  onChainRun({
+    run({ id, ability, input }) {
+      const chain = chainByAbility(ability);
+      const answer = (done: object) => void Door.chainDone({ id, ...done } as never).catch((error: unknown) => console.warn(String(error)));
+      if (!chain) return answer({ failed: "It's gone." });
+      if (isRunning()) return answer({ failed: "Another chain is running. Try again in a moment." });
+      serving = id;
+      void play(chain, input).then((done) => {
+        if (serving === id) serving = undefined;
+        answer(done.ok ? { value: { result: done.value } } : { failed: done.why || "It was stopped." });
+      });
+    },
+    stop(id) {
+      if (serving === id) stopChain();
+    },
   });
 }
 /** 按了应用、文件或一项设置的快捷键。 */
@@ -266,7 +308,10 @@ function Atlas() {
   void loadRates();
   void Promise.all([loadHome(), loadAliases(), loadThings()]).then(() => {
     refreshTools();
+    setUpChains();
+    startDoorAsk();
     void startAll();
+    void openDoor();
     void startMarket((id) => (toolWindow.showing() ?? (open ? panel?.showing() : null))?.startsWith(`${id}/`) ?? false);
     void isNew().then(async (first) => {
       if (first) return openWelcome();

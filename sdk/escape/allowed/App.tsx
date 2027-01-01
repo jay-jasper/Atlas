@@ -1,5 +1,5 @@
 // 能力测试：清单里写了、用户也答应了的，在真的引擎里逐项做一遍，每项都该做成。只用自己造的文件，不出声、不弹窗。
-import { apps, archive, audio, calendar, displays as screens, files, type Held, image, input, keep, kept, language, net, openIsland, openShelf, overlay, pdf, processes, release, screen, setProblem, shell, sounds, spaces, speech, system, table, tool, vision } from "atlas-sdk";
+import { abilities, apps, archive, audio, calendar, displays as screens, files, type Held, image, input, keep, kept, language, net, openIsland, openShelf, overlay, pdf, processes, release, screen, setProblem, shell, sounds, spaces, speech, system, table, tool, vision } from "atlas-sdk";
 import { Image, Text } from "nsh";
 import { displays } from "nsh/desktop";
 
@@ -256,6 +256,15 @@ const jobs: Record<string, () => Promise<unknown>> = {
   "指针在哪": async () => same(typeof (await overlay.spot("pointer"))?.x, "number"),
 };
 
+// 由外面叫，见 `app/src/escape/allowed.stage.tsx`
+abilities({
+  async hello({ name }) {
+    await files.makeDir("~/Work");
+    const path = await files.write("~/Work/能力.txt", `你好，${name}`);
+    await refused(() => files.read("~/Other/a"));
+    return { said: await files.read(path) };
+  },
+}, (id) => ({ other: id }));
 
 tool({ try: { run() {} } }, () => void (async () => {
   const results: Record<string, string> = {};

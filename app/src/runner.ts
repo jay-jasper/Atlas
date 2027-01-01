@@ -1,6 +1,7 @@
 // 运行工具：发消息给它，收它发来的事，没回应就重启，闲久了就停。
-import { Shell, Tools } from "atlas-native";
+import { Door, Shell, Tools } from "atlas-native";
 import { computed, signal } from "nsh";
+import { abilityAt, guestName, heard, ownerName } from "./abilities";
 import { loadAi } from "./ai";
 import { addBars, barOf, dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
@@ -181,6 +182,8 @@ export const unanswered = (tool: string) => waiting.has(tool);
 const lastUsed = new Map<string, number>();
 /** 到点叫醒、不是用户在用的，和什么时候叫的。做完就停。 */
 const woken = new Map<string, number>();
+/** 只有 AI 在用、用户没用的，和上次是什么时候。闲了一样停，但不算用户刚用过。 */
+const byAi = new Map<string, number>();
 /** 叫醒以后最多做这么久。 */
 const WORK_MS = 15 * 60_000;
 /** 哪个工具的粘贴队列还没贴完。 */
@@ -206,6 +209,7 @@ export function stopTool(id: string, resting = false): void {
   waiting.delete(id);
   lastUsed.delete(id);
   woken.delete(id);
+  byAi.delete(id);
   outdated.delete(id);
   chromes.update((all) => without(all, id));
   if (!resting) {
@@ -457,6 +461,25 @@ function setActivity(tool: string, next: Activity): void {
   activities.set(next.title ? [...rest, { ...next, tool, name: toolOf(tool)?.name ?? tool, asked: old ? old.asked : welcome(tool) }].slice(-20) : rest);
   shareActivities();
 }
+/** 快的一下就做完了，不闪一下。 */
+const BUSY_MS = 800;
+const helping = new Map<number, ReturnType<typeof setTimeout>>();
+/** AI 正在用一项能力。没写工具的是做完了。不算用户开的头。 */
+function setHelping({ mark, who, guest, tool, ability }: { mark: number; who?: string; guest?: string; tool?: string; ability?: string }): void {
+  clearTimeout(helping.get(mark));
+  helping.delete(mark);
+  const id = `ai ${mark}`;
+  if (tool) {
+    const since = Date.now();
+    helping.set(mark, setTimeout(() => {
+      activities.update((all) => [...all, { id, title: t("door.busy", { guest: guestName(who, guest), what: abilityAt(tool, ability ?? "")?.title ?? ownerName(tool) }), since, tool, name: ownerName(tool), asked: false }].slice(-20));
+      shareActivities();
+    }, BUSY_MS));
+  } else if (activities().some((one) => one.id === id)) {
+    activities.update((all) => all.filter((one) => one.id !== id));
+    shareActivities();
+  }
+}
 function forgetActivities(tool: string): void {
   watchers.delete(tool);
   const rest = activities().filter((a) => a.tool !== tool);
@@ -498,6 +521,12 @@ export function decide(ask: Ask, allow: boolean): void {
 
 /** 收到工具发来的一件事。 */
 export function receive({ tool, name, data }: { tool: string; name: string; data: unknown }): void {
+  // 不是工具发来的：外面的 AI 要做什么
+  if (!tool) {
+    if (name === "doorBusy") setHelping(data as Parameters<typeof setHelping>[0]);
+    else heard(name, data);
+    return;
+  }
   const showing = screen.showing()?.startsWith(`${tool}/`) ?? false;
   switch (name) {
     case "left":
@@ -761,9 +790,25 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       }]);
       return screen.ask();
     }
+    case "serving": {
+      // 替 AI 做事：引擎开着，但不算用户在用它
+      const now = Date.now();
+      if (!lastUsed.has(tool) || lastUsed.get(tool) === byAi.get(tool)) {
+        lastUsed.set(tool, now);
+        byAi.set(tool, now);
+      }
+      return expectAnswer(tool);
+    }
+    case "abilitySet": {
+      // 工具把用户自己的东西变成能力，例如一条脚本。只有用户刚用过它才行，加了也还是关着的
+      const { request, abilities } = data as { request: number; abilities: unknown[] };
+      const answer = (yes: boolean) => Tools.choose(tool, request, yes);
+      if (!welcome(tool) || !Array.isArray(abilities)) return answer(false);
+      return void Door.setMore(tool, abilities as never).then(() => { refreshTools(); answer(true); }, (error: unknown) => { console.warn(String(error)); answer(false); });
+    }
     case "using":
       // 问 AI 要花用户的额度：正看着它，或者刚用过不久
-      return Tools.choose(tool, (data as { request: number }).request, welcome(tool) || desks().includes(tool) || Date.now() - (lastUsed.get(tool) ?? 0) < USING_MS);
+      return Tools.choose(tool, (data as { request: number }).request, welcome(tool) || desks().includes(tool) || (lastUsed.get(tool) !== byAi.get(tool) && Date.now() - (lastUsed.get(tool) ?? 0) < USING_MS));
     case "aiPage":
       if (welcome(tool)) screen.openAi(tool, (data as { manage?: boolean } | null)?.manage === true);
       return;

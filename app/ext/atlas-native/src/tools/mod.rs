@@ -1,7 +1,10 @@
 //! 工具：清单、权限、安装记录、运行。
 
+pub mod abilities;
 pub mod calls;
 mod claims;
+pub mod doing;
+pub mod door;
 pub mod manifest;
 mod net;
 pub mod market;
@@ -119,12 +122,21 @@ pub fn describe(id: &str, tool: &Installed, wanted: &[String]) -> Value {
         "platforms": if m.platforms.is_empty() { json!(manifest::SYSTEMS) } else { json!(m.platforms) },
         "menuBar": m.menu_bar.as_ref().map(|b| json!({ "icon": b.icon.as_deref().map(file), "command": b.command, "note": b.note.pick(mine), "suggested": b.suggested, "menu": manifest::menu(&b.menu, mine), "hears": b.hears, "more": b.more.iter().map(|one| one_bar(one, mine, &tool.folder)).collect::<Vec<_>>() })), "commands": commands.collect::<Vec<_>>(),
         "looks": m.looks.iter().map(|l| json!({ "id": l.id, "name": l.name.pick(mine), "font": l.font, "light": l.light, "dark": l.dark })).collect::<Vec<_>>(),
-        "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "permissions": permissions.collect::<Vec<_>>(),
+        "settings": settings.collect::<Vec<_>>(), "results": m.results.is_some(), "abilities": m.abilities.iter().chain(&door::more_of(id)).map(|one| ability(id, one, mine)).collect::<Vec<_>>(), "permissions": permissions.collect::<Vec<_>>(),
     });
     if let (Some(all), Value::Object(rest)) = (all.as_object_mut(), rest) {
         all.extend(rest);
     }
     all
+}
+
+/// 给界面看的一项能力。`describe` 是交给 AI 的原文，用户打开前能看到。
+fn ability(tool: &str, one: &abilities::Ability, mine: &[String]) -> Value {
+    let input = one.input.iter().map(|(key, field)| {
+        let title = field.title.pick(mine);
+        json!({ "id": key, "title": if title.is_empty() { key } else { title }, "type": field.kind, "describe": field.describe, "optional": field.optional || !field.default.is_null(), "default": field.default, "options": field.options })
+    });
+    json!({ "id": one.id, "title": one.title.pick(mine), "name": abilities::name(tool, &one.id), "describe": one.describe, "effect": one.effect, "private": one.private, "input": input.collect::<Vec<_>>(), "output": one.output })
 }
 
 /// 详情页上的介绍：有长的看长的。

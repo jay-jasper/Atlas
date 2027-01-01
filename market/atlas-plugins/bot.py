@@ -38,6 +38,7 @@ ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 SYSTEMS = ("macos", "windows")
+EFFECTS = ("read", "add", "change", "send")
 FILE = re.compile(r"-(macos|windows|linux)(?:-(aarch64|x86_64))?\.atlasplugin$")
 
 
@@ -153,6 +154,12 @@ def check_manifest(manifest, tool_id):
         need(isinstance(listed, list) and all(name in SYSTEMS for name in listed), f"platforms 只能写 {'、'.join(SYSTEMS)}：{listed}")
     for command in manifest.get("commands", []):
         need(command.get("mode") in ("action", "view", "window"), f"命令 {command.get('id')} 的 mode 要是 action、view 或 window")
+    abilities = manifest.get("abilities", [])
+    need(isinstance(abilities, list) and len(abilities) <= 12 and all(isinstance(one, dict) for one in abilities), "abilities 要写成一列，最多 12 项")
+    need(not abilities or order(manifest["atlasApi"]) >= [1, 7], "写了 abilities，atlasApi 要写 1.7 或更新的")
+    for one in abilities:
+        need(one.get("effect") in EFFECTS, f"能力 {one.get('id')} 的 effect 要是 {'、'.join(EFFECTS)}")
+        need(isinstance(one.get("id"), str) and one.get("title") and 0 < len(str(one.get("describe", "")).strip()) <= 600, f"能力 {one.get('id')} 要有 title 和 describe，describe 最多 600 个字")
     permissions = manifest.get("permissions", {})
     need(isinstance(permissions, dict), "permissions 要写成 {权限: 用途}")
     for name, why in permissions.items():
@@ -285,6 +292,7 @@ def inspect(tool_id, author=None):
     version = {
         "version": manifest["version"], "atlasApi": manifest["atlasApi"], "background": bool(manifest.get("background")),
         "platforms": manifest.get("platforms", []), "permissions": manifest.get("permissions", {}),
+        "abilities": {one["id"]: {key: one[key] for key in ("effect", "describe")} for one in manifest.get("abilities", [])},
         "files": files, "published": int(time.time() * 1000), "notes": (release.get("body") or "").strip()[:2000],
     }
     return {
@@ -299,10 +307,18 @@ def state(tool_id):
     return json.loads(file.read_text()) if file.exists() else None
 
 
+def for_ai(old, new):
+    """AI 能用它做的事里，新来的和改过的。`describe` 是说给 AI 听的，会夹带指令，要人看。"""
+    before = old["versions"][0].get("abilities", {}) if old and old["versions"] else {}
+    changed = {name: one for name, one in new["version"].get("abilities", {}).items() if before.get(name) != one}
+    kinds = {"send": "**会把内容发出这台电脑**", "change": "**会改或删东西**", "add": "只新增", "read": "只看"}
+    return [f"AI 能用的“{name}”，{kinds[one['effect']]}：{' '.join(one['describe'].split())}" for name, one in sorted(changed.items(), key=lambda pair: list(kinds).index(pair[1]["effect"]))]
+
+
 def questions(old, new):
     """哪些事要官方决定。"""
     if not old:
-        return ["首次收录"]
+        return ["首次收录", *for_ai(None, new)]
     asks = []
     if (old["repoId"], old["ownerId"]) != (new["repoId"], new["ownerId"]):
         asks.append("仓库换了主人，或者不是原来那个仓库")
@@ -310,7 +326,7 @@ def questions(old, new):
     more = sorted(set(new["version"]["permissions"]) - set(before))
     if more:
         asks.append("多要了权限：" + "、".join(more))
-    return asks
+    return asks + for_ai(old, new)
 
 
 def merged(old, new):

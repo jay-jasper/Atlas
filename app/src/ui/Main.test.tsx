@@ -631,3 +631,69 @@ test("应用市场：这台电脑装不了的不推荐，搜得到，写明原�
   expect(app.shows("系统，Windows")).toBe(true);
   expect(app.shows("仅支持 Windows")).toBe(true);
 });
+
+/** 假的门：答应过谁、开了什么记下来。 */
+const fakeDoor = (guests: Record<string, unknown>[] = [], more: Record<string, unknown> = {}) => {
+  const did: unknown[] = [];
+  const log = (name: string) => async (...all: unknown[]) => void did.push([name, ...all]);
+  return {
+    did,
+    native: {
+      "Door.begin": async () => true, "Door.state": async () => ({ guests, sessions: [], log: [], ...more }), "Door.apps": async () => ({ apps: { claude: guests.length ? "here" : "none", codex: "none" }, copy: "{}" }),
+      ...Object.fromEntries(["join", "admit", "remove", "switch", "askAgain", "setFolders", "decide", "clearLog", "setChains"].map((name) => [`Door.${name}`, log(name)])),
+    },
+  };
+};
+const claude = { id: "claude", name: "Claude Code", known: true, yes: true, live: true, folders: [], on: ["todo/list"], changed: [], quiet: [] };
+
+test("让 AI 用 Atlas：没接 AI 也看得到；点连接就登记，打开一项，能看到交给 AI 的原文", async () => {
+  const first = fakeDoor();
+  let app = await stage({ ...fakeAi().native, ...first.native });
+  await app.host.send("door", null as never);
+  await app.press("role:tab[AI]");
+  await app.press("role:radio[让 AI 用 Atlas]");
+  await app.press("role:button[连接，Claude Code]");
+  await app.wait(50);
+  expect(first.did).toEqual([["join", "claude", true]]);
+  const { native, did } = fakeDoor([claude], { sessions: [{ id: 7, who: "claude", name: "Claude Code", began: 1, steps: 2 }], log: [{ at: 1, who: "claude", name: "Claude Code", tool: "todo", ability: "list", ok: true }] });
+  app = await stage({ ...fakeAi().native, ...native, "Door.steps": () => [{ tool: "todo", ability: "list", input: {}, from: {} }, { tool: "todo", ability: "add", input: { title: "买菜" }, from: {} }] });
+  await app.host.send("door", null as never);
+  await app.press("role:tab[AI]");
+  await app.press("role:radio[让 AI 用 Atlas]");
+  await app.waitFor("text:Claude Code 可以使用的功能");
+  expect(["第三方工具", "仅查看、会提供私人内容", "新增内容、每次询问", "已完成"].map((text) => app.shows(text))).toEqual([true, true, true, true]);
+  await app.press("role:switch[加一件待办]");
+  await app.press("role:button[提供给 AI 的说明，加一件待办]");
+  expect(app.shows("Add one.")).toBe(true);
+  await app.press("role:button[存为“连着做”，Claude Code]");
+  await app.waitFor("role:button[运行一次并保存]");
+  await app.type("label:名称", "买菜");
+  await app.press("role:button[运行一次并保存]");
+  await app.wait(300);
+  expect(did).toEqual([["switch", "claude", "todo/add", true]]);
+  const [saved] = JSON.parse(app.storage().prefs!).chains;
+  expect([saved.name, saved.steps.length, saved.steps[1].input]).toEqual(["买菜", 2, { title: { is: "fixed", value: "买菜" } }]);
+});
+
+test("AI 要做一件事：写真的内容；刚弹出来点了不算；对方不要了就撤掉；没有“以后都允许”的不显示", async () => {
+  const { native, did } = fakeDoor([claude]);
+  const app = await stage({ ...fakeAi().native, ...native });
+  await app.host.send("door", null as never);
+  const ask = (ask: number, more = {}) => app.host.send("tool", { tool: "", name: "doorAsk", data: { ask, who: "claude", guest: "Claude Code", tool: "todo", ability: "add", input: { title: "寄合同" }, files: [], quiet: true, read: [], label: null, ...more } } as never);
+  await ask(1);
+  await app.waitFor("text:寄合同");
+  expect(["Claude Code 想在“待办”中执行操作", "role:button[始终允许]", "第三方工具"].map((text) => app.shows(text))).toEqual([true, true, true]);
+  await app.press("role:button[允许]");
+  expect(did).toEqual([]);
+  await app.wait(700);
+  await app.press("role:button[允许]");
+  expect(did).toEqual([["decide", 1, "yes"]]);
+  await ask(2, { quiet: false, files: ["/Users/me/a.png"], read: ["todo/list"] });
+  await app.waitFor("text:需要使用的文件不在可直接使用的文件夹中");
+  expect(app.shows("/Users/me/a.png")).toBe(true);
+  expect([app.shows("role:button[始终允许]"), app.shows("刚刚读取过：看待办")]).toEqual([false, true]);
+  await app.host.send("tool", { tool: "", name: "doorDrop", data: { ask: 2 } } as never);
+  await app.wait(100);
+  expect(app.shows("/Users/me/a.png")).toBe(false);
+  expect(did.length).toBe(1);
+});

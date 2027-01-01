@@ -1,4 +1,4 @@
-// “AI”页：接一次，获准的工具都能用。没接时只有怎么接；接了以后分四栏：我的、接更多、谁在用、用量。
+// “AI”页：接一次，获准的工具都能用。没接时只有怎么接；接了以后分五栏：我的、接更多、谁在用、用量、让 AI 用 Atlas。
 import { Ai } from "atlas-native";
 import { cleanup, effect, openUrl, resource, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
@@ -8,14 +8,16 @@ import { pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
 import { toolOf } from "../tools";
+import { hasDoor } from "../abilities";
 import { Connect, KeyForm } from "./AiConnect";
+import { AiDoor } from "./AiDoor";
 import { Answer, colorOf, Mark, Note, opened, Part, Said, tab, triedOf, tryOne } from "./AiParts";
 import { askers, Usage, Who } from "./AiUsage";
 import { accent, Button, Buttons, Choice, fieldStyle, Group, Line, Segments, Symbol, Toggle } from "./parts";
 import { PrefToggle, Sure } from "./Pref";
 
 /** 从搜索里点过来的那一项在哪一栏。 */
-const WHERE = { "ai.main": "mine", "ai.spare": "mine", "pref.askTab": "mine", "ai.linked": "mine", "ai.more": "more", "ai.byKey": "more", "ai.who": "who", "ai.usage": "usage" } as const;
+const WHERE = { "ai.main": "mine", "ai.spare": "mine", "pref.askTab": "mine", "ai.linked": "mine", "ai.more": "more", "ai.byKey": "more", "ai.who": "who", "ai.usage": "usage", "ai.door": "door" } as const;
 
 export function AiPage(props: { install: (tool: string) => void }) {
   void loadAi();
@@ -23,17 +25,25 @@ export function AiPage(props: { install: (tool: string) => void }) {
     for (const [key, where] of Object.entries(WHERE)) if (isSought(key)) tab.set(where);
   });
   return (
-    <If when={ai().links.length} else={<><Note>{t("ai.intro")}</Note><Connect first /></>}>
+    <If when={ai().links.length} else={
+      <>
+        {/* 没接 AI 也能让别的 AI 来用 Atlas */}
+        <If when={hasDoor()}><Segments colors={pageColors()} label="AI" value={tab() === "door" ? "door" : "mine"} onChange={(next) => tab.set(next)} options={[{ value: "mine" as const, title: t("ai.tab.first") }, { value: "door" as const, title: t("ai.door") }]} /></If>
+        <If when={tab() === "door"} else={<><Note>{t("ai.intro")}</Note><Connect first /></>}><AiDoor /></If>
+      </>
+    }>
       <Segments colors={pageColors()} label="AI" value={tab()} onChange={(next) => tab.set(next)} options={[
         { value: "mine", title: t("ai.tab.mine"), count: ai().links.length },
         { value: "more", title: t("ai.tab.more") },
         { value: "who", title: t("ai.tab.who"), count: askers().length },
         { value: "usage", title: t("ai.usage") },
+        ...(hasDoor() || toolOf("atlas.chat")?.enabled ? [{ value: "door" as const, title: t("ai.door") }] : []),
       ]} />
       <If when={tab() === "mine"}><Mine install={props.install} /></If>
       <If when={tab() === "more"}><Connect first={false} /></If>
       <If when={tab() === "who"}><Who /></If>
       <If when={tab() === "usage"}><Usage /></If>
+      <If when={tab() === "door"}><AiDoor /></If>
     </If>
   );
 }

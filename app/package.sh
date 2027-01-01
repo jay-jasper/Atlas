@@ -17,6 +17,8 @@ if [ -z "$1" ]; then export ATLAS_LOCAL=1; else unset ATLAS_LOCAL; fi
 (cd ai && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
 # 替工具读写文件、跑命令的能力程序，见 app/work
 (cd work && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
+# 让外面的 AI 用上能力的传话程序，见 app/mcp
+(cd mcp && RUSTFLAGS="--remap-path-prefix $HOME=~" MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked)
 # 靠苹果自带能力的那些：电池、应用、正在播放，见 app/senses
 senses/build.sh
 nsh package App.tsx --target macos --out .nsh/out -v > .nsh/package.log 2>&1 || { tail -40 .nsh/package.log >&2; exit 1; }
@@ -30,7 +32,7 @@ APP=.nsh/out/Atlas.app
 rm -rf "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Resources/tools"
 mkdir -p "$APP/Contents/Helpers"
-cp ai/target/release/atlas-ai work/target/release/atlas-work senses/target/release/atlas-{senses,links} "$APP/Contents/Helpers/"
+cp ai/target/release/atlas-ai mcp/target/release/atlas-mcp work/target/release/atlas-work senses/target/release/atlas-{senses,links} "$APP/Contents/Helpers/"
 for tool in $bundled; do cp -R "../tools/$tool/dist" "$APP/Contents/Resources/tools/$tool"; done
 if [ -n "$1" ]; then
   # 能力程序替 Atlas 开摄像头、麦克风、日历，也要这几项

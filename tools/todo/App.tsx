@@ -1,5 +1,6 @@
 import { type Action, colors, copyText, List, menuBar, notify, openCommand, openWindow, perform, say, searchText, setSearchText, setting, toast, tool, widget } from "atlas-sdk";
 import { effect, resource, Scroll, Storage, Text, untracked } from "nsh";
+import "./abilities";
 import { goneOf, openSource, reveal, take } from "./inbox";
 import { barNow, menuOf } from "./bar";
 import { able, CALENDAR, look as lookAround, toCalendar } from "./deeds";

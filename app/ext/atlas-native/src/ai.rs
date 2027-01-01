@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{ChildStdin, Command, Stdio},
     sync::{
-        LazyLock, Mutex, MutexGuard,
+        Arc, LazyLock, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use crate::{
     data,
     program::child::{self, Group},
-    tools::{calls::Reply, runner, with_store},
+    tools::{calls::Reply, door::Talk, runner, with_store},
     veil::Veil,
 };
 
@@ -257,9 +257,11 @@ struct Job {
     link: String,
     text: String,
     veil: Veil,
+    /// 这次能用能力，准不准都由它管。没了就断开。
+    talk: Option<Arc<Talk>>,
     /// 工具自己给的函数叫什么，由它自己做。
     tools: Vec<String>,
-    /// 用过函数了，不能换一家从头再来：会做两遍。
+    /// 用过能力或函数了，不能换一家从头再来：会做两遍。
     used: bool,
     finish: Finish,
 }
@@ -364,7 +366,7 @@ impl Helper {
 }
 
 /// 交给小程序一件事。返回编号，取消用。
-fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, tools: Vec<String>, finish: Finish) -> Option<String> {
+fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, (talk, tools): (Option<Talk>, Vec<String>), finish: Finish) -> Option<String> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
     wanted["id"] = json!(id);
@@ -372,7 +374,7 @@ fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, tools:
     now.used = Some(Instant::now());
     let started = now.start();
     if started.is_ok() && now.write(&wanted) {
-        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), veil, tools, used: false, finish });
+        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), veil, talk: talk.map(Arc::new), tools, used: false, finish });
         return Some(id);
     }
     drop(now);
@@ -406,8 +408,11 @@ fn heard(said: &Value) {
             drop(now);
             return runner::send(tool, "ai.call".into(), json!({ "id": ask, "n": call["n"], "name": call["name"], "input": input }));
         }
+        let talk = job.talk.clone();
         drop(now);
-        return used(id, &call["n"], Err("no such tool".into()));
+        let Some(talk) = talk else { return used(id, &call["n"], Err("no such tool".into())) };
+        let (id, n) = (id.to_owned(), call["n"].clone());
+        return talk.call(call["name"].as_str().unwrap_or_default(), &input, Box::new(move |done| used(&id, &n, done)));
     }
     if let Some(secret) = said["secret"].as_str() {
         let link = now.jobs.get(id).map(|job| job.link.clone()).unwrap_or_default();
@@ -477,7 +482,7 @@ fn each_text(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
         _ => value.clone(),
     }
 }
-/// 一个函数做完了，交回给 AI。发出去的一样要遮。
+/// 一项能力做完了，交回给 AI。发出去的一样要遮。
 fn used(id: &str, n: &Value, done: Result<Value, String>) {
     let text = done.map_or_else(|why| format!("Failed: {why}"), |value| value.as_str().map_or_else(|| value.to_string(), str::to_owned));
     let mut now = helper();
@@ -511,7 +516,7 @@ fn turn(tool: &str) {
 /// 等它做完。在工作线程上用。
 fn wait(wanted: Value, link: &str, seconds: u64) -> Result<Value, String> {
     let (to, from) = mpsc::channel();
-    let id = give(wanted, "", "", link, Veil::default(), vec![], Box::new(move |done| _ = to.send(done)));
+    let id = give(wanted, "", "", link, Veil::default(), (None, vec![]), Box::new(move |done| _ = to.send(done)));
     let done = from.recv_timeout(Duration::from_secs(seconds)).unwrap_or_else(|_| {
         if let Some(id) = id {
             let mut now = helper();
@@ -657,10 +662,12 @@ fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply
     let model = data["model"].as_str().filter(|one| own && !one.is_empty()).unwrap_or(link.model(data["size"] == "fast")).to_owned();
     let (veil, system, turns) = veiled(&link, &data);
     let wanted = json!({ "do": "ask", "link": link.given(), "model": model, "system": system, "turns": turns, "keep": data["keep"], "session": data["session"], "shape": data["shape"] });
+    // 只有“AI 对话”能用能力，而且要用户给它打开过。
+    let talk = if tool == "atlas.chat" && data["abilities"] == true && link.hands() { Talk::begin() } else { None };
     let own = functions(&data["tools"]).unwrap_or_default();
     let names: Vec<_> = own.iter().filter_map(|one| one["name"].as_str().map(str::to_owned)).collect();
     let mut wanted = wanted;
-    wanted["tools"] = json!(own);
+    wanted["tools"] = own.into_iter().chain(talk.iter().flat_map(|(_, tools)| json!(tools).as_array().cloned().unwrap_or_default())).collect();
     let ask = data["id"].as_str().unwrap_or_default().to_owned();
     let (id, from) = (link.id.clone(), tool.clone());
     let finish: Finish = Box::new(move |done| {
@@ -681,7 +688,7 @@ fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply
             }
         }
     });
-    give(wanted, &from, &ask, &link.id, veil, names, finish);
+    give(wanted, &from, &ask, &link.id, veil, (talk.map(|(talk, _)| talk), names), finish);
 }
 
 // ---- 界面来找 ----
@@ -733,6 +740,10 @@ pub fn find() -> Result<Value, String> {
 /// 打开终端，让用户自己登录那个命令。
 pub fn sign_in(kind: &str) -> Result<(), String> {
     wait(json!({ "do": "terminal", "link": { "kind": kind } }), "", 60).map(drop)
+}
+/// 用一个命令自己的办法登记 `atlas` 这个 MCP 服务；空的是去掉。
+pub fn register(kind: &str, server: &[String]) -> Result<(), String> {
+    wait(json!({ "do": "register", "link": { "kind": kind }, "server": server }), "", 60).map(drop)
 }
 /// 在浏览器里登录一家，好了就存下来。`id` 是重新登录哪一家。
 pub fn login(id: Option<&str>, given: &Value) -> Result<String, String> {

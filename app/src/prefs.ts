@@ -22,9 +22,12 @@ export type Source = (typeof SOURCES)[number];
 export interface Hidden { id: string; title: string }
 /** 用户自己配的一套颜色，至少有一版。 */
 export interface MyTheme { id: string; name: string; font?: Font; light?: Palette; dark?: Palette }
-/** 连着做的一步。`wait` 的 `value` 是秒数。 */
-export interface Step { kind: "command" | "open" | "wait"; value: string; title: string }
-export interface Chain { id: string; name: string; steps: Step[]; hotkey?: string }
+/** 一格参数从哪来：写死的，做的时候问我，选中的文字，选中的文件，前面第几步给的里面的哪一处。 */
+export type From = { is: "fixed"; value: unknown } | { is: "ask" } | { is: "text" } | { is: "files" } | { is: "step"; step: number; at: (string | number)[] };
+/** 连着做的一步。`wait` 的 `value` 是秒数，`ability` 的是 `工具/能力`，`ai` 的是一句要求。 */
+export interface Step { kind: "command" | "open" | "wait" | "ability" | "ai"; value: string; title: string; input?: Record<string, From> }
+/** `tell` 是写给 AI 的说明，写了才能把整条交给 AI 用。 */
+export interface Chain { id: string; name: string; steps: Step[]; hotkey?: string; tell?: string }
 export type NoticeWay = "quiet" | "toast" | "off";
 
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -34,7 +37,12 @@ export const isMyTheme = (value: unknown): value is MyTheme => {
   const it = value as MyTheme | null;
   return typeof it?.id === "string" && typeof it.name === "string" && (it.light !== undefined || it.dark !== undefined) && [it.light, it.dark].every((one) => one === undefined || isPalette(one));
 };
-const STEPS = ["command", "open", "wait"];
+const STEPS = ["command", "open", "wait", "ability", "ai"];
+const isFrom = (from: unknown): from is From => {
+  const it = from as { is?: string; step?: unknown; at?: unknown } | null;
+  return ["fixed", "ask", "text", "files"].includes(it?.is ?? "") || (it?.is === "step" && Number.isInteger(it.step) && (it.step as number) >= 0 && Array.isArray(it.at) && it.at.every((key) => typeof key === "string" || typeof key === "number"));
+};
+const isStep = (step: Step | null) => STEPS.includes(step?.kind ?? "") && typeof step!.value === "string" && typeof step!.title === "string" && (step!.input === undefined || (typeof step!.input === "object" && step!.input !== null && Object.values(step!.input).every(isFrom)));
 
 export const PREFS = {
   // 打开在哪、说话的样子
@@ -106,7 +114,7 @@ export const PREFS = {
   /** 小窗里的常用命令，也可以是应用、文件。空的是跟着首页。 */
   barQuick: list<string>([]),
   // 连着做
-  chains: list<Chain>([], (it) => typeof it.id === "string" && typeof it.name === "string" && Array.isArray(it.steps) && it.steps.every((step) => STEPS.includes(step?.kind) && typeof step.value === "string" && typeof step.title === "string")),
+  chains: list<Chain>([], (it) => typeof it.id === "string" && typeof it.name === "string" && (it.tell === undefined || typeof it.tell === "string") && Array.isArray(it.steps) && it.steps.every(isStep)),
 } satisfies Record<string, Rule<never> | Rule<unknown>>;
 
 export type PrefName = keyof typeof PREFS;

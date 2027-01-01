@@ -189,6 +189,7 @@ async fn work(what: String, d: Value) -> Done<Value> {
         // 找命令可能要问一遍终端，不挡着别的
         "find" => blocking(|| Ok(command::found())).await,
         "status" => blocking(move || Ok(command::status(&link.kind))).await,
+        "register" => blocking(move || command::register(&link.kind, &d["server"])).await,
         "terminal" => blocking(move || command::sign_in(&link.kind)).await,
         _ => Err(Trouble { why: "other", text: format!("unknown: {what}") }),
     }

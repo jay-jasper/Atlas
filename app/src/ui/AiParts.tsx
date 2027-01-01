@@ -33,7 +33,7 @@ export function Part(props: { title: string; note?: string; children?: JSX.Eleme
 }
 
 /** 停在哪一栏。 */
-export const tab = signal<"mine" | "more" | "who" | "usage">("mine");
+export const tab = signal<"mine" | "more" | "who" | "usage" | "door">("mine");
 /** 正点开着的那一家。刚接好的自己打开，好让用户看一眼选了什么模型。 */
 export const opened = signal<string | null>(null);
 export function show(id: string): void {

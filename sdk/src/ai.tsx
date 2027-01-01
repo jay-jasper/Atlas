@@ -52,6 +52,8 @@ export interface AiQuestion {
   /** 还会接着聊：本机命令那边留着这次对话，下次把 `session` 带回去。 */
   keep?: boolean;
   session?: string;
+  /** 让 AI 用用户在“AI”页给它打开的能力。只有官方的“AI 对话”能用，别的工具写了没有效果。 */
+  abilities?: boolean;
 }
 export interface AiAnswer<T = unknown> {
   text: string;

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
+    abilities,
     manifest::{Command, Manifest, Problem, Text, arguments_fit, is_inside, is_name, parse, problem},
     market::{Index, order},
     package,
@@ -261,6 +262,11 @@ impl Store {
         if let Some(reason) = self.index.blocked(&id, &manifest.version, None, None) {
             return problem("market.blocked", reason.pick(&super::runner::languages()));
         }
+        // 交给 AI 的名字不能和别的工具一样，不然不知道叫的是谁
+        let names: std::collections::HashSet<_> = self.saved.tools.iter().filter(|(other, _)| **other != id).flat_map(|(other, tool)| tool.abilities().map(|one| abilities::name(other, &one.id))).collect();
+        if let Some(one) = manifest.abilities.iter().find(|one| names.contains(&abilities::name(&id, &one.id))) {
+            return problem("manifest.ability", one.id.clone());
+        }
         let old = self.saved.tools.remove(&id);
         let mut grants: Grants = BTreeMap::new();
         for name in manifest.permissions.keys() {
@@ -452,6 +458,11 @@ impl Installed {
             Ok(manifest) => (self.manifest, self.problem) = (Some(manifest), None),
             Err(p) => (self.manifest, self.problem) = (None, Some((p.key.to_owned(), p.detail))),
         }
+    }
+
+    /// 能交给 AI 和“连着做”用的。
+    pub fn abilities(&self) -> impl Iterator<Item = &abilities::Ability> {
+        self.manifest.iter().flat_map(|m| &m.abilities)
     }
 
     /// 设置现在的值：用户改过的，没改过就是默认的。

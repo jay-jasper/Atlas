@@ -1,8 +1,9 @@
-import { ask, AtlasError, Button, Choices, colors, commands, copyText, Field, files, Form, insert, type Input, type Job, List, menuBar, openCommand, say, searchText, selection, setChrome, shell, type ShellDone, TextField, toast, tool } from "atlas-sdk";
+import { abilities, ask, AtlasError, Button, Choices, colors, commands, copyText, Field, files, Form, insert, type Input, type Job, List, menuBar, openCommand, say, searchText, selection, setChrome, shell, type ShellDone, TextField, toast, tool } from "atlas-sdk";
 import { effect, platform, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { saved } from "../shared/saved";
 import { barNow, type Beside, byUse, firstLine, fitsBar, menuOf } from "./bar";
 import { Glance } from "./Glance";
+import { offer, valuesOf } from "./offer";
 import { byName, fresh, type Header, idOf, plain, readHeader } from "./header";
 
 interface Script extends Header { id: string; path: string; name: string; hash: string }
@@ -10,6 +11,8 @@ interface Script extends Header { id: string; path: string; name: string; hash: 
 const folders = saved<string[]>("folders", []);
 /** 看过、答应运行的是哪一版。改过就要再看。 */
 const trusted = saved<Record<string, string>>("trusted", {});
+/** 用户说了 AI 也能用的，按路径。 */
+const lent = saved<string[]>("lent", []);
 const registered = saved<Record<string, string>>("registered", {});
 /** 每个跑过几次，按路径。 */
 const uses = saved<Record<string, number>>("uses", {});
@@ -44,7 +47,48 @@ async function register(list: Script[]): Promise<void> {
   }
   for (const id of Object.keys(before)) if (!now[id]) await commands.delete(id);
   if (JSON.stringify(before) !== JSON.stringify(now)) await registered.set(now);
+  await lend(list).catch((error: unknown) => console.warn(String(error)));
 }
+/** 把答应给 AI 的几个报给 Atlas。改了名字、说明和参数的，Atlas 会自动关掉，等用户再打开。 */
+async function lend(list: Script[]): Promise<void> {
+  const paths = await lent.ready;
+  if (!paths.length && !lentOnce) return;
+  lentOnce = true;
+  if (!(await abilities.set(list.filter((one) => paths.includes(one.path)).map(offer)))) throw new Error(say("未能提供给 AI，请重试", "Couldn’t make it available to AI. Try again"));
+}
+let lentOnce = false;
+/** Atlas 一个工具最多收这么多项。 */
+const MOST_LENT = 12;
+async function setLent(script: Script, on: boolean): Promise<void> {
+  // 先看过内容，不然 AI 要用时也跑不了
+  if (on && (await trusted.ready)[script.path] !== script.hash) return void openCommand("review", { id: script.id });
+  const before = await lent.ready;
+  if (on && before.filter((path) => all()?.some((one) => one.path === path)).length >= MOST_LENT) throw new Error(say(`最多允许 AI 使用 ${MOST_LENT} 个脚本，请先移除一个`, `AI can use up to ${MOST_LENT} scripts. Remove one first`));
+  await lent.set([...before.filter((path) => path !== script.path), ...(on ? [script.path] : [])]);
+  lentOnce = true;
+  try {
+    await lend(all() ?? (await load()));
+  } catch (error) {
+    await lent.set(before);
+    throw error;
+  }
+  toast(on ? say("已添加，还需在 Atlas 的“AI”页面开启", "Added. Now turn it on on the AI page in Atlas") : say("AI 已无法使用此脚本", "AI can no longer use this script"));
+}
+abilities({}, async (id, input, run) => {
+  const paths = await lent.ready;
+  const script = (await load()).find((one) => one.id === id && paths.includes(one.path));
+  if (!script) throw new Error("This script is gone.");
+  if ((await trusted.ready)[script.path] !== script.hash) throw new Error("This script has changed. Ask the user to look it over in Atlas Scripts first.");
+  // 不走 `execute`：那里一次只跑一个，会把用户正在跑的停掉
+  let [out, err] = ["", ""];
+  const mine = shell.script({ file: script.path, sha256: script.hash }, {
+    args: valuesOf(script, input), folder: script.folder, input: "", env: { ATLAS_SELECTION: "", ATLAS_FILES: "", RAYCAST: "0" },
+    onOut(piece, error) { if (error) err = (err + piece).slice(-10_000); else out = (out + piece).slice(-50_000); },
+  });
+  run.onStop(mine.stop);
+  const { code } = await mine;
+  return { code, output: plain(out), ...(err && { errors: plain(err) }) };
+});
 
 interface Going { script: Script; out: string; done?: number; problem?: string }
 const going = signal<Going | null>(null);
@@ -230,6 +274,7 @@ function All() {
         { title: say("查看内容", "Show contents"), run: () => openCommand("review", { id: one.id }) },
         ...(beside()?.path === one.path ? [{ title: say("不在菜单栏显示输出", "Stop showing output in the menu bar"), run: () => setBeside(null) }] : fitsBar(one) ? [{ title: say("在菜单栏显示输出", "Show output in the menu bar"), run: () => setBeside(one) }] : []),
         // 密码不能让 AI 填
+        ...(one.arguments.some((a) => a.type === "password") ? [] : [lent().includes(one.path) ? { title: say("不再允许 AI 使用", "Stop AI from using it"), run: () => setLent(one, false) } : { title: say("允许 AI 使用", "Let AI use it"), run: () => setLent(one, true) }]),
       ]}
       always={[
         { title: say("新建", "New"), shortcut: "mod+n", run: () => openCommand("new") },

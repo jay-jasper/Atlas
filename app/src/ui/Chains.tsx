@@ -2,20 +2,24 @@
 import { Search } from "atlas-native";
 import { computed, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { chainId, chains, deleteChain, newChain, saveChain } from "../chains";
+import { abilityGroups, CHAINS } from "../abilities";
+import { ai } from "../ai";
+import { chainId, chains, deleteChain, effectOf, firstInput, newChain, saveChain, whyNotAi } from "../chains";
 import { globalKeys, hotkeyProblem, setHotkey } from "../hotkeys";
-import { type Chain, movedTo, type Step } from "../prefs";
+import { type Chain, type Step } from "../prefs";
 import { linkOf } from "../spot";
 import { pageColors } from "../state";
 import { t } from "../text";
 import { commands } from "../tools";
 import { Button, Choice, Empty, fieldStyle, Group, KeyField, Line, Pill } from "./parts";
 import { Sure } from "./Pref";
+import { Steps, symbolOf, toolFor } from "./ChainSteps";
 import { Placed } from "./Launcher";
 
 const WAITS = [1, 2, 3, 5, 10, 30, 60];
 const waitTitle = (seconds: number) => t("chains.wait", { count: seconds });
-const SYMBOL = { command: "command", open: "arrow.up.right", wait: "clock" } as const;
+/** 搜的时候最多列几项能力。 */
+const MOST_ABILITIES = 6;
 
 export function Chains(props: { run: (id: string) => void }) {
   return (
@@ -38,7 +42,7 @@ function One(props: { chain: Chain; run: (id: string) => void }) {
   const name = () => props.chain.name || t("chains.unnamed");
   const save = (next: Partial<Chain>) => saveChain({ ...props.chain, ...next });
   const add = (step: Step) => {
-    save({ steps: [...props.chain.steps, step] });
+    save({ steps: [...props.chain.steps, firstInput(step)] });
     text.set("");
   };
   const found = computed((): Step[] => {
@@ -46,9 +50,12 @@ function One(props: { chain: Chain; run: (id: string) => void }) {
     if (!wanted) return [];
     const link = linkOf(wanted);
     if (link) return [{ kind: "open", value: link, title: link }];
-    return Search.find(wanted, 30).flatMap((hit): Step[] => (hit.kind === "app" || hit.kind === "system" ? [{ kind: "open", value: hit.kind === "app" ? hit.path : hit.id, title: hit.title }] : commands().get(hit.id)?.tool.enabled ? [{ kind: "command", value: hit.id, title: hit.title }] : [])).slice(0, 6);
+    const words = wanted.toLowerCase().split(/\s+/);
+    const can = abilityGroups().filter((group) => group.id !== CHAINS).flatMap((group) => group.all.filter((one) => words.every((word) => `${one.title} ${group.name}`.toLowerCase().includes(word))).map((one): Step => ({ kind: "ability", value: `${group.id}/${one.id}`, title: one.title })));
+    return [...can.slice(0, MOST_ABILITIES), ...Search.find(wanted, 30).flatMap((hit): Step[] => (hit.kind === "app" || hit.kind === "system" ? [{ kind: "open", value: hit.kind === "app" ? hit.path : hit.id, title: hit.title }] : commands().get(hit.id)?.tool.enabled ? [{ kind: "command", value: hit.id, title: hit.title }] : [])).slice(0, 6)];
   });
-  const missing = (step: Step) => step.kind === "command" && !commands().get(step.value)?.tool.enabled;
+  /** 要说清楚的：会改东西、会发出去；不能给 AI 的为什么。 */
+  const warns = () => { const effect = effectOf(props.chain); return props.chain.steps.some((step) => step.kind === "ability" || step.kind === "ai") && (effect === "change" || effect === "send") ? t(`chains.warn.${effect}`) : undefined; };
   return (
     <Group colors={c()}>
       <Line colors={c()} title={t("chains.name")} note={bare() ? t("hotkey.bare") : hotkeyProblem(id())}>
@@ -64,18 +71,9 @@ function One(props: { chain: Chain; run: (id: string) => void }) {
         <Button colors={c()} title={t("chains.try")} label={`${t("chains.try")}，${name()}`} onPress={() => props.run(id())} />
         <Sure title={t("chains.delete")} label={`${t("chains.delete")}，${name()}`} ask={t("chains.sure")} run={() => deleteChain(props.chain.id)} />
       </Line>
-      <Each of={props.chain.steps} key="index">
-        {(step, i) => (
-          <Placed
-            tool={commands().get(step().value)?.tool} icon={commands().get(step().value)?.icon} symbol={SYMBOL[step().kind]}
-            title={`${i() + 1}. ${step().title}`} note={missing(step()) ? t("chains.missing") : undefined}
-            at={i()} last={props.chain.steps.length - 1} move={(to) => save({ steps: movedTo(props.chain.steps, step(), to) })}
-          >
-            <Button colors={c()} title={t("launcher.remove")} label={t("chains.drop", { name: step().title })} onPress={() => save({ steps: props.chain.steps.filter((_, n) => n !== i()) })} />
-          </Placed>
-        )}
-      </Each>
-      <Line colors={c()} title={t("chains.add")}>
+      <Steps steps={props.chain.steps} save={(steps) => save({ steps })} />
+      <Line colors={c()} title={t("chains.add")} note={warns()}>
+        <If when={ai().links.length}><Button colors={c()} title={t("chains.ai")} onPress={() => add({ kind: "ai", value: "", title: t("chains.ai") })} /></If>
         <Choice colors={c()} label={t("chains.addWait")} value="" options={[{ value: "", title: t("chains.addWait") }, ...WAITS.map((n) => ({ value: String(n), title: waitTitle(n) }))]} onChange={(n) => n && add({ kind: "wait", value: n, title: waitTitle(Number(n)) })} />
         <Input
           autoCorrect={false}
@@ -90,11 +88,18 @@ function One(props: { chain: Chain; run: (id: string) => void }) {
       </Line>
       <Each of={found()} key={(step) => `${step.kind} ${step.value}`}>
         {(step) => (
-          <Placed tool={commands().get(step().value)?.tool} icon={commands().get(step().value)?.icon} symbol={SYMBOL[step().kind]} title={step().title} note={commands().get(step().value)?.tool.name} at={-1} last={-1} move={() => {}}>
+          <Placed tool={toolFor(step())} icon={step().kind === "command" ? commands().get(step().value)?.icon : undefined} symbol={symbolOf(step())} title={step().title} note={toolFor(step())?.name} at={-1} last={-1} move={() => {}}>
             <Button colors={c()} title={t("chains.addThis")} label={`${t("chains.addThis")}，${step().title}`} onPress={() => add(step())} />
           </Placed>
         )}
       </Each>
+      <If when={props.chain.steps.length}>
+        <Line colors={c()} title={t("chains.tell")} note={t(`chains.tell.${whyNotAi(props.chain) ?? "note"}`)}>
+          <If when={!whyNotAi(props.chain)}>
+            <Input autoCorrect={false} accessibilityLabel={t("chains.tell")} placeholder={t("chains.tellHint")} value={props.chain.tell ?? ""} onChange={({ value }) => save({ tell: value.slice(0, 600) || undefined })} style={{ ...fieldStyle(c()), width: 300, placeholderColor: c().sub }} />
+          </If>
+        </Line>
+      </If>
     </Group>
   );
 }
