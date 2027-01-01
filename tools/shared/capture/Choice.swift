@@ -15,5 +15,6 @@ final class Choice: NSMenuItem {
 }
 func picture(_ item: NSMenuItem, _ symbol: String) {
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-    if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
+    // 用名字找，macOS 26 的开发工具也编译得了；1 是一直显示
+    if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) { item.setValue(1, forKey: "preferredImageVisibility") }
 }
