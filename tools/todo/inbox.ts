@@ -4,12 +4,12 @@ import { inInbox, type Todo } from "./plan";
 import { type From, isLink, kindOf, sorted } from "./source";
 import { collect, todos } from "./store";
 
-const missing = () => new Error(say("文件不在这台电脑上原来的地方了", "The file isn’t where it was on this computer"));
+const missing = () => new Error(say("文件已不在这台电脑的原位置", "The file is no longer in its original location on this computer"));
 /** 回到它来的地方：打开应用、网页或文件。 */
 export async function openSource(t: Pick<Todo, "source">): Promise<void> {
   const kind = kindOf(t);
   if (kind === "app") {
-    await apps.open(t.source.slice(4)).catch((error: unknown) => { throw error instanceof AtlasError && error.code === "gone" ? new Error(say("这个应用不在这台电脑上", "That app isn’t on this computer")) : error; });
+    await apps.open(t.source.slice(4)).catch((error: unknown) => { throw error instanceof AtlasError && error.code === "gone" ? new Error(say("这台电脑上没有此应用", "That app isn’t on this computer")) : error; });
   } else if (kind === "link") await openLink(t.source);
   else {
     await files.launch(t.source).catch((error: unknown) => {
@@ -29,7 +29,7 @@ export async function goneOf(all: Todo[]): Promise<Set<string>> {
   const there = await Promise.all(paths.map((path) => files.info([path]).then(([one]) => !one?.gone, () => false)));
   return new Set(paths.filter((_, i) => !there[i]));
 }
-/** 正在用的应用；`page` 时再问浏览器开着哪一页。Windows 上还问不到。 */
+/** 正在用的应用；`page` 时再问浏览器开着哪一页。 */
 async function front(page: boolean): Promise<From | null> {
   const tab = page ? await browser.tab().catch(() => null) : null;
   if (tab) return { source: tab.url, name: tab.title };
@@ -44,7 +44,7 @@ export async function take(input: { text?: string; files?: string[] }): Promise<
   // 问不到从哪来的，东西照样收
   const from = how === "off" || input.files?.length ? null : await front(how === "page").catch(() => null);
   const all = sorted(given ? input : await selection.read(), from?.source === "app:dev.atlas.app" ? null : from);
-  if (!all.length) return toast(say("先选中文件、网址或文字", "Select a file, link or some text first"), true);
+  if (!all.length) return toast(say("请先选中文件、网址或文字", "Select a file, link or some text first"), true);
   const keyOf = (t: { title: string; memo: string; source: string; sourceName: string }) => (kindOf(t) === "file" || isLink(t) ? t.source : `${t.title}\n${t.memo}`);
   const have = new Set(todos().filter((t) => t.done === null && inInbox(t)).map(keyOf));
   const fresh = all.filter((one) => !have.has(keyOf(one)));
@@ -52,5 +52,5 @@ export async function take(input: { text?: string; files?: string[] }): Promise<
   const paths = all.filter((one) => kindOf(one) === "file").map((one) => one.source);
   if (paths.length) await files.remember(paths);
   await collect(fresh);
-  toast(fresh.length ? say(`收进来了，还有 ${have.size + fresh.length} 件没处理`, `Added. ${have.size + fresh.length} to go`) : say("已经在收件箱里了", "Already in your inbox"));
+  toast(fresh.length ? say(`已添加，还有 ${have.size + fresh.length} 件待处理`, `Added. In your inbox: ${have.size + fresh.length}`) : say("已在收件箱中", "Already in your inbox"));
 }

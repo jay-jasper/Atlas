@@ -34,7 +34,7 @@ test("网址、链接和文件名", () => {
 
 test("服务器说的错换成人话", () => {
   expect(refusal(403, "<Error><Code>AccessDenied</Code></Error>")).toBe("这个密钥没有权限（AccessDenied）");
-  expect([refusal(400, "<Error><Code>X</Code><Region>eu</Region></Error>"), refusal(500, "")]).toEqual(["区域填得不对（X）", "服务器回答：500"]);
+  expect([refusal(400, "<Error><Code>X</Code><Region>eu</Region></Error>"), refusal(500, "")]).toEqual(["区域错误（X）", "服务器返回：500"]);
 });
 
 test("从各种回答里取链接，取不到说为什么，不把用户填的写出来", () => {
@@ -47,9 +47,9 @@ test("从各种回答里取链接，取不到说为什么，不把用户填的�
   // 只给后半截时，网址里的密钥不跟着出去
   expect(link("", '{"url":"#5"}')).toBe("https://a.test/up#5");
   const told = (...args: Parameters<typeof link>) => { try { return link(...args); } catch (error) { return (error as Error).message; } };
-  expect(told("data.url", '{"status":false,"message":"相册满了"}')).toBe("没有拿到链接。它说：相册满了（200）");
-  for (const bad of ["<html>hi</html>", "", '{"url":"javascript:alert(1)"}']) expect(told("", bad)).toBe("没有拿到链接（200）");
-  expect([told("", "", 307), told("", "", 413)]).toEqual(["图床换了网址，填新的那个（307）", "文件太大，图床不收（413）"]);
+  expect(told("data.url", '{"status":false,"message":"相册满了"}')).toBe("未获取到链接。服务器返回：相册满了（200）。");
+  for (const bad of ["<html>hi</html>", "", '{"url":"javascript:alert(1)"}']) expect(told("", bad)).toBe("未获取到链接（200）");
+  expect([told("", "", 307), told("", "", 413)]).toEqual(["图床网址已更改，请填写新网址（307）", "文件太大，超出图床限制（413）"]);
 });
 
 async function run(store: Store, answers: Record<string, unknown> = {}) {
@@ -73,7 +73,7 @@ test("传完复制链接；密钥只写名字，另外带的不进提示", async
   expect(did.address).toEqual([{ url: "https://img.a.com/up", only: "net" }]);
   expect(did["net.upload"]![0]).toMatchObject({ url: "https://img.a.com/up", path: "/a/图.png", headers: { Authorization: { secret: "web.own", before: "Bearer " }, "X-Other": "another-secret" }, form: { album: ["3", "4"] }, file: { field: "file", name: "图.png" } });
   expect(did.copy).toEqual([{ text: "https://img.a.com/i/1.png" }]);
-  expect(did.toast![0].text).toBe("1 个传好了。坏.png：密钥不对，或者没有权限。它说：bad ••••（401）");
+  expect(did.toast![0].text).toBe("已上传 1 个。坏.png：密钥错误或没有权限。服务器返回：bad ••••（401）。");
 });
 
 test("云存储：签名也只写密钥的名字；试一试会删掉测试文件", async () => {
@@ -81,9 +81,9 @@ test("云存储：签名也只写密钥的名字；试一试会删掉测试文�
   await app.host.send("run", { command: "setup", input: null } as never);
   await app.wait(200);
   await app.type("id:secret", "very-secret-key");
-  await app.press("role:button[试一试]");
+  await app.press("role:button[测试]");
   await app.wait(300);
-  expect(app.shows("text:通了，能上传")).toBe(true);
+  expect(app.shows("text:连接正常，可以上传")).toBe(true);
   expect(did.set).toEqual([{ name: "s3", value: "very-secret-key", for: "https://s3.amazonaws.com" }]);
   const sign = { kind: "s3", key: "AK", secret: "s3", region: "us-east-1" };
   expect(did["net.upload"]![0]).toMatchObject({ text: "Atlas", type: "text/plain", sign });

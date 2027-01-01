@@ -1,5 +1,5 @@
 //! 把一帧帧接成长图。顶栏、底栏、侧栏、悬着的按钮不跟着滚，每接上一次就投一次票认出来，不拿它们比，长图里也只留一份。
-//! 和 Mac 上 `capture/native/scroll/Join.swift`、`Auto.swift` 是同一套算法。
+//! 和 Mac 上 `shared/scroll/Join.swift`、`Auto.swift` 是同一套算法。
 
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 

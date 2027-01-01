@@ -31,7 +31,7 @@ async function shown(start?: Row[], more: Record<string, unknown> = {}, storage:
 test("打开时没有选中的；写完马上切走也不丢字", async () => {
   const { app, by } = await shown();
   // 第一眼是对照表，没有打开哪一条
-  expect([app.shows("打这个"), app.shows("变成这个"), app.count("id:body")]).toEqual([true, true, 0]);
+  expect([app.shows("输入"), app.shows("展开为"), app.count("id:body")]).toEqual([true, true, 0]);
   await app.press("role:option[地址]");
   await app.type("id:body", "黄浦区");
   await app.press("role:option[签名]");
@@ -50,10 +50,10 @@ test("缩写重了不存，别的照存；切回来写的还在", async () => {
   await app.type("id:body", "，李");
   await app.wait(700);
   expect([by("2").keyword, by("2").body]).toEqual(["", "祝好，李"]);
-  expect(app.shows("“地址”已经用了这个缩写，缩写没有存")).toBe(true);
+  expect(app.shows("“地址”已使用此缩写，缩写未保存")).toBe(true);
   await app.press("role:option[地址]");
   await app.press("role:option[签名]");
-  expect(app.shows("“地址”已经用了这个缩写，缩写没有存")).toBe(true);
+  expect(app.shows("“地址”已使用此缩写，缩写未保存")).toBe(true);
 });
 
 test("新建：什么都没写就不留下；写了名字用第一行。删掉能撤销", async () => {
@@ -80,10 +80,10 @@ test("打字习惯：拿用户自己的片段演；正写着的不丢", async ()
   await app.press("role:option[签名]");
   await app.type("id:body", "！");
   await app.host.send("configure", null as never);
-  await app.waitFor("role:radio[打完马上]");
+  await app.waitFor("role:radio[输入后立即展开]");
   expect(by("2").body).toBe("祝好！");
   expect(app.count("text:;dz")).toBeGreaterThan(2);
-  await app.press("role:radio[按空格后，去掉空格]");
+  await app.press("role:radio[按空格后展开，移除空格]");
   expect(saved()).toEqual([{ id: "when", value: "drop" }]);
 });
 
@@ -99,8 +99,8 @@ test("导出再导入：格式、置顶、应用、大小写都在；旧文件�
 
   const old = '[{"name":"旧文件","text":"旧的","keyword":"@@"}]';
   const again = await shown([], { "files.open": { name: "a.json", text: JSON.stringify([...JSON.parse(saved), ...JSON.parse(old)]), inside: [] } });
-  await again.app.press("role:button[选文件]");
-  await again.app.waitFor("text:a.json 里有 3 条新的");
+  await again.app.press("role:button[选择文件…]");
+  await again.app.waitFor("text:a.json 中有 3 条新片段");
   await again.app.press("role:status >> role:button[导入]");
   await again.app.waitUntil(() => again.rows.length === 3);
   expect(again.rows.map((r) => [r.name, r.rich, r.pinned, r.apps, r.cased, r.keyword])).toEqual([["地址", 1, 1, "a.b\nc.d", 1, ";dz"], ["签名", 0, 0, "", 0, ""], ["旧文件", 0, 0, "", 0, "@@"]]);
@@ -116,9 +116,9 @@ test("选几条一起加标签、置顶、删除；⌘↩ 插入打开的那条"
   await app.keyboard.down("mod");
   await app.press("role:option[地址]");
   await app.keyboard.up("mod");
-  expect(app.shows("选了 2 条")).toBe(true);
+  expect(app.shows("已选择 2 条")).toBe(true);
   await app.type("id:tag-all", "常用");
-  await app.press("role:button[加上]");
+  await app.press("role:button[添加]");
   await app.press("role:button[置顶]");
   expect(["1", "2"].map((id) => [by(id).tags, by(id).pinned])).toEqual([["常用", 1], ["常用", 1]]);
   await app.press("role:button[删除 2 条]");
@@ -132,29 +132,29 @@ test("暂停：缩写照样交上去，只说停了；试打框里能看它展�
   const { app } = await shown();
   const rules = () => app.host.calls().filter((one) => one.name === "text.triggers").at(-1)!.data as { triggers: unknown[]; paused: boolean; undo: boolean };
   expect([rules().triggers.length, rules().paused, rules().undo]).toEqual([1, false, true]);
-  await app.press("role:switch[打缩写就展开]");
+  await app.press("role:switch[自动展开]");
   expect([rules().triggers.length, rules().paused]).toEqual([1, true]);
-  await app.press("role:switch[打缩写就展开]");
+  await app.press("role:switch[自动展开]");
   expect(rules().paused).toBe(false);
   // 重启后还停着
   const { app: next } = await shown(undefined, {}, { paused: "-1" });
   expect((next.host.calls().filter((one) => one.name === "text.triggers").at(-1)!.data as { paused: boolean }).paused).toBe(true);
   await app.press("role:option[地址]");
-  await app.press("role:button[打 ;dz 试试]");
+  await app.press("role:button[输入 ;dz 试用]");
   await app.type("id:try", "寄到;dz");
   expect(app.value("id:try")).toBe("寄到上海市");
 });
 
 test("一条片段都没有：放几条、当场试一次；可以跳过，只来一次", async () => {
   const { app, rows } = await shown([]);
-  await app.waitFor("role:header[打几个字，换成一整段]");
+  await app.waitFor("role:header[输入几个字，展开为整段文字]");
   await app.type("label:你的邮箱", "me@example.com");
-  await app.press("role:button[放进片段库]");
+  await app.press("role:button[添加到片段库]");
   expect(rows.map((r) => [r.keyword, r.body])).toEqual([[";rq", "{date}"], [";yx", "me@example.com"]]);
   await app.type("id:try", ";yx");
   expect(app.value("id:try")).toBe("me@example.com");
   await app.press("role:button[跳过]");
-  expect(app.count("role:header[打几个字，换成一整段]")).toBe(0);
+  expect(app.count("role:header[输入几个字，展开为整段文字]")).toBe(0);
 });
 
 test("选应用时切到别的片段：选好的记在原来那条上", async () => {
@@ -217,9 +217,9 @@ test("变量显示成名字，存的还是代码；整块删得掉", async () =>
 test("安全输入：不说是谁挡的，说怎么办", async () => {
   const { app } = await shown();
   await app.host.send("text.state", { listening: true, secure: "终端" } as never);
-  await app.waitFor("text:/它打开时在用的应用是“终端”/");
+  await app.waitFor("text:/开启时正在使用“终端”/");
   expect(app.shows("text:/占/")).toBe(false);
-  expect(app.shows("text:/先离开密码框/")).toBe(true);
+  expect(app.shows("text:/先离开密码输入框/")).toBe(true);
 });
 
 test("放进去以后教一句缩写，最多三次；没放进去就说在剪贴板里", async () => {
@@ -231,11 +231,11 @@ test("放进去以后教一句缩写，最多三次；没放进去就说在剪�
     await app.keyboard.press("mod+enter");
     await app.wait(150);
   }
-  expect(said().filter((one) => one.includes("下次直接打 ;dz")).length).toBe(3);
+  expect(said().filter((one) => one.includes("下次可直接输入 ;dz")).length).toBe(3);
   const before = by("1").used;
   expect(before).toBeGreaterThan(0);
   copied = true;
   await app.keyboard.press("mod+enter");
-  await app.waitUntil(() => said().some((one) => one.includes("没有放进去，内容已复制")));
+  await app.waitUntil(() => said().some((one) => one.includes("未能插入，内容已复制")));
   expect(by("1").used).toBe(before);
 });

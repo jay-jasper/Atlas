@@ -4,9 +4,10 @@ import { cleanup, effect, keymap, resource, Scroll, type ScrollRef, signal, Text
 import { Input } from "nsh/base";
 import { spanOf } from "../chat/spans";
 import { FixTable } from "../shared/FixTable";
+import { Download } from "../shared/models";
 import { SpeechLanguage } from "../shared/speech";
 import { clock } from "../shared/units";
-import { change, changed, drop, fixes, live, meetings, options, pause, read, start, stop } from "./session";
+import { change, changed, drop, fixes, live, meetings, model, options, pause, read, start, stop } from "./session";
 import { dayText, lengthOf, markdown, question, turns, type Who, whoName } from "./text";
 
 const spanName = (n: number) => [say("今天", "Today"), say("最近七天", "Last 7 days"), say("更早", "Earlier")][n]!;
@@ -28,6 +29,9 @@ export function Library(props: { id?: string }) {
     const id = live()?.id;
     if (id) untracked(() => open.set(id));
   });
+  // 要先下载时，在开始页问；窗口关了就不下了，免得没人看着时自己开始记
+  effect(() => { if (model.now()) untracked(() => open.set("")); });
+  cleanup(model.stop);
   const spans = () => [0, 1, 2].map((n) => ({ n, all: (list() ?? []).filter((m) => spanOf(m.began) === n) })).filter((s) => s.all.length);
   keymap.bind("mod+n", () => open.set(live()?.id ?? ""), { when: "always", scope: "window" });
   return (
@@ -36,20 +40,20 @@ export function Library(props: { id?: string }) {
       side={
         <>
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 6 }}>
-            <View style={{ flex: 1 }}><SearchBox label={say("搜说过的话", "Search what was said")} value={find()} onChange={find.set} /></View>
-            <Act bare symbol="plus" title={say("记一场新的", "New meeting")} onPress={() => open.set(live()?.id ?? "")} />
+            <View style={{ flex: 1 }}><SearchBox label={say("搜索会议内容", "Search what was said")} value={find()} onChange={find.set} /></View>
+            <Act bare symbol="plus" title={say("新建会议记录", "New meeting")} onPress={() => open.set(live()?.id ?? "")} />
           </View>
           <Each of={spans()} key={(s) => s.n}>
             {(span) => (
               <>
                 <SideHead>{spanName(span().n)}</SideHead>
                 <Each of={span().all} key={(m) => m.id}>
-                  {(m) => <SideItem title={m().title} count={m().ended === null ? say("在记", "Live") : lengthOf(m())} on={open() === m().id} onPress={() => open.set(m().id)} />}
+                  {(m) => <SideItem title={m().title} count={m().ended === null ? say("记录中", "Live") : lengthOf(m())} on={open() === m().id} onPress={() => open.set(m().id)} />}
                 </Each>
               </>
             )}
           </Each>
-          <If when={list() && !list()!.length}><Text style={{ padding: 10, fontSize: 12, lineHeight: 18, color: page().sub }}>{find() ? say("没有找到", "Nothing found") : say("记过的会在这里", "Past meetings show up here")}</Text></If>
+          <If when={list() && !list()!.length}><Text style={{ padding: 10, fontSize: 12, lineHeight: 18, color: page().sub }}>{find() ? say("没有找到", "Nothing found") : say("会议记录会显示在这里", "Your meeting notes appear here")}</Text></If>
         </>
       }
     >
@@ -58,7 +62,7 @@ export function Library(props: { id?: string }) {
   );
 }
 
-const INVITE = () => say("我想把这次会议转成文字，方便会后整理。文字只存在我的电脑上，不留录音。可以吗？", "I’d like to turn this meeting into text so I can write it up afterwards. The text stays on my computer and no audio is kept. Is that OK with everyone?");
+const INVITE = () => say("我想把这次会议转成文字，方便会后整理。文字只保存在我的电脑上，不保留录音。可以吗？", "I’d like to turn this meeting into text so I can write it up afterwards. The text stays on my computer and no audio is kept. Is that OK with everyone?");
 function Begin() {
   const mics = resource(audio.mics);
   const apps = resource(audio.apps);
@@ -76,26 +80,28 @@ function Begin() {
         <View style={{ alignItems: "center", paddingHorizontal: 28, paddingTop: 20, paddingBottom: 36 }}>
           <View style={{ width: "100%", maxWidth: 520, gap: 24 }}>
             <View style={{ gap: 8 }}>
-              <Text role="header" style={{ fontSize: 26, fontWeight: 700, color: page().text }}>{say("会上说的，变成字", "Put the meeting into words")}</Text>
-              <Text style={{ fontSize: 14, lineHeight: 21, color: page().sub }}>{say("话筒里是你，电脑里的声音是对方。都在这台电脑上听写，不上传，也不留录音。", "Your microphone is you, and the computer’s sound is everyone else. It’s all transcribed on this Mac. Nothing is uploaded and no audio is kept.")}</Text>
+              <Text role="header" style={{ fontSize: 26, fontWeight: 700, color: page().text }}>{say("把会议转成文字", "Turn the meeting into text")}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 21, color: page().sub }}>{say("麦克风里是你，电脑里的声音是对方。听写在这台 Mac 上完成，不上传，也不保留录音。", "Your microphone is you, and the computer’s audio is everyone else. It’s all transcribed on this Mac. Nothing is uploaded and no audio is kept.")}</Text>
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 16 }}>
               <SpeechLanguage value={options().language || say("zh-CN", "en-US")} onChange={(language) => set({ language })} />
               <Field label={say("对方的声音", "Everyone else")}>
-                <Choices label={say("对方的声音", "Everyone else")} value={options().app} options={[{ value: "", title: say("电脑里的所有声音", "All computer audio") }, ...listed(apps(), options().app), { value: "none", title: say("不听", "Off") }]} onChange={(app) => set({ app })} />
+                <Choices label={say("对方的声音", "Everyone else")} value={options().app} options={[{ value: "", title: say("电脑里的所有声音", "All computer audio") }, ...listed(apps(), options().app), { value: "none", title: say("不记录", "Off") }]} onChange={(app) => set({ app })} />
               </Field>
-              <Field label={say("我的声音", "Me")} note={say("会议软件里静音了，这里还是听得到你。不想记的时候按暂停", "Muting yourself in the meeting app doesn’t mute you here. Press Pause instead")}>
-                <Choices label={say("我的声音", "Me")} value={options().mic} options={[{ value: "", title: say("系统现在用的话筒", "System microphone") }, ...listed(mics(), options().mic), { value: "none", title: say("不听", "Off") }]} onChange={(mic) => set({ mic })} />
+              <Field label={say("我的声音", "Me")} note={say("在会议软件里静音后，这里仍会记录你的声音。不想记录时请按“暂停”。", "Muting yourself in the meeting app doesn’t mute you here. Press Pause instead.")}>
+                <Choices label={say("我的声音", "Me")} value={options().mic} options={[{ value: "", title: say("系统当前的麦克风", "Current system microphone") }, ...listed(mics(), options().mic), { value: "none", title: say("不记录", "Off") }]} onChange={(mic) => set({ mic })} />
               </Field>
             </View>
-            <TextField label={say("会提到的名字和词", "Names and terms that may come up")} note={say("可以不写。写了会听得更准，用逗号分开", "Optional. Helps it get them right. Separate with commas")} value={words() ?? options().words} onChange={words.set} />
-            <Field label={say("总听错的词。写一次，以后每次都改对", "Words it keeps getting wrong. Add them once and they’re corrected every time")}><FixTable fixes={fixes()} onChange={(next) => perform(() => fixes.set(next))} /></Field>
+            <TextField label={say("可能提到的名字和术语", "Names and terms that may come up")} note={say("选填，可提高识别准确度，用逗号分隔", "Optional. Improves accuracy. Separate with commas")} value={words() ?? options().words} onChange={words.set} />
+            <Field label={say("经常听错的词。添加一次，以后每次都会自动更正。", "Words that are often misheard. Add them once and they’re corrected every time.")}><FixTable fixes={fixes()} onChange={(next) => perform(() => fixes.set(next))} /></Field>
             <View style={{ padding: 16, gap: 12, borderRadius: 14, backgroundColor: fade(accent(), 0.1) }}>
-              <Text style={{ fontSize: 13, lineHeight: 20, color: page().text }}>{say("先告诉在场的人，大家同意了再开始。有些地方不经同意就记录是违法的。", "Tell everyone first and start once they agree. In some places recording without consent is illegal.")}</Text>
-              <View style={{ flexDirection: "row" }}><Act symbol="doc.on.doc" title={say("复制一句话发给他们", "Copy a message to send them")} onPress={() => perform(() => copyText(INVITE()))} /></View>
-              <Toggle label={say("我会先征得大家同意", "I’ll get everyone’s consent first")} value={options().agreed} onChange={(agreed) => set({ agreed })} />
+              <Text style={{ fontSize: 13, lineHeight: 20, color: page().text }}>{say("请先告知在场的人，征得同意后再开始。在某些地区，未经同意进行记录是违法的。", "Tell everyone first and start once they agree. In some places, recording without consent is illegal.")}</Text>
+              <View style={{ flexDirection: "row" }}><Act symbol="doc.on.doc" title={say("复制征求同意的消息", "Copy a consent message")} onPress={() => perform(() => copyText(INVITE()))} /></View>
+              <Toggle label={say("我会先征得所有人同意", "I’ll get everyone’s consent first")} value={options().agreed} onChange={(agreed) => set({ agreed })} />
             </View>
-            <View style={{ flexDirection: "row" }}><Act strong symbol="record.circle" title={say("开始记", "Start")} disabled={!options().agreed} onPress={() => perform(go)} /></View>
+            <If when={!model.now()} else={<Download cancel of={model} note={say("下载完成后会自动开始记录。关闭窗口会停止下载。", "Notes start when the download finishes. Closing the window stops the download.")} />}>
+              <View style={{ flexDirection: "row" }}><Act strong symbol="record.circle" title={say("开始记录", "Start")} disabled={!options().agreed} onPress={() => perform(go)} /></View>
+            </If>
           </View>
         </View>
       </Scroll>
@@ -129,8 +135,8 @@ function One(props: { id: string; gone: () => void }) {
   let flush = async () => {};
   const whole = async () => { await flush(); return (await read(props.id))!; };
   const summary = async () => { const { meeting, lines } = await whole(); await tools.open("atlas.chat/chat", { text: question(meeting, lines) }); };
-  const save = async () => { const { meeting, lines } = await whole(); if (await files.save(`${meeting.title.replace(/[/:]/g, "-")}.md`, markdown(meeting, lines))) toast(say("存好了", "Saved")); };
-  const copy = async () => { const { meeting, lines } = await whole(); await clipboard.write({ text: markdown(meeting, lines) }); toast(say("复制好了", "Copied")); };
+  const save = async () => { const { meeting, lines } = await whole(); if (await files.save(`${meeting.title.replace(/[/:]/g, "-")}.md`, markdown(meeting, lines))) toast(say("已保存", "Saved")); };
+  const copy = async () => { const { meeting, lines } = await whole(); await clipboard.write({ text: markdown(meeting, lines) }); toast(say("已复制", "Copied")); };
   /** 点两下才删。 */
   const sure = signal(false);
   const remove = async () => {
@@ -144,10 +150,10 @@ function One(props: { id: string; gone: () => void }) {
         <>
           <DeskBar title={say("会议记录", "Meeting notes")} note={now() ? "" : `${dayText(one().meeting.began)}  ${lengthOf(one().meeting)}`}>
             <If when={!now()}>
-              <If when={can()?.length && one().lines.length}><Act symbol="wand.and.stars" title={say("让 AI 写纪要", "Write it up with AI")} onPress={() => perform(summary)} /></If>
-              <Act bare symbol="doc.on.doc" title={say("复制全文", "Copy everything")} onPress={() => perform(copy)} />
-              <Act bare symbol="square.and.arrow.down" title={say("存成文件", "Save as a file")} onPress={() => perform(save)} />
-              <Act bare={!sure()} symbol="trash" title={sure() ? say("再点一下就删", "Click again to delete") : say("删除", "Delete")} onPress={() => perform(remove)} />
+              <If when={can()?.length && one().lines.length}><Act symbol="wand.and.stars" title={say("用 AI 整理纪要", "Write minutes with AI")} onPress={() => perform(summary)} /></If>
+              <Act bare symbol="doc.on.doc" title={say("复制全部文字", "Copy all text")} onPress={() => perform(copy)} />
+              <Act bare symbol="square.and.arrow.down" title={say("保存为文件…", "Save as file…")} onPress={() => perform(save)} />
+              <Act bare={!sure()} symbol="trash" title={sure() ? say("再次点击以删除", "Click again to delete") : say("删除", "Delete")} onPress={() => perform(remove)} />
             </If>
           </DeskBar>
           <View style={{ flex: 1, flexDirection: "row" }}>
@@ -156,7 +162,7 @@ function One(props: { id: string; gone: () => void }) {
                 <View style={{ paddingHorizontal: 22, paddingBottom: 28, gap: 18 }}>
                   <Input
                     autoCorrect={false}
-                    accessibilityLabel={say("会议的名字", "Meeting name")}
+                    accessibilityLabel={say("会议名称", "Meeting name")}
                     value={naming() ?? one().meeting.title}
                     onChange={({ value }) => naming.set(value)}
                     onBlur={saveName}
@@ -167,7 +173,7 @@ function One(props: { id: string; gone: () => void }) {
                   <Each of={parts()} key={(p) => p.who}>{(part) => <Row who={part().who} time="" text={part().text} faint />}</Each>
                   <If when={!all().length && !parts().length}>
                     <Text style={{ fontSize: 14, lineHeight: 21, color: page().sub }}>
-                      {!now() ? say("这场没有听到说话", "Nothing was said in this one") : now()!.loading !== null ? say(`第一次用这种语言，正在下载 ${Math.round(now()!.loading! * 100)}%`, `Downloading this language, ${Math.round(now()!.loading! * 100)}%`) : now()!.on ? say("在听，有人说话就会出字", "Listening. Words appear when someone speaks") : say("正在准备", "Getting ready")}
+                      {!now() ? say("这次会议没有检测到语音", "No speech was detected in this meeting") : now()!.loading !== null ? say(`首次使用这种语言，正在下载 ${Math.round(now()!.loading! * 100)}%`, `First time using this language. Downloading, ${Math.round(now()!.loading! * 100)}%`) : now()!.on ? say("正在聆听，有人说话时会显示文字", "Listening. Words appear when someone speaks.") : say("正在准备", "Getting ready")}
                     </Text>
                   </If>
                 </View>
@@ -202,7 +208,7 @@ function Console() {
       <View style={{ minHeight: 52, paddingHorizontal: 16, gap: 16, borderRadius: 26, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: "0 4px 22px rgba(0, 0, 0, 0.10)" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: live()?.paused ? page().sub : "#E5484D" }} />
-          <Text accessibilityLiveRegion="none" style={{ minWidth: 44, fontSize: 15, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{live()?.paused ? say("暂停了", "Paused") : clock((now() - (live()?.began ?? now())) / 1000)}</Text>
+          <Text accessibilityLiveRegion="none" style={{ minWidth: 44, fontSize: 15, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{live()?.paused ? say("已暂停", "Paused") : clock((now() - (live()?.began ?? now())) / 1000)}</Text>
         </View>
         <Each of={sides()} key={(who) => who}>
           {(who) => (
@@ -214,7 +220,7 @@ function Console() {
         </Each>
         <View style={{ flex: 1 }} />
         <If when={live()?.on}><Act title={live()?.paused ? say("继续", "Resume") : say("暂停", "Pause")} symbol={live()?.paused ? "play.fill" : "pause.fill"} disabled={live()?.stopping} onPress={() => perform(pause)} /></If>
-        <Act strong title={live()?.stopping ? say("在收尾", "Finishing") : say("结束", "End")} symbol="stop.fill" disabled={live()?.stopping} onPress={() => perform(stop)} />
+        <Act strong title={live()?.stopping ? say("正在结束", "Finishing") : say("结束", "End")} symbol="stop.fill" disabled={live()?.stopping} onPress={() => perform(stop)} />
       </View>
     </View>
   );
@@ -227,7 +233,7 @@ function Notes(props: { id: string; first: string; handle: (flush: () => Promise
     clearTimeout(timer);
     if (!dirty) return;
     dirty = false;
-    await change(props.id, { notes: text() }).catch((error: Error) => { dirty = true; toast(say(`笔记没存上：${error.message}`, `Notes weren’t saved: ${error.message}`), true); });
+    await change(props.id, { notes: text() }).catch((error: Error) => { dirty = true; toast(say(`未能保存笔记：${error.message}`, `Couldn’t save the notes: ${error.message}`), true); });
   };
   props.handle(store);
   cleanup(() => void store());
@@ -241,7 +247,7 @@ function Notes(props: { id: string; first: string; handle: (flush: () => Promise
         <Input
           multiline
           accessibilityLabel={say("我的笔记", "My notes")}
-          placeholder={say("想到什么就写什么，会和记录存在一起", "Write as you listen. It’s kept with the transcript")}
+          placeholder={say("随时写下笔记，会和会议文字保存在一起", "Write notes as you listen. They’re saved with the transcript.")}
           value={text()}
           onChange={({ value }) => { text.set(value); dirty = true; clearTimeout(timer); timer = setTimeout(() => void store(), 400); }}
           style={{ flex: 1, fontSize: 14, lineHeight: 22, color: page().text, placeholderColor: page().sub }}

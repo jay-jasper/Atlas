@@ -12,7 +12,7 @@ struct Picture {
 
     init(_ url: URL) throws {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0, let type = CGImageSourceGetType(source) else {
-            throw Problem("不是能打开的图片", "Not an image that can be opened")
+            throw Problem("无法打开此图片", "This image can’t be opened")
         }
         self.source = source
         self.type = type as String
@@ -28,7 +28,7 @@ struct Picture {
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: min(longest ?? full, full), kCGImageSourceShouldCacheImmediately: true,
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else { throw Problem("图片读不出来", "Couldn’t read the image") }
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else { throw Problem("无法读取图片", "Couldn’t read the image") }
         return image
     }
 }
@@ -46,11 +46,11 @@ func write(_ image: CGImage, to url: URL, as type: UTType, quality: Double, info
         context.draw(image, in: all)
         image = context.makeImage() ?? image
     }
-    guard let out = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil) else { throw Problem("写不了这种格式", "Can’t write this format") }
+    guard let out = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil) else { throw Problem("无法写入此格式", "Can’t write this format") }
     var info = info
     info[kCGImageDestinationLossyCompressionQuality] = quality
     CGImageDestinationAddImage(out, image, info as CFDictionary)
-    guard CGImageDestinationFinalize(out) else { throw Problem("图片没有写成", "Couldn’t write the image") }
+    guard CGImageDestinationFinalize(out) else { throw Problem("无法写入图片", "Couldn’t write the image") }
 }
 
 /// 颜色减到最多 256 种的 PNG。先按中位数切成格子，再把误差摊给旁边的点。
@@ -137,7 +137,7 @@ func smallPNG(_ image: CGImage, colors most: Int = 256) throws -> Data {
     }
     var length = compressBound(uLong(raw.count))
     var packed = [UInt8](repeating: 0, count: Int(length))
-    guard compress2(&packed, &length, raw, uLong(raw.count), 9) == Z_OK else { throw Problem("图片没有写成", "Couldn’t write the image") }
+    guard compress2(&packed, &length, raw, uLong(raw.count), 9) == Z_OK else { throw Problem("无法写入图片", "Couldn’t write the image") }
     var file = Data([137, 80, 78, 71, 13, 10, 26, 10])
     func chunk(_ type: String, _ data: [UInt8]) {
         let body = Array(type.utf8) + data

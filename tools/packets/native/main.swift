@@ -86,11 +86,11 @@ func lookUp(_ ip: String) {
 }
 func start(_ filter: String) throws {
     stop()
-    guard !filter.hasPrefix("-") else { throw Problem("过滤写得不对", "That filter isn’t valid") }
-    guard let store = SCDynamicStoreCreate(nil, "Atlas" as CFString, nil, nil), let port = (SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any])?["PrimaryInterface"] as? String else { throw Problem("现在没有连上网络", "You’re not connected to a network") }
+    guard !filter.hasPrefix("-") else { throw Problem("过滤条件无效", "That filter isn’t valid") }
+    guard let store = SCDynamicStoreCreate(nil, "Atlas" as CFString, nil, nil), let port = (SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any])?["PrimaryInterface"] as? String else { throw Problem("未连接网络", "You’re not connected to a network") }
     try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
     unlink(pipe)
-    guard mkfifo(pipe, 0o600) == 0 else { throw Problem("建不了临时文件", "Couldn’t create a temporary file") }
+    guard mkfifo(pipe, 0o600) == 0 else { throw Problem("无法创建临时文件", "Couldn’t create a temporary file") }
     reader = open(pipe, O_RDWR)
     FileManager.default.createFile(atPath: raw.path, contents: nil, attributes: [.posixPermissions: 0o600])
     saving = try FileHandle(forWritingTo: raw)
@@ -138,8 +138,8 @@ func start(_ filter: String) throws {
     }
     let err = dataFolder.appendingPathComponent("capture.err").path
     do {
-        try asAdmin("/usr/sbin/tcpdump -i pktap,\(quoted(port)) -U -w \(quoted(pipe)) \(filter.isEmpty ? "" : quoted(filter)) >/dev/null 2>\(quoted(err)) & P=$!; /bin/sleep 1; /bin/kill -0 $P 2>/dev/null || { /bin/cat \(quoted(err)) >&2; exit 1; }", why: say("看网络数据包要管理员密码", "Watching network packets needs an admin password"))
-    } catch { stop(); throw Problem(explain(error).components(separatedBy: "\n").last { $0.contains("tcpdump:") }.map { say("过滤写得不对：", "That filter isn’t valid: ") + $0 } ?? explain(error)) }
+        try asAdmin("/usr/sbin/tcpdump -i pktap,\(quoted(port)) -U -w \(quoted(pipe)) \(filter.isEmpty ? "" : quoted(filter)) >/dev/null 2>\(quoted(err)) & P=$!; /bin/sleep 1; /bin/kill -0 $P 2>/dev/null || { /bin/cat \(quoted(err)) >&2; exit 1; }", why: say("监控网络数据包需要管理员密码", "Monitoring network packets needs an administrator password"))
+    } catch { stop(); throw Problem(explain(error).components(separatedBy: "\n").last { $0.contains("tcpdump:") }.map { say("过滤条件无效：", "That filter isn’t valid: ") + $0 } ?? explain(error)) }
     tell(["on": true, "port": port])
 }
 Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in

@@ -190,7 +190,7 @@ func check(_ out: String?) throws -> Any {
     told["大块最慢"] = "\(Int(slow * 1000))ms"
 
     if let out {
-        for (name, text, on) in [("panel", say("已经 1860 像素高。滚完按“完成”", "1860 px tall so far. Press Done when finished"), false), ("panel-why", explain(.blank), true)] {
+        for (name, text, on) in [("panel", say("当前高度 1860 像素。滚动完成后按“完成”。", "1860 px tall so far. Press Done when finished."), false), ("panel-why", explain(.blank), true)] {
             let view = Panel(auto: {}, cancel: {}, edit: {}, done: {})
             view.frame = CGRect(x: 0, y: 0, width: Panel.width, height: 440)
             view.words.stringValue = text

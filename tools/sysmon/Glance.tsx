@@ -41,8 +41,8 @@ export function Glance() {
   return (
     <If when={latest()} else={
       <View style={{ padding: 24, gap: 12, alignItems: "center" }}>
-        <Text style={{ fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>
-        <If when={problem()}><Act strong title={say("重新开始", "Restart")} onPress={() => perform(restart)} /></If>
+        <Text style={{ fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{problem() ? say(`监控程序已停止：${problem()}`, `Monitoring stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>
+        <If when={problem()}><Act strong title={say("重新启动", "Restart")} onPress={() => perform(restart)} /></If>
       </View>
     }>
       {(now) => (
@@ -74,7 +74,7 @@ export function Glance() {
                     <View role="group" style={{ paddingBottom: 6, gap: 6 }}>
                       <View style={{ flexDirection: "row", gap: 10 }}>
                         <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{disk().name}</Text>
-                        <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`剩 ${sizeText(disk().free)}，共 ${sizeText(disk().size)}`, `${sizeText(disk().free)} free of ${sizeText(disk().size)}`)}</Text>
+                        <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`剩余 ${sizeText(disk().free)}，共 ${sizeText(disk().size)}`, `${sizeText(disk().free)} free of ${sizeText(disk().size)}`)}</Text>
                       </View>
                       <Bar parts={[{ share: 1 - disk().free / Math.max(disk().size, 1), color: accent() }]} />
                     </View>
@@ -114,7 +114,7 @@ function Vital(props: { symbol: string; name: string; value: string }) {
 function Meter(props: { line: Line; now: Timed; on: boolean; onPress: () => void }) {
   const s = () => props.now;
   const name = () => ({ cpu: say("处理器", "CPU"), memory: say("内存", "Memory"), network: say("网络", "Network"), gpu: say("显卡", "GPU"), disk: say("磁盘", "Disk"), power: s().battery ? say("电池", "Battery") : say("设备", "Devices") })[props.line];
-  const value = () => ({ cpu: percent(s().cpu), memory: pressure(s().memory.pressure), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: s().size ? say(`剩 ${short(s().free)}`, `${short(s().free)} free`) : "–", power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
+  const value = () => ({ cpu: percent(s().cpu), memory: pressure(s().memory.pressure), network: `↓ ${short(s().down)}`, gpu: s().gpu === null ? "–" : percent(s().gpu!), disk: s().size ? say(`剩余 ${short(s().free)}`, `${short(s().free)} free`) : "–", power: s().battery?.level === undefined ? "" : percent(s().battery!.level!) })[props.line];
   const more = () => ({ memory: percent(100 * used(s())), network: `↑ ${short(s().up)}`, disk: say(`读 ${short(s().read)}  写 ${short(s().write)}`, `R ${short(s().read)}  W ${short(s().write)}`), cpu: "", gpu: "", power: s().battery ? state(s().battery!) : say(`${devices().filter((d) => !old(d)).length} 个`, String(devices().filter((d) => !old(d)).length)) })[props.line];
   return (
     <View
@@ -157,7 +157,7 @@ function Flow(props: { now: Timed; up?: boolean }) {
         <If when={props.now.address}>
           {(address) => (
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say("内网地址", "Local address")}</Text>
+              <Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say("本地地址", "Local address")}</Text>
               <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], userSelect: "text", color: page().text }}>{address()}</Text>
             </View>
           )}
@@ -171,8 +171,8 @@ function Flow(props: { now: Timed; up?: boolean }) {
 function Users() {
   const top = () => busy(using() ?? []).slice(0, TOP);
   return (
-    <View role="list" accessibilityLabel={say("正在用网的应用", "Apps using the network")} style={{ minHeight: TOP * ROW }}>
-      <If when={top().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{stopped() ? say(`按应用记停了：${stopped()}`, `Per-app recording stopped: ${stopped()}`) : using() ? say("现在没有应用在用网", "Nothing is using the network right now") : say("正在听是谁在用，要十来秒…", "Listening for who’s using it, about ten seconds…")}</Text>}>
+    <View role="list" accessibilityLabel={say("正在使用网络的应用", "Apps using the network")} style={{ minHeight: TOP * ROW }}>
+      <If when={top().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{stopped() ? say(`按应用记录已停止：${stopped()}`, `Per-app recording stopped: ${stopped()}`) : using() ? say("目前没有应用使用网络", "No apps are using the network right now") : say("正在检测使用网络的应用，约需十秒…", "Checking which apps are using it, about ten seconds…")}</Text>}>
         <Each of={top()} key={(one) => one.app}>
           {(one) => (
             <View style={{ height: ROW, paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
@@ -201,9 +201,9 @@ function Charge(props: { now: Timed }) {
       <If when={b()}>
         {(one) => (
           <View>
-            {line(say("现在", "Now"), Math.abs(one().watts) < 0.1 ? say("没有进出", "No flow") : one().watts > 0 ? say(`充入 ${one().watts.toFixed(1)} W`, `${one().watts.toFixed(1)} W in`) : say(`用掉 ${(-one().watts).toFixed(1)} W`, `${(-one().watts).toFixed(1)} W out`))}
+            {line(say("现在", "Now"), Math.abs(one().watts) < 0.1 ? say("无充放电", "Idle") : one().watts > 0 ? say(`充入 ${one().watts.toFixed(1)} W`, `${one().watts.toFixed(1)} W in`) : say(`消耗 ${(-one().watts).toFixed(1)} W`, `${(-one().watts).toFixed(1)} W out`))}
             <If when={one().heat}>{(heat) => line(say("电池温度", "Battery temperature"), `${heat().toFixed(1)}°`)}</If>
-            {line(say("循环", "Cycles"), String(one().cycles))}
+            {line(say("循环次数", "Cycles"), String(one().cycles))}
           </View>
         )}
       </If>
@@ -236,7 +236,7 @@ function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "c
   };
   return (
     <View role="list" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)} style={{ minHeight: props.count * ROW }}>
-      <If when={rows().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{props.from.problem() ? say(`读不到程序列表：${props.from.problem()}`, `Couldn’t list programs: ${props.from.problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+      <If when={rows().length} else={<Text style={{ paddingHorizontal: 16, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: page().sub }}>{props.from.problem() ? say(`无法获取程序列表：${props.from.problem()}`, `Couldn’t list programs: ${props.from.problem()}`) : say("正在读取…", "Reading…")}</Text>}>
         <Each of={rows()} key={(row) => row.id}>
           {(row) => {
             const step = () => (asked()?.pid === row().pid ? props.ending.now()!.step : null);
@@ -245,8 +245,8 @@ function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "c
                 <Icon of={row()} />
                 <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>
                   {step() === "ask" ? (row().app ? say(`结束整个 ${row().name}？`, `Quit all of ${row().name}?`) : say(`结束 ${row().name}？`, `End ${row().name}?`))
-                    : step() === "wait" ? say("正在等它退出…", "Waiting for it to quit…")
-                    : step() === "force" ? say("没退出，强制会丢没存的", "Still open. Forcing loses unsaved work")
+                    : step() === "wait" ? say("正在等待退出…", "Waiting for it to quit…")
+                    : step() === "force" ? say("未退出，强制会丢失未保存的内容", "Still open. Forcing loses unsaved work.")
                     : row().name}
                 </Text>
                 <If when={step() === null}>
@@ -256,7 +256,7 @@ function Apps(props: { from: ReturnType<typeof busiest>; ending: Endings; by: "c
                   <Text style={{ ...number, minWidth: 52, textAlign: "right", color: page().text }}>{props.by === "cpu" ? percent(row().cpu) : sizeText(row().memory, 1024)}</Text>
                 </If>
                 <If when={step() === "ask" || step() === "force"}>
-                  <Small title={say("算了", "No")} label={say("不结束", "Keep running")} onPress={() => void done(props.ending.cancel)} />
+                  <Small title={say("取消", "Cancel")} label={say("继续运行", "Keep running")} onPress={() => void done(props.ending.cancel)} />
                   <Small strong title={step() === "force" ? say("强制", "Force") : say("结束", "End")} label={step() === "force" ? say("强制结束", "Force quit") : say("确定结束", "Confirm")} onPress={() => void done(() => perform(props.ending.go))} />
                 </If>
               </View>
@@ -272,9 +272,9 @@ function Asked(props: { name: string; ending: Endings }) {
   const step = () => props.ending.now()?.step;
   return (
     <View style={{ height: ROW, paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
-      <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{step() === "wait" ? say("正在等它退出…", "Waiting for it to quit…") : step() === "force" ? say("没退出，强制会丢没存的", "Still open. Forcing loses unsaved work") : say(`结束 ${props.name}？`, `End ${props.name}?`)}</Text>
+      <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{step() === "wait" ? say("正在等待退出…", "Waiting for it to quit…") : step() === "force" ? say("未退出，强制会丢失未保存的内容", "Still open. Forcing loses unsaved work.") : say(`结束 ${props.name}？`, `End ${props.name}?`)}</Text>
       <If when={step() !== "wait"}>
-        <Small title={say("算了", "No")} label={say("不结束", "Keep running")} onPress={props.ending.cancel} />
+        <Small title={say("取消", "Cancel")} label={say("继续运行", "Keep running")} onPress={props.ending.cancel} />
         <Small strong title={step() === "force" ? say("强制", "Force") : say("结束", "End")} label={step() === "force" ? say("强制结束", "Force quit") : say("确定结束", "Confirm")} onPress={() => void perform(props.ending.go)} />
       </If>
     </View>

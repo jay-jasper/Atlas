@@ -25,5 +25,5 @@ export const loadPause = async () => set(Number(await Storage.getItem(KEY)) || 0
 export const pauseNote = () => {
   const at = new Date(until());
   const time = `${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}`;
-  return !paused() ? say("打缩写就会展开", "Keywords expand as you type") : until() < 0 ? say("已暂停，打缩写不展开", "Paused. Keywords don’t expand") : say(`已暂停，${time} 自动继续`, `Paused until ${time}`);
+  return !paused() ? say("输入缩写即可展开", "Keywords expand as you type") : until() < 0 ? say("已暂停，输入缩写不会展开", "Paused. Keywords don’t expand") : say(`已暂停，${time} 自动继续`, `Paused until ${time}`);
 };

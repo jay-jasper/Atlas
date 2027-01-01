@@ -241,8 +241,8 @@ function Steps(props: { partly: boolean }) {
           {row(<>{dot(c().selected)}{line(52)}</>)}
           {row(<>{dot(c().selected)}{line(38)}</>)}
           <View style={{ marginTop: 3, paddingTop: 7, paddingLeft: 7, gap: 8, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: alpha(c().text, 0.12) }}>
-            <Pointed on={!props.partly}><Symbol name="plus" size={11} color={props.partly ? c().sub : ink()} or="+" /></Pointed>
-            <Pointed on={props.partly}><Symbol name="minus" size={11} color={props.partly ? ink() : c().sub} or="−" /></Pointed>
+            <Pointed on={!props.partly}><Symbol name="plus" size={11} color={props.partly ? c().sub : ink()} /></Pointed>
+            <Pointed on={props.partly}><Symbol name="minus" size={11} color={props.partly ? ink() : c().sub} /></Pointed>
           </View>
         </View>
       </Step>
@@ -279,7 +279,7 @@ function Step(props: { n: number; title: string; on: boolean; press: boolean; x:
         {props.children}
         <View accessible={false} style={{ position: "absolute", left: props.x - 14, top: props.y - 14, width: 28, height: 28, borderRadius: 14, pointerEvents: "none", backgroundColor: alpha(c().text, 0.22), opacity: props.on && props.press ? 1 : 0, transform: [{ scale: props.on && props.press ? 1 : 0.3 }], ...move, transitionDuration: 220 }} />
         <View accessible={false} style={{ position: "absolute", left: props.x + 1, top: props.y + 1, pointerEvents: "none", opacity: props.on ? 1 : 0, transform: [{ translateX: props.on ? 0 : 34 }, { translateY: props.on ? 0 : 22 }, { scale: props.on && props.press ? 0.86 : 1 }], ...move }}>
-          <Symbol name="cursorarrow" size={17} color={c().text} or="➤" />
+          <Symbol name="cursorarrow" size={17} color={c().text} />
         </View>
       </View>
       <View style={{ flexDirection: "row", gap: 7 }}>
@@ -298,7 +298,7 @@ function Allowed(props: { close: () => void }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <View style={{ width: 56, height: 56 }}>
             <Image src={icon} style={{ width: 56, height: 56 }} />
-            <View style={{ position: "absolute", right: -5, bottom: -5, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D", borderWidth: 2, borderColor: pageColors().panel }}><Symbol name="checkmark" size={10} color="#FFFFFF" or="✓" /></View>
+            <View style={{ position: "absolute", right: -5, bottom: -5, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D", borderWidth: 2, borderColor: pageColors().panel }}><Symbol name="checkmark" size={10} color="#FFFFFF" /></View>
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text role="status" accessibilityLiveRegion="polite" style={{ fontSize: 17, fontWeight: 700, color: pageColors().text }}>{t("guide.is.all")}</Text>

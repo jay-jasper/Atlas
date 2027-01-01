@@ -1,5 +1,6 @@
 import { List, openWindow, perform, say, searchText, tool, widget } from "atlas-sdk";
 import { effect } from "nsh";
+import { keepBar } from "./bar";
 import { arrive, Board } from "./Board";
 import { because, choose, current, manual, sceneOf, scenes, startScenes } from "./director";
 import { byId, log, once, pauseAll, rules, tellHelper } from "./engine";
@@ -12,17 +13,17 @@ function Switch() {
       items={shown()}
       id={(scene) => scene.id}
       title={(scene) => scene.name}
-      detail={(scene) => (scene.id === current().id ? say("正在用", "On now") : !scene.conditions.length ? say("手动", "By hand") : scene.on ? say("自动", "Automatic") : say("不自动用", "Not automatic"))}
+      detail={(scene) => (scene.id === current().id ? say("使用中", "In use") : !scene.conditions.length ? say("手动", "Manual") : scene.on ? say("自动", "Automatic") : say("不自动切换", "Not automatic"))}
       selectFirst={searchText() !== ""}
-      placeholder={say("换到哪个场景", "Switch to which scene")}
+      placeholder={say("选择要切换的场景", "Choose a scene")}
       status={because()}
-      empty={searchText() ? say("没有找到", "Nothing found") : say("还没有场景。按 ⌘N 建一个", "No scenes yet. Press ⌘N to make one")}
-      actions={(scene) => [{ title: say("换到这个", "Switch to it"), run: () => choose(scene.id) }]}
+      empty={searchText() ? say("没有找到", "Nothing found") : say("还没有场景，按 ⌘N 新建", "No scenes yet. Press ⌘N to create one")}
+      actions={(scene) => [{ title: say("切换", "Switch"), run: () => choose(scene.id) }]}
       always={[
         { title: say("新建场景", "New scene"), shortcut: "mod+n", run: () => openWindow("desk", { id: "new-scene" }) },
-        { title: say("改场景", "Edit scenes"), shortcut: "mod+e", run: () => openWindow("desk", { id: "scenes" }) },
-        ...(manual() ? [{ title: say("回到自动", "Back to automatic"), shortcut: "mod+shift+a", run: () => choose("") }] : []),
-        ...(manual() === "none" ? [] : [{ title: say("不用场景，恢复原样", "Turn scenes off and restore"), run: () => choose("none") }]),
+        { title: say("编辑场景", "Edit scenes"), shortcut: "mod+e", run: () => openWindow("desk", { id: "scenes" }) },
+        ...(manual() ? [{ title: say("恢复自动切换", "Switch automatically"), shortcut: "mod+shift+a", run: () => choose("") }] : []),
+        ...(manual() === "none" ? [] : [{ title: say("停用场景并恢复设置", "Turn scenes off and restore settings"), run: () => choose("none") }]),
       ]}
     />
   );
@@ -33,9 +34,9 @@ const show = () => effect(() => {
   widget.set({
     rows: [
       ...(scene ? [{ id: "scenes", title: scene.name, note: say("场景", "Scene") }] : []),
-      ...log().slice(0, scene ? 3 : 4).map((one) => ({ id: `log ${one.at}`, title: one.name, note: one.skip ? say("没做", "Skipped") : one.ok ? say("做了", "Done") : say("没成", "Failed") })),
+      ...log().slice(0, scene ? 3 : 4).map((one) => ({ id: `log ${one.at}`, title: one.name, note: one.skip ? say("已跳过", "Skipped") : one.ok ? say("已完成", "Done") : say("失败", "Failed") })),
     ],
-    empty: rules().length || scenes().length ? say("还没有运行过", "Nothing has run yet") : say("还没有自动化", "No automations yet"),
+    empty: rules().length || scenes().length ? say("还没有运行记录", "Nothing has run yet") : say("还没有自动化", "No automations yet"),
   });
 });
 widget.onPick((id) => openWindow("desk", { id: id?.split(" ")[0] || "rules" }));
@@ -52,6 +53,7 @@ tool(
   () => {
     void Promise.all([rules.ready, log.ready]).then(() => tellHelper());
     void startScenes();
+    keepBar();
     show();
   },
   async (id) => {

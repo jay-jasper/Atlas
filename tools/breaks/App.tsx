@@ -1,6 +1,7 @@
-import { activity, closePanel, type Overlay, overlay, say, setting, sounds, system, toast, tool, widget } from "atlas-sdk";
+import { activity, closePanel, menuBar, type Overlay, overlay, say, setting, sounds, system, toast, tool, widget } from "atlas-sdk";
 import { effect, platform, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
+import { barNow, menuOf } from "./bar";
 import { fresh, left, type Rules, tick, WARN } from "./clock";
 import { anyTip, Rest, Soon } from "./Rest";
 
@@ -15,17 +16,28 @@ let soon: Overlay | undefined;
 let rest: Overlay | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+let painted = "";
+/** 十秒就会叫一次，没变的不用再说。 */
+function paint(): void {
+  if (!menuBar.on()) return void (painted = "");
+  const next = barNow(clock, rules());
+  const text = JSON.stringify(next);
+  if (text !== painted) menuBar.set(next);
+  painted = text;
+}
 function report(): void {
+  paint();
   const next = left(clock, rules());
   widget.set({
-    rows: clock.resting !== undefined ? [{ id: "now", title: say("正在休息", "On a break") }] : next >= 0 ? [{ id: "now", title: say("下次休息", "Next break"), note: next ? say(`${next} 分钟后`, `in ${next} min`) : say("马上", "soon") }] : [],
-    empty: say("提醒关着", "Reminders are off"),
+    rows: clock.resting !== undefined ? [{ id: "now", title: say("正在休息", "On a break") }] : next >= 0 ? [{ id: "now", title: say("下次休息", "Next break"), note: next ? say(`${next} 分钟后`, `in ${next} min`) : say("即将开始", "soon") }] : [],
+    empty: say("提醒已关闭", "Reminders are off"),
   });
 }
 /** 预告的按钮：`worked` 是当作已经用了多久。 */
 function put(worked: number): void {
   clock.worked = worked;
   clock.warned = undefined;
+  clock.held = false;
   show();
 }
 function start(): void {
@@ -33,7 +45,7 @@ function start(): void {
   clock.resting = clock.last = seconds();
   const tip = anyTip();
   count.set(rules().length);
-  rest = overlay.open(() => <Rest tip={tip} left={count()} end={finish} />, { at: "cover", screens: "all", title: say("休息一下", "Take a break") });
+  rest = overlay.open(() => <Rest tip={tip} left={count()} end={finish} />, { at: "cover", screens: "all", title: say("休息时间", "Break time") });
   rest.onClose(finish);
   show();
   plan();
@@ -52,7 +64,7 @@ function finish(): void {
 function show(): void {
   if (clock.warned !== undefined) {
     count.set(Math.max(1, Math.round(WARN - (seconds() - clock.warned))));
-    soon ??= overlay.open(() => <Soon seconds={count()} later={() => put(rules().every - 300)} skip={() => put(0)} now={start} />, { at: "top", size: { width: 520, height: 60 }, title: say("快要休息了", "Break coming up") });
+    soon ??= overlay.open(() => <Soon seconds={count()} later={() => put(rules().every - 300)} skip={() => put(0)} now={start} />, { at: "top", size: { width: 520, height: 60 }, title: say("即将休息", "Break coming up") });
   } else {
     soon?.close();
     soon = undefined;
@@ -85,6 +97,8 @@ async function look(): Promise<void> {
 }
 const now = () => { closePanel(); if (clock.resting === undefined) start(); };
 widget.onPick(now);
+// 从现在剩下的时间往后推；已经到点的从到点算起
+menuBar.onItem((id) => { if (on() && clock.resting === undefined) put(Math.min(clock.worked, rules().every) - Number(id.slice("later ".length)) * 60); });
 tool({
   now: { run: now },
   toggle: {
@@ -94,10 +108,14 @@ tool({
       if (clock.resting === undefined) put(0);
       clock.last = seconds();
       plan();
-      toast(on() ? say("开始提醒休息", "Break reminders on") : say("不再提醒休息", "Break reminders off"));
+      toast(on() ? say("已打开休息提醒", "Break reminders are on") : say("已关闭休息提醒", "Break reminders are off"));
     },
   },
 }, () => {
-  void on.ready.then(() => effect(() => { rules(); untracked(() => { report(); plan(); }); }));
+  void on.ready.then(() => {
+    effect(() => { rules(); untracked(() => { report(); plan(); }); });
+    effect(() => { menuBar.on(); untracked(paint); });
+    effect(() => { if (menuBar.on()) menuBar.menu(menuOf(on())); });
+  });
   activity.watch((all) => { focusing = all.some((one) => one.tool === "atlas.timers" && one.id === "clock" && one.until !== undefined); });
 });

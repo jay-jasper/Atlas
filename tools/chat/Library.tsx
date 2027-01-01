@@ -12,7 +12,7 @@ import { type Chat, changed, chats, drop, rename, type Row, talk } from "./talk"
 
 /** 一行字别太长，读着累。 */
 const WIDE = 680;
-const spanName = (n: number) => [say("今天", "Today"), say("最近七天", "Last 7 days"), say("更早", "Earlier")][n]!;
+const spanName = (n: number) => [say("今天", "Today"), say("最近 7 天", "Last 7 days"), say("更早", "Earlier")][n]!;
 
 interface LibraryProps {
   id?: string;
@@ -39,7 +39,7 @@ export function Library(props: LibraryProps) {
       side={
         <>
           <View style={{ flexDirection: "row", gap: 8, marginBottom: 6 }}>
-            <View style={{ flex: 1 }}><SearchBox label={say("搜说过的话", "Search chats")} value={find()} onChange={find.set} /></View>
+            <View style={{ flex: 1 }}><SearchBox label={say("搜索对话", "Search chats")} value={find()} onChange={find.set} /></View>
             <Act bare symbol="square.and.pencil" title={say("新对话", "New chat")} onPress={() => go()} />
           </View>
           <Each of={spans()} key={(s) => s.n}>
@@ -52,7 +52,7 @@ export function Library(props: LibraryProps) {
               </>
             )}
           </Each>
-          <If when={list() && !list()!.length}><Text style={{ padding: 10, fontSize: 12, lineHeight: 18, color: page().sub }}>{find() ? say("没有找到", "Nothing found") : say("聊过的会在这里", "Your chats show up here")}</Text></If>
+          <If when={list() && !list()!.length}><Text style={{ padding: 10, fontSize: 12, lineHeight: 18, color: page().sub }}>{find() ? say("未找到结果", "Nothing found") : say("对话会显示在这里", "Your chats appear here")}</Text></If>
         </>
       }
     >
@@ -97,7 +97,7 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
     void Menu.popup([
       ...links.map((link) => ({ label: link.name, checked: now?.id === link.id, enabled: !one.busy(), onSelect: () => one.use(link) })),
       { type: "separator" as const },
-      ...(now && !one.busy() ? [{ label: say("换一个模型", "Change the model"), onSelect: () => void perform(pickModel) }] : []),
+      ...(now && !one.busy() ? [{ label: say("更换模型…", "Change model…"), onSelect: () => void perform(pickModel) }] : []),
       { label: say("设置", "Settings"), onSelect: () => void openWindow("setup") },
     ]);
   };
@@ -105,7 +105,7 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
     const link = one.using()!;
     const models = await ai.models(link.id);
     void Menu.popup([
-      { label: say("用平时的", "The usual one"), checked: !one.model(), onSelect: () => one.use(link) },
+      { label: say("默认模型", "Default model"), checked: !one.model(), onSelect: () => one.use(link) },
       { type: "separator" as const },
       ...models.map((model) => ({ label: model.name, checked: one.model() === model.id, onSelect: () => one.use(link, model.id) })),
     ]);
@@ -122,17 +122,17 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
   return (
     <View style={{ flex: 1 }} onFileDrop={({ uris }) => add(uris.map(pathOf))}>
       <DeskBar title={say("AI 对话", "AI chat")} note={one.using()?.name ?? ""}>
-        <Act title={one.model() || (one.using() ? say("换一个 AI", "Change AI") : say("接一个 AI", "Connect an AI"))} symbol="cpu" onPress={() => perform(choose)} />
+        <Act title={one.model() || (one.using() ? say("更换 AI", "Change AI") : say("连接 AI", "Connect an AI"))} symbol="cpu" onPress={() => perform(choose)} />
         <If when={one.chat()}>
-          {(chat) => <Act bare symbol="trash" title={say("删除这个对话", "Delete this chat")} onPress={() => perform(async () => { if (await drop(chat())) props.gone(); })} />}
+          {(chat) => <Act bare symbol="trash" title={say("删除此对话", "Delete this chat")} onPress={() => perform(async () => { if (await drop(chat())) props.gone(); })} />}
         </If>
       </DeskBar>
       <If
         when={one.turns().length}
         else={
           <If when={one.loaded()}>
-            <Nothing symbol="bubble.left.and.text.bubble.right" title={say("想问什么", "What’s on your mind?")} note={one.using() ? undefined : say("先接一个 AI：本机装的命令、ChatGPT 套餐、自己的密钥，或者本机的模型", "Connect an AI first: a command on this Mac, a ChatGPT plan, your own key, or a local model")}>
-              <If when={!one.using()}><Act strong title={say("去接入", "Connect an AI")} onPress={() => ai.connect()} /></If>
+            <Nothing symbol="bubble.left.and.text.bubble.right" title={say("有什么想问的？", "What would you like to ask?")} note={one.using() ? undefined : say("请先连接 AI：可以使用本机安装的命令、ChatGPT 套餐、自己的密钥或本机模型", "Connect an AI first: a command on this Mac, a ChatGPT plan, your own key, or a local model")}>
+              <If when={!one.using()}><Act strong title={say("连接 AI…", "Connect an AI…")} onPress={() => ai.connect()} /></If>
             </Nothing>
           </If>
         }
@@ -148,7 +148,7 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
                 {(chat) => (
                   <Input
                     autoCorrect={false}
-                    accessibilityLabel={say("对话的名字", "Chat name")}
+                    accessibilityLabel={say("对话名称", "Chat name")}
                     value={naming() ?? chat().title}
                     onChange={({ value }) => naming.set(value)}
                     onBlur={() => save(chat())}
@@ -174,19 +174,19 @@ function Talk(props: LibraryProps & { started: (id: string) => void; gone: () =>
           <Input
             ref={(node) => (box = node)}
             multiline
-            accessibilityLabel={say("要问的", "Your message")}
-            placeholder={one.turns().length ? say("接着问，按 ⌘回车发送", "Ask a follow-up. ⌘Return sends") : say("写点什么，按 ⌘回车发送", "Write something. ⌘Return sends")}
+            accessibilityLabel={say("消息", "Your message")}
+            placeholder={one.turns().length ? say("继续提问，按 ⌘↩ 发送", "Ask a follow-up. Press ⌘↩ to send") : say("输入消息，按 ⌘↩ 发送", "Write a message. Press ⌘↩ to send")}
             value={draft()}
             onChange={({ value }) => draft.set(value)}
             style={{ minHeight: 56, maxHeight: 200, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, lineHeight: 21, color: page().text, placeholderColor: page().sub }}
           />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Act bare symbol="paperclip" title={say("带上图片", "Add images")} onPress={() => perform(pick)} />
-            <Act bare symbol="viewfinder" title={say("带上截图", "Add a screenshot")} onPress={() => perform(shoot)} />
-            <Act bare symbol="wand.and.stars" title={say("用一个技能", "Use a skill")} onPress={skill} />
+            <Act bare symbol="paperclip" title={say("添加图片", "Add images")} onPress={() => perform(pick)} />
+            <Act bare symbol="viewfinder" title={say("添加截图", "Add screenshot")} onPress={() => perform(shoot)} />
+            <Act bare symbol="wand.and.stars" title={say("使用技能", "Use a skill")} onPress={skill} />
             <View style={{ flex: 1 }} />
             <If when={one.busy()} else={<Act strong symbol="arrow.up" title={say("发送", "Send")} disabled={!draft().trim() && !images().length} onPress={send} />}>
-              <Act symbol="stop.fill" title={say("停下", "Stop")} onPress={one.stop} />
+              <Act symbol="stop.fill" title={say("停止", "Stop")} onPress={one.stop} />
             </If>
           </View>
         </View>
@@ -205,7 +205,7 @@ function Turn(props: { turn: Row; live: boolean; last: boolean; again: (link?: s
   ) : (
     <View style={{ gap: 8 }}>
       <If when={turn().text}><Reply text={turn().text} live={props.live} ink={{ text: page().text, land: page().selected }} /></If>
-      <If when={props.live && !turn().text}><Text style={{ fontSize: 14, color: page().sub }}>{say("在想", "Thinking")}</Text></If>
+      <If when={props.live && !turn().text}><Text style={{ fontSize: 14, color: page().sub }}>{say("正在思考", "Thinking")}</Text></If>
       <If when={turn().failed}>
         {(why) => (
           <View style={{ padding: 12, borderRadius: 14, backgroundColor: fade(accent(), 0.1) }}>
@@ -216,7 +216,7 @@ function Turn(props: { turn: Row; live: boolean; last: boolean; again: (link?: s
       <If when={!props.live}>
         <View style={{ marginLeft: -7, flexDirection: "row" }}>
           <If when={turn().text}>
-            <Act bare symbol="doc.on.doc" title={say("复制回答", "Copy the answer")} onPress={() => perform(() => copyText(turn().text))} />
+            <Act bare symbol="doc.on.doc" title={say("复制回答", "Copy answer")} onPress={() => perform(() => copyText(turn().text))} />
           </If>
           <If when={props.last}><Act bare symbol="arrow.clockwise" title={say("重新回答", "Answer again")} onPress={() => perform(() => props.again())} /></If>
         </View>

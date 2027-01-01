@@ -1,6 +1,6 @@
 // 颜色的主窗口：左边是取过的颜色和一条条色板，右边把选中的铺成一大块，下面是全部写法和对比度。
 import { accent, Act, BAR, copyText, Desk, DeskBar, fade, files, inkOn, Nothing, page, perform, say, Segments, Sheet, toast } from "atlas-sdk";
-import { computed, Image, type InputRef, type JSX, keymap, platform, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, Image, type InputRef, type JSX, keymap, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { formats, isWide, parseColor } from "../shared/color";
@@ -8,7 +8,6 @@ import { here } from "../shared/paths";
 import { addPalette, changePalette, forget, type Found, fromScreen, hex, IMAGES, isImage, judge, lines, type Palette, palettes, pick, picked, readImage, remember, removePalette, typed, variables, written } from "./store";
 
 /** 取色和读图片只有 Mac 能用；只有图标的按钮在别处没有图标，要写字。 */
-const mac = platform.os === "macos";
 const EDGE = 22;
 interface Chosen {
   color: string;
@@ -38,13 +37,13 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
   };
   const read = async (from: string) => {
     const next = await readImage(from);
-    if (next) found.set({ ...next, name: isImage(from) ? here.nameOf(from).replace(/\.\w+$/, "") : say("图片的颜色", "Image colors") });
+    if (next) found.set({ ...next, name: isImage(from) ? here.nameOf(from).replace(/\.\w+$/, "") : say("图片颜色", "Image colors") });
   };
   const choose = async () => {
     const [path] = await files.pick({ types: IMAGES });
     if (path) await read(path);
   };
-  const fresh = async (colors: string[], name = say("新色板", "New palette")) => naming.set(await addPalette(name, colors));
+  const fresh = async (colors: string[], name = say("新建色板", "New palette")) => naming.set(await addPalette(name, colors));
   const put = (id: string, color: string) => changePalette(id, (p) => (p.colors.includes(color) ? p : { ...p, colors: [...p.colors, color] }));
   /** 从色板里选的就从色板拿掉，不然从取过的里删掉。 */
   const drop = async () => {
@@ -54,11 +53,11 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
     await (one.palette ? changePalette(one.palette, (p) => ({ ...p, colors: p.colors.filter((c) => c !== one.color) })) : forget(one.color));
   };
   const menuFor = (palette: Palette): MenuItem[] => [
-    { label: say("复制全部色号", "Copy all colors"), disabled: !palette.colors.length, onSelect: () => void perform(() => copyText(lines(palette.colors))) },
-    { label: say("复制成 CSS 变量", "Copy as CSS variables"), disabled: !palette.colors.length, onSelect: () => void perform(() => copyText(variables(palette.colors))) },
+    { label: say("复制全部颜色", "Copy all colors"), disabled: !palette.colors.length, onSelect: () => void perform(() => copyText(lines(palette.colors))) },
+    { label: say("复制为 CSS 变量", "Copy as CSS variables"), disabled: !palette.colors.length, onSelect: () => void perform(() => copyText(variables(palette.colors))) },
     { type: "separator" },
-    { label: say("改名", "Rename"), onSelect: () => naming.set(palette.id) },
-    { label: say("删掉色板", "Delete palette"), onSelect: () => void perform(async () => {
+    { label: say("重命名", "Rename"), onSelect: () => naming.set(palette.id) },
+    { label: say("删除色板", "Delete palette"), onSelect: () => void perform(async () => {
       if (chosen()?.palette === palette.id) chosen.set(null);
       await removePalette(palette.id);
       gone.set(palette);
@@ -74,7 +73,7 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
   /** 正在打字时，这些键归输入框。 */
   const quiet = { when: "notEditing", scope: "window" } as const;
   keymap.bind("mod+n", () => box?.focus(), always);
-  if (mac) keymap.bind("mod+p", () => void perform(take), always);
+  keymap.bind("mod+p", () => void perform(take), always);
   keymap.bind("mod+c", () => { const one = chosen(); if (one) void perform(() => copyText(written(one.color))); }, quiet);
   keymap.bind("backspace", () => void perform(drop), quiet);
   keymap.bind("escape", () => (naming() ? naming.set(null) : chosen.set(null)), always);
@@ -82,27 +81,25 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
   const bare = () => !picked().length && !palettes().length && !found() && !chosen();
   return (
     <Desk>
-      <View style={{ flex: 1, flexDirection: "row" }} onFileDrop={({ uris }) => { const path = uris.map(here.pathOf).find(isImage); if (mac && path) void perform(() => read(path)); }}>
+      <View style={{ flex: 1, flexDirection: "row" }} onFileDrop={({ uris }) => { const path = uris.map(here.pathOf).find(isImage); if (path) void perform(() => read(path)); }}>
         <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
           <DeskBar clear title={say("颜色", "Color")}>
             <Typing handle={(node) => (box = node)} done={(color) => perform(async () => { await remember(color); chosen.set({ color }); })} />
-            <If when={mac}>
-              <Act bare={tight()} title={say("从图片取", "From an image")} symbol="photo" onPress={() => Menu.popup([
-                { label: say("选一张图片", "Choose an image"), onSelect: () => void perform(choose) },
-                { label: say("用剪贴板里的图片", "Use the clipboard image"), onSelect: () => void perform(() => read("clipboard")) },
-                { label: say("从屏幕上框一块", "Capture part of the screen"), onSelect: () => void perform(() => read("screen")) },
-              ])} />
-              <Act strong bare={tight()} title={say("取色", "Pick")} symbol="eyedropper" onPress={() => perform(take)} />
-            </If>
+            <Act bare={tight()} title={say("从图片取色", "From image")} symbol="photo" onPress={() => Menu.popup([
+              { label: say("选择图片…", "Choose image…"), onSelect: () => void perform(choose) },
+              { label: say("使用剪贴板中的图片", "Use the clipboard image"), onSelect: () => void perform(() => read("clipboard")) },
+              { label: say("框选屏幕区域", "Select an area of the screen"), onSelect: () => void perform(() => read("screen")) },
+            ])} />
+            <Act strong bare={tight()} title={say("取色", "Pick")} symbol="eyedropper" onPress={() => perform(take)} />
           </DeskBar>
           <If when={!bare()} else={
             <If when={ready()}>
               <Nothing
                 symbol="paintpalette"
                 title={say("还没有颜色", "No colors yet")}
-                note={mac ? say("在屏幕上点一个，拖一张图片进来，或者在上面打一个色号", "Pick one from the screen, drop an image here, or type a color above") : say("在上面打一个色号，按回车就留下了", "Type a color above and press Return to keep it")}
+                note={say("从屏幕取色、拖入图片，或在上方输入色值", "Pick one from the screen, drop an image here, or type a color above")}
               >
-                <If when={mac}><Act title={say("在屏幕上取一个", "Pick from the screen")} onPress={() => perform(take)} /></If>
+                <Act title={say("从屏幕取色", "Pick from the screen")} onPress={() => perform(take)} />
               </Nothing>
             </If>
           }>
@@ -120,8 +117,8 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
                   )}
                 </If>
                 <View style={{ gap: 10 }}>
-                  <Title>{mac ? say("取过的", "Picked") : say("留着的", "Kept")}</Title>
-                  <If when={picked().length} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("还没有", "None yet")}</Text>}>
+                  <Title>{say("最近", "Recent")}</Title>
+                  <If when={picked().length} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("暂无", "None yet")}</Text>}>
                     <View style={{ gap: 10, flexDirection: "row", flexWrap: "wrap" }}>
                       <Each of={picked()} key={(c) => c}>
                         {(color) => {
@@ -146,9 +143,9 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
                 <View style={{ gap: 16 }}>
                   <View style={{ height: 28, flexDirection: "row", alignItems: "center" }}>
                     <Title>{say("色板", "Palettes")}</Title>
-                    <Act title={say("新色板", "New palette")} symbol="plus" onPress={() => perform(() => fresh([]))} />
+                    <Act title={say("新建色板", "New palette")} symbol="plus" onPress={() => perform(() => fresh([]))} />
                   </View>
-                  <If when={!palettes().length}><Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("把常一起用的颜色放成一条，能一次全部复制", "Keep colors you use together in one strip and copy them all at once")}</Text></If>
+                  <If when={!palettes().length}><Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("将常用的颜色放在一起，可以一次全部复制", "Keep colors you use together, and copy them all at once")}</Text></If>
                   <Each of={palettes()} key={(p) => p.id}>
                     {(palette) => (
                       <Strip
@@ -169,8 +166,8 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
           <If when={gone()}>
             {(old) => (
               <View role="alert" style={{ minHeight: 46, paddingHorizontal: EDGE, gap: 10, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: page().shore }}>
-                <Text style={{ flex: 1, numberOfLines: 1, fontSize: 13, color: page().text }}>{say(`删掉了色板“${old().name}”`, `Deleted the palette “${old().name}”`)}</Text>
-                <Act title={say("放回来", "Undo")} onPress={undo} />
+                <Text style={{ flex: 1, numberOfLines: 1, fontSize: 13, color: page().text }}>{say(`已删除色板“${old().name}”`, `Deleted the palette “${old().name}”`)}</Text>
+                <Act title={say("撤销", "Undo")} onPress={undo} />
                 <Act title={say("好", "OK")} onPress={() => gone.set(null)} />
               </View>
             )}
@@ -179,7 +176,7 @@ export function Swatches(props: { /** 一打开就看这个颜色。 */ start?: 
         <If when={!bare()}>
           <View style={{ width: 316, borderLeftWidth: 1, borderColor: page().shore }}>
             <If when={chosen()} else={
-              <View style={{ flex: 1, padding: 34, justifyContent: "center" }}><Text style={{ fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{say("点一个颜色，看它的全部写法，和放在别的颜色上清不清楚", "Click a color to see every way of writing it, and how it reads against another")}</Text></View>
+              <View style={{ flex: 1, padding: 34, justifyContent: "center" }}><Text style={{ fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{say("点击一个颜色，查看全部格式，以及与其他颜色搭配时是否清晰", "Click a color to see every format and how readable it is against another")}</Text></View>
             }>
               {(one) => (
                 <About
@@ -206,7 +203,7 @@ function Typing(props: { handle: (input: InputRef) => void; done: (color: string
   const submit = () => {
     if (!text().trim()) return;
     const color = typed(text());
-    if (!color) return void toast(say("认不出这个颜色", "Not a color"), true);
+    if (!color) return void toast(say("无法识别这个颜色", "Color not recognized"), true);
     text.set("");
     props.done(color);
   };
@@ -217,8 +214,8 @@ function Typing(props: { handle: (input: InputRef) => void; done: (color: string
         ref={(node) => props.handle(node)}
         autoCorrect={false}
         autoCapitalize="none"
-        accessibilityLabel={say("打一个颜色", "Type a color")}
-        placeholder={say("打一个颜色，按回车", "Type a color, then Return")}
+        accessibilityLabel={say("输入颜色", "Type a color")}
+        placeholder={say("输入颜色，按回车", "Type a color, then Return")}
         value={text()}
         onChange={({ value }) => text.set(value)}
         onSubmit={submit}
@@ -260,10 +257,10 @@ function Strip(props: { palette: Palette; chosen: string | null; choose: (color:
         <If when={props.naming} else={<Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{props.palette.name}</Text>}>
           <Naming value={props.palette.name} done={props.named} />
         </If>
-        <Act bare={mac} symbol="ellipsis" title={say("更多", "More")} onPress={() => Menu.popup(props.menu)} />
+        <Act bare symbol="ellipsis" title={say("更多", "More")} onPress={() => Menu.popup(props.menu)} />
       </View>
       <If when={props.palette.colors.length} else={
-        <View style={{ height: 64, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5), alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 12, color: page().sub }}>{say("把颜色拖进来", "Drag colors here")}</Text></View>
+        <View style={{ height: 64, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5), alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 12, color: page().sub }}>{say("将颜色拖到这里", "Drag colors here")}</Text></View>
       }>
         <View style={{ height: 64, ...EDGED() }}>
           <Each of={props.palette.colors} key={(c) => c}>{(color) => <Cell color={color()} on={props.chosen === color()} text={props.palette.colors.length <= 7 ? hex(color()) : undefined} onPress={() => props.choose(color())} />}</Each>
@@ -278,7 +275,7 @@ function Naming(props: { value: string; done: (name: string) => void }) {
     <Input
       autoFocus
       autoCorrect={false}
-      accessibilityLabel={say("色板的名字", "Palette name")}
+      accessibilityLabel={say("色板名称", "Palette name")}
       value={name()}
       onChange={({ value }) => name.set(value)}
       onSubmit={() => props.done(name())}
@@ -296,7 +293,7 @@ function FromImage(props: { image: Found & { name: string }; chosen: Chosen | nu
       <View style={{ flex: 1, gap: 12, justifyContent: "center" }}>
         <View style={{ height: 28, gap: 8, flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{props.image.name}</Text>
-          <Act title={say("存成色板", "Save as a palette")} onPress={props.keep} />
+          <Act title={say("存为色板", "Save as palette")} onPress={props.keep} />
           <Act bare symbol="xmark" title={say("收起", "Close")} onPress={props.close} />
         </View>
         <View style={{ height: 52, ...EDGED(), borderRadius: 11 }}>
@@ -323,13 +320,13 @@ function About(props: { one: Chosen; palettes: Palette[]; put: (id: string) => u
         <View style={{ padding: 16, gap: 18 }}>
           <View style={{ gap: 8, flexDirection: "row" }}>
             <Act strong title={say("复制", "Copy")} onPress={() => perform(() => copyText(text()))} />
-            <Act title={say("放进色板", "Add to palette")} onPress={() => Menu.popup([
+            <Act title={say("添加到色板", "Add to palette")} onPress={() => Menu.popup([
               ...props.palettes.map((p) => ({ label: p.name, checked: p.colors.includes(color()), onSelect: () => void props.put(p.id) })),
               ...(props.palettes.length ? [{ type: "separator" } as const] : []),
-              { label: say("新色板", "New palette"), onSelect: () => void props.fresh() },
+              { label: say("新建色板", "New palette"), onSelect: () => void props.fresh() },
             ])} />
             <View style={{ flex: 1 }} />
-            <If when={props.drop}>{(drop) => <Act bare={mac} symbol="trash" title={props.one.palette ? say("从色板拿掉", "Remove from palette") : say("删掉", "Remove")} onPress={() => drop()()} />}</If>
+            <If when={props.drop}>{(drop) => <Act bare symbol="trash" title={props.one.palette ? say("从色板移除", "Remove from palette") : say("删除", "Remove")} onPress={() => drop()()} />}</If>
           </View>
           <View style={{ marginHorizontal: -8 }}>
             <Each of={all()} key={(f) => f.name}>
@@ -340,7 +337,7 @@ function About(props: { one: Chosen; palettes: Palette[]; put: (id: string) => u
                 </View>
               )}
             </Each>
-            <If when={isWide(parseColor(color())!)}><Text style={{ paddingHorizontal: 8, paddingTop: 6, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("普通屏幕显示不出这么艳的颜色，HEX、RGB、HSL、HWB 和 UIKit 写的是最接近的", "Ordinary screens can’t show a color this vivid. HEX, RGB, HSL, HWB and UIKit give the nearest one")}</Text></If>
+            <If when={isWide(parseColor(color())!)}><Text style={{ paddingHorizontal: 8, paddingTop: 6, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("普通屏幕无法显示如此鲜艳的颜色，HEX、RGB、HSL、HWB 和 UIKit 为最接近的值", "Standard displays can’t show a color this vivid. HEX, RGB, HSL, HWB and UIKit give the nearest value")}</Text></If>
           </View>
           <Together color={color()} swap={props.swap} />
         </View>
@@ -357,28 +354,28 @@ function Together(props: { color: string; swap: (color: string) => unknown }) {
   const two = computed(() => (as() === "front" ? judge(props.color, other()) : judge(other(), props.color)));
   return (
     <View style={{ paddingTop: 16, gap: 12, borderTopWidth: 1, borderColor: page().shore }}>
-      <Title>{say("字看不看得清", "Is text readable?")}</Title>
-      <View style={{ flexDirection: "row" }}><Segments label={say("这个颜色用来", "Use this color for")} value={as()} options={[{ value: "front", title: say("当文字", "Text") }, { value: "back", title: say("当底色", "Background") }]} onChange={as.set} /></View>
+      <Title>{say("文字是否清晰", "Is text readable?")}</Title>
+      <View style={{ flexDirection: "row" }}><Segments label={say("此颜色用作", "Use this color for")} value={as()} options={[{ value: "front", title: say("文字", "Text") }, { value: "back", title: say("背景", "Background") }]} onChange={as.set} /></View>
       <Row>
         <Dot color={typed(other())} />
-        <Text style={{ fontSize: 12, color: page().sub }}>{as() === "front" ? say("底色", "Background") : say("文字", "Text")}</Text>
+        <Text style={{ fontSize: 12, color: page().sub }}>{as() === "front" ? say("背景色", "Background") : say("文字", "Text")}</Text>
         <Input autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("另一个颜色", "The other color")} value={other()} onChange={({ value }) => other.set(value)} style={{ flex: 1, height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, backgroundColor: page().selected }} />
-        <If when={mac}><Act bare symbol="eyedropper" title={say("在屏幕上取另一个颜色", "Pick the other color from the screen")} onPress={() => perform(async () => { const color = await fromScreen(); if (color) other.set(written(color)); })} /></If>
+        <Act bare symbol="eyedropper" title={say("从屏幕取另一个颜色", "Pick the other color from the screen")} onPress={() => perform(async () => { const color = await fromScreen(); if (color) other.set(written(color)); })} />
       </Row>
-      <If when={two()} else={<Text style={{ fontSize: 13, color: page().text }}>{say("认不出另一个颜色", "The other one is not a color")}</Text>}>
+      <If when={two()} else={<Text style={{ fontSize: 13, color: page().text }}>{say("无法识别另一个颜色", "The other color isn’t recognized")}</Text>}>
         {(now) => (
           <View style={{ gap: 12 }}>
             <View style={{ padding: 14, gap: 4, borderRadius: 12, backgroundColor: now().back, boxShadow: `inset 0 0 0 1px ${fade(page().text, 0.14)}` }}>
-              <Text style={{ fontSize: 22, fontWeight: 600, color: now().front }}>{say("大字这样", "Large text")}</Text>
-              <Text style={{ fontSize: 13, lineHeight: 19, color: now().front }}>{say("正文这样，看看能不能轻松读完这一行", "Body text looks like this. See if it reads easily")}</Text>
+              <Text style={{ fontSize: 22, fontWeight: 600, color: now().front }}>{say("大号文字", "Large text")}</Text>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: now().front }}>{say("正文文字，看看这一行是否易读", "Body text. See if this line is easy to read")}</Text>
             </View>
             <Text accessibilityLiveRegion="polite" testID="verdict" style={{ fontSize: 14, fontWeight: 600, color: page().text }}>{now().text}</Text>
             <If when={now().better}>
               {(better) => (
                 <Row>
                   <Dot color={better()} />
-                  <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().text }}>{say(`文字换成 ${better()} 就合格`, `Text in ${better()} would pass`)}</Text>
-                  <Act title={say("用它", "Use it")} onPress={() => (as() === "front" ? props.swap(better()) : other.set(better()))} />
+                  <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().text }}>{say(`文字改为 ${better()} 即可合格`, `Text in ${better()} would pass`)}</Text>
+                  <Act title={say("使用", "Use")} onPress={() => (as() === "front" ? props.swap(better()) : other.set(better()))} />
                 </Row>
               )}
             </If>

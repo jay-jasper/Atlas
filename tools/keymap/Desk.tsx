@@ -37,7 +37,7 @@ export function Desk() {
   return (
     <View style={{ flex: 1 }}>
     <Frame>
-      <DeskBar clear title={say("键盘", "Keyboard")} note={on() || guards() || echo() ? say("⌃⌥⌘⎋ 随时全部停用", "⌃⌥⌘⎋ turns everything off") : finder().cut || finder().rename ? say("只在访达最前时听键盘", "Listening only while Finder is in front") : say("都关着，不听键盘", "Everything is off and nothing is listening")}>
+      <DeskBar clear title={say("键盘", "Keyboard")} note={on() || guards() || echo() ? say("按 ⌃⌥⌘⎋ 可随时全部停用", "Press ⌃⌥⌘⎋ to turn everything off") : finder().cut || finder().rename ? say("仅当访达在最前面时监听键盘", "Listening only while Finder is in front") : say("全部关闭，未监听键盘", "Everything is off. The keyboard isn’t monitored.")}>
         <Text style={{ fontSize: 13, color: page().text }}>{say("按键映射", "Key remapping")}</Text>
         <Toggle bare label={say("按键映射", "Key remapping")} value={on()} onChange={(next) => void saveSetting("on", next)} />
       </DeskBar>
@@ -45,14 +45,14 @@ export function Desk() {
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 28, gap: 24 }}>
           <View style={{ gap: 12 }}>
             <If when={mac}><View style={{ minHeight: 28, gap: 12, flexDirection: "row", alignItems: "center" }}>
-              <Text style={{ flex: 1, fontSize: 13, color: page().sub }}>{fn() === null || fn() === undefined ? say("最上面一排", "Top row") : fn() ? say("最上面一排是 F1 到 F12，按住 fn 调亮度和音量", "The top row is F1 to F12. Hold fn for brightness and volume") : say("最上面一排调亮度和音量，按住 fn 才是 F1 到 F12", "The top row changes brightness and volume. Hold fn for F1 to F12")}</Text>
-              <Segments label={say("最上面一排是什么", "What the top row does")} value={fn() === true ? "fn" : fn() === false ? "media" : ""} options={[{ value: "media", title: say("亮度和音量", "Brightness and volume") }, { value: "fn", title: say("F1 到 F12", "F1 to F12") }]} onChange={(next) => void perform(() => setFn(next === "fn"))} />
+              <Text style={{ flex: 1, fontSize: 13, color: page().sub }}>{fn() === null || fn() === undefined ? say("顶部一排", "Top row") : fn() ? say("顶部一排是 F1 到 F12，按住 fn 可调节亮度和音量", "The top row is F1 to F12. Hold fn for brightness and volume.") : say("顶部一排用于调节亮度和音量，按住 fn 时是 F1 到 F12", "The top row controls brightness and volume. Hold fn for F1 to F12.")}</Text>
+              <Segments label={say("顶部一排的功能", "What the top row does")} value={fn() === true ? "fn" : fn() === false ? "media" : ""} options={[{ value: "media", title: say("亮度和音量", "Brightness and volume") }, { value: "fn", title: say("F1 到 F12", "F1 to F12") }]} onChange={(next) => void perform(() => setFn(next === "fn"))} />
             </View></If>
             <Board fn={!mac || fn() === true} chosen={chosen()} pick={(code) => { chosen.set(chosen() === code ? null : code); part.set("keys"); }} />
           </View>
           <View style={{ gap: 14 }}>
             <View style={{ flexDirection: "row" }}>
-              <Segments label={say("下面设置什么", "What to set below")} value={part()} options={[{ value: "keys", title: say("改按键", "Remap keys") }, { value: "safe", title: say("防误按、滤重复字", "Guard and filter") }, ...(mac ? [{ value: "finder" as const, title: say("访达里的键", "Finder keys") }] : [])]} onChange={(next) => part.set(next)} />
+              <Segments label={say("设置类别", "Settings category")} value={part()} options={[{ value: "keys", title: say("更改按键", "Remap keys") }, { value: "safe", title: say("防误按与过滤", "Guard and filter") }, ...(mac ? [{ value: "finder" as const, title: say("访达按键", "Finder keys") }] : [])]} onChange={(next) => part.set(next)} />
             </View>
             <View style={{ gap: 32, flexDirection: "row", alignItems: "flex-start" }}>
               <If when={part() === "keys"} else={<If when={part() === "safe"} else={<Finder />}><Guard /><Echoes /></If>}>
@@ -64,7 +64,7 @@ export function Desk() {
         </View>
       </Scroll>
     </Frame>
-    <If when={picking() !== null}><Picker title={say(`按住大写锁定再按 ${letterOf(picking())}，运行哪条命令`, `Command for Caps Lock with ${letterOf(picking())}`)} now={runs()[String(picking())]?.command} pick={(one) => setRun(picking()!, one)} close={() => picking.set(null)} /></If>
+    <If when={picking() !== null}><Picker title={say(`按住大写锁定再按 ${letterOf(picking())} 时运行的命令`, `Command for Caps Lock with ${letterOf(picking())}`)} now={runs()[String(picking())]?.command} pick={(one) => setRun(picking()!, one)} close={() => picking.set(null)} /></If>
     </View>
   );
 }
@@ -119,7 +119,7 @@ function Cap(props: { one: Key; chosen: boolean; pick: (code: number) => void })
   return (
     <View
       role="button"
-      accessibilityLabel={run() ? say(`${cap}，运行${runs()[code]?.title ?? "命令，还没选"}`, `${cap}, runs ${runs()[code]?.title ?? "a command, not chosen yet"}`) : app() ? say(`${cap}，打开${appName(app()!)}`, `${cap}, opens ${appName(app()!)}`) : cap}
+      accessibilityLabel={run() ? say(`${cap}，运行${runs()[code]?.title ?? "命令（未选择）"}`, `${cap}, runs ${runs()[code]?.title ?? "a command (not chosen)"}`) : app() ? say(`${cap}，打开${appName(app()!)}`, `${cap}, opens ${appName(app()!)}`) : cap}
       disabled={!hyper()}
       onPress={() => props.pick(code)}
       hoverStyle={{ backgroundColor: page().selected }}
@@ -162,10 +162,10 @@ function CapsLock(props: { chosen: number | null; choose: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <Head>{say("大写锁定键", "Caps Lock")}</Head>
-      <SettingRow title={say("改大写锁定键", "Change Caps Lock")}><Toggle bare label={say("改大写锁定键", "Change Caps Lock")} value={caps()} onChange={(next) => void saveSetting("caps", next)} /></SettingRow>
+      <SettingRow title={say("更改大写锁定键", "Change Caps Lock")}><Toggle bare label={say("更改大写锁定键", "Change Caps Lock")} value={caps()} onChange={(next) => void saveSetting("caps", next)} /></SettingRow>
       <If when={caps()}>
         <SettingRow title={say("单独按一下", "Tapped alone")}>
-          <Choices label={say("单独按一下", "Tapped alone")} value={String(setting("tap") ?? "caps")} options={[{ value: "caps", title: say("大写锁定", "Caps Lock") }, { value: "source", title: say("换输入法", "Next input source") }, { value: "esc", title: "Esc" }, { value: "none", title: say("什么都不做", "Nothing") }]} onChange={(next) => void saveSetting("tap", next)} />
+          <Choices label={say("单独按一下", "Tapped alone")} value={String(setting("tap") ?? "caps")} options={[{ value: "caps", title: say("大写锁定", "Caps Lock") }, { value: "source", title: say("切换输入法", "Next input source") }, { value: "esc", title: "Esc" }, { value: "none", title: say("无操作", "No action") }]} onChange={(next) => void saveSetting("tap", next)} />
         </SettingRow>
         <SettingRow title={say("按住时当作", "While held")}>
           <Segments label={say("按住时当作", "While held")} value={hyper() ? "hyper" : "control"} options={[{ value: "hyper", title: say("超级键 ⌃⌥⇧⌘", "Hyper ⌃⌥⇧⌘") }, { value: "control", title: mac ? "⌃ Control" : "Ctrl" }]} onChange={(next) => void saveSetting("hold", next)} />
@@ -173,10 +173,10 @@ function CapsLock(props: { chosen: number | null; choose: () => void }) {
       </If>
       <If when={hyper()}>
         <View style={{ minHeight: 44, paddingVertical: 9, gap: 9, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
-          <If when={props.chosen !== null} else={<Text style={{ flex: 1, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点键盘上的一个键，选按住大写锁定再按它时，打开哪个应用或者运行哪条命令", "Click a key above to choose the app it opens or the command it runs while you hold Caps Lock")}</Text>}>
+          <If when={props.chosen !== null} else={<Text style={{ flex: 1, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点击键盘上的一个键，选择按住大写锁定再按这个键时要打开的应用或运行的命令", "Click a key above to choose the app it opens or the command it runs while you hold Caps Lock")}</Text>}>
             <Text style={{ fontSize: 13, color: page().text }}>{say("按住大写锁定，再按", "Hold Caps Lock and press")}</Text>
             <Chip>{letter()}</Chip>
-            <Choices label={say(`按 ${letter()} 做什么`, `What ${letter()} does`)} value={run() ? RUN : appOf()[String(props.chosen)] ?? ""} options={[{ value: "", title: say("什么都不做", "Nothing") }, { value: RUN, title: say("运行一条命令", "Run a command") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={open} />
+            <Choices label={say(`按 ${letter()} 时`, `When you press ${letter()}`)} value={run() ? RUN : appOf()[String(props.chosen)] ?? ""} options={[{ value: "", title: say("无操作", "No action") }, { value: RUN, title: say("运行命令", "Run a command") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={open} />
           </If>
         </View>
         <If when={run()}><RunRow title={say(`${letter()} 运行的命令`, `Command for ${letter()}`)} one={runs()[String(props.chosen)]} choose={props.choose} /></If>
@@ -197,13 +197,13 @@ function Guard() {
   return (
     <View style={{ flex: 1 }}>
       <Head>{say("防误按", "Accidental presses")}</Head>
-      {line("quit", mac ? say("⌘Q 退出应用", "⌘Q quits an app") : say("Alt+F4 关掉应用", "Alt+F4 closes an app"), say("长按是按住一秒左右才退", "Hold means about a second"))}
-      {line("close", say("⌘W 关窗口", "⌘W closes a window"), say("网页的标签也算", "Browser tabs too"))}
+      {line("quit", mac ? say("⌘Q 退出应用", "⌘Q quits an app") : say("Alt+F4 关闭应用", "Alt+F4 closes an app"), say("长按约一秒后退出", "Hold for about a second to quit"))}
+      {line("close", say("⌘W 关闭窗口", "⌘W closes a window"), say("也包括浏览器标签页", "Includes browser tabs"))}
       <If when={guards()}>
-        <SettingRow title={say("在哪些应用里", "In which apps")}>
-          <Segments label={say("在哪些应用里", "In which apps")} value={where()} options={[{ value: "all", title: say("所有", "All") }, { value: "only", title: say("只在这些", "Only these") }, { value: "except", title: say("除了这些", "All but these") }]} onChange={(next) => void saveSetting("keepIn", next)} />
+        <SettingRow title={say("适用于", "Applies to")}>
+          <Segments label={say("适用于", "Applies to")} value={where()} options={[{ value: "all", title: say("所有", "All") }, { value: "only", title: say("仅限所选", "Only selected") }, { value: "except", title: say("所选除外", "Except selected") }]} onChange={(next) => void saveSetting("keepIn", next)} />
         </SettingRow>
-        <If when={where() !== "all"}><View style={{ paddingVertical: 9 }}><AppsSetting id="keepApps" label={say("防误按的应用名单", "Apps for the guard")} /></View></If>
+        <If when={where() !== "all"}><View style={{ paddingVertical: 9 }}><AppsSetting id="keepApps" label={say("防误按的应用列表", "Apps for the guard")} /></View></If>
       </If>
     </View>
   );
@@ -213,10 +213,10 @@ function Echoes() {
   return (
     <View style={{ flex: 1 }}>
       <Head>{say("旧键盘", "Old keyboards")}</Head>
-      <SettingRow title={say("滤掉重复的字", "Filter repeated letters")} note={say("按一下出两个字时打开。还会重复就调重", "For a key that types twice. Go stronger if it still does")}>
-        <Segments label={say("滤掉重复的字", "Filter repeated letters")} value={String(echo())} options={[{ value: "0", title: say("关", "Off") }, { value: "30", title: say("轻", "Light") }, { value: "50", title: say("中", "Mid") }, { value: "80", title: say("重", "Strong") }]} onChange={(next) => void saveSetting("echo", next)} />
+      <SettingRow title={say("过滤重复的字", "Filter repeated letters")} note={say("按一下输入两个字时打开。仍有重复时，请选更强的一档。", "Turn on if a key types twice. Choose a stronger level if it still repeats.")}>
+        <Segments label={say("过滤重复的字", "Filter repeated letters")} value={String(echo())} options={[{ value: "0", title: say("关", "Off") }, { value: "30", title: say("弱", "Light") }, { value: "50", title: say("中", "Medium") }, { value: "80", title: say("强", "Strong") }]} onChange={(next) => void saveSetting("echo", next)} />
       </SettingRow>
-      <Text style={{ paddingTop: 9, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("这一页不用打开按键映射也管用", "Everything here works without key remapping")}</Text>
+      <Text style={{ paddingTop: 9, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("本页的功能无需打开按键映射", "Everything here works without key remapping")}</Text>
     </View>
   );
 }
@@ -225,10 +225,10 @@ function Echoes() {
 function Finder() {
   return (
     <View style={{ flex: 1, maxWidth: 480 }}>
-      <Head>{say("访达里的键", "Finder keys")}</Head>
-      <SettingRow title={say("⌘X 剪切文件，⌘V 移过去", "⌘X to cut files, ⌘V to move them")} note={say("由访达来移，移错了按 ⌘Z 放回去", "Finder does the moving, so ⌘Z puts them back")}><Toggle bare label={say("⌘X 剪切文件，⌘V 移过去", "⌘X to cut files, ⌘V to move them")} value={finder().cut} onChange={(next) => void saveSetting("cut", next)} /></SettingRow>
-      <SettingRow title={say("F2 改名", "F2 to rename")} note={say("最上面一排调亮度和音量时，要连 fn 一起按", "Hold fn as well while the top row changes brightness and volume")}><Toggle bare label={say("F2 改名", "F2 to rename")} value={finder().rename} onChange={(next) => void saveSetting("rename", next)} /></SettingRow>
-      <Text style={{ paddingTop: 9, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("只在访达最前时管用，不用打开按键映射", "Works only while Finder is in front, without key remapping")}</Text>
+      <Head>{say("访达按键", "Finder keys")}</Head>
+      <SettingRow title={say("用 ⌘X 剪切、⌘V 移动文件", "Use ⌘X to cut and ⌘V to move files")} note={say("文件由访达移动，移错了可按 ⌘Z 撤销", "Finder moves the files, so you can undo with ⌘Z")}><Toggle bare label={say("用 ⌘X 剪切、⌘V 移动文件", "Use ⌘X to cut and ⌘V to move files")} value={finder().cut} onChange={(next) => void saveSetting("cut", next)} /></SettingRow>
+      <SettingRow title={say("按 F2 重新命名", "Press F2 to rename")} note={say("顶部一排用于调节亮度和音量时，需要同时按住 fn", "Hold fn as well while the top row changes brightness and volume")}><Toggle bare label={say("按 F2 重新命名", "Press F2 to rename")} value={finder().rename} onChange={(next) => void saveSetting("rename", next)} /></SettingRow>
+      <Text style={{ paddingTop: 9, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("仅当访达在最前面时有效，无需打开按键映射", "Works only while Finder is in front, without key remapping")}</Text>
     </View>
   );
 }
@@ -238,14 +238,14 @@ function Swaps() {
   const where = (id: string) => (id ? appName(id) : say("所有应用", "All apps"));
   const add = async () => {
     const [a, b] = [parseKeys(from()), parseKeys(to())];
-    if (!a || !b) return toast(say("快捷键没认出来，写成 ⌘⇧K 或 cmd+shift+k", "Couldn’t read that. Write it like ⌘⇧K or cmd+shift+k"), true);
+    if (!a || !b) return toast(say("无法识别这个快捷键，请写成 ⌘⇧K 或 cmd+shift+k", "Couldn’t recognize that shortcut. Write it like ⌘⇧K or cmd+shift+k."), true);
     await swaps.set([...swaps().filter((s) => s.app !== app() || showKeys(s.from) !== showKeys(a)), { app: app(), from: a, to: b }]);
     from.set("");
     to.set("");
   };
   return (
     <View style={{ flex: 1 }}>
-      <Head>{say("把快捷键换成别的", "Swap shortcuts")}</Head>
+      <Head>{say("替换快捷键", "Replace shortcuts")}</Head>
       <Each of={swaps()} key={(s) => `${s.app} ${showKeys(s.from)}`}>
         {(swap) => (
           <View style={{ minHeight: 40, gap: 8, flexDirection: "row", alignItems: "center" }}>
@@ -253,18 +253,18 @@ function Swaps() {
             <Text style={{ fontSize: 13, color: page().sub }}>{say("当作", "acts as")}</Text>
             <Chip>{showKeys(swap().to)}</Chip>
             <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{where(swap().app)}</Text>
-            <Act bare symbol="xmark" title={say(`去掉 ${showKeys(swap().from)}，${where(swap().app)}`, `Remove ${showKeys(swap().from)}, ${where(swap().app)}`)} onPress={() => perform(() => swaps.set(swaps().filter((s) => s !== swap())))} />
+            <Act bare symbol="xmark" title={say(`移除 ${showKeys(swap().from)}，${where(swap().app)}`, `Remove ${showKeys(swap().from)}, ${where(swap().app)}`)} onPress={() => perform(() => swaps.set(swaps().filter((s) => s !== swap())))} />
           </View>
         )}
       </Each>
       <View style={{ paddingTop: 9, gap: 10 }}>
         <View style={{ gap: 10, flexDirection: "row", alignItems: "flex-end" }}>
-          <View style={{ flex: 1 }}><TextField label={say("按", "Press")} placeholder={say("例如 ⌘⇧K", "Such as ⌘⇧K")} value={from()} onChange={(v) => from.set(v)} /></View>
+          <View style={{ flex: 1 }}><TextField label={say("按", "Press")} placeholder={say("例如 ⌘⇧K", "For example ⌘⇧K")} value={from()} onChange={(v) => from.set(v)} /></View>
           <View style={{ flex: 1 }}><TextField label={say("当作", "Acts as")} placeholder={say("或 cmd+shift+k", "or cmd+shift+k")} value={to()} onChange={(v) => to.set(v)} /></View>
         </View>
         <View style={{ gap: 10, flexDirection: "row", alignItems: "center" }}>
-          <View style={{ flex: 1 }}><Choices label={say("在哪个应用里", "In which app")} value={app()} options={[{ value: "", title: say("所有应用", "All apps") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={(v) => app.set(v)} /></View>
-          <Act title={say("加上", "Add")} symbol="plus" onPress={() => perform(add)} />
+          <View style={{ flex: 1 }}><Choices label={say("适用的应用", "App")} value={app()} options={[{ value: "", title: say("所有应用", "All apps") }, ...appList().map((a) => ({ value: a.id, title: a.name }))]} onChange={(v) => app.set(v)} /></View>
+          <Act title={say("添加", "Add")} symbol="plus" onPress={() => perform(add)} />
         </View>
       </View>
     </View>

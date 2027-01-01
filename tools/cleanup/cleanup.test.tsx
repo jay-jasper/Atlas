@@ -15,7 +15,7 @@ test("分段：量完按大小，没认出来的总在最后；没量完先后�
   expect(kinds(true, { side: "judge", text: "/X/乙" })).toEqual([["cache", "乙"]]);
   expect([sideOf(ALL[2]!), sideOf(ALL[0]!), sum(ALL)]).toEqual(["unknown", "free", 1140]);
   const now = Date.now();
-  expect([ago(now, now), ago(now - 90 * 86_400_000, now)]).toEqual(["今天动过", "3 个月没动过"]);
+  expect([ago(now, now), ago(now - 90 * 86_400_000, now)]).toEqual(["今天有更改", "3 个月未更改"]);
 });
 
 /** 一个字也不许少，编号不重复，带去清理页的真的有那一项。 */
@@ -37,9 +37,9 @@ test("一处处写成一行行：谁的、看不到的为什么、零碎的合�
   // 小的、看不到的、不让看的容器都不单独列
   expect([all.take(seen("xcode", 10)), all.take(seen("at./x/小", 9e6)), all.take(seen("at./x/也小", 8e6)), all.take({ id: "at./x/锁着", lost: 1, shut: 0 }), all.take({ id: "wechat", lost: 1, shut: 1, home: true })]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   expect([all.minor.map((one) => one.id), all.blind]).toEqual([["xcode", "at./x/小", "at./x/也小"], ["at./x/锁着"]]);
-  expect([all.take({ id: "mail", lost: 1, shut: 0, home: true })!.why, all.take({ id: "syslogs", lost: 4, shut: 0, home: false })!.why, all.take({ id: "mail", lost: 1, shut: 0, home: true })!.size]).toEqual(["没有“完全磁盘访问权限”，看不到", "只有系统自己能看", undefined]);
+  expect([all.take({ id: "mail", lost: 1, shut: 0, home: true })!.why, all.take({ id: "syslogs", lost: 4, shut: 0, home: false })!.why, all.take({ id: "mail", lost: 1, shut: 0, home: true })!.size]).toEqual(["没有“完全磁盘访问权限”，无法查看", "仅系统可以访问", undefined]);
   const rest = all.left()!;
-  expect([rest.name, rest.size, rest.parts!.map((part) => part.path)]).toEqual(["零零碎碎的 2 个文件夹", 17e6, ["/x/小", "/x/也小"]]);
+  expect([rest.name, rest.size, rest.parts!.map((part) => part.path)]).toEqual(["2 个较小的文件夹", 17e6, ["/x/小", "/x/也小"]]);
   expect(sorter(true).left()).toBe(undefined);
   const more = system({ volumes: [{ role: "VM", size: 2 * GB }], snapshots: 2 }, false);
   expect(more.map((one) => [one.id, one.size])).toEqual([["volume.VM", 2 * GB], ["snapshots", undefined], ["containers", undefined]]);
@@ -79,8 +79,8 @@ async function start(input: object | null = null, hold = false, kept: object | n
 }
 test("只清缓存的人，不去翻系统数据；正在用的、麻烦的不勾；点头才移", async () => {
   const { app, ran, started } = await start();
-  await app.waitFor("能腾出 3 GB");
-  await app.waitFor("Chrome 开着，先关掉它");
+  await app.waitFor("可释放 3 GB");
+  await app.waitFor("Chrome 正在运行，请先退出");
   await app.waitFor("iPhone 和 iPad 的备份");
   expect([started, ran]).toEqual([["look"], []]);
   app.onDialog(() => null);
@@ -89,30 +89,30 @@ test("只清缓存的人，不去翻系统数据；正在用的、麻烦的不�
   expect([app.dialogs().length, ran]).toEqual([1, []]);
   app.onDialog(() => "移到废纸篓");
   await app.press("label:移到废纸篓");
-  await app.waitFor("3 GB 进了废纸篓，清空以后腾出空间");
+  await app.waitFor("3 GB 已移到废纸篓，清空后释放空间");
   expect(ran).toEqual([["npm"]]);
 });
 test("系统数据：只看不动，能清的带去清理页只勾它；看过的不重来", async () => {
   const { app, ran, started } = await start({ id: "data" });
-  await app.waitFor("拆出来 43 GB，3 GB 可以放心清");
+  await app.waitFor("共 43 GB，其中 3 GB 可安全清理");
   await app.waitFor("邮件");
   await app.press("role:button[Docker 的镜像和数据 40 GB]");
   await app.waitFor("docker system df");
   await app.press("role:button[npm 下载的包 3 GB]");
-  await app.press("label:去清理");
+  await app.press("label:前往清理");
   await settle(app);
-  await app.waitFor("只勾了“npm 下载的包”");
-  await app.press("role:radio[系统数据里有什么]");
+  await app.waitFor("仅选择了“npm 下载的包”");
+  await app.press("role:radio[系统数据的内容]");
   await app.wait(250);
   expect([started, ran]).toEqual([["unpack", "look"], []]);
 });
 test("能停下，量到的留着；关了窗口就不量了", async () => {
   const { app, stopped } = await start({ id: "data" }, true);
-  await app.waitFor("看了 3 处，一共 3 处");
-  await app.press("label:停下");
+  await app.waitFor("已检查 3 处，共 3 处");
+  await app.press("label:停止");
   await app.wait(50);
   expect([stopped, app.shows("Docker 的镜像和数据")]).toEqual([["unpack"], true]);
-  await app.press("label:重新量");
+  await app.press("label:重新计算");
   await settle(app);
   await app.window("desk-desk").pressClose();
   await app.wait(50);
@@ -142,15 +142,15 @@ test("记录：路径打乱了再记，有上限，一周前、一个月前取�
 });
 test("第一次说清没有可比的，量完记一笔，没量完不记；第二次变大最多的在前，点了去看它", async () => {
   const first = await start({ id: "grown" });
-  await first.app.waitFor("第一次量，还没有可以比的");
+  await first.app.waitFor("首次计算，暂无可比较的记录");
   expect([first.wrote.length, first.wrote[0].all[0].sizes, first.wrote[0].all[0].blind]).toEqual([1, { npm: [3e9, 0], docker: [40e9, 0] }, ["mail"]]);
   const half = await start({ id: "grown" }, true);
-  await half.app.press("label:停下");
+  await half.app.press("label:停止");
   await settle(half.app);
-  await half.app.waitFor("没有量完，这次没有记");
+  await half.app.waitFor("未全部计算，本次未记录");
   expect(half.wrote).toEqual([]);
   const { app, wrote } = await start({ id: "grown" }, false, { salt: "盐", all: [{ at: Date.now() - DAY, edition: "e", access: true, sizes: { npm: [2.9e9, 0], docker: [28e9, 0] }, blind: [] }] });
-  await app.waitFor("12 GB 多在“Docker 的镜像和数据”");
+  await app.waitFor("“Docker 的镜像和数据”增加了 12 GB");
   expect(wrote[0].all.length).toBe(2);
   await app.press("label:一周前");
   await app.waitFor("还没有一周前的记录");

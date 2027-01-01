@@ -15,7 +15,7 @@ export const pick = () => perform(async () => take(await dialogs.pick({ types: T
 /** 小了百分之几。 */
 export function change(old: number, now: number): string {
   const part = Math.round(100 * (1 - now / Math.max(old, 1)));
-  return part > 0 ? say(`小了 ${part}%`, `${part}% smaller`) : part < 0 ? say(`大了 ${-part}%`, `${-part}% larger`) : say("差不多大", "About the same size");
+  return part > 0 ? say(`减少 ${part}%`, `${part}% smaller`) : part < 0 ? say(`增加 ${-part}%`, `${-part}% larger`) : say("大小相近", "About the same size");
 }
 
 export function Bench() {
@@ -47,10 +47,10 @@ export function Bench() {
 
   return (
     <Desk>
-      <DeskBar clear title={say("图片处理", "Image tools")} note={pics().length === 1 ? nameOf(pics()[0]!.path) : pics().length ? say(`${pics().length} 张`, `${pics().length} images`) : ""}>
-        <If when={!busy()}><Segments label={say("做什么", "Task")} value={job()} options={JOBS()} onChange={turn} /></If>
+      <DeskBar clear title={say("图片处理", "Image tools")} note={pics().length === 1 ? nameOf(pics()[0]!.path) : pics().length ? say(`${pics().length} 张图片`, `${pics().length} images`) : ""}>
+        <If when={!busy()}><Segments label={say("任务", "Task")} value={job()} options={JOBS()} onChange={turn} /></If>
         <If when={pics().length > 0 && !busy()}>
-          <Act bare title={say("加图片", "Add images")} symbol="plus" onPress={pick} />
+          <Act bare title={say("添加图片…", "Add images…")} symbol="plus" onPress={pick} />
           <Act title={say("清空", "Clear")} onPress={clear} />
         </If>
       </DeskBar>
@@ -64,10 +64,10 @@ export function Bench() {
           <View style={{ flex: 1, margin: 20, marginTop: 4, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: over() ? accent() : fade(page().sub, 0.4), backgroundColor: over() ? fade(accent(), 0.08) : "transparent" }}>
             <Nothing
               symbol={job() === "convert" ? "arrow.triangle.2.circlepath" : job() === "shrink" ? "arrow.down.right.and.arrow.up.left" : "signature"}
-              title={say("把图片拖进来", "Drop images here")}
-              note={failed() || (job() === "convert" ? say("换格式、改尺寸、去掉拍摄位置，或者合成一个 PDF", "Change the format or size, strip the location, or make one PDF") : job() === "shrink" ? say("做之前就能看到会小多少，画面差在哪", "See how much smaller it gets, and what changes, before you start") : say("一次给一批图加上文字或图标，原图不动", "Add text or a logo to a whole batch. The originals stay as they are"))}
+              title={say("将图片拖到这里", "Drop images here")}
+              note={failed() || (job() === "convert" ? say("转换格式、调整尺寸、移除拍摄位置，或合成一个 PDF", "Change the format or size, remove the location, or make one PDF") : job() === "shrink" ? say("处理前就能看到减小多少、画面有何变化", "See how much smaller it gets, and what changes, before you start") : say("为一批图片统一添加文字或图标，原图不变", "Add text or a logo to a whole batch and keep the originals as they are"))}
             >
-              <Act strong title={say("选图片", "Choose images")} onPress={pick} />
+              <Act strong title={say("选择图片…", "Choose images…")} onPress={pick} />
             </Nothing>
           </View>
         }>
@@ -88,7 +88,7 @@ function Batch() {
     const m = madeOf(p.path);
     const why = p.failed ?? m?.failed;
     if (why) return { text: why, bad: true };
-    if (!fits(p.path)) return { text: say("这件事做不了它", "Not supported here") };
+    if (!fits(p.path)) return { text: say("不支持此操作", "Not supported for this task") };
     if (m) return { text: m.out && m.size && p.size && job() !== "watermark" && !pdf() ? `${sizeText(m.size)}${say("，", ", ")}${change(p.size, m.size)}` : (m.note ?? "") };
     return { text: p.size ? sizeText(p.size) : "" };
   };
@@ -116,10 +116,10 @@ function Batch() {
           <If when={!busy() && !made().length}>
             <View style={{ flexDirection: "row" }}>
               <If when={pdf()}>
-                <Small title={say(`往前挪 ${nameOf(p().path)}`, `Move ${nameOf(p().path)} up`)} symbol="chevron.up" onPress={() => move(p().path, -1)} />
-                <Small title={say(`往后挪 ${nameOf(p().path)}`, `Move ${nameOf(p().path)} down`)} symbol="chevron.down" onPress={() => move(p().path, 1)} />
+                <Small title={say(`前移 ${nameOf(p().path)}`, `Move ${nameOf(p().path)} up`)} symbol="chevron.up" onPress={() => move(p().path, -1)} />
+                <Small title={say(`后移 ${nameOf(p().path)}`, `Move ${nameOf(p().path)} down`)} symbol="chevron.down" onPress={() => move(p().path, 1)} />
               </If>
-              <Small title={say(`不要 ${nameOf(p().path)}`, `Remove ${nameOf(p().path)}`)} symbol="xmark" onPress={() => drop(p().path)} />
+              <Small title={say(`移除 ${nameOf(p().path)}`, `Remove ${nameOf(p().path)}`)} symbol="xmark" onPress={() => drop(p().path)} />
             </View>
           </If>
         </View>
@@ -164,19 +164,19 @@ function Stage(props: { over: boolean }) {
   const said = () => {
     const [t, p] = [now(), pic()];
     const old = p.size ? `${sizeText(p.size)}${say("，", ", ")}${p.width} × ${p.height}` : "";
-    const why = madeOf(p.path)?.failed ?? p.failed ?? t?.failed ?? (fits(p.path) ? problem() : say("这种格式这件事做不了，先到“转换”里换一种", "This format isn’t supported here. Convert it first"));
+    const why = madeOf(p.path)?.failed ?? p.failed ?? t?.failed ?? (fits(p.path) ? problem() : say("此操作不支持这种格式，请先在“转换”中转换格式", "This task doesn’t support this format. Use Convert first."));
     if (why) return { old, now: why };
     if (!t) return { old, now: "" };
     if (!t.file) return { old, now: t.note ?? "" };
-    return { old, now: say("处理后 ", "Result ") + (job() === "watermark" ? (t.note ?? "") : `${sizeText(t.size ?? 0)}${t.width ? `${say("，", ", ")}${t.width} × ${t.height}` : ""}${pdf() ? say("，PDF 里的一页", ", one page of the PDF") : ""}`) };
+    return { old, now: say("处理后 ", "Result ") + (job() === "watermark" ? (t.note ?? "") : `${sizeText(t.size ?? 0)}${t.width ? `${say("，", ", ")}${t.width} × ${t.height}` : ""}${pdf() ? say("，PDF 中的一页", ", one page of the PDF") : ""}`) };
   };
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <View onLayout={({ bounds }) => room.set(bounds.size)} style={{ flex: 1, minHeight: 0, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: props.over ? accent() : "transparent", backgroundColor: page().selected }}>
-        <If when={room().width > 0 ? shown() : null} else={<If when={pic().failed}><Nothing symbol="exclamationmark.triangle" title={say("这张打不开", "Can’t open this image")} note={pic().failed} /></If>}>
+        <If when={room().width > 0 ? shown() : null} else={<If when={pic().failed}><Nothing symbol="exclamationmark.triangle" title={say("无法打开这张图片", "Can’t open this image")} note={pic().failed} /></If>}>
           {(v) => (
             <View style={{ ...box(), borderRadius: 4, overflow: "hidden" }}>
-              <View role="button" accessibilityLabel={spot() ? say("看整张", "Show the whole image") : say("放大看细节", "Zoom in on the details")} onPress={press} style={{ width: box().width, height: box().height, cursor: spot() ? "zoom-out" : "zoom-in" }}>
+              <View role="button" accessibilityLabel={spot() ? say("查看整张", "Show the whole image") : say("放大查看细节", "Zoom in on the details")} onPress={press} style={{ width: box().width, height: box().height, cursor: spot() ? "zoom-out" : "zoom-in" }}>
                 <Image src={compare() ? v().before : v().after} fadeDuration={0} style={{ ...box(), objectFit: "fill", pointerEvents: "none" }} />
                 <If when={compare()}>
                   <View style={{ position: "absolute", top: 0, bottom: 0, left: split() * box().width, right: 0, overflow: "hidden", pointerEvents: "none" }}>
@@ -190,7 +190,7 @@ function Stage(props: { over: boolean }) {
                 <View
                   {...pan}
                   role="adjustable"
-                  accessibilityLabel={say("拖它比较原图和处理后的", "Drag to compare the original and the result")}
+                  accessibilityLabel={say("拖动以对比原图和处理后的图片", "Drag to compare the original and the result")}
                   accessibilityValue={{ now: Math.round(split() * 100), min: 0, max: 100 }}
                   accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
                   onAccessibilityAction={(e: { actionName: string }) => split.set(Math.min(1, Math.max(0, split() + (e.actionName === "increment" ? 0.1 : -0.1))))}
@@ -207,7 +207,7 @@ function Stage(props: { over: boolean }) {
           )}
         </If>
         <If when={trying()}>
-          <View style={{ position: "absolute", bottom: 10, height: 24, paddingHorizontal: 11, borderRadius: 12, justifyContent: "center", pointerEvents: "none", backgroundColor: "#000000a6" }}><Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: "#ffffff" }}>{say("正在试这一张", "Trying this one")}</Text></View>
+          <View style={{ position: "absolute", bottom: 10, height: 24, paddingHorizontal: 11, borderRadius: 12, justifyContent: "center", pointerEvents: "none", backgroundColor: "#000000a6" }}><Text accessibilityLiveRegion="polite" style={{ fontSize: 12, color: "#ffffff" }}>{say("正在生成预览…", "Generating preview…")}</Text></View>
         </If>
       </View>
       <View style={{ minHeight: 54, paddingVertical: 8, paddingHorizontal: 4, gap: 16, flexDirection: "row", alignItems: "center" }}>
@@ -216,7 +216,7 @@ function Stage(props: { over: boolean }) {
           <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, numberOfLines: 2, fontVariant: ["tabular-nums"], color: page().text }}>{said().now}</Text>
         </View>
         <Text style={{ fontSize: 24, fontWeight: 700, numberOfLines: 1, fontVariant: ["tabular-nums"], color: accent() }}>{big()}</Text>
-        <If when={shown()}><Act title={spot() ? say("看整张", "Whole image") : say("看细节", "Details")} symbol={spot() ? "arrow.down.right.and.arrow.up.left" : "plus.magnifyingglass"} on={spot() !== null} onPress={() => spot.set(spot() ? null : [0.5, 0.5])} /></If>
+        <If when={shown()}><Act title={spot() ? say("查看整张", "Whole image") : say("查看细节", "Details")} symbol={spot() ? "arrow.down.right.and.arrow.up.left" : "plus.magnifyingglass"} on={spot() !== null} onPress={() => spot.set(spot() ? null : [0.5, 0.5])} /></If>
       </View>
     </View>
   );

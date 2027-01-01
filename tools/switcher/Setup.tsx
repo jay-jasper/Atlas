@@ -28,7 +28,7 @@ interface Scene {
   chosen: number;
   note: string;
 }
-const hint = () => say("打字就能找　　W 关窗口　　M 最小化　　H 隐藏　　Q 退出", "Type to find    W close    M minimize    H hide    Q quit");
+const hint = () => say("输入以查找　　W 关闭　　M 最小化　　H 隐藏　　Q 退出", "Type to find    W close    M minimize    H hide    Q quit");
 
 /** Windows 上没有程序坞那几样，见 `App.tsx`。 */
 const mac = platform.os !== "windows";
@@ -54,19 +54,19 @@ export function Setup() {
   const now = () => scene().cards[scene().chosen]!;
   const step = (by: number) => scene.set({ ...scene(), note: "", chosen: (scene().chosen + by + scene().cards.length) % scene().cards.length });
   const KEYS: { keys: () => string; does: () => string; run: () => void }[] = [
-    { keys: () => "Tab", does: () => say("下一个窗口，加 ⇧ 往前", "Next window, add ⇧ to go back"), run: () => step(1) },
-    { keys: () => "`", does: () => say("只看这个应用的窗口", "Just this app’s windows"), run: () => scene.set({ cards: CARDS.filter((c) => c.symbol === NOTES.symbol), chosen: 1, note: "" }) },
-    { keys: () => say("b w l", "n o t"), does: () => say("打字就找，中文名打拼音或首字母", "Type to find a window"), run: () => scene.set({ cards: CARDS.filter((c) => c.symbol === NOTES.symbol), chosen: 0, note: say("找：bwl", "Find: not") }) },
-    { keys: () => "W", does: () => say("关掉这个窗口", "Close this window"), run: () => { const one = now(); scene.set(without((c) => c === one, "")); } },
-    { keys: () => "M", does: () => say("最小化，排到最后", "Minimize, moves to the end"), run: () => { const one = now(); scene.set({ ...scene(), cards: [...scene().cards.filter((c) => c !== one), one], note: "" }); } },
-    { keys: () => "H", does: () => (mac ? say("隐藏这个应用，排到最后", "Hide the app, moves to the end") : say("最小化这个应用的全部窗口", "Minimize all of the app’s windows")), run: () => { const { symbol } = now(); scene.set({ ...scene(), cards: [...scene().cards.filter((c) => c.symbol !== symbol), ...scene().cards.filter((c) => c.symbol === symbol)], note: "" }); } },
-    { keys: () => "Q Q", does: () => say("按两下，退出这个应用", "Press twice to quit the app"), run: () => {
+    { keys: () => "Tab", does: () => say("下一个窗口，加 ⇧ 为上一个", "Next window. Add ⇧ for the previous one."), run: () => step(1) },
+    { keys: () => "`", does: () => say("仅显示此应用的窗口", "Show only this app’s windows"), run: () => scene.set({ cards: CARDS.filter((c) => c.symbol === NOTES.symbol), chosen: 1, note: "" }) },
+    { keys: () => say("b w l", "n o t"), does: () => say("输入以查找，中文名支持拼音或首字母", "Type to find a window"), run: () => scene.set({ cards: CARDS.filter((c) => c.symbol === NOTES.symbol), chosen: 0, note: say("查找：bwl", "Find: not") }) },
+    { keys: () => "W", does: () => say("关闭此窗口", "Close this window"), run: () => { const one = now(); scene.set(without((c) => c === one, "")); } },
+    { keys: () => "M", does: () => say("最小化并排到最后", "Minimize and move to the end"), run: () => { const one = now(); scene.set({ ...scene(), cards: [...scene().cards.filter((c) => c !== one), one], note: "" }); } },
+    { keys: () => "H", does: () => (mac ? say("隐藏此应用，排到最后", "Hide the app and move it to the end") : say("最小化此应用的全部窗口", "Minimize all of the app’s windows")), run: () => { const { symbol } = now(); scene.set({ ...scene(), cards: [...scene().cards.filter((c) => c.symbol !== symbol), ...scene().cards.filter((c) => c.symbol === symbol)], note: "" }); } },
+    { keys: () => "Q Q", does: () => say("按两次退出此应用", "Press twice to quit the app"), run: () => {
       const one = now();
-      const question = say(`再按一次 Q，退出“${one.app()}”`, `Press Q again to quit ${one.app()}`);
+      const question = say(`再按一次 Q 以退出“${one.app()}”`, `Press Q again to quit ${one.app()}`);
       scene.set(scene().note === question ? without((c) => c.symbol === one.symbol, "") : { ...scene(), note: question });
     } },
-    { keys: () => "/", does: () => say("要找 W、M、H、Q 开头的，先按它", "Press first to find names starting with W, M, H or Q"), run: () => scene.set({ ...scene(), note: say("找窗口：接着打字", "Find a window: keep typing") }) },
-    { keys: () => "Esc", does: () => say("不换了", "Never mind"), run: () => scene.set(first()) },
+    { keys: () => "/", does: () => say("要查找以 W、M、H、Q 开头的名称，请先按此键", "Press this first to find names starting with W, M, H or Q"), run: () => scene.set({ ...scene(), note: say("查找窗口：继续输入", "Find a window: keep typing") }) },
+    { keys: () => "Esc", does: () => say("取消", "Cancel"), run: () => scene.set(first()) },
   ];
   return (
     <Desk>
@@ -74,23 +74,23 @@ export function Setup() {
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingBottom: 28, gap: 26 }}>
           <Half
-            title={say("按住键，换窗口", "Hold a key, switch windows")}
+            title={say("按住快捷键，切换窗口", "Hold the shortcut, switch windows")}
             note={mod() === "⌘"
-              ? say("按住 ⌘ 再按 Tab，松手就切过去，现在就能试。输密码时会换回系统自己的", "Hold ⌘, press Tab, and let go to switch. Try it now. While you’re typing a password, the system’s own appears instead")
-              : mac ? say("按住 ⌥ 再按 Tab，松手就切过去，现在就能试。输密码时也能切", "Hold ⌥, press Tab, and let go to switch. Try it now. It works while you’re typing a password too") : say("按住 Alt 再按 Tab，松手就切过去，代替系统自己的。最前面的窗口是用管理员身份开的时，出来的还是系统的", "Hold Alt, press Tab, and let go to switch, instead of the system’s own. When the window in front runs as administrator, the system’s appears")}
-            on={on()} label={say("按住键换窗口", "Switch windows with a key")} change={(next) => void saveSetting("on", next)}
+              ? say("按住 ⌘ 再按 Tab，松开即可切换，现在就可以试用。输入密码时会改用系统自带的切换器。", "Hold ⌘, press Tab, and let go to switch. Try it now. While you’re typing a password, the system’s own switcher appears instead.")
+              : mac ? say("按住 ⌥ 再按 Tab，松开即可切换，现在就可以试用。输入密码时也能切换。", "Hold ⌥, press Tab, and let go to switch. Try it now. It works while you’re typing a password too.") : say("按住 Alt 再按 Tab，松开即可切换，代替系统自带的切换器。如果最前面的窗口以管理员身份运行，仍会显示系统自带的切换器。", "Hold Alt, press Tab, and let go to switch, instead of using the system’s own switcher. When the window in front runs as administrator, the system’s switcher still appears.")}
+            on={on()} label={say("用快捷键切换窗口", "Switch windows with a shortcut")} change={(next) => void saveSetting("on", next)}
             picture={
               <View style={{ flex: 1 }}>
                 <If when={many() === "5"} else={<Crowd many={many()} pictures={pictures() !== false} />}><Overlay scene={scene()} pictures={pictures() !== false} pick={(chosen) => scene.set({ ...scene(), chosen, note: "" })} /></If>
                 <View style={{ paddingBottom: 14, gap: 10, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 12, color: page().sub }}>{say("窗口多了自己变小", "Shrinks as windows pile up")}</Text>
-                  <Segments label={say("有几个窗口", "How many windows")} value={many()} options={(Object.keys(MANY) as Many[]).map((value) => ({ value, title: value }))} onChange={many.set} />
+                  <Text style={{ fontSize: 12, color: page().sub }}>{say("窗口较多时自动缩小", "Gets smaller as you open more windows")}</Text>
+                  <Segments label={say("窗口数量", "Number of windows")} value={many()} options={(Object.keys(MANY) as Many[]).map((value) => ({ value, title: value }))} onChange={many.set} />
                 </View>
               </View>
             }
           >
             <If when={mac}><View style={{ alignItems: "flex-start" }}>
-              <Segments label={say("用哪个键", "Shortcut")} value={String(setting("key") ?? "alt")} options={[{ value: "alt", title: "⌥ Tab" }, { value: "cmd", title: say("⌘ Tab，代替系统的", "⌘ Tab, instead of the system’s") }]} onChange={(next) => void saveSetting("key", next)} />
+              <Segments label={say("快捷键", "Shortcut")} value={String(setting("key") ?? "alt")} options={[{ value: "alt", title: "⌥ Tab" }, { value: "cmd", title: say("⌘ Tab，代替系统自带的", "⌘ Tab, instead of the system’s") }]} onChange={(next) => void saveSetting("key", next)} />
             </View></If>
             <View style={{ marginHorizontal: -8 }}>
               <Each of={KEYS} key="index">
@@ -104,42 +104,42 @@ export function Setup() {
             </View>
           </Half>
           <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: page().water }}>
-            <SettingRow title={say("也列别的桌面和全屏的窗口", "Include other desktops and full-screen windows")} note={say("右下角有小图标。选了它，系统会换到那个桌面。这种窗口要先切过去才能关", "Marked with a small icon. Picking one moves you to its desktop. Switch to it before closing it")}>
-              <Toggle bare label={say("也列别的桌面和全屏的窗口", "Include other desktops and full-screen windows")} value={setting("away") !== false} onChange={(next) => void saveSetting("away", next)} />
+            <SettingRow title={say("包括其他桌面和全屏的窗口", "Include other desktops and full-screen windows")} note={say("这类窗口的右下角有小图标。选择后，系统会切换到窗口所在的桌面。需要先切换到窗口才能关闭。", "These windows have a small icon in the lower right. Choosing one takes you to its desktop. Switch to the window before closing it.")}>
+              <Toggle bare label={say("包括其他桌面和全屏的窗口", "Include other desktops and full-screen windows")} value={setting("away") !== false} onChange={(next) => void saveSetting("away", next)} />
             </SettingRow>
             <View style={{ height: 1, backgroundColor: page().shore }} />
-            <If when={mac}><View><SettingRow title={say("也列没有窗口的应用", "Include apps with no windows")} note={say("开着、窗口却都关了的，排在最后。选了它和点程序坞一样，会开一个新窗口", "Apps still open after their windows were closed. They come last, and picking one works like clicking it in the Dock")}>
-              <Toggle bare label={say("也列没有窗口的应用", "Include apps with no windows")} value={setting("bare") !== false} onChange={(next) => void saveSetting("bare", next)} />
+            <If when={mac}><View><SettingRow title={say("包括没有窗口的应用", "Include apps with no windows")} note={say("已打开但窗口都已关闭的应用排在最后。选择后与点击程序坞图标一样，会打开新窗口。", "Apps still open after their windows were closed. They come last, and choosing one opens a new window, just like clicking it in the Dock.")}>
+              <Toggle bare label={say("包括没有窗口的应用", "Include apps with no windows")} value={setting("bare") !== false} onChange={(next) => void saveSetting("bare", next)} />
             </SettingRow>
             <View style={{ height: 1, backgroundColor: page().shore }} /></View></If>
-            <SettingRow title={say("鼠标指到就选中", "Select by pointing")} note={say("鼠标要真的挪了才算。关掉以后只认点一下", "Only counts once the pointer really moves. When off, click to pick")}>
-              <Toggle bare label={say("鼠标指到就选中", "Select by pointing")} value={setting("point") !== false} onChange={(next) => void saveSetting("point", next)} />
+            <SettingRow title={say("鼠标指向时选中", "Select by pointing")} note={say("仅在鼠标移动时生效。关闭后需要点击才会选中。", "Works only after the pointer moves. When off, click to select.")}>
+              <Toggle bare label={say("鼠标指向时选中", "Select by pointing")} value={setting("point") !== false} onChange={(next) => void saveSetting("point", next)} />
             </SettingRow>
           </View>
           <If when={mac}><Half
             title={say("程序坞预览", "Dock previews")}
-            note={say("鼠标停在程序坞的图标上，列出它的窗口。点一个就切过去", "Rest the pointer on a Dock icon to see its windows. Click one to switch to it")}
+            note={say("将鼠标停在程序坞图标上，会列出该应用的窗口。点击即可切换。", "Rest the pointer on a Dock icon to see its windows. Click one to switch to it.")}
             on={dock()} label={say("程序坞预览", "Dock previews")} change={(next) => void saveSetting("dock", next)}
             picture={<Peek pictures={pictures() !== false} />}
           >
-            <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("左上角的叉关掉那个窗口，用鼠标中键点也行。鼠标正往预览上挪时不会半路收掉。关着的时候什么都不运行", "The cross in the corner closes a window, and so does a middle click. Previews stay put while you move toward them. Nothing runs while this is off")}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点击左上角的叉号或用鼠标中键点击可关闭窗口。鼠标移向预览时，预览不会消失。关闭此功能后不运行任何程序。", "Click the cross in the top left corner, or middle-click, to close a window. Previews stay open while you move toward them. Nothing runs while this is off.")}</Text>
           </Half></If>
           <If when={mac}><View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: page().water }}>
-            <SettingRow title={say("再点一次图标就隐藏应用", "Click the icon again to hide the app")} note={say("应用已经在最前面时，点它的程序坞图标就收起来，再点又回来。没开预览也能用", "When an app is already in front, clicking its Dock icon hides it. Click once more to bring it back. Works without previews")}>
-              <Toggle bare label={say("再点一次图标就隐藏应用", "Click the icon again to hide the app")} value={setting("again") === true} onChange={(next) => void saveSetting("again", next)} />
+            <SettingRow title={say("再次点击图标时隐藏应用", "Click the icon again to hide the app")} note={say("应用已在最前面时，点击程序坞图标会隐藏应用，再次点击会重新显示。无需打开预览。", "When an app is already in front, clicking its Dock icon hides it. Click once more to bring it back. Works without previews.")}>
+              <Toggle bare label={say("再次点击图标时隐藏应用", "Click the icon again to hide the app")} value={setting("again") === true} onChange={(next) => void saveSetting("again", next)} />
             </SettingRow>
           </View></If>
           <Yielding />
           <View style={{ gap: 18, flexDirection: "row", alignItems: "flex-start" }}>
             <View style={{ flex: 1, gap: 9 }}>
-              <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("不出现的应用", "Apps to leave out")}</Text>
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{mac ? say("它们的窗口不列出来，程序坞上也不预览", "Their windows are never listed or previewed") : say("它们的窗口不列出来", "Their windows are never listed")}</Text>
-              <AppsSetting id="ignore" label={say("不出现的应用", "Apps to leave out")} />
+              <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("排除的应用", "Excluded apps")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{mac ? say("不列出这些应用的窗口，也不在程序坞上预览", "Their windows are never listed or previewed") : say("不列出这些应用的窗口", "Their windows are never listed")}</Text>
+              <AppsSetting id="ignore" label={say("排除的应用", "Excluded apps")} />
             </View>
             <View style={{ flex: 1, gap: 9, alignItems: "flex-start" }}>
-              <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("窗口的小图", "Window pictures")}</Text>
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("现在只显示图标和标题。要看到窗口里的样子，得让 Atlas 录屏。图只留在内存里，关了就清掉", "You see icons and titles for now. To show what’s inside each window, Atlas needs screen recording. Pictures stay in memory and are cleared when it closes") : say("已经能看到窗口里的样子。图只留在内存里，关了就清掉", "You can see what’s inside each window. Pictures stay in memory and are cleared when it closes")}</Text>
-              <If when={pictures() === false}><Act title={say("让 Atlas 录屏", "Allow screen recording")} onPress={() => perform(askPictures)} /></If>
+              <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("窗口缩略图", "Window thumbnails")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pictures() === false ? say("目前只显示图标和标题。要显示窗口内容，需要允许 Atlas 录屏。缩略图只保存在内存里，关闭后立即清除。", "You see only icons and titles for now. To show what’s inside each window, allow Atlas to record the screen. Thumbnails stay in memory and are cleared when the switcher closes.") : say("已可显示窗口内容。缩略图只保存在内存里，关闭后立即清除。", "You can see what’s inside each window. Thumbnails stay in memory and are cleared when the switcher closes.")}</Text>
+              <If when={pictures() === false}><Act title={say("允许录屏…", "Allow screen recording…")} onPress={() => perform(askPictures)} /></If>
             </View>
           </View>
         </View>
@@ -158,27 +158,27 @@ function Yielding() {
   const chip = { height: 30, paddingHorizontal: 11, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center" } as const;
   return (
     <View style={{ gap: 9 }}>
-      <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("全屏时让出按键的应用", "Apps that keep the shortcut in full screen")}</Text>
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("远程桌面和虚拟机全屏时，按键交给里面的系统，由它换自己的窗口。不是全屏时照常", "When a remote desktop or virtual machine is full screen, the shortcut goes to the system inside it. Otherwise it works as usual")}</Text>
-      <View role="group" accessibilityLabel={say("全屏时让出按键的应用", "Apps that keep the shortcut in full screen")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+      <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("全屏时保留快捷键的应用", "Apps that keep the shortcut in full screen")}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("远程桌面和虚拟机全屏时，快捷键交由其中的系统处理，用于切换该系统的窗口。非全屏时照常工作。", "When a remote desktop or virtual machine is full screen, the shortcut goes to the system inside it. Otherwise it works as usual.")}</Text>
+      <View role="group" accessibilityLabel={say("全屏时保留快捷键的应用", "Apps that keep the shortcut in full screen")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
         <Each of={[...all().here, ...(open() ? all().missing : [])]} key={(app) => app.id}>
           {(app) => (
             <View style={{ ...chip, paddingLeft: 7, paddingRight: 4, backgroundColor: page().selected }}>
               <If when={app().icon} else={<Symbol name="app.dashed" size={14} />}>{(icon) => <Image src={icon()} style={{ width: 18, height: 18 }} />}</If>
               <Text style={{ maxWidth: 200, fontSize: 12, numberOfLines: 1, color: page().text }}>{app().name}</Text>
-              <View role="button" accessibilityLabel={say(`去掉 ${app().name}`, `Remove ${app().name}`)} onPress={() => void saveSetting("yield", ids().filter((id) => id !== app().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="xmark" size={8} color={page().sub} /></View>
+              <View role="button" accessibilityLabel={say(`移除 ${app().name}`, `Remove ${app().name}`)} onPress={() => void saveSetting("yield", ids().filter((id) => id !== app().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="xmark" size={8} color={page().sub} /></View>
             </View>
           )}
         </Each>
         <If when={known() && all().missing.length}>
           <View role="button" accessibilityState={{ expanded: open() }} onPress={() => open.set(!open())} hoverStyle={{ backgroundColor: page().shore }} style={{ ...chip, backgroundColor: page().selected }}>
-            <Text style={{ fontSize: 12, color: page().text }}>{open() ? say("收起没装的", "Hide the rest") : say(`还有 ${all().missing.length} 个常见的，装上就算`, `${all().missing.length} more, once installed`)}</Text>
+            <Text style={{ fontSize: 12, color: page().text }}>{open() ? say("隐藏未安装的应用", "Hide apps not installed") : say(`还有 ${all().missing.length} 个常见应用，安装后自动生效`, `${all().missing.length} more common ${all().missing.length === 1 ? "app" : "apps"}, included once installed`)}</Text>
             <Symbol name={open() ? "chevron.up" : "chevron.down"} size={9} />
           </View>
         </If>
-        <View role="button" accessibilityLabel={say("加应用，全屏时让出按键", "Add apps that keep the shortcut")} onPress={() => void add()} hoverStyle={{ backgroundColor: page().shore }} style={{ ...chip, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5) }}>
+        <View role="button" accessibilityLabel={say("添加全屏时保留快捷键的应用", "Add apps that keep the shortcut")} onPress={() => void add()} hoverStyle={{ backgroundColor: page().shore }} style={{ ...chip, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5) }}>
           <Symbol name="plus" size={10} color={page().text} />
-          <Text style={{ fontSize: 12, color: page().text }}>{say("加应用", "Add apps")}</Text>
+          <Text style={{ fontSize: 12, color: page().text }}>{say("添加应用…", "Add apps…")}</Text>
         </View>
       </View>
     </View>

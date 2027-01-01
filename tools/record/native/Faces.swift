@@ -4,7 +4,7 @@ import AppKit
 private func draw(_ view: NSView, _ url: URL, on back: NSColor = NSColor(white: 0.2, alpha: 1)) throws {
     view.layoutSubtreeIfNeeded()
     let size = view.bounds.size
-    guard let bits = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let bits = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { throw Problem("无法绘制画面", "Couldn’t draw the picture") }
     bits.size = size
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bits)

@@ -69,13 +69,13 @@ export function Along(props: { group: Group | "start"; time?: string; strong?: b
   );
 }
 /** 松手会落在哪：“今天 16:30”。 */
-const landing = (to: Drop) => (to.day === null ? say("不定日子", "No date") : `${dayText(to.day)}${typeof to.time === "number" ? ` ${timeText(to.time)}` : ""}`);
+const landing = (to: Drop) => (to.day === null ? say("不设日期", "No date") : `${dayText(to.day)}${typeof to.time === "number" ? ` ${timeText(to.time)}` : ""}`);
 
 const GROUPS: Record<Group, () => string> = {
-  late: () => say("过期了", "Late"), today: () => say("今天", "Today"), tomorrow: () => say("明天", "Tomorrow"), later: () => "", none: () => say("没定日子", "No date"), done: () => say("以前做完的", "Done earlier"),
+  late: () => say("已过期", "Overdue"), today: () => say("今天", "Today"), tomorrow: () => say("明天", "Tomorrow"), later: () => "", none: () => say("未设日期", "No date"), done: () => say("之前完成的", "Completed earlier"),
 };
 /** 今天还剩几件、做完几件。 */
-const sum = (left: number, done: number) => (!left ? (done ? say(`都做完了，一共 ${done} 件`, `All ${done} done`) : "") : done ? say(`还剩 ${left} 件，做完 ${done} 件`, `${left} left, ${done} done`) : say(`还剩 ${left} 件`, `${left} left`));
+const sum = (left: number, done: number) => (!left ? (done ? say(`已全部完成，共 ${done} 件`, `All ${done} done`) : "") : done ? say(`还剩 ${left} 件，已完成 ${done} 件`, `${left} left, ${done} done`) : say(`还剩 ${left} 件`, `${left} left`));
 
 export function Line(props: { row: Row; hands: Hands }) {
   const { kind, group, id } = props.row; // 编号里带着种类，同一行不会变；一件事会换组，不能先记下
@@ -91,8 +91,8 @@ export function Line(props: { row: Row; hands: Hands }) {
           <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{side()}</Text>
           <If when={group === "late" && props.hands.late}>
             <View style={{ height: 20, flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Act title={say("都挪到今天", "Move all to today")} onPress={props.hands.tidy} />
-              <Act title={say("一件件看", "Go through them")} onPress={props.hands.review} />
+              <Act title={say("全部移到今天", "Move all to today")} onPress={props.hands.tidy} />
+              <Act title={say("逐个处理", "Go through them")} onPress={props.hands.review} />
             </View>
           </If>
         </View>
@@ -104,10 +104,10 @@ export function Line(props: { row: Row; hands: Hands }) {
     const gap = () => props.row as Extract<Row, { kind: "gap" }>;
     // 一刻钟以内的零头不写，空多久是估计
     const long = () => lengthText(Math.floor((gap().to - gap().from) / 30) * 30);
-    return <Along group="today" row={id} hands={props.hands}><Text style={{ height: 30, paddingHorizontal: 14, paddingTop: 6, fontSize: 12, lineHeight: 17, color: page().sub }}>{say(`空 ${long()}`, `${long()} free`)}</Text></Along>;
+    return <Along group="today" row={id} hands={props.hands}><Text style={{ height: 30, paddingHorizontal: 14, paddingTop: 6, fontSize: 12, lineHeight: 17, color: page().sub }}>{say(`空闲 ${long()}`, `${long()} free`)}</Text></Along>;
   }
   if (kind === "free") return <Along group="today" row={id} hands={props.hands}><Free example={props.hands.example} /></Along>;
-  if (kind === "more") return <Along group="done"><View style={{ paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row" }}><Act title={say(`看全部 ${(props.row as Extract<Row, { kind: "more" }>).count} 件`, `Show all ${(props.row as Extract<Row, { kind: "more" }>).count}`)} onPress={props.hands.all} /></View></Along>;
+  if (kind === "more") return <Along group="done"><View style={{ paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row" }}><Act title={say(`查看全部 ${(props.row as Extract<Row, { kind: "more" }>).count} 件`, `Show all ${(props.row as Extract<Row, { kind: "more" }>).count}`)} onPress={props.hands.all} /></View></Along>;
   return <One todo={(props.row as Extract<Row, { kind: "todo" }>).todo} group={props.row.group} hands={props.hands} />;
 }
 
@@ -118,7 +118,7 @@ function Free(props: { example: (text: string) => void }) {
   const line = { minHeight: 36, paddingHorizontal: 14, gap: 10, borderRadius: 10, flexDirection: "row", alignItems: "center" } as const;
   return (
     <View style={{ paddingTop: 4, paddingBottom: 12, gap: 2 }}>
-      <Text style={{ paddingHorizontal: 14, paddingBottom: 6, fontSize: 14, lineHeight: 20, color: page().sub }}>{!todos().length ? say("还没有要做的事。写一句试试，或者点一句改改", "Nothing here yet. Type something, or start from one of these") : waiting().length ? say("今天没有安排。收件箱里有这些，要不要今天做", "Nothing planned today. These are waiting in your inbox") : say("今天没有安排", "Nothing planned today")}</Text>
+      <Text style={{ paddingHorizontal: 14, paddingBottom: 6, fontSize: 14, lineHeight: 20, color: page().sub }}>{!todos().length ? say("还没有待办。输入一条，或从下面的示例开始", "No to-dos yet. Type one, or start from one of these") : waiting().length ? say("今天没有安排。收件箱中有以下内容待处理", "Nothing planned today. These are waiting in your inbox") : say("今天没有安排", "Nothing planned today")}</Text>
       <If when={todos().length} else={
         <Each of={examples()} key="index">{(text) => <View role="button" accessibilityLabel={text()} onPress={() => props.example(text())} hoverStyle={{ backgroundColor: page().selected }} style={line}><Symbol name="text.cursor" size={12} color={accent()} /><Text style={{ flex: 1, fontSize: 14, color: page().text }}>{text()}</Text></View>}</Each>
       }>
@@ -133,7 +133,7 @@ function One(props: { todo: Todo; group: Group; hands: Hands }) {
   const { id } = props.todo;
   const done = () => t().done !== null;
   const strong = () => !done() && (props.group === "today" || props.group === "late");
-  const time = () => (props.group === "done" ? dayText(keyOf(new Date(t().done!))) : done() && props.group === "late" ? say("做完了", "Done") : props.group === "late" ? say(`晚了 ${lateDays(t().day!)} 天`, `${lateDays(t().day!)} d late`) : t().time === null ? "" : timeText(t().time!));
+  const time = () => (props.group === "done" ? dayText(keyOf(new Date(t().done!))) : done() && props.group === "late" ? say("已完成", "Done") : props.group === "late" ? say(`已过期 ${lateDays(t().day!)} 天`, `${lateDays(t().day!)} d overdue`) : t().time === null ? "" : timeText(t().time!));
   const steps = () => smallOf(t());
   const more = () => [
     props.group === "late" ? whenText(t()) : repeatText(t()),
@@ -142,7 +142,7 @@ function One(props: { todo: Todo; group: Group; hands: Hands }) {
     // 收进来的长文字，第一行就是标题，不写两遍
     t().memo.startsWith(t().title) ? "" : t().memo.split("\n")[0]!.slice(0, 60),
   ].filter(Boolean).join(say("，", ", "));
-  const from = () => (!kindOf(t()) || props.hands.reminders ? "" : kindOf(t()) === "file" ? say("打开文件", "Open the file") : fromText(t()));
+  const from = () => (!kindOf(t()) || props.hands.reminders ? "" : kindOf(t()) === "file" ? say("打开文件", "Open file") : fromText(t()));
   const on = () => props.hands.on === id;
   const close = () => props.hands.pick(id);
   return (
@@ -164,7 +164,7 @@ function One(props: { todo: Todo; group: Group; hands: Hands }) {
       <If when={props.hands.open !== id} else={isReminder(id) ? <Remote todo={t()} close={close} /> : <Edit todo={t()} dates={props.hands.dates} close={close} />}>
         <View
           role="button"
-          accessibilityLabel={say(`改“${t().title}”`, `Edit “${t().title}”`)}
+          accessibilityLabel={say(`编辑“${t().title}”`, `Edit “${t().title}”`)}
           accessibilityState={{ expanded: false, selected: on() }}
           onPress={close}
           onContextMenu={({ pagePosition }) => props.hands.menu(t(), pagePosition)}

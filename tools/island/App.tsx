@@ -41,8 +41,8 @@ tool({
   open: {
     async run() {
       await off.ready;
-      if (!on()) return toast(say("刘海岛关着", "The notch island is off"), true);
-      if (!all.length) return toast(say("现在没有正在忙的事", "Nothing’s going on right now"));
+      if (!on()) return toast(say("刘海岛已关闭", "The notch island is off"), true);
+      if (!all.length) return toast(say("当前没有进行中的活动", "No activities right now"));
       if (!island) await show();
       await (await island)?.toggle();
     },
@@ -51,7 +51,7 @@ tool({
     async run() {
       await off.set(!off());
       await show();
-      toast(off() ? say("刘海岛关掉了", "The notch island is off") : say("刘海岛开着，有事时才出现", "The notch island is on. It appears when something’s happening"));
+      toast(off() ? say("刘海岛已关闭", "The notch island is off") : say("刘海岛已打开，有活动时显示", "The notch island is on. It appears when there’s an activity"));
     },
   },
 }, () => {

@@ -5,15 +5,15 @@
     "en": "Calendar"
   },
   "summary": {
-    "zh": "下一场还有多久、一键入会；按住拖一段就新建，写一句话也行；农历、节气、放假调休",
-    "en": "Countdown to your next event with one-click join. Drag out a time or type a sentence to add one"
+    "zh": "显示距下一场日程的时间，一键加入会议；拖选时间段或输入一句话即可新建；支持农历、节气和放假调休",
+    "en": "A countdown to your next event with one-click join. Drag to select a time or type a sentence to add one"
   },
   "about": {
-    "zh": "打开先看到接下来是什么、还有多久，会议链接点一下就进。菜单栏里也一直写着今天几号和下一场。\n\n日、周、月历有自己的窗口。按住空白拖出一段就新建，拖日程就改时间，拖到边上停一下能翻到下一周，改错了能撤销。看不见的日程，格子边上会写还有几件。方向键也能一场场走，按问号看全部的键。\n\n新建不用填表：打一句“明天下午三点 和小林对方案”或“每周一早上九点 站会”，时间、重复和标题自动分开。\n\n农历、节气和放假调休都标在格子里，今明两年的放假安排随包带着，没联网也有。还能显示周数，和系统“提醒事项”里到期的，直接打勾。\n\n日程读的是系统日历，你在“日历”里加过的账号都能看到，不用再登录一次。",
-    "en": "See what’s next and how long you have, and join the call with one click. The menu bar keeps the date and your next event in view too.\n\nDay, week and month views have their own window. Drag across empty space to add an event, drag an event to move it, hold it at the edge to reach the next week, and undo mistakes. If events are scrolled out of sight, the edge tells you how many. Arrow keys walk through your events, and ? lists every shortcut.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every monday 9am” and the time, repeat and title are split for you.\n\nOptionally show week numbers, Chinese lunar dates and public holidays, and due items from Apple Reminders that you can tick off right there.\n\nIt reads the system calendar, so every account you’ve added to Calendar is already there."
+    "zh": "打开即可看到接下来的日程和剩余时间，点击会议链接直接加入。菜单栏也会始终显示今天的日期和下一场日程。\n\n日、周、月视图有独立窗口。在空白处拖选即可新建，拖动日程可更改时间，拖到边缘稍作停留可翻到下一周，误操作可以撤销。未显示在可见范围内的日程，会在边缘提示数量。也可以用方向键逐个浏览日程，按问号查看全部快捷键。\n\n新建无需填表：输入“明天下午三点 和小林对方案”或“每周一早上九点 站会”，时间、重复和标题会自动识别。\n\n农历、节气和放假调休标注在日历中，今明两年的放假安排已内置，离线也可查看。还可以显示周数，以及系统“提醒事项”中到期的项目，并直接勾选。\n\n日程来自系统日历，“日历”中已添加的账号都可以显示，无需再次登录。",
+    "en": "See what’s next and how long you have, and join the meeting with one click. The menu bar also keeps the date and your next event in view.\n\nDay, week and month views have their own window. Drag across empty space to add an event, drag an event to move it, hold it at the edge to reach the next week, and undo mistakes. If events are out of view, the edge tells you how many. Use the arrow keys to move between events, and press ? to see every shortcut.\n\nNo forms to fill in: type “review with Lin tomorrow at 3pm” or “stand-up every Monday 9am” and the time, repeat and title are recognized for you.\n\nYou can also show week numbers, Chinese lunar dates and public holidays, and due items from Apple Reminders that you can check off right there.\n\nEvents come from the system calendar, so every account you’ve added to Calendar is already there."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "color": "red",
   "logo": "assets/logo.svg",
@@ -91,8 +91,8 @@
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "日期一直在，快开会时写还有几分钟；点开先看接下来是什么，再是这一周",
-      "en": "Always shows the date and counts down before meetings. Open it for what’s next and this week"
+      "zh": "始终显示日期，临近会议时写着还有几分钟。点击查看接下来的日程和这一周，中键点击加入会议",
+      "en": "Always shows the date, and counts down before meetings. Click for what’s next and this week, or middle-click to join the meeting"
     },
     "suggested": true,
     "menu": [
@@ -118,6 +118,9 @@
         "command": "calendars",
         "symbol": "checklist"
       }
+    ],
+    "hears": [
+      "middle"
     ]
   },
   "commands": [
@@ -180,7 +183,7 @@
     {
       "id": "join",
       "title": {
-        "zh": "加入下一场会",
+        "zh": "加入下一场会议",
         "en": "Join the next meeting"
       },
       "icon": "assets/join.svg",
@@ -193,13 +196,13 @@
         "会议",
         "腾讯会议",
         "飞书",
-        "入会"
+        "加入"
       ]
     },
     {
       "id": "calendars",
       "title": {
-        "zh": "选要看的日历",
+        "zh": "选择要显示的日历",
         "en": "Choose calendars"
       },
       "mode": "view",
@@ -217,8 +220,8 @@
       "id": "lead",
       "type": "number",
       "title": {
-        "zh": "提前几分钟提醒，0 是不提醒",
-        "en": "Minutes before an event to remind you, 0 for never"
+        "zh": "提前提醒（分钟），0 表示不提醒",
+        "en": "Remind me before an event (minutes), 0 for never"
       },
       "default": 5
     },
@@ -226,11 +229,11 @@
       "id": "cover",
       "type": "select",
       "title": {
-        "zh": "开始前一分钟，盖住整个屏幕提醒",
-        "en": "Cover the whole screen a minute before it starts"
+        "zh": "开始前一分钟全屏提醒",
+        "en": "Full-screen reminder a minute before it starts"
       },
       "note": {
-        "zh": "正在开会或录音时改成普通通知",
+        "zh": "正在开会或录音时，改为普通通知",
         "en": "You get a normal notification instead while you’re in a call or recording"
       },
       "default": "off",
@@ -238,7 +241,7 @@
         {
           "value": "off",
           "title": {
-            "zh": "不要",
+            "zh": "从不",
             "en": "Never"
           }
         },
@@ -262,7 +265,7 @@
       "id": "beside",
       "type": "select",
       "title": {
-        "zh": "菜单栏图标旁写什么",
+        "zh": "菜单栏图标旁显示",
         "en": "Next to the menu bar icon"
       },
       "default": "next",
@@ -277,14 +280,14 @@
         {
           "value": "always",
           "title": {
-            "zh": "什么时候都写下一场",
+            "zh": "始终显示下一场",
             "en": "Always the next event"
           }
         },
         {
           "value": "date",
           "title": {
-            "zh": "只有日期",
+            "zh": "仅日期",
             "en": "Just the date"
           }
         }
@@ -294,12 +297,12 @@
       "id": "plain",
       "type": "switch",
       "title": {
-        "zh": "菜单栏里不写标题",
-        "en": "Leave out titles in the menu bar"
+        "zh": "菜单栏中不显示标题",
+        "en": "Hide titles in the menu bar"
       },
       "note": {
-        "zh": "共享屏幕时别人看不到是什么会",
-        "en": "So nobody sees them while you share your screen"
+        "zh": "共享屏幕时，其他人不会看到日程标题",
+        "en": "Keeps event titles private while you share your screen"
       },
       "default": false
     },
@@ -315,7 +318,7 @@
         {
           "value": "auto",
           "title": {
-            "zh": "跟着语言",
+            "zh": "跟随语言",
             "en": "Follow language"
           }
         },
@@ -343,7 +346,7 @@
         "en": "Show due reminders"
       },
       "note": {
-        "zh": "打开时系统会问能不能读写提醒事项",
+        "zh": "开启时，系统会询问是否允许读写提醒事项",
         "en": "macOS asks for access when you turn this on"
       },
       "default": false
@@ -360,32 +363,32 @@
   ],
   "permissions": {
     "calendar.read": {
-      "zh": "显示日程、到点提醒、打开会议链接",
+      "zh": "显示日程、按时提醒、打开会议链接",
       "en": "Shows your events, reminds you and opens meeting links"
     },
     "calendar.write": {
-      "zh": "新建、修改和删除你点的日程",
+      "zh": "新建、修改和删除你选择的日程",
       "en": "Adds, changes and deletes the events you choose"
     },
     "reminders.read": {
-      "zh": "你打开时，把到期的提醒事项也显示在日历里",
+      "zh": "开启后，在日历中显示到期的提醒事项",
       "en": "If you turn it on, shows due reminders in the calendar too"
     },
     "reminders.write": {
-      "zh": "在日历里给提醒事项打勾",
-      "en": "Ticks off reminders from the calendar"
+      "zh": "在日历中勾选提醒事项",
+      "en": "Checks off reminders from the calendar"
     },
     "apps.open": {
-      "zh": "打开“提醒事项”改到期的事",
+      "zh": "打开“提醒事项”编辑到期的项目",
       "en": "Opens Reminders so you can edit due items"
     },
     "overlay": {
-      "zh": "快开会时弹出提醒",
+      "zh": "会议即将开始时显示提醒",
       "en": "Shows a reminder when a meeting is about to start"
     },
     "overlay.cover": {
-      "zh": "你打开时，开会前一分钟盖住整个屏幕提醒",
-      "en": "If you turn it on, covers the screen a minute before a meeting"
+      "zh": "开启后，会议开始前一分钟全屏提醒",
+      "en": "If you turn it on, shows a full-screen reminder a minute before a meeting"
     },
     "network:raw.githubusercontent.com": {
       "zh": "更新中国放假安排，每周最多一次",

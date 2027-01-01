@@ -14,18 +14,18 @@ function Open(props: { text?: string }) {
   const good = () => text().trim() !== "" && !table() && !checked().error;
   const put = (next: string) => text.set(next);
   effect(() => {
-    const grid = { title: say("用表格看", "View as a table"), shortcut: "mod+t", run: () => openCommand("look", { text: text() }) };
+    const grid = { title: say("以表格查看", "View as table"), shortcut: "mod+t", run: () => openCommand("look", { text: text() }) };
     setChrome({
-      search: false, title: say("整理 JSON", "Format JSON"), unsaved: text() !== (props.text ?? ""),
-      status: table() ? say("这是一张表格", "This is a table") : good() ? say(`${checked().rows.length} 项`, `${checked().rows.length} items`) : checked().error || say("粘贴 JSON 或表格", "Paste JSON or a table"),
+      search: false, title: say("格式化 JSON", "Format JSON"), unsaved: text() !== (props.text ?? ""),
+      status: table() ? say("内容为表格", "This is a table") : good() ? say(`${checked().rows.length} 项`, `${checked().rows.length} ${checked().rows.length === 1 ? "item" : "items"}`) : checked().error || say("粘贴 JSON 或表格", "Paste JSON or a table"),
       actions: table() ? [grid] : good()
         ? [
-            { title: say("复制排好的", "Copy formatted"), run: () => copyText(format(text(), "  ")) },
-            { title: say("复制压缩的", "Copy minified"), shortcut: "shift+enter", run: () => copyText(format(text(), "")) },
-            { title: say("在框里排好", "Format in place"), shortcut: "mod+shift+f", run: () => put(format(text(), "  ")) },
+            { title: say("复制格式化结果", "Copy formatted"), run: () => copyText(format(text(), "  ")) },
+            { title: say("复制压缩结果", "Copy minified"), shortcut: "shift+enter", run: () => copyText(format(text(), "")) },
+            { title: say("就地格式化", "Format in place"), shortcut: "mod+shift+f", run: () => put(format(text(), "  ")) },
             ...(isList(checked().rows) ? [grid] : []),
           ]
-        : [{ title: say("打开文件", "Open a file"), shortcut: "mod+o", run: () => openCommand("look") }],
+        : [{ title: say("打开文件…", "Open file…"), shortcut: "mod+o", run: () => openCommand("look") }],
     });
   });
   return (
@@ -33,7 +33,7 @@ function Open(props: { text?: string }) {
       <TextField testID="text" label={say("JSON 或表格", "JSON or a table")} value={text()} onChange={put} lines={checked().rows.length ? 5 : 14} autoFocus />
       <If when={checked().error}><Text testID="error" accessibilityLiveRegion="polite" style={{ fontSize: 13, color: colors().text }}>{checked().error}</Text></If>
       <If when={checked().rows.length > 1}>
-        <TextField testID="find" label={say("找键或值", "Find a key or value")} value={search()} onChange={(v) => search.set(v)} />
+        <TextField testID="find" label={say("查找键或值", "Find a key or value")} value={search()} onChange={(v) => search.set(v)} />
         <Tree rows={checked().rows} search={search()} ink={colors()} />
       </If>
     </View>
@@ -45,8 +45,8 @@ results((text) => {
     const small = format(text, "");
     if (small.length < 3) return [];
     return [
-      { title: small.slice(0, 200), note: say("复制排好的", "Copy formatted"), copy: format(text, "  ") },
-      { title: small.slice(0, 200), note: say("复制压缩的", "Copy minified"), copy: small },
+      { title: small.slice(0, 200), note: say("复制格式化结果", "Copy formatted"), copy: format(text, "  ") },
+      { title: small.slice(0, 200), note: say("复制压缩结果", "Copy minified"), copy: small },
     ];
   } catch (error) {
     // 看着像 JSON 又写错了，才值得说

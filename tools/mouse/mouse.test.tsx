@@ -75,15 +75,15 @@ test("快捷键、速度、连点、后退的发法都告诉程序，键用系�
   const { buttons, speeds, bounce, backIn } = of("now").at(-1);
   expect([buttons["2"], speeds, bounce, backIn]).toEqual([{ send: { key: 40, flags: 1 << 20 } }, { "1:2": 1.5 }, 70, { "a.draw": "swipe" }]);
   await app.host.send("run", { command: "setup", input: null });
-  await app.waitFor("原来的 1.5 倍");
-  expect(app.shows("现在：滤掉连点、改过后退前进")).toBe(true);
-  await app.press("label:办公室的鼠标 改回原来的速度");
+  await app.waitFor("默认速度的 1.5 倍");
+  expect(app.shows("现在：过滤连点、已更改后退和前进")).toBe(true);
+  await app.press("label:办公室的鼠标 恢复默认速度");
   await app.waitUntil(() => !Object.keys(of("now").at(-1).speeds).length);
   await app.press("label:连点、后退前进和例外");
   await app.waitFor("画图");
   await app.press("role:radio[关]");
   expect(of("set")).toEqual([{ id: "bounce", value: "0" }]);
-  await app.press("label:去掉 画图");
+  await app.press("label:移除 画图");
   await app.waitUntil(() => !Object.keys(of("now").at(-1).backIn).length);
   await change({ on: false });
 });
@@ -104,8 +104,8 @@ test("找命令：命令名开头对上的在前，工具名也认，几个词�
   expect([ids("系统"), ids("系统 睡"), ids("唤醒"), ids("没有"), ids(" ").length]).toEqual([["lock", "sleep"], ["sleep"], ["toggle"], [], 3]);
 });
 test("没做成的每种原因，都说出是哪个键、哪条命令", () => {
-  for (const why of ["gone", "broken", "denied", "failed"] as const) expect(excuse("中键", LOCK, why)).toContain("中键没能运行“锁屏”");
-  expect(excuse("第 6 个键", null, "empty")).toContain("第 6 个键还没选命令");
+  for (const why of ["gone", "broken", "denied", "failed"] as const) expect(excuse("中键", LOCK, why)).toContain("中键未能运行“锁屏”");
+  expect(excuse("第 6 个按键", null, "empty")).toContain("第 6 个按键尚未设置命令");
 });
 test("按了键就运行选好的那条；工具卸了、停住了、没给权限，都说清楚", async () => {
   const ran: string[] = [];
@@ -116,7 +116,7 @@ test("按了键就运行选好的那条；工具卸了、停住了、没给权�
   expect([ran, of("toast")]).toEqual([[LOCK.command], []]);
   await line({ button: 3 });
   await line({ button: 5 });
-  expect(of("toast").map((t) => t.slice(0, 8))).toEqual(["靠后的侧键还没选", "第 6 个键还没"]);
+  expect(of("toast").map((t) => t.slice(0, 8))).toEqual(["后侧键尚未设置命", "第 6 个按键尚"]);
   const gone = await start(set, { runs: { middle: LOCK } }, others([], ALL.slice(0, 1)));
   await gone.line({ button: 2 });
   expect(gone.of("toast")).toEqual([excuse("中键", LOCK, "gone")]);
@@ -131,25 +131,25 @@ test("窗口：没用到就不问有哪些命令；按一下就加一个键，�
   const ran: string[] = [];
   const { app, of, line, kept } = await start({ on: true }, {}, others(ran));
   await app.host.send("run", { command: "setup", input: null });
-  await app.waitFor("更多的键");
+  await app.waitFor("更多按键");
   expect(ran).toEqual([]);
-  await app.press("label:加一个键");
+  await app.press("label:添加按键");
   await app.waitUntil(() => of("now").at(-1).learn);
   await line({ learned: 5 });
-  await app.waitFor("第 6 个键");
+  await app.waitFor("第 6 个按键");
   expect([kept("more"), of("now").at(-1).learn]).toEqual([{ 5: "none" }, false]);
 });
 test("窗口：打字找，回车选；没打字时回车什么都不选；Esc 收起；不在了的写明", async () => {
   const { app, kept } = await start({ on: true, middle: "run" }, { runs: { rear: LOCK } }, others([]));
   await app.host.send("run", { command: "setup", input: null });
-  await app.press("label:选一条命令");
+  await app.press("label:选择命令…");
   await app.waitFor("睡眠");
   await app.submit("id:command");
   await app.wait(60);
   expect([kept("runs").middle, app.shows("睡眠")]).toEqual([undefined, true]);
   await app.keyboard.press("escape");
   await app.waitUntil(() => !app.shows("睡眠"));
-  await app.press("label:选一条命令");
+  await app.press("label:选择命令…");
   await app.waitFor("睡眠");
   await app.type("id:command", "睡");
   await app.waitUntil(() => !app.shows("锁屏"));
@@ -158,13 +158,13 @@ test("窗口：打字找，回车选；没打字时回车什么都不选；Esc �
   expect(kept("runs").middle).toEqual({ command: "atlas.syscmd/sleep", title: "睡眠", tool: "系统命令" });
   const gone = await start({ on: true, middle: "run" }, { runs: { middle: LOCK } }, others([], ALL.slice(0, 1)));
   await gone.app.host.send("run", { command: "setup", input: null });
-  await gone.app.waitFor("现在用不了，“系统命令”没装或者关了");
+  await gone.app.waitFor("暂不可用，“系统命令”未安装或已关闭");
 });
 test("Windows 上没有“看这个应用的窗口”和加键，后退写成 Alt 加方向键", async () => {
   const { app } = await start({ on: true }, { ways: { "a.draw": "keys" } }, {}, "windows");
   await app.host.send("run", { command: "setup", input: null });
   await app.waitFor("办公室的鼠标 的方向");
-  expect([app.shows("加一个键"), app.shows("⌘")]).toEqual([false, false]);
+  expect([app.shows("添加按键"), app.shows("⌘")]).toEqual([false, false]);
   await app.press("label:连点、后退前进和例外");
   await app.waitFor("按 Alt 和左右方向键");
 });

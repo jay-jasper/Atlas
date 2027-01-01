@@ -23,7 +23,7 @@ function settle(): void {
         if (!look.up) answers.set(false);
         else if (look.router !== undefined) answers.set(true);
         recent.update((all) => [...all, look].slice(-KEPT));
-      }, (code) => { running = null; broken.set(why(code) || say("它自己退出了", "it quit")); });
+      }, (code) => { running = null; broken.set(why(code) || say("程序意外退出", "it quit unexpectedly")); });
     } else if (!watching && running) {
       running();
       running = null;

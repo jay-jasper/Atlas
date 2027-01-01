@@ -5,15 +5,15 @@
     "en": "To-do"
   },
   "summary": {
-    "zh": "打一句“明天下午三点 交周报”就记下，按天排成一条时间轴，拖一下就改时间；看到的文字、网址、文件也能一步收进来",
-    "en": "Type “tomorrow 3pm send report” and it’s on your timeline. Drag to reschedule, and collect selected text, links and files with one step"
+    "zh": "输入“明天下午三点 交周报”即可添加，按天排成时间轴，拖动即可改期；选中的文字、网址和文件也能一步收集",
+    "en": "Type “tomorrow 3pm send report” to add it to your timeline. Drag to reschedule, and collect selected text, links and files in one step"
   },
   "about": {
-    "zh": "打一句“明天下午三点 交周报 1小时”就记下了，不用挑日期。\n\n事情按天排成一条时间轴，今天的在眼前，还看得出中间空多久。勾完的留在原位变淡，过了今天才收走。拖一下就换日子、换钟点、换先后，不用鼠标也行：方向键选，空格勾，T 是今天，M 是明天。过期的能一次都挪到今天，也能一件件看。\n\n到点提醒，来不及就推迟到 10 分钟后、今晚或明天。能每天、每周重复，能分清单、写备注、拆成小步骤，还能关联速记板里的笔记，或者放进日历。\n\n看到想晚点处理的文字、网址、文件，选中，一步放进收件箱，不打断手上的事。它记着从哪来的，点一下就回去。\n\n在 Mac 上，菜单栏能放一个图标，写着今天还剩几件，点开就能勾。右边可以拉开今天的日程，看看还塞得下多少。系统“提醒事项”里没做完的也能列进来，一起打勾。开了同步，几台电脑上是同一份。",
-    "en": "Type “send the weekly report tomorrow 3pm for 1 hour” and it’s down. No date picker.\n\nTasks line up on a timeline by day, with today in front and the free gaps marked. Finished ones fade in place until the day is over. Drag to change the day, time or order, or stay on the keyboard: arrows to select, Space to finish, T for today, M for tomorrow. Move everything overdue to today at once, or go through it one by one.\n\nGet reminders, and put them off for ten minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and small steps, link a note from Quick notes, or hand a task to Calendar.\n\nWhen some text, a link or a file can wait, select it and drop it in the inbox with one step. It remembers where it came from, so one click takes you back.\n\nOn a Mac, an optional menu bar icon shows how many are left today and lets you tick them off. Open today’s schedule on the right to see what still fits. You can also list what’s left in Apple Reminders. Turn on sync to keep the same list on all your computers."
+    "zh": "输入“明天下午三点 交周报 1小时”即可添加，无需选择日期。\n\n待办按天排成时间轴，今天的在最前面，中间的空闲时间一目了然。完成后会在原位变淡，当天结束后才收起。拖动即可更改日期、时间或顺序，也可以使用键盘：方向键选择，空格完成，T 移到今天，M 移到明天。过期的待办可以一次移到今天，也可以逐个处理。\n\n到时间会提醒你，也可以推迟到 10 分钟后、今晚或明天。支持每天、每周重复，可以分清单、写备注、拆分步骤，还可以关联速记板中的笔记，或添加到日历。\n\n遇到想稍后处理的文字、网址或文件，选中后一步放入收件箱，不打断手头的工作。来源会一并记录，点击即可返回。\n\n在 Mac 上，可以在菜单栏添加图标，显示今天还剩几件，点开即可勾选。右侧可以展开今天的日程，查看空闲时间。系统“提醒事项”中未完成的事项也可以一并显示和勾选。开启同步后，多台电脑上的内容保持一致。",
+    "en": "Type “send the weekly report tomorrow 3pm for 1 hour” to add it, with no date picker.\n\nTo-dos line up on a timeline by day, with today first and free time marked. Completed ones fade in place until the day is over. Drag to change the day, time or order, or use the keyboard: arrows to select, Space to complete, T for today, M for tomorrow. Move everything overdue to today at once, or go through it one by one.\n\nGet reminders, and postpone them for 10 minutes, until tonight or until tomorrow. Repeat daily or weekly, sort into lists, add notes and steps, link a note from Quick notes, or add a to-do to Calendar.\n\nWhen some text, a link or a file can wait, select it and add it to your inbox in one step. Its source is saved too, so one click takes you back.\n\nOn a Mac, an optional menu bar icon shows how many are left today and lets you check them off. Open today’s schedule on the right to see your free time. You can also show incomplete items from Apple Reminders and check them off. Turn on sync to keep the same list on all your computers."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "color": "blue",
   "logo": "assets/logo.svg",
@@ -92,8 +92,8 @@
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "今天还剩几件，做完了多少；点开就能记一件、打勾",
-      "en": "How many are left today and how far along you are. Open it to add one or tick them off"
+      "zh": "写着今天还剩几件，圆环是完成了多少。点击添加或勾选。在 Mac 上，把文件拖到图标上即可收进收件箱",
+      "en": "Shows how many to-dos are left today, with a ring for how far along you are. Click to add one or check them off. On a Mac, drop files on the icon to add them to your inbox"
     },
     "menu": [
       {
@@ -113,6 +113,9 @@
         "command": "inbox-list",
         "symbol": "tray"
       }
+    ],
+    "hears": [
+      "drop"
     ]
   },
   "commands": [
@@ -137,8 +140,8 @@
     {
       "id": "new",
       "title": {
-        "zh": "记一件事",
-        "en": "Add a to-do"
+        "zh": "添加待办",
+        "en": "Add to-do"
       },
       "mode": "view",
       "accepts": [
@@ -174,15 +177,15 @@
         "done",
         "finished",
         "处理完的",
-        "做完的",
+        "已完成的待办",
         "清单"
       ]
     },
     {
       "id": "inbox",
       "title": {
-        "zh": "把选中的收进待办",
-        "en": "Add the selection to To-do"
+        "zh": "将选中内容添加到待办",
+        "en": "Add selection to To-do"
       },
       "accepts": [
         "text",
@@ -222,7 +225,7 @@
       "id": "link",
       "title": {
         "zh": "关联笔记",
-        "en": "Link a note"
+        "en": "Link note"
       },
       "hidden": true,
       "accepts": [
@@ -233,47 +236,47 @@
   ],
   "permissions": {
     "notifications": {
-      "zh": "你定了时间的事，到点提醒你",
-      "en": "Reminds you when something you set a time for is due"
+      "zh": "在你设置的时间提醒你",
+      "en": "Reminds you at the time you set"
     },
     "tools.open": {
-      "zh": "在速记板里选一条笔记关联，打开关联的那条，或者把一件事放进日历",
-      "en": "Picks a note to link in Quick notes, opens the linked one, or hands a to-do to Calendar"
+      "zh": "关联速记板中的笔记、打开已关联的笔记，或将待办添加到日历",
+      "en": "Links a note from Quick notes, opens the linked note, or adds a to-do to Calendar"
     },
     "apps.read": {
-      "zh": "收进来时，记下它从哪个应用来",
-      "en": "Remembers which app something was collected from"
+      "zh": "收集内容时，记录来源应用",
+      "en": "Saves which app an item was collected from"
     },
     "apps.open": {
-      "zh": "点一下，回到收进来时的那个应用",
-      "en": "Takes you back to the app something came from"
+      "zh": "点击后返回内容的来源应用",
+      "en": "Takes you back to the app an item came from"
     },
     "links.open": {
-      "zh": "打开收进来的网页",
+      "zh": "打开收集的网页",
       "en": "Opens the pages you collected"
     },
     "browser.tab": {
-      "zh": "你在设置里选了“应用和网页”时，记下是从哪个网页来的",
-      "en": "If you choose “App and page” in settings, remembers which page something came from"
+      "zh": "在设置中选择“应用和网页”后，记录来源网页",
+      "en": "If you choose “App and page” in settings, saves which page an item came from"
     },
     "reminders.read": {
-      "zh": "你打开时，把系统提醒事项里没做完的也列出来",
-      "en": "If you turn it on, lists what’s left in Apple Reminders too"
+      "zh": "开启后，显示系统提醒事项中未完成的项目",
+      "en": "If you turn it on, shows incomplete items from Apple Reminders"
     },
     "reminders.write": {
-      "zh": "在待办里给提醒事项打勾",
-      "en": "Ticks off reminders from your to-dos"
+      "zh": "在待办中勾选提醒事项",
+      "en": "Checks off reminders from your to-dos"
     },
     "calendar.read": {
-      "zh": "你打开右边那一栏时，显示今天的日程。只看，不改",
+      "zh": "打开右侧栏时显示今天的日程。仅读取，不会修改",
       "en": "Shows today’s events when you open the side column. Never changes them"
     },
     "selection.read": {
-      "zh": "把你选中的内容收进来",
+      "zh": "收集你选中的内容",
       "en": "Adds what you selected"
     },
     "clipboard.write": {
-      "zh": "复制收进来的内容",
+      "zh": "复制收集的内容",
       "en": "Copies what you collected"
     }
   },
@@ -286,15 +289,15 @@
       "id": "ahead",
       "type": "select",
       "title": {
-        "zh": "提前多久提醒",
-        "en": "Remind me ahead"
+        "zh": "提前提醒",
+        "en": "Remind me early"
       },
       "default": "0",
       "options": [
         {
           "value": "0",
           "title": {
-            "zh": "到点",
+            "zh": "准时",
             "en": "On time"
           }
         },
@@ -315,7 +318,7 @@
         {
           "value": "30",
           "title": {
-            "zh": "半小时",
+            "zh": "30 分钟",
             "en": "30 min"
           }
         }
@@ -325,19 +328,19 @@
       "id": "morning",
       "type": "select",
       "title": {
-        "zh": "早上说一遍今天要做的",
+        "zh": "早间汇总",
         "en": "Morning summary"
       },
       "note": {
-        "zh": "没写几点的事平时不提醒，在这里一起说",
-        "en": "To-dos without a time have no reminder of their own, so they’re listed here"
+        "zh": "未设置时间的待办不会单独提醒，会在这里汇总",
+        "en": "To-dos without a time don’t get their own reminder, so they’re listed here"
       },
       "default": "off",
       "options": [
         {
           "value": "off",
           "title": {
-            "zh": "不用",
+            "zh": "关闭",
             "en": "Off"
           }
         },
@@ -368,15 +371,15 @@
       "id": "keep",
       "type": "select",
       "title": {
-        "zh": "做完的留多久",
-        "en": "Keep finished to-dos"
+        "zh": "保留已完成的待办",
+        "en": "Keep completed to-dos"
       },
       "default": "all",
       "options": [
         {
           "value": "all",
           "title": {
-            "zh": "一直留着",
+            "zh": "永久",
             "en": "Forever"
           }
         },
@@ -400,8 +403,8 @@
       "id": "source",
       "type": "select",
       "title": {
-        "zh": "收进来的记下从哪来",
-        "en": "Remember where collected items came from"
+        "zh": "记录收集内容的来源",
+        "en": "Save where collected items came from"
       },
       "default": "app",
       "options": [
@@ -422,7 +425,7 @@
         {
           "value": "off",
           "title": {
-            "zh": "不记",
+            "zh": "不记录",
             "en": "Off"
           }
         }
@@ -432,7 +435,7 @@
       "id": "reminders",
       "type": "switch",
       "title": {
-        "zh": "列出系统的提醒事项",
+        "zh": "显示系统提醒事项",
         "en": "Show Apple Reminders"
       },
       "default": false

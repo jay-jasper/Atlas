@@ -43,7 +43,7 @@ test("只换 F1、F2 的人：不听键盘，跑一下就走", async () => {
   await run("fn");
   await run("fn");
   expect([of("start"), of("fn")]).toEqual([[], [true, false]]);
-  expect(of("toast").map((text: string) => text.slice(0, 9))).toEqual(["F1、F2 现在是", "F1、F2 现在调"]);
+  expect(of("toast").map((text: string) => text.slice(0, 9))).toEqual(["F1、F2 等键现", "F1、F2 等键现"]);
 });
 test("打开映射才听，带上记着的；关了就停；⌃⌥⌘⎋ 停用以后开关也关掉", async () => {
   const { app, of, change, escape } = await start({}, { apps: { 40: "a.notes" }, swaps: [SWAP] });
@@ -80,7 +80,7 @@ test("别的工具先占着、别的软件也在改，都说清楚", async () =>
   const { of, say } = await start({ on: true, quit: "hold" }, { swaps: [SWAP] });
   await say("input.rules", { refused: [{ id: "quit", why: "taken", by: "速查" }, { id: "⌘K ", why: "taken", by: "速查" }] });
   await say("input.keyboard", { problem: "failed:karabiner" });
-  expect(of("toast")).toEqual(["⌘Q被“速查”先用着，这里没有生效", "⌘K被“速查”先用着，这里没有生效", "Karabiner 正在改键，这里先不改，免得打架"]);
+  expect(of("toast")).toEqual(["⌘Q已被“速查”占用，此处未生效", "⌘K已被“速查”占用，此处未生效", "Karabiner 正在改键，为避免冲突，此处已停用"]);
 });
 test("窗口：点键才有得选；加一条换快捷键，写错了不加；去掉一条", async () => {
   const { app, of, run, kept } = await start({}, { swaps: [SWAP] });
@@ -91,15 +91,15 @@ test("窗口：点键才有得选；加一条换快捷键，写错了不加；�
   await app.waitFor("按住大写锁定，再按");
   await app.type("label:按", "cmd+l");
   await app.type("label:当作", "随便");
-  await app.press("label:加上");
+  await app.press("label:添加");
   await app.wait(60);
   expect([kept("swaps"), of("toast").length]).toEqual([[SWAP], 1]);
   await app.clear("label:当作");
   await app.type("label:当作", "⌃l");
-  await app.press("label:加上");
+  await app.press("label:添加");
   await app.waitUntil(() => kept("swaps").length === 2);
   expect(kept("swaps")[1]).toEqual({ app: "", from: { key: 37, flags: 1 << 20 }, to: { key: 37, flags: 1 << 18 } });
-  await app.press("label:去掉 ⌘K，所有应用");
+  await app.press("label:移除 ⌘K，所有应用");
   await app.waitUntil(() => kept("swaps").length === 1);
   await app.press("role:radio[F1 到 F12]");
   await app.waitUntil(() => of("fn").includes(true));
@@ -107,27 +107,27 @@ test("窗口：点键才有得选；加一条换快捷键，写错了不加；�
 test("只用防误按：不开映射也听，⌃⌥⌘⎋ 把开着的都关掉", async () => {
   const { app, of, run, change, escape } = await start();
   await run("setup");
-  await app.press("role:radio[防误按、滤重复字]");
+  await app.press("role:radio[防误按与过滤]");
   await app.waitFor("⌘Q 退出应用");
-  expect(app.shows("在哪些应用里")).toBe(false);
+  expect(app.shows("适用于")).toBe(false);
   await app.press("role:radio[长按] >> nth=0");
   expect(of("set")).toEqual([{ id: "quit", value: "hold" }]);
   await change({ quit: "hold", keepIn: "only", keepApps: ["a.notes"], echo: "50" });
-  expect(of("input.rules")).toEqual([{ rules: [Q({ needs: { hold: 0.8 }, say: "按住，退出{app}" }, { only: ["a.notes"] })] }]);
+  expect(of("input.rules")).toEqual([{ rules: [Q({ needs: { hold: 0.8 }, say: "按住以退出{app}" }, { only: ["a.notes"] })] }]);
   expect(of("input.keyboard")).toEqual([{ caps: null, repeats: 50, finder: NONE }]);
   await change({ quit: "twice", keepIn: "except", keepApps: ["a.notes"] });
-  expect(of("input.rules").at(-1)).toEqual({ rules: [Q({ needs: { twice: 1.5 }, say: "再按一次，退出{app}" }, { not: ["a.notes"] })] });
+  expect(of("input.rules").at(-1)).toEqual({ rules: [Q({ needs: { twice: 1.5 }, say: "再按一次以退出{app}" }, { not: ["a.notes"] })] });
   expect(of("stop")).toEqual(["input.rules", "input.keyboard"]);
   await change({ quit: "twice", echo: "50" });
   await escape();
   expect(of("set").slice(1)).toEqual([{ id: "quit", value: "off" }, { id: "echo", value: "0" }]);
 });
 
-test("访达里的键：打开才听，改了就告诉它，全关了就停；不带起按键映射", async () => {
+test("访达中的键：打开才听，改了就告诉它，全关了就停；不带起按键映射", async () => {
   const { of, app, run, change } = await start();
   await run("setup");
-  await app.press("role:radio[访达里的键]");
-  await app.press("label:F2 改名");
+  await app.press("role:radio[访达按键]");
+  await app.press("label:按 F2 重新命名");
   expect(of("set")).toEqual([{ id: "rename", value: true }]);
   await change({ cut: true });
   await change({ cut: true, rename: true });
@@ -146,10 +146,10 @@ test("大写锁定加字母运行命令：选了就不再打开应用；按了�
   await press(40);
   expect(of("open")).toEqual(["a.notes"]);
   await press(37);
-  expect(of("toast")[0]).toContain("大写锁定加 L 还没选命令");
+  expect(of("toast")[0]).toContain("大写锁定加 L 尚未设置命令");
   await run("setup");
-  await app.press("label:L，运行命令，还没选");
-  await app.press("label:选一条命令");
+  await app.press("label:L，运行命令（未选择）");
+  await app.press("label:选择命令…");
   await app.press("label:锁屏，系统命令");
   await app.waitUntil(() => Boolean(kept("runs")[37]));
   expect([kept("runs"), kept("apps")]).toEqual([{ 37: LOCK }, { 40: "a.notes" }]);
@@ -157,14 +157,14 @@ test("大写锁定加字母运行命令：选了就不再打开应用；按了�
   expect(ran).toEqual([LOCK.command]);
   list = [];
   await press(37);
-  expect(of("toast").at(-1)).toContain("大写锁定加 L 没能运行“锁屏”：“系统命令”没装或者关了");
+  expect(of("toast").at(-1)).toContain("大写锁定加 L 未能运行“锁屏”：“系统命令”未安装或已关闭");
 });
 test("Windows 上防误按管 Alt+F4；没有访达和 F1、F2 那几样，键名是那边的", async () => {
   const { app, of, run } = await start({ quit: "hold" }, {}, {}, "windows");
   expect(of("input.rules")[0].rules[0].when.keys).toMatchObject({ key: 118, flags: 1 << 19 });
   await run("setup");
   await app.waitFor("id:board");
-  expect([app.shows("role:radio[访达里的键]"), app.shows("role:radio[F1 到 F12]"), app.shows("Win"), app.shows("⌘")]).toEqual([false, false, true, false]);
-  await app.press("role:radio[防误按、滤重复字]");
-  await app.waitFor("Alt+F4 关掉应用");
+  expect([app.shows("role:radio[访达按键]"), app.shows("role:radio[F1 到 F12]"), app.shows("Win"), app.shows("⌘")]).toEqual([false, false, true, false]);
+  await app.press("role:radio[防误按与过滤]");
+  await app.waitFor("Alt+F4 关闭应用");
 });

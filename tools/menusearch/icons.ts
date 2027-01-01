@@ -26,5 +26,5 @@ export function asking(old: Tray[]) {
 }
 export const quietLine = (names: string[]) =>
   !names.length ? undefined
-  : names.length > 2 ? say(`有 ${names.length} 个应用没反应，先跳过了`, `${names.length} apps didn’t respond and were skipped`)
-  : say(`${names.join("、")}没反应，先跳过了`, `${names.join(" and ")} didn’t respond and ${names.length > 1 ? "were" : "was"} skipped`);
+  : names.length > 2 ? say(`${names.length} 个应用未响应，已跳过`, `${names.length} apps didn’t respond and were skipped`)
+  : say(`${names.join("、")}未响应，已跳过`, `${names.join(" and ")} didn’t respond and ${names.length > 1 ? "were" : "was"} skipped`);

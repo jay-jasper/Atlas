@@ -38,18 +38,18 @@ export function Day(props: { pick: (id: string) => void }) {
     <View style={{ width: BESIDE, flex: 1, backgroundColor: page().water }}>
       <View style={{ height: 40, paddingLeft: 14, paddingRight: 8, flexDirection: "row", alignItems: "center" }}>
         <Text role="header" style={{ flex: 1, fontSize: 13, fontWeight: 600, color: page().text }}>{say("今天的日程", "Today’s schedule")}</Text>
-        <Act bare title={say("收起日程", "Hide the schedule")} symbol="xmark" onPress={() => perform(() => showBeside(false))} />
+        <Act bare title={say("隐藏日程", "Hide the schedule")} symbol="xmark" onPress={() => perform(() => showBeside(false))} />
       </View>
       <If when={wrong() || seen() === false}>
         <View style={{ marginHorizontal: 12, marginBottom: 10, padding: 12, gap: 10, borderRadius: 10, alignItems: "flex-start", backgroundColor: page().selected }}>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: page().text }}>{wrong() || say("允许 Atlas 看日历，今天的日程就会排在这里。只看，不改", "Let Atlas read your calendars to see today’s events here. It never changes them")}</Text>
-          <Act strong title={wrong() ? say("再试一次", "Try again") : say("允许", "Allow")} onPress={() => perform(allowEvents)} />
+          <Text style={{ fontSize: 12, lineHeight: 18, color: page().text }}>{wrong() || say("允许 Atlas 读取日历后，今天的日程会显示在这里。仅读取，不会修改", "Let Atlas read your calendars to see today’s events here. It never changes them")}</Text>
+          <Act strong title={wrong() ? say("重试", "Try again") : say("允许", "Allow")} onPress={() => perform(allowEvents)} />
         </View>
       </If>
       <If when={whole().length}>
         <View style={{ paddingLeft: GUTTER, paddingRight: 8, paddingBottom: 6, gap: 3 }}>
           <Each of={whole().slice(0, 3)} key={(e) => e.id}>{(e) => <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 5, justifyContent: "center", backgroundColor: fade(tint(e().color), look().dark ? 0.42 : 0.24) }}><Text style={{ fontSize: 11, numberOfLines: 1, color: page().text }}>{e().title}</Text></View>}</Each>
-          <If when={whole().length > 3}><Text style={{ fontSize: 11, color: page().sub }}>{say(`还有 ${whole().length - 3} 件全天的`, `${whole().length - 3} more all day`)}</Text></If>
+          <If when={whole().length > 3}><Text style={{ fontSize: 11, color: page().sub }}>{say(`还有 ${whole().length - 3} 项全天日程`, `${whole().length - 3} more all day`)}</Text></If>
         </View>
       </If>
       <Scroll ref={scroll} style={{ flex: 1 }}>
@@ -80,7 +80,7 @@ export function Day(props: { pick: (id: string) => void }) {
           </If>
         </View>
       </Scroll>
-      <Text style={{ padding: 12, fontSize: 11, lineHeight: 16, color: page().sub }}>{say("把左边的事拖上来，就定好几点", "Drag a to-do here to give it a time")}</Text>
+      <Text style={{ padding: 12, fontSize: 11, lineHeight: 16, color: page().sub }}>{say("将左侧的待办拖到这里，即可设置时间", "Drag a to-do here to give it a time")}</Text>
     </View>
   );
 }
@@ -92,7 +92,7 @@ function Block(props: { mark: Mark; top: number; height: number; left: number; w
       <If when={todo} else={
         <View accessible accessibilityLabel={`${timeText(minutesAt(props.mark.start))} ${props.mark.title}`} style={{ flex: 1, paddingHorizontal: 7, paddingTop: 3, borderRadius: 6, overflow: "hidden", backgroundColor: fade(tint(props.mark.color), look().dark ? 0.34 : 0.2) }}><Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: props.height > 40 ? 2 : 1, color: page().text }}>{props.mark.title}</Text></View>
       }>
-        <View role="button" accessibilityLabel={say(`日程里的“${props.mark.title}”`, `“${props.mark.title}” in the schedule`)} onPress={() => props.pick(props.mark.id)} dragValue={{ todo: props.mark.id }} dragPreview={<Lifted title={props.mark.title} />} hoverStyle={{ opacity: 0.85 }} style={{ flex: 1, paddingHorizontal: 7, paddingTop: 3, borderRadius: 6, overflow: "hidden", backgroundColor: accent() }}><Text style={{ fontSize: 11, lineHeight: 15, fontWeight: 600, numberOfLines: props.height > 40 ? 2 : 1, color: inkOn(accent()) }}>{props.mark.title}</Text></View>
+        <View role="button" accessibilityLabel={say(`日程“${props.mark.title}”`, `“${props.mark.title}” in the schedule`)} onPress={() => props.pick(props.mark.id)} dragValue={{ todo: props.mark.id }} dragPreview={<Lifted title={props.mark.title} />} hoverStyle={{ opacity: 0.85 }} style={{ flex: 1, paddingHorizontal: 7, paddingTop: 3, borderRadius: 6, overflow: "hidden", backgroundColor: accent() }}><Text style={{ fontSize: 11, lineHeight: 15, fontWeight: 600, numberOfLines: props.height > 40 ? 2 : 1, color: inkOn(accent()) }}>{props.mark.title}</Text></View>
       </If>
     </View>
   );

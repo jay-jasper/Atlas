@@ -33,12 +33,12 @@ async function get(account: Account, path: string, query: Record<string, string>
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    throw new Error(say("连不上", "Couldn’t connect"));
+    throw new Error(say("无法连接", "Couldn’t connect"));
   }
   if (response.ok) return (await response.json()) as Json;
-  if (response.status === 401) throw new Error(say("令牌不对，或者过期了", "The token is wrong or has expired"));
-  if (response.status === 403) throw new Error(say("令牌的权限不够，或者问得太勤", "The token lacks access, or there were too many requests"));
-  throw new Error(say(`对方回了 ${response.status}`, `The server answered ${response.status}`));
+  if (response.status === 401) throw new Error(say("令牌不正确或已过期", "The token is wrong or has expired"));
+  if (response.status === 403) throw new Error(say("令牌权限不足，或请求过于频繁", "The token lacks access, or there were too many requests"));
+  throw new Error(say(`服务器返回 ${response.status}`, `The server returned ${response.status}`));
 }
 const rowOf = (account: Account, why: Why, one: Json, title: string, place: string, link: string): Row => ({ id: `${account.id} ${why} ${one.id ?? link}`, why, title, place, link, at: one.updated_at ?? "" });
 

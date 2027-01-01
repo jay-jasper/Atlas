@@ -148,7 +148,7 @@ async fn tidy() {
         state.peers.retain(|_, one| one.seen.elapsed() <= Duration::from_secs(100));
         let fewer = state.peers.len() < before;
         if let Some(one) = state.arrival.take_if(|one| one.accepted && one.last.elapsed() > Duration::from_secs(120)) {
-            tell(&json!({ "failed": one.id, "text": say("对方很久没有动静，停了", "The other device went quiet, so this stopped") }));
+            tell(&json!({ "failed": one.id, "text": say("对方长时间没有响应，传输已停止", "The other device stopped responding, so the transfer ended") }));
         }
         drop(state);
         if fewer {

@@ -5,15 +5,15 @@
     "en": "Web wallpaper"
   },
   "summary": {
-    "zh": "把网页或视频放在桌面最底层",
+    "zh": "将网页或视频显示在桌面最底层",
     "en": "Put a web page or video behind your desktop"
   },
   "about": {
-    "zh": "把网页或视频放在桌面最底层，当会动的壁纸：时钟、看板、风景都行。\n\n它在所有窗口和图标的下面，不挡你干活。",
-    "en": "Put a web page or a video at the very bottom of your desktop, whether it’s a clock, a dashboard or a view.\n\nIt sits below all your windows, so it never gets in the way."
+    "zh": "将网页或视频显示在桌面最底层，用作动态壁纸，例如时钟、看板或风景。\n\n壁纸位于所有窗口和图标下方，不影响你的操作。",
+    "en": "Put a web page or a video at the very bottom of your desktop, whether it’s a clock, a dashboard or a view.\n\nIt sits below all your windows and icons, so it never gets in the way."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "desktop",
   "platforms": [
     "macos",
@@ -39,16 +39,53 @@
         "壁纸",
         "动态"
       ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关闭网页壁纸",
+        "en": "Turn the web wallpaper on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "wallpaper",
+        "pause",
+        "壁纸",
+        "暂停"
+      ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击关闭壁纸，再次点击重新打开，关闭时旁边显示暂停标志。右键点击可切换到最近用过的壁纸",
+      "en": "Click to turn the wallpaper off, and click again to turn it back on. A pause sign shows while it’s off. Right-click to switch to a recent wallpaper"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "playpause"
+      },
+      "-",
+      {
+        "command": "setup",
+        "title": {
+          "zh": "更换壁纸…",
+          "en": "Change wallpaper…"
+        },
+        "symbol": "photo"
+      }
+    ]
+  },
   "permissions": {
     "overlay": {
-      "zh": "在桌面最底层铺一层",
-      "en": "Adds a layer behind your desktop"
+      "zh": "在桌面最底层显示网页或视频",
+      "en": "Shows a web page or video behind your desktop"
     },
     "network.any": {
-      "zh": "打开你填的网页当壁纸；只用视频的不用答应",
-      "en": "Opens the page you choose as wallpaper. Not needed if you only use videos"
+      "zh": "打开你填写的网页作为壁纸。只使用视频时不需要允许。",
+      "en": "Opens the page you choose as wallpaper. Not needed if you only use videos."
     }
   }
 }

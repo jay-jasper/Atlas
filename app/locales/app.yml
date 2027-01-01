@@ -1,13 +1,13 @@
 _version: 2
 
 search.hint:
-  zh: 搜应用、文件、工具，或者直接算
+  zh: 搜索应用、文件和工具，或直接计算
   en: Search apps, files and tools, or just calculate
 search.count:
   zh: "%{count} 个结果"
-  en: "%{count} results"
+  en: "Results: %{count}"
 search.none:
-  zh: 没找到“%{text}”
+  zh: 没有找到“%{text}”
   en: Nothing found for “%{text}”
 search.keys:
   zh: ↑ ↓ 选择，回车执行
@@ -19,17 +19,17 @@ empty.title:
   zh: 还没有工具
   en: No tools yet
 empty.body:
-  zh: 应用、文件和计算现在就能搜
-  en: Apps, files and sums already work
+  zh: 现在就可以搜索应用、文件，或直接计算
+  en: You can already search apps and files, or calculate
 empty.keys:
-  zh: 直接打字就能搜
+  zh: 直接输入即可搜索
   en: Just start typing
 kind.running:
   zh: 运行中
   en: Running
 answer.rates:
-  zh: "欧洲央行 %{date} 的汇率，回车复制"
-  en: "ECB rates of %{date}. Return to copy"
+  zh: "欧洲央行 %{date} 的汇率，按回车复制"
+  en: "ECB rates from %{date}. Press Return to copy."
 app.hide:
   zh: 隐藏
   en: Hide
@@ -37,16 +37,16 @@ app.quit:
   zh: 退出
   en: Quit
 app.restart:
-  zh: 退出再打开
-  en: Restart
+  zh: 重新打开
+  en: Reopen
 app.kill:
-  zh: 强制退出，没存的内容会丢
-  en: Force quit and lose unsaved work
+  zh: 强制退出，未保存的内容会丢失
+  en: Force quit and lose unsaved changes
 app.cannotQuit:
-  zh: “%{name}”没有退出，它可能在等你存东西
-  en: “%{name}” didn’t quit. It may be waiting for you to save
+  zh: “%{name}”没有退出，可能在等你保存
+  en: “%{name}” didn’t quit. It may be waiting for you to save.
 app.cannotHide:
-  zh: “%{name}”没能隐藏
+  zh: 无法隐藏“%{name}”
   en: Couldn’t hide “%{name}”
 action.look:
   zh: 快速查看
@@ -55,35 +55,35 @@ files.title:
   zh: 文件
   en: Files
 files.note:
-  zh: '最近打开的，按名字找，按里面的字找'
-  en: 'Recent files, and search by name or by what’s inside'
+  zh: '查看最近打开的文件，按名称或内容查找'
+  en: 'Recent files, with search by name or contents'
 files.hint:
-  zh: 按名字找文件
-  en: Find a file by name
+  zh: 按名称查找文件
+  en: Find files by name
 files.recent:
-  zh: 最近打开的
+  zh: 最近打开
   en: Recently opened
 files.none:
   zh: 最近没有打开过文件
   en: No recently opened files
 files.folders:
-  zh: 还在这些文件夹里找文件
+  zh: 同时搜索这些文件夹
   en: Also search these folders
 files.foldersNote:
-  zh: 个人文件夹和云盘已经包括在内。外接硬盘上的在这里加
-  en: Your home folder and cloud drives are already included. Add folders on external drives here
+  zh: 已包含个人文件夹和云盘。外接硬盘上的文件夹可在这里添加。
+  en: Your home folder and cloud drives are already included. Add folders on external drives here.
 files.add:
-  zh: 加一个文件夹
-  en: Add a folder
+  zh: 添加文件夹
+  en: Add folder
 files.remove:
-  zh: 不找了
+  zh: 移除
   en: Remove
 kind.app:
   zh: 应用
   en: App
 kind.answer:
-  zh: 回车复制
-  en: Return to copy
+  zh: 按回车复制
+  en: Press Return to copy
 kind.tool:
   zh: 工具
   en: Tool
@@ -91,8 +91,8 @@ toast.copied:
   zh: 已复制 %{text}
   en: Copied %{text}
 toast.gone:
-  zh: 打不开“%{name}”，它可能已经移走或删除
-  en: Can’t open “%{name}”. It may have been moved or deleted
+  zh: 无法打开“%{name}”，它可能已被移动或删除
+  en: Can’t open “%{name}”. It may have been moved or deleted.
 tray.open:
   zh: 打开 Atlas
   en: Open Atlas
@@ -154,7 +154,7 @@ tool.off:
   zh: 已停用
   en: Turned off
 menu.label:
-  zh: 还能做什么
+  zh: 操作
   en: Actions
 menu.hint:
   zh: 筛选
@@ -178,7 +178,7 @@ action.copy:
   zh: 复制
   en: Copy
 search.more:
-  zh: ⌘K 更多
+  zh: ⌘K 更多操作
   en: ⌘K for more
 toast.copiedPath:
   zh: 已复制路径
@@ -190,17 +190,17 @@ settings.login:
   zh: 登录时启动
   en: Open at login
 settings.loginRefused:
-  zh: 系统没有答应，请到系统设置的“登录项”里看看
-  en: macOS refused. Check Login Items in System Settings
+  zh: 系统未允许，请在系统设置的“登录项”中检查
+  en: macOS didn’t allow it. Check Login Items in System Settings.
 settings.language:
   zh: 语言
   en: Language
 settings.languageNote:
-  zh: 正在用的工具，等它忙完才全部换过来；一直在后台的几个，要重开 Atlas
-  en: Tools in use switch when they finish. A few that always run need Atlas reopened
+  zh: 正在使用的工具会在完成后切换语言；少数一直在后台运行的工具需要重新打开 Atlas
+  en: Tools in use switch when they finish. A few that always run switch after you reopen Atlas.
 language.system:
   zh: 跟随系统
-  en: Same as system
+  en: Match system
 language.zh:
   zh: 简体中文
   en: 简体中文
@@ -211,19 +211,19 @@ shortcut.open:
   zh: 打开 Atlas
   en: Open Atlas
 shortcut.record:
-  zh: 按下新的键
-  en: Press new keys
+  zh: 请按下快捷键
+  en: Press a shortcut
 shortcut.taken:
-  zh: 被其他应用占用，请换一个
-  en: Used by another app. Choose another
+  zh: 已被其他应用占用，请换一个
+  en: Used by another app. Choose another.
 shortcut.refused:
-  zh: “%{keys}”用不了，还是原来的键
-  en: “%{keys}” isn’t available, so nothing changed
+  zh: “%{keys}”不可用，仍使用原来的快捷键
+  en: “%{keys}” isn’t available, so your shortcut didn’t change
 hotkey.taken:
-  zh: "%{keys} 被其他应用占用，请到设置里换一个"
-  en: "%{keys} is used by another app. Choose another in Settings"
+  zh: "%{keys} 已被其他应用占用，请在设置中更换"
+  en: "%{keys} is used by another app. Choose another in Settings."
 theme.current:
-  zh: "%{name}，正在用"
+  zh: "%{name}，正在使用"
   en: "%{name}, in use"
 theme.atlas:
   zh: 图集
@@ -289,79 +289,79 @@ ask.deny:
   zh: 不允许
   en: Don’t allow
 ask.hotkeys:
-  zh: '把 %{count} 个快捷键换成导入的吗？'
-  en: 'Replace %{count} shortcuts with the imported ones?'
+  zh: '要用导入的 %{count} 个快捷键替换现有的吗？'
+  en: 'Replace your shortcuts with the imported ones? Imported: %{count}'
 grid.label:
-  zh: 拖出一块放窗口，或用方向键移动、按住 Shift 加方向键扩大，回车确定
-  en: Drag out an area for the window, or move with the arrow keys, hold Shift to extend, and press Return
+  zh: 拖选一块区域放置窗口，或用方向键移动，按住 Shift 扩大范围，按回车确定
+  en: Drag to select an area for the window, or move with the arrow keys, hold Shift to extend, and press Return
 grid.area:
-  zh: '第 %{column} 列第 %{row} 行起，宽 %{width} 格，高 %{height} 格'
+  zh: '从第 %{column} 列、第 %{row} 行起，宽 %{width} 格，高 %{height} 格'
   en: 'From column %{column}, row %{row}, %{width} wide and %{height} high'
 assist.label:
-  zh: 选一个窗口放到这边
+  zh: 选择一个窗口放到这一侧
   en: Choose a window for this side
 queue.empty:
-  zh: 正在排队，去复制要粘的内容
-  en: Queue is on. Copy what you want to paste
+  zh: 排队粘贴已开启，请复制要粘贴的内容
+  en: Queue is on. Copy what you want to paste.
 queue.left:
   zh: '还有 %{count} 条，按 ⌘V 粘贴：%{next}'
-  en: '%{count} left. ⌘V pastes: %{next}'
+  en: '%{count} left. Press ⌘V to paste: %{next}'
 queue.secure:
-  zh: '还有 %{count} 条，这里收不到 ⌘V，请用“粘贴下一条”命令：%{next}'
-  en: '%{count} left. ⌘V isn’t available here, use the “Paste next” command: %{next}'
+  zh: '还有 %{count} 条。这里无法使用 ⌘V，请用“粘贴下一条”命令：%{next}'
+  en: '%{count} left. ⌘V isn’t available here. Use the “Paste next” command: %{next}'
 queue.picture:
   zh: 图片
   en: Image
 queue.show:
-  zh: 看看排了什么
+  zh: 显示队列
   en: Show the queue
 queue.hide:
-  zh: 收起
+  zh: 收起队列
   en: Hide the queue
 queue.back:
   zh: 退回一条
   en: Go back one
 queue.first:
-  zh: 先粘这条
+  zh: 下一条粘贴这个
   en: Paste this next
 queue.remove:
-  zh: 不粘这条
+  zh: 从队列中移除
   en: Remove from the queue
 queue.more:
   zh: 后面还有 %{count} 条
   en: '%{count} more after these'
 queue.stop:
-  zh: 结束
-  en: Stop
+  zh: 停止排队
+  en: Stop queue
 ask.window:
-  zh: 工具要用一项权限
+  zh: 工具需要权限
   en: A tool needs permission
 permission.notifications:
-  zh: 发系统通知
+  zh: 发送系统通知
   en: Send notifications
 permission.clipboard.write:
-  zh: 写剪贴板
+  zh: 写入剪贴板
   en: Write to the clipboard
 permission.clipboard.read:
-  zh: 读剪贴板
+  zh: 读取剪贴板
   en: Read the clipboard
 permission.text.insert:
-  zh: 在别的应用里输入文字
+  zh: 在其他应用中输入文字
   en: Type into other apps
 permission.text.triggers:
-  zh: 认出你打的缩写
-  en: Notice abbreviations you type
+  zh: 识别你输入的缩写
+  en: Recognize abbreviations you type
 permission.windows.control:
-  zh: 移动别的应用的窗口，需要时在后台打开应用
+  zh: 移动其他应用的窗口，需要时在后台打开应用
   en: Move other apps’ windows, and open apps in the background when needed
 permission.network:
   zh: '连接 %{host}'
   en: 'Connect to %{host}'
 permission.files.read:
-  zh: '读%{folder}'
+  zh: '读取%{folder}'
   en: 'Read %{folder}'
 permission.files.write:
-  zh: '读和改%{folder}'
+  zh: '读取和修改%{folder}'
   en: 'Read and change %{folder}'
 folder.home:
   zh: 你的个人文件夹
@@ -391,179 +391,185 @@ permission.shell:
   zh: '运行 %{program} 命令'
   en: 'Run the %{program} command'
 permission.shell.script:
-  zh: 运行你自己写的脚本
-  en: Run your own scripts
+  zh: 运行你自己编写的脚本
+  en: Run scripts you wrote
 permission.apps.read:
-  zh: 看装了和开着哪些应用
-  en: See which apps are installed and open
+  zh: 查看已安装和正在运行的应用
+  en: See which apps are installed and running
 permission.apps.open:
-  zh: 打开别的应用
+  zh: 打开其他应用
   en: Open other apps
 permission.apps.control:
-  zh: 退出和隐藏别的应用
+  zh: 退出和隐藏其他应用
   en: Quit and hide other apps
 permission.apps.terminal:
-  zh: 看你在哪个终端标签页，替你切过去
-  en: See which terminal tab you’re in and switch to one
+  zh: 查看你所在的终端标签页，并为你切换
+  en: See which terminal tab you’re in and switch tabs for you
+permission.shortcuts.run:
+  zh: 查看并运行你的快捷指令
+  en: See and run your shortcuts
 permission.agents.hooks:
-  zh: 在 Claude Code、Codex 的设置里加几行，看会话的状态
+  zh: 在 Claude Code 和 Codex 的设置中添加几行，以获取会话状态
   en: Add lines to Claude Code and Codex settings to follow session state
 permission.menus.finder:
-  zh: 在访达右键菜单里放几项
+  zh: 在访达的右键菜单中添加项目
   en: Add items to Finder’s right-click menu
 permission.apps.updates:
-  zh: 联网查应用的新版本
+  zh: 联网检查应用更新
   en: Check online for app updates
 permission.apps.remove:
-  zh: 卸载应用，清掉它留下的文件
-  en: Uninstall apps and what they leave behind
+  zh: 卸载应用，并清理它们留下的文件
+  en: Uninstall apps and clean up the files they leave behind
 permission.apps.install:
   zh: 安装和更新应用
   en: Install and update apps
 permission.processes.read:
-  zh: 看哪些程序在运行
+  zh: 查看正在运行的程序
   en: See which programs are running
 permission.processes.end:
-  zh: 结束别的程序
+  zh: 结束其他程序
   en: End other programs
 permission.schedule:
-  zh: 到点自己启动
-  en: Start by itself at set times
+  zh: 在设定的时间自动启动
+  en: Start automatically at set times
 permission.system.awake:
-  zh: 让电脑先别睡
+  zh: 防止电脑进入睡眠
   en: Keep the computer awake
 permission.system.read:
-  zh: 看电脑的状态：处理器、网络、接口、哪些程序在忙，谁在用摄像头和麦克风
-  en: See how your Mac is doing, including CPU, network, ports, busy programs and what uses the camera and microphone
+  zh: 查看电脑的状态，包括处理器、网络、端口、繁忙的程序，以及正在使用摄像头和麦克风的应用
+  en: See how your Mac is doing, including CPU, network, ports, busy programs, and apps using the camera or microphone
 permission.system.hosts:
-  zh: 改 Hosts 文件
+  zh: 修改 Hosts 文件
   en: Change the hosts file
 permission.system.proxy:
-  zh: 改网络代理
+  zh: 修改网络代理
   en: Change the network proxy
 permission.system.power:
   zh: 锁屏、睡眠、注销、重启、关机
   en: Lock, sleep, log out, restart and shut down
 permission.system.disks:
-  zh: 看接了哪些磁盘，推出它们
+  zh: 查看已连接的磁盘，并推出磁盘
   en: See connected disks and eject them
 permission.system.switches:
-  zh: 看和改系统的开关，例如深色模式、Wi-Fi
+  zh: 查看和更改系统开关，例如深色模式、Wi-Fi
   en: See and change system switches like dark mode and Wi-Fi
 permission.system.trash:
   zh: 清空废纸篓
   en: Empty the Trash
 permission.media.control:
-  zh: 看正在放什么，控制播放
+  zh: 查看正在播放的内容，并控制播放
   en: See what’s playing and control it
 permission.network.any:
   zh: 连接任意网络地址
   en: Connect to any network address
 permission.files.scan:
-  zh: 看磁盘上的文件叫什么、有多大（不看内容）
-  en: See file names and sizes on your disk (not contents)
+  zh: 查看磁盘上文件的名称和大小（不读取内容）
+  en: See file names and sizes on your disk (not their contents)
 permission.files.tidy:
-  zh: 把你选的文件移到废纸篓
+  zh: 将你选择的文件移到废纸篓
   en: Move files you choose to the Trash
 permission.caches.clear:
-  zh: 把能自动重建的缓存移到废纸篓
+  zh: 将可自动重建的缓存移到废纸篓
   en: Move caches that rebuild themselves to the Trash
 permission.browser.bookmarks:
-  zh: 搜各个浏览器的书签
+  zh: 搜索各浏览器的书签
   en: Search bookmarks in your browsers
 permission.browser.history:
-  zh: 搜各个浏览器的浏览历史
+  zh: 搜索各浏览器的浏览历史
   en: Search browsing history in your browsers
 permission.messages.codes:
-  zh: 从新短信里找验证码
-  en: Find codes in your text messages
+  zh: 从新短信中查找验证码
+  en: Find verification codes in new text messages
 permission.elements.read:
-  zh: 看别的应用有哪些菜单和菜单栏图标
+  zh: 查看其他应用的菜单和菜单栏图标
   en: See other apps’ menus and menu bar icons
 permission.elements.press:
-  zh: 替你点别的应用的菜单和菜单栏图标
+  zh: 为你点击其他应用的菜单和菜单栏图标
   en: Click other apps’ menus and menu bar icons for you
+permission.elements.control:
+  zh: 读取其他应用窗口中的内容，并为你点击和输入（密码框、终端和密码管理器除外）
+  en: Read what’s in other apps’ windows, and click and type there for you (except password fields, terminals and password managers)
 permission.windows.switcher:
-  zh: 按住快捷键时列出所有窗口，替你切换、关掉（工具看不到标题、画面和你打的字）
-  en: List your windows while you hold a shortcut, and switch or close them for you (the tool can’t see titles, pictures or what you type)
+  zh: 在你按住快捷键时列出所有窗口，并为你切换或关闭（工具无法获取窗口标题、画面和你输入的内容）
+  en: List your windows while you hold a shortcut, and switch or close them for you (the tool can’t see titles, contents or what you type)
 permission.windows.dock:
-  zh: 鼠标停在程序坞图标上时列出它的窗口，再点一次就隐藏（工具看不到是哪个应用）
+  zh: 指针停在程序坞图标上时显示该应用的窗口，再次点击时隐藏（工具无法得知是哪个应用）
   en: Show an app’s windows when you point at its Dock icon, and hide it on a second click (the tool can’t see which app)
 permission.overlay.shortcuts:
-  zh: 按住 ⌘ 时列出当前应用的快捷键，点一下替你执行（工具看不到你按了什么）
+  zh: 按住 ⌘ 时列出当前应用的快捷键，并执行你点击的那一条（工具无法得知你按了什么）
   en: List the current app’s shortcuts while you hold ⌘ and run the one you click (the tool can’t see what you press)
 permission.calendar.read:
-  zh: 看你的日历
+  zh: 查看你的日历
   en: See your calendars
 permission.calendar.write:
   zh: 新建、修改和删除日程
   en: Add, change and delete events
 permission.reminders.read:
-  zh: 看你的提醒事项
+  zh: 查看你的提醒事项
   en: See your reminders
 permission.reminders.write:
-  zh: 给提醒事项打勾，新建和修改
-  en: Tick off, add and change reminders
+  zh: 新建、修改和完成提醒事项
+  en: Add, change and complete reminders
 permission.browser.tab:
-  zh: 看浏览器正开着哪个网页
+  zh: 查看浏览器当前打开的网页
   en: See the page open in your browser
 permission.shell.env:
-  zh: 看和改终端的环境变量
-  en: See and change your shell’s variables
+  zh: 查看和修改终端的环境变量
+  en: See and change your shell’s environment variables
 permission.microphone:
-  zh: 用麦克风
+  zh: 使用麦克风
   en: Use the microphone
 permission.audio.system:
-  zh: 听电脑和别的应用的声音
+  zh: 获取电脑和其他应用的声音
   en: Hear system audio and other apps
 permission.audio.mix:
-  zh: 看哪些应用在出声，调它们的音量
+  zh: 查看正在播放声音的应用，并调整它们的音量
   en: See which apps are playing and change their volume
 permission.audio.control:
-  zh: 切换音频设备，调音量
+  zh: 切换音频设备和调整音量
   en: Switch sound devices and change the volume
 permission.is.allowed:
   zh: 已允许
   en: Allowed
 permission.is.denied:
-  zh: 没允许
+  zh: 未允许
   en: Not allowed
 permission.is.unasked:
-  zh: 还没问过
+  zh: 尚未询问
   en: Not asked yet
 permission.revoke:
   zh: 收回
   en: Revoke
 permission.byTool:
-  zh: 按工具看
+  zh: 按工具查看
   en: Group by tool
 permission.byPermission:
-  zh: 按权限看
+  zh: 按权限查看
   en: Group by permission
 permission.none:
-  zh: 还没有工具要权限
+  zh: 还没有工具需要权限
   en: No tool uses permissions yet
 tool.silent:
-  zh: '%{tool}没有回应，已经停下来了'
+  zh: '%{tool}没有响应，已停止运行'
   en: '%{tool} stopped responding, so Atlas stopped it'
 tool.failed:
-  zh: '%{tool}没能启动：%{reason}'
+  zh: '%{tool}无法启动：%{reason}'
   en: '%{tool} couldn’t start: %{reason}'
 tool.escaped:
-  zh: 你连按三下 Esc 停掉了它
+  zh: 你连按三下 Esc，已停止运行
   en: You stopped it by pressing Esc three times
 tool.escapedNote:
-  zh: '已停掉%{tool}'
+  zh: '已停止%{tool}'
   en: 'Stopped %{tool}'
 tool.restart:
   zh: 重新启动
   en: Restart
 link.missing:
-  zh: '要先安装能做这件事的工具'
-  en: 'Install the tool that does this first'
+  zh: '请先安装能处理此操作的工具'
+  en: 'Install a tool that can do this first'
 tool.refused:
-  zh: '%{tool}没有获准：%{permission}'
-  en: '%{tool} isn’t allowed to: %{permission}'
+  zh: '%{tool}未获允许：%{permission}'
+  en: '%{tool} isn’t allowed to do this: %{permission}'
 action.card:
   zh: 工具详情
   en: Tool details
@@ -574,7 +580,7 @@ card.enabled:
   zh: 启用
   en: Enabled
 card.reload:
-  zh: 重新读取
+  zh: 重新载入
   en: Reload
 card.hotkey:
   zh: '%{name}的快捷键'
@@ -595,8 +601,8 @@ card.remove:
   zh: 卸载
   en: Uninstall
 card.removeKeep:
-  zh: 卸载，留着数据
-  en: Uninstall, keep data
+  zh: 卸载并保留数据
+  en: Uninstall and keep data
 card.removeAll:
   zh: 卸载并删除数据
   en: Uninstall and delete data
@@ -604,10 +610,10 @@ card.cancel:
   zh: 取消
   en: Cancel
 hotkey.clash:
-  zh: '这个键已经给了“%{name}”'
-  en: 'This shortcut belongs to “%{name}”'
+  zh: '此快捷键已分配给“%{name}”'
+  en: 'This shortcut is assigned to “%{name}”'
 hotkey.used:
-  zh: '%{keys} 被其他应用占用'
+  zh: '%{keys} 已被其他应用占用'
   en: '%{keys} is used by another app'
 install.title:
   zh: 安装工具
@@ -619,86 +625,86 @@ install.one:
   zh: '安装%{name}'
   en: 'Install %{name}'
 install.many:
-  zh: '装上这 %{count} 个'
-  en: 'Install these %{count}'
+  zh: '安装这 %{count} 个工具'
+  en: 'Install these %{count} tools'
 install.failed:
-  zh: '没装上：%{reason}'
+  zh: '无法安装：%{reason}'
   en: 'Couldn’t install: %{reason}'
 install.background:
-  zh: 会一直在后台运行。
-  en: Always runs in the background.
+  zh: 会一直在后台运行
+  en: Always runs in the background
 install.timed:
-  zh: 到点会自己启动，做完就停。
-  en: Starts by itself at set times and stops when done.
+  zh: 会在设定的时间自动启动，完成后停止
+  en: Starts automatically at set times and stops when done
 install.leak:
-  zh: 它既能看到隐私内容，也能联网发出去。
-  en: It can see private content and also send it over the network.
+  zh: 此工具可以查看隐私内容，也可以联网发送
+  en: This tool can see private content and send it over the internet
 developer.mode:
   zh: 开发者模式
   en: Developer mode
 developer.risk:
-  zh: 可以安装没人检查过的工具。只装你信得过的
-  en: Lets you install tools nobody has checked. Only install ones you trust
+  zh: 允许安装未经检查的工具。请只安装你信任的工具。
+  en: Lets you install tools nobody has checked. Only install ones you trust.
 developer.folder:
   zh: 本地工具
   en: Local tools
 developer.folderNote:
-  zh: 文件夹里要有 atlas.json 和 bundle.js，文件变了会自动重新加载
-  en: The folder needs atlas.json and bundle.js. Changes reload automatically
+  zh: 文件夹中需要有 atlas.json 和 bundle.js，文件更改后会自动重新载入
+  en: The folder needs atlas.json and bundle.js. Changes reload automatically.
 developer.choose:
-  zh: 选文件夹
-  en: Choose folder
+  zh: 选择文件夹…
+  en: Choose folder…
 manifest.unreadable:
-  zh: 'atlas.json 读不懂：%{detail}'
+  zh: '无法读取 atlas.json：%{detail}'
   en: 'Can’t read atlas.json: %{detail}'
 manifest.missing:
-  zh: '文件夹里没有 %{detail}'
-  en: 'The folder has no %{detail}'
+  zh: '文件夹中缺少 %{detail}'
+  en: 'The folder is missing %{detail}'
 manifest.id:
-  zh: '编号要写成“主人.名字”，只用小写字母、数字和短横线：%{detail}'
-  en: 'The id must be “owner.name” in lowercase letters, digits and hyphens: %{detail}'
+  zh: '编号格式应为“主人.名字”，只能使用小写字母、数字和短横线：%{detail}'
+  en: 'The ID must be “owner.name” in lowercase letters, digits and hyphens: %{detail}'
 manifest.summary:
-  zh: '没有写介绍（summary），至少要用一种语言写一句：%{detail}'
-  en: 'No summary. Write one line in at least one language: %{detail}'
+  zh: '缺少介绍（summary），至少要用一种语言写一句：%{detail}'
+  en: 'The summary is missing. Write one line in at least one language: %{detail}'
 manifest.name:
-  zh: '没有写名字：%{detail}'
-  en: 'No name: %{detail}'
+  zh: '缺少名称：%{detail}'
+  en: 'The name is missing: %{detail}'
 manifest.version:
-  zh: '版本号要像 1.2.0：%{detail}'
+  zh: '版本号格式应为 1.2.0：%{detail}'
   en: 'The version must look like 1.2.0: %{detail}'
 manifest.newer:
-  zh: '它要更新的 Atlas（接口 %{detail}）'
-  en: 'It needs a newer Atlas (API %{detail})'
+  zh: '此工具需要更新版本的 Atlas（接口 %{detail}）'
+  en: 'This tool needs a newer version of Atlas (API %{detail})'
 manifest.api:
-  zh: '接口版本不对：%{detail}'
+  zh: '不支持的接口版本：%{detail}'
   en: 'Unsupported API version: %{detail}'
 manifest.category:
-  zh: '没有这个类别：%{detail}'
+  zh: '未知类别：%{detail}'
   en: 'Unknown category: %{detail}'
 manifest.platform:
-  zh: '不能在这个系统上用，只支持 %{detail}'
-  en: 'Not for this system, only %{detail}'
+  zh: '无法在此系统上使用，仅支持 %{detail}'
+  en: 'Not available on this system. Only for %{detail}.'
 manifest.system:
-  zh: 'atlas.json 的 platforms 只能写 macos、windows：%{detail}'
+  zh: 'atlas.json 的 platforms 只能填写 macos、windows：%{detail}'
   en: 'platforms in atlas.json can only be macos or windows: %{detail}'
 manifest.command:
-  zh: '这条命令写得不对：%{detail}'
-  en: 'This command is wrong: %{detail}'
+  zh: '此命令无效：%{detail}'
+  en: 'This command isn’t valid: %{detail}'
 manifest.path:
-  zh: '文件要放在工具自己的文件夹里：%{detail}'
+  zh: '文件必须位于工具自己的文件夹中：%{detail}'
   en: 'The file must be inside the tool’s folder: %{detail}'
 manifest.setting:
-  zh: '这项设置写得不对：%{detail}'
-  en: 'This setting is wrong: %{detail}'
+  zh: '此设置无效：%{detail}'
+  en: 'This setting isn’t valid: %{detail}'
 manifest.permission:
-  zh: '没有这项权限，可能要更新 Atlas：%{detail}'
-  en: 'Unknown permission, Atlas may need an update: %{detail}'
+  zh: '未知权限，可能需要更新 Atlas：%{detail}'
+  en: 'Unknown permission. Atlas may need an update: %{detail}'
 manifest.why:
-  zh: '没写这项权限拿来做什么：%{detail}'
-  en: 'No reason given for this permission: %{detail}'
+  zh: '未说明此权限的用途：%{detail}'
+  en: 'No reason is given for this permission: %{detail}'
 safe.title:
-  zh: 上两次刚启动就意外退出，这次没有自动运行工具
-  en: Atlas quit unexpectedly right after the last two launches, so no tools were started this time
+  zh: Atlas 前两次启动后不久便意外退出，因此这次没有自动运行工具
+  en: Atlas quit unexpectedly soon after the last two launches, so no tools were started this time
 safe.start:
   zh: '运行%{name}'
   en: 'Run %{name}'
@@ -715,41 +721,41 @@ preview.label:
   zh: 预览
   en: Preview
 apps.add:
-  zh: '打字找应用'
+  zh: '输入以查找应用'
   en: 'Type to find an app'
 apps.find:
-  zh: '给“%{name}”找应用'
+  zh: '为“%{name}”查找应用'
   en: 'Find an app for “%{name}”'
 apps.remove:
-  zh: '拿掉%{name}'
+  zh: '移除%{name}'
   en: 'Remove %{name}'
 tray.paused:
-  zh: 'Atlas，%{tools}暂停了'
+  zh: 'Atlas，%{tools}已暂停'
   en: 'Atlas, %{tools} paused'
 settings.version:
   zh: 'Atlas 版本'
   en: 'Atlas version'
 shortcut.voiceOver:
-  zh: '旁白正开着，它也用 ⌃⌥。下面带 ⌃⌥ 的快捷键可能和它冲突，可以换掉。'
+  zh: '旁白已开启，它也使用 ⌃⌥。下方带 ⌃⌥ 的快捷键可能与它冲突，可以更换。'
   en: 'VoiceOver is on and also uses ⌃⌥. Shortcuts below with ⌃⌥ may conflict with it. You can change them.'
 card.sync:
   zh: '同步'
   en: 'Sync'
 card.syncFirst:
-  zh: '先到设置的“通用”里选同步文件夹'
-  en: 'Choose a sync folder in Settings, under General, first'
+  zh: '请先在“同步”页选择同步文件夹'
+  en: 'Choose a sync folder on the Sync page first'
 sync.title:
   zh: '同步文件夹'
   en: 'Sync folder'
 sync.about:
-  zh: '选一个能同步的文件夹，例如在 iCloud 云盘或坚果云里，几台电脑就能共用剪贴板和片段。内容加密后才放进去，网盘看不到'
-  en: 'Pick a folder that syncs, such as one in iCloud Drive or Dropbox, to share clipboard history and snippets between computers. Everything is encrypted first, so the cloud service can’t read it'
+  zh: '选择一个会同步的文件夹，例如 iCloud 云盘或坚果云中的文件夹，即可在几台电脑间共用剪贴板历史和片段。内容会先加密再存入，云盘服务无法读取。'
+  en: 'Choose a folder that syncs, such as one in iCloud Drive or Dropbox, to share clipboard history and snippets between computers. Everything is encrypted first, so the cloud service can’t read it.'
 sync.choose:
-  zh: '选文件夹'
-  en: 'Choose folder'
+  zh: '选择文件夹…'
+  en: 'Choose folder…'
 sync.change:
-  zh: '换文件夹'
-  en: 'Change folder'
+  zh: '更换文件夹…'
+  en: 'Change folder…'
 sync.stop:
   zh: '停止同步'
   en: 'Stop syncing'
@@ -760,29 +766,29 @@ sync.enter:
   zh: '输入这个文件夹的同步密码'
   en: 'Enter this folder’s sync password'
 sync.set:
-  zh: '设一个同步密码'
+  zh: '设置同步密码'
   en: 'Set a sync password'
 sync.passwordLabel:
   zh: '同步密码'
   en: 'Sync password'
 sync.forgotten:
-  zh: '别的电脑也要输入它。忘了找不回来，但本机的内容还在，重设一个就行'
-  en: 'You’ll enter it on your other computers too. It can’t be recovered, but what’s on this computer stays, so you can set a new one'
+  zh: '其他电脑也需要输入此密码。忘记后无法找回，但本机的内容不受影响，可以重新设置。'
+  en: 'You’ll enter it on your other computers too. It can’t be recovered, but what’s on this computer stays, and you can set a new one.'
 sync.start:
   zh: '开始同步'
   en: 'Start syncing'
 sync.renew:
-  zh: '换成这个密码'
-  en: 'Use this as the new password'
+  zh: '使用此密码作为新密码'
+  en: 'Use as the new password'
 sync.renewNote:
-  zh: '忘了密码，可以换成这个新的。别的电脑也要重新输入一次'
-  en: 'Forgot it? You can make this the new password. Your other computers will need it too'
+  zh: '忘记密码时，可以改用这个新密码。其他电脑也需要重新输入。'
+  en: 'Forgot it? You can make this the new password. You’ll need to enter it on your other computers too.'
 sync.last:
   zh: '上次同步：%{ago}'
   en: 'Last synced: %{ago}'
 sync.waiting:
-  zh: '还没同步过。到工具卡里打开要同步的工具'
-  en: 'Not synced yet. Turn on sync in a tool’s card'
+  zh: '尚未同步。请为要同步的工具打开同步。'
+  en: 'Not synced yet. Turn on sync for the tools you want.'
 sync.now:
   zh: '刚刚'
   en: 'just now'
@@ -796,68 +802,68 @@ sync.password:
   zh: '密码不对'
   en: 'Wrong password'
 sync.folder:
-  zh: '找不到这个文件夹，可能移走了，或者网盘没有打开'
-  en: 'Can’t find this folder. It may have moved, or its cloud service isn’t running'
+  zh: '找不到此文件夹。它可能已被移动，或者云盘应用没有打开。'
+  en: 'Can’t find this folder. It may have been moved, or its cloud app isn’t running.'
 sync.header:
-  zh: '这个文件夹里的同步文件坏了，可以换一个文件夹'
-  en: 'The sync files in this folder are damaged. Try another folder'
+  zh: '此文件夹中的同步文件已损坏，请换一个文件夹'
+  en: 'The sync files in this folder are damaged. Try another folder.'
 sync.newer:
-  zh: '这个文件夹是新版 Atlas 用的，请先更新这台电脑上的 Atlas'
-  en: 'This folder is used by a newer Atlas. Update Atlas on this computer first'
+  zh: '此文件夹由更新版本的 Atlas 使用，请先更新这台电脑上的 Atlas'
+  en: 'This folder is used by a newer version of Atlas. Update Atlas on this computer first.'
 sync.failed:
-  zh: '没同步成：%{reason}'
+  zh: '无法同步：%{reason}'
   en: 'Couldn’t sync: %{reason}'
 welcome.press:
-  zh: '按一下 %{keys}'
+  zh: '按 %{keys}'
   en: 'Press %{keys}'
 welcome.taken:
-  zh: '%{keys} 被其他应用占用了'
+  zh: '%{keys} 已被其他应用占用'
   en: '%{keys} is used by another app'
 welcome.pressWhy:
-  zh: '以后在哪里都能用它打开 Atlas，搜应用、文件和工具。'
-  en: 'It opens Atlas from anywhere, to find apps, files and tools.'
+  zh: '在任何应用中都可以用它打开 Atlas，搜索应用、文件和工具'
+  en: 'It opens Atlas from any app, to find apps, files and tools'
 welcome.other:
-  zh: '按了没反应，就换一个'
+  zh: '如果没有反应，请换一个'
   en: 'If nothing happens, choose another'
 welcome.skip:
-  zh: '先跳过'
+  zh: '跳过'
   en: 'Skip'
 welcome.tools:
-  zh: '你想用它来做什么？'
-  en: 'What do you want to do?'
+  zh: '你想用 Atlas 做什么？'
+  en: 'What do you want to do with Atlas?'
 welcome.none:
-  zh: '先不装'
+  zh: '暂不安装'
   en: 'Not now'
 welcome.install:
-  zh: '装上这 %{count} 个'
-  en: 'Install %{count}'
+  zh: '安装 %{count} 个工具'
+  en: 'Install (%{count})'
 welcome.permissions:
-  zh: '它们要用到这些'
+  zh: '所需权限'
   en: 'What they need'
 welcome.continue:
   zh: '继续'
   en: 'Continue'
 empty.install:
-  zh: '装上推荐的工具'
-  en: 'Install the recommended tools'
+  zh: '安装推荐的工具'
+  en: 'Install recommended tools'
 action.hotkey:
-  zh: '设快捷键'
+  zh: '设置快捷键'
   en: 'Set shortcut'
 permission.unused:
-  zh: '现在没有工具用“%{permission}”，可以到系统设置里关掉'
-  en: 'No tool uses “%{permission}” now. You can turn it off in System Settings'
+  zh: '现在没有工具使用“%{permission}”，可以在系统设置中关闭'
+  en: 'No tool uses “%{permission}” now. You can turn it off in System Settings.'
 tool.allow:
-  zh: '去允许'
-  en: 'Allow'
+  zh: '允许…'
+  en: 'Allow…'
 sync.notReady:
-  zh: '网盘还没把同步文件下载下来，过一会儿再试'
-  en: 'Your cloud service hasn’t downloaded the sync files yet. Try again in a moment'
+  zh: '云盘还没有下载完同步文件，请稍后再试'
+  en: 'The sync files haven’t finished downloading from your cloud service. Try again in a moment.'
 manifest.reserved:
-  zh: '“%{detail}”以 atlas. 开头，这是留给官方工具的，请换一个编号'
-  en: '“%{detail}” starts with atlas., which is reserved for official tools. Use another id'
+  zh: '“%{detail}”以 atlas. 开头，这是官方工具保留的编号，请更换'
+  en: '“%{detail}” starts with atlas., which is reserved for official tools. Use another ID.'
 theme.system:
   zh: 跟随系统
-  en: Match the system
+  en: Match system
 home.label:
   zh: '首页'
   en: 'Home'
@@ -865,14 +871,14 @@ home.all:
   zh: '全部工具'
   en: 'All tools'
 home.keys:
-  zh: '打字搜索，或点一个'
-  en: 'Type to search, or pick one'
+  zh: '输入以搜索，或选择一项'
+  en: 'Type to search, or choose one'
 home.count:
   zh: '%{count} 个工具'
-  en: '%{count} tools'
+  en: 'Tools: %{count}'
 home.commands:
   zh: '%{count} 个命令'
-  en: '%{count} commands'
+  en: 'Commands: %{count}'
 home.moves:
   zh: '会移动 %{app}'
   en: 'Moves %{app}'
@@ -881,54 +887,54 @@ home.hidden:
   en: 'Content hidden'
 home.hide:
   zh: '隐藏%{name}的内容'
-  en: 'Hide %{name} content'
+  en: 'Hide content from %{name}'
 home.show:
   zh: '显示%{name}的内容'
-  en: 'Show %{name} content'
+  en: 'Show content from %{name}'
 home.more:
-  zh: '看%{name}的全部'
+  zh: '查看%{name}的全部内容'
   en: 'See all of %{name}'
 home.nothing:
   zh: '还没有内容'
   en: 'Nothing yet'
 home.widget:
   zh: '在首页显示卡片'
-  en: 'Show its card on Home'
+  en: 'Show card on Home'
 home.addIcon:
-  zh: '放上首页'
+  zh: '添加到首页'
   en: 'Add to Home'
 home.removeIcon:
-  zh: '从首页拿下来'
+  zh: '从首页移除'
   en: 'Remove from Home'
 home.moveIcon:
   zh: '移动图标'
   en: 'Move icon'
 home.moving:
-  zh: '方向键移动图标，回车放下'
-  en: 'Arrow keys move the icon, Return to drop it'
+  zh: '用方向键移动图标，按回车确定'
+  en: 'Use the arrow keys to move the icon, and press Return when done'
 manifest.home:
-  zh: '最多放 %{detail} 条命令到首页'
-  en: 'At most %{detail} commands can go on Home'
+  zh: '首页最多可添加 %{detail} 条命令'
+  en: 'Home can show at most %{detail} commands'
 manifest.window:
-  zh: '自己的窗口写得不对：“%{detail}”要是一项选择设置，选项只能是 caret、bottom、side、panel'
-  en: 'The window is wrong: “%{detail}” must be a select setting whose choices are caret, bottom, side or panel'
+  zh: '窗口设置无效：“%{detail}”必须是选择类设置，选项只能是 caret、bottom、side、panel'
+  en: 'The window setting isn’t valid: “%{detail}” must be a select setting whose options are caret, bottom, side or panel'
 window.keep:
-  zh: 一直开着
+  zh: 保持打开
   en: Keep open
 manifest.widget:
-  zh: '首页卡片写得不对：写 1 到 %{detail} 条命令，或者后台工具写 list'
-  en: 'The Home card is wrong: name 1 to %{detail} commands, or use list in a background tool'
+  zh: '首页卡片无效：请填写 1 到 %{detail} 条命令，后台工具可填写 list'
+  en: 'The Home card isn’t valid. List 1 to %{detail} commands, or use list in a background tool.'
 manifest.look:
-  zh: '样子写得不对，或者颜色看不清：%{detail}'
-  en: 'Invalid look, or colors that are hard to read: %{detail}'
+  zh: '样式无效，或颜色难以看清：%{detail}'
+  en: 'This look isn’t valid, or its colors are hard to read: %{detail}'
 manifest.color:
-  zh: '没有这种图标底色：%{detail}'
-  en: 'Unknown icon color: %{detail}'
+  zh: '未知的图标底色：%{detail}'
+  en: 'Unknown icon background color: %{detail}'
 theme.title:
   zh: '颜色'
   en: 'Colors'
 home.widgetNote:
-  zh: '内容直接显示在首页，不用先打开工具'
+  zh: '在首页直接查看内容，不用打开工具'
   en: 'See its content on Home without opening the tool'
 home.style:
   zh: '首页风格'
@@ -943,8 +949,8 @@ home.style.list:
   zh: '列表'
   en: 'List'
 home.styleNote:
-  zh: '每种摆法各记各的。下面能排，也能在首页按 ⌘E 拖着排'
-  en: 'Each layout is remembered. Arrange it below, or press ⌘E on Home to drag things around'
+  zh: '每种布局分别保存。可以在下方排列，也可以在首页按 ⌘E 后拖动排列。'
+  en: 'Each layout is saved separately. Arrange it below, or press ⌘E on Home and drag.'
 home.edit:
   zh: '编辑'
   en: 'Edit'
@@ -952,22 +958,22 @@ home.done:
   zh: '完成'
   en: 'Done'
 home.editing:
-  zh: '拖动换位置，点减号拿下来'
-  en: 'Drag to move, minus to remove'
+  zh: '拖动以移动，点减号移除'
+  en: 'Drag to move, click minus to remove'
 home.reset:
   zh: '恢复默认'
   en: 'Reset'
 home.addCard:
-  zh: '加上%{name}卡片'
+  zh: '添加%{name}卡片'
   en: 'Add %{name} card'
 home.search:
-  zh: '搜命令，放上首页'
-  en: 'Search for a command to add'
+  zh: '搜索命令并添加到首页'
+  en: 'Search for a command to add to Home'
 home.remove:
-  zh: '拿下%{name}'
+  zh: '移除%{name}'
   en: 'Remove %{name}'
 home.removeCard:
-  zh: '拿下%{name}卡片'
+  zh: '移除%{name}卡片'
   en: 'Remove %{name} card'
 home.widen:
   zh: '变宽'
@@ -976,53 +982,53 @@ home.narrow:
   zh: '变窄'
   en: 'Narrow'
 home.cardFirst:
-  zh: '把这张卡片移到最前'
-  en: 'Move this card first'
+  zh: '移到最前'
+  en: 'Move to front'
 home.cardWiden:
-  zh: '让这张卡片占一整行'
-  en: 'Give this card a full row'
+  zh: '占满一行'
+  en: 'Use full row'
 home.cardNarrow:
-  zh: '让这张卡片占半行'
-  en: 'Give this card half a row'
+  zh: '占半行'
+  en: 'Use half a row'
 home.toDesktop:
-  zh: '放到桌面上'
-  en: 'Put this card on the desktop'
+  zh: '添加到桌面'
+  en: 'Add to desktop'
 home.offDesktop:
-  zh: '从桌面上收起来'
-  en: 'Take this card off the desktop'
+  zh: '从桌面移除'
+  en: 'Remove from desktop'
 home.cardRemove:
-  zh: '从首页拿下这张卡片'
-  en: 'Remove this card from Home'
+  zh: '从首页移除'
+  en: 'Remove from Home'
 market.title:
   zh: 应用市场
   en: Market
 market.hint:
-  zh: 在市场里找
+  zh: 搜索应用市场
   en: Search the market
 market.open:
-  zh: 去市场看看
-  en: Browse the market
+  zh: 前往应用市场
+  en: Open the market
 market.findThere:
-  zh: '去市场找“%{text}”'
-  en: 'Look for “%{text}” in the market'
+  zh: '在应用市场中搜索“%{text}”'
+  en: 'Search the market for “%{text}”'
 market.empty:
-  zh: 市场里没有找到
+  zh: 应用市场中没有找到
   en: Nothing found in the market
 market.never:
-  zh: 还没连上市场，联网后再试
-  en: The market hasn’t loaded yet. Try again when you’re online
+  zh: 应用市场尚未载入，请联网后重试
+  en: The market hasn’t loaded yet. Try again when you’re online.
 market.retry:
-  zh: 再试一次
+  zh: 重试
   en: Try again
 market.stale:
-  zh: '没连上，这是 %{date} 的内容'
-  en: 'Offline. Showing the list from %{date}'
+  zh: '当前离线，显示的是 %{date} 的内容'
+  en: 'Offline. Showing the list from %{date}.'
 market.offline:
-  zh: 连不上网，过会儿再试
-  en: Can’t connect. Try again later
+  zh: 无法连接网络，请稍后再试
+  en: Can’t connect to the internet. Try again later.
 market.promise:
-  zh: 已收录表示登记过、能撤下，不等于检查过每一行代码
-  en: Listed means registered and removable, not that every line was reviewed
+  zh: “已收录”表示工具已登记、可下架，不代表每一行代码都经过检查
+  en: “Listed” means a tool is registered and can be withdrawn, not that every line of code was reviewed
 market.official:
   zh: 官方
   en: Official
@@ -1049,61 +1055,61 @@ market.updateAll:
   en: Update all
 market.count:
   zh: '%{count} 个工具可以更新'
-  en: '%{count} tools can be updated'
+  en: 'Tool updates: %{count}'
 market.newVersion:
   zh: '有新版 %{version}'
   en: 'Version %{version} is available'
 market.extra:
-  zh: '新版还要：%{names}'
-  en: 'It also needs: %{names}'
+  zh: '新版本还需要：%{names}'
+  en: 'The new version also needs: %{names}'
 market.rolledBack:
-  zh: '%{tool}的新版起不来，已经退回上一版'
-  en: 'The new %{tool} wouldn’t start, so the previous version is back'
+  zh: '%{tool}的新版本无法启动，已恢复上一版本'
+  en: 'The new version of %{tool} wouldn’t start, so the previous one was restored'
 market.blocked:
   zh: '已被下架：%{detail}'
   en: 'Withdrawn: %{detail}'
 market.failed:
-  zh: '没装上：%{reason}'
+  zh: '无法安装：%{reason}'
   en: 'Couldn’t install: %{reason}'
 market.auto:
   zh: 自动更新工具
   en: Update tools automatically
 market.autoNote:
-  zh: 每天查一次。新版多要权限时，会先问你
-  en: Checks once a day. Asks first if a new version needs more permissions
+  zh: 每天检查一次。新版本需要更多权限时会先询问你。
+  en: Checks once a day, and asks first if a new version needs more permissions
 package.changed:
-  zh: 安装包和清单记录的不一致，已经停下
-  en: The package doesn’t match the listing, so it was not installed
+  zh: 安装包与清单记录不一致，已停止安装
+  en: The package doesn’t match its listing, so it wasn’t installed
 package.broken:
-  zh: '安装包打不开%{detail}'
+  zh: '无法打开安装包%{detail}'
   en: 'This package can’t be opened%{detail}'
 github.none:
-  zh: 这个仓库还没有发布版本，或者找不到它
-  en: This repository has no release, or can’t be found
+  zh: 找不到此仓库，或者它还没有发布版本
+  en: This repository can’t be found, or it has no releases
 github.busy:
-  zh: GitHub 暂时不让再查，过一小时再试
-  en: GitHub is limiting requests. Try again in an hour
+  zh: GitHub 暂时限制了请求，请一小时后再试
+  en: GitHub is limiting requests. Try again in an hour.
 github.noPackage:
-  zh: 最新的版本里没有这台电脑能用的 .atlasplugin 文件
-  en: The latest release has no .atlasplugin for this computer
+  zh: 最新版本中没有适用于这台电脑的 .atlasplugin 文件
+  en: The latest release has no .atlasplugin file for this computer
 github.link:
-  zh: 要像 github.com/主人/仓库 这样
-  en: It should look like github.com/owner/repository
+  zh: 链接格式应为 github.com/主人/仓库
+  en: The link should look like github.com/owner/repository
 developer.file:
   zh: 安装包
   en: Package
 developer.fileNote:
-  zh: 选一个 .atlasplugin 文件。浏览器下载的包，里面的本地程序会被 macOS 拦下，改用 GitHub 链接就行
-  en: Choose an .atlasplugin file. macOS blocks local programs in packages downloaded by a browser. A GitHub link works instead
+  zh: 选择一个 .atlasplugin 文件。如果安装包是用浏览器下载的，macOS 会阻止其中的本地程序，请改用 GitHub 链接。
+  en: Choose an .atlasplugin file. macOS blocks the programs inside packages downloaded with a browser. Use a GitHub link for those.
 developer.chooseFile:
-  zh: 选安装包
-  en: Choose a package
+  zh: 选择安装包…
+  en: Choose package…
 developer.github:
   zh: GitHub 仓库
   en: GitHub repository
 developer.githubNote:
-  zh: 从最新的 Release 里下载。Atlas 不替你构建源码
-  en: Downloads the latest release. Atlas won’t build source code
+  zh: 从最新的 Release 下载。Atlas 不会构建源码。
+  en: Downloads the latest release. Atlas doesn’t build source code.
 developer.fetch:
   zh: 下载
   en: Download
@@ -1120,127 +1126,136 @@ update.check:
   zh: 检查更新
   en: Check for updates
 update.checking:
-  zh: 正在查
-  en: Checking
+  zh: 正在检查
+  en: Checking…
 update.latest:
-  zh: 没有更新的版本
-  en: No newer version
+  zh: 已是最新版本
+  en: Up to date
 update.loading:
   zh: '正在下载 %{version}'
-  en: 'Downloading %{version}'
+  en: 'Downloading %{version}…'
 update.ready:
-  zh: '%{version} 已下载，退出 Atlas 时换上'
-  en: '%{version} is downloaded and installs when you quit Atlas'
+  zh: '%{version} 已下载，将在退出 Atlas 时安装'
+  en: '%{version} is downloaded and will be installed when you quit Atlas'
 update.manual:
-  zh: '有新版 %{version}，这里换不了，要自己下载'
-  en: '%{version} is available. It can’t install itself here, so download it yourself'
+  zh: '有新版 %{version}，无法自动安装，请手动下载'
+  en: 'Version %{version} is available. It can’t be installed automatically, so download it yourself.'
 update.failed:
-  zh: 没查成，过会儿再试
-  en: Couldn’t check. Try again later
+  zh: 无法检查更新，请稍后再试
+  en: Couldn’t check for updates. Try again later.
 update.restart:
-  zh: 重启更新
-  en: Restart to update
+  zh: 重新打开并更新
+  en: Reopen to update
 update.page:
-  zh: 打开下载页
-  en: Open the download page
+  zh: 打开下载页面
+  en: Open download page
 ask.address:
-  zh: '%{tool}要连接你填的 %{host}'
+  zh: '%{tool}想连接你填写的 %{host}'
   en: '%{tool} wants to connect to %{host}, which you entered'
 answers.count:
-  zh: '选中的内容有 %{count} 个答案'
-  en: '%{count} answers for the selection'
+  zh: '选中的内容有 %{count} 个结果'
+  en: 'Results for the selection: %{count}'
 answers.of:
   zh: '选中的内容：%{text}'
   en: 'Selected: %{text}'
 permission.selection.read:
-  zh: 读你选中的内容
+  zh: 读取你选中的内容
   en: Read what you select
 permission.tools.open:
-  zh: '把结果交给别的工具'
-  en: 'Hand results to other tools'
+  zh: '将结果发送到其他工具'
+  en: 'Send results to other tools'
 permission.input.sources:
-  zh: '看和切换输入法'
-  en: 'See and change the input source'
+  zh: '查看和切换输入法'
+  en: 'See and switch input sources'
 permission.overlay:
-  zh: '在别的窗口上面显示小窗'
+  zh: '在其他窗口上方显示小窗口'
   en: 'Show small windows above other apps'
 permission.overlay.cover:
-  zh: '盖住整个屏幕（连按三下 Esc 一定能关）'
-  en: 'Cover the whole screen (pressing Esc three times always closes it)'
+  zh: '覆盖整个屏幕（连按三下 Esc 即可关闭）'
+  en: 'Cover the whole screen (press Esc three times to close it)'
 permission.screen.capture:
-  zh: '截取你在屏幕上框的那一块'
-  en: 'Capture the part of the screen you select'
+  zh: '截取和录制屏幕（录制时始终显示标记）'
+  en: 'Capture and record your screen (a marker always shows while recording)'
+permission.screen.background:
+  zh: '你没有使用此工具时，也会截取和录制屏幕'
+  en: 'Capture and record your screen even when you’re not using this tool'
 permission.input.show:
-  zh: '把你按的键显示在屏幕上（输密码时不显示，工具看不到按了什么）'
+  zh: '在屏幕上显示你按下的键（输入密码时不显示，工具无法得知你按了什么）'
   en: 'Show the keys you press on screen (never while you type a password, and the tool can’t see them)'
 permission.input.keyboard:
-  zh: '拦下、改掉按键（工具看不到你打了什么，按 ⌃⌥⌘⎋ 马上停）'
-  en: 'Hold back and change key presses (the tool can’t see what you type, and ⌃⌥⌘⎋ stops it)'
+  zh: '拦截和更改按键（工具无法得知你输入了什么，按 ⌃⌥⌘⎋ 立即停止）'
+  en: 'Block and change key presses (the tool can’t see what you type, and ⌃⌥⌘⎋ stops it right away)'
 permission.input.mouse:
-  zh: '改鼠标键、滚轮和指针速度'
-  en: 'Change mouse buttons, the wheel and pointer speed'
+  zh: '更改鼠标按键、滚轮和指针速度'
+  en: 'Change mouse buttons, scrolling and pointer speed'
+permission.input.sound:
+  zh: '在你输入时播放声音（工具无法得知你按了哪些键）'
+  en: 'Play sounds while you type (the tool can’t see which keys you press)'
+permission.displays.control:
+  zh: '查看已连接的显示器，并调节亮度、对比度和音量'
+  en: 'See connected displays and change their brightness, contrast and volume'
 permission.input.lock:
-  zh: '暂时锁住键盘和触控板，屏幕变黑（按住 3 秒能解开）'
+  zh: '暂时锁定键盘和触控板并让屏幕变黑（按住 3 秒可解锁）'
   en: 'Lock the keyboard and trackpad for a while and black out the screen (hold for 3 seconds to unlock)'
 permission.camera:
-  zh: '用摄像头'
+  zh: '使用摄像头'
   en: 'Use the camera'
 permission.system.stage:
-  zh: '演示时藏起桌面图标、打开勿扰，结束就还原'
-  en: 'Hide desktop icons and turn on Do Not Disturb while presenting, then put them back'
+  zh: '演示时隐藏桌面图标并打开勿扰模式，结束后恢复'
+  en: 'Hide desktop icons and turn on Do Not Disturb while you present, then restore both'
 permission.links.visit:
-  zh: '你没在用它的时候，也打开网页和文件'
-  en: 'Open links and files even when you’re not using it'
+  zh: '在你没有使用此工具时也打开网页和文件'
+  en: 'Open webpages and files even when you’re not using it'
 permission.links.open:
-  zh: '用浏览器打开网址'
+  zh: '在浏览器中打开网址'
   en: 'Open links in your browser'
 permission.network.share:
-  zh: '在你的局域网里开临时网页，收到的存进“下载”'
-  en: 'Open a temporary page on your local network and save what arrives to Downloads'
+  zh: '在局域网中开放一个临时网页，并将收到的文件保存到“下载”'
+  en: 'Open a temporary page on your local network and save received files to Downloads'
 permission.links.handle:
-  zh: '登记成默认浏览器，决定链接用哪个打开'
-  en: 'Be your default browser and choose where links open'
+  zh: '成为默认浏览器，并决定用哪个应用打开链接'
+  en: 'Be your default browser and choose which app opens each link'
 permission.tools.run:
-  zh: '替你运行别的工具的命令'
+  zh: '为你运行其他工具的命令'
   en: 'Run other tools’ commands for you'
 permission.activity.read:
-  zh: '看别的工具正在忙什么'
+  zh: '查看其他工具正在进行的任务'
   en: 'See what other tools are doing'
 permission.network.custom:
   zh: 连接你填写的地址
   en: Connect to addresses you enter
 manifest.runs:
-  zh: '要运行的命令写得不对，或者没申请 shell 权限：%{detail}'
-  en: 'A command under runs is wrong, or its shell permission is missing: %{detail}'
+  zh: '要运行的命令无效，或没有申请 shell 权限：%{detail}'
+  en: 'A command under runs isn’t valid, or its shell permission is missing: %{detail}'
 manifest.results:
-  zh: '“结果”写得不对，或者没申请读选中的内容：%{detail}'
-  en: 'The results pattern is wrong, or selection.read is missing: %{detail}'
+  zh: '“结果”的规则无效，或没有申请读取选中内容的权限：%{detail}'
+  en: 'The results pattern isn’t valid, or selection.read is missing: %{detail}'
 permission.program:
   zh: 运行自带的本地程序
-  en: Run its own program
+  en: Run its own built-in program
 ask.program:
-  zh: Atlas 管不住这个程序：它能读写你的文件，也能联网。只在信任作者时允许。
+  zh: Atlas 无法限制此程序：它可以读写你的文件，也可以联网。请只在信任作者时允许。
   en: Atlas can’t limit this program. It can read and change your files and use the network. Allow it only if you trust the author.
 manifest.program:
-  zh: 自带本地程序要申请 program 权限，没带就不要申请：%{detail}
-  en: 'A bundled program and the program permission must come together: %{detail}'
+  zh: 自带本地程序时必须申请 program 权限，没有自带时不要申请：%{detail}
+  en: 'A built-in program and the program permission must come together: %{detail}'
 manifest.programName:
-  zh: 本地程序的文件名要含有工具的名字，不能含有 atlas：%{detail}
+  zh: 本地程序的文件名必须包含工具的名称，且不能包含 atlas：%{detail}
   en: 'The program’s file name must contain the tool’s name and not “atlas”: %{detail}'
 arguments.keys:
-  zh: '按 Tab 去填，回车运行，⌘K 更多'
+  zh: '按 Tab 填写，按回车运行，按 ⌘K 查看更多操作'
   en: 'Tab to fill in, Return to run, ⌘K for more'
 market.order:
   zh: 排序
   en: Sort
 market.byOfficial:
-  zh: 官方在前
+  zh: 官方优先
   en: Official first
 market.byAdded:
-  zh: 新上架
+  zh: 最新上架
   en: Newest
 market.bySize:
-  zh: 小的在前
+  zh: 从小到大
   en: Smallest first
 market.byPublished:
   zh: 最近更新
@@ -1249,7 +1264,7 @@ key.space:
   zh: '空格'
   en: 'Space'
 menubar.search:
-  zh: '搜应用、文件和工具'
+  zh: '搜索应用、文件和工具'
   en: 'Search apps, files and tools'
 menubar.main:
   zh: '主界面'
@@ -1258,16 +1273,16 @@ menubar.settings:
   zh: '设置'
   en: 'Settings'
 menubar.waiting:
-  zh: '等你处理'
+  zh: '等待处理'
   en: 'Waiting for you'
 menubar.paused:
-  zh: '%{name}，暂停了'
+  zh: '%{name}，已暂停'
   en: '%{name}, paused'
 menubar.empty:
-  zh: '去应用市场装几个，常用的会出现在这里'
-  en: 'Install some from the market and your favorites show up here'
+  zh: '从应用市场安装工具后，常用的会显示在这里'
+  en: 'Install tools from the market and your favorites show up here'
 main.search:
-  zh: '搜设置和工具'
+  zh: '搜索设置和工具'
   en: 'Search settings and tools'
 main.settings:
   zh: '设置'
@@ -1300,13 +1315,13 @@ main.about:
   zh: '关于'
   en: 'About'
 overview.hero:
-  zh: '在哪里都能打开 Atlas'
+  zh: '随时随地打开 Atlas'
   en: 'Open Atlas from anywhere'
 overview.try:
-  zh: '打开试试'
+  zh: '试试看'
   en: 'Try it'
 overview.change:
-  zh: '换快捷键'
+  zh: '更改快捷键'
   en: 'Change shortcut'
 overview.attention:
   zh: '需要你处理'
@@ -1315,29 +1330,29 @@ overview.busy:
   zh: '正在进行'
   en: 'In progress'
 overview.more:
-  zh: '还可以装上'
-  en: 'More to install'
+  zh: '推荐安装'
+  en: 'Suggested tools'
 overview.empty:
-  zh: 'Atlas 的功能都是一个个工具，用到什么装什么。'
-  en: 'Everything Atlas does comes as a tool. Install only what you need.'
+  zh: 'Atlas 的功能都由工具提供，按需安装即可'
+  en: 'Everything Atlas does comes from tools. Install only the ones you need.'
 overview.look:
-  zh: '去看看'
-  en: 'Take a look'
+  zh: '查看'
+  en: 'View'
 overview.atlasReady:
-  zh: '新版 Atlas 已经下载好'
+  zh: '新版 Atlas 已下载'
   en: 'A new version of Atlas is ready'
 overview.locked:
-  zh: '还不能移动窗口和输入文字'
+  zh: '工具还无法移动窗口和输入文字'
   en: 'Tools can’t move windows or type text yet'
 overview.lockedNote:
-  zh: '你已经允许了工具，还要在系统设置里允许 Atlas'
-  en: 'You allowed the tools. Atlas also needs permission in System Settings'
+  zh: '你已允许这些工具，还需要在系统设置中允许 Atlas'
+  en: 'You allowed the tools. Atlas itself also needs permission in System Settings.'
 overview.clash:
-  zh: '%{count} 个快捷键用不了'
-  en: '%{count} shortcuts don’t work'
+  zh: '%{count} 个快捷键无法使用'
+  en: 'Shortcuts not working: %{count}'
 overview.stopped:
   zh: '%{name}没有自动运行'
-  en: '%{name} wasn’t started'
+  en: '%{name} didn’t start automatically'
 tools.all:
   zh: '全部'
   en: 'All'
@@ -1345,17 +1360,17 @@ tools.on:
   zh: '已启用'
   en: 'Turned on'
 tools.show:
-  zh: '显示哪些'
+  zh: '显示范围'
   en: 'Show'
 tools.find:
-  zh: '找工具或命令'
-  en: 'Find a tool or command'
+  zh: '查找工具或命令'
+  en: 'Find tools or commands'
 tools.none:
-  zh: '没有符合的工具'
+  zh: '没有符合条件的工具'
   en: 'No matching tools'
 tools.wrong:
   zh: '有问题'
-  en: 'Problem'
+  en: 'Problems'
 store.install:
   zh: '安装'
   en: 'Install'
@@ -1363,7 +1378,7 @@ store.manage:
   zh: '设置'
   en: 'Settings'
 store.missing:
-  zh: '%{category}里还有 %{count} 个没装'
+  zh: '%{category}类别中还有 %{count} 个未安装'
   en: '%{count} more in %{category}'
 store.installAll:
   zh: '全部安装'
@@ -1378,11 +1393,11 @@ store.updates:
   zh: '可更新'
   en: 'Updates'
 store.search:
-  zh: '找到的'
+  zh: '搜索结果'
   en: 'Results'
 store.total:
-  zh: '%{count} 个，一共 %{size}'
-  en: '%{count} tools, %{size} in total'
+  zh: '共 %{count} 个，%{size}'
+  en: 'Tools: %{count}, %{size} in total'
 store.commands:
   zh: '%{count} 条命令'
   en: 'Commands: %{count}'
@@ -1390,52 +1405,52 @@ store.permissions:
   zh: '%{count} 项权限'
   en: 'Permissions: %{count}'
 store.noPermissions:
-  zh: '不要权限'
+  zh: '无需权限'
   en: 'No permissions'
 store.online:
   zh: '会联网'
-  en: 'Goes online'
+  en: 'Uses the internet'
 store.today:
-  zh: '今天推荐'
+  zh: '今日推荐'
   en: 'Today’s pick'
 store.fresh:
   zh: '新上架'
   en: 'New'
 store.more:
-  zh: '看看'
+  zh: '了解更多'
   en: 'Learn more'
 store.all:
   zh: '全部 %{count} 个'
   en: 'See all %{count}'
 store.noMine:
-  zh: '还没有装工具'
+  zh: '还没有安装工具'
   en: 'Nothing installed yet'
 store.noMineNote:
-  zh: '在“发现”里挑几个。'
-  en: 'Pick a few in Discover.'
+  zh: '可以在“发现”中选择需要的工具'
+  en: 'Find some you like in Discover'
 store.about:
   zh: '介绍'
   en: 'About'
 store.foreign:
-  zh: '作者没写你的语言，这是 %{name} 的介绍。'
+  zh: '作者没有提供你所用语言的介绍，以下为 %{name}'
   en: 'The author hasn’t written this in your language. Showing %{name}.'
 store.find:
-  zh: '装好以后这样找到它'
-  en: 'How you’ll find it'
+  zh: '安装后这样打开'
+  en: 'How to open it'
 store.others:
   zh: '还有 %{count} 条命令'
-  en: 'and %{count} more commands'
+  en: 'and %{count} more'
 store.needs:
-  zh: '会用到什么'
+  zh: '所需权限'
   en: 'What it can use'
 store.needsNothing:
-  zh: '不需要任何权限。'
-  en: 'It needs no permissions.'
+  zh: '不需要任何权限'
+  en: 'It needs no permissions'
 store.similar:
-  zh: '同类的'
+  zh: '类似工具'
   en: 'Similar tools'
 store.fact.maker:
-  zh: '来自'
+  zh: '作者'
   en: 'From'
 store.fact.category:
   zh: '类别'
@@ -1454,61 +1469,61 @@ store.fact.languages:
   en: 'Languages'
 store.fact.running:
   zh: '后台运行'
-  en: 'In the background'
+  en: 'Runs in background'
 store.always:
   zh: '一直运行'
   en: 'Always running'
 store.timed:
-  zh: '到点才启动'
+  zh: '在设定的时间启动'
   en: 'Only at set times'
 store.never:
-  zh: '用到才启动'
+  zh: '使用时启动'
   en: 'Only when used'
 store.source:
-  zh: '看源码'
+  zh: '查看源码'
   en: 'View source'
 store.neverNote:
-  zh: '联网后就能看到全部工具。'
-  en: 'Connect to the internet to see every tool.'
+  zh: '联网后即可查看全部工具'
+  en: 'Connect to the internet to see every tool'
 store.emptyNote:
-  zh: '换个词，或者看看别的类别。'
-  en: 'Try another word or category.'
+  zh: '换个关键词，或查看其他类别'
+  en: 'Try another word or category'
 shortcut.tools:
   zh: '工具的快捷键'
   en: 'Tool shortcuts'
 shortcut.find:
-  zh: '找命令'
+  zh: '查找命令'
   en: 'Find a command'
 shortcut.none:
-  zh: '还没有给命令设快捷键'
+  zh: '还没有命令设置了快捷键'
   en: 'No command has a shortcut yet'
 shortcut.noMatch:
-  zh: '没有找到这条命令'
+  zh: '没有找到匹配的命令'
   en: 'No matching command'
 shortcut.noneNote:
-  zh: '点开一个工具，或者搜命令的名字，在右边的框里按键。'
-  en: 'Open a tool or search for a command, then press keys in its box.'
+  zh: '打开一个工具或搜索命令，然后在右侧的框中按下快捷键'
+  en: 'Open a tool or search for a command, then press a shortcut in the box on the right'
 permission.system:
   zh: '控制其他应用'
   en: 'Control other apps'
 permission.systemNote:
-  zh: '移动窗口、替你输入文字要靠它。这是 macOS 的权限，所有工具共用。'
+  zh: '移动窗口和为你输入文字需要此权限。这是 macOS 的权限，所有工具共用。'
   en: 'Needed to move windows and type for you. This is a macOS permission shared by all tools.'
 permission.tools:
   zh: '工具的权限'
   en: 'Tool permissions'
 permission.onlyAllowed:
-  zh: '已允许的'
+  zh: '已允许'
   en: 'Allowed'
 permission.every:
   zh: '全部'
   en: 'All'
 permission.noneAllowed:
-  zh: '还没有允许过任何权限'
+  zh: '还没有允许任何权限'
   en: 'Nothing allowed yet'
 permission.noneNote:
-  zh: '工具第一次用到时会问你，也可以在这里提前决定。'
-  en: 'Tools ask the first time they need something. You can also decide here.'
+  zh: '工具首次需要权限时会询问你，也可以在这里提前决定'
+  en: 'Tools ask the first time they need a permission. You can also decide here.'
 about.source:
   zh: '源码'
   en: 'Source code'
@@ -1531,26 +1546,26 @@ picks.title:
   zh: '选中文字后显示小图标'
   en: 'Show icons after selecting text'
 picks.note:
-  zh: '在别的应用里用鼠标选中文字，旁边出现几个图标，点了才把文字交给那个工具'
-  en: 'Select text with the mouse in any app and a few icons appear beside it. A tool gets the text only when you click its icon'
+  zh: '在其他应用中用鼠标选中文字后，旁边会显示几个图标。只有点击图标后，文字才会发送到对应的工具。'
+  en: 'Select text with the mouse in any app and a few icons appear beside it. A tool gets the text only when you click its icon.'
 picks.which:
-  zh: '显示哪些'
+  zh: '显示的图标'
   en: 'Icons to show'
 picks.none:
-  zh: '还没有能用的，先装翻译或朗读'
-  en: 'Nothing available yet. Install Translate or Speak first'
+  zh: '还没有可用的工具，请先安装翻译或朗读'
+  en: 'Nothing available yet. Install Translate or Speak first.'
 picks.choose:
-  zh: '挑选'
+  zh: '选择'
   en: 'Choose'
 general.updates:
   zh: '更新'
   en: 'Updates'
 look.change:
-  zh: '换成“%{name}”的样子'
+  zh: '切换到“%{name}”样式'
   en: 'Switch to the “%{name}” look'
 look.follow:
-  zh: '样子跟 Atlas 一样'
-  en: 'Match Atlas’s look'
+  zh: '与 Atlas 一致'
+  en: 'Match Atlas'
 main.launcher:
   zh: '启动器'
   en: 'Launcher'
@@ -1568,28 +1583,28 @@ main.forward:
   en: 'Forward'
 settings.menuBar:
   zh: '在菜单栏显示图标'
-  en: 'Show in menu bar'
+  en: 'Show icon in the menu bar'
 settings.menuBarNote:
-  zh: '关掉以后，在“访达”里再打开一次 Atlas 就能回到这里'
-  en: 'When off, open Atlas again from Finder to get back here'
+  zh: '关闭后，在访达中再次打开 Atlas 即可回到这里'
+  en: 'When off, open Atlas again from Finder to return here'
 settings.glow:
-  zh: '有事等我时屏幕边缘亮一下'
-  en: 'Glow at the screen edge when something waits for me'
+  zh: '有事项等待处理时屏幕边缘闪烁'
+  en: 'Glow at the screen edge when something needs you'
 settings.glowNote:
-  zh: '例如智能体停下来问你、录屏等你确认。只亮两下，不挡点击'
-  en: 'For example when a coding agent stops to ask you. It pulses twice and never blocks clicks'
+  zh: '例如编程助手停下来提问、录屏等待确认。只闪两下，不影响点击。'
+  en: 'For example, when a coding agent has a question or a recording waits for you to confirm. It pulses twice and never blocks clicks.'
 launcher.shows:
   zh: '打开时显示'
   en: 'Show when opened'
 launcher.search:
-  zh: '只有搜索框'
+  zh: '仅搜索框'
   en: 'Search only'
 launcher.plainNote:
-  zh: '要看首页，在搜索框里按 ↓ 就展开'
-  en: 'Press ↓ in the search field to unfold Home'
+  zh: '需要首页时，在搜索框中按 ↓ 展开'
+  en: 'Press ↓ in the search field to show Home'
 launcher.always:
-  zh: '打开时就显示'
-  en: 'Show when opened'
+  zh: '打开时显示首页'
+  en: 'Show Home when opened'
 launcher.bar:
   zh: '搜索框'
   en: 'Search field'
@@ -1606,38 +1621,38 @@ launcher.commands:
   zh: '命令'
   en: 'Commands'
 launcher.noCommands:
-  zh: '还没有放命令，在右上角搜一条加进来'
-  en: 'No commands yet. Search above to add one'
+  zh: '还没有添加命令，在右上角搜索并添加'
+  en: 'No commands yet. Search at the top right to add one.'
 launcher.reset:
   zh: '恢复默认的卡片和命令'
-  en: 'Reset cards and commands'
+  en: 'Restore default cards and commands'
 launcher.up:
-  zh: '把%{name}往前挪'
+  zh: '上移%{name}'
   en: 'Move %{name} up'
 launcher.down:
-  zh: '把%{name}往后挪'
+  zh: '下移%{name}'
   en: 'Move %{name} down'
 widgets.desktop:
-  zh: '放在桌面上'
+  zh: '在桌面上'
   en: 'On the desktop'
 widgets.on:
-  zh: '把%{name}放在桌面上'
-  en: 'Put %{name} on the desktop'
+  zh: '在桌面上显示%{name}'
+  en: 'Show %{name} on the desktop'
 widgets.launcher:
-  zh: '放在启动器里'
+  zh: '在启动器中'
   en: 'In the launcher'
 widgets.note:
-  zh: '同一张卡片也能放在搜索框下面'
-  en: 'The same cards can also sit under the search field'
+  zh: '同样的卡片也可以显示在搜索框下方'
+  en: 'The same cards can also appear under the search field'
 widgets.arrange:
-  zh: '去排版'
-  en: 'Arrange'
+  zh: '编辑首页…'
+  en: 'Edit Home…'
 widgets.none:
-  zh: '还没有带卡片的工具'
+  zh: '还没有提供卡片的工具'
   en: 'No tools with cards yet'
 widgets.noneNote:
-  zh: '剪贴板历史、窗口管理这类工具带卡片，装上就能放到桌面上。'
-  en: 'Tools such as Clipboard History and Window Management have cards you can put on the desktop.'
+  zh: '剪贴板历史、窗口管理等工具提供卡片，安装后即可添加到桌面'
+  en: 'Tools such as Clipboard History and Window Management have cards you can add to the desktop'
 alias.title:
   zh: '别名'
   en: 'Alias'
@@ -1645,7 +1660,7 @@ alias.of:
   zh: '%{name}的别名'
   en: 'Alias for %{name}'
 alias.add:
-  zh: '加别名'
+  zh: '添加别名'
   en: 'Add alias'
 shortcut.name:
   zh: '名称'
@@ -1654,82 +1669,82 @@ shortcut.every:
   zh: '全部命令'
   en: 'All commands'
 shortcut.set:
-  zh: '设过的（%{count}）'
+  zh: '已设置（%{count}）'
   en: 'Set (%{count})'
 shortcut.wrong:
-  zh: '用不了的（%{count}）'
+  zh: '无法使用（%{count}）'
   en: 'Not working (%{count})'
 shortcut.noneWrong:
-  zh: '快捷键都能用'
+  zh: '所有快捷键均可正常使用'
   en: 'All shortcuts work'
 hotkey.take:
-  zh: '换给它'
+  zh: '改为此命令'
   en: 'Use it here'
 hotkey.clear:
-  zh: '去掉%{name}的快捷键'
+  zh: '移除%{name}的快捷键'
   en: 'Remove the shortcut for %{name}'
 hotkey.bare:
-  zh: '要带上 ⌘、⌥ 或 ⌃，不然打字时会碰到'
-  en: 'Include ⌘, ⌥ or ⌃ so typing won’t trigger it'
+  zh: '快捷键需要包含 ⌘、⌥ 或 ⌃，以免在输入时误触'
+  en: 'Include ⌘, ⌥ or ⌃ so typing doesn’t trigger it'
 sync.tools:
-  zh: '同步哪些工具'
+  zh: '要同步的工具'
   en: 'Tools to sync'
 sync.tool:
   zh: '同步%{name}'
   en: 'Sync %{name}'
 launcher.remove:
-  zh: '拿下'
+  zh: '移除'
   en: 'Remove'
 shortcut.add:
-  zh: '录快捷键'
-  en: 'Record'
+  zh: '录制快捷键'
+  en: 'Record shortcut'
 tools.disabled:
   zh: '已停用'
-  en: 'Off'
+  en: 'Turned off'
 launcher.width:
-  zh: '搜索框的长度'
+  zh: '搜索框的宽度'
   en: 'Search field width'
 ask.title:
   zh: '“%{tool}”想%{permission}'
-  en: '%{tool} wants to: %{permission}'
+  en: '“%{tool}” wants to: %{permission}'
 guide.head:
-  zh: '让 Atlas 能操作别的应用'
+  zh: '允许 Atlas 操作其他应用'
   en: 'Let Atlas work in other apps'
 guide.promise:
-  zh: '只在你用到这些工具时才动手。随时能在系统设置里收回。'
-  en: 'Only when you use these tools. You can take it back in System Settings at any time.'
+  zh: '仅在你使用这些工具时操作。可随时在系统设置中收回。'
+  en: 'Atlas acts only when you use these tools. You can take this back in System Settings at any time.'
 guide.more:
   zh: '还有 %{count} 个工具'
-  en: '%{count} more tools'
+  en: '%{count} more'
 guide.head3:
-  zh: '在旁边的系统设置里，点这三处'
+  zh: '在旁边的系统设置中点击三处'
   en: 'Three clicks in System Settings'
 guide.dragHead:
-  zh: '把 Atlas 拖进系统设置的列表里'
+  zh: '将 Atlas 拖到系统设置的列表中'
   en: 'Drag Atlas into the list in System Settings'
 guide.dragNote:
-  zh: '列表里已经有 Atlas 的，打开它右边的开关就行。'
-  en: 'If Atlas is already in the list, just turn on its switch.'
+  zh: '如果列表中已有 Atlas，打开它右侧的开关即可'
+  en: 'If Atlas is already in the list, just turn on its switch'
 guide.partly:
-  zh: '现在只能操作一部分应用'
+  zh: 'Atlas 现在只能操作部分应用'
   en: 'Atlas can only work in some apps'
 guide.is.some:
-  zh: '要改成全部，先选中列表里的 Atlas，点减号删掉，再重新加。'
-  en: 'To allow all apps, select Atlas in the list, remove it with the minus button, then add it again.'
+  zh: '要允许所有应用，请在列表中选中 Atlas，点减号移除，再重新添加'
+  en: 'To allow all apps, select Atlas in the list, remove it with the minus button, then add it again'
 guide.warning:
-  zh: '会出现几条红色警告，是系统的正常提示，逐条点好，再验证指纹或密码。'
+  zh: '系统会显示几条红色警告，这是正常提示。请逐条确认，再验证触控 ID 或密码。'
   en: 'The system shows a few red warnings. That is expected: confirm each one, then use Touch ID or your password.'
 guide.do.add:
-  zh: '点列表下面的加号'
+  zh: '点列表下方的加号'
   en: 'Click the plus button under the list'
 guide.do.remove:
-  zh: '选中 Atlas，点减号删掉'
-  en: 'Select Atlas and click minus'
+  zh: '选中 Atlas，点减号移除'
+  en: 'Select Atlas and click the minus button'
 guide.do.pick:
-  zh: '在“最近请求”里选 Atlas'
-  en: 'Pick Atlas under “Recent Requests”'
+  zh: '在“最近请求”中选择 Atlas'
+  en: 'Choose Atlas under “Recent Requests”'
 guide.do.confirm:
-  zh: '选“覆盖系统保护”，逐条确认'
+  zh: '选择“覆盖系统保护”，并逐条确认'
   en: 'Choose “Override System Protections” and confirm'
 guide.recent:
   zh: '最近请求'
@@ -1744,19 +1759,19 @@ guide.later:
   zh: '以后再说'
   en: 'Not now'
 guide.is.all:
-  zh: '可以用了'
+  zh: '已可以使用'
   en: 'You’re all set'
 guide.ready:
-  zh: '%{tools}现在能直接动手了。'
-  en: '%{tools} can work directly now.'
+  zh: '%{tools}现在可以操作其他应用了'
+  en: '%{tools} can now work in other apps'
 welcome.title:
   zh: '新手教程'
   en: 'Getting started'
 welcome.again:
-  zh: '再走一遍：挑样子、试快捷键、装工具、看权限'
-  en: 'Go through the setup again'
+  zh: '重新了解外观、快捷键、工具安装和权限'
+  en: 'Go through looks, shortcuts, tools and permissions again'
 welcome.close:
-  zh: '关掉教程'
+  zh: '关闭教程'
   en: 'Close'
 welcome.back:
   zh: '上一步'
@@ -1768,94 +1783,94 @@ welcome.hello:
   zh: '欢迎使用 Atlas'
   en: 'Welcome to Atlas'
 welcome.helloNote:
-  zh: '一个键打开，想做什么就打几个字。两分钟带你走一遍，每步都能跳过。'
-  en: 'Press one key, type what you want. This takes two minutes, and you can skip any step.'
+  zh: '按一个快捷键打开，输入想做的事即可。教程约两分钟，每一步都可以跳过。'
+  en: 'Press a shortcut and type what you want to do. The tour takes about two minutes, and you can skip any step.'
 welcome.begin:
   zh: '开始'
   en: 'Get started'
 welcome.find:
-  zh: '什么都能搜'
+  zh: '搜索一切'
   en: 'Search everything'
 welcome.findNote:
-  zh: '应用、文件、命令，还能直接算数、换算单位和汇率。'
-  en: 'Apps, files and commands, plus math, units and currencies.'
+  zh: '应用、文件、命令，还可以计算、换算单位和汇率'
+  en: 'Apps, files and commands, plus math, units and currencies'
 welcome.pick:
-  zh: '工具自己挑'
-  en: 'Pick your tools'
+  zh: '按需选择工具'
+  en: 'Choose your tools'
 welcome.pickNote:
-  zh: '剪贴板历史、窗口管理、截图……用到什么装什么，不用的不占地方。'
-  en: 'Clipboard history, windows, screenshots: install only what you use.'
+  zh: '剪贴板历史、窗口管理、截图……只安装需要的，不占多余空间'
+  en: 'Clipboard history, window management, screenshots: install only what you need and save space'
 welcome.yours:
-  zh: '权限你说了算'
+  zh: '权限由你决定'
   en: 'You decide what’s allowed'
 welcome.yoursNote:
-  zh: '每个工具要什么都写明白，用到才问，随时能收回。'
-  en: 'Every tool says what it needs, asks when it needs it, and you can take it back.'
+  zh: '每个工具都会说明所需权限，使用时才询问，可随时收回'
+  en: 'Every tool says what it needs and asks only when it needs it. You can take it back at any time.'
 welcome.look:
-  zh: '挑个喜欢的样子'
+  zh: '选择外观'
   en: 'Pick a look'
 welcome.lookNote:
-  zh: '点一下马上换。以后在“外观”里也能改。'
-  en: 'Click to switch right away. Change it later in Appearance.'
+  zh: '点击即可切换，以后可以在“外观”中更改'
+  en: 'Click to switch. You can change it later in Appearance.'
 welcome.toolsNote:
-  zh: '点一样，看看有哪些工具。可以多挑几样，一个都不装也行。'
+  zh: '选择用途，查看对应的工具。可以多选，也可以都不安装。'
   en: 'Choose one to see its tools. Pick from several, or install nothing at all.'
 welcome.permissionsNote:
-  zh: '没选的，用到时再问。以后可以在“权限”里改。'
-  en: 'Anything you leave open is asked when it’s needed. Change these later in Permissions.'
+  zh: '未选择的权限会在需要时询问，以后可以在“权限”中更改'
+  en: 'Anything you leave open is asked when it’s needed. You can change these later in Permissions.'
 welcome.try:
-  zh: '动手试一遍'
+  zh: '动手试试'
   en: 'Try it yourself'
 welcome.tryNote:
-  zh: '照着做，做到一件就勾一件。'
-  en: 'Do each one and it gets checked off.'
+  zh: '按提示操作，完成一项就会勾选一项'
+  en: 'Follow each step and it gets checked off'
 welcome.tryOpen:
   zh: '打开搜索框'
   en: 'Open the search field'
 welcome.trySearch:
-  zh: '打几个字，比如 128*1.5'
+  zh: '输入内容，例如 128*1.5'
   en: 'Type something, such as 128*1.5'
 welcome.tryHome:
-  zh: '清空后按 ↓，展开首页'
-  en: 'Clear it and press ↓ to unfold Home'
+  zh: '清空后按 ↓ 展开首页'
+  en: 'Clear it and press ↓ to show Home'
 welcome.tryClipboard:
   zh: '打开剪贴板历史'
   en: 'Open clipboard history'
 welcome.great:
-  zh: '都学会了'
-  en: 'That’s all of it'
+  zh: '教程已完成'
+  en: 'You’re all done'
 welcome.greatNote:
-  zh: '想再看一遍，去主界面的“关于”。'
-  en: 'You can find this again under About.'
+  zh: '可以在主界面的“关于”中重新查看教程'
+  en: 'You can open this tour again from About in the main window'
 welcome.did:
-  zh: '做到了'
+  zh: '已完成'
   en: 'Done'
 welcome.todo:
-  zh: '还没做'
+  zh: '未完成'
   en: 'Not yet'
 manifest.hotkey:
-  zh: '建议的快捷键不能用（%{detail}）：要带两个修饰键，或者是 F 键，同一个工具里不能重复'
-  en: 'A suggested shortcut can’t be used (%{detail}). Use two modifier keys or an F key, and don’t repeat one'
+  zh: '建议的快捷键无法使用（%{detail}）：需要包含两个修饰键或使用 F 键，且同一工具中不能重复'
+  en: 'A suggested shortcut can’t be used (%{detail}). Use two modifier keys or an F key, and don’t repeat one within a tool.'
 hotkey.suggested:
-  zh: '作者建议用 %{keys}'
+  zh: '作者建议：%{keys}'
   en: 'Suggested: %{keys}'
 hotkey.accept:
-  zh: '启用'
-  en: 'Use it'
+  zh: '使用'
+  en: 'Use'
 hotkey.dismiss:
-  zh: '不用'
+  zh: '不使用'
   en: 'No thanks'
 install.keys:
   zh: '快捷键'
   en: 'Shortcuts'
 install.keysNote:
-  zh: '作者建议的，在哪个应用里都能按。可以改，也可以去掉，安装后才生效。'
-  en: 'Suggested by the author. They work in every app. Change or remove them; they start working after you install.'
+  zh: '这些快捷键由作者建议，可在任何应用中使用。你可以更改或移除，安装后生效。'
+  en: 'Suggested by the author, these work in every app. You can change or remove them. They take effect after you install.'
 install.keyTaken:
-  zh: '建议的 %{keys} 已经给了“%{name}”，先空着'
-  en: 'The suggested %{keys} belongs to “%{name}”, so this is left empty'
+  zh: '建议的 %{keys} 已分配给“%{name}”，因此留空'
+  en: 'The suggested %{keys} is assigned to “%{name}”, so this is left empty'
 install.keyVoiceOver:
-  zh: '建议的 %{keys} 旁白也在用，先空着'
+  zh: '建议的 %{keys} 与旁白冲突，因此留空'
   en: 'VoiceOver also uses the suggested %{keys}, so this is left empty'
 install.languages:
   zh: '支持的语言：%{names}'
@@ -1867,11 +1882,11 @@ welcome.key:
   zh: '%{keys} %{name}'
   en: '%{keys} %{name}'
 welcome.keys:
-  zh: '会启用快捷键：%{list}'
-  en: 'Turns on: %{list}'
+  zh: '将启用快捷键：%{list}'
+  en: 'Turns on these shortcuts: %{list}'
 welcome.keysMore:
-  zh: '会启用 %{count} 个快捷键：%{list}等，装好后能在“快捷键”里改'
-  en: 'Turns on %{count} shortcuts, including %{list}. Change them later in Shortcuts'
+  zh: '将启用 %{count} 个快捷键，包括%{list}。安装后可以在“快捷键”中更改。'
+  en: 'Turns on %{count} shortcuts, including %{list}. You can change them later in Shortcuts.'
 main.keyboard:
   zh: '键盘'
   en: 'Keyboard'
@@ -1891,35 +1906,35 @@ action.unpin:
   zh: '取消置顶'
   en: 'Unpin'
 action.hide:
-  zh: '以后别显示'
-  en: 'Never show this'
+  zh: '以后不再显示'
+  en: 'Don’t show again'
 action.alias:
-  zh: '起别名…'
+  zh: '设置别名…'
   en: 'Set alias…'
 action.settings:
-  zh: '在设置里打开'
+  zh: '在设置中打开'
   en: 'Open in Settings'
 action.turnOn:
   zh: '打开'
   en: 'Turn on'
 action.turnOff:
-  zh: '关掉'
+  zh: '关闭'
   en: 'Turn off'
 action.inside:
-  zh: '进这个文件夹'
+  zh: '进入此文件夹'
   en: 'Go into this folder'
 toast.hidden:
-  zh: '以后不再显示“%{name}”，在设置的“启动器”里能找回'
-  en: '“%{name}” stays hidden. Bring it back in Settings, under Launcher'
+  zh: '以后不再显示“%{name}”，可在“启动器”中恢复'
+  en: '“%{name}” won’t be shown. You can bring it back in Launcher.'
 quick.keys:
-  zh: '按下想用的键，马上生效'
-  en: 'Press the keys you want. They work right away'
+  zh: '按下要使用的快捷键，立即生效'
+  en: 'Press the shortcut you want. It works right away.'
 quick.clear:
-  zh: '清掉'
+  zh: '清除'
   en: 'Clear'
 quick.alias:
-  zh: '打这几个字就能搜到它'
-  en: 'Type these letters to find it'
+  zh: '输入别名即可搜索到它'
+  en: 'Type the alias to find this item'
 setting.on:
   zh: '开'
   en: 'On'
@@ -1930,19 +1945,19 @@ hold.files:
   zh: '%{count} 个文件'
   en: '%{count} files'
 hold.count:
-  zh: '%{count} 个能处理它的命令'
-  en: '%{count} commands can use this'
+  zh: '%{count} 条命令可以处理这些内容'
+  en: 'Commands that can use this: %{count}'
 files.sort:
-  zh: '怎么排'
-  en: 'Sort files'
+  zh: '排序方式'
+  en: 'Sort by'
 files.byName:
-  zh: '最像的在前'
+  zh: '最匹配'
   en: 'Best match'
 files.byNew:
-  zh: '最近改的在前'
+  zh: '最近修改'
   en: 'Newest first'
 files.byBig:
-  zh: '最大的在前'
+  zh: '从大到小'
   en: 'Largest first'
 spot.link:
   zh: '在浏览器里打开'
@@ -1978,49 +1993,49 @@ when.sat:
   zh: '星期六'
   en: 'Saturday'
 go.title:
-  zh: '没搜到“%{text}”，拿它去：'
+  zh: '没有找到“%{text}”，可以继续：'
   en: 'No results for “%{text}”. Try it in:'
 go.web:
   zh: '用 %{engine} 搜索'
   en: 'Search %{engine}'
 go.files:
-  zh: '找文件'
+  zh: '查找文件'
   en: 'Search files'
 go.market:
-  zh: '在应用市场里找'
-  en: 'Search the store'
+  zh: '在应用市场中搜索'
+  en: 'Search the market'
 go.drop:
-  zh: '从“拿去别处”里拿掉'
+  zh: '从“继续处理”中移除'
   en: 'Remove from “Use with”'
 go.add:
-  zh: '加到“拿去别处”'
+  zh: '添加到“继续处理”'
   en: 'Add to “Use with”'
 go.arrange:
-  zh: '排顺序…'
+  zh: '调整顺序…'
   en: 'Arrange…'
 go.missing:
-  zh: '没有装，先跳过'
+  zh: '未安装，暂时跳过'
   en: 'Not installed, skipped for now'
 go.more:
-  zh: '再加一个'
-  en: 'Add another'
+  zh: '添加更多'
+  en: 'Add more'
 go.none:
-  zh: '还没有挑去处'
-  en: 'Nothing chosen yet'
+  zh: '还没有添加项目'
+  en: 'Nothing added yet'
 go.pick:
-  zh: '挑一个'
+  zh: '选择'
   en: 'Choose'
 launcher.sources:
-  zh: '搜什么'
+  zh: '搜索范围'
   en: 'What to search'
 launcher.elsewhere:
-  zh: '拿去别处'
+  zh: '继续处理'
   en: 'Use with'
 launcher.how:
-  zh: '怎么搜'
+  zh: '搜索方式'
   en: 'How to search'
 launcher.look:
-  zh: '怎么显示'
+  zh: '显示方式'
   en: 'How results look'
 source.command:
   zh: '工具的命令'
@@ -2035,32 +2050,32 @@ source.file:
   zh: '文件'
   en: 'Files'
 order.best:
-  zh: '最像的在前'
+  zh: '最匹配的优先'
   en: 'Best match'
 order.mine:
-  zh: '我来排'
+  zh: '自定顺序'
   en: 'My order'
 order.bestNote:
-  zh: '不分种类，最像的、常用的排前面'
-  en: 'Every kind together, closest and most used first'
+  zh: '不分类别，最匹配、最常用的排在前面'
+  en: 'All kinds together, with the closest and most used first'
 order.mineNote:
-  zh: '同一种放在一起，按下面的顺序'
-  en: 'Each kind together, in the order below'
+  zh: '同类结果放在一起，按下方的顺序排列'
+  en: 'Results are grouped by kind, in the order below'
 engine.auto:
   zh: '自动'
   en: 'Automatic'
 engine.custom:
-  zh: '自己填'
+  zh: '自定'
   en: 'Custom'
 engine.url:
   zh: '搜索网址'
   en: 'Search address'
 engine.ok:
-  zh: '会用这个网址搜索'
-  en: 'This address will be used'
+  zh: '将使用此网址搜索'
+  en: 'This address will be used for searches'
 engine.how:
-  zh: '网址里要有 {query}，会换成要搜的字；填好以前先用自动的'
-  en: 'Include {query} where the search text goes. Automatic is used until then'
+  zh: '网址中需要包含 {query}，搜索时会替换为关键词；填写完成前使用“自动”'
+  en: 'Include {query} where the search text goes. Until then, Automatic is used.'
 care.loose:
   zh: '宽松'
   en: 'Loose'
@@ -2071,34 +2086,34 @@ care.strict:
   zh: '严格'
   en: 'Strict'
 care.looseNote:
-  zh: '打错一个字母也能搜到'
+  zh: '输错一个字母也能搜到'
   en: 'Finds things even with a typo'
 care.usualNote:
-  zh: '字母跳着打也能搜到'
+  zh: '输入不连续的字母也能搜到'
   en: 'Finds things from scattered letters'
 care.strictNote:
-  zh: '只列名字里连着出现的'
+  zh: '仅列出名称中包含连续关键词的结果'
   en: 'Only names that contain exactly what you type'
 density.tight:
-  zh: '紧'
+  zh: '紧凑'
   en: 'Compact'
 density.usual:
   zh: '适中'
   en: 'Regular'
 density.roomy:
-  zh: '松'
+  zh: '宽松'
   en: 'Roomy'
 hidden.none:
-  zh: '没有隐藏的'
+  zh: '没有隐藏的项目'
   en: 'Nothing is hidden'
 hidden.more:
-  zh: '再隐藏一个文件夹'
+  zh: '隐藏其他文件夹'
   en: 'Hide another folder'
 hidden.note:
-  zh: '在搜索里选中一项，按 ⌘K 能让它以后别显示。藏起来的文件夹，里面的也不搜'
-  en: 'Select a result and press ⌘K to hide it. Hidden folders are skipped along with everything inside'
+  zh: '在搜索结果中选中一项并按 ⌘K，可以将它隐藏。隐藏文件夹后，其中的内容也不会被搜索。'
+  en: 'Select a result and press ⌘K to hide it. When you hide a folder, everything inside is skipped too.'
 hidden.folder:
-  zh: '挑文件夹…'
+  zh: '选择文件夹…'
   en: 'Choose folder…'
 hidden.back:
   zh: '重新显示'
@@ -2107,13 +2122,13 @@ pref.more:
   zh: '更多'
   en: 'More'
 pref.forget:
-  zh: '清掉'
+  zh: '清除'
   en: 'Clear'
 pref.forgot:
-  zh: '已清掉，排序从头学'
-  en: 'Cleared. Ranking starts fresh'
+  zh: '已清除，将重新学习排序'
+  en: 'Cleared. Ranking starts fresh.'
 pref.screen:
-  zh: '在哪块屏幕打开'
+  zh: '打开时所在的屏幕'
   en: 'Open on'
 pref.spot:
   zh: '面板的位置'
@@ -2122,7 +2137,7 @@ pref.toastAt:
   zh: '提示条的位置'
   en: 'Message position'
 pref.toastStay:
-  zh: '提示条停留多久'
+  zh: '提示条停留时间'
   en: 'Messages stay for'
 pref.sounds:
   zh: '提示音'
@@ -2131,91 +2146,91 @@ pref.degrees:
   zh: '温度单位'
   en: 'Temperature'
 pref.currency:
-  zh: '换算成哪种钱'
-  en: 'Convert money to'
+  zh: '换算货币'
+  en: 'Convert currency to'
 pref.city:
   zh: '所在城市'
   en: 'Your city'
 pref.order:
-  zh: '怎么排'
+  zh: '排序方式'
   en: 'Order'
 pref.hidden:
-  zh: '隐藏的'
+  zh: '隐藏的项目'
   en: 'Hidden items'
 pref.engine:
-  zh: '用哪个搜索引擎'
+  zh: '搜索引擎'
   en: 'Search engine'
 pref.care:
-  zh: '搜得多宽'
-  en: 'Match'
+  zh: '匹配程度'
+  en: 'Matching'
 pref.pinyin:
   zh: '拼音'
   en: 'Pinyin'
 pref.pinyinNote:
-  zh: '打“wx”或“weixin”搜到“微信”'
+  zh: '输入“wx”或“weixin”即可搜到“微信”'
   en: 'Type “wx” or “weixin” to find “微信”'
 pref.learn:
   zh: '记住我的选择'
   en: 'Learn from my choices'
 pref.learnNote:
-  zh: '同样的字选过谁，下次它排前面'
+  zh: '为同一关键词选择过的结果，下次会排在前面'
   en: 'What you pick for a search ranks higher next time'
 pref.history:
-  zh: '记住搜过的字'
+  zh: '记住搜索记录'
   en: 'Remember searches'
 pref.historyNote:
-  zh: '搜索框空着时按 ↑ 找回来，只存在这台电脑上'
-  en: 'Press ↑ in an empty search box to bring them back. Kept on this computer only'
+  zh: '搜索框为空时按 ↑ 找回，仅保存在这台电脑上'
+  en: 'Press ↑ in an empty search field to bring them back. Kept on this computer only.'
 pref.selection:
-  zh: '带上选中的内容'
-  en: 'Use what is selected'
+  zh: '使用选中的内容'
+  en: 'Use selected content'
 pref.selectionNote:
-  zh: '打开面板时，选中的文字或文件能直接交给命令；挑了命令才给，也只给那一个'
-  en: 'Text or files you selected can go straight to a command. Only the command you pick receives them'
+  zh: '打开面板时，选中的文字或文件可以直接用于命令。只有你选择的命令才能获取。'
+  en: 'Text or files you selected can go straight to a command. Only the command you choose receives them.'
 pref.rows:
-  zh: '一次几行'
-  en: 'Rows at once'
+  zh: '显示行数'
+  en: 'Visible rows'
 pref.density:
   zh: '行高'
   en: 'Row height'
 pref.side:
-  zh: '右侧小字'
+  zh: '右侧说明文字'
   en: 'Text on the right'
 pref.sideNote:
-  zh: '每行右边写是哪个工具、哪个文件夹'
+  zh: '在每行右侧显示所属的工具或文件夹'
   en: 'Shows which tool or folder each row belongs to'
 pref.preview:
   zh: '预览'
   en: 'Preview'
 pref.previewNote:
-  zh: '选中文件和文字片段时，在右边显示内容'
+  zh: '选中文件或文字片段时，在右侧显示内容'
   en: 'Shows files and snippets beside the list'
 pref.escape:
-  zh: '按 Esc'
+  zh: '按 Esc 键时'
   en: 'Esc key'
 pref.home:
-  zh: '多久回到首页'
-  en: 'Return to home after'
+  zh: '返回首页的时间'
+  en: 'Return to Home after'
 pref.homeNote:
-  zh: '收起来这么久以后再打开，从头开始'
-  en: 'After being closed this long, the panel starts over'
+  zh: '面板关闭超过此时间后，再次打开会回到首页'
+  en: 'After being closed this long, the panel opens at Home again'
 pref.moves:
-  zh: '另一种上下键'
+  zh: '额外的上下移动键'
   en: 'Extra up and down keys'
 pref.keyboard:
-  zh: '打开时切到哪个输入法'
+  zh: '打开时切换输入法'
   en: 'Input source when opened'
 pref.keyboardNote:
-  zh: '关上面板会换回原来的'
+  zh: '关闭面板后恢复原来的输入法'
   en: 'Switches back when the panel closes'
 pref.twice:
-  zh: '双击一个键打开'
+  zh: '双击按键打开'
   en: 'Double-press to open'
 pref.twiceNote:
-  zh: '要能看到按键，所以需要“辅助功能”权限。只认这一个键，不记录别的'
-  en: 'Needs Accessibility access to see key presses. Only this key is checked and nothing is recorded'
+  zh: '需要“辅助功能”权限才能检测按键。仅检测这一个键，不记录任何按键。'
+  en: 'Needs Accessibility access to detect key presses. Only this key is checked, and nothing is recorded.'
 pref.darkTheme:
-  zh: '深色时换一套'
+  zh: '深色模式下的主题'
   en: 'Theme in dark mode'
 pref.accent:
   zh: '强调色'
@@ -2242,19 +2257,19 @@ pref.hush:
   zh: '勿扰时段'
   en: 'Quiet hours'
 screen.mouse:
-  zh: '鼠标在的那块'
+  zh: '指针所在的屏幕'
   en: 'Screen with the pointer'
 screen.window:
-  zh: '正在打字的那块'
-  en: 'Screen you are typing on'
+  zh: '正在输入的屏幕'
+  en: 'Screen you’re typing on'
 screen.primary:
-  zh: '总是主屏'
+  zh: '主屏幕'
   en: 'Main screen'
 spot.note:
-  zh: '按住面板的空处能拖，下次还在那'
-  en: 'Drag the panel by an empty spot. It opens there next time'
+  zh: '按住面板的空白处可以拖动，下次会在同一位置打开'
+  en: 'Drag the panel by an empty area. It opens in the same place next time.'
 spot.moved:
-  zh: '已放在你拖到的地方'
+  zh: '已设为你拖动到的位置'
   en: 'Opens where you left it'
 general.toast:
   zh: '提示条'
@@ -2269,23 +2284,23 @@ toastAt.top:
   zh: '屏幕上方'
   en: 'Top'
 toastStay.note:
-  zh: '没做成的至少留 8 秒'
+  zh: '出错提示至少停留 8 秒'
   en: 'Problems stay for at least 8 seconds'
 toast.sample:
-  zh: '提示条在这里'
+  zh: '提示条会显示在这里'
   en: 'Messages appear here'
 sounds.note:
-  zh: '做成和没做成各响一声'
-  en: 'One sound when something works, another when it does not'
+  zh: '操作成功和失败时播放不同的提示音'
+  en: 'Plays one sound when an action works and another when it doesn’t'
 units.auto:
   zh: '跟随系统'
   en: 'Match system'
 currency.note:
-  zh: '打“100 美元”时换成它'
-  en: '“100 usd” converts to this'
+  zh: '输入“100 美元”时换算成此货币'
+  en: '“100 usd” converts to this currency'
 city.note:
-  zh: '打“东京几点”时，拿它当本地'
-  en: 'Used as “here” when you ask for the time elsewhere'
+  zh: '输入“东京几点”时，以此城市为本地'
+  en: 'Used as your local time when you ask for the time elsewhere'
 money.CNY:
   zh: '人民币'
   en: 'Chinese yuan'
@@ -2332,13 +2347,13 @@ money.INR:
   zh: '印度卢比'
   en: 'Indian rupee'
 escape.back:
-  zh: '退一层'
+  zh: '返回上一层'
   en: 'Go back one step'
 escape.close:
-  zh: '直接关掉'
+  zh: '关闭面板'
   en: 'Close the panel'
 home.now:
-  zh: '马上'
+  zh: '立即'
   en: 'Right away'
 home.seconds:
   zh: '%{count} 秒'
@@ -2347,125 +2362,125 @@ home.minutes:
   zh: '%{count} 分钟'
   en: '%{count} min'
 home.never:
-  zh: '一直留着'
+  zh: '从不'
   en: 'Never'
 moves.arrows:
-  zh: '只用方向键'
+  zh: '仅方向键'
   en: 'Arrow keys only'
 keyboard.keep:
   zh: '不切换'
-  en: 'Leave it alone'
+  en: 'Don’t switch'
 keyboard.english:
   zh: '英文键盘'
   en: 'English keyboard'
 twice.off:
-  zh: '不用'
+  zh: '关闭'
   en: 'Off'
 keys.title:
-  zh: '面板里固定的键'
-  en: 'Fixed keys in the panel'
+  zh: '面板中的固定快捷键'
+  en: 'Fixed shortcuts in the panel'
 keys.more:
-  zh: '能对选中的做什么'
+  zh: '查看选中项的更多操作'
   en: 'Actions for the selected item'
 keys.edit:
-  zh: '排版首页'
-  en: 'Arrange home'
+  zh: '编辑首页'
+  en: 'Edit Home'
 keys.nth:
-  zh: '打开第几个，按住 ⌘ 能看到数字'
-  en: 'Open by number. Hold ⌘ to see numbers'
+  zh: '打开第几项，按住 ⌘ 可显示数字'
+  en: 'Open by number. Hold ⌘ to see numbers.'
 keys.tab:
-  zh: '问 AI；打路径时进文件夹'
+  zh: '问 AI；输入路径时进入文件夹'
   en: 'Ask AI, or go into a folder while typing a path'
 keys.past:
-  zh: '空着时找回上次搜的'
-  en: 'Bring back an earlier search'
+  zh: '搜索框为空时找回上次的搜索'
+  en: 'Bring back an earlier search when the field is empty'
 keys.look:
-  zh: '看一眼文件'
+  zh: '快速查看文件'
   en: 'Quick Look a file'
 keys.note:
-  zh: '打开 Atlas 的键在“通用”里改，工具的键在“快捷键”里改'
-  en: 'Change the key that opens Atlas in General, and tool keys in Shortcuts'
+  zh: '打开 Atlas 的快捷键在“通用”中更改，工具的快捷键在“快捷键”中更改'
+  en: 'Change the shortcut that opens Atlas in General, and tool shortcuts in Shortcuts'
 chains.note:
-  zh: '把几条命令、应用、网址排成一条，搜名字或按一个快捷键就从头做到尾'
-  en: 'Line up commands, apps and links. Run them all by name or with one shortcut'
+  zh: '将多条命令、应用和网址按顺序组合，通过搜索名称或按快捷键依次执行'
+  en: 'Put commands, apps and links in order, then run them all by name or with one shortcut'
 chains.new:
   zh: '新建'
   en: 'New'
 chains.none:
-  zh: '还没有连着做的'
+  zh: '还没有“连着做”'
   en: 'No chains yet'
 chains.example:
-  zh: '比如早上一键：打开邮箱、打开日历、窗口左右排好'
-  en: 'For example, one morning shortcut: open mail, open calendar, then place windows side by side'
+  zh: '例如早上一键打开邮箱和日历，并左右排列窗口'
+  en: 'For example, one morning shortcut opens mail and calendar, then places the windows side by side'
 chains.name:
-  zh: '名字'
+  zh: '名称'
   en: 'Name'
 chains.unnamed:
-  zh: '没起名字'
+  zh: '未命名'
   en: 'Untitled'
 chains.try:
-  zh: '试一次'
+  zh: '试运行'
   en: 'Try it'
 chains.delete:
   zh: '删除'
   en: 'Delete'
 chains.sure:
-  zh: '真的删除'
+  zh: '确认删除'
   en: 'Delete for good'
 chains.edit:
-  zh: '在设置里改'
+  zh: '在设置中编辑'
   en: 'Edit in Settings'
 chains.steps:
   zh: '%{count} 步'
-  en: '%{count} steps'
+  en: 'Steps: %{count}'
 chains.wait:
-  zh: '等 %{count} 秒'
+  zh: '等待 %{count} 秒'
   en: 'Wait %{count} s'
 chains.add:
-  zh: '加一步'
-  en: 'Add a step'
+  zh: '添加步骤'
+  en: 'Add step'
 chains.addWait:
-  zh: '等几秒'
+  zh: '等待'
   en: 'Wait'
 chains.addThis:
-  zh: '加上'
+  zh: '添加'
   en: 'Add'
 chains.find:
-  zh: '搜命令、应用，或贴一个网址'
+  zh: '搜索命令和应用，或粘贴网址'
   en: 'Search commands and apps, or paste a link'
 chains.drop:
-  zh: '拿掉“%{name}”'
+  zh: '移除“%{name}”'
   en: 'Remove “%{name}”'
 chains.missing:
-  zh: '这个工具没装或停用了，做到这会停'
-  en: 'This tool is missing or off, so the chain stops here'
+  zh: '此工具未安装或已停用，运行到这一步会停止'
+  en: 'This tool isn’t installed or is turned off, so the chain stops here'
 chains.stopped:
-  zh: '停在第 %{step} 步：“%{name}”用不了'
-  en: 'Stopped at step %{step}: “%{name}” is not available'
+  zh: '已在第 %{step} 步停止：“%{name}”无法使用'
+  en: 'Stopped at step %{step}: “%{name}” isn’t available'
 notices.tools:
-  zh: '每个工具怎么提醒'
+  zh: '各工具的提醒方式'
   en: 'How each tool notifies you'
 notices.none:
-  zh: '还没有会提醒的工具'
+  zh: '还没有会发送提醒的工具'
   en: 'No tools send notifications yet'
 notices.of:
-  zh: '%{name}怎么提醒'
+  zh: '%{name}的提醒方式'
   en: 'Notifications from %{name}'
 notices.system:
   zh: '系统通知'
-  en: 'Notification'
+  en: 'System notification'
 notices.quiet:
-  zh: '系统通知，不出声'
-  en: 'Silent notification'
+  zh: '系统通知，静音'
+  en: 'Silent system notification'
 notices.toast:
-  zh: '只用提示条'
+  zh: '仅提示条'
   en: 'Message only'
 notices.off:
   zh: '不提醒'
   en: 'Off'
 notices.hushNote:
-  zh: '这段时间里，工具不弹通知，屏幕边缘也不亮。没做成的提示照样显示'
-  en: 'Tools stay silent and the screen edge does not glow. Problems are still shown'
+  zh: '在此时段内，工具不发送通知，屏幕边缘也不闪烁。出错提示仍会显示。'
+  en: 'During this time, tools don’t notify you and the screen edge doesn’t glow. Problems are still shown.'
 notices.hushFrom:
   zh: '从'
   en: 'From'
@@ -2476,61 +2491,61 @@ backup.export:
   zh: '导出设置'
   en: 'Export settings'
 backup.exportNote:
-  zh: 'Atlas 自己的全部设置和快捷键。工具里的内容不在里面，那些用“同步”'
-  en: 'Everything you set in Atlas, shortcuts included. Content inside tools is not; use Sync for that'
+  zh: '包含 Atlas 自身的全部设置和快捷键，不包含工具中的内容。工具内容请使用“同步”。'
+  en: 'Includes all of Atlas’s own settings and shortcuts, but not content inside tools. Use Sync for that.'
 backup.save:
   zh: '导出…'
   en: 'Export…'
 backup.saved:
-  zh: '存好了'
+  zh: '已保存'
   en: 'Saved'
 backup.failed:
-  zh: '没存成：%{reason}'
-  en: 'Could not save: %{reason}'
+  zh: '未能保存：%{reason}'
+  en: 'Couldn’t save: %{reason}'
 backup.import:
   zh: '导入设置'
   en: 'Import settings'
 backup.importNote:
-  zh: '换电脑时用。现在的设置会先留一份'
-  en: 'For moving to another computer. Your current settings are kept first'
+  zh: '用于更换电脑。导入前会先备份现在的设置。'
+  en: 'For moving to another computer. Your current settings are backed up first.'
 backup.choose:
   zh: '选文件…'
   en: 'Choose file…'
 backup.from:
-  zh: '这份是 %{date} 导出的'
+  zh: '导出于 %{date}'
   en: 'Exported %{date}'
 backup.foreign:
-  zh: '%{date} 在另一种系统上存的。快捷键、找文件的文件夹和给应用配的键不一样，留着现在的'
-  en: 'Saved on another system on %{date}. Shortcuts, search folders and app keys differ there, so yours stay as they are'
+  zh: '%{date} 从另一种系统导出。快捷键、搜索文件夹和应用快捷键的设置不通用，将保留现有的。'
+  en: 'Exported from another system on %{date}. Shortcuts, search folders and app shortcuts work differently there, so yours stay as they are.'
 backup.wrong:
-  zh: '这个文件不是 Atlas 导出的设置'
-  en: 'This file is not an Atlas settings export'
+  zh: '此文件不是 Atlas 导出的设置'
+  en: 'This file isn’t an Atlas settings export'
 backup.use:
-  zh: '用这份，重新打开 Atlas'
-  en: 'Use it and reopen Atlas'
+  zh: '导入并重新打开 Atlas'
+  en: 'Import and reopen Atlas'
 backup.recent:
-  zh: '自动留的'
-  en: 'Kept automatically'
+  zh: '自动备份'
+  en: 'Automatic backups'
 backup.none:
-  zh: '改过设置以后，每天留一份，最多 7 份'
-  en: 'One copy a day after you change something, up to 7'
+  zh: '更改设置后每天自动备份一份，最多保留 7 份'
+  en: 'After you change settings, one copy is saved each day, up to 7'
 backup.back:
-  zh: '换回这份'
-  en: 'Go back to this'
+  zh: '恢复此备份'
+  en: 'Restore this backup'
 backup.sure:
-  zh: '再按一次，会重新打开'
-  en: 'Press again to reopen with it'
+  zh: '再按一次，恢复并重新打开'
+  en: 'Press again to restore and reopen'
 backup.reset:
   zh: '全部恢复默认'
-  en: 'Reset everything'
+  en: 'Reset all settings'
 backup.resetNote:
-  zh: '只管 Atlas 自己的设置，装好的工具、它们的快捷键和内容都不动。现在的会先留一份'
-  en: 'Only Atlas settings. Installed tools, their shortcuts and content stay. Current settings are kept first'
+  zh: '仅重置 Atlas 自身的设置，不影响已安装的工具及其快捷键和内容。重置前会先备份现在的设置。'
+  en: 'Resets only Atlas’s own settings. Installed tools, their shortcuts and content stay. Your current settings are backed up first.'
 backup.resetSure:
-  zh: '再按一次，全部恢复'
+  zh: '再按一次，全部恢复默认'
   en: 'Press again to reset'
 advanced.usage:
-  zh: '每个工具占多少'
+  zh: '各工具的占用'
   en: 'What each tool uses'
 advanced.cache:
   zh: '缓存'
@@ -2539,16 +2554,16 @@ advanced.log:
   zh: '日志'
   en: 'Log'
 cache.note:
-  zh: '应用图标和预览图，清掉会自己再生成'
-  en: 'App icons and previews. They come back by themselves'
+  zh: '应用图标和预览图，清除后会自动重新生成'
+  en: 'App icons and previews. They’re rebuilt automatically after you clear them.'
 log.note:
-  zh: '出问题时附给开发者看'
+  zh: '反馈问题时可附上日志'
   en: 'Attach it when you report a problem'
 usage.on:
-  zh: '在运行'
+  zh: '运行中'
   en: 'Running'
 usage.broken:
-  zh: '出错停了'
+  zh: '因出错已停止'
   en: 'Stopped after an error'
 usage.memory:
   zh: '内存 %{size}'
@@ -2563,26 +2578,26 @@ usage.restart:
   zh: '重新启动'
   en: 'Restart'
 usage.every:
-  zh: '全部列出'
+  zh: '显示全部'
   en: 'Show all'
 usage.less:
-  zh: '只看前几个'
+  zh: '收起'
   en: 'Show fewer'
 darkTheme.note:
-  zh: '系统切到深色时用这一套'
+  zh: '系统切换到深色模式时使用此主题'
   en: 'Used when the system switches to dark'
 darkTheme.same:
-  zh: '同一套'
+  zh: '使用相同主题'
   en: 'Same theme'
 accent.note:
-  zh: '开关、按钮和选中的颜色'
-  en: 'For switches, buttons and selections'
+  zh: '用于开关、按钮和选中项'
+  en: 'Used for switches, buttons and selections'
 accent.theme:
-  zh: '用主题的'
-  en: 'Use the theme''s'
+  zh: '跟随主题'
+  en: 'Match theme'
 size.note:
-  zh: '只管 Atlas 自己的界面'
-  en: 'Atlas only, not the whole system'
+  zh: '仅影响 Atlas 自身的界面'
+  en: 'Affects only Atlas, not the whole system'
 size.small:
   zh: '小'
   en: 'Small'
@@ -2596,29 +2611,29 @@ size.huge:
   zh: '特大'
   en: 'Extra large'
 cover.note:
-  zh: '越低，越能看到后面的窗口'
+  zh: '数值越低，越能看到后方的窗口'
   en: 'Lower shows more of what is behind'
 texture.note:
-  zh: '有些主题带的纹理和光'
-  en: 'The textures and lights some themes have'
+  zh: '部分主题自带的纹理和光效'
+  en: 'Textures and lights that come with some themes'
 motion.note:
-  zh: '关掉以后，面板和光不再动'
-  en: 'Off keeps the panel and lights still'
+  zh: '关闭后，面板和光效不再有动画'
+  en: 'When off, the panel and lights stay still'
 font.theme:
   zh: '跟随主题'
   en: 'Match theme'
 theme.mine:
-  zh: '自己配的'
+  zh: '自定主题'
   en: 'My themes'
 theme.mineNote:
-  zh: '从现在的样子开始改颜色和字体，配好能导出给别人'
+  zh: '以当前外观为基础修改颜色和字体，完成后可以导出分享'
   en: 'Start from the current look, change its colors and font, then share it'
 theme.new:
   zh: '我的主题'
   en: 'My theme'
 theme.make:
-  zh: '配一套'
-  en: 'Make one'
+  zh: '新建主题'
+  en: 'New theme'
 theme.import:
   zh: '导入…'
   en: 'Import…'
@@ -2626,13 +2641,13 @@ theme.export:
   zh: '导出…'
   en: 'Export…'
 theme.edit:
-  zh: '改颜色'
+  zh: '编辑'
   en: 'Edit'
 theme.wrong:
-  zh: '这个文件不是 Atlas 的主题'
-  en: 'This file is not an Atlas theme'
+  zh: '此文件不是 Atlas 主题'
+  en: 'This file isn’t an Atlas theme'
 theme.version:
-  zh: '哪一版'
+  zh: '版本'
   en: 'Version'
 theme.light:
   zh: '浅色'
@@ -2641,16 +2656,16 @@ theme.dark:
   zh: '深色'
   en: 'Dark'
 theme.only.light:
-  zh: '现在只有浅色的，系统深色时也用它'
+  zh: '目前只有浅色版本，深色模式下也会使用'
   en: 'Light only for now, also used in dark mode'
 theme.only.dark:
-  zh: '现在只有深色的，系统浅色时也用它'
+  zh: '目前只有深色版本，浅色模式下也会使用'
   en: 'Dark only for now, also used in light mode'
 theme.add.light:
-  zh: '加一版浅色'
+  zh: '添加浅色版本'
   en: 'Add a light version'
 theme.add.dark:
-  zh: '加一版深色'
+  zh: '添加深色版本'
   en: 'Add a dark version'
 theme.colors:
   zh: '颜色'
@@ -2659,7 +2674,7 @@ theme.hue:
   zh: '色相'
   en: 'Hue'
 theme.hex:
-  zh: '颜色编号'
+  zh: '颜色代码'
   en: 'Color code'
 theme.part.panel:
   zh: '底色'
@@ -2671,13 +2686,13 @@ theme.part.sub:
   zh: '次要文字'
   en: 'Secondary text'
 theme.part.selected:
-  zh: '选中'
+  zh: '选中项'
   en: 'Selection'
 theme.part.accent:
-  zh: '强调'
+  zh: '强调色'
   en: 'Accent'
 theme.faint:
-  zh: '%{what}和底色太接近，可能看不清'
+  zh: '%{what}与底色太接近，可能难以看清'
   en: '%{what} is too close to the background and may be hard to read'
 font.system:
   zh: '系统'
@@ -2701,49 +2716,49 @@ go.dict:
   zh: '查词典'
   en: 'Look up in Dictionary'
 install.doneOne:
-  zh: '%{name}装好了'
+  zh: '已安装%{name}'
   en: '%{name} is installed'
 install.doneMany:
-  zh: '%{count} 个工具装好了'
+  zh: '已安装 %{count} 个工具'
   en: '%{count} tools are installed'
 install.find:
-  zh: '以后按 %{keys}，打它的名字就能找到'
+  zh: '以后按 %{keys} 并输入名称即可找到它'
   en: 'Press %{keys} and type its name to find it later'
 install.needs:
-  zh: '还要你决定一下，允许了才能用全。以后可以在“工具”页改'
-  en: 'Decide on these so everything works. You can change them later in Tools'
+  zh: '还有几项权限需要你决定，允许后才能使用全部功能。以后可以在“工具”页更改。'
+  en: 'A few permissions need your decision before everything works. You can change them later on the Tools page.'
 install.open:
   zh: '打开%{name}'
   en: 'Open %{name}'
 install.wants:
-  zh: '它要用到'
+  zh: '所需权限'
   en: 'What it uses'
 install.asksToo:
-  zh: '。用到时会先问你'
-  en: '. It asks you first'
+  zh: '。使用时会先询问你。'
+  en: '. It asks you first.'
 install.several:
   zh: '安装 %{count} 个工具'
   en: 'Install %{count} tools'
 install.severalNote:
-  zh: '点一行，看看它要用到什么'
-  en: 'Select one to see what it uses'
+  zh: '选择一个工具，查看它的所需权限'
+  en: 'Select a tool to see what it uses'
 ask.several:
-  zh: '“%{tool}”要用 %{count} 项权限'
-  en: '%{tool} needs %{count} permissions'
+  zh: '“%{tool}”需要 %{count} 项权限'
+  en: '“%{tool}” needs %{count} permissions'
 ask.severalNote:
-  zh: '一项一项决定，不允许的那部分功能就不能用'
-  en: 'Decide on each one. What you don’t allow won’t work'
+  zh: '请逐项决定。未允许的权限对应的功能将无法使用。'
+  en: 'Decide on each one. Features that need a permission you don’t allow won’t work.'
 ask.later:
   zh: '以后再说'
   en: 'Not now'
 ask.change:
-  zh: '以后可以在“工具”页改'
-  en: 'You can change this later in Tools'
+  zh: '以后可以在“工具”页更改'
+  en: 'You can change this later on the Tools page'
 install.agrees:
-  zh: 安装就是同意
-  en: Agreed by installing
+  zh: 安装即表示允许
+  en: Allowed when you install
 install.asksLater:
-  zh: 会另外问你
+  zh: 使用时单独询问
   en: Asks you separately
 card.open:
   zh: '设置'
@@ -2758,161 +2773,161 @@ bar.icon:
   zh: '菜单栏图标'
   en: 'Menu bar icon'
 pref.barShows:
-  zh: '点 Atlas 图标时有什么'
-  en: 'What the Atlas icon opens'
+  zh: 'Atlas 图标的菜单内容'
+  en: 'What the Atlas icon shows'
 pref.barQuick:
-  zh: '常用的'
+  zh: '常用'
   en: 'Favorites'
 bar.block.search:
   zh: '搜索框'
-  en: 'Search box'
+  en: 'Search field'
 bar.block.busy:
-  zh: '正在忙的事'
-  en: 'What’s in progress'
+  zh: '正在进行'
+  en: 'In progress'
 bar.block.quick:
-  zh: '常用的'
+  zh: '常用'
   en: 'Favorites'
 bar.addRow:
-  zh: '再加一行'
-  en: 'Add a row'
+  zh: '添加一行'
+  en: 'Add row'
 bar.pick:
-  zh: '选一个'
+  zh: '选择'
   en: 'Choose'
 bar.quickHome:
-  zh: '现在和首页一样。挪动、加上或拿下一个，就照你排的来。'
-  en: 'Same as Home for now. Move, add or remove one to make it your own.'
+  zh: '目前与首页一致。移动、添加或移除一项后，将改用你的自定顺序。'
+  en: 'Same as Home for now. Move, add or remove an item to make it your own.'
 bar.quickOwn:
-  zh: '照你排的来。'
-  en: 'In the order you chose.'
+  zh: '按你的自定顺序显示'
+  en: 'In the order you chose'
 bar.follow:
-  zh: '和首页一样'
+  zh: '与首页一致'
   en: 'Match Home'
 bar.find:
-  zh: '搜命令或应用'
+  zh: '搜索命令或应用'
   en: 'Search commands or apps'
 bar.others:
-  zh: '别的应用的图标'
+  zh: '其他应用的图标'
   en: 'Icons from other apps'
 bar.othersNote:
-  zh: '被刘海挡住、收起来的也在这里，能点开，也能配快捷键和别名。'
-  en: 'Includes ones hidden by the notch. Open them here, or give them a shortcut or alias.'
+  zh: '包括被刘海遮挡或隐藏的图标。可以在这里打开，也可以设置快捷键和别名。'
+  en: 'Includes icons hidden by the notch or by other apps. Open them here, or give them a shortcut or alias.'
 bar.again:
-  zh: '重新看看'
+  zh: '刷新'
   en: 'Refresh'
 bar.needs:
-  zh: '要先让 Atlas 控制这台 Mac，才看得到、点得开别的应用的图标'
+  zh: '需要先允许 Atlas 控制这台 Mac，才能查看和打开其他应用的图标'
   en: 'Let Atlas control this Mac to see and open icons from other apps'
 bar.key:
-  zh: '配快捷键'
+  zh: '设置快捷键'
   en: 'Set shortcut'
 bar.none:
-  zh: '没看到别的应用的图标'
+  zh: '没有其他应用的图标'
   en: 'No icons from other apps'
 bar.unread:
-  zh: '没读到，过一会儿再试'
-  en: 'Couldn’t read them. Try again in a moment.'
+  zh: '无法读取图标，请稍后再试'
+  en: 'Couldn’t read the icons. Try again in a moment.'
 bar.gone:
-  zh: '没找到%{name}的图标，它可能没开'
+  zh: '没有找到%{name}的图标，它可能没有运行'
   en: 'Couldn’t find the icon for %{name}. It may not be running.'
 bar.stuck:
-  zh: '%{name}没有反应'
+  zh: '%{name}没有响应'
   en: '%{name} didn’t respond'
 bar.manage:
-  zh: '在 Atlas 里管理…'
+  zh: '在 Atlas 中管理…'
   en: 'Manage in Atlas…'
 bar.remove:
   zh: '从菜单栏移除'
-  en: 'Remove from Menu Bar'
+  en: 'Remove from menu bar'
 bar.title:
   zh: '菜单栏图标'
   en: 'Menu bar icon'
 bar.note:
-  zh: '在菜单栏里放一个它自己的图标，右键有它的命令和设置。'
-  en: 'Give it an icon of its own in the menu bar. Right-click for its commands and settings.'
+  zh: '在菜单栏显示此工具的图标，右键点击可使用命令和设置'
+  en: 'Show this tool’s own icon in the menu bar. Right-click it for commands and settings.'
 bar.tools:
   zh: '工具的图标'
   en: 'Icons from tools'
 bar.toolsNote:
-  zh: '要用哪个放哪个。没放的，在 Atlas 里照样能用。'
-  en: 'Show only the ones you want. The rest still work from Atlas.'
+  zh: '只显示需要的图标。未显示的工具仍可在 Atlas 中使用。'
+  en: 'Show only the ones you want. The other tools still work from Atlas.'
 tools.bar:
-  zh: '能放菜单栏的'
-  en: 'Menu bar'
+  zh: '菜单栏图标'
+  en: 'Menu bar icons'
 manifest.menu:
-  zh: '菜单栏右键菜单里这一项写得不对：%{detail}'
-  en: 'This item in the menu bar menu is wrong: %{detail}'
+  zh: '菜单栏图标的右键菜单中此项无效：%{detail}'
+  en: 'This item in the menu bar icon’s menu isn’t valid: %{detail}'
 manifest.pictures:
-  zh: '截图最多 %{detail} 张，要是包里的 PNG 或 JPEG'
-  en: 'At most %{detail} pictures, PNG or JPEG files inside the package'
+  zh: '截图最多 %{detail} 张，且必须是安装包中的 PNG 或 JPEG 文件'
+  en: 'At most %{detail} screenshots, which must be PNG or JPEG files inside the package'
 store.sets:
-  zh: '按要做的事装一组'
-  en: 'Sets for a job'
+  zh: '按用途成组安装'
+  en: 'Sets by purpose'
 store.setInstall:
-  zh: '装这 %{count} 个，%{size}'
-  en: 'Install %{count}, %{size}'
+  zh: '安装 %{count} 个，%{size}'
+  en: 'Install (%{count}), %{size}'
 store.setDone:
-  zh: '都装好了'
+  zh: '已全部安装'
   en: 'All installed'
 store.has:
   zh: '已安装'
   en: 'installed'
 store.where:
-  zh: '能用在哪'
+  zh: '使用位置'
   en: 'Where it works'
 store.place.window:
-  zh: '自己的窗口'
-  en: 'A window of its own'
+  zh: '独立窗口'
+  en: 'Its own window'
 store.placeNote.window:
-  zh: '像独立应用一样打开，大小和位置会记住。'
-  en: 'Opens like an app of its own and remembers its size and place.'
+  zh: '像独立应用一样打开，并记住大小和位置'
+  en: 'Opens like a separate app and remembers its size and position'
 store.place.menuBar:
   zh: '菜单栏图标'
   en: 'Menu bar icon'
 store.placeNote.menuBar:
-  zh: '可以在菜单栏放一个它自己的图标，不想要随时拿掉。'
-  en: 'Can have its own icon in the menu bar, which you can remove at any time.'
+  zh: '可以在菜单栏显示自己的图标，随时可以移除'
+  en: 'Can show its own icon in the menu bar. You can remove it at any time.'
 store.place.widget:
   zh: '首页卡片'
   en: 'Card on Home'
 store.placeNote.widget:
-  zh: '能在 Atlas 首页直接看到、点到。'
-  en: 'See it and use it right from Atlas Home.'
+  zh: '可以在 Atlas 首页直接查看和使用'
+  en: 'See it and use it right from Atlas Home'
 store.place.results:
   zh: '选中文字的结果'
   en: 'Results for selected text'
 store.placeNote.results:
-  zh: '在别的应用里选中文字，它能直接给出结果。'
-  en: 'Select text in any app and it can show a result.'
+  zh: '在其他应用中选中文字后，可以直接显示结果'
+  en: 'Select text in any app and it can show a result'
 store.place.sync:
   zh: '同步'
   en: 'Sync'
 store.placeNote.sync:
-  zh: '用你自己的同步文件夹，在几台电脑之间保持一样。'
-  en: 'Keeps your computers in step through a sync folder of your own.'
+  zh: '通过你自己的同步文件夹，在几台电脑间保持内容一致'
+  en: 'Keeps your computers in sync through a folder of your own'
 store.does:
-  zh: '能做什么'
+  zh: '功能'
   en: 'What it does'
 store.fewer:
   zh: '收起'
   en: 'Show less'
 store.looks:
-  zh: '自带的样子'
-  en: 'Looks it comes with'
+  zh: '自带样式'
+  en: 'Included looks'
 store.looksNote:
-  zh: '装好以后在它自己的窗口里换'
-  en: 'Switch in its own window after installing'
+  zh: '安装后可以在工具自己的窗口中切换'
+  en: 'You can switch in the tool’s own window after installing'
 store.changes:
-  zh: '这一版改了什么'
+  zh: '新版本内容'
   en: 'What’s new'
 store.past:
   zh: '以前的版本'
   en: 'Earlier versions'
 store.noNotes:
-  zh: '作者没有写。'
-  en: 'The author didn’t say.'
+  zh: '作者没有提供说明'
+  en: 'The author didn’t provide any notes'
 store.picture:
   zh: '%{name}的截图 %{count}'
-  en: 'Picture %{count} of %{name}'
+  en: 'Screenshot %{count} of %{name}'
 store.fact.added:
   zh: '上架时间'
   en: 'Added'
@@ -2920,10 +2935,10 @@ store.fact.systems:
   zh: '系统'
   en: 'Systems'
 store.onlyOn:
-  zh: '只支持 %{systems}'
+  zh: '仅支持 %{systems}'
   en: 'Only for %{systems}'
 store.needsAtlas:
-  zh: '要先更新 Atlas'
+  zh: '需要先更新 Atlas'
   en: 'Update Atlas first'
 store.appleChip:
   zh: '%{name}（Apple 芯片）'
@@ -2932,10 +2947,10 @@ store.intelChip:
   zh: '%{name}（Intel 芯片）'
   en: '%{name} (Intel)'
 store.fact.data:
-  zh: '存了多少数据'
+  zh: '已存数据'
   en: 'Stored data'
 store.fact.memory:
-  zh: '现在占的内存'
+  zh: '当前占用内存'
   en: 'Memory in use'
 store.report:
   zh: '报告问题'
@@ -2944,32 +2959,32 @@ picks.everyday:
   zh: '常用工具'
   en: 'Everyday tools'
 picks.everydayNote:
-  zh: '多数人每天都用得上，每个都能顶一个独立应用'
-  en: 'Useful almost every day, each as complete as an app of its own'
+  zh: '适合日常使用，每个都可以替代一个独立应用'
+  en: 'Useful almost every day, each as complete as a separate app'
 picks.smooth:
-  zh: '让 Mac 更顺手'
-  en: 'Make the Mac smoother'
+  zh: '提升操作效率'
+  en: 'Work more smoothly'
 picks.smoothNote:
-  zh: '滚动、切换窗口、输入法，装上就忘了它们'
-  en: 'Scrolling, window switching and input, then forget about them'
+  zh: '改善滚动、窗口切换和输入法，安装后自动生效'
+  en: 'Better scrolling, window switching and input. They just work once installed.'
 picks.images:
-  zh: '做图、做文档'
+  zh: '图片与文档'
   en: 'Images and documents'
 picks.imagesNote:
-  zh: '取色、压缩、认字、转格式'
-  en: 'Pick colors, shrink, read text, convert'
+  zh: '取色、压缩、识别文字、转换格式'
+  en: 'Pick colors, compress, recognize text and convert formats'
 picks.meeting:
   zh: '开会、录课'
   en: 'Meetings and lessons'
 picks.meetingNote:
-  zh: '录屏、字幕、提词、会后整理'
+  zh: '录屏、字幕、提词和会后整理'
   en: 'Record, caption, prompt and tidy up afterwards'
 picks.code:
   zh: '写代码'
   en: 'Writing code'
 picks.codeNote:
-  zh: '看接口、查端口、改 Hosts、盯着 AI 干活'
-  en: 'Read APIs, check ports, edit hosts, watch your agents'
+  zh: '查看接口和端口、修改 Hosts、跟进编程助手'
+  en: 'Inspect APIs and ports, edit hosts, and follow your coding agents'
 kind.file:
   zh: '文件'
   en: 'File'
@@ -2977,19 +2992,19 @@ kind.folder:
   zh: '文件夹'
   en: 'Folder'
 menu.none:
-  zh: '没有可选的'
-  en: 'Nothing to choose from'
+  zh: '没有可用的操作'
+  en: 'No actions available'
 action.hand:
-  zh: '交给工具…'
+  zh: '发送到工具…'
   en: 'Send to a tool…'
 action.take:
-  zh: '拿上，再选别的'
-  en: 'Pick up, then choose more'
+  zh: '选取并继续选择'
+  en: 'Pick up and choose more'
 action.drop:
-  zh: '放下'
+  zh: '取消选取'
   en: 'Put down'
 action.openWith:
-  zh: '用别的应用打开…'
+  zh: '打开方式…'
   en: 'Open with…'
 action.usual:
   zh: '%{name}（默认）'
@@ -3001,76 +3016,76 @@ action.trash:
   zh: '移到废纸篓'
   en: 'Move to the Trash'
 action.trashAll:
-  zh: '把这 %{count} 个移到废纸篓'
+  zh: '将这 %{count} 个文件移到废纸篓'
   en: 'Move these %{count} to the Trash'
 action.paste:
-  zh: '贴到光标处'
+  zh: '粘贴到光标处'
   en: 'Paste at the cursor'
 action.pasteRefused:
-  zh: '没有贴进去，已经复制好了，按 ⌘V。每次都这样，就去“权限”里允许“辅助功能”'
-  en: 'It wasn’t pasted. Copied, press ⌘V. If this keeps happening, allow Accessibility in Permissions'
+  zh: '未能粘贴，内容已复制，请按 ⌘V。如果经常出现，请在“权限”中允许“辅助功能”。'
+  en: 'Couldn’t paste. The content is copied, so press ⌘V. If this keeps happening, allow Accessibility in Permissions.'
 trash.done:
   zh: '已移到废纸篓：%{count} 个'
   en: 'Moved to the Trash: %{count}'
 trash.failed:
-  zh: '有 %{count} 个没能移到废纸篓'
-  en: 'Couldn’t move %{count} to the Trash'
+  zh: '%{count} 个项目未能移到废纸篓'
+  en: 'Couldn’t move to the Trash: %{count}'
 trash.undo:
-  zh: '放回去'
+  zh: '放回原处'
   en: 'Put back'
 trash.back:
-  zh: '放回原处了'
+  zh: '已放回原处'
   en: 'Put back'
 trash.notBack:
-  zh: '有 %{count} 个没能放回去，还在废纸篓里'
-  en: 'Couldn’t put back %{count}. Still in the Trash'
+  zh: '%{count} 个项目未能放回原处，仍在废纸篓中'
+  en: 'Couldn’t put back: %{count}. Still in the Trash.'
 sums.title:
-  zh: '算过的'
+  zh: '计算记录'
   en: 'Calculator history'
 sums.note:
-  zh: '以前的答案'
+  zh: '以前的计算结果'
   en: 'Past answers'
 sums.hint:
-  zh: '在算过的里找'
-  en: 'Search past answers'
+  zh: '搜索计算记录'
+  en: 'Search calculator history'
 sums.recent:
-  zh: '最近算过的'
+  zh: '最近的计算结果'
   en: 'Recent answers'
 sums.none:
-  zh: '复制过的答案会留在这里'
+  zh: '复制过的计算结果会保留在这里'
   en: 'Answers you copy are kept here'
 sums.goOn:
-  zh: '接着算'
+  zh: '继续计算'
   en: 'Keep calculating'
 setting.now:
   zh: '%{name}：%{state}'
   en: '%{name}: %{state}'
 shortcut.others:
-  zh: '应用、文件、设置和连着做'
-  en: 'Apps, files, settings and sequences'
+  zh: '应用、文件、设置和“连着做”'
+  en: 'Apps, files, settings and chains'
 shortcut.othersNote:
-  zh: '应用正在最前面时，再按一次就隐藏。文件和文件夹，在搜索框里选中后按 ⌘K 来设'
-  en: 'Press again to hide an app that is in front. For files and folders, select one in the search box and press ⌘K'
+  zh: '应用位于最前面时，再按一次快捷键可将其隐藏。如需为文件和文件夹设置，请在搜索框中选中后按 ⌘K。'
+  en: 'Press a shortcut again to hide an app that’s in front. For files and folders, select one in the search field and press ⌘K.'
 shortcut.othersFind:
-  zh: '搜一个加上'
+  zh: '搜索并添加'
   en: 'Search to add one'
 shortcut.drop:
-  zh: '去掉“%{name}”的快捷键和别名'
-  en: 'Remove the shortcut and alias of “%{name}”'
+  zh: '移除“%{name}”的快捷键和别名'
+  en: 'Remove the shortcut and alias for “%{name}”'
 keys.reveal:
-  zh: '在访达中显示；算出来的直接贴到光标处'
+  zh: '在访达中显示；选中计算结果时粘贴到光标处'
   en: 'Show in Finder, or paste an answer at the cursor'
 keys.hand:
-  zh: '交给工具'
+  zh: '发送到工具'
   en: 'Send to a tool'
 keys.take:
-  zh: '拿上这个文件，再选别的'
+  zh: '选取此文件并继续选择'
   en: 'Pick up this file and choose more'
 keys.openWith:
-  zh: '用别的应用打开'
+  zh: '用其他应用打开'
   en: 'Open with another app'
 permission.ai.ask:
-  zh: 用 AI
+  zh: 使用 AI
   en: Use AI
 main.ai:
   zh: AI
@@ -3079,53 +3094,53 @@ ai.lang:
   zh: zh
   en: en
 ai.intro:
-  zh: 接一次，获准的工具都能用。文字直接发给你选的那一家，不经过 Atlas。工具看不到你的账号和密钥。
-  en: Connect once and every tool you allow can use it. Text goes straight to the provider you pick, never through Atlas. Tools can’t see your account or key.
+  zh: 连接一次，所有获得允许的工具都可以使用。文字直接发送到你选择的 AI 服务，不经过 Atlas。工具无法获取你的账号和密钥。
+  en: Connect once and every tool you allow can use it. Text goes straight to the provider you choose, never through Atlas. Tools can’t see your account or key.
 ai.main:
-  zh: 默认用哪家
+  zh: 默认 AI 服务
   en: Default AI
 ai.mainNote:
-  zh: 现在默认用
-  en: Default right now
+  zh: 当前默认
+  en: Current default
 pref.askTab:
-  zh: 搜索框里按 Tab 问 AI
-  en: Press Tab in search to ask AI
+  zh: 在搜索框中按 Tab 问 AI
+  en: Press Tab in the search field to ask AI
 ai.tabNote:
-  zh: 打的是路径时，Tab 仍然进文件夹
+  zh: 输入路径时，Tab 仍用于进入文件夹
   en: When you type a path, Tab still opens the folder
 ai.tab.mine:
   zh: 我的 AI
   en: My AI
 ai.tab.more:
-  zh: 接更多
-  en: Add more
+  zh: 连接更多
+  en: Connect more
 ai.tab.who:
-  zh: 哪些工具在用
+  zh: 使用 AI 的工具
   en: Tools using it
 ai.both:
-  zh: "快的用 %{fast}，好的用 %{good}"
+  zh: "快速模型 %{fast}，优质模型 %{good}"
   en: "%{fast} when speed matters, %{good} when quality does"
 ai.askHere:
-  zh: 问它一句试试
-  en: Ask it something
+  zh: 输入一句话试试
+  en: Type a question to try it
 ai.ask:
-  zh: 问
+  zh: 提问
   en: Ask
 ai.spare:
-  zh: 用不了时换成
+  zh: 无法使用时改用
   en: If it’s unavailable, use
 ai.spareNote:
-  zh: 默认的到上限、连不上或者要重新登录时才换。单独选了某一家的工具不换
-  en: Only when the default hits its limit, can’t be reached or needs a new sign-in. Tools with their own choice never switch
+  zh: 仅在默认服务达到上限、无法连接或需要重新登录时切换。单独指定了服务的工具不会切换。
+  en: Used only when the default hits its limit, can’t be reached or needs a new sign-in. Tools with their own choice never switch.
 ai.spareNone:
-  zh: 不换
+  zh: 不切换
   en: Don’t switch
 ai.veil:
-  zh: 发出去前遮住密钥、密码和邮箱
+  zh: 发送前隐藏密钥、密码和邮箱
   en: Hide keys, passwords and email addresses
 ai.veilNote:
-  zh: 在你的电脑上换成代号再发，答回来自动换回。图片里的认不出来，本机的 AI 不用遮
-  en: They’re swapped for codes on your computer before sending and put back in the answer. Pictures aren’t checked, and AI on this computer doesn’t need it
+  zh: 在你的电脑上替换为代号后再发送，收到回答时自动还原。图片中的内容无法识别，本机 AI 不需要隐藏。
+  en: They’re swapped for codes on your computer before sending and restored in the answer. Pictures aren’t checked, and AI on this computer doesn’t need this.
 ai.isMain:
   zh: 默认
   en: Default
@@ -3136,271 +3151,271 @@ ai.makeMain:
   zh: 设为默认
   en: Make default
 ai.cap:
-  zh: 一天最多问
+  zh: 每日提问上限
   en: Daily limit
 ai.capNote:
-  zh: 到了就不再问，免得哪个工具一直花钱
-  en: No more questions after that, so no tool can run up a bill
+  zh: 达到上限后停止提问，避免工具持续产生费用
+  en: Stops after this many questions, so no tool can run up a bill
 ai.capNone:
   zh: 不限
   en: No limit
 ai.pickModel:
-  zh: 选一个模型
-  en: Choose a model
+  zh: 选择模型
+  en: Choose model
 ai.findModel:
-  zh: 找模型
-  en: Find a model
+  zh: 查找模型
+  en: Find models
 ai.moreModels:
-  zh: "还有 %{count} 个，打几个字接着找"
-  en: "%{count} more. Type to narrow it down"
+  zh: "还有 %{count} 个，输入名称缩小范围"
+  en: "%{count} more. Type to narrow it down."
 ai.noModel:
-  zh: 没有对得上的
-  en: No matches
+  zh: 没有匹配的模型
+  en: No matching models
 ai.best:
-  zh: "%{name}，点一下就能用"
+  zh: "%{name}，点击即可使用"
   en: "%{name} is ready to use"
 ai.bestPlan:
-  zh: 这台电脑上装着，已经登录你的套餐，不用填任何东西
-  en: It’s on this computer and signed in to your plan. Nothing to fill in
+  zh: 已安装在这台电脑上，并登录了你的套餐，无需填写任何信息
+  en: It’s on this computer and signed in to your plan. Nothing to fill in.
 ai.bestOwn:
-  zh: 这台电脑上装着，用它自己的登录，不用填任何东西
-  en: It’s on this computer and uses its own sign-in. Nothing to fill in
+  zh: 已安装在这台电脑上，使用它自己的登录，无需填写任何信息
+  en: It’s on this computer and uses its own sign-in. Nothing to fill in.
 ai.bestNear:
-  zh: 开在这台电脑上，不花钱，文字不出电脑
-  en: It runs on this computer. It’s free and your text stays here
+  zh: 在这台电脑上运行，免费，文字不会离开电脑
+  en: It runs on this computer. It’s free, and your text stays here.
 ai.group.plan:
-  zh: 用已有的套餐
+  zh: 使用已有套餐
   en: Use a plan you already have
 ai.group.planNote:
-  zh: 不用密钥，算在你自己的套餐里
-  en: No key needed. It counts toward your own plan
+  zh: 无需密钥，用量计入你自己的套餐
+  en: No key needed. It counts toward your own plan.
 ai.group.near:
-  zh: 在自己的电脑或服务器上跑
-  en: Run it on your own machine
+  zh: 在自己的电脑或服务器上运行
+  en: Run it on your own computer or server
 ai.group.nearNote:
-  zh: Ollama 和 LM Studio 不花钱，文字不出这台电脑
+  zh: Ollama 和 LM Studio 免费，文字不会离开这台电脑
   en: Ollama and LM Studio are free and keep your text on this computer
 ai.group.key:
   zh: 按用量付费
   en: Pay for what you use
 ai.group.keyNote:
-  zh: 钱直接付给对方。密钥加密存在这台电脑上，不进备份和同步
-  en: You pay the provider directly. Keys are encrypted on this computer and never backed up or synced
+  zh: 费用直接付给服务商。密钥加密保存在这台电脑上，不会备份或同步。
+  en: You pay the provider directly. Keys are encrypted on this computer and never backed up or synced.
 ai.at.joined:
-  zh: 已接入
+  zh: 已连接
   en: Connected
 ai.at.ready:
-  zh: 已经登录，点一下就用
-  en: Signed in. Click to use
+  zh: 已登录，点击即可使用
+  en: Signed in. Click to use.
 ai.at.missing:
-  zh: 这台电脑上没装
-  en: Not on this computer
+  zh: 未安装在这台电脑上
+  en: Not installed on this computer
 ai.at.looking:
-  zh: 正在找…
+  zh: 正在查找…
   en: Looking…
 ai.at.near:
-  zh: "开着，有 %{count} 个模型，点一下就用"
-  en: "%{count} models ready. Click to use"
+  zh: "正在运行，有 %{count} 个模型，点击即可使用"
+  en: "Running. Models: %{count}. Click to use."
 ai.at.empty:
-  zh: 开着，还没有模型
+  zh: 正在运行，还没有模型
   en: Running, no models yet
 ai.at.closed:
-  zh: 没装，或者没打开
+  zh: 未安装或未打开
   en: Not installed, or not running
 ai.at.custom:
-  zh: 公司的、自己架的都行
-  en: Your company’s, or your own
+  zh: 公司的或自己搭建的服务
+  en: Your company’s or your own server
 ai.at.key:
-  zh: 填密钥
-  en: Uses a key
+  zh: 需要密钥
+  en: Needs a key
 ai.at.claude:
-  zh: 填密钥，或者用 Console 账户
+  zh: 使用密钥或 Console 账户
   en: Key or Console account
 ai.at.chatgpt:
-  zh: Plus 或 Pro，在浏览器里登录
-  en: Plus or Pro, sign in in your browser
+  zh: Plus 或 Pro，在浏览器中登录
+  en: Plus or Pro. Sign in from your browser.
 ai.at.openrouter:
-  zh: 登录就行，一个账号用很多家
-  en: Sign in. One account, many models
+  zh: 登录即可，一个账号使用多种模型
+  en: Sign in. One account, many models.
 ai.doInstall:
-  zh: "先装好 %{name} 并登录，再回来看一次。Atlas 用的就是你装的那一个，不改它的设置。"
+  zh: "请先安装 %{name} 并登录，再返回重新检查。Atlas 使用你安装的版本，不会更改它的设置。"
   en: "Install %{name} and sign in, then come back and check again. Atlas uses your copy and doesn’t change its settings."
 ai.doSignIn:
-  zh: 装着，还没登录。在终端里登录一次，再回来看。
-  en: It’s installed but not signed in. Sign in once in the terminal, then check again.
+  zh: 已安装，尚未登录。请在终端中登录一次，再重新检查。
+  en: It’s installed but not signed in. Sign in once in Terminal, then check again.
 ai.doNear:
-  zh: "装好 %{name}，打开它，下载一个模型，再回来看一次。"
-  en: "Install %{name}, open it and download a model, then check again."
+  zh: "请安装并打开 %{name}，下载一个模型，再重新检查"
+  en: "Install %{name}, open it and download a model, then check again"
 ai.withConsole:
-  zh: 用 Console 账户
+  zh: 使用 Console 账户
   en: Use Console account
 ai.wrongKey:
-  zh: "这看着是 %{name} 的密钥，没有发出去。去 %{name} 那一格填。"
+  zh: "这可能是 %{name} 的密钥，因此没有发送。请在 %{name} 中填写。"
   en: "This looks like a key for %{name}, so it wasn’t sent. Add it under %{name} instead."
 ai.checking:
-  zh: 正在问对方这把密钥能不能用…
+  zh: 正在向服务商验证密钥…
   en: Checking the key with the provider…
 ai.customNote:
-  zh: 填到 /v1 为止。Atlas 会先试一下，能用才存。
-  en: End the address at /v1. Atlas tests it first and saves only if it works.
+  zh: 地址应以 /v1 结尾。Atlas 会先测试，可用后再保存。
+  en: The address should end in /v1. Atlas tests it first and saves it only if it works.
 ai.failedTry:
-  zh: 没成
-  en: That didn’t work
+  zh: 测试失败
+  en: The test failed
 ai.uses:
-  zh: "%{name}用哪家"
+  zh: "%{name}使用的 AI 服务"
   en: "Which AI %{name} uses"
 ai.nobody:
-  zh: 还没有工具要用 AI
+  zh: 还没有使用 AI 的工具
   en: No tools use AI yet
 ai.nobodyNote:
-  zh: 翻译、写作、会议纪要这类工具装上以后，会出现在这里
+  zh: 安装翻译、写作、会议纪要等工具后，会显示在这里
   en: Tools for translating, writing or meeting notes will show up here once installed
 ai.byLink:
-  zh: 按哪家
+  zh: 按服务
   en: By provider
 ai.byTool:
   zh: 按工具
   en: By tool
 ai.byAtlas:
-  zh: 在这一页试的
-  en: Tried on this page
+  zh: 在此页测试
+  en: Tested on this page
 ai.goneTool:
   zh: 已经卸载的工具
   en: Uninstalled tools
 ai.why.cap:
-  zh: 今天问的次数到了你定的上限
+  zh: 今日提问次数已达到你设置的上限
   en: It reached the daily limit you set
 ai.linked:
-  zh: 已接入
+  zh: 已连接
   en: Connected
 ai.chat:
-  zh: 装上“AI 对话”，就能直接问
+  zh: 安装“AI 对话”，即可直接提问
   en: Install AI Chat to start asking
 ai.chatNote:
-  zh: 搜索框里打一句话就能问，也有自己的大窗口
-  en: Ask right from search, or in its own window
+  zh: 在搜索框中输入一句话即可提问，也可以使用独立窗口
+  en: Ask right from the search field, or in its own window
 ai.chatGet:
-  zh: 去安装
-  en: Get it
+  zh: 安装
+  en: Install
 ai.more:
-  zh: 接入更多
+  zh: 连接更多
   en: Connect more
 ai.byKey:
-  zh: 填密钥
+  zh: 使用密钥
   en: Use an API key
 ai.custom:
-  zh: 自己填地址
+  zh: 自定地址
   en: Custom address
 ai.use:
   zh: 使用
   en: Use
 ai.look:
-  zh: 再看一次
+  zh: 重新检查
   en: Check again
 ai.how:
-  zh: 怎么装
+  zh: 安装方法
   en: How to install
 ai.terminal:
-  zh: 在终端里登录
+  zh: 在终端中登录
   en: Sign in from Terminal
 ai.inTerminal:
-  zh: 终端已经打开，在那里登录
-  en: Terminal is open. Sign in there
+  zh: 终端已打开，请在其中登录
+  en: Terminal is open. Sign in there.
 ai.signIn:
   zh: 登录
   en: Sign in
 ai.withChatgpt:
-  zh: 用 ChatGPT 继续
+  zh: 通过 ChatGPT 继续
   en: Continue with ChatGPT
 ai.chatgpt:
   zh: ChatGPT 套餐
   en: ChatGPT plan
 ai.openrouterWhat:
-  zh: 一个账号用很多家的模型，按用量收费
-  en: One account for many providers, billed by use
+  zh: 一个账号使用多家服务商的模型，按用量收费
+  en: One account for models from many providers, billed by use
 ai.chatgptNote:
-  zh: 正在用你的 ChatGPT 套餐。五小时的额度由所有连着这个账号的应用共用。
+  zh: 正在使用你的 ChatGPT 套餐。五小时额度由所有连接此账号的应用共用。
   en: Using your ChatGPT plan. The five-hour limit is shared by every app connected to this account.
 ai.consoleNote:
-  zh: 这是 API 账户，按用量收费，不是 Claude 订阅。登录由官方的 ant 命令保管，Atlas 每次只要一张短期令牌。
-  en: This is an API account billed by use, not a Claude subscription. The official ant command keeps the sign-in. Atlas asks it for a short-lived token each time.
+  zh: 这是按用量收费的 API 账户，不是 Claude 订阅。登录信息由官方的 ant 命令保管，Atlas 每次只获取一个短期令牌。
+  en: This is an API account billed by use, not a Claude subscription. The official ant command keeps your sign-in, and Atlas asks it for a short-lived token each time.
 ai.consoleGet:
-  zh: 用 Anthropic 的 API 账户登录，要先装官方的 ant 命令
-  en: Sign in with an Anthropic API account. Install the official ant command first
+  zh: 使用 Anthropic 的 API 账户登录，需要先安装官方的 ant 命令
+  en: Sign in with an Anthropic API account. Install the official ant command first.
 ai.keeps:
-  zh: 用 claude-opus-5-6 时，Anthropic 会把内容保留 30 天，这是它的规定。
-  en: Anthropic requires 30-day data retention for claude-opus-5-6.
+  zh: 使用 claude-opus-5-6 时，Anthropic 规定会将内容保留 30 天
+  en: Anthropic requires 30-day data retention for claude-opus-5-6
 ai.notSigned:
-  zh: 装着，还没登录
+  zh: 已安装，尚未登录
   en: Installed, not signed in
 ai.is.chatgpt:
-  zh: 用 ChatGPT 套餐
+  zh: ChatGPT 套餐
   en: ChatGPT plan
 ai.is.console:
   zh: API 账户，按用量收费
   en: API account, billed by use
 ai.is.plan:
-  zh: 用你自己登录的套餐
+  zh: 使用你已登录的套餐
   en: Uses the plan you’re signed in to
 ai.is.ownKey:
-  zh: 用它自己的密钥，按用量收费
+  zh: 使用它自己的密钥，按用量收费
   en: Uses its own key, billed by use
 ai.is.command:
-  zh: 用它自己的登录
+  zh: 使用它自己的登录
   en: Uses its own sign-in
 ai.is.key:
   zh: "密钥 ··%{tail}"
   en: "Key ··%{tail}"
 ai.is.near:
-  zh: 开在这台电脑上
+  zh: 在这台电脑上运行
   en: Runs on this computer
 ai.week:
   zh: "本周 %{count} 次"
   en: "%{count} this week"
 ai.fast:
-  zh: 快的
-  en: Fast
+  zh: 快速模型
+  en: Fast model
 ai.fastNote:
-  zh: 翻译、改错字用
+  zh: 用于翻译和修改错字
   en: For translating and fixing typos
 ai.good:
-  zh: 好的
-  en: Best
+  zh: 优质模型
+  en: Best model
 ai.goodNote:
-  zh: 对话、写纪要用
+  zh: 用于对话和撰写纪要
   en: For chat and meeting notes
 ai.itsOwn:
-  zh: 用它自己的设置
+  zh: 使用它自己的设置
   en: Its own setting
 ai.modelName:
-  zh: 模型的名字
+  zh: 模型名称
   en: Model name
 ai.name:
-  zh: 名字
+  zh: 名称
   en: Name
 ai.manage:
   zh: 管理用量
   en: Manage usage
 ai.try:
-  zh: 试一句
-  en: Try it
+  zh: 测试
+  en: Test
 ai.tried:
-  zh: "通了，用了 %{seconds} 秒"
-  en: "It works. Took %{seconds} s"
+  zh: "连接正常，用时 %{seconds} 秒"
+  en: "It works. Took %{seconds} s."
 ai.asking:
-  zh: 正在问…
+  zh: 正在提问…
   en: Asking…
 ai.waiting:
-  zh: 在浏览器里登录，好了会自己回来
-  en: Sign in from your browser. This page will update when you’re done
+  zh: 请在浏览器中登录，完成后此页会自动更新
+  en: Sign in from your browser. This page updates when you’re done.
 ai.again:
   zh: 重新登录
   en: Sign in again
 ai.signedAgain:
-  zh: 登录好了
+  zh: 已登录
   en: Signed in
 ai.newKey:
-  zh: 换密钥
+  zh: 更换密钥
   en: Change key
 ai.cancel:
   zh: 取消
@@ -3412,23 +3427,23 @@ ai.remove:
   zh: 断开
   en: Disconnect
 ai.removeSure:
-  zh: 真的断开？
-  en: Disconnect it?
+  zh: 确认断开
+  en: Disconnect now
 ai.notTold:
-  zh: 这台电脑上的登录删掉了，但没能通知 ChatGPT。去 ChatGPT 的设置里把 Atlas 断开。
-  en: The sign-in is gone from this computer, but ChatGPT couldn’t be told. Disconnect Atlas in ChatGPT settings.
+  zh: 已删除这台电脑上的登录信息，但未能通知 ChatGPT。请在 ChatGPT 的设置中断开 Atlas。
+  en: The sign-in was removed from this computer, but ChatGPT couldn’t be told. Disconnect Atlas in ChatGPT’s settings.
 ai.address:
   zh: 接口地址
   en: API address
 ai.like:
-  zh: 它的接口像谁
-  en: API style
+  zh: 接口类型
+  en: API type
 ai.likeOpenai:
-  zh: OpenAI 样式
-  en: OpenAI style
+  zh: OpenAI 兼容
+  en: OpenAI-compatible
 ai.likeClaude:
-  zh: Claude 样式
-  en: Claude style
+  zh: Claude 兼容
+  en: Claude-compatible
 ai.key:
   zh: 密钥
   en: API key
@@ -3436,40 +3451,40 @@ ai.keyHint:
   zh: "粘贴 %{name} 的密钥"
   en: "Paste your %{name} key"
 ai.keyMaybe:
-  zh: 密钥，不需要就空着
+  zh: 密钥，不需要时可留空
   en: API key, or leave empty if it needs none
 ai.keyNote:
-  zh: 先试一下能不能用，能用才存。
-  en: It’s tested first and saved only if it works.
+  zh: 会先测试密钥，可用后再保存
+  en: The key is tested first and saved only if it works
 ai.getKey:
-  zh: 去拿密钥
+  zh: 获取密钥
   en: Get a key
 ai.connect:
-  zh: 接入
+  zh: 连接
   en: Connect
 ai.anyway:
-  zh: 照样存
+  zh: 仍然保存
   en: Save anyway
 ai.who:
-  zh: 谁在用
-  en: Who’s using it
+  zh: 使用 AI 的工具
+  en: Tools using AI
 ai.whoNote:
-  zh: 工具只有得到你的允许才能用 AI。用哪家也能在工具自己的设置里选，是同一份。
-  en: Tools can use AI only with your permission. You can also pick the AI in each tool’s own settings. It’s the same setting.
+  zh: 工具需要你允许才能使用 AI。也可以在工具自己的设置中选择 AI 服务，两处是同一项设置。
+  en: Tools can use AI only with your permission. You can also choose the AI in each tool’s own settings. It’s the same setting.
 ai.follow:
   zh: 跟随默认
   en: Uses the default
 ai.nothing:
-  zh: 还没接 AI
+  zh: 尚未连接 AI
   en: No AI connected
 ai.allow:
-  zh: "%{name}什么时候能用 AI"
+  zh: "%{name}何时可以使用 AI"
   en: "When %{name} can use AI"
 ai.allow.no:
   zh: 不允许
   en: Not allowed
 ai.allow.using:
-  zh: 用它的时候
+  zh: 使用此工具时
   en: While you use it
 ai.allow.always:
   zh: 在后台也可以
@@ -3478,16 +3493,16 @@ ai.usage:
   zh: 用量
   en: Usage
 ai.usageNote:
-  zh: 只记次数和 token，不记问了什么、答了什么。留 90 天。对方报了花费才写钱，不估价。
-  en: Only counts and tokens, never what was asked or answered. Kept for 90 days. Cost appears only when the provider reports it.
+  zh: 仅记录次数和 token，不记录问答内容，保留 90 天。只有服务商提供花费时才显示金额，不作估算。
+  en: Only counts and tokens are kept, never what was asked or answered, for 90 days. Cost appears only when the provider reports it.
 ai.times:
   zh: "%{count} 次"
-  en: "%{count} requests"
+  en: "Requests: %{count}"
 ai.tokens:
-  zh: "发出 %{sent} token，收到 %{got} token"
+  zh: "发送 %{sent} token，接收 %{got} token"
   en: "%{sent} tokens sent, %{got} received"
 ai.failed:
-  zh: "%{count} 次没成"
+  zh: "%{count} 次失败"
   en: "%{count} failed"
 ai.days:
   zh: "%{count} 天"
@@ -3496,55 +3511,55 @@ ai.clear:
   zh: 清空
   en: Clear
 ai.clearSure:
-  zh: 真的清空？
-  en: Clear it all?
+  zh: 确认清空
+  en: Clear now
 ai.gone:
-  zh: 已经断开的
+  zh: 已断开
   en: Disconnected
 ai.sendTo:
-  zh: "你交给它的文字会发给 %{name}。它看不到你的账号和密钥。"
-  en: "What you give it is sent to %{name}. It can’t see your account or key."
+  zh: "你提供给此工具的文字会发送到 %{name}。工具无法获取你的账号和密钥。"
+  en: "Text you give this tool is sent to %{name}. The tool can’t see your account or key."
 ai.sendNone:
-  zh: 还没有接 AI。允许以后去接一个，它才能用。
-  en: No AI is connected yet. Connect one after allowing this.
+  zh: 尚未连接 AI。允许后还需要连接一个 AI 服务才能使用。
+  en: No AI is connected yet. After you allow this, connect one to use it.
 ai.allowConnect:
-  zh: 允许并去接入
+  zh: 允许并连接
   en: Allow and connect
 ai.hint:
   zh: 问 AI
   en: Ask AI
 ai.hintGet:
-  zh: 装上“AI 对话”就能在这里问
+  zh: 安装“AI 对话”即可在这里提问
   en: Install AI Chat to ask here
 ai.why.none:
-  zh: 还没有接 AI
+  zh: 尚未连接 AI
   en: No AI is connected
 ai.why.background:
-  zh: 你没在用这个工具，所以没让它问
+  zh: 你没有在使用此工具，因此已阻止它提问
   en: Blocked because you weren’t using this tool
 ai.why.broken:
-  zh: 没答完就断了
+  zh: 回答中断
   en: The answer was cut off
 ai.why.network:
-  zh: 连不上，请看看网络
-  en: Can’t connect. Check your network
+  zh: 无法连接，请检查网络
+  en: Can’t connect. Check your network.
 ai.why.missing:
-  zh: 这台电脑上没有找到它
+  zh: 在这台电脑上没有找到它
   en: It isn’t on this computer
 ai.why.picture:
-  zh: 这张图片用不了
+  zh: 无法使用这张图片
   en: This image can’t be used
 ai.why.stopped:
-  zh: 停下了
+  zh: 已停止
   en: Stopped
 ai.why.other:
-  zh: 没有成，再试一次
-  en: That didn’t work. Try again
+  zh: 未能完成，请重试
+  en: That didn’t work. Try again.
 overview.mine:
   zh: 我的工具
   en: My tools
 overview.manage:
-  zh: 全部管理
+  zh: 管理全部
   en: Manage all
 overview.manageOne:
   zh: '管理%{name}'
@@ -3553,41 +3568,41 @@ card.about:
   zh: 概况
   en: Overview
 card.findKey:
-  zh: 找一条命令
+  zh: 查找命令
   en: Find a command
 card.whichAi:
-  zh: 用哪家 AI
+  zh: 使用的 AI 服务
   en: Which AI it uses
 card.change:
-  zh: 去换
+  zh: 更改
   en: Change
 card.permissionsNote:
-  zh: 随时能收回。关掉以后，要用到它的功能会停下来。
-  en: You can take these back any time. Features that need one will stop working.
+  zh: 可随时收回。关闭后，需要该权限的功能将停止工作。
+  en: You can take these back at any time. Features that need one will stop working.
 go.with:
-  zh: '拿“%{text}”去'
+  zh: '继续处理“%{text}”'
   en: 'Use “%{text}” with'
 go.clipboard:
-  zh: '搜剪贴板历史'
+  zh: '搜索剪贴板历史'
   en: 'Search clipboard history'
 go.snippets:
-  zh: '搜文字片段'
+  zh: '搜索文字片段'
   en: 'Search snippets'
 pref.always:
-  zh: '搜到了也列出来'
+  zh: '有结果时也显示'
   en: 'Show below results too'
 pref.alwaysNote:
-  zh: '关掉以后，只有什么都没搜到时才列。'
-  en: 'When off, these appear only if nothing is found.'
+  zh: '关闭后，仅在没有搜索结果时显示'
+  en: 'When off, these appear only if nothing is found'
 group.found:
-  zh: '结果'
+  zh: '搜索结果'
   en: 'Results'
 group.files:
   zh: '文件'
   en: 'Files'
 group.offers:
-  zh: '应用市场里有'
-  en: 'In the store'
+  zh: '应用市场中的工具'
+  en: 'In the market'
 source.system:
   zh: '系统设置'
   en: 'System Settings'
@@ -3598,104 +3613,104 @@ search.actions:
   zh: '操作'
   en: 'Actions'
 action.copyLink:
-  zh: '复制地址'
+  zh: '复制链接'
   en: 'Copy link'
 app.uninstall:
   zh: '卸载…'
   en: 'Uninstall…'
 app.manager:
   zh: '应用管理'
-  en: 'App manager'
+  en: 'App Manager'
 app.managerMissing:
-  zh: '卸载要用“应用管理”，它会先列出要清掉什么。装好以后再选一次“卸载”'
-  en: 'Uninstalling needs the App manager, which first lists what will be removed. Install it, then choose Uninstall again'
+  zh: '卸载需要“应用管理”，它会先列出将清理的内容。安装后请再次选择“卸载”。'
+  en: 'Uninstalling needs App Manager, which first lists what will be removed. Install it, then choose Uninstall again.'
 app.managerOff:
-  zh: '卸载要用“应用管理”，它现在停用了，先打开它'
-  en: 'Uninstalling needs the App manager, which is turned off. Turn it on first'
+  zh: '卸载需要“应用管理”，它目前已停用，请先启用'
+  en: 'Uninstalling needs App Manager, which is turned off. Turn it on first.'
 files.by:
-  zh: '按什么找'
+  zh: '查找方式'
   en: 'Search by'
 files.name:
-  zh: '按名字'
+  zh: '按名称'
   en: 'By name'
 files.inside:
-  zh: '按里面的字'
-  en: 'By what’s inside'
+  zh: '按内容'
+  en: 'By contents'
 files.insideHint:
-  zh: '找里面写着这些字的文件'
+  zh: '查找包含这些文字的文件'
   en: 'Find files that contain these words'
 files.matched:
-  zh: '内容里有'
+  zh: '内容匹配'
   en: 'Found inside'
 files.withinCount:
-  zh: '%{count} 个文件里写着“%{text}”'
-  en: '%{count} files contain “%{text}”'
+  zh: '%{count} 个文件包含“%{text}”'
+  en: 'Files containing “%{text}”: %{count}'
 files.withinNone:
-  zh: '没有文件里写着“%{text}”'
+  zh: '没有文件包含“%{text}”'
   en: 'No files contain “%{text}”'
 go.inside:
-  zh: '找里面写着它的文件'
+  zh: '按内容查找文件'
   en: 'Search inside files'
 group.within:
-  zh: '里面写着“%{text}”的文件'
+  zh: '包含“%{text}”的文件'
   en: 'Files that contain “%{text}”'
 pref.offerKeys:
-  zh: '给常用的命令建议快捷键'
+  zh: '为常用命令建议快捷键'
   en: 'Suggest shortcuts for what I use often'
 pref.offerKeysNote:
-  zh: '用过几次、还没有快捷键的，在这一页提一下。次数只记在这台电脑上'
-  en: 'Listed on this page once you’ve used a command a few times. Counts stay on this computer'
+  zh: '多次使用但没有快捷键的命令会显示在此页。使用次数仅记录在这台电脑上。'
+  en: 'Commands you’ve used a few times without a shortcut are listed on this page. Counts stay on this computer.'
 pref.offerKeysOff:
-  zh: '“记住我的选择”关着，没有记用过几次，所以提不了'
-  en: '“Learn from my choices” is off, so there’s nothing to go by'
+  zh: '“记住我的选择”已关闭，没有使用次数记录，因此无法提供建议'
+  en: '“Learn from my choices” is off, so there are no counts to base suggestions on'
 offer.title:
-  zh: '这几条常用，配个键更快'
+  zh: '这些命令很常用，设置快捷键更方便'
   en: 'You use these often. A shortcut is faster'
 offer.all:
-  zh: '都用上'
+  zh: '全部使用'
   en: 'Use all'
 offer.used:
-  zh: '用过 %{count} 次'
+  zh: '已使用 %{count} 次'
   en: 'Used %{count} times'
 offer.use:
-  zh: '用这个键'
+  zh: '使用此快捷键'
   en: 'Use it'
 offer.no:
-  zh: '不用'
+  zh: '不使用'
   en: 'No thanks'
 welcome.groupNote:
-  zh: '要哪个就打开哪个，要用到什么都写着。隐私相关的，装好后再问你。'
-  en: 'Turn on the ones you want. Each says what it uses. You decide on anything private after installing.'
+  zh: '打开需要的工具，所需权限已列出。涉及隐私的权限会在安装后询问你。'
+  en: 'Turn on the ones you want. Each lists what it uses. You decide on anything private after installing.'
 welcome.uses:
-  zh: '要用到：%{list}'
+  zh: '所需权限：%{list}'
   en: 'Uses: %{list}'
 welcome.usesNone:
   zh: '不需要任何权限'
   en: 'Needs no permissions'
 welcome.picked:
-  zh: '选了 %{count} 个，共 %{of} 个'
+  zh: '已选择 %{count} 个，共 %{of} 个'
   en: '%{count} of %{of} selected'
 welcome.chose:
-  zh: '选了 %{count} 个'
+  zh: '已选择 %{count} 个'
   en: '%{count} selected'
 welcome.all:
   zh: '全选'
   en: 'Select all'
 welcome.noneOf:
-  zh: '全不选'
+  zh: '取消全选'
   en: 'Select none'
 welcome.changed:
-  zh: '它要的权限和刚才列的不一样，到应用市场里看清楚再装'
-  en: 'It asks for more than was listed here. Check it in the market before installing'
+  zh: '此工具需要的权限与之前列出的不一致，请在应用市场中确认后再安装'
+  en: 'It asks for more than was listed here. Check it in the market before installing.'
 welcome.lost:
   zh: '%{name}，%{reason}'
   en: '%{name}: %{reason}'
 permission.rates.read:
-  zh: '看汇率'
+  zh: '查看汇率'
   en: 'Read exchange rates'
 files.withinShort:
-  zh: '再多打一个字'
+  zh: '请再输入一个字'
   en: 'Type one more character'
 files.withinLooking:
-  zh: '正在文件里面找…'
+  zh: '正在查找文件内容…'
   en: 'Looking inside files…'

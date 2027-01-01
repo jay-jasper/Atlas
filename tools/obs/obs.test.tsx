@@ -60,7 +60,7 @@ test("登录、读场景、开录；密码不对就说密码不对", async () =>
   }
 });
 
-test("密码存进 Atlas，不进数据库；填好以后只说存好了", async () => {
+test("密码存进 Atlas，不进数据库；填好以后只说已保存", async () => {
   const kept: any[] = [], sql: any[] = [];
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 700, height: 420, host: { handlers: {
     "tool.ready": null, "tool.problem": null, "ui.set": null, "ui.toast": null, "ui.query": null, "ui.window": null, "settings.all": {}, "network.add": false,
@@ -71,9 +71,9 @@ test("密码存进 Atlas，不进数据库；填好以后只说存好了", async
   await app.wait(200);
   await app.type("id:host", "192.168.1.9");
   await app.type("id:password", "hunter2-hunter2");
-  await app.press("role:button[连上试试]");
+  await app.press("role:button[连接]");
   await app.wait(200);
   expect(kept).toEqual([{ name: "password", value: "hunter2-hunter2", for: "192.168.1.9" }]);
   expect(JSON.stringify(sql)).not.toContain("hunter2");
-  expect(app.shows("text:没有允许连这个地址")).toBe(true);
+  expect(app.shows("text:未获准连接此地址")).toBe(true);
 });

@@ -498,7 +498,7 @@ impl Shelf {
                 let sign = if one.link.is_some() { '\u{e71b}' } else if one.text.is_some() { '\u{e8e4}' } else { '\u{e9ce}' };
                 words.push((sign.into(), frame, 4, look.sub, DT_CENTER | DT_VCENTER | DT_SINGLELINE));
             }
-            let title = if gone { format!("{}{}", self.words("找不到了：", "Missing: "), one.title()) } else { one.title() };
+            let title = if gone { format!("{}{}", self.words("找不到：", "Missing: "), one.title()) } else { one.title() };
             let top = frame.y + side + px(4.0);
             words.push((title, Area { x: cell.x + px(4.0), y: top, width: cell.width - px(8.0), height: cell.y + cell.height - top }, 0, if gone { look.sub } else { look.text }, DT_CENTER | DT_WORDBREAK | DT_EDITCONTROL));
         }
@@ -506,17 +506,17 @@ impl Shelf {
             sheet.round(bar, 2.0 * look.scale, look.sub, whole);
         }
         let count = store.items.len();
-        let title = if count == 0 { self.words("暂存架", "Shelf").to_owned() } else if self.chinese { format!("全部 {count} 件") } else { format!("All {count}") };
+        let title = if count == 0 { self.words("暂存架", "Shelf").to_owned() } else if self.chinese { format!("全部 {count} 项") } else { format!("All {count}") };
         let middle = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
         let mut lines = vec![(title, board.all_line(), 1, look.sub, middle)];
         for (n, sign) in ["\u{e72d}", "\u{e74d}", "\u{e711}"].into_iter().enumerate() {
             lines.push((sign.into(), board.button(n), 3, look.sub, DT_CENTER | DT_VCENTER | DT_SINGLELINE));
         }
         if count == 0 {
-            lines.push((self.words("把文件、图片、文字拖进来", "Drag files, images or text here").into(), Area { y: 0, height, ..whole }, 2, look.sub, DT_CENTER | middle));
+            lines.push((self.words("将文件、图片或文字拖到这里", "Drag files, images or text here").into(), Area { y: 0, height, ..whole }, 2, look.sub, DT_CENTER | middle));
         }
         if board.foot {
-            lines.push((self.words("拖走是复制，按住 Shift 拖是移动", "Drag out to copy, Shift-drag to move").into(), board.foot_line(), 0, look.sub, middle));
+            lines.push((self.words("拖出为复制，按住 Shift 拖出为移动", "Drag out to copy, Shift-drag to move").into(), board.foot_line(), 0, look.sub, middle));
         }
         // SAFETY: `to` 上的画布就是 `sheet`，字体都还在，画完换回原来的
         unsafe {
@@ -661,7 +661,7 @@ impl Shelf {
         // SAFETY: 菜单用完就放掉；不先到前面，点别处时它收不起来（系统的老规矩）
         let picked = unsafe {
             let Ok(menu) = CreatePopupMenu() else { return };
-            for (id, words) in [self.words("打开", "Open"), self.words("在文件资源管理器里显示", "Show in File Explorer"), self.words("复制", "Copy"), self.words("从架子上拿掉", "Remove from shelf")].into_iter().enumerate() {
+            for (id, words) in [self.words("打开", "Open"), self.words("在文件资源管理器中显示", "Show in File Explorer"), self.words("复制", "Copy"), self.words("从暂存架移除", "Remove from shelf")].into_iter().enumerate() {
                 _ = AppendMenuW(menu, MF_STRING, id + 1, &HSTRING::from(words));
             }
             _ = SetForegroundWindow(window);
@@ -709,9 +709,9 @@ impl Shelf {
     fn tip(&self) -> String {
         match self.view.borrow().hot {
             Some(Spot::Button(Button::Share)) => self.words("分享", "Share").into(),
-            Some(Spot::Button(Button::Clear)) => self.words("清空架子，原来的文件不动", "Clear the shelf. Your files stay where they are").into(),
+            Some(Spot::Button(Button::Clear)) => self.words("清空暂存架，不影响原文件", "Clear the shelf. Your files stay where they are").into(),
             Some(Spot::Button(Button::Hide)) => self.words("收起", "Hide").into(),
-            Some(Spot::All) => self.words("按住这里，把全部一起拖走", "Drag from here to take everything").into(),
+            Some(Spot::All) => self.words("按住此处可拖出全部项目", "Drag from here to take everything").into(),
             Some(Spot::Item(n)) => self.store.borrow().items.get(n).map(|one| {
                 let place = self.places.borrow().get(&one.id).cloned().flatten().map(|path| path.to_string_lossy().into_owned());
                 one.text.clone().or(one.link.clone()).or(place).or(one.path.clone()).unwrap_or_default().chars().take(500).collect()

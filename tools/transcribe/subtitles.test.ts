@@ -25,7 +25,7 @@ test("编号没有、缺了、隔着空行，和中间少了空行", () => {
 test("坏的一条跳过，说得出是第几条；BOM 在开头和中间都行；一条都没有就报错", () => {
   same(`1\n${time(1)}\n甲\n\n2\n坏的时间\n字\n\n3\n${time(3)}\n丙`, ["1 甲", "3 丙"], [2]);
   same(`\uFEFF1\n${time(1)}\n甲\n\n\uFEFF1\n${time(2)}\n乙`, ["1 甲", "2 乙"]);
-  expect(() => parse("只是一段文字")).toThrow("里面没有字幕");
+  expect(() => parse("只是一段文字")).toThrow("文件中没有字幕");
 });
 test("VTT 的代号和注释", () => {
   const doc = parse("\uFEFFWEBVTT\n\n00:01.000 --> 00:02.000\n<b>A&amp;B</b>\n\nNOTE 说明\n\n00:03.000 --> 00:04.000\n乙\n");

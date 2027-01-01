@@ -110,10 +110,10 @@ final class PaneBoard: NSView {
         switch one.spot {
         case .minimized: all.append(("arrow.down.right.and.arrow.up.left", words("已最小化", "Minimized")))
         case .hidden: all.append(("eye.slash", words("已隐藏", "Hidden")))
-        case .away: all.append(("square.on.square", words("在别的桌面", "On another desktop")))
+        case .away: all.append(("square.on.square", words("在其他桌面", "On another desktop")))
         case .full: all.append(("arrow.up.left.and.arrow.down.right", words("全屏", "Full screen")))
         case .empty: all.append(("app.dashed", words("没有窗口", "No windows")))
-        case .here: if let screen, !screen.intersects(one.frame) { all.append(("display", words("在另一块屏幕", "On another display"))) }
+        case .here: if let screen, !screen.intersects(one.frame) { all.append(("display", words("在另一个屏幕", "On another display"))) }
         }
         return all
     }
@@ -163,7 +163,7 @@ final class PaneBoard: NSView {
         var right = box.maxX - (closable(n) ? 32 : 10)
         for each in one.spot == .empty ? [] : marks(one) { symbol(each.symbol, CGPoint(x: right - 6, y: box.midY), 10, skin.sub); right -= 16 }
         // 上面那行已经是应用的名字
-        write(one.spot == .empty ? words("没有窗口，选它就打开", "No windows. Pick to open") : title(one), CGRect(x: box.minX + 32, y: box.minY + 6, width: right - box.minX - 32, height: 17), 12.5, one.stale ? skin.sub : skin.text)
+        write(one.spot == .empty ? words("没有窗口，选择后打开", "No windows. Choose to open") : title(one), CGRect(x: box.minX + 32, y: box.minY + 6, width: right - box.minX - 32, height: 17), 12.5, one.stale ? skin.sub : skin.text)
     }
     private func preview(_ one: Pane) {
         let area = CGRect(x: pad * 2 + listWide, y: view.minY, width: bounds.width - listWide - pad * 3, height: view.height)
@@ -316,10 +316,10 @@ final class PaneRefused {
         (view.material, view.state, view.wantsLayer) = (.hudWindow, .active, true)
         view.layer?.cornerRadius = 14
         view.layer?.masksToBounds = true
-        let text = NSTextField(labelWithString: words("系统没让 Atlas 切到 \(name)", "macOS didn’t let Atlas switch to \(name)"))
+        let text = NSTextField(labelWithString: words("系统不允许 Atlas 切换到 \(name)", "macOS didn’t let Atlas switch to \(name)"))
         text.font = .systemFont(ofSize: 14, weight: .medium)
         text.lineBreakMode = .byTruncatingTail
-        let button = NSButton(title: words("去打开", "Open Settings"), target: self, action: #selector(open))
+        let button = NSButton(title: words("打开设置", "Open Settings"), target: self, action: #selector(open))
         (button.bezelStyle, button.controlSize) = (.rounded, .large)
         button.refusesFirstResponder = true
         let row = NSStackView(views: [text, button])

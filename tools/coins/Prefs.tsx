@@ -31,18 +31,18 @@ export function Prefs() {
         </View>
       </View>
       <SettingGroup title={say("货币", "Currency")}>
-        <SettingRow title={say("价格显示成", "Show prices in")} note={rateTrouble() ?? rateLine() ?? say("设好的提醒还按原来的货币算，涨跌幅也不变", "Alerts you’ve set keep their own currency, and the change stays the same")}>
-          <Choices label={say("价格显示成", "Show prices in")} value={prefs().money ?? "USD"} options={MONEYS.map((one) => ({ value: one.code as Money, title: `${moneyName(one.code)} ${one.code}` }))} onChange={(money) => void perform(() => change({ money }))} />
+        <SettingRow title={say("显示货币", "Show prices in")} note={rateTrouble() ?? rateLine() ?? say("已设置的提醒仍按原货币计算，涨跌幅不变", "Alerts you’ve set keep their own currency, and percentage changes stay the same")}>
+          <Choices label={say("显示货币", "Show prices in")} value={prefs().money ?? "USD"} options={MONEYS.map((one) => ({ value: one.code as Money, title: `${moneyName(one.code)} ${one.code}` }))} onChange={(money) => void perform(() => change({ money }))} />
         </SettingRow>
-        <SettingRow title={say("USDT 当成美元", "USDT counts as US dollars")} note={say("Binance 的价按 USDT 算，这里 1 USDT 算 1 美元。平时差得很少，USDT 不稳时会差很多，那时别当准", "Binance prices are in USDT, and 1 USDT is treated as 1 US dollar. The gap is usually tiny, but grows if USDT loses its peg")} />
+        <SettingRow title={say("USDT 按美元计算", "USDT counts as US dollars")} note={say("Binance 以 USDT 计价，这里按 1 USDT = 1 美元计算。两者通常相差很小，但 USDT 脱锚时偏差会变大。", "Binance prices are in USDT, and 1 USDT is treated as 1 US dollar. The gap is usually tiny, but grows if USDT loses its peg.")} />
       </SettingGroup>
       <If when={menuBar.on()}>
         <SettingGroup title={say("菜单栏", "Menu bar")}>
-          <SettingRow title={say("只留图标", "Icon only")} note={say("旁边不写字，没有提醒时也就不在后台取价", "Nothing next to it, and none fetched in the background unless you have alerts")}><Toggle bare label={say("只留图标", "Icon only")} value={prefs().bare} onChange={(on) => change({ bare: on })} /></SettingRow>
-          <If when={!prefs().bare}><SettingRow title={say("图标旁写什么", "Show")}><Segments label={say("图标旁写什么", "Show")} value={beside()} options={BESIDES.map((one) => ({ value: one.value, title: one.title() }))} onChange={(value) => void perform(() => change({ beside: value }))} /></SettingRow></If>
+          <SettingRow title={say("仅显示图标", "Icon only")} note={say("图标旁不显示文字。没有提醒时，不在后台获取价格。", "No text next to the icon. Prices aren’t fetched in the background unless you have alerts.")}><Toggle bare label={say("仅显示图标", "Icon only")} value={prefs().bare} onChange={(on) => change({ bare: on })} /></SettingRow>
+          <If when={!prefs().bare}><SettingRow title={say("图标旁显示", "Show")}><Segments label={say("图标旁显示", "Show")} value={beside()} options={BESIDES.map((one) => ({ value: one.value, title: one.title() }))} onChange={(value) => void perform(() => change({ beside: value }))} /></SettingRow></If>
           <If when={!prefs().bare && coins().length}>
             <View style={{ paddingVertical: 11, gap: 9 }}>
-              <Text style={{ fontSize: 13, color: page().text }}>{say(`图标旁写哪几个，最多 ${MOST_BAR} 个`, `Shown next to the icon, up to ${MOST_BAR}`)}</Text>
+              <Text style={{ fontSize: 13, color: page().text }}>{say(`图标旁显示的币种，最多 ${MOST_BAR} 个`, `Coins shown next to the icon, up to ${MOST_BAR}`)}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
                 <Each of={coins()} key={(one) => one.id}>
                   {(one) => {

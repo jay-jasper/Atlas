@@ -5,12 +5,12 @@
     "en": "Menu item search"
   },
   "summary": {
-    "zh": "打几个字或拼音，点开当前应用菜单里的任何一条",
-    "en": "Type a few letters to click any menu item"
+    "zh": "输入文字或拼音，直接点击当前应用菜单里的任意一项",
+    "en": "Type a few letters to click any menu item in the current app"
   },
   "about": {
-    "zh": "菜单太深，想不起在哪一栏？打几个字，当前应用菜单里的任何一条都能直接点。中文菜单用拼音和首字母也找得到，例如“重做”打 cz。\n\n菜单栏右边那些图标（Windows 上是任务栏右边的），也能这样打开。哪个应用卡住了就先跳过它，不耽误找别的。\n\nWindows 上，自己画菜单的应用（例如浏览器）只列得出最上面一排。",
-    "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus. Initials work too: nf finds New Folder.\n\nYou can open the icons on the right side of the menu bar, or the taskbar on Windows, the same way. An app that’s stuck gets skipped, so it won’t hold up the rest.\n\nOn Windows, apps that draw their own menus, such as browsers, only show the top row."
+    "zh": "菜单层级太深，想不起在哪一栏？输入几个字，即可直接点击当前应用菜单里的任意一项。中文菜单也可以用拼音或首字母查找，例如输入 cz 找到“重做”。\n\n菜单栏右侧的图标（Windows 上是任务栏右侧的图标）也能这样打开。未响应的应用会自动跳过，不影响查找其他图标。\n\n在 Windows 上，自绘菜单的应用（例如浏览器）只能列出最上面一排。",
+    "en": "Can’t remember which menu something is in? Type a few letters and click any item in the current app’s menus. Initials work too: nf finds New Folder.\n\nYou can open the icons on the right side of the menu bar, or the taskbar on Windows, the same way. An app that isn’t responding is skipped, so it won’t hold up the rest.\n\nOn Windows, apps that draw their own menus, such as browsers, only list the top row."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -24,8 +24,8 @@
     {
       "id": "menus",
       "title": {
-        "zh": "搜当前应用的菜单",
-        "en": "Search menu items"
+        "zh": "搜索当前应用的菜单",
+        "en": "Search the current app’s menus"
       },
       "mode": "view",
       "icon": "assets/menus.svg",
@@ -40,8 +40,8 @@
     {
       "id": "icons",
       "title": {
-        "zh": "打开菜单栏右边的图标",
-        "en": "Open a menu bar icon"
+        "zh": "打开菜单栏右侧的图标",
+        "en": "Open an icon on the right of the menu bar"
       },
       "mode": "view",
       "icon": "assets/icons.svg",
@@ -60,8 +60,8 @@
     {
       "id": "icons",
       "title": {
-        "zh": "打开任务栏右边的图标",
-        "en": "Open a taskbar icon"
+        "zh": "打开任务栏右侧的图标",
+        "en": "Open an icon on the right of the taskbar"
       },
       "mode": "view",
       "icon": "assets/icons.svg",
@@ -80,12 +80,12 @@
   ],
   "permissions": {
     "elements.read": {
-      "zh": "列出当前应用的菜单和菜单栏右边的图标，给你搜",
+      "zh": "列出当前应用的菜单和菜单栏右侧的图标，供你搜索",
       "en": "Lists the current app’s menus and the menu bar icons for you to search"
     },
     "elements.press": {
-      "zh": "替你点你选的那一条",
-      "en": "Clicks the one you pick"
+      "zh": "点击你选中的那一项",
+      "en": "Clicks the item you choose"
     }
   }
 }

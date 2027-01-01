@@ -121,13 +121,65 @@ pub fn script(data: &Value, work: &Work) -> Done {
     command.args(&line[1..]).arg(&file).args(words(data, "args")).current_dir(folder);
     follow(command, data, work)
 }
+
+// ---- 快捷指令 ----
+
+const SHORTCUTS: &str = "/usr/bin/shortcuts";
+/// 一行是 `名字 (编号)`。名字里也可能有括号，所以从后面找。
+fn shortcut(line: &str) -> Option<Value> {
+    let (name, id) = line.strip_suffix(')')?.rsplit_once(" (")?;
+    is_id(id).then(|| json!({ "id": id, "name": name }))
+}
+/// 只收编号：名字可能是 `--help` 这样的，会被当成参数。
+fn is_id(id: &str) -> bool {
+    id.len() == 36 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') && !id.starts_with('-')
+}
+pub fn shortcuts(work: &Work) -> Done {
+    let mut command = Command::new(SHORTCUTS);
+    command.args(["list", "--show-identifiers"]);
+    let done = follow(command, &json!({ "seconds": 30 }), work)?;
+    if done["code"] != 0 {
+        return Err(Trouble(format!("failed:{}", done["err"].as_str().unwrap_or_default().trim())));
+    }
+    Ok(done["out"].as_str().unwrap_or_default().lines().filter_map(shortcut).collect())
+}
+/// `{id, text?, files?, seconds?}`。交给它的字先存成文件；它给的是字才交回去。
+pub fn run_shortcut(data: &Value, work: &Work) -> Done {
+    let id = data["id"].as_str().filter(|id| is_id(id)).ok_or_else(|| Trouble("gone:shortcutItem".into()))?;
+    let mut command = Command::new(SHORTCUTS);
+    command.args(["run", id]).current_dir(home());
+    let input = data["text"].as_str().map(|text| Draft::of(text, "txt")).transpose()?;
+    let roots = Roots::of(data);
+    let files = words(data, "files").into_iter().map(|file| roots.whole(file)).collect::<Result<Vec<_>, _>>()?;
+    for file in input.iter().map(|one| &one.0).chain(&files) {
+        command.arg("--input-path").arg(file);
+    }
+    let out = Draft::of("", "out")?;
+    _ = std::fs::remove_file(&out.0); // 有没有这个文件，就是它有没有给东西
+    command.arg("--output-path").arg(&out.0);
+    let done = follow(command, &json!({ "seconds": data["seconds"] }), work)?;
+    if work.stopped() {
+        return Err(Trouble("failed:stopped".into()));
+    }
+    if done["code"] != 0 {
+        return Err(Trouble(format!("failed:{}", done["err"].as_str().unwrap_or_default().trim())));
+    }
+    let size = out.0.metadata().map_or(0, |one| one.len());
+    if size > MOST as u64 {
+        return Err(Trouble("limit:shortcut".into()));
+    }
+    Ok(json!({ "text": std::fs::read(&out.0).ok().and_then(|bytes| String::from_utf8(bytes).ok()) }))
+}
+
 struct Draft(PathBuf);
 impl Draft {
     fn of(text: &str, end: &str) -> io::Result<Self> {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let end = match end { "powershell" => "ps1", "python" => "py", "node" => "js", other => other };
         let one = Self(std::env::temp_dir().join(format!("atlas-script-{}-{}.{end}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))));
-        std::fs::write(&one.0, text)?;
+        // Windows 自带的 PowerShell 5 要看到这个开头才按 UTF-8 读，不然中文是乱的
+        let mark = if cfg!(windows) && end == "ps1" { "\u{feff}" } else { "" };
+        std::fs::write(&one.0, format!("{mark}{text}"))?;
         Ok(one)
     }
 }
@@ -278,6 +330,16 @@ mod tests {
         let ask = |sum: &str| script(&json!({ "roots": [base], "file": file, "sha256": sum, "args": ["你好"], "env": { "X": "x" }, "input": "进来的" }), &idle());
         assert_eq!(ask(&sum).unwrap(), json!({ "code": 3, "out": "你好 x\n进来的", "err": format!("{}\n", base.display()) }));
         assert_eq!(ask("旧的").unwrap_err().0, "failed:changed");
+    }
+
+    #[test]
+    fn reads_the_list_of_shortcuts_and_takes_only_ids() {
+        let id = "0A1B2C3D-0000-4000-8000-00000000000F";
+        assert_eq!(shortcut(&format!("开会 (勿扰) ({id})")), Some(json!({ "id": id, "name": "开会 (勿扰)" })));
+        assert!(shortcut("没有编号").is_none() && shortcut("假的 (x)").is_none());
+        for bad in ["--help", "开会", ""] {
+            assert_eq!(run_shortcut(&json!({ "id": bad }), &idle()).unwrap_err().0, "gone:shortcutItem");
+        }
     }
 
     #[test]

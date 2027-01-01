@@ -24,7 +24,7 @@ export async function paste(wanted: Content, item?: Item, together: Item[] = ite
   });
   const ids = item ? [item.id] : "ids" in wanted ? wanted.ids ?? [] : [];
   if (ids.length) await used(ids);
-  if (copied) toast(say("没有粘贴进去，已经复制好了，按 ⌘V", "It wasn’t pasted. Copied, press ⌘V"));
+  if (copied) toast(say("未能直接粘贴，内容已复制，请按 ⌘V", "Couldn’t paste directly. It’s copied, so press ⌘V"));
 }
 
 const copied = () => toast(say("已复制", "Copied"));
@@ -42,10 +42,10 @@ const web = (item: Item) => /^(https?:\/\/|mailto:)/i.test(item.text.trim());
 export async function openIt(item: Item): Promise<void> {
   // Atlas 只认小写的开头
   const link = (await fullText(item.id)).trim().replace(/^\w+:/, (start) => start.toLowerCase());
-  if (!(await openLink(link))) toast(say("这个链接打不开", "Couldn’t open this link"), true);
+  if (!(await openLink(link))) toast(say("无法打开此链接", "Couldn’t open this link"), true);
 }
 export async function reveal(path?: string): Promise<void> {
-  if (!path || !(await files.reveal(path))) toast(say("原文件已不在", "The file is gone"), true);
+  if (!path || !(await files.reveal(path))) toast(say("原文件已不存在", "The file is gone"), true);
 }
 
 /** 粘贴前能换成的样子。换不了的说明原因。 */
@@ -60,30 +60,30 @@ function conversions(item: Item): Deed[] {
   });
   if (item.kind === "image") {
     return [
-      { title: say("粘贴成 PNG", "Paste as PNG"), run: () => paste({ id: item.id, png: true }, item) },
+      { title: say("粘贴为 PNG", "Paste as PNG"), run: () => paste({ id: item.id, png: true }, item) },
       ...(item.ocr ? [
-        { title: say("复制图里的文字", "Copy text in the image"), shortcut: "mod+t", run: async () => { await clipboard.write({ text: await fullText(item.id) }); copied(); } },
-        { title: say("粘贴图里的文字", "Paste text in the image"), run: async () => paste({ text: await fullText(item.id) }, item) },
+        { title: say("复制图片中的文字", "Copy text in image"), shortcut: "mod+t", run: async () => { await clipboard.write({ text: await fullText(item.id) }); copied(); } },
+        { title: say("粘贴图片中的文字", "Paste text in image"), run: async () => paste({ text: await fullText(item.id) }, item) },
       ] : []),
-      { title: say("存成文件", "Save as file"), run: () => clipboard.save(item.id, item.name || say("图片", "Image")) },
+      { title: say("存为文件…", "Save as file…"), run: () => clipboard.save(item.id, item.name || say("图片", "Image")) },
     ];
   }
   if (!hasText(item)) return [];
   return [
     {
-      title: say("粘贴成 Markdown", "Paste as Markdown"),
+      title: say("粘贴为 Markdown", "Paste as Markdown"),
       run: async () => {
         const html = await clipboard.html(item.id);
         await paste({ text: html ? toMarkdown(html) : await fullText(item.id) }, item);
       },
     },
-    convert(say("整理 JSON 再粘贴", "Tidy JSON and paste"), tidyJson, say("这不是 JSON", "This isn’t JSON")),
-    convert(say("转成大写再粘贴", "Paste in uppercase"), (t) => t.toUpperCase()),
-    convert(say("转成小写再粘贴", "Paste in lowercase"), (t) => t.toLowerCase()),
-    convert(say("合并成一行再粘贴", "Join lines and paste"), joinLines),
-    convert(say("去掉空行再粘贴", "Remove empty lines and paste"), dropEmptyLines),
-    ...(item.text.trim().includes("\n") ? [{ title: say("按行拆开，一行一行粘贴", "Paste line by line"), run: async () => enqueue(linesOf(await fullText(item.id)).map((text) => ({ text }))) }] : []),
-    { title: say("存成文件", "Save as file"), run: async () => files.save(`${item.name || say("文字", "Text")}.txt`, await fullText(item.id)) },
+    convert(say("格式化 JSON 后粘贴", "Format JSON and paste"), tidyJson, say("这不是 JSON", "This isn’t JSON")),
+    convert(say("转为大写后粘贴", "Paste in uppercase"), (t) => t.toUpperCase()),
+    convert(say("转为小写后粘贴", "Paste in lowercase"), (t) => t.toLowerCase()),
+    convert(say("合并为一行后粘贴", "Join lines and paste"), joinLines),
+    convert(say("移除空行后粘贴", "Remove empty lines and paste"), dropEmptyLines),
+    ...(item.text.trim().includes("\n") ? [{ title: say("逐行粘贴", "Paste line by line"), run: async () => enqueue(linesOf(await fullText(item.id)).map((text) => ({ text }))) }] : []),
+    { title: say("存为文件…", "Save as file…"), run: async () => files.save(`${item.name || say("文字", "Text")}.txt`, await fullText(item.id)) },
   ];
 }
 
@@ -95,7 +95,7 @@ export interface Ways {
   edit: (item: Item) => void;
   group: (items: Item[]) => void;
 }
-const gather = (all: Item[], ways: Ways): Deed => ({ title: say("放进分组", "Add to a group"), shortcut: "mod+g", part: "keep", run: () => ways.group(all) });
+const gather = (all: Item[], ways: Ways): Deed => ({ title: say("添加到分组", "Add to group"), shortcut: "mod+g", part: "keep", run: () => ways.group(all) });
 /** 刚删了东西时才有。 */
 export const undoDeed = (): Deed => ({ title: say("撤销删除", "Undo delete"), shortcut: "mod+z", run: undo });
 /** 按回车做第一件。选了几条就是对这几条一起做，照给的先后。 */
@@ -104,7 +104,7 @@ export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
     const ids = all.map((x) => x.id);
     return [
       { title: say(`合并粘贴 ${all.length} 条`, `Paste ${all.length} together`), run: () => paste({ ids }, undefined, all) },
-      { title: say("按顺序一条一条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(all.map((x) => ruled({ id: x.id }, [x]))) },
+      { title: say("按顺序逐条粘贴", "Paste one by one"), shortcut: "shift+enter", run: () => enqueue(all.map((x) => ruled({ id: x.id }, [x]))) },
       { title: say("合并复制", "Copy together"), shortcut: "mod+enter", run: async () => { await clipboard.write({ ids }); copied(); } },
       gather(all, ways),
       { title: say(`删除 ${all.length} 条`, `Delete ${all.length}`), shortcut: "ctrl+x", part: "drop", run: () => remove(ids) },
@@ -115,15 +115,15 @@ export function deedsFor(item: Item, all: Item[], ways: Ways): Deed[] {
     ...(item.kind === "image" ? [] : [{ title: say("粘贴为纯文本", "Paste as plain text"), shortcut: "shift+enter", run: () => paste({ id: item.id, plain: true }, item) }]),
     { title: say("复制", "Copy"), shortcut: "mod+enter", run: () => copy(item) },
     ...(item.kind === "link" && web(item) ? [{ title: say("打开链接", "Open link"), shortcut: "mod+o", run: () => openIt(item) }] : []),
-    ...(item.kind === "file" ? [{ title: say("在访达里显示", "Show in Finder"), shortcut: "mod+o", run: async () => reveal((await clipboard.files(item.id)).find((one) => one.exists)?.path) }] : []),
+    ...(item.kind === "file" ? [{ title: say("在访达中显示", "Show in Finder"), shortcut: "mod+o", run: async () => reveal((await clipboard.files(item.id)).find((one) => one.exists)?.path) }] : []),
     { title: item.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", part: "keep", run: async () => { if (item.pinned) await dropKey(item.id); await pin(item.id, !item.pinned); } },
     ...(item.pinned ? [
-      { title: say("在置顶里往前挪", "Move up in Pinned"), shortcut: "mod+alt+up", part: "keep" as const, run: () => movePin(item.id, -1) },
-      { title: say("在置顶里往后挪", "Move down in Pinned"), shortcut: "mod+alt+down", part: "keep" as const, run: () => movePin(item.id, 1) },
+      { title: say("在置顶中上移", "Move up in Pinned"), shortcut: "mod+alt+up", part: "keep" as const, run: () => movePin(item.id, -1) },
+      { title: say("在置顶中下移", "Move down in Pinned"), shortcut: "mod+alt+down", part: "keep" as const, run: () => movePin(item.id, 1) },
     ] : []),
     gather(all, ways),
-    { title: say("改名", "Rename"), shortcut: "mod+r", part: "keep", run: () => ways.rename(item) },
-    ...(hasText(item) && isSecret(item.text) ? [{ title: isOpen(item.id) ? say("打码显示", "Hide the secret") : say("显示完整内容", "Show the secret"), part: "keep" as const, run: () => flip(item.id) }] : []),
+    { title: say("重命名", "Rename"), shortcut: "mod+r", part: "keep", run: () => ways.rename(item) },
+    ...(hasText(item) && isSecret(item.text) ? [{ title: isOpen(item.id) ? say("隐藏内容", "Hide secret") : say("显示完整内容", "Show secret"), part: "keep" as const, run: () => flip(item.id) }] : []),
     ...(hasText(item) ? [{ title: say("编辑后粘贴", "Edit, then paste"), shortcut: "mod+e", part: "use" as const, run: () => ways.edit(item) }] : []),
     ...conversions(item).map((one) => ({ ...one, part: "use" as const })),
     { title: say("删除", "Delete"), shortcut: "ctrl+x", part: "drop", run: () => remove([item.id]) },
@@ -134,10 +134,10 @@ const SNIPPET = "atlas.snippets/new";
 const CHAT = "atlas.chat/chat";
 /** 面板和小窗的 ⌘K 里 Atlas 自己会列这两件，只有大窗口要加上。 */
 export const toSnippet = (item: Item): Deed => ({
-  title: say("存成文字片段", "Save as a snippet"), part: "keep",
-  run: async () => { if (!(await tools.open(SNIPPET, { text: await fullText(item.id) }))) toast(say("没有装“文字片段”，或者停用了", "Snippets isn’t installed, or it’s turned off"), true); },
+  title: say("存为文字片段", "Save as snippet"), part: "keep",
+  run: async () => { if (!(await tools.open(SNIPPET, { text: await fullText(item.id) }))) toast(say("“文字片段”未安装或已停用", "Snippets isn’t installed, or it’s turned off"), true); },
 });
 export const toAi = (item: Item): Deed => ({
-  title: say("拿它问 AI", "Ask AI about it"), part: "use",
-  run: async () => { if (!(await tools.open(CHAT, { text: await fullText(item.id) }))) toast(say("没有装“AI 对话”，或者停用了", "AI chat isn’t installed, or it’s turned off"), true); },
+  title: say("用 AI 提问", "Ask AI about this"), part: "use",
+  run: async () => { if (!(await tools.open(CHAT, { text: await fullText(item.id) }))) toast(say("“AI 对话”未安装或已停用", "AI chat isn’t installed, or it’s turned off"), true); },
 });

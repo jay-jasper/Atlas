@@ -39,7 +39,7 @@ test("调一个应用只说应用的；调回原样就不再记它", async () =>
   await app.press("label:静音 音乐");
   await app.wait(50);
   expect(sent.at(-1).wants).toEqual({ "a.music": { volume: 1, muted: true, device: "", name: "音乐" } });
-  await app.press("label:打开 音乐 的声音");
+  await app.press("label:取消静音 音乐");
   await app.wait(50);
   expect([sent.at(-1).wants, saved.wants]).toEqual([{}, {}]);
 });
@@ -53,26 +53,26 @@ test("记着的先后、固定的麦克风、应用音量，一打开工具就�
 });
 test("没答应看各应用，设备照样能用；没调成的写成话", async () => {
   const refused = await start({}, "show", { "audio.mixer": async () => { throw new Error("denied:audio.mix"); } }, false);
-  await refused.app.waitFor("声音从“内建扬声器”出来");
+  await refused.app.waitFor("正在通过“内建扬声器”播放");
   const { app, say } = await start({}, "show");
   await say("mixer", { apps: [{ ...APPS[0]!, failed: "unsupported:macos 14.2" }] });
-  await app.waitFor("没调成");
-  expect(app.count("label:要 macOS 14.2 或更新的系统")).toBe(1);
+  await app.waitFor("调节失败");
+  expect(app.count("label:需要 macOS 14.2 或更高版本")).toBe(1);
 });
 test("往前排、固定麦克风；首页卡片有设备也有在出声的应用", async () => {
   const { app, sent, cards } = await start({}, "show");
-  await app.press("label:耳机 往前排");
+  await app.press("label:上移 耳机");
   await app.wait(50);
   expect(sent.at(-1).order.out).toEqual(["bt", "spk", "agg"]);
-  await app.press("label:一直用 内建麦克风，耳机连上也不换");
+  await app.press("label:固定使用 内建麦克风，连接耳机时也不切换");
   await app.wait(50);
   expect(sent.at(-1)).toEqual({ to: "devices", keep: true, lock: "mic" });
-  expect(cards.at(-1).rows.map((row: any) => [row.id, row.note])).toEqual([["show", "40%"], ["mic", "麦克风开着"], ["a.music", "100%"]]);
+  expect(cards.at(-1).rows.map((row: any) => [row.id, row.note])).toEqual([["show", "40%"], ["mic", "麦克风已打开"], ["a.music", "100%"]]);
 });
 test("Windows 上推子到头是原来的音量，不能单独换设备", async () => {
   const { app, sent } = await start({ wants: { "a.music": { volume: 0.5, muted: false, device: "" } } }, "show", {}, true, "windows");
   await app.waitFor("50%");
-  expect(app.shows("label:音乐 从哪里放")).toBe(false);
+  expect(app.shows("label:音乐 的输出设备")).toBe(false);
   await app.press("label:静音 音乐");
   await app.wait(50);
   expect(sent.at(-1).wants["a.music"]).toMatchObject({ volume: 0.5, muted: true });

@@ -125,7 +125,7 @@ export async function receive(changes: SyncChange[], now = Date.now()): Promise<
       const id: string = crypto.randomUUID();
       copies.push(id);
       steps.push(
-        put(id, { ...drafted(mine), keyword: "", name: say(`${mine.name}（同步时被换掉的）`, `${mine.name} (replaced by sync)`) }, now),
+        put(id, { ...drafted(mine), keyword: "", name: say(`${mine.name}（同步时被替换的版本）`, `${mine.name} (replaced by sync)`) }, now),
         { sql: "UPDATE snippets SET deleted = ?2 WHERE id = ?1", params: [id, now] },
       );
     }

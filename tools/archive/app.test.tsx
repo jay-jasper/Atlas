@@ -19,7 +19,7 @@ test("解压选中的：一个要密码，别的照样解开，在访达里显�
   await app.waitUntil(() => of("ui.toast").length === 1);
   expect(of("archive.unpack").map((data) => [data.path, data.beside])).toEqual([["/包/甲.zip", "/包/甲.zip"], ["/包/乙.7z", "/包/乙.7z"]]);
   expect(of("files.reveal")[0]!.paths).toEqual(["/包/甲"]);
-  expect(of("ui.toast")[0]).toMatchObject({ text: "乙.7z 要密码，用“看压缩包里面”打开它", failed: true });
+  expect(of("ui.toast")[0]).toMatchObject({ text: "乙.7z 需要密码，请用“查看压缩包内容”打开", failed: true });
 });
 test("看里面，只解一个；要密码就问，填了再解", async () => {
   const { app, of, run } = await start(["/包/甲.zip"], {
@@ -29,7 +29,7 @@ test("看里面，只解一个；要密码就问，填了再解", async () => {
   await run("look");
   await app.waitFor("a.txt");
   await app.press("role:option[a.txt]");
-  await app.waitFor("这个压缩包有密码");
+  await app.waitFor("此压缩包需要密码");
   await app.type("label:密码", "密码1");
   await app.press("role:button[解压]");
   await app.waitUntil(() => of("files.reveal").length === 1);

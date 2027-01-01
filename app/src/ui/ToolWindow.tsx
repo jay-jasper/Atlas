@@ -177,6 +177,7 @@ export const toolWindow = {
     if (key === "escape") back();
     else if (key === "mod+k") openMenu();
     else if (key === "mod+,") openSettings();
+    else if (key === "mod+w") toolWindow.hide();
   },
 };
 
@@ -209,6 +210,7 @@ function ToolWindow() {
   keymap.bind("escape", back, always);
   keymap.bind("mod+k", openMenu, always);
   keymap.bind("mod+,", openSettings, always);
+  keymap.bind("mod+w", () => toolWindow.hide(), always);
   bindTool(idOf, typing, () => shown()?.shape === "bottom");
   effect(() => fit(chrome().beside ?? false));
   // 从表单回到列表，接着打字

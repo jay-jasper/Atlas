@@ -4,16 +4,16 @@ import { computed, type JSX, List, platform, signal, Text, View } from "nsh";
 import { format, Mistake, type Row, rowsOf } from "./tokens";
 
 const WHAT: Record<Mistake["what"], [string, string]> = {
-  end: ["还没写完，少了括号或者值", "It ends too early. A bracket or value is missing"],
-  unexpected: ["这里不该是这个", "This doesn’t belong here"],
-  string: ["这段文字的引号没配上，或者中间有换行", "This string isn’t closed, or contains a line break"],
-  key: ["这里要一个带双引号的键，也可能是多了逗号", "A quoted key goes here, or there is an extra comma"],
-  comma: ["前面少了逗号", "A comma is missing before this"],
-  extra: ["已经结束了，后面还有别的", "The JSON ended, but there is more after it"],
+  end: ["内容不完整，缺少括号或值", "It ends too early. A bracket or value is missing"],
+  unexpected: ["此处有意外的内容", "This doesn’t belong here"],
+  string: ["字符串的引号未成对，或中间有换行", "This string isn’t closed, or contains a line break"],
+  key: ["此处需要带双引号的键，或多了一个逗号", "A quoted key goes here, or there is an extra comma"],
+  comma: ["此处之前缺少逗号", "A comma is missing before this"],
+  extra: ["JSON 已结束，但后面还有其他内容", "The JSON ended, but there’s more after it"],
 };
 export const explain = (error: unknown) =>
   error instanceof Mistake
-    ? say(`第 ${error.line} 行第 ${error.column} 个字${error.near ? `“${error.near}”` : ""}：${WHAT[error.what][0]}`, `Line ${error.line}, column ${error.column}${error.near ? ` “${error.near}”` : ""}: ${WHAT[error.what][1]}`)
+    ? say(`第 ${error.line} 行第 ${error.column} 个字符${error.near ? `“${error.near}”` : ""}：${WHAT[error.what][0]}`, `Line ${error.line}, column ${error.column}${error.near ? ` “${error.near}”` : ""}: ${WHAT[error.what][1]}`)
     : String(error);
 
 /** 每一行，写错了的话错在哪。 */
@@ -50,7 +50,7 @@ export function Tree(props: { rows: Row[]; search: string; ink: Ink; empty?: JSX
   });
   const fold = (id: string) => closed.update((all) => new Set(all.has(id) ? [...all].filter((x) => x !== id) : [...all, id]));
   return (
-    <If when={shown().length} else={<Text style={{ paddingVertical: 24, fontSize: 13, textAlign: "center", color: props.ink.sub }}>{say("没有找到", "Nothing found")}</Text>}>
+    <If when={shown().length} else={<Text style={{ paddingVertical: 24, fontSize: 13, textAlign: "center", color: props.ink.sub }}>{say("未找到结果", "Nothing found")}</Text>}>
       <List each={shown()} estimatedItemSize={24} style={{ flex: 1 }}>
         {(item) => (
           <Each of={[item()]} key={(row) => row.id}>
@@ -62,7 +62,7 @@ export function Tree(props: { rows: Row[]; search: string; ink: Ink; empty?: JSX
   );
 }
 
-const MONO = platform.os === "macos" ? "Menlo" : "Consolas";
+const MONO = "Menlo, ui-monospace";
 function Line(props: { row: Row; ink: Ink; closed: boolean; searching: boolean; fold: () => void }) {
   const { row } = props;
   const holds = row.kind === "object" || row.kind === "array";

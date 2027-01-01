@@ -613,7 +613,7 @@ NSH 0.12（2026-12-30 发布）：2026-12-31 已经升了。代码没有要改�
 
 ## 17. 搬完以后
 
-- 72 个工具去掉了自带程序（`quicklinks` 带的是脚本，动手前漏数了）。还带着的 8 个：`record`、`capture`、`displays`、`spaces`、`keysound`、`packets`、`json`、`lan`。
+- 76 个工具去掉了自带程序（`quicklinks` 带的是脚本，动手前漏数了）。还带着的 4 个：`record`、`capture`、`packets`、`lan`。
 - 工具用 `openCommand` 打开自己时写的文件，和 `atlas://` 链接里带的文件，不算用户交来的：不然它写哪里就能读哪里。
 - 市场机器人的权限名单由 `sdk/list.py` 从 `permissions.rs` 生成到 `market/atlas-plugins/permissions.json`。
 - `processes.end` 和 `processes.quit` 都不动系统的和 Atlas 自己的程序。

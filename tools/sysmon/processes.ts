@@ -36,7 +36,7 @@ export function useEnding() {
       try {
         const done = await end(one, step === "force");
         if (done) toast(say(`${one.name} 已结束`, `${one.name} ended`));
-        else if (step === "force") toast(say("还是没能结束它", "It’s still running"), true);
+        else if (step === "force") toast(say("未能结束", "Couldn’t end it"), true);
         now.set(done || step === "force" ? null : { one, step: "force" });
       } catch (error) {
         now.set(null);
@@ -51,5 +51,5 @@ export type Endings = ReturnType<typeof useEnding>;
 export async function reveal(one: Target): Promise<void> {
   const path = (await processes.list({ near: [one.pid] })).find((p) => p.pid === one.pid && p.started === one.started)?.path ?? "";
   const place = one.app ? /^.*?\.app(?=\/)/.exec(path)?.[0] : /^(.*\.app)\/Contents\/MacOS\/[^/]+$/.exec(path)?.[1];
-  if (!path || !(await files.reveal(place ?? path))) throw new Error(say("它已经不在了", "It’s no longer running"));
+  if (!path || !(await files.reveal(place ?? path))) throw new Error(say("程序已不在运行", "It’s no longer running"));
 }

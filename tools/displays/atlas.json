@@ -5,15 +5,15 @@
     "en": "Display control"
   },
   "summary": {
-    "zh": "外接显示器的亮度、对比度、音量，不用按它的按钮；几块能一起调",
+    "zh": "在电脑上调节外接显示器的亮度、对比度和音量，可同步调节多台",
     "en": "Brightness, contrast and volume for external displays, without their buttons. Adjust several at once"
   },
   "about": {
-    "zh": "外接显示器的亮度、对比度、音量，在电脑上就能调，不用去摸它背后的按钮。\n\n有好几块屏时，一根滑块一起调，彼此差多少不变；想单独调的那块可以不算在里面。\n\n夜里嫌最低还是太亮，到底以后还能接着压暗，但不会黑到看不见。看不清时，按“恢复亮度”的快捷键马上变回来；拔掉显示器、退出 Atlas 也会自己恢复。\n\nMac 键盘上的亮度键也能管外接的那块，鼠标在哪块屏就调哪块。Windows 不把亮度键告诉别的应用；用 Windows，或者键盘上没有亮度键，可以给“亮一点”“暗一点”各设一个快捷键。\n\n还能让外接屏跟着内建屏一起变亮变暗；声音从显示器出、音量键不管用时，让音量键来调它。这两样在设置里打开。Mac 上按键那几样要“辅助功能”权限。",
-    "en": "Adjust the brightness, contrast and volume of an external display from your computer instead of the buttons behind it.\n\nWith several displays, one slider moves them all and keeps the difference between them. Leave out any you’d rather set on its own.\n\nIf the lowest setting is still too bright at night, keep going: the picture gets darker, but never too dark to see. The “Restore brightness” shortcut brings it right back, and so does unplugging a display or quitting Atlas.\n\nOn a Mac, the brightness keys can control it as well, following whichever screen the pointer is on. Windows doesn’t share those keys with other apps, so there, or if your keyboard has none, give “Brighter” and “Dimmer” a shortcut each.\n\nIn Settings you can also have external displays brighten and dim along with the built-in one, and let the volume keys work when sound plays through a display that the system can’t turn up or down. On a Mac, anything that uses keys needs the Accessibility permission."
+    "zh": "直接在电脑上调节外接显示器的亮度、对比度和音量，无需使用显示器背后的按钮。\n\n连接多台显示器时，可以用一个滑块同步调节，并保持彼此的亮度差；也可以将某台排除，单独调节。\n\n夜间如果最低亮度仍然过亮，可以继续调暗画面，但不会暗到无法看清。看不清屏幕时，按“恢复亮度”的快捷键可立即恢复；断开显示器或退出 Atlas 时也会自动恢复。\n\nMac 键盘上的亮度键也可以控制外接显示器，调节鼠标所在的那一台。Windows 不向其他应用提供亮度键；使用 Windows 或键盘没有亮度键时，可以为“提高亮度”和“降低亮度”分别设置快捷键。\n\n图标可以添加到菜单栏：点击调节每台显示器，在图标上滚动即可改变亮度。\n\n还可以让外接显示器跟随内建显示器的亮度变化；声音从显示器播放而音量键无效时，可以让音量键控制显示器。这两项在设置中打开。在 Mac 上，与按键有关的功能需要“辅助功能”权限。",
+    "en": "Adjust the brightness, contrast and volume of an external display from your computer instead of the buttons behind it.\n\nWith several displays, one slider moves them all and keeps the difference between them. Leave out any you’d rather set on its own.\n\nIf the lowest setting is still too bright at night, keep going: the picture gets darker, but never too dark to see. The “Restore brightness” shortcut brings it right back, and so does unplugging a display or quitting Atlas.\n\nOn a Mac, the brightness keys can control it as well, following whichever screen the pointer is on. Windows doesn’t share those keys with other apps, so there, or if your keyboard has none, set a shortcut for “Increase brightness” and “Decrease brightness”.\n\nAdd the icon to the menu bar to adjust each display with a click, or scroll on it to change the brightness.\n\nIn Settings you can also have external displays brighten and dim along with the built-in one, and let the volume keys work when sound plays through a display that the system can’t turn up or down. On a Mac, anything that uses keys needs the Accessibility permission."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.9",
   "category": "system",
   "platforms": [
     "macos",
@@ -25,7 +25,7 @@
     {
       "id": "show",
       "title": {
-        "zh": "调显示器",
+        "zh": "调节显示器",
         "en": "Adjust displays"
       },
       "mode": "view",
@@ -44,8 +44,8 @@
     {
       "id": "brighter",
       "title": {
-        "zh": "亮一点",
-        "en": "Brighter"
+        "zh": "提高亮度",
+        "en": "Increase brightness"
       },
       "mode": "action",
       "icon": "assets/brighter.svg",
@@ -60,8 +60,8 @@
     {
       "id": "dimmer",
       "title": {
-        "zh": "暗一点",
-        "en": "Dimmer"
+        "zh": "降低亮度",
+        "en": "Decrease brightness"
       },
       "mode": "action",
       "icon": "assets/dimmer.svg",
@@ -99,46 +99,98 @@
       "id": "follow",
       "type": "switch",
       "title": {
-        "zh": "外接屏跟着内建屏变亮变暗",
+        "zh": "外接显示器跟随内建显示器的亮度",
         "en": "External displays follow the built-in one"
       },
       "default": false,
       "note": {
-        "zh": "按比例变。单独调过外接屏，就从调好的样子接着跟。没勾“一起调”的不跟",
-        "en": "Changes in proportion. If you adjust an external display yourself, it carries on from there. Displays without “Together” ticked are left out"
+        "zh": "按比例变化。单独调节外接显示器后，会以新的亮度为基准继续跟随。未勾选“同步调节”的显示器不跟随。",
+        "en": "Changes in proportion. If you adjust an external display yourself, it carries on from there. Displays without “Together” selected are left out."
       }
     },
     {
       "id": "keys",
       "type": "switch",
       "title": {
-        "zh": "亮度键调鼠标所在的那块屏",
-        "en": "Brightness keys control the display under the mouse"
+        "zh": "亮度键控制鼠标所在的显示器",
+        "en": "Brightness keys control the display the pointer is on"
       },
       "default": false,
       "note": {
-        "zh": "要“辅助功能”权限",
+        "zh": "需要“辅助功能”权限",
         "en": "Needs Accessibility access"
-      }
+      },
+      "platforms": [
+        "macos"
+      ]
     },
     {
       "id": "volume",
       "type": "switch",
       "title": {
-        "zh": "音量键调显示器的音量",
+        "zh": "音量键控制显示器的音量",
         "en": "Volume keys control the display’s volume"
       },
       "default": false,
       "note": {
-        "zh": "只在声音从显示器出、系统自己调不了时才接管。要“辅助功能”权限",
-        "en": "Only when sound plays through a display that macOS can’t adjust. Needs Accessibility access"
-      }
+        "zh": "仅在声音从显示器播放且系统无法调节时生效。需要“辅助功能”权限。",
+        "en": "Only when sound plays through a display that macOS can’t adjust. Needs Accessibility access."
+      },
+      "platforms": [
+        "macos"
+      ]
+    },
+    {
+      "id": "volume",
+      "type": "switch",
+      "title": {
+        "zh": "音量键控制显示器的音量",
+        "en": "Volume keys control the display’s volume"
+      },
+      "default": false,
+      "note": {
+        "zh": "仅在声音从显示器播放，且系统无法直接调节显示器音量时生效",
+        "en": "Only when sound plays through a display whose own volume the system can’t change"
+      },
+      "platforms": [
+        "windows"
+      ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "点击可调节每台显示器的亮度和音量。在图标上滚动，调节鼠标所在显示器的亮度；点击中键恢复亮度。画面被调暗时，图标会显示月亮",
+      "en": "Click to adjust the brightness and volume of each display. Scroll on the icon to change the brightness of the display the pointer is on. Middle-click to restore brightness. A moon shows when the picture is dimmed"
+    },
+    "hears": [
+      "scroll",
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "show",
+        "symbol": "slider.horizontal.3"
+      },
+      "-",
+      {
+        "command": "brighter",
+        "icon": "assets/brighter.svg"
+      },
+      {
+        "command": "dimmer",
+        "icon": "assets/dimmer.svg"
+      },
+      {
+        "command": "restore",
+        "icon": "assets/restore.svg"
+      }
+    ]
+  },
   "permissions": {
-    "program": {
-      "zh": "和显示器说话来调亮度和音量，到最低以后把画面压暗，按键打开时会看音量键，Mac 上还有亮度键",
-      "en": "Talks to your displays to set brightness and volume, darkens the picture below the lowest setting, and watches the volume keys (on a Mac, the brightness keys too) if you turn that on"
+    "displays.control": {
+      "zh": "查看已连接的显示器，调节亮度、对比度和音量，达到最低亮度后可继续调暗画面；打开按键控制后，会监听音量键，在 Mac 上还会监听亮度键",
+      "en": "Sees your connected displays, sets their brightness, contrast and volume, darkens the picture below the lowest setting, and watches the volume keys (on a Mac, the brightness keys too) if you turn that on"
     }
   }
 }

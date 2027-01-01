@@ -55,10 +55,10 @@ test("Atlas 那边停了，改设置时重新开", async () => {
 test("让出按键的名单：没装的收着，能展开、能去掉", async () => {
   const { app, of } = await start({ yield: ["com.utmapp.UTM", "tv.parsec.www"] });
   await app.host.send("run", { command: "setup", input: null });
-  await app.waitFor("还有 2 个常见的，装上就算");
+  await app.waitFor("还有 2 个常见应用，安装后自动生效");
   expect(app.shows("UTM")).toBe(false);
-  await app.press("还有 2 个常见的，装上就算");
-  await app.press("label:去掉 UTM");
+  await app.press("还有 2 个常见应用，安装后自动生效");
+  await app.press("label:移除 UTM");
   expect(of("set")).toEqual([{ id: "yield", value: ["tv.parsec.www"] }]);
 });
 test("命令 dock 换成相反的", async () => {
@@ -82,30 +82,30 @@ test("设置窗口：点键，画里照着动；开关、换键都存；没给�
   await app.host.send("run", { command: "setup", input: null });
   await app.waitFor("id:overlay");
   const cards = () => ["城市漫步路线", "购物清单", "收件箱"].filter((title) => app.shows(`id:overlay >> ${title}`));
-  await app.press("label:b w l 打字就找，中文名打拼音或首字母");
+  await app.press("label:b w l 输入以查找，中文名支持拼音或首字母");
   expect(cards()).toEqual(["购物清单"]);
-  await app.press("label:Esc 不换了");
-  await app.press("label:Q Q 按两下，退出这个应用");
+  await app.press("label:Esc 取消");
+  await app.press("label:Q Q 按两次退出此应用");
   expect(cards()).toHaveLength(3);
-  expect(app.shows("再按一次 Q，退出“备忘录”")).toBe(true);
-  await app.press("label:Q Q 按两下，退出这个应用");
+  expect(app.shows("再按一次 Q 以退出“备忘录”")).toBe(true);
+  await app.press("label:Q Q 按两次退出此应用");
   expect(cards()).toEqual(["城市漫步路线", "收件箱"]);
   await app.press("role:switch[程序坞预览]");
-  await app.press("role:radio[⌘ Tab，代替系统的]");
-  await app.press("role:switch[也列别的桌面和全屏的窗口]");
-  await app.press("role:switch[鼠标指到就选中]");
+  await app.press("role:radio[⌘ Tab，代替系统自带的]");
+  await app.press("role:switch[包括其他桌面和全屏的窗口]");
+  await app.press("role:switch[鼠标指向时选中]");
   expect(of("set")).toEqual([{ id: "dock", value: true }, { id: "key", value: "cmd" }, { id: "away", value: false }, { id: "point", value: false }]);
   await app.press("role:radio[60]");
   expect([app.shows("id:crowd"), app.shows("id:overlay")]).toEqual([true, false]);
-  await app.press("label:Esc 不换了");
+  await app.press("label:Esc 取消");
   expect(app.shows("id:overlay")).toBe(true);
-  await app.press("label:让 Atlas 录屏");
+  await app.press("label:允许录屏…");
   await app.waitUntil(() => of("allow").length === 1);
 });
 test("找一个窗口：列不出来和没有找到分开说；不要别的桌面时少要一样", async () => {
   const { app, of } = await start({ away: false }, true, "limit:time");
   await app.host.send("run", { command: "windows", input: null });
-  await app.waitFor("列不出窗口：等太久了，停掉了");
+  await app.waitFor("无法列出窗口：等待时间过长，已停止");
   expect(of("all").at(-1)).toMatchObject({ away: false, bare: true, ignore: ["a.game"] });
 });
 test("找一个窗口：选了就切过去", async () => {
@@ -121,5 +121,5 @@ test("Windows 上只有换窗口：不碰任务栏，不列没窗口的应用，
   expect([of("switcher")[0].now.key, of("switcher")[0].now.bare, of("dock").length]).toEqual(["alt", false, 0]);
   await app.host.send("run", { command: "setup", input: null });
   await app.waitFor("id:overlay");
-  expect([app.shows("role:switch[程序坞预览]"), app.shows("role:radio[⌘ Tab，代替系统的]"), app.shows("让 Atlas 录屏"), app.shows("role:switch[也列别的桌面和全屏的窗口]")]).toEqual([false, false, false, true]);
+  expect([app.shows("role:switch[程序坞预览]"), app.shows("role:radio[⌘ Tab，代替系统自带的]"), app.shows("允许录屏…"), app.shows("role:switch[包括其他桌面和全屏的窗口]")]).toEqual([false, false, false, true]);
 });

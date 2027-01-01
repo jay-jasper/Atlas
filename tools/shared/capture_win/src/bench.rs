@@ -9,7 +9,7 @@ const EDGE: f64 = 20.0;
 const ROOM: f64 = WIDE - EDGE * 2.0;
 /// 能挑的背景。空的是不垫。
 pub const BACKS: [(Option<&str>, &str, &str); 9] = [
-    (None, "不加", "None"), (Some("auto"), "从图里取色", "From the picture"), (Some("#FFFFFF"), "白", "White"), (Some("#1E1F22"), "深灰", "Dark gray"), (Some("none"), "透明", "Transparent"),
+    (None, "无", "None"), (Some("auto"), "从图片取色", "From the image"), (Some("#FFFFFF"), "白", "White"), (Some("#1E1F22"), "深灰", "Dark gray"), (Some("none"), "透明", "Transparent"),
     (Some("#8EC5FC,#5B7FDB"), "天空", "Sky"), (Some("#F6D365,#F08A5D"), "落日", "Sunset"), (Some("#A8E6CF,#3A9188"), "湖水", "Lake"), (Some("#D9C2F0,#7A5BB5"), "薰衣草", "Lavender"),
 ];
 const RATIOS: [(f64, &str); 6] = [(0.0, ""), (16.0 / 9.0, "16:9"), (4.0 / 3.0, "4:3"), (1.0, "1:1"), (0.75, "3:4"), (9.0 / 16.0, "9:16")];
@@ -72,7 +72,7 @@ impl Side {
             put(What::Tip(say("比例", "Ratio")), EDGE, y, ROOM, 16.0);
             y += 20.0;
             for (n, (ratio, name)) in RATIOS.iter().enumerate() {
-                let name = if name.is_empty() { say("跟着图", "As is") } else { name.to_string() };
+                let name = if name.is_empty() { say("跟随图片", "Same as image") } else { name.to_string() };
                 put(What::Ratio(n, name, (self.last.ratio - ratio).abs() < 0.001), EDGE + (n % 3) as f64 * 77.0, y + (n / 3) as f64 * 30.0, 74.0, 26.0);
             }
             y += 70.0;
@@ -89,7 +89,7 @@ impl Side {
             }
             put(What::Give(say("复制给编程助手", "Copy for a coding agent")), EDGE, y + 6.0, ROOM, 32.0);
             y += 48.0;
-            let tip = say("复制的是文字：图存在哪、每个编号在图上的位置和你写的话。贴进 Claude Code、Codex 就能用", "Copies text: where the image is saved, where each number sits, and what you wrote. Paste it into Claude Code or Codex");
+            let tip = say("复制的是文字，包括图片的保存位置、每个编号在图中的位置和你写的说明。可粘贴到 Claude Code 或 Codex 中使用。", "Copies text: where the image is saved, where each number sits, and what you wrote. Paste it into Claude Code or Codex.");
             let lines = (measure(&tip, 11.0, false).w * 1.1 / ROOM).ceil();
             put(What::Tip(tip), EDGE, y, ROOM, lines * 16.0);
             y += lines * 16.0;
@@ -151,7 +151,7 @@ pub fn brief(file: &str, marks: &[Mark], all: Rect, dots: f64) -> String {
         let p = pt(((at.x - all.x) * dots).round(), ((at.y - all.y) * dots).round());
         format!("{}. (x {}, y {}) {}", m.number, p.x, p.y, m.text.trim()).trim_end().to_owned()
     });
-    [format!("{}{file}", say("看这张截图：", "Look at this screenshot: ")), say("图上标了编号，位置是像素，左上角是 0,0：", "It has numbered marks. Positions are pixels from the top left:")].into_iter().chain(lines).collect::<Vec<_>>().join("\n")
+    [format!("{}{file}", say("请看这张截图：", "Look at this screenshot: ")), say("图中标有编号，位置以像素为单位，左上角为 0,0：", "It has numbered marks. Positions are in pixels from the top left (0,0):")].into_iter().chain(lines).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

@@ -5,12 +5,12 @@
     "en": "Disk usage"
   },
   "summary": {
-    "zh": "什么东西占了地方，一层层点进去看；还能找出重复的文件和很久没动的大文件",
-    "en": "See what takes up space and drill in, then find duplicates and large files you’ve forgotten"
+    "zh": "逐层查看空间占用，并查找重复文件和长期未用的大文件",
+    "en": "See what takes up space folder by folder, and find duplicates and large files you no longer use"
   },
   "about": {
-    "zh": "磁盘满了，先看是什么占了地方。从大到小排，一层层点进去，直到找到那个文件夹。\n\n再选一个文件夹，找出里面内容一模一样的文件：先比大小，再比开头，最后比全部内容。每组至少留一份，移走以前再核对一遍。应用、照片图库里面的，还有没下载到本机的，都不碰。\n\n很久没动的大文件也能列出来，写清是上次打开还是上次修改，系统没记的就说不知道。\n\n什么都不会替你先勾上。选中的移到废纸篓，不直接删。",
-    "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one to blame.\n\nChoose a folder to find files with exactly the same content. It compares size, then the beginning, then everything. One copy of each always stays, and files are checked again before they move. Anything inside apps and photo libraries, or not downloaded to this computer, is left alone.\n\nIt also lists large files you haven’t touched in a long time, and says whether that’s when they were last opened or last modified. If the system has no record, it says so.\n\nNothing is ticked for you. What you select goes to the Trash rather than being deleted outright."
+    "zh": "磁盘空间不足时，可以先查看空间占用情况。文件夹从大到小排列，逐层打开即可找到占用最多的位置。\n\n选择一个文件夹，可以查找内容完全相同的文件：先比对大小，再比对开头，最后比对全部内容。每组至少保留一份，移动前会再次核对。应用和照片图库中的文件，以及未下载到本机的文件不受影响。\n\n还可以列出长期未用的大文件，并注明是上次打开时间还是上次修改时间；系统没有记录的会注明未知。\n\n不会自动选中任何文件。所选文件会移到废纸篓，而不是直接删除。",
+    "en": "When the disk is full, start with what’s taking the space. Folders are sorted by size, and you can click down until you find the one using the most.\n\nChoose a folder to find files with exactly the same content. It compares size, then the beginning, then everything. One copy of each always stays, and files are checked again before they move. Anything inside apps and photo libraries, or not downloaded to this computer, is left alone.\n\nIt also lists large files you haven’t touched in a long time, and says whether that’s when they were last opened or last modified. If the system has no record, it says so.\n\nNothing is selected for you. What you select goes to the Trash rather than being deleted outright."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -91,7 +91,7 @@
     {
       "id": "show",
       "title": {
-        "zh": "看磁盘占用",
+        "zh": "查看磁盘占用",
         "en": "See disk usage"
       },
       "mode": "view",
@@ -112,7 +112,7 @@
     {
       "id": "desk",
       "title": {
-        "zh": "找重复的文件",
+        "zh": "查找重复文件",
         "en": "Find duplicate files"
       },
       "mode": "window",
@@ -136,7 +136,7 @@
     {
       "id": "old",
       "title": {
-        "zh": "很久没动的大文件",
+        "zh": "长期未用的大文件",
         "en": "Large untouched files"
       },
       "mode": "action",
@@ -161,15 +161,15 @@
   ],
   "permissions": {
     "files.scan": {
-      "zh": "看文件夹和文件叫什么、有多大、上次什么时候用过，算出什么占了地方",
+      "zh": "读取文件夹和文件的名称、大小和上次使用时间，以显示空间占用情况",
       "en": "Reads the names and sizes of folders and files, and when they were last used, to show what takes up space"
     },
     "files.read:~": {
-      "zh": "你在一个文件夹里找重复时，比较里面的文件是不是一模一样",
+      "zh": "查找重复文件时，比对所选文件夹中的文件内容是否相同",
       "en": "Compares files in a folder when you look for duplicates in it"
     },
     "files.tidy": {
-      "zh": "把你选的移到废纸篓",
+      "zh": "将你选择的文件移到废纸篓",
       "en": "Moves what you pick to the Trash"
     }
   }

@@ -252,9 +252,9 @@ impl Face {
     fn show(&mut self, card: Card) {
         let chinese = lock(&STATE).jobs.values().any(|one| one.1);
         let plain = match (card.how, chinese) {
-            (How::Hold, true) => "按住才生效",
+            (How::Hold, true) => "按住以确认",
             (How::Hold, false) => "Hold to confirm",
-            (_, true) => "再按一次才生效",
+            (_, true) => "再按一次以确认",
             (_, false) => "Press again to confirm",
         };
         let app = front::name(&front::front());

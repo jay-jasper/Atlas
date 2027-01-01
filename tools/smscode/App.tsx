@@ -2,11 +2,11 @@ import { AtlasError, clipboard, insert, List, messages, notify, say, searchText,
 import { effect, signal } from "nsh";
 
 const allow = () => system.guide("disk");
-const needs = () => say("要在系统设置的“完全磁盘访问权限”里允许 Atlas，才读得到短信", "Allow Atlas under Full Disk Access in System Settings so it can read your messages");
+const needs = () => say("请在系统设置的“完全磁盘访问权限”中允许 Atlas，才能读取短信", "Allow Atlas under Full Disk Access in System Settings so it can read your messages");
 const isLocked = (error: unknown) => error instanceof AtlasError && error.code === "system";
 const copy = async ({ code }: TextCode) => {
   await clipboard.write({ text: code, secret: true });
-  toast(say("已复制，剪贴板历史不会记下来", "Copied. It stays out of clipboard history"));
+  toast(say("已复制，不会记入剪贴板历史", "Copied. It stays out of clipboard history."));
 };
 
 function Show() {
@@ -37,14 +37,14 @@ function Show() {
       title={(one) => one.code}
       detail={(one) => [one.from, ago(one.at)].filter(Boolean).join("  ")}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("找验证码、号码", "Find a code or number")}
+      placeholder={say("查找验证码或号码", "Find a code or number")}
       status={all() && !problem() ? say("过去 24 小时", "Last 24 hours") : ""}
-      empty={all() === null ? "" : locked() ? needs() : problem() ? problem() : searchText().trim() ? say("没有找到", "Nothing found") : say("过去 24 小时没有收到短信验证码。iPhone 上要打开“短信转发”", "No codes in the last 24 hours. Text Message Forwarding has to be on in your iPhone’s settings")}
+      empty={all() === null ? "" : locked() ? needs() : problem() ? problem() : searchText().trim() ? say("没有找到", "Nothing found") : say("过去 24 小时没有收到短信验证码。请确认 iPhone 上已打开“短信转发”。", "No codes in the last 24 hours. Make sure Text Message Forwarding is on in your iPhone’s settings.")}
       actions={(one) => [
         { title: say("填入", "Fill in"), run: () => insert({ text: one.code, secret: true, restore: true }) },
         { title: say("复制", "Copy"), shortcut: "shift+enter", run: () => copy(one) },
       ]}
-      always={[...(locked() ? [{ title: say("打开“完全磁盘访问权限”", "Open Full Disk Access"), run: allow }] : []), { title: say("再读一遍", "Read again"), shortcut: "mod+r", run: load }]}
+      always={[...(locked() ? [{ title: say("打开“完全磁盘访问权限”", "Open Full Disk Access"), run: allow }] : []), { title: say("重新读取", "Read again"), shortcut: "mod+r", run: load }]}
     />
   );
 }
@@ -61,7 +61,7 @@ async function paste() {
 }
 async function arrived({ code, from }: TextCode) {
   await clipboard.write({ text: code, secret: true });
-  await notify({ id: "code", title: say("验证码复制好了", "Code copied"), body: from ? say(`来自 ${from}，可以粘贴了`, `From ${from}. Ready to paste`) : undefined, silent: true });
+  await notify({ id: "code", title: say("验证码已复制", "Code copied"), body: from ? say(`来自 ${from}，可以粘贴了`, `From ${from}. Ready to paste.`) : undefined, silent: true });
 }
 tool({ paste: { run: paste }, list: { view: () => <Show /> } }, () => {
   let listening: Promise<() => void> | undefined;
@@ -81,7 +81,7 @@ tool({ paste: { run: paste }, list: { view: () => <Show /> } }, () => {
       () => {
         if (listening !== mine) return;
         listening = undefined;
-        setProblem(say("没法接着听新短信了。把“一收到就复制好”关掉再打开试试", "Stopped listening for new messages. Turn “Copy codes as they arrive” off and on again"));
+        setProblem(say("已停止监测新短信。请将“收到后自动复制”关闭后重新打开。", "Stopped checking for new messages. Turn “Copy codes as they arrive” off and on again."));
       },
     );
     listening = mine;

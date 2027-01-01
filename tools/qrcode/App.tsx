@@ -17,7 +17,7 @@ function Make(props: { text?: string }) {
     const now = text();
     const mine = ++round;
     if (!now) return image.set(null);
-    if (new TextEncoder().encode(now).length > MOST) return problem.set(say("太长了，扫码会很难。换成网址试试", "Too long to scan well. Try a link instead"));
+    if (new TextEncoder().encode(now).length > MOST) return problem.set(say("内容太长，不易扫描。可以改用网址。", "Too long to scan well. Try a link instead."));
     vision.showCode(now).then(
       (made) => mine === round && (image.set(made), problem.set("")),
       (error: Error) => mine === round && problem.set(error.message),
@@ -28,13 +28,13 @@ function Make(props: { text?: string }) {
       placeholder: say("网址或一段文字", "A link or some text"),
       actions: image() && text() && !problem() ? [
         { title: say("复制图片", "Copy image"), run: async () => { await clipboard.write({ image: (await vision.makeCode(text(), BIG)).path }); toast(say("已复制", "Copied")); } },
-        { title: say("存到下载文件夹", "Save to Downloads"), shortcut: "mod+s", run: async () => files.reveal(await keep(await vision.makeCode(text(), BIG), `~/Downloads/${say("二维码", "QR code")}.png`)) },
+        { title: say("保存到“下载”文件夹", "Save to Downloads"), shortcut: "mod+s", run: async () => files.reveal(await keep(await vision.makeCode(text(), BIG), `~/Downloads/${say("二维码", "QR code")}.png`)) },
       ] : [],
     }),
   );
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
-      <If when={!problem() && image() && text()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{problem() || say("打字就会出现二维码", "Type and the code appears")}</Text>}>
+      <If when={!problem() && image() && text()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{problem() || say("输入内容后显示二维码", "Type something to see its QR code")}</Text>}>
         <Image src={image()!} accessibilityLabel={say("二维码", "QR code")} style={{ width: 240, height: 240, borderRadius: 8 }} />
       </If>
     </View>
@@ -66,7 +66,7 @@ tool({
       const shot = await screen.pick();
       if (!shot) return;
       const found = await vision.codes(shot).finally(() => release(shot));
-      if (!found.length) return toast(say("这块地方没有认出二维码", "No code found there"), true);
+      if (!found.length) return toast(say("所选区域没有识别到二维码", "No QR code found in that area"), true);
       codes.set(found);
       openCommand("make", { id: "codes" });
     },

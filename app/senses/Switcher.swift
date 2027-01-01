@@ -314,15 +314,15 @@ final class Switcher {
     // MARK: 画
     private func note() -> String {
         let say = job.words
-        if typingSecret { return say("正在输密码：Tab 换，松手切过去。关窗口和退出先停用", "Typing a password: Tab to move, let go to switch. Close and quit are paused") }
+        if typingSecret { return say("正在输入密码：按 Tab 切换，松开后前往。关闭窗口和退出已暂停", "Typing a password: Tab to move, let go to switch. Close and quit are paused") }
         if let quitting { return say("再按一次 Q，退出“\(quitting.localizedName ?? "")”", "Press Q again to quit \(quitting.localizedName ?? "")") }
         if !sorry.isEmpty { return sorry }
         if typing.busy {
-            if typing.text.isEmpty { return say("找窗口：接着打字", "Find a window: keep typing") }
-            return list.isEmpty ? say("没有窗口叫“\(typing.text)”", "No window matches “\(typing.text)”") : say("找：\(typing.text)", "Find: \(typing.text)")
+            if typing.text.isEmpty { return say("查找窗口：继续输入", "Find a window: keep typing") }
+            return list.isEmpty ? say("没有匹配“\(typing.text)”的窗口", "No window matches “\(typing.text)”") : say("查找：\(typing.text)", "Find: \(typing.text)")
         }
-        if list.count > 40 { return say("窗口很多，直接打字更快　　W 关窗口　　Q 退出", "Lots of windows. Typing is quicker     W close     Q quit") }
-        return say("打字就能找　　W 关窗口　　M 最小化　　H 隐藏　　Q 退出", "Type to find     W close     M minimize     H hide     Q quit")
+        if list.count > 40 { return say("窗口较多，输入名称查找更快　　W 关闭窗口　　Q 退出", "Lots of windows. Typing is quicker     W close     Q quit") }
+        return say("输入以查找　　W 关闭窗口　　M 最小化　　H 隐藏　　Q 退出", "Type to find     W close     M minimize     H hide     Q quit")
     }
     private func draw() {
         let (screen, first) = (mouseScreen, !view.shown)
@@ -406,7 +406,7 @@ final class Switcher {
         // 输密码时按的字不该到这里来，来了也不关、不退
         if typingSecret, step == .close || step == .quit || step == .ask { return redraw() }
         if one.window == nil, step == .close || step == .minimize {
-            sorry = one.spot == .empty ? say("它没有窗口。要退出，按两下 Q", "It has no windows. Press Q twice to quit it") : one.spot == .full || one.spot == .away ? say("它在别的桌面，先切过去再关", "It’s on another desktop. Switch to it first") : say("这个应用没有反应", "This app isn’t responding")
+            sorry = one.spot == .empty ? say("此应用没有窗口。按两次 Q 可退出", "It has no windows. Press Q twice to quit it") : one.spot == .full || one.spot == .away ? say("窗口在其他桌面，请先切换过去再关闭", "It’s on another desktop. Switch to it before closing") : say("此应用没有响应", "This app isn’t responding")
             return redraw()
         }
         // 去问别的应用，它卡着时要等，不能占着收键的这条线

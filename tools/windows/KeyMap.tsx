@@ -7,7 +7,7 @@ import { FRAMES } from "./moves";
 import { Thumb } from "./parts";
 
 const WIDTH = 380;
-const SHORT: Record<string, () => string> = { center: () => say("居中", "Center"), restore: () => say("放回去", "Undo"), "next-screen": () => say("下一块屏", "Next display") };
+const SHORT: Record<string, () => string> = { center: () => say("居中", "Center"), restore: () => say("撤销", "Undo"), "next-screen": () => say("下一屏", "Next display") };
 /** 数字键选的：用户自己的位置和布局。 */
 export interface Extra {
   id: string;
@@ -44,7 +44,7 @@ export function KeyMap(props: KeyMapProps) {
   return (
     <View style={{ padding: 14, gap: 11 }}>
       <Text testID="map-title" style={{ paddingHorizontal: 2, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>
-        {over() ? nameOf(over()!) : active ? (props.front ? say(`再按一个键，放好“${props.front.name}”`, `Press a key to place ${props.front.name}`) : say("再按一个键", "Press a key")) : rows.length ? say("按着 ⌃⌥ 再按", "Keep holding ⌃⌥ and press") : say("还没有用 ⌃⌥ 开头的快捷键", "No shortcuts start with ⌃⌥ yet")}
+        {over() ? nameOf(over()!) : active ? (props.front ? say(`按一个键放置“${props.front.name}”`, `Press a key to place ${props.front.name}`) : say("按一个键", "Press a key")) : rows.length ? say("按住 ⌃⌥ 的同时按键", "Keep holding ⌃⌥ and press") : say("还没有以 ⌃⌥ 开头的快捷键", "No shortcuts start with ⌃⌥ yet")}
       </Text>
       <View style={{ gap: 6 }}>
         <Each of={rows} key={(row) => row[0]!}>
@@ -75,7 +75,7 @@ export function KeyMap(props: KeyMapProps) {
           </Each>
         </View>
       </If>
-      <If when={active}><Text style={{ paddingHorizontal: 2, fontSize: 11, color: page().sub }}>{keyOf("keys")?.keys ? say(`按 esc 走开。${label(keyOf("keys")!.keys)} 随时叫它出来`, `Press esc to leave. ${label(keyOf("keys")!.keys)} brings this back`) : say("按 esc 走开", "Press esc to leave")}</Text></If>
+      <If when={active}><Text style={{ paddingHorizontal: 2, fontSize: 11, color: page().sub }}>{keyOf("keys")?.keys ? say(`按 Esc 关闭。按 ${label(keyOf("keys")!.keys)} 可随时显示`, `Press Esc to close. Press ${label(keyOf("keys")!.keys)} to show it again`) : say("按 Esc 关闭", "Press Esc to close")}</Text></If>
     </View>
   );
 }

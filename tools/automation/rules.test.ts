@@ -2,7 +2,7 @@ import { expect, test } from "nsh/test";
 import awake from "../awake/atlas.json";
 import syscmd from "../syscmd/atlas.json";
 import { type Done, inTime, noted, type Only, sayOnly, type State, unmet } from "./only";
-import { cleanLinks, lacks, sayThen, sayWhen, TEMPLATES, THENS, WHENS } from "./rules";
+import { cleanLinks, lacks, sayThen, sayWhen, offered, TEMPLATES, THENS, WHENS } from "./rules";
 
 test("只去掉追踪参数，别的一个字不动", () => {
   expect(cleanLinks("看 https://a.com/x?utm_source=q&id=3&fbclid=9#top 这个")).toBe("看 https://a.com/x?id=3#top 这个");
@@ -78,10 +78,10 @@ test("附加条件要全对上；读不到的当作没对上，也说得出来",
 test("没做的记一条，连着同一个原因合起来，不把别的挤掉", () => {
   const skip = (name: string, text: string): Done => ({ at: 1, name, ok: true, text, skip: true });
   let log: Done[] = [];
-  for (const one of [skip("a", "没插电"), { at: 2, name: "b", ok: true, text: "做了" }, skip("a", "没插电"), skip("a", "没插电")]) log = noted(log, one);
+  for (const one of [skip("a", "未接通电源"), { at: 2, name: "b", ok: true, text: "已完成" }, skip("a", "未接通电源"), skip("a", "未接通电源")]) log = noted(log, one);
   expect(log.map((one) => [one.name, one.times ?? 1])).toEqual([["a", 3], ["b", 1]]);
   log = noted(log, skip("a", "不在时段里"));
-  log = noted(noted(log, { at: 3, name: "a", ok: true, text: "做了" }), skip("a", "不在时段里"));
+  log = noted(noted(log, { at: 3, name: "a", ok: true, text: "已完成" }), skip("a", "不在时段里"));
   expect(log.length).toBe(5);
 });
 test("日历规则说得清楚；没填完的条件拦得住；旧规则照样能用", () => {
@@ -90,4 +90,10 @@ test("日历规则说得清楚；没填完的条件拦得住；旧规则照样�
   expect(new Set(["before", "start", "end"].map((moment) => sayWhen({ kind: "event", moment: moment as never }, id))).size).toBe(3);
   expect([[{ kind: "running" }], [{ kind: "time" }], [{ kind: "time", days: "pick", week: [] }], [{ kind: "time", from: "9", to: "10:00" }]].every((only) => lacks(rule({ only })) !== "")).toBe(true);
   expect(lacks(rule({ only: [{ kind: "power" }, { kind: "time", days: "work" }] }))).toBe("");
+});
+test("Windows 上不列日历、快捷指令和写着 Mac 应用的模板", () => {
+  const { whens, thens, templates } = offered(true);
+  expect([whens.length, thens.length, templates.length]).toEqual([WHENS.length - 1, THENS.length - 1, 9]);
+  expect(JSON.stringify(templates).includes("com.apple")).toBe(false);
+  expect(offered(false).templates.length).toBe(TEMPLATES.length);
 });

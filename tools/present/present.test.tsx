@@ -41,9 +41,9 @@ async function start(settings: object = {}, refuse: string[] = []) {
 test("只用按键显示：只开它自己，不碰桌面图标和勿扰", async () => {
   const { of, run } = await start();
   await run("keys");
-  expect([of("open"), of("look"), of("toast").at(-1)]).toEqual([["input.show"], [{ all: false, place: "bottom" }], "按的快捷键会显示在屏幕上"]);
+  expect([of("open"), of("look"), of("toast").at(-1)]).toEqual([["input.show"], [{ all: false, place: "bottom" }], "按下的快捷键会显示在屏幕上"]);
   await run("keys");
-  expect([of("close"), of("toast").at(-1), of("widget").at(-1)]).toEqual([["input.show"], "按键显示关了", []]);
+  expect([of("close"), of("toast").at(-1), of("widget").at(-1)]).toEqual([["input.show"], "按键显示已关闭", []]);
 });
 test("光圈和聚光灯是同一层，都关了才收", async () => {
   const { of, run } = await start();
@@ -64,10 +64,10 @@ test("演示模式：一起打开选好的；结束时关掉它打开的，本�
   await run("halo");
   await run("toggle");
   expect(of("open")).toEqual(["overlay.pointer", "input.show", "system.awake", "system.stage"]);
-  expect([of("look").at(-2), of("look").at(-1), of("widget").at(-1), of("toast").at(-1)]).toEqual([{ screen: true }, { icons: true, focus: false }, ["stop", "keys", "halo"], "屏幕不会自己变黑，桌面图标藏起来了，按键显示开了"]);
+  expect([of("look").at(-2), of("look").at(-1), of("widget").at(-1), of("toast").at(-1)]).toEqual([{ screen: true }, { icons: true, focus: false }, ["stop", "keys", "halo"], "屏幕保持常亮，桌面图标已隐藏，按键显示已打开"]);
   await run("spot");
   await run("toggle");
-  expect([of("close"), of("restore").length, of("widget").at(-1), of("toast").at(-1)]).toEqual([["input.show", "system.awake", "system.stage"], 1, ["halo"], "演示结束，都恢复原样了"]);
+  expect([of("close"), of("restore").length, of("widget").at(-1), of("toast").at(-1)]).toEqual([["input.show", "system.awake", "system.stage"], 1, ["halo"], "演示已结束，所有设置已恢复原样"]);
   await run("toggle");
   expect(of("open").filter((name: string) => name === "system.stage")).toHaveLength(2);
 });
@@ -75,12 +75,12 @@ test("没选要改系统的，就不去动", async () => {
   const { of, run } = await start({ awake: false, icons: false, withSpot: true });
   await run("toggle");
   await run("toggle");
-  expect([of("open"), of("close"), of("restore"), of("toast")]).toEqual([["overlay.pointer"], ["overlay.pointer"], [], ["演示模式开了，聚光灯开了", "演示结束"]]);
+  expect([of("open"), of("close"), of("restore"), of("toast")]).toEqual([["overlay.pointer"], ["overlay.pointer"], [], ["演示模式已打开，聚光灯已打开", "演示已结束"]]);
 });
 test("没允许藏图标：别的照样开，说清哪样没成", async () => {
   const { of, run } = await start({}, ["system.stage"]);
   await run("toggle");
-  expect(of("toast").at(-1)).toBe("屏幕不会自己变黑。桌面图标没藏起来");
+  expect(of("toast").at(-1)).toBe("屏幕保持常亮。未能隐藏桌面图标");
   await run("toggle");
   expect([of("close"), of("restore")]).toEqual([["system.awake"], []]);
 });
@@ -88,7 +88,7 @@ test("Atlas 那边保持不下去了：结束演示，都还原", async () => {
   const { of, run, ends } = await start();
   await run("toggle");
   await ends("system.stage", "failed:restarted");
-  expect([of("restore").length, of("widget").at(-1), of("toast").at(-1)]).toEqual([1, [], "演示结束，都恢复原样了"]);
+  expect([of("restore").length, of("widget").at(-1), of("toast").at(-1)]).toEqual([1, [], "演示已结束，所有设置已恢复原样"]);
 });
 test("停用以前先还原", async () => {
   const { app, of, run } = await start();
@@ -117,5 +117,5 @@ test("窗口：现在开的和演示时开的分开；选了勿扰才去查快�
   await app.press("label:演示时打开勿扰");
   expect(of("set")).toEqual([{ id: "withKeys", value: true }, { id: "focus", value: true }]);
   await app.host.send("settings", { ...FIRST, focus: true } as never);
-  await app.waitUntil(() => of("ready").length > 0 && app.shows("再查一次"));
+  await app.waitUntil(() => of("ready").length > 0 && app.shows("重新检查"));
 });

@@ -48,10 +48,10 @@ async function teach({ id, keyword, apps }: Snippet): Promise<void> {
   const times = JSON.parse((await Storage.getItem(taught)) ?? "{}") as Record<string, number>;
   if ((times[id] ?? 0) >= 3) return;
   await Storage.setItem(taught, JSON.stringify({ ...times, [id]: (times[id] ?? 0) + 1 }));
-  toast(say(`下次直接打 ${keyword}`, `Next time, just type ${keyword}`));
+  toast(say(`下次可直接输入 ${keyword}`, `Next time, just type ${keyword}`));
 }
 
-const LOST = () => say("没有放进去，内容已复制，按 ⌘V 粘贴", "It wasn’t inserted. The text is copied, press ⌘V to paste");
+const LOST = () => say("未能插入，内容已复制，请按 ⌘V 粘贴", "Couldn’t insert it. The text is copied, so press ⌘V to paste");
 /** 换掉用户打的缩写。填表时光标挪走了、或者用户换了应用，就不换，内容留在剪贴板里。 */
 async function swap(id: string, content: { text: string; html?: string; cursor?: number }): Promise<boolean> {
   try {
@@ -160,30 +160,30 @@ function Search(props: { fill?: string }) {
         detail={(s) => s.keyword}
         preview={(s) => <Preview snippet={s} />}
         text={(s) => s.body}
-        placeholder={say("找片段，名字、缩写、内容都行", "Find by name, keyword, or content")}
+        placeholder={say("按名称、缩写或内容搜索", "Search by name, keyword or content")}
         selectFirst={searchText() !== ""}
         status={paused() ? pauseNote() : say("文字片段", "Snippets")}
-        empty={searchText() || filter() ? say("没有找到", "Nothing found") : say("还没有片段。按 ⌘N 新建一个，或者运行“导入文字片段”", "No snippets yet. Press ⌘N to make one, or run “Import snippets”")}
+        empty={searchText() || filter() ? say("没有找到", "Nothing found") : say("还没有片段。按 ⌘N 新建，或运行“导入文字片段”", "No snippets yet. Press ⌘N to create one, or run “Import snippets”")}
         header={
           <View style={{ paddingHorizontal: 12, paddingBottom: 6 }}>
             <Choices label={say("标签", "Tag")} value={filter()} options={options()} onChange={filter.set} />
           </View>
         }
         actions={(s) => s.deleted !== null ? [
-          { title: say("找回", "Recover"), run: () => recover(s) },
-          { title: say("彻底删除", "Delete for good"), shortcut: "ctrl+x", run: () => erase(s.id) },
+          { title: say("恢复", "Restore"), run: () => recover(s) },
+          { title: say("彻底删除", "Delete permanently"), shortcut: "ctrl+x", run: () => erase(s.id) },
         ] : [
           { title: say("插入", "Insert"), run: () => paste(s) },
           { title: say("复制", "Copy"), shortcut: "mod+enter", run: () => copy(s) },
           { title: say("编辑", "Edit"), shortcut: "mod+e", run: () => inner.set({ kind: "edit", snippet: s }) },
-          { title: say("再建一个一样的", "Duplicate"), shortcut: "mod+d", run: () => save({ ...draftOf(s), name: `${s.name} 2`, keyword: "" }) },
+          { title: say("复制为新片段", "Duplicate"), shortcut: "mod+d", run: () => save({ ...draftOf(s), name: `${s.name} 2`, keyword: "" }) },
           { title: s.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+shift+p", run: () => pin(s.id, !s.pinned) },
           { title: say("删除", "Delete"), shortcut: "ctrl+x", run: async () => {
             await remove(s.id);
-            toast(say(`已删除，${KEPT_DAYS} 天内可以在“最近删除”里找回`, `Deleted. You can recover it for ${KEPT_DAYS} days`));
+            toast(say(`已删除，${KEPT_DAYS} 天内可在“最近删除”中恢复`, `Deleted. You can restore it from “Recently deleted” for ${KEPT_DAYS} days`));
           } },
         ]}
-        always={[{ title: say("新建", "New"), shortcut: "mod+n", run: () => openCommand("new") }, { title: say("换一个标签", "Next tag"), shortcut: "mod+p", run: next }]}
+        always={[{ title: say("新建", "New"), shortcut: "mod+n", run: () => openCommand("new") }, { title: say("切换标签", "Next tag"), shortcut: "mod+p", run: next }]}
       />
     }>
       {(open) => {
@@ -225,7 +225,7 @@ function Fill(props: { snippet: Snippet }) {
   const result = resource(() => values(), (now) => make(props.snippet, now, held?.manner));
   const go = () => {
     const [first] = missing();
-    if (first) return toast(say(`还没填：${label(first, args)}`, `Fill in: ${label(first, args)}`), true);
+    if (first) return toast(say(`请填写：${label(first, args)}`, `Fill in: ${label(first, args)}`), true);
     return put(props.snippet, values());
   };
   const many = args.some((a) => a.type === "lines");
@@ -250,7 +250,7 @@ function Fill(props: { snippet: Snippet }) {
   );
 }
 const label = (arg: Argument, all: Argument[]) =>
-  (arg.name.startsWith("#") ? (all.length > 1 ? say(`第 ${arg.name.slice(1)} 处`, `Field ${arg.name.slice(1)}`) : say("内容", "Text")) : arg.name) + (arg.default === "" ? say("（可以不填）", " (optional)") : "");
+  (arg.name.startsWith("#") ? (all.length > 1 ? say(`字段 ${arg.name.slice(1)}`, `Field ${arg.name.slice(1)}`) : say("内容", "Text")) : arg.name) + (arg.default === "" ? say("（选填）", " (optional)") : "");
 
 /** 新建和编辑。`snippet` 没写就是新建。 */
 function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
@@ -266,8 +266,8 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
   const text = codeless(() => draft().body, (body) => set({ body }));
   const store = async () => {
     const now = draft();
-    if (!now.body) return toast(say("内容是空的", "The text is empty"), true);
-    if (now.body.length > LONGEST) return toast(say(`内容最多 ${LONGEST} 个字`, `The text can have up to ${LONGEST} characters`), true);
+    if (!now.body) return toast(say("内容为空", "The text is empty"), true);
+    if (now.body.length > LONGEST) return toast(say(`内容最多 ${LONGEST} 个字符`, `The text can have up to ${LONGEST} characters`), true);
     const refused = refusal(now.keyword, old?.id, now.apps);
     if (refused) return toast(refused, true);
     await save(now, old?.id);
@@ -280,8 +280,8 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
       <If when={twin()}>
         {(one) => (
           <View role="status" style={{ gap: 8, flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: colors().text }}>{one().keyword ? say(`已经有一条一样的，打 ${one().keyword} 就行`, `You already have this one. Type ${one().keyword}`) : say(`已经有一条一样的：“${one().name}”`, `You already have this one: “${one().name}”`)}</Text>
-            <Button title={say("去看看", "Show it")} onPress={() => openWindow("library", { id: one().id })} />
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: colors().text }}>{one().keyword ? say(`已有相同的片段，输入 ${one().keyword} 即可使用`, `You already have this snippet. Type ${one().keyword} to use it`) : say(`已有相同的片段：“${one().name}”`, `You already have this snippet: “${one().name}”`)}</Text>
+            <Button title={say("查看", "Show")} onPress={() => openWindow("library", { id: one().id })} />
           </View>
         )}
       </If>
@@ -293,24 +293,24 @@ function Edit(props: { snippet?: Snippet; text?: string; done: () => void }) {
           <If when={!every()}><Button title={say("更多", "More")} onPress={() => every.set(true)} /></If>
         </View>
       </If>
-      <Field label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id, draft().apps) ?? (quick ? say("打完按 ↩ 就存好，空着也行", "Press ↩ to save. You can leave it empty") : undefined)}>
+      <Field label={say("缩写", "Keyword")} note={keywordNote(draft().keyword, old?.id, draft().apps) ?? (quick ? say("输入后按 ↩ 保存，可留空", "Press ↩ to save. You can leave it empty") : undefined)}>
         <Input
           testID="keyword" autoFocus={quick} submitBehavior="submit" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("缩写", "Keyword")} placeholder={say("例如 ;dz", "Such as ;addr")}
           value={draft().keyword} onChange={({ value }) => set({ keyword: value })} onFocus={() => typing.set(true)} onBlur={() => typing.set(false)}
           style={{ height: 30, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1, borderColor: colors().selected, fontSize: 14, fontFamily: "ui-monospace", color: colors().text, backgroundColor: colors().land, placeholderColor: colors().sub }}
         />
       </Field>
-      <If when={all()} else={<View style={{ flexDirection: "row" }}><Button title={say("名字、标签和更多", "Name, tags and more")} onPress={() => all.set(true)} /></View>}>
+      <If when={all()} else={<View style={{ flexDirection: "row" }}><Button title={say("名称、标签等", "Name, tags and more")} onPress={() => all.set(true)} /></View>}>
         <If when={quick}><Name draft={draft()} set={set} /></If>
-        <TextField testID="tags" label={say("标签", "Tags")} note={say("几个标签用逗号分开", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
-        <Toggle label={say("带格式", "Formatted")} note={say("用 Markdown 写：**粗体**、*斜体*、[文字](网址)、- 列表", "Write it in Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
-        <If when={/[a-z]/i.test(draft().keyword)}><Toggle label={say("跟着打的大小写变", "Match the case I type")} note={say("缩写第一个字母打成大写，结果开头也大写；全打大写，结果全大写", "Capitalize the keyword to capitalize the text. All caps gives all caps")} value={draft().cased} onChange={(cased) => set({ cased })} /></If>
+        <TextField testID="tags" label={say("标签", "Tags")} note={say("多个标签用逗号分隔", "Separate tags with commas")} value={draft().tags} onChange={(tags) => set({ tags })} />
+        <Toggle label={say("带格式", "Formatted")} note={say("使用 Markdown：**粗体**、*斜体*、[文字](网址)、- 列表", "Use Markdown: **bold**, *italic*, [text](link), - list")} value={draft().rich} onChange={(rich) => set({ rich })} />
+        <If when={/[a-z]/i.test(draft().keyword)}><Toggle label={say("匹配输入的大小写", "Match the case I type")} note={say("缩写首字母大写时，结果首字母也大写；全部大写时，结果全部大写", "Capitalize the keyword to capitalize the text. All caps gives all caps")} value={draft().cased} onChange={(cased) => set({ cased })} /></If>
       </If>
     </Form>
   );
 }
 const Name = (props: { draft: Draft; set: (part: Partial<Draft>) => void; first?: boolean }) => (
-  <TextField testID="name" autoFocus={props.first} label={say("名字", "Name")} note={say("留空就用内容的第一行", "Leave it empty to use the first line")} value={props.draft.name} onChange={(name) => props.set({ name })} />
+  <TextField testID="name" autoFocus={props.first} label={say("名称", "Name")} note={say("留空则使用内容的第一行", "Leave it empty to use the first line")} value={props.draft.name} onChange={(name) => props.set({ name })} />
 );
 
 /** 选好的文件。对话框会让面板收起，再打开时接着用。 */
@@ -326,31 +326,31 @@ function Import() {
       chosen.set({ name: file.name, all: readFile(file) });
     } catch {
       chosen.set(null);
-      return toast(say(`看不懂 ${file.name}`, `Couldn’t read ${file.name}`), true);
+      return toast(say(`无法读取 ${file.name}`, `Couldn’t read ${file.name}`), true);
     }
     openCommand("import");
   };
   const go = async () => {
     const count = await working(say("正在导入片段", "Importing snippets"), bring(chosen()?.all ?? []));
     chosen.set(null);
-    toast(say(`已导入 ${count} 条`, `Imported ${count} snippets`));
+    toast(say(`已导入 ${count} 条`, `Snippets imported: ${count}`));
     openCommand("search");
   };
   effect(() => setChrome({
     title: say("导入文字片段", "Import snippets"), search: false,
     actions: [
       ...(wanted().length ? [{ title: say(`导入 ${wanted().length} 条`, `Import ${wanted().length}`), run: go }] : []),
-      { title: say("选文件", "Choose a file"), shortcut: "mod+o", run: pick },
+      { title: say("选择文件…", "Choose file…"), shortcut: "mod+o", run: pick },
     ],
   }));
-  const NOTES = { new: () => "", exists: () => say("已经有了，跳过", "Already here, skipped"), keyword: () => say("缩写已被占用，不带缩写", "Keyword in use, imported without it") };
+  const NOTES = { new: () => "", exists: () => say("已存在，跳过", "Already exists, skipped"), keyword: () => say("缩写已被使用，导入时不含缩写", "Keyword in use, imported without it") };
   return (
     <Form>
       <Text style={{ fontSize: 13, lineHeight: 20, color: colors().sub }}>
-        {say("能读 Raycast 和 TextExpander 的 JSON、CSV，Alfred 的 .alfredsnippets，Espanso 的 .yml，以及从系统设置的“文本替换”里拖出来的 .plist。", "Reads JSON and CSV from Raycast and TextExpander, .alfredsnippets from Alfred, .yml from Espanso, and the .plist you get by dragging from Text Replacements in System Settings.")}
+        {say("支持 Raycast 和 TextExpander 的 JSON、CSV，Alfred 的 .alfredsnippets，Espanso 的 .yml，以及从系统设置“文本替换”中拖出的 .plist。", "Reads JSON and CSV from Raycast and TextExpander, .alfredsnippets from Alfred, .yml from Espanso, and the .plist you get by dragging from Text Replacements in System Settings.")}
       </Text>
-      <Button title={chosen() ? say("换一个文件", "Choose another file") : say("选文件", "Choose a file")} onPress={() => void pick()} />
-      <If when={chosen() && !list().length}><Text style={{ fontSize: 13, color: colors().text }}>{say("这个文件里没有片段", "No snippets in this file")}</Text></If>
+      <Button title={chosen() ? say("选择其他文件…", "Choose another file…") : say("选择文件…", "Choose file…")} onPress={() => void pick()} />
+      <If when={chosen() && !list().length}><Text style={{ fontSize: 13, color: colors().text }}>{say("此文件中没有片段", "No snippets in this file")}</Text></If>
       <Each of={list()} key={(_, i) => i}>
         {(x) => (
           <View style={{ gap: 2 }}>
@@ -366,14 +366,14 @@ function Import() {
 
 async function exportAll(): Promise<void> {
   const saved = await files.save(say("文字片段.json", "Snippets.json"), exported());
-  if (saved) toast(say(`已导出 ${alive().length} 条到 ${saved.name}`, `Exported ${alive().length} snippets to ${saved.name}`));
+  if (saved) toast(say(`已导出 ${alive().length} 条到 ${saved.name}`, `Exported to ${saved.name}. Snippets: ${alive().length}`));
 }
 
 function stateProblem({ listening, secure }: TriggerState): string | null {
-  if (!listening) return say("系统没有让 Atlas 控制其他应用，缩写不能自动展开。仍可以搜索后复制", "macOS hasn’t let Atlas control other apps, so keywords don’t expand. You can still search and copy");
+  if (!listening) return say("系统未允许 Atlas 控制其他应用，缩写无法自动展开，仍可以搜索后复制", "macOS hasn’t let Atlas control other apps, so keywords don’t expand. You can still search and copy");
   // 系统只说得出打开它时在用哪个应用，不一定是那个应用打开的，所以不说是谁占着
   if (secure !== null) return say(
-    `“安全输入”开着，缩写暂时展不开。${secure ? `它打开时在用的应用是“${secure}”。` : ""}先离开密码框；还不行，就${secure ? `退出再打开“${secure}”` : "锁一次屏再解锁"}`,
+    `“安全输入”已开启，缩写暂时无法展开。${secure ? `开启时正在使用“${secure}”。` : ""}请先离开密码输入框；如果仍无法展开，请${secure ? `退出并重新打开“${secure}”` : "锁定屏幕后再解锁"}`,
     `Secure input is on, so keywords can’t expand for now. ${secure ? `${secure} was in use when it turned on. ` : ""}Leave any password field. If that doesn’t help, ${secure ? `quit and reopen ${secure}` : "lock and unlock your screen"}`,
   );
   return null;
@@ -385,7 +385,7 @@ const problem = () => (state() ? stateProblem(state()!) : null);
 
 async function togglePause(): Promise<void> {
   await pause(paused() ? 0 : undefined);
-  toast(paused() ? say("已暂停，打缩写不展开", "Paused. Keywords don’t expand") : say("打缩写又会展开了", "Keywords expand again"));
+  toast(paused() ? say("已暂停，输入缩写不会展开", "Paused. Keywords don’t expand") : say("已恢复缩写展开", "Keywords expand again"));
 }
 
 async function begin(): Promise<void> {
@@ -427,7 +427,7 @@ tool(
     import: { view: () => <Import /> },
     export: { run: exportAll },
   },
-  () => void begin().catch((error: unknown) => setProblem(say(`片段打不开：${String(error)}`, `Couldn’t open your snippets: ${String(error)}`))),
+  () => void begin().catch((error: unknown) => setProblem(say(`无法打开片段：${String(error)}`, `Couldn’t open your snippets: ${String(error)}`))),
   undefined,
   () => openWindow("library", { id: "settings" }),
 );

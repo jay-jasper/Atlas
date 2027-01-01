@@ -5,15 +5,15 @@
     "en": "Read aloud"
   },
   "summary": {
-    "zh": "选中文字就念，能排队、调速、一句一句跳；用系统自带的声音，不联网",
-    "en": "Reads what you select. Queue it, change the speed and skip by sentence, with the voices that came with your computer"
+    "zh": "朗读选中的文字，可排队、调节语速、逐句跳转；使用系统自带的声音，无需联网",
+    "en": "Reads your selection aloud. Queue text, change the speed and skip by sentence, using your computer’s built-in voices offline"
   },
   "about": {
-    "zh": "选中文字就念，适合校对，或者让眼睛歇一会儿。几段可以排队，调快调慢，一句一句跳。\n\n用系统自带的声音，不联网。",
-    "en": "Select text and listen, whether you’re proofreading or resting your eyes. Queue several pieces, change the speed and skip sentence by sentence.\n\nIt uses the voices that come with your computer and never goes online."
+    "zh": "朗读选中的文字，适合校对，或让眼睛休息。可以将多段文字加入队列，调节语速，并逐句跳转。\n\n使用系统自带的声音，无需联网。\n\n图标可以添加到菜单栏，点击即可朗读选中的文字，并显示朗读进度。",
+    "en": "Listen to the text you select while you proofread or rest your eyes. Queue several pieces, change the speed and skip sentence by sentence.\n\nIt uses your computer’s built-in voices and never goes online.\n\nAdd the icon to the menu bar to read your selection with a click and see how far along it is."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "speech",
   "platforms": [
     "macos",
@@ -44,7 +44,7 @@
     {
       "id": "add",
       "title": {
-        "zh": "把选中的加进朗读队列",
+        "zh": "将选中的文字加入朗读队列",
         "en": "Add the selection to the reading queue"
       },
       "hotkey": "alt+cmd+l",
@@ -66,7 +66,7 @@
     {
       "id": "add",
       "title": {
-        "zh": "把选中的加进朗读队列",
+        "zh": "将选中的文字加入朗读队列",
         "en": "Add the selection to the reading queue"
       },
       "hotkey": "ctrl+alt+l",
@@ -101,7 +101,7 @@
     {
       "id": "pause",
       "title": {
-        "zh": "朗读：暂停或接着念",
+        "zh": "暂停或继续朗读",
         "en": "Pause or resume reading"
       },
       "icon": "assets/pause.svg",
@@ -140,15 +140,133 @@
         "队列",
         "语速"
       ]
+    },
+    {
+      "id": "press",
+      "title": {
+        "zh": "朗读选中的文字或停止朗读",
+        "en": "Read the selection or stop reading"
+      },
+      "mode": "action",
+      "icon": "assets/read.svg",
+      "hidden": true
+    },
+    {
+      "id": "speed",
+      "title": {
+        "zh": "更改朗读语速",
+        "en": "Change the reading speed"
+      },
+      "mode": "action",
+      "icon": "assets/read.svg",
+      "hidden": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "press",
+    "note": {
+      "zh": "点击朗读选中的文字，朗读时显示进度，再次点击停止，中键暂停。右键更改语速",
+      "en": "Click to read your selection aloud. It shows the progress while reading. Click again to stop, middle-click to pause, right-click to change the speed"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "read",
+        "symbol": "speaker.wave.2"
+      },
+      {
+        "command": "clip",
+        "symbol": "doc.on.clipboard"
+      },
+      "-",
+      {
+        "title": {
+          "zh": "语速",
+          "en": "Speed"
+        },
+        "symbol": "timer",
+        "items": [
+          {
+            "command": "speed",
+            "text": "0.9",
+            "title": {
+              "zh": "0.9×",
+              "en": "0.9×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "1",
+            "title": {
+              "zh": "1×",
+              "en": "1×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "1.25",
+            "title": {
+              "zh": "1.25×",
+              "en": "1.25×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "1.5",
+            "title": {
+              "zh": "1.5×",
+              "en": "1.5×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "1.75",
+            "title": {
+              "zh": "1.75×",
+              "en": "1.75×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "2",
+            "title": {
+              "zh": "2×",
+              "en": "2×"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "speed",
+            "text": "2.5",
+            "title": {
+              "zh": "2.5×",
+              "en": "2.5×"
+            },
+            "symbol": "circle"
+          }
+        ]
+      },
+      {
+        "command": "show",
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "permissions": {
     "selection.read": {
-      "zh": "读你选中的文字",
+      "zh": "读取你选中的文字",
       "en": "Reads the text you selected"
     },
     "clipboard.read": {
-      "zh": "念剪贴板里的文字，只在你叫它念的时候读",
+      "zh": "朗读剪贴板中的文字，仅在你要求时读取",
       "en": "Reads the clipboard aloud, only when you ask"
     }
   }

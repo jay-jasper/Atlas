@@ -34,7 +34,7 @@ async function put(c: Clock | null): Promise<void> {
   now.set(Date.now());
   // 休息提醒以后靠它知道你在专注还是在歇，名字只写是哪一段，要做的事写在小字里
   if (!c) activity.end("clock");
-  else activity.set({ id: "clock", title: phaseName(c.phase), command: "desk", ...(c.end === null ? { note: say(`停着，还剩 ${text(c.left)}`, `Paused, ${text(c.left)} left`) } : { ...(c.phase === "work" && c.goal ? { note: c.goal } : {}), until: c.end }) });
+  else activity.set({ id: "clock", title: phaseName(c.phase), command: "desk", ...(c.end === null ? { note: say(`已暂停，还剩 ${text(c.left)}`, `Paused, ${text(c.left)} left`) } : { ...(c.phase === "work" && c.goal ? { note: c.goal } : {}), until: c.end }) });
 }
 /** 不到一分钟的不记。 */
 async function record(c: Clock, full: boolean): Promise<void> {
@@ -57,9 +57,9 @@ export const setGoal = async (goal: string) => { const c = clock(); if (c && c.g
 export async function moreFocus(): Promise<void> {
   await focusReady;
   const c = clock();
-  if (!c) return toast(say("没有在专注", "You’re not in a focus session"), true);
+  if (!c) return toast(say("当前未在专注", "You’re not in a focus session"), true);
   await put(extend(c, 5 * 60_000));
-  toast(say("延长了 5 分钟", "5 minutes added"));
+  toast(say("已延长 5 分钟", "5 minutes added"));
 }
 /** 不走完，直接到下一段。没走完的不算一个。 */
 export async function skipFocus(): Promise<void> {
@@ -96,5 +96,5 @@ export async function tickFocus(): Promise<void> {
   const fresh = begin(then.phase, lengths(), Date.now(), then.round, c.goal);
   await put(auto ? fresh : pause(fresh, Date.now()));
   const rest = Math.round(lengths()[then.phase] / 60_000);
-  await notify({ id: "focus", title: c.phase === "work" ? say(`专注到点了，歇 ${rest} 分钟`, `Focus is over. Take ${rest} minutes`) : say("休息够了，开始下一个", "Break’s over. Time for the next one"), body: auto ? say(`今天做了 ${rounds()} 个`, `${rounds()} done today`) : say("点一下开始", "Click to start"), command: auto ? "desk" : "focus" });
+  await notify({ id: "focus", title: c.phase === "work" ? say(`专注时间到，休息 ${rest} 分钟`, `Focus is over. Take a ${rest}-minute break`) : say("休息结束，开始下一次专注", "Break’s over. Time to focus again"), body: auto ? say(`今天已完成 ${rounds()} 次`, `${rounds()} done today`) : say("点击开始", "Click to start"), command: auto ? "desk" : "focus" });
 }

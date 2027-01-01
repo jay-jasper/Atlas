@@ -5,12 +5,12 @@
     "en": "Free up space"
   },
   "summary": {
-    "zh": "“系统数据”里到底有什么，一项项拆给你看，比上次变大了的排在前面；能自动重建的缓存，看过再清",
+    "zh": "逐项查看“系统数据”的内容和增长情况，并清理可自动重建的缓存",
     "en": "See what’s really inside “System Data” item by item, what grew since last time, and clear caches that rebuild themselves"
   },
   "about": {
-    "zh": "打开“储存空间”，常有一大块“系统数据”，却不知道是什么。这里把它拆开：缓存、日志、仿真手机、开发工具、容器和虚拟机、本地 AI 模型、手机备份、应用的数据，每一项写清是什么、谁的、能不能动、要动该去哪动，分成可以放心清、要你判断、别动三种。没认出是谁的大文件夹也列出来。这一页只看，什么都不删；看不到的照实写看不到。\n\n每次量完会记下各项多大，下次就能和上次、一周前、一个月前比，变大最多的排在前面。只记大小和时间，不记文件名，只存在这台电脑上。\n\n要清的时候，只清那些能自动重建的缓存，每一项都写明删了会怎样，你看过再勾。选中的移到废纸篓，不是直接删掉，清空废纸篓以前都拿得回来。",
-    "en": "Storage settings often show a large block called System Data with no way to look inside. This opens it up: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders nobody could be matched to are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this computer.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
+    "zh": "“储存空间”中常有一大块“系统数据”，却无法查看具体内容。这里将它逐项列出：缓存、日志、模拟器、开发工具、容器和虚拟机、本地 AI 模型、手机备份和应用的数据。每一项都说明内容、所属应用、能否删除以及在哪里删除，并分为“可安全清理”“需要你判断”和“请勿删除”三类。无法识别来源的大文件夹也会列出。此页面仅供查看，不会删除任何内容；无法访问的位置会注明。\n\n每次计算后会记录各项大小，之后可以与上次、一周前或一个月前比较，增长最多的排在最前。只记录大小和时间，不记录文件名，且仅保存在这台 Mac 上。\n\n清理时只列出可自动重建的缓存，并说明删除每一项的影响，由你选择。所选项目会移到废纸篓，清空废纸篓之前都可以恢复。",
+    "en": "Storage settings often show a large block called System Data with no way to see what’s in it. This breaks it down: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders that couldn’t be matched to an app are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this computer.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -111,8 +111,8 @@
     {
       "id": "data",
       "title": {
-        "zh": "系统数据里有什么",
-        "en": "What’s in System Data"
+        "zh": "查看系统数据的内容",
+        "en": "See what’s in System Data"
       },
       "mode": "action",
       "icon": "assets/data.svg",
@@ -133,8 +133,8 @@
     {
       "id": "grown",
       "title": {
-        "zh": "什么变大了",
-        "en": "What grew"
+        "zh": "查看增长情况",
+        "en": "See what grew"
       },
       "mode": "action",
       "icon": "assets/grown.svg",
@@ -155,7 +155,7 @@
       "id": "show",
       "title": {
         "zh": "快速清理缓存",
-        "en": "Clear caches quickly"
+        "en": "Quick cache cleanup"
       },
       "mode": "view",
       "search": false,
@@ -174,15 +174,15 @@
   ],
   "permissions": {
     "files.scan": {
-      "zh": "量缓存和系统数据里各个文件夹有多大，不读内容",
+      "zh": "计算缓存和系统数据中各文件夹的大小，不读取内容",
       "en": "Measures caches and the folders inside System Data without reading them"
     },
     "caches.clear": {
-      "zh": "把你选的缓存移到废纸篓",
+      "zh": "将你选择的缓存移到废纸篓",
       "en": "Moves the caches you pick to the Trash"
     },
     "clipboard.write": {
-      "zh": "复制清理用的命令",
+      "zh": "复制用于清理的命令",
       "en": "Copies cleanup commands"
     }
   }

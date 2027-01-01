@@ -5,15 +5,15 @@
     "en": "Privacy pulse"
   },
   "summary": {
-    "zh": "哪个应用在用麦克风、摄像头、录屏，都记下来",
-    "en": "Which app is using your microphone, camera or screen, with a history"
+    "zh": "记录哪些应用使用了麦克风、摄像头或录制了屏幕",
+    "en": "See which apps use your microphone or camera or record your screen, and keep a history"
   },
   "about": {
-    "zh": "哪个应用用过麦克风、摄像头、录过屏，什么时候用的，都记下来，之后能查。\n\n什么情况下要当场告诉你，由你定。",
-    "en": "A record of which apps used the microphone or camera, or recorded the screen, and when.\n\nChoose when you want to be told right away."
+    "zh": "记录哪些应用在什么时间使用了麦克风、摄像头或录制了屏幕，方便以后查看。\n\n你可以选择在哪些情况下立即收到通知。\n\n图标可以添加到菜单栏，有应用正在使用时会变为红色。",
+    "en": "Keeps a record of which apps used the microphone or camera or recorded the screen, and when.\n\nYou choose when to be notified right away.\n\nAdd the icon to the menu bar and it turns red while an app is using one of them."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "monitor",
   "platforms": [
     "macos",
@@ -26,8 +26,8 @@
     {
       "id": "show",
       "title": {
-        "zh": "谁用过麦克风和摄像头",
-        "en": "Who used the microphone and camera"
+        "zh": "麦克风和摄像头使用记录",
+        "en": "Microphone and camera history"
       },
       "mode": "view",
       "icon": "assets/show.svg",
@@ -44,13 +44,26 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "有应用使用麦克风、摄像头或录制屏幕时，显示对应的红色图标。点击查看是哪个应用，右键更改通知设置",
+      "en": "Shows a red symbol while an app uses the microphone or camera or records the screen. Click to see which app, right-click to change notifications"
+    },
+    "menu": [
+      {
+        "command": "show",
+        "symbol": "clock.arrow.circlepath"
+      }
+    ]
+  },
   "settings": [
     {
       "id": "tell",
       "type": "select",
       "title": {
-        "zh": "什么时候告诉我",
-        "en": "Tell me about"
+        "zh": "通知",
+        "en": "Notify me about"
       },
       "default": "both",
       "options": [
@@ -64,14 +77,14 @@
         {
           "value": "all",
           "title": {
-            "zh": "录屏和定位也算",
-            "en": "Screen and location too"
+            "zh": "包括录屏和定位",
+            "en": "Screen recording and location too"
           }
         },
         {
           "value": "none",
           "title": {
-            "zh": "不用，只记下来",
+            "zh": "不通知，仅记录",
             "en": "Nothing, just keep a log"
           }
         }
@@ -80,12 +93,12 @@
   ],
   "permissions": {
     "system.read": {
-      "zh": "看系统记下的谁在用麦克风、摄像头和录屏",
-      "en": "Reads the system’s record of what’s using the microphone, camera and screen"
+      "zh": "读取系统记录的麦克风、摄像头、录屏和定位使用情况",
+      "en": "Reads the system’s record of what’s using the microphone, camera, screen and location"
     },
     "notifications": {
-      "zh": "有应用开始用时告诉你",
-      "en": "Tells you when an app starts using them"
+      "zh": "有应用开始使用时通知你",
+      "en": "Notifies you when an app starts using them"
     }
   }
 }

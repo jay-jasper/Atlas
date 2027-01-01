@@ -34,18 +34,18 @@ const wide = signal(false);
 /** 先请它退；不肯退，再问要不要强制。`force` 是一上来就要强制的。 */
 async function finish(one: Target, force = false): Promise<void> {
   const sure = (text: string) => ask(text, [say("强制结束", "Force quit"), say("取消", "Cancel")]);
-  if (force && (await sure(say(`强制结束 ${one.name}？没保存的内容会丢`, `Force ${one.name} to quit? Unsaved work will be lost`))) !== 0) return;
+  if (force && (await sure(say(`强制结束 ${one.name}？未保存的内容会丢失。`, `Force ${one.name} to quit? Unsaved work will be lost.`))) !== 0) return;
   let done = await end(one, force);
   if (!done && !force) {
-    if ((await sure(say(`${one.name} 没有退出，可能在问要不要保存。强制结束会丢掉没保存的内容`, `${one.name} didn’t quit. It may be asking you to save. Forcing it loses unsaved work`))) !== 0) return;
+    if ((await sure(say(`${one.name} 没有退出，可能正在询问是否保存。强制结束会丢失未保存的内容。`, `${one.name} didn’t quit. It may be asking you to save. Forcing it to quit loses unsaved work.`))) !== 0) return;
     done = await end(one, true);
   }
-  toast(done ? say(`${one.name} 已结束`, `${one.name} ended`) : say("还是没能结束它", "It’s still running"), !done);
+  toast(done ? say(`${one.name} 已结束`, `${one.name} ended`) : say("未能结束", "Couldn’t end it"), !done);
   refresh();
 }
 /** 从面板里一下就结束的，先问一句。 */
 async function askFirst(one: Target): Promise<void> {
-  if ((await ask(one.app ? say(`结束整个 ${one.name}？`, `Quit all of ${one.name}?`) : say(`结束 ${one.name}？没保存的内容可能会丢`, `End ${one.name}? Unsaved work may be lost`), [say("结束", "End"), say("取消", "Cancel")])) === 0) await finish(one);
+  if ((await ask(one.app ? say(`结束整个 ${one.name}？`, `Quit all of ${one.name}?`) : say(`结束 ${one.name}？未保存的内容可能会丢失。`, `End ${one.name}? Unsaved work may be lost.`), [say("结束", "End"), say("取消", "Cancel")])) === 0) await finish(one);
 }
 
 function Overview() {
@@ -56,10 +56,10 @@ function Overview() {
     setChrome({
       search: false, title: say("系统监控", "System monitor"), status: wide() ? say("最近 24 小时", "Last 24 hours") : say("最近一分钟", "Last minute"),
       actions: [
-        { title: wide() ? say("看最近一分钟", "Show the last minute") : say("看最近 24 小时", "Show the last 24 hours"), run: () => wide.set(!wide()) },
+        { title: wide() ? say("显示最近一分钟", "Show the last minute") : say("显示最近 24 小时", "Show the last 24 hours"), run: () => wide.set(!wide()) },
         { title: say("最忙的程序", "Busiest programs"), shortcut: "mod+p", run: () => openCommand("processes") },
         ...(slow() ? [{ title: endTitle(slow()!), run: () => askFirst(slow()!) }] : []),
-        ...(problem() ? [{ title: say("重新开始取数", "Restart the helper"), run: restart }] : []),
+        ...(problem() ? [{ title: say("重新启动监控程序", "Restart monitoring"), run: restart }] : []),
       ],
     }),
   );
@@ -67,7 +67,7 @@ function Overview() {
   const recent = (of: (s: Timed) => number) => live().slice(-LIVE).map(of);
   return (
     <Scroll style={{ flex: 1 }}>
-      <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{problem() ? say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+      <If when={latest()} else={<Text style={{ padding: 24, fontSize: 13, color: colors().sub }}>{problem() ? say(`监控程序已停止：${problem()}`, `Monitoring stopped: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
         {(s) => (
           <View style={{ paddingHorizontal: 24, paddingVertical: 12, gap: 24 }}>
             <If when={verdict()}>
@@ -80,7 +80,7 @@ function Overview() {
             </If>
             <View style={{ flexDirection: "row", gap: 28 }}>
               <Meter name={say("处理器", "CPU")} value={percent(s().cpu)} note={say(`${s().cores.length} 个核心，最忙的 ${percent(Math.max(0, ...s().cores))}`, `${s().cores.length} cores, busiest ${percent(Math.max(0, ...s().cores))}`)} most={100} now={recent((x) => x.cpu)} day={day((m) => m.cpu)} />
-              <Meter name={say("内存", "Memory")} value={percent((100 * s().memory.used) / s().memory.all)} note={`${memoryText(s())}，${pressure(s().memory.pressure)}`} most={100} now={recent((x) => (100 * x.memory.used) / x.memory.all)} day={day((m) => m.memory)} />
+              <Meter name={say("内存", "Memory")} value={percent((100 * s().memory.used) / s().memory.all)} note={`${memoryText(s())}${say("，", ", ")}${pressure(s().memory.pressure)}`} most={100} now={recent((x) => (100 * x.memory.used) / x.memory.all)} day={day((m) => m.memory)} />
             </View>
             <View style={{ flexDirection: "row", gap: 28 }}>
               <Meter name={say("下载", "Download")} value={speedText(s().down)} now={recent((x) => x.down)} day={day((m) => m.down)} />
@@ -95,7 +95,7 @@ function Overview() {
             <Text style={{ fontSize: 13, lineHeight: 20, color: colors().sub }}>
               {[
                 s().size ? say(`磁盘还剩 ${sizeText(s().free)}，共 ${sizeText(s().size)}`, `${sizeText(s().free)} free of ${sizeText(s().size)}`) : "",
-                s().memory.swap > 0 ? say(`换到磁盘上的内存 ${sizeText(s().memory.swap, 1024)}`, `${sizeText(s().memory.swap, 1024)} swapped to disk`) : "",
+                s().memory.swap > 0 ? say(`交换到磁盘的内存 ${sizeText(s().memory.swap, 1024)}`, `${sizeText(s().memory.swap, 1024)} swapped to disk`) : "",
                 [s().heat === null ? "" : said("heat", s()), s().power === null ? "" : said("power", s())].filter(Boolean).join(say("，", ", ")),
                 s().fans.length ? say(`风扇 ${s().fans.map((n) => `${n} 转`).join("、")}`, `Fans ${s().fans.map((n) => `${n} rpm`).join(", ")}`) : "",
                 s().battery ? `${said("battery", s())}${say("，", ", ")}${said("left", s())}` : "",
@@ -126,22 +126,22 @@ function Processes() {
       loading={all() === null && !missing()}
       id={({ row, part }) => (part ? `${row.id}/${part.pid} ${part.started}` : row.id)}
       title={({ row, part }) => part?.name ?? row.name}
-      detail={({ row, part }) => `${!part && row.count > 1 ? say(`${row.count} 个进程    `, `${row.count} processes    `) : ""}${(part ?? row).cpu.toFixed(1)}%    ${sizeText((part ?? row).memory, 1024)}`}
+      detail={({ row, part }) => `${!part && row.count > 1 ? say(`${row.count} 个进程    `, `${row.count} ${row.count === 1 ? "process" : "processes"}    `) : ""}${(part ?? row).cpu.toFixed(1)}%    ${sizeText((part ?? row).memory, 1024)}`}
       icon={({ row, part }) => <If when={!part && row.icon} else={<View style={{ width: part ? 40 : 24 }} />}><Image src={row.icon} style={{ width: 24, height: 24 }} /></If>}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一个程序", "Find a program")}
-      status={byMemory() ? say("按内存排", "Sorted by memory") : say("按处理器排", "Sorted by CPU")}
+      placeholder={say("查找程序", "Find a program")}
+      status={byMemory() ? say("按内存排序", "Sorted by memory") : say("按处理器排序", "Sorted by CPU")}
       empty={all() === null ? missing() : say("没有找到", "Nothing found")}
       actions={(line) => [
         ...((line.part ?? line.row).mine ? [{ title: endTitle(target(line)), run: () => finish(target(line)) }, { title: say("强制结束", "Force quit"), run: () => finish(target(line), true) }] : []),
         ...(line.row.count > 1 && !line.part ? [{
-          title: open().includes(line.row.id) ? say("收起", "Collapse") : say(`看它的 ${line.row.count} 个进程`, `Show its ${line.row.count} processes`), shortcut: "mod+o",
+          title: open().includes(line.row.id) ? say("收起", "Collapse") : say(`显示 ${line.row.count} 个进程`, `Show ${line.row.count} processes`), shortcut: "mod+o",
           run: () => open.update((ids) => (ids.includes(line.row.id) ? ids.filter((id) => id !== line.row.id) : [...ids, line.row.id])),
         }] : []),
-        ...(line.row.mine && !line.part ? [isSlow(line.row.id) ? { title: say("恢复原来的快慢", "Restore its speed"), run: () => speedUp(line.row.id) } : { title: say("让它慢点", "Slow it down"), run: () => slowDown(line.row) }] : []),
-        { title: say("在访达里显示", "Show in Finder"), run: () => reveal(target(line)) },
+        ...(line.row.mine && !line.part ? [isSlow(line.row.id) ? { title: say("恢复正常速度", "Restore normal speed"), run: () => speedUp(line.row.id) } : { title: say("放慢", "Slow down"), run: () => slowDown(line.row) }] : []),
+        { title: say("在访达中显示", "Show in Finder"), run: () => reveal(target(line)) },
       ]}
-      always={[{ title: byMemory() ? say("按处理器排", "Sort by CPU") : say("按内存排", "Sort by memory"), shortcut: "mod+s", run: () => byMemory.set(!byMemory()) }]}
+      always={[{ title: byMemory() ? say("按处理器排序", "Sort by CPU") : say("按内存排序", "Sort by memory"), shortcut: "mod+s", run: () => byMemory.set(!byMemory()) }]}
     />
   );
 }

@@ -422,15 +422,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "displays"
-version = "1.0.0"
-dependencies = [
- "serde_json",
- "tool",
- "windows",
-]
-
-[[package]]
 name = "document-features"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1032,27 +1023,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json"
-version = "1.0.0"
-dependencies = [
- "encoding_rs",
- "serde",
- "serde_json",
- "tool",
-]
-
-[[package]]
-name = "keysound"
-version = "1.0.0"
-dependencies = [
- "nanomp3",
- "serde_json",
- "tool",
- "windows",
- "windows-core",
-]
-
-[[package]]
 name = "lan"
 version = "1.0.0"
 dependencies = [
@@ -1186,21 +1156,6 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
-
-[[package]]
-name = "nanomp3"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "acd9a8d0592a17ee5211aae2f976e6dc2f6846135d1f49665b3f19a7afd23435"
-dependencies = [
- "nanomp3-core",
-]
-
-[[package]]
-name = "nanomp3-core"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63fa2238e662d3d3c1a71168b3278f23422cf9bf76f6943ee6b1c2581d74eb5c"
 
 [[package]]
 name = "nom"
@@ -2063,7 +2018,6 @@ dependencies = [
  "rustls",
  "serde_json",
  "signal-hook",
- "windows",
  "windows-sys 0.61.2",
 ]
 

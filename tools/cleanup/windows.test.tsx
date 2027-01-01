@@ -23,10 +23,10 @@ test("Windows 上打开：用那边的单子和叫法，临时文件不替用户
   await app.wait(50);
   await app.host.send("run", { command: "desk", input: null } as never);
   await app.wait(300);
-  await app.waitFor("能腾出 1 GB");
+  await app.waitFor("可释放 1 GB");
   await app.waitFor("显卡的着色器缓存");
-  await app.waitFor("占地方的都是什么");
+  await app.waitFor("空间占用情况");
   await app.waitFor("移到回收站");
   expect(asked[0].places.map((one: any) => one.id)).toEqual(["backup", "docker", "wechat", "sessions", "models"]);
-  expect(app.shows("系统数据里有什么")).toBe(false);
+  expect(app.shows("系统数据的内容")).toBe(false);
 });

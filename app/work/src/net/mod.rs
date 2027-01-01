@@ -7,6 +7,7 @@ mod feed;
 mod near;
 mod page;
 mod sign;
+mod signin;
 mod upload;
 
 use std::{sync::LazyLock, time::Duration};
@@ -23,6 +24,7 @@ use tool::net::reqwest::{
 pub use download::download;
 pub use near::Way;
 pub use page::page;
+pub use signin::{renew, sign_in};
 pub use upload::upload;
 
 use crate::{Done, Trouble, Work};

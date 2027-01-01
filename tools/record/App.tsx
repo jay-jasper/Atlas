@@ -16,7 +16,7 @@ tool({
   mark: { run: need("mark") },
   restart: { run: need("again") },
   drop: { run: need("discard") },
-  studio: { window: { title: () => say("录像库", "Recording studio"), width: 1020, height: 780, minWidth: 760, minHeight: 580, view: () => <Studio /> } },
+  studio: { window: { title: () => say("录像库", "Recording library"), width: 1020, height: 780, minWidth: 760, minHeight: 580, view: () => <Studio /> } },
   edit: { window: { title: () => say("剪辑台", "Editor"), width: 1180, height: 800, minWidth: 900, minHeight: 640, view: (input) => <EditDesk given={input.files?.[0]} /> } },
   // 设置就是录像库里的控制台
 }, undefined, undefined, () => openWindow("studio"));

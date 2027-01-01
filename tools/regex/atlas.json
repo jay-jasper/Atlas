@@ -5,12 +5,12 @@
     "en": "Regex tester"
   },
   "summary": {
-    "zh": "边打边看匹配到哪，分组和替换结果都列出来",
+    "zh": "输入时实时显示匹配位置、分组和替换结果",
     "en": "See matches, groups and replacements as you type"
   },
   "about": {
-    "zh": "边打边看匹配到了哪里，每个分组抓到什么，替换以后是什么样，都列出来。\n\n改对了再放进代码里。",
-    "en": "Watch what matches as you type, with each group and the result of a replacement listed.\n\nGet it right here, then move it into your code."
+    "zh": "输入时实时显示匹配的位置、每个分组的内容和替换后的结果。\n\n确认无误后，再写进代码。",
+    "en": "See what matches as you type, along with each group and the replaced result.\n\nGet it right here, then use it in your code."
   },
   "version": "1.0.0",
   "atlasApi": "1.0",
@@ -20,7 +20,7 @@
     {
       "id": "test",
       "title": {
-        "zh": "测试正则",
+        "zh": "测试正则表达式",
         "en": "Test a regular expression"
       },
       "mode": "view",
@@ -38,7 +38,7 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
+      "zh": "复制你选择的结果",
       "en": "Copy the result you pick"
     }
   }

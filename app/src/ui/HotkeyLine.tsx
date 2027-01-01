@@ -45,7 +45,7 @@ export function HotkeyLine(props: { command: Pick<Command, "id" | "title" | "hot
         <View style={{ width: COLUMNS.clear, height: 24 }}>
           <If when={props.command.hotkey}>
             <View role="button" accessibilityLabel={t("hotkey.clear", { name: props.command.title })} onPress={() => record("")} hoverStyle={{ backgroundColor: props.colors.selected }} style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-              <Symbol name="xmark" size={9} color={props.colors.sub} or="×" />
+              <Symbol name="xmark" size={9} color={props.colors.sub} />
             </View>
           </If>
         </View>

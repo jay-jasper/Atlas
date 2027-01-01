@@ -10,9 +10,9 @@ const ask = (how: "on" | "off", parts: [number, string][]) => processes.slow(par
 const partsOf = (row: Row) => row.parts.map((p): [number, string] => [p.pid, p.started]);
 
 export async function slowDown(row: Row): Promise<void> {
-  if (!(await ask("on", partsOf(row)))) throw new Error(say(`没能让 ${row.name} 慢下来`, `Couldn’t slow ${row.name} down`));
+  if (!(await ask("on", partsOf(row)))) throw new Error(say(`未能放慢 ${row.name}`, `Couldn’t slow ${row.name} down`));
   await slowed.set([...slowed().filter((one) => one.id !== row.id), { id: row.id, name: row.name, parts: partsOf(row) }]);
-  toast(say(`${row.name} 会让着别的程序跑`, `${row.name} now yields to everything else`));
+  toast(say(`已放慢 ${row.name}，优先运行其他程序`, `${row.name} is slowed down so other programs run first`));
 }
 export async function speedUp(id: string): Promise<void> {
   const one = slowed().find((old) => old.id === id);

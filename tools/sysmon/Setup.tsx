@@ -55,11 +55,11 @@ function Strip() {
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("菜单栏", "Menu bar")}</Text>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{left() ? say(`还能放 ${left()} 样`, `Room for ${left()} more`) : say("放满了，去掉一样才能再放", "Full. Remove one to add another")}</Text>
-        <If when={all().join(" ") !== STANDARD}><Act title={say("恢复原样", "Reset")} onPress={() => { chosen.set(null); save(readPieces(STANDARD)); }} /></If>
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{left() ? say(`还可添加 ${left()} 项`, `Room for ${left()} more`) : say("已达上限，移除一项后才能添加", "Full. Remove one to add another.")}</Text>
+        <If when={all().join(" ") !== STANDARD}><Act title={say("还原", "Reset")} onPress={() => { chosen.set(null); save(readPieces(STANDARD)); }} /></If>
       </View>
       <View style={{ height: 56, paddingHorizontal: 16, gap: 18, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", overflow: "hidden", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.08)}` }}>
-        <View role="group" accessibilityLabel={say("菜单栏里的样子", "How it looks in the menu bar")} style={{ flexDirection: "row", alignItems: "center" }}>
+        <View role="group" accessibilityLabel={say("菜单栏预览", "Menu bar preview")} style={{ flexDirection: "row", alignItems: "center" }}>
           <Each of={all()}>
             {(piece) => (
               <View
@@ -80,12 +80,12 @@ function Strip() {
         </View>
       </View>
       <View style={{ minHeight: 28, gap: 8, flexDirection: "row", alignItems: "center" }}>
-        <If when={at() >= 0} else={<Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("点上面的一样，给它换样子、挪位置。点下面的，放上去或者拿掉", "Click an item above to restyle or move it. Click one below to add or remove it")}</Text>}>
+        <If when={at() >= 0} else={<Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("点击上方的项目可更改样式或移动位置，点击下方的项目可添加或移除", "Click an item above to restyle or move it. Click one below to add or remove it.")}</Text>}>
           <Text style={{ fontSize: 13, color: page().text }}>{ITEMS[itemOf(chosen()!)].name()}</Text>
-          <If when={styles().length > 1}><Segments label={say("样子", "Style")} value={styleOf(chosen()!)} options={styles().map((value) => ({ value, title: STYLES[value]() }))} onChange={restyle} /></If>
-          <Act title={say("往左", "Left")} symbol="chevron.left" disabled={at() === 0} onPress={() => move(-1)} />
-          <Act title={say("往右", "Right")} symbol="chevron.right" disabled={at() === all().length - 1} onPress={() => move(1)} />
-          <Act title={say("拿掉", "Remove")} symbol="minus" onPress={() => { toggle(chosen()!); chosen.set(null); }} />
+          <If when={styles().length > 1}><Segments label={say("样式", "Style")} value={styleOf(chosen()!)} options={styles().map((value) => ({ value, title: STYLES[value]() }))} onChange={restyle} /></If>
+          <Act title={say("左移", "Move left")} symbol="chevron.left" disabled={at() === 0} onPress={() => move(-1)} />
+          <Act title={say("右移", "Move right")} symbol="chevron.right" disabled={at() === all().length - 1} onPress={() => move(1)} />
+          <Act title={say("移除", "Remove")} symbol="minus" onPress={() => { toggle(chosen()!); chosen.set(null); }} />
         </If>
       </View>
       <Sheet style={{ paddingHorizontal: 16, paddingVertical: 6, flexDirection: "row", flexWrap: "wrap", columnGap: 28 }}>
@@ -114,12 +114,12 @@ function Strip() {
       </Sheet>
       <If when={!menuBar.on()}>
         <View style={{ paddingLeft: 14, paddingRight: 8, paddingVertical: 8, gap: 10, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.12) }}>
-          <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say("图标还没放到菜单栏里", "The icon isn’t in the menu bar yet")}</Text>
-          <Act title={say("放上去", "Show it")} onPress={() => void menuBar.place(true)} />
+          <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, color: page().text }}>{say("图标尚未显示在菜单栏里", "The icon isn’t in the menu bar yet")}</Text>
+          <Act title={say("显示图标", "Show icon")} onPress={() => void menuBar.place(true)} />
         </View>
       </If>
-      <SettingRow title={say("越线时，在图标旁写上是谁", "Name the app when a line is crossed")} note={say("例如 Aurora 134%，降下来就收走。要先在下面打开处理器或内存的提醒", "For example Aurora 134%. It goes away when things calm down. Needs the CPU or memory alert below")}>
-        <Toggle bare label={say("越线时写上是谁", "Name the app over the line")} value={setting("blame") === true} onChange={(next) => void saveSetting("blame", next)} />
+      <SettingRow title={say("超出限值时，在图标旁显示应用名", "Name the app when a limit is passed")} note={say("例如 Aurora 134%，恢复正常后自动隐藏。需要先在下方打开处理器或内存提醒。", "For example Aurora 134%. It goes away when things calm down. Needs the CPU or memory alert below.")}>
+        <Toggle bare label={say("超出限值时显示应用名", "Name the app over the limit")} value={setting("blame") === true} onChange={(next) => void saveSetting("blame", next)} />
       </SettingRow>
     </View>
   );
@@ -166,16 +166,16 @@ function Rules() {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("提醒我", "Tell me when")}</Text>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{quietText() ? say(`${quietText()} 以前都不提醒`, `No alerts until ${quietText()}`) : say("会写上是哪个应用。磁盘还在变少的，最多六小时再说一次", "Says which app. If the disk keeps filling up, you’re told again at most every six hours")}</Text>
+        <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("提醒条件", "Alert me when")}</Text>
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{quietText() ? say(`${quietText()} 前不提醒`, `No alerts until ${quietText()}`) : say("提醒会注明应用。磁盘空间持续减少时，最多每六小时再次提醒。", "Alerts name the app. If the disk keeps filling up, you’re alerted again at most every six hours.")}</Text>
       </View>
       <Sheet style={{ paddingHorizontal: 16, paddingVertical: 3 }}>
-        <Rule id="cpu" first={80} title={say("处理器超过", "CPU stays above")} name={say("处理器", "CPU")} options={[50, 60, 70, 80, 90, 95]} text={(n) => `${n}%`} minutes="minutes" red={now()?.cpu} />
-        <Rule id="memory" title={say("内存很紧", "Memory is critically low")} name={say("内存", "Memory")} minutes="memoryMinutes" red={now()?.memory} />
-        <If when={readable("heat")}><Rule id="heat" first={95} title={say("处理器温度超过", "CPU temperature stays above")} name={say("温度", "Temperature")} options={[80, 85, 90, 95, 100, 105]} text={(n) => `${n}°`} minutes="heatMinutes" red={now()?.heat} /></If>
-        <Rule id="deviceLow" needs="devices" first={20} title={say("蓝牙设备的电量低过", "A Bluetooth device drops below")} name={say("设备电量", "Device battery")} options={[5, 10, 15, 20, 30]} text={(n) => `${n}%`} />
-        <Rule id="free" first={20} title={say("磁盘剩不到", "Free disk space drops below")} name={say("磁盘剩余", "Disk space")} options={[5, 10, 20, 50, 100]} text={(n) => `${n} GB`} red={now()?.free} />
-        <If when={readable("battery")}><Rule id="batteryHeat" first={40} title={say("电池温度超过", "Battery temperature stays above")} name={say("电池温度", "Battery temperature")} options={[35, 38, 40, 42, 45]} text={(n) => `${n}°`} minutes="batteryMinutes" long={10} red={now()?.battery} /></If>
+        <Rule id="cpu" first={80} title={say("处理器持续高于", "CPU stays above")} name={say("处理器", "CPU")} options={[50, 60, 70, 80, 90, 95]} text={(n) => `${n}%`} minutes="minutes" red={now()?.cpu} />
+        <Rule id="memory" title={say("内存严重不足", "Memory is critically low")} name={say("内存", "Memory")} minutes="memoryMinutes" red={now()?.memory} />
+        <If when={readable("heat")}><Rule id="heat" first={95} title={say("处理器温度持续高于", "CPU temperature stays above")} name={say("温度", "Temperature")} options={[80, 85, 90, 95, 100, 105]} text={(n) => `${n}°`} minutes="heatMinutes" red={now()?.heat} /></If>
+        <Rule id="deviceLow" needs="devices" first={20} title={say("蓝牙设备电量低于", "A Bluetooth device drops below")} name={say("设备电量", "Device battery")} options={[5, 10, 15, 20, 30]} text={(n) => `${n}%`} />
+        <Rule id="free" first={20} title={say("磁盘剩余空间低于", "Free disk space drops below")} name={say("磁盘剩余", "Disk space")} options={[5, 10, 20, 50, 100]} text={(n) => `${n} GB`} red={now()?.free} />
+        <If when={readable("battery")}><Rule id="batteryHeat" first={40} title={say("电池温度持续高于", "Battery temperature stays above")} name={say("电池温度", "Battery temperature")} options={[35, 38, 40, 42, 45]} text={(n) => `${n}°`} minutes="batteryMinutes" long={10} red={now()?.battery} /></If>
       </Sheet>
     </View>
   );
@@ -195,15 +195,15 @@ function Extras() {
   );
   return (
     <View style={{ gap: 8 }}>
-      <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("要看才开", "Only when you want them")}</Text>
+      <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("按需打开", "Turn on as needed")}</Text>
       <Sheet style={{ paddingHorizontal: 16, paddingVertical: 3 }}>
-        <If when={platform.os !== "windows"}>{row(say("按应用记网络用量", "Record network use by app"), say("要一直开着系统自带的 nettop，约占一个核心的 0.5%。关了就不再记，以前记的还在", "Keeps the system’s nettop running, about 0.5% of one core. Turning it off keeps what’s already recorded"), "usage", recording,
+        <If when={platform.os !== "windows"}>{row(say("按应用记录网络用量", "Record network use by app"), say("需要持续运行系统自带的 nettop，约占一个核心的 0.5%。关闭后不再记录，已有记录会保留。", "Keeps the system’s nettop running, about 0.5% of one core. Turning it off stops recording but keeps what’s already there."), "usage", recording,
           <View style={{ marginTop: 4, gap: 8, flexDirection: "row", alignItems: "center" }}>
             <Text style={{ fontSize: 13, color: page().text }}>{say("每月从", "The month starts on day")}</Text>
-            <Choices label={say("每月从几号开始算", "Day the month starts")} value={String(day())} options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), title: say(`${i + 1} 号`, String(i + 1)) }))} onChange={(next) => void saveSetting("day", Number(next))} />
-            <Text style={{ fontSize: 13, color: page().text }}>{say("开始算", "")}</Text>
+            <Choices label={say("每月起始日", "Day the month starts")} value={String(day())} options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), title: say(`${i + 1} 号`, String(i + 1)) }))} onChange={(next) => void saveSetting("day", Number(next))} />
+            <Text style={{ fontSize: 13, color: page().text }}>{say("起计算", "")}</Text>
           </View>)}</If>
-        {row(say("看蓝牙设备的电量", "Show Bluetooth device batteries"), platform.os === "windows" ? say("每 10 分钟问一次连着的设备", "Asks connected devices every 10 minutes") : say("每 10 分钟问一次连着的设备。第一次打开时，系统会问能不能用蓝牙", "Asks connected devices every 10 minutes. macOS asks for Bluetooth access the first time"), "devices", asking)}
+        {row(say("显示蓝牙设备电量", "Show Bluetooth device batteries"), platform.os === "windows" ? say("每 10 分钟读取一次已连接的设备", "Checks connected devices every 10 minutes") : say("每 10 分钟读取一次已连接的设备。首次打开时，系统会请求蓝牙权限。", "Checks connected devices every 10 minutes. macOS asks for Bluetooth access the first time"), "devices", asking)}
       </Sheet>
     </View>
   );
@@ -230,9 +230,9 @@ function Rule(props: RuleProps) {
         {word(props.title)}
         <If when={props.options}>{(options) => <Choices label={props.title} value={String(line())} options={choose(options(), line(), props.text!)} onChange={(next) => { last.set(Number(next)); void saveSetting(props.id, Number(next)); }} />}</If>
         <If when={props.minutes}>
-          {(id) => <>{word(say("持续", "for"))}<Choices label={say(`${props.name}要持续多久`, `${props.name}: for how long`)} value={String(long())} options={choose([1, 2, 5, 10, 15, 30], long(), minutesText)} onChange={(next) => void saveSetting(id(), Number(next))} /></>}
+          {(id) => <>{word(say("持续", "for"))}<Choices label={say(`${props.name}持续时间`, `${props.name}: duration`)} value={String(long())} options={choose([1, 2, 5, 10, 15, 30], long(), minutesText)} onChange={(next) => void saveSetting(id(), Number(next))} /></>}
         </If>
-        <If when={props.red}><Text style={{ fontSize: 12, fontWeight: 600, color: RED }}>{say("现在就越线了", "Over the line now")}</Text></If>
+        <If when={props.red}><Text style={{ fontSize: 12, fontWeight: 600, color: RED }}>{say("目前已超出限值", "Over the limit now")}</Text></If>
       </View>
       <Toggle bare label={say(`${props.name}提醒`, `${props.name} alert`)} value={on()} onChange={turn} />
     </View>

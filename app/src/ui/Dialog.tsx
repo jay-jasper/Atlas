@@ -51,7 +51,7 @@ export function Act(props: { colors: Colors; title: string; /** 几个字一样�
 export function Close(props: { label: string; onPress: () => void }) {
   return (
     <View role="button" accessibilityLabel={props.label} onPress={props.onPress} hoverStyle={{ backgroundColor: pageColors().selected }} style={{ width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" }}>
-      <Symbol name="xmark" size={11} color={pageColors().sub} or="×" />
+      <Symbol name="xmark" size={11} color={pageColors().sub} />
     </View>
   );
 }

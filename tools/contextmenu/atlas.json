@@ -5,11 +5,11 @@
     "en": "Right-click menu"
   },
   "summary": {
-    "zh": "访达右键能新建文件、复制文件名、传到手机、用常用的应用打开",
-    "en": "New file, copy name, send to phone and open in your apps from Finder’s right-click menu"
+    "zh": "在访达右键菜单中新建文件、复制文件名、发送到手机、用常用应用打开",
+    "en": "Create files, copy names, send to your phone and open in your apps from Finder’s right-click menu"
   },
   "about": {
-    "zh": "在访达里右键，就能新建文件、复制路径或文件名、在这里打开终端、把文件传到手机。常用的几个应用也能放上去，点一下就用它打开。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。\n\nWindows 11 上，这些项在“显示更多选项”里。",
+    "zh": "在访达中右键点击，即可新建文件、复制路径或文件名、在当前位置打开终端，或将文件发送到手机。也可以添加常用的应用，点击即可用该应用打开。\n\n显示哪些菜单项由你选择，关闭的项目会从系统中彻底移除。也可以选择要使用的终端。\n\n在 Windows 11 上，这些菜单项位于“显示更多选项”中。",
     "en": "Right-click in Finder to create a file, copy a path or name, open a terminal there or send files to your phone. Add the apps you use most and open files in them with one click.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use.\n\nOn Windows 11, the items are under Show more options."
   },
   "version": "1.0.0",
@@ -24,7 +24,7 @@
     {
       "id": "items",
       "title": {
-        "zh": "右键菜单里放什么",
+        "zh": "选择右键菜单项",
         "en": "Choose menu items"
       },
       "mode": "view",
@@ -49,7 +49,7 @@
       "id": "terminal",
       "type": "select",
       "title": {
-        "zh": "用哪个终端",
+        "zh": "终端应用",
         "en": "Terminal app"
       },
       "default": "com.apple.Terminal",
@@ -98,7 +98,7 @@
       "id": "terminal",
       "type": "select",
       "title": {
-        "zh": "用哪个终端",
+        "zh": "终端应用",
         "en": "Terminal app"
       },
       "default": "wt.exe",
@@ -140,11 +140,11 @@
       "id": "apps",
       "type": "apps",
       "title": {
-        "zh": "用这些应用打开",
+        "zh": "用以下应用打开",
         "en": "Open in these apps"
       },
       "note": {
-        "zh": "每加一个，右键里就多一条“用它打开”",
+        "zh": "每添加一个应用，右键菜单中就会增加一个“打开”菜单项",
         "en": "Each one gets its own “Open in” menu item"
       },
       "default": []
@@ -152,7 +152,7 @@
   ],
   "permissions": {
     "menus.finder": {
-      "zh": "把你打开的菜单项放进系统的右键菜单，关掉就删",
+      "zh": "将你打开的菜单项添加到系统的右键菜单，关闭后移除",
       "en": "Adds the menu items you turn on to the system’s right-click menu and removes them when you turn them off"
     }
   },

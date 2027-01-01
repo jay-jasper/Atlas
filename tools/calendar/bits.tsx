@@ -11,7 +11,7 @@ export const longDay = (at: number) => text(at, { month: "long", day: "numeric",
 export const tint = (e: { color: string }) => (/^#[0-9a-f]{6}$/i.test(e.color) ? e.color : "#888888");
 
 export const OFTEN: Often[] = ["", "day", "workday", "week", "month", "year"];
-export const oftenName = (often: Often) => ({ "": say("不重复", "Never"), day: say("每天", "Every day"), workday: say("每个工作日", "Every weekday"), week: say("每周", "Every week"), month: say("每月", "Every month"), year: say("每年", "Every year"), other: say("按它自己的规则", "Custom") })[often];
+export const oftenName = (often: Often) => ({ "": say("不重复", "Never"), day: say("每天", "Every day"), workday: say("每个工作日", "Every weekday"), week: say("每周", "Every week"), month: say("每月", "Every month"), year: say("每年", "Every year"), other: say("自定规则", "Custom") })[often];
 /** 例如“1月4日 周一 09:00–10:00，每周”。 */
 export function whenText(e: Slot): string {
   const last = e.allDay ? Math.max(e.start, e.end - 1) : e.end;

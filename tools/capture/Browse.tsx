@@ -8,7 +8,7 @@ import { matching, nameOf, type Shot } from "./wall";
 
 const day = (at: number) => {
   const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000);
-  return days <= 0 ? say("今天", "Today") : days === 1 ? say("昨天", "Yesterday") : days < 7 ? say("这一周", "This week") : new Date(at).toLocaleDateString([], { year: "numeric", month: "long" });
+  return days <= 0 ? say("今天", "Today") : days === 1 ? say("昨天", "Yesterday") : days < 7 ? say("最近一周", "Past week") : new Date(at).toLocaleDateString([], { year: "numeric", month: "long" });
 };
 
 /** 一格里的小图。看到了才去拿。 */
@@ -37,9 +37,9 @@ export function Browse() {
       group={searchText() ? undefined : (s) => (stars().includes(s.path) ? say("收藏", "Starred") : day(s.at))}
       text={(s) => texts()[s.path] ?? ""}
       selectFirst={searchText() !== ""}
-      placeholder={say("搜图上的文字", "Search text in images")}
-      status={trashed().length ? say("已移到废纸篓，按 ⌘Z 放回来", "Moved to the Trash. Press ⌘Z to put it back") : say(`${shots()?.length ?? 0} 张`, `${shots()?.length ?? 0} items`)}
-      empty={searchText() ? say("没有哪张图上有这些字", "No image has that text") : say("还没有截图。截了就会出现在这里", "No captures yet. They appear here as you take them")}
+      placeholder={say("搜索图片中的文字", "Search text in images")}
+      status={trashed().length ? say("已移到废纸篓。按 ⌘Z 放回原处", "Moved to the Trash. Press ⌘Z to put it back") : say(`${shots()?.length ?? 0} 张`, `${shots()?.length ?? 0} ${shots()?.length === 1 ? "item" : "items"}`)}
+      empty={searchText() ? say("没有图片包含这些文字", "No images contain that text") : say("还没有截图。新截图会显示在这里", "No captures yet. New ones appear here")}
       render={(s) => (
         <View style={{ flex: 1, padding: 6, gap: 4, alignItems: "center" }}>
           <Each of={[s.path]}>{(path) => <Small path={path()} />}</Each>
@@ -52,18 +52,18 @@ export function Browse() {
         ...(s.video ? [] : [
           { title: say("标注", "Annotate"), run: () => edit(s.path) },
           { title: say("贴在屏幕上", "Pin to screen"), run: () => (closePanel(), pin(s.path)) },
-          { title: say("认出文字", "Read text"), run: () => readText([s.path]) },
+          { title: say("识别文字", "Read text"), run: () => readText([s.path]) },
           { title: say("自动打码", "Redact"), run: () => redact(s.path) },
           { title: say("美化", "Beautify"), run: () => (closePanel(), beautify(s.path)) },
           ...other("l", say("翻译", "Translate"), s),
         ]),
-        ...other("q", say("拿它问 AI", "Ask AI about it"), s),
+        ...other("q", say("询问 AI", "Ask AI"), s),
         ...other("u", say("上传", "Upload"), s),
-        { title: stars().includes(s.path) ? say("取消收藏", "Unstar") : say("收藏，不会被清掉", "Star, never clean up"), shortcut: "mod+d", run: () => toggleStar([s.path]) },
-        { title: say("在访达里显示", "Show in Finder"), shortcut: "mod+shift+f", run: () => ask("reveal", s.path) },
+        { title: stars().includes(s.path) ? say("取消收藏", "Unstar") : say("收藏（不会自动清理）", "Star (never cleaned up)"), shortcut: "mod+d", run: () => toggleStar([s.path]) },
+        { title: say("在访达中显示", "Show in Finder"), shortcut: "mod+shift+f", run: () => ask("reveal", s.path) },
         { title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+backspace", run: () => trash([s.path]) },
       ]}
-      always={[...(trashed().length ? [{ title: say("放回来", "Put back"), shortcut: "mod+z", run: putBack }] : []), { title: say("打开截图文件夹", "Open the captures folder"), run: () => ask("reveal") }]}
+      always={[...(trashed().length ? [{ title: say("放回原处", "Put back"), shortcut: "mod+z", run: putBack }] : []), { title: say("打开截图文件夹", "Open captures folder"), run: () => ask("reveal") }]}
     />
   );
 }

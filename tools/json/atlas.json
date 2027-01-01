@@ -5,15 +5,15 @@
     "en": "Tables and JSON"
   },
   "summary": {
-    "zh": "打开 CSV、TSV 和 JSON，排序、筛选、换格式，长编号一位不变",
+    "zh": "打开 CSV、TSV 和 JSON，可排序、筛选和转换格式，长编号不丢失精度",
     "en": "Open CSV, TSV and JSON. Sort, filter and convert, with long numbers kept exact"
   },
   "about": {
-    "zh": "把 CSV、TSV 或 JSON 文件拖进来，马上是一张能排序、筛选、查找的表格，几十万行也不卡。中文乱码、分号还是逗号，都自动认好。\n\n一格、一行、一整块都能复制，也能整张换成 CSV、JSON 或 Markdown。身份证号、订单号这样的长数字一位不变。只看不改，原来的文件不会动。\n\n乱糟糟的一行 JSON，粘贴进来马上排整齐，也能压回一行。写错了，指出错在哪。",
-    "en": "Drop in a CSV, TSV or JSON file and get a table you can sort, filter and search, even with hundreds of thousands of rows. Encoding and delimiter are worked out for you.\n\nCopy a cell, a row or a block, or turn the whole thing into CSV, JSON or Markdown. Long IDs keep every digit. It only reads, so your file stays as it is.\n\nPaste a messy line of JSON to tidy it up or squeeze it back into one line. If it’s broken, you see where."
+    "zh": "拖入 CSV、TSV 或 JSON 文件，即可显示为可排序、筛选和查找的表格，数十万行也能流畅浏览。编码和分隔符会自动识别。\n\n可以复制单元格、整行或选定区域，也可以将整张表转换为 CSV、JSON 或 Markdown。身份证号、订单号等长数字不会丢失精度。仅供查看，不会更改原文件。\n\n粘贴一行 JSON 即可格式化，也可以压缩回一行。如有错误，会指出错误位置。",
+    "en": "Drop in a CSV, TSV or JSON file and get a table you can sort, filter and search, even with hundreds of thousands of rows. Encoding and delimiter are worked out for you.\n\nCopy a cell, a row or a block, or turn the whole thing into CSV, JSON or Markdown. Long IDs keep every digit. It only reads, so your file stays as it is.\n\nPaste a line of JSON to format it, or minify it back into one line. If there’s an error, you see where it is."
   },
   "version": "1.0.0",
-  "atlasApi": "1.4",
+  "atlasApi": "1.9",
   "category": "developer",
   "platforms": [
     "macos",
@@ -107,7 +107,7 @@
     {
       "id": "open",
       "title": {
-        "zh": "整理 JSON",
+        "zh": "格式化 JSON",
         "en": "Format JSON"
       },
       "mode": "view",
@@ -126,16 +126,12 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "选中内容再打开 Atlas 时，直接给出答案",
-      "en": "Answer right away when you open Atlas with something selected"
+      "zh": "选中内容后打开 Atlas 时，直接显示结果",
+      "en": "Show results right away when you open Atlas with something selected"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
-    },
-    "program": {
-      "zh": "读你打开的文件，排成表格；导出时存到你选的文件夹。不改原来的文件，也不上传",
-      "en": "Reads the file you open and shows it as a table, and saves exports to the folder you pick. Never changes or uploads your file"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you pick"
     }
   }
 }

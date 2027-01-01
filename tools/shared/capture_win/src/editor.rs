@@ -335,8 +335,8 @@ impl Editor {
         if let Some(kind) = tool { ((self.color, self.width), self.plate) = (s.pen(Some(kind)), s.plate()) }
         let hide = Kind::Hide.typed(&s.tools);
         self.note = match tool {
-            Some(Kind::Mosaic) => Some(say(format!("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 {hide}"), format!("A mosaic can be undone. For text and numbers use Cover up, press {hide}"))),
-            Some(Kind::Hide) => Some(say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath")),
+            Some(Kind::Mosaic) => Some(say(format!("马赛克可能被还原。文字和号码请用实心的“遮盖”，按 {hide}"), format!("A mosaic can be undone. For text and numbers, press {hide} to use Cover up"))),
+            Some(Kind::Hide) => Some(say("保存后无法还原，被遮盖的标注也无法再移动", "Permanent once saved, along with any marks underneath")),
             _ => None,
         };
     }
@@ -422,7 +422,7 @@ impl Editor {
         let next = self.after.take();
         self.waiting = false;
         let Some(image) = image else {
-            self.note = Some(say("单独拍不到这个窗口，先照屏幕上的样子截", "Couldn’t capture this window by itself, so it’s shown as on screen"));
+            self.note = Some(say("无法单独截取这个窗口，将按屏幕显示的内容截取", "Couldn’t capture this window by itself, so it’s captured as shown on screen"));
             return;
         };
         self.alone = Some(image);
@@ -517,7 +517,7 @@ impl Editor {
         let dots = image.w as f64 / place.w;
         self.twins = found.iter().map(|r| r.times(1.0 / dots).shift(place.x, place.y)).filter(|r| self.chosen.is_some_and(|c| c.meets(*r)) && !self.marks.iter().any(|m| m.kind == one.kind && m.rect().inset(-2.0, -2.0).holds(*r))).collect();
         let n = self.twins.len();
-        self.note = Some(if n == 0 { say("没有认出别的同样的字，发出去前自己再看一遍", "No other matching text found. Check it yourself before you share") } else { say(format!("还有 {n} 处，可能有漏的，看一遍。回车遮住，点一下去掉一处，Esc 不遮"), format!("{n} more. Some may be missed, so check. Return covers them, click one to skip it, Esc to cancel")) });
+        self.note = Some(if n == 0 { say("未识别到其他相同的文字，分享前请自行检查", "No other matching text found. Check it yourself before you share") } else { say(format!("还有 {n} 处，可能有遗漏，请检查。回车遮盖，点击可排除一处，Esc 取消"), format!("{n} more. Some may be missed, so check. Return covers them, click one to skip it, Esc to cancel")) });
     }
 
     // 鼠标
@@ -540,7 +540,7 @@ impl Editor {
         if !self.twins.is_empty() {
             match self.twins.iter().rposition(|r| r.has(raw)) { Some(n) => { self.twins.remove(n); } None => self.twins.clear() }
             let n = self.twins.len();
-            self.note = (n > 0).then(|| say(format!("还有 {n} 处。回车遮住，Esc 不遮"), format!("{n} more. Return covers them, Esc to cancel")));
+            self.note = (n > 0).then(|| say(format!("还有 {n} 处。回车遮盖，Esc 取消"), format!("{n} more. Return covers them, Esc to cancel")));
             return;
         }
         let Some(chosen) = self.chosen else { self.drag = Some(Drag::New(p)); return };
@@ -932,7 +932,7 @@ impl Editor {
     fn finish(&mut self, key: char, s: &mut Shared) {
         self.finish_typing();
         let Some(c) = self.chosen else { return };
-        if key == 'w' && c.w.min(c.h) < 60.0 { self.note = Some(say("滚动截图要框大一点", "Select a larger area for a scrolling capture")); return }
+        if key == 'w' && c.w.min(c.h) < 60.0 { self.note = Some(say("滚动截图需要选取更大的区域", "Select a larger area for a scrolling capture")); return }
         // 还在单独拍，等拍到再走，免得把挡在上面的东西发出去
         if self.waiting { self.after = Some(key); return }
         s.acts.push(Act::Finish(key));
@@ -1095,7 +1095,7 @@ impl Desk {
         for e in &mut self.all {
             (e.fine, e.level, e.asking) = (!e.fine, 0, None);
             e.chain.clear();
-            e.told = e.fine.then(|| say("吸附窗口里的一块   滚轮换大小   Tab 换回窗口", "Snapping inside windows   Scroll for size   Tab for windows"));
+            e.told = e.fine.then(|| say("吸附窗口内的区域   滚动调整范围   Tab 切换回窗口", "Snapping inside windows   Scroll for size   Tab for windows"));
         }
         self.on(n, |e, s| e.probe(s));
     }

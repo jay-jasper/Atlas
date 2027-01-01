@@ -5,7 +5,8 @@
   "build": 1,
   "locales": ["zh-CN"],
   "capabilities": {
-    "host": true
+    "host": true,
+    "windows": true
   },
   "dependencies": {
     "atlas-sdk": {

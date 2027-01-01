@@ -11,9 +11,9 @@ const NAMES: [string, string][] = [
   ["The Trash", "The Recycle Bin"], ["Empty Trash", "Empty Recycle Bin"],
   ["这台 Mac", "这台电脑"], ["this Mac", "this PC"],
   ["your Mac", "your PC"], ["Your Mac", "Your PC"],
-  ["登录项", "启动应用"], ["login items", "startup apps"],
+  ["登录项", "启动应用"], ["login items", "startup apps"], ["Login Items", "Startup Apps"],
   ["文本编辑", "记事本"], ["TextEdit", "Notepad"],
-  ["菜单栏图标", "托盘图标"], ["从菜单栏", "从托盘"], ["在菜单栏里", "在托盘里"], ["menu bar icon", "tray icon"], ["Menu bar icon", "Tray icon"], ["from Menu Bar", "from the Tray"], ["in the menu bar", "in the tray"],
+  ["菜单栏图标", "托盘图标"], ["从菜单栏", "从托盘"], ["在菜单栏", "在托盘"], ["menu bar icon", "tray icon"], ["Menu bar icon", "Tray icon"], ["from menu bar", "from the tray"], ["in the menu bar", "in the tray"],
   ["macOS", "Windows"],
 ];
 

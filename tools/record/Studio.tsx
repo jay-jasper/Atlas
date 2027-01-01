@@ -46,11 +46,11 @@ export function Studio() {
 
   const hand = async (id: string, clip: Clip) => {
     await whole(clip);
-    if (!(await tools.open(id, { files: [clip.path] }))) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
+    if (!(await tools.open(id, { files: [clip.path] }))) toast(say("未能打开所选工具", "Couldn’t open the tool"), true);
   };
   const drop = async (clip: Clip) => {
     const { action } = await AlertDialog.show({
-      title: say(`把“${nameOf(clip.path)}”移到废纸篓？`, `Move “${nameOf(clip.path)}” to the Trash?`), description: say("移走以后还能放回来", "You can put it back afterwards"), closeOnEscape: true,
+      title: say(`把“${nameOf(clip.path)}”移到废纸篓？`, `Move “${nameOf(clip.path)}” to the Trash?`), description: say("移走后仍可恢复", "You can restore it afterwards"), closeOnEscape: true,
       actions: [{ id: "keep", label: say("取消", "Cancel"), role: "cancel" }, { id: "trash", label: say("移到废纸篓", "Move to Trash"), role: "destructive" }],
     });
     if (action !== "trash") return;
@@ -62,10 +62,10 @@ export function Studio() {
     return [
       { id: "play", title: say("播放", "Play"), symbol: "play.fill", run: () => whole(clip).then(() => play(clip.path)) },
       { id: "edit", title: say("剪辑", "Edit"), symbol: "slider.horizontal.below.rectangle", run: () => openWindow("edit", { files: [clip.path] }) },
-      ...other("atlas.video/gif", say("转 GIF", "Make GIF"), "square.stack.3d.down.right"),
-      ...other("atlas.video/shrink", say("压小", "Shrink"), "arrow.down.right.and.arrow.up.left"),
-      { id: "rename", title: say("改名", "Rename"), symbol: "pencil", run: () => naming.set(clip.path) },
-      { id: "reveal", title: say("在访达里显示", "Show in Finder"), symbol: "folder", run: () => reveal(clip.path) },
+      ...other("atlas.video/gif", say("转为 GIF", "Make GIF"), "square.stack.3d.down.right"),
+      ...other("atlas.video/shrink", say("压缩", "Compress"), "arrow.down.right.and.arrow.up.left"),
+      { id: "rename", title: say("重新命名", "Rename"), symbol: "pencil", run: () => naming.set(clip.path) },
+      { id: "reveal", title: say("在访达中显示", "Show in Finder"), symbol: "folder", run: () => reveal(clip.path) },
       { id: "trash", title: say("移到废纸篓", "Move to Trash"), symbol: "trash", run: () => drop(clip) },
     ];
   };
@@ -106,23 +106,23 @@ export function Studio() {
 
   return (
     <Desk>
-      <DeskBar clear title={say("录像库", "Recording studio")} />
+      <DeskBar clear title={say("录像库", "Recording library")} />
       <View style={{ paddingHorizontal: EDGE, paddingBottom: 8, gap: 18, flexDirection: "row" }}>
         <Screen go={go} />
         <Console />
       </View>
       <View style={{ height: 44, paddingHorizontal: EDGE, gap: 10, flexDirection: "row", alignItems: "center" }}>
-        <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("录过的", "Recorded")}</Text>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{all().length ? say(`${all().length} 段，一共 ${sizeText(all().reduce((sum, c) => sum + c.size, 0))}`, `${all().length} clips, ${sizeText(all().reduce((sum, c) => sum + c.size, 0))} in total`) : ""}</Text>
+        <Text role="header" style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("已录制", "Recorded")}</Text>
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{all().length ? say(`${all().length} 段，共 ${sizeText(all().reduce((sum, c) => sum + c.size, 0))}`, `${all().length} ${all().length === 1 ? "clip" : "clips"}, ${sizeText(all().reduce((sum, c) => sum + c.size, 0))} in total`) : ""}</Text>
         <If when={trashed().length}>
           <Text style={{ fontSize: 12, color: page().sub }}>{say("已移到废纸篓", "Moved to the Trash")}</Text>
-          <Act title={say("放回来", "Put back")} symbol="arrow.uturn.backward" onPress={() => perform(putBack)} />
-          <Act bare title={say("知道了", "Dismiss")} symbol="xmark" onPress={() => trashed.set([])} />
+          <Act title={say("恢复", "Restore")} symbol="arrow.uturn.backward" onPress={() => perform(putBack)} />
+          <Act bare title={say("关闭", "Dismiss")} symbol="xmark" onPress={() => trashed.set([])} />
         </If>
       </View>
       <If when={all().length} else={
-        <If when={failed()} else={<If when={clips()}><Nothing symbol="film" title={say("还没有胶片", "No film yet")} note={say("在上面选好录什么，按一下圆钮。录完的每一段都排在这里", "Set things up above and press the round button. Every recording lines up here")} /></If>}>
-          {(why) => <Nothing symbol="exclamationmark.triangle" title={say("录像读不出来", "Couldn’t read the recordings")} note={why()}><Act title={say("再试一次", "Try again")} onPress={refresh} /></Nothing>}
+        <If when={failed()} else={<If when={clips()}><Nothing symbol="film" title={say("还没有录像", "No recordings yet")} note={say("在上方选择要录制的内容，然后按圆形按钮。录制的每一段都会显示在这里。", "Choose what to record above, then press the round button. Your recordings appear here.")} /></If>}>
+          {(why) => <Nothing symbol="exclamationmark.triangle" title={say("无法读取录像", "Couldn’t read the recordings")} note={why()}><Act title={say("重试", "Try again")} onPress={refresh} /></Nothing>}
         </If>
       }>
         <List ref={(node) => (list = node)} each={all()} keyExtractor={(clip) => clip.path} estimatedItemSize={ROW} role="listbox" contentStyle={{ paddingBottom: 18 }} style={{ flex: 1 }}>
@@ -167,7 +167,7 @@ function Screen(props: { go: () => void }) {
             }} />
             <View
               role="button"
-              accessibilityLabel={say("开始录", "Record")}
+              accessibilityLabel={say("开始录制", "Start recording")}
               onPress={props.go}
               hoverStyle={{ transform: [{ scale: 1.05 }] }}
               activeStyle={{ transform: [{ scale: 0.96 }] }}
@@ -191,13 +191,13 @@ function Screen(props: { go: () => void }) {
           <>
             <View style={{ gap: 7, flexDirection: "row", alignItems: "center" }}>
               <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: on().held === null ? accent() : page().sub }} />
-              <Text style={{ fontSize: 13, fontWeight: 500, color: page().sub }}>{on().making ? say("录完了，正在合上摄像头", "Finished. Adding the camera") : on().held === null ? say("正在录", "Recording") : say("暂停了", "Paused")}</Text>
+              <Text style={{ fontSize: 13, fontWeight: 500, color: page().sub }}>{on().making ? say("录制完成，正在合成摄像头画面", "Finished. Adding the camera to the video.") : on().held === null ? say("正在录制", "Recording") : say("已暂停", "Paused")}</Text>
             </View>
             <Text style={{ fontSize: 58, lineHeight: 66, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{clock(spent())}</Text>
             <View style={{ gap: 8, flexDirection: "row", opacity: on().making ? 0 : 1, pointerEvents: on().making ? "none" : "auto" }}>
               <Act strong title={say("停止", "Stop")} symbol="stop.fill" onPress={() => perform(stop)} />
               <Act title={on().held === null ? say("暂停", "Pause") : say("继续", "Resume")} symbol={on().held === null ? "pause.fill" : "play.fill"} onPress={() => perform(need("pause"))} />
-              <Act title={say("记一个章节", "Add chapter")} symbol="bookmark" onPress={() => perform(need("mark"))} />
+              <Act title={say("添加章节", "Add chapter")} symbol="bookmark" onPress={() => perform(need("mark"))} />
             </View>
           </>
         )}
@@ -219,26 +219,26 @@ function Console() {
   return (
     // 录着的时候改不了这一段，先收起来
     <View style={{ pointerEvents: live() ? "none" : "auto", width: 330, height: 272, justifyContent: "space-between", opacity: live() ? 0.4 : 1 }}>
-      <Line label={say("录什么", "Record")}>
-        <Segments label={say("录什么", "Record")} value={what()} options={[{ value: "area", title: say("区域", "Area") }, { value: "window", title: say("窗口", "Window") }, { value: "screen", title: say("屏幕", "Screen") }]} onChange={(v) => change({ what: v })} />
+      <Line label={say("录制范围", "What to record")}>
+        <Segments label={say("录制范围", "What to record")} value={what()} options={[{ value: "area", title: say("区域", "Area") }, { value: "window", title: say("窗口", "Window") }, { value: "screen", title: say("屏幕", "Screen") }]} onChange={(v) => change({ what: v })} />
       </Line>
-      <Toggle label={say("录电脑的声音", "Record computer audio")} value={options().sound} onChange={(sound) => change({ sound })} />
+      <Toggle label={say("录制电脑的声音", "Record computer audio")} value={options().sound} onChange={(sound) => change({ sound })} />
       <Line label={say("麦克风", "Microphone")}>
-        <Device label={say("麦克风", "Microphone")} value={options().mic} options={choices(found()?.mics, say("不录", "Off"), options().mic)} onChange={(mic) => change({ mic })} />
+        <Device label={say("麦克风", "Microphone")} value={options().mic} options={choices(found()?.mics, say("关闭", "Off"), options().mic)} onChange={(mic) => change({ mic })} />
       </Line>
       <If when={FACES}>
-        <Line label={say("摄像头小窗", "Camera bubble")}>
-          <Device label={say("摄像头小窗", "Camera bubble")} value={options().camera} options={choices(found()?.cameras, say("不要", "Off"), options().camera)} onChange={(camera) => change({ camera })} />
+        <Line label={say("摄像头画面", "Camera bubble")}>
+          <Device label={say("摄像头画面", "Camera bubble")} value={options().camera} options={choices(found()?.cameras, say("关闭", "Off"), options().camera)} onChange={(camera) => change({ camera })} />
         </Line>
       </If>
-      <Line label={say("每秒几帧", "Frames per second")}>
-        <Segments label={say("每秒几帧", "Frames per second")} value={String(options().fps)} options={["30", "60"].map((v) => ({ value: v, title: v }))} onChange={(fps) => change({ fps: Number(fps) })} />
+      <Line label={say("每秒帧数", "Frames per second")}>
+        <Segments label={say("每秒帧数", "Frames per second")} value={String(options().fps)} options={["30", "60"].map((v) => ({ value: v, title: v }))} onChange={(fps) => change({ fps: Number(fps) })} />
       </Line>
-      <Line label={say("开始前数几秒", "Countdown")}>
-        <Segments label={say("开始前数几秒", "Countdown")} value={String(options().wait)} options={[{ value: "0", title: say("不数", "None") }, { value: "3", title: "3" }, { value: "5", title: "5" }]} onChange={(wait) => change({ wait: Number(wait) })} />
+      <Line label={say("倒计时", "Countdown")}>
+        <Segments label={say("倒计时", "Countdown")} value={String(options().wait)} options={[{ value: "0", title: say("无", "None") }, { value: "3", title: "3" }, { value: "5", title: "5" }]} onChange={(wait) => change({ wait: Number(wait) })} />
       </Line>
-      <Line label={say("录完以后", "When finished")}>
-        <Segments label={say("录完以后", "When finished")} value={options().after} options={[{ value: "edit", title: say("去剪辑", "Edit it") }, { value: "card", title: say("留张小图", "Keep a card") }]} onChange={(after) => change({ after })} />
+      <Line label={say("录制结束后", "When finished")}>
+        <Segments label={say("录制结束后", "When finished")} value={options().after} options={[{ value: "edit", title: say("打开剪辑台", "Open editor") }, { value: "card", title: say("显示缩略图", "Show thumbnail") }]} onChange={(after) => change({ after })} />
       </Line>
     </View>
   );
@@ -252,12 +252,12 @@ function Strip(props: { clip: Clip; on: boolean; naming: boolean; deeds: Deed[];
       <Each of={HOLES}>{() => <View style={{ width: 8, height: 11, borderRadius: 2.5, backgroundColor: page().panel }} />}</Each>
     </View>
   );
-  const adding = () => { const now = joining(); return now?.path === props.clip.path ? [say(`正在合上摄像头 ${Math.floor(now.at * 100)}%`, `Adding the camera ${Math.floor(now.at * 100)}%`)] : []; };
+  const adding = () => { const now = joining(); return now?.path === props.clip.path ? [say(`正在合成摄像头画面 ${Math.floor(now.at * 100)}%`, `Adding the camera to the video ${Math.floor(now.at * 100)}%`)] : []; };
   const facts = () => [...adding(), whenOf(props.clip.at), sizeText(props.clip.size), ...(props.clip.width ? [`${props.clip.width} × ${props.clip.height}`] : [])];
   return (
     <View
       role="option"
-      accessibilityLabel={`${nameOf(props.clip.path)}，${clock(props.clip.seconds)}`}
+      accessibilityLabel={`${nameOf(props.clip.path)}${say("，", ", ")}${clock(props.clip.seconds)}`}
       accessibilityState={{ selected: props.on }}
       onPress={props.press}
       onContextMenu={({ pagePosition }) => props.menu(pagePosition)}

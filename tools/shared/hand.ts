@@ -11,6 +11,6 @@ export async function open(): Promise<Goal[]> {
 /** 交过去；没打开是 `false`，已经告诉用户了。 */
 export async function hand(goal: Goal, files: string[], text?: string): Promise<boolean> {
   const opened = await tools.open(TAKERS[goal], { files, text: goal === "q" ? undefined : text }); // `text` 是图在屏幕上的位置，不是要问的话
-  if (!opened) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
+  if (!opened) toast(say("无法打开该工具", "Couldn’t open that tool"), true);
   return opened;
 }

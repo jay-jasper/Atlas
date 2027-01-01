@@ -30,14 +30,14 @@ export function Glance() {
   const desk = (id?: string) => { openWindow("desk", id ? { id } : {}); menuBar.close(); };
   keymap.bind("mod+n", () => box?.focus(), { when: "always", scope: "window" });
   keymap.bind("mod+z", () => void perform(undo), { when: "notEditing", scope: "window" });
-  const summary = () => { const { left, done } = tally(all(), today()); return !left.length ? (done ? say(`都做完了，一共 ${done} 件`, `All ${done} done`) : "") : done ? say(`还剩 ${left.length} 件，做完 ${done} 件`, `${left.length} left, ${done} done`) : say(`还剩 ${left.length} 件`, `${left.length} left`); };
+  const summary = () => { const { left, done } = tally(all(), today()); return !left.length ? (done ? say(`已全部完成，共 ${done} 件`, `All ${done} done`) : "") : done ? say(`还剩 ${left.length} 件，已完成 ${done} 件`, `${left.length} left, ${done} done`) : say(`还剩 ${left.length} 件`, `${left.length} left`); };
   return (
     <View style={{ padding: 12, gap: 8 }}>
       <Input
         ref={(node) => (box = node)}
         autoCorrect={false}
-        accessibilityLabel={say("记一件今天的事", "Add something for today")}
-        placeholder={say("要做什么，回车记下", "What to do, then Return")}
+        accessibilityLabel={say("添加今天的待办", "Add a to-do for today")}
+        placeholder={say("输入待办，按回车添加", "Type a to-do, then press Return")}
         value={words()}
         onChange={({ value }) => words.set(value)}
         onSubmit={() => void put()}
@@ -47,9 +47,9 @@ export function Glance() {
       <View style={{ height: 24, paddingHorizontal: 8, gap: 8, flexDirection: "row", alignItems: "center" }}>
         <Text role="header" style={{ fontSize: 15, fontWeight: 700, color: page().text }}>{say("今天", "Today")}</Text>
         <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{summary()}</Text>
-        <Act bare title={say("打开时间轴", "Open the timeline")} symbol="macwindow" onPress={() => desk()} />
+        <Act bare title={say("打开时间轴", "Open timeline")} symbol="macwindow" onPress={() => desk()} />
       </View>
-      <If when={rows().length} else={<Text style={{ paddingHorizontal: 8, paddingBottom: 6, fontSize: 13, lineHeight: 19, color: page().sub }}>{say("没有要做的。想到什么，写在上面", "Nothing to do. Type above when something comes up")}</Text>}>
+      <If when={rows().length} else={<Text style={{ paddingHorizontal: 8, paddingBottom: 6, fontSize: 13, lineHeight: 19, color: page().sub }}>{say("没有待办，可在上方输入", "Nothing to do. Type above to add a to-do")}</Text>}>
         <Scroll style={{ maxHeight: MOST }}>
           <Each of={rows()} key={(t) => t.id}>{(t) => <Line todo={t()} open={() => desk(t().id)} />}</Each>
         </Scroll>
@@ -57,8 +57,8 @@ export function Glance() {
       <If when={due()}>
         {(one) => (
           <View style={{ minHeight: 40, paddingLeft: 12, paddingRight: 6, gap: 8, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: page().water }}>
-            <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`“${one().title}”到点了`, `“${one().title}” is due`)}</Text>
-            <Act title={say("推迟 10 分钟", "In 10 min")} onPress={() => perform(() => putOff(one().id))} />
+            <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`“${one().title}”时间到`, `“${one().title}” is due`)}</Text>
+            <Act title={say("推迟 10 分钟", "Postpone 10 min")} onPress={() => perform(() => putOff(one().id))} />
           </View>
         )}
       </If>
@@ -79,9 +79,9 @@ function Line(props: { todo: Todo; open: () => void }) {
           <If when={done()}><Text style={{ fontSize: 10, lineHeight: 12, fontWeight: 700, color: inkOn(accent()) }}>✓</Text></If>
         </View>
       </View>
-      <View role="button" accessibilityLabel={say(`看“${t().title}”`, `Show “${t().title}”`)} onPress={props.open} hoverStyle={{ backgroundColor: page().selected }} style={{ flex: 1, minHeight: 32, paddingHorizontal: 8, gap: 8, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
+      <View role="button" accessibilityLabel={say(`查看“${t().title}”`, `Show “${t().title}”`)} onPress={props.open} hoverStyle={{ backgroundColor: page().selected }} style={{ flex: 1, minHeight: 32, paddingHorizontal: 8, gap: 8, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
         <Text style={{ flex: 1, fontSize: 13, lineHeight: 18, numberOfLines: 1, color: page().text, textDecorationLine: done() ? "line-through" : "none" }}>{t().title}</Text>
-        <Text style={{ fontSize: 11, fontVariant: ["tabular-nums"], color: late() ? accent() : page().sub }}>{late() ? say(`晚了 ${lateDays(t().day!)} 天`, `${lateDays(t().day!)} d late`) : t().time === null ? "" : timeText(t().time!)}</Text>
+        <Text style={{ fontSize: 11, fontVariant: ["tabular-nums"], color: late() ? accent() : page().sub }}>{late() ? say(`已过期 ${lateDays(t().day!)} 天`, `${lateDays(t().day!)} d overdue`) : t().time === null ? "" : timeText(t().time!)}</Text>
       </View>
     </View>
   );

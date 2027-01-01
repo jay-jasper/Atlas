@@ -29,10 +29,10 @@ export function barNow(shown: { symbol: string; quote: Quote | null }[], tip: st
   };
 }
 function tipNow(): string {
-  if (prefs().bare) return say("币价，点开看自选", "Coin prices. Click to see your list");
+  if (prefs().bare) return say("币价，点击查看自选", "Coin prices. Click to see your list");
   const line = (coin: Coin) => {
     const [quote, live] = [quoteOf(coin), liveOf(coin)];
-    return live ? `${coin.symbol} ${show(live.price)}  ${changeText(live.change)}` : quote ? say(`${coin.symbol} 没有现价，${agoText(quote.at)}是 ${show(quote.price)}`, `${coin.symbol} no current price, ${show(quote.price)} ${agoText(quote.at)}`) : `${coin.symbol} –`;
+    return live ? `${coin.symbol} ${show(live.price)}  ${changeText(live.change)}` : quote ? say(`${coin.symbol} 暂无价格，${agoText(quote.at)}为 ${show(quote.price)}`, `${coin.symbol}: no current price, ${show(quote.price)} ${agoText(quote.at)}`) : `${coin.symbol} –`;
   };
   const [wrong, rate] = [trouble(), rateTrouble() ?? rateLine()];
   return [...(wrong ? [wrong.text] : []), ...(rate ? [rate] : []), ...coins().slice(0, 20).map(line), ...(paprikaShown() ? ["Powered by CoinPaprika"] : [])].join("\n");
@@ -47,11 +47,11 @@ export function menuOf(all: Coin[], picked: string[], bare: boolean, waiting: Al
     return { title: one.symbol, symbol: on ? "checkmark.circle.fill" : "circle", on, off: on ? picked.length === 1 : picked.length >= MOST_BAR, id: `pick ${one.id}` };
   });
   return [
-    { command: "board", symbol: "macwindow" }, { command: "list", symbol: "magnifyingglass" }, { title: say("现在更新", "Update now"), symbol: "arrow.clockwise", id: "now" }, "-",
-    { title: say("只留图标", "Icon only"), symbol: bare ? "eye.slash" : "eye", on: bare, id: "bare" },
-    ...(pick.length ? [{ title: say("图标旁写哪几个", "Show next to the icon"), symbol: "list.bullet", items: pick }] : []),
-    { title: say("写价格还是涨跌", "Price or change"), symbol: "textformat.123", items: BESIDES.map((one) => ({ title: one.title(), symbol: one.symbol, on: one.value === what, id: `beside ${one.value}` })) },
-    ...(waiting.length ? ["-" as const, { title: say("等着提醒的，点一下取消", "Waiting alerts, click to cancel"), symbol: "bell", items: waiting.slice(0, 30).map((one) => ({ title: `${symbolOf(one.coin)} ${sayAlert(one)}`, symbol: one.above ? "arrow.up.right" : "arrow.down.right", id: `drop ${one.id}` })) }] : []),
+    { command: "board", symbol: "macwindow" }, { command: "list", symbol: "magnifyingglass" }, { title: say("立即更新", "Update now"), symbol: "arrow.clockwise", id: "now" }, "-",
+    { title: say("仅显示图标", "Icon only"), symbol: bare ? "eye.slash" : "eye", on: bare, id: "bare" },
+    ...(pick.length ? [{ title: say("图标旁显示的币种", "Coins next to the icon"), symbol: "list.bullet", items: pick }] : []),
+    { title: say("显示内容", "Show price or change"), symbol: "textformat.123", items: BESIDES.map((one) => ({ title: one.title(), symbol: one.symbol, on: one.value === what, id: `beside ${one.value}` })) },
+    ...(waiting.length ? ["-" as const, { title: say("待触发的提醒（点击取消）", "Active alerts (click to cancel)"), symbol: "bell", items: waiting.slice(0, 30).map((one) => ({ title: `${symbolOf(one.coin)} ${sayAlert(one)}`, symbol: one.above ? "arrow.up.right" : "arrow.down.right", id: `drop ${one.id}` })) }] : []),
   ];
 }
 export function keepBar(): void {

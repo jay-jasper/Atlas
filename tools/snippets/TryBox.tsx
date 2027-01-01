@@ -9,7 +9,7 @@ import { typed, type When } from "./typed";
 
 /** 展开以后的样子；剪贴板和要填的写上说明。 */
 export const sample = (draft: Pick<Draft, "body" | "rich">, uuid = "0000-0000") =>
-  preview(draft, { now: new Date(), chinese: look().chinese, clipboard: say("现在复制着的文字", "what you copied last"), uuid: () => uuid, snippet: byName }, say("插入前填的", "what you fill in"));
+  preview(draft, { now: new Date(), chinese: look().chinese, clipboard: say("当前复制的文字", "the text you last copied"), uuid: () => uuid, snippet: byName }, say("插入前填写的内容", "what you fill in"));
 
 export function TryBox(props: { label: string; all: () => { keyword: string; draft: Pick<Draft, "body" | "rich" | "cased"> }[]; done?: () => void; /** 占满预览那一块；点到外面就叫它。 */ leave?: () => void }) {
   const now = signal("");

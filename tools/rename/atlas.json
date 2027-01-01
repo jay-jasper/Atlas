@@ -5,12 +5,12 @@
     "en": "Batch rename"
   },
   "summary": {
-    "zh": "一次改很多文件名，先看结果再改",
+    "zh": "一次修改多个文件名，可先预览结果",
     "en": "Rename many files at once and preview the result"
   },
   "about": {
-    "zh": "一次给很多文件改名，改之前先看到每个文件会变成什么。\n\n改错了可以撤销上一次。",
-    "en": "Rename a lot of files at once, and see every new name before anything changes.\n\nIf it isn’t what you wanted, undo the last batch."
+    "zh": "一次为多个文件改名，更改前先预览每个文件的新名称。\n\n改错了可以撤销上一次操作。",
+    "en": "Rename a lot of files at once, and see every new name before anything changes.\n\nIf you made a mistake, undo the last rename."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -55,7 +55,7 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "改你在访达里选中的文件的名字",
+      "zh": "更改你在访达中选中的文件的名称",
       "en": "Renames the files you selected in Finder"
     }
   }

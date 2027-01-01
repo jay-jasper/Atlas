@@ -66,14 +66,14 @@ export function convert(text: string, all: boolean): Code[] {
   if (!one) return [];
   const token = readJwt(one);
   if (token) {
-    add(token.payload, "JWT 内容，没有验证签名", "JWT payload, signature not verified");
+    add(token.payload, "JWT 内容，未验证签名", "JWT payload, signature not verified");
     add(token.header, "JWT 头", "JWT header");
   } else {
     const url = attempt(() => (/^[a-z][a-z0-9+.-]*:\/\//i.test(one) ? new URL(one) : null));
     for (const [name, value] of url ? url.searchParams : []) add(`${name} = ${value}`, "网址参数", "URL parameter");
     if (/%[0-9a-f]{2}/i.test(one)) {
       add(attempt(() => decodeURIComponent(one)), "网址解码", "URL decoded");
-      if (one.includes("+")) add(attempt(() => decodeURIComponent(one.replace(/\+/g, " "))), "表单解码，加号当空格", "Form decoded, + as space");
+      if (one.includes("+")) add(attempt(() => decodeURIComponent(one.replace(/\+/g, " "))), "表单解码，加号视为空格", "Form decoded, + as space");
     }
     if (/&[#a-z0-9]+;/i.test(one)) add(unHtml(one), "HTML 解码", "HTML decoded");
     if (/\\u|\\x/i.test(one)) add(unEscape(one), "Unicode 转义解码", "Unicode unescaped");
@@ -86,8 +86,8 @@ export function convert(text: string, all: boolean): Code[] {
   const bytes = utf8.encode(text);
   add(toBase64(bytes), "Base64", "Base64");
   add(toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "Base64，网址安全", "Base64, URL safe");
-  add(attempt(() => encodeURIComponent(text)), "网址编码，用在参数里", "URL encoded, for a parameter");
-  add(attempt(() => encodeURI(text)), "网址编码，整个网址", "URL encoded, for a whole URL");
+  add(attempt(() => encodeURIComponent(text)), "网址编码，用于参数", "URL encoded, for a parameter");
+  add(attempt(() => encodeURI(text)), "网址编码，用于整个网址", "URL encoded, for a whole URL");
   add(toHtml(text), "HTML 编码", "HTML encoded");
   add([...text].map((c) => (c.codePointAt(0)! < 128 ? c : [...Array(c.length)].map((_, i) => `\\u${c.charCodeAt(i).toString(16).padStart(4, "0")}`).join(""))).join(""), "Unicode 转义", "Unicode escaped");
   add([...bytes].map((b) => b.toString(16).padStart(2, "0")).join(" "), "十六进制", "Hex");

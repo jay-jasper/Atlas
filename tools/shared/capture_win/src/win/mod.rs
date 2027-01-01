@@ -272,7 +272,7 @@ pub fn none() -> Rect {
 }
 /// 等系统的异步活要在别的线上：界面这条线一等，系统就没法把结果交回来。
 pub fn aside<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Result<T, Problem> {
-    std::thread::spawn(job).join().map_err(|_| Problem::new("中途出错了", "Something went wrong"))
+    std::thread::spawn(job).join().map_err(|_| Problem::new("处理过程中出错", "Something went wrong"))
 }
 /// 系统给文件画的小图，录像的封面用。最长 `longest`。
 pub fn thumb(file: &Path, longest: i32) -> Option<crate::pixels::Pixels> {

@@ -5,12 +5,12 @@
     "en": "System monitor"
   },
   "summary": {
-    "zh": "一眼看出谁在拖慢电脑，旁边就能结束它。处理器、内存、网络、电池都在",
-    "en": "See what’s slowing your Mac down and stop it right there. CPU, memory, network and battery too"
+    "zh": "一眼看出哪个应用在拖慢电脑，并可直接结束。同时查看处理器、内存、网络和电池。",
+    "en": "See what’s slowing your Mac down and end it right there. CPU, memory, network and battery too."
   },
   "about": {
-    "zh": "打开先看到一句话：谁在拖慢电脑，占了几个核心，已经多久。旁边就能让它慢点，或者结束它。没事时就说一切正常。系统的程序和 Atlas 自己不给结束。\n\n监控台左边是谁在用，右边是用了多少。处理器、内存、温度或磁盘越线时，会记下那时是哪个应用，留 24 小时。指着曲线上过去的一刻，左边就换成那时的。\n\n菜单栏里放什么、画成什么样自己挑。点开是一张小窗，右键能让它一小时内别提醒。\n\n网络不好时，网络那一页会说清是 Wi-Fi 信号差、路由器不通，还是外网不通，也能测速。测速连苹果的服务器，点了才测。Mac 上还能按应用记用量。电源那一页看电池老了多少，和耳机、鼠标、键盘还剩多少电。用量和设备电量要看再打开。\n\n处理器一直很高、内存吃紧、太热、磁盘快满、设备快没电时能提醒你，会写上是哪个应用。线画在哪由你定。没人看的时候它自己也慢下来，不给电脑添负担。",
-    "en": "It opens with one sentence: what’s slowing your Mac down, how many cores it’s using and for how long. Slow it down or end it right there. When nothing’s wrong, it says so. Parts of macOS and Atlas itself can’t be ended.\n\nThe monitor desk shows who on the left and how much on the right. When CPU, memory, temperature or disk space crosses its line, the apps behind it are noted and kept for 24 hours. Point at a moment on the graph to see who it was back then.\n\nChoose what the menu bar shows and how. Click it for a small window, or right-click to pause alerts for an hour.\n\nWhen the network misbehaves, the Network page tells you whether it’s weak Wi-Fi, the router or the internet beyond it. It can test your speed too, using Apple’s servers, only when you ask. On a Mac it can also record usage by app. The Power page shows how your battery is aging, and what’s left in your headphones, mouse and keyboard. Usage and device batteries stay off until you want them.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low, along with the app responsible. You draw the lines. When nobody’s looking, it slows itself down too."
+    "zh": "打开后首先显示一句结论：哪个应用在拖慢电脑、占用几个核心、持续多久。你可以直接放慢或结束这个应用。没有异常时显示一切正常。系统程序和 Atlas 自身无法结束。\n\n监控台左侧显示正在占用资源的应用，右侧显示用量。处理器、内存、温度或磁盘超出限值时，会记录当时的应用，保留 24 小时。将鼠标指向曲线上过去的某一时刻，左侧会显示当时的情况。\n\n菜单栏显示哪些内容、采用什么样式，都可以自定。点击图标打开小窗，点击右键可暂停提醒一小时。\n\n网络异常时，“网络”页会说明是 Wi-Fi 信号弱、路由器无响应，还是互联网无法连接，也可以测速。测速使用苹果的服务器，仅在你点击时进行。在 Mac 上还可以按应用记录用量。“电源”页显示电池的老化程度，以及耳机、鼠标、键盘的剩余电量。用量记录和设备电量默认关闭，需要时再打开。\n\n处理器持续过高、内存不足、温度过高、磁盘将满或设备电量低时，可以提醒你并显示相关应用。限值由你设置。没有查看时会自动降低更新频率，减少占用。",
+    "en": "It opens with one sentence: what’s slowing your Mac down, how many cores it’s using and for how long. Slow it down or end it right there. When nothing’s wrong, it says so. Parts of macOS and Atlas itself can’t be ended.\n\nThe monitor desk lists apps on the left and usage on the right. When CPU, memory, temperature or disk space passes its limit, the apps behind it are recorded and kept for 24 hours. Point at a moment on the graph to see which apps were busy then.\n\nChoose what the menu bar shows and how. Click it for a small window, or right-click to pause alerts for an hour.\n\nWhen the network misbehaves, the Network page tells you whether it’s weak Wi-Fi, the router or the internet beyond it. It can test your speed too, using Apple’s servers, only when you ask. On a Mac it can also record usage by app. The Power page shows how your battery is aging, and what’s left in your headphones, mouse and keyboard. Usage and device batteries stay off until you turn them on.\n\nGet an alert when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low, along with the app responsible. You set the limits. When you’re not looking, it updates less often to save resources."
   },
   "version": "1.0.0",
   "atlasApi": "1.8",
@@ -115,7 +115,7 @@
     {
       "id": "network",
       "title": {
-        "zh": "网络好不好",
+        "zh": "网络检查",
         "en": "Network check"
       },
       "mode": "action",
@@ -204,7 +204,7 @@
       "id": "bar",
       "type": "text",
       "title": {
-        "zh": "菜单栏里放哪几样",
+        "zh": "菜单栏显示的内容",
         "en": "What the menu bar shows"
       },
       "default": "cpu.meter cpu.text network.lines"
@@ -213,7 +213,7 @@
       "id": "cpu",
       "type": "number",
       "title": {
-        "zh": "处理器一直高过多少就提醒，0 是不提醒",
+        "zh": "处理器持续高于此百分比时提醒，0 表示不提醒",
         "en": "Alert when CPU stays above this percentage. 0 turns it off"
       },
       "default": 0
@@ -222,7 +222,7 @@
       "id": "minutes",
       "type": "number",
       "title": {
-        "zh": "处理器要持续几分钟",
+        "zh": "处理器持续的分钟数",
         "en": "Minutes the CPU must stay high"
       },
       "default": 5
@@ -231,7 +231,7 @@
       "id": "memory",
       "type": "switch",
       "title": {
-        "zh": "内存吃紧时提醒",
+        "zh": "内存严重不足时提醒",
         "en": "Alert when memory pressure is critical"
       },
       "default": false
@@ -240,7 +240,7 @@
       "id": "memoryMinutes",
       "type": "number",
       "title": {
-        "zh": "内存要持续几分钟",
+        "zh": "内存持续的分钟数",
         "en": "Minutes memory must stay critical"
       },
       "default": 5
@@ -249,7 +249,7 @@
       "id": "heat",
       "type": "number",
       "title": {
-        "zh": "处理器一直高过多少度就提醒，0 是不提醒",
+        "zh": "处理器温度持续高于此度数时提醒，0 表示不提醒",
         "en": "Alert when the CPU stays above this temperature. 0 turns it off"
       },
       "default": 0
@@ -258,8 +258,8 @@
       "id": "heatMinutes",
       "type": "number",
       "title": {
-        "zh": "温度要持续几分钟",
-        "en": "Minutes it must stay hot"
+        "zh": "温度持续的分钟数",
+        "en": "Minutes the CPU must stay hot"
       },
       "default": 5
     },
@@ -267,7 +267,7 @@
       "id": "free",
       "type": "number",
       "title": {
-        "zh": "磁盘剩不到多少 GB 就提醒，0 是不提醒",
+        "zh": "磁盘剩余空间低于此 GB 数时提醒，0 表示不提醒",
         "en": "Alert when free disk space drops below this many GB. 0 turns it off"
       },
       "default": 0
@@ -276,7 +276,7 @@
       "id": "batteryHeat",
       "type": "number",
       "title": {
-        "zh": "电池一直高过多少度就提醒，0 是不提醒",
+        "zh": "电池温度持续高于此度数时提醒，0 表示不提醒",
         "en": "Alert when the battery stays above this temperature. 0 turns it off"
       },
       "default": 0
@@ -285,7 +285,7 @@
       "id": "batteryMinutes",
       "type": "number",
       "title": {
-        "zh": "电池温度要持续几分钟",
+        "zh": "电池温度持续的分钟数",
         "en": "Minutes the battery must stay hot"
       },
       "default": 10
@@ -294,8 +294,8 @@
       "id": "blame",
       "type": "switch",
       "title": {
-        "zh": "越线时，在菜单栏图标旁写上是哪个应用",
-        "en": "Name the app in the menu bar when a line is crossed"
+        "zh": "超出限值时，在菜单栏图标旁显示相关应用",
+        "en": "Name the app in the menu bar when a limit is passed"
       },
       "default": false
     },
@@ -303,7 +303,7 @@
       "id": "deviceLow",
       "type": "number",
       "title": {
-        "zh": "蓝牙设备的电量低过多少就提醒，0 是不提醒",
+        "zh": "蓝牙设备电量低于此百分比时提醒，0 表示不提醒",
         "en": "Alert when a Bluetooth device drops below this percentage. 0 turns it off"
       },
       "default": 20
@@ -312,7 +312,7 @@
       "id": "usage",
       "type": "switch",
       "title": {
-        "zh": "按应用记网络用量，要一直开着系统自带的 nettop",
+        "zh": "按应用记录网络用量，需要持续运行系统自带的 nettop",
         "en": "Record network use by app. Keeps the system’s nettop running"
       },
       "default": false,
@@ -324,7 +324,7 @@
       "id": "day",
       "type": "number",
       "title": {
-        "zh": "网络用量每月从几号开始算",
+        "zh": "网络用量每月的起始日",
         "en": "Day the month starts for network usage"
       },
       "default": 1,
@@ -336,43 +336,43 @@
       "id": "devices",
       "type": "switch",
       "title": {
-        "zh": "看蓝牙设备的电量。Mac 第一次会问蓝牙权限",
-        "en": "Show Bluetooth device batteries. A Mac asks for access the first time"
+        "zh": "显示蓝牙设备的电量。在 Mac 上首次使用时会请求蓝牙权限",
+        "en": "Show Bluetooth device batteries. On a Mac, asks for Bluetooth access the first time"
       },
       "default": false
     }
   ],
   "permissions": {
     "system.read": {
-      "zh": "读处理器、内存、磁盘、网络、温度、功率和电池，列出最忙的程序。越线时记下是哪个应用，留 24 小时。你打开以后，才用蓝牙问设备电量，Mac 上才按应用记网络用量。看网络那一页时，每几秒连一次苹果的服务器（Windows 上是微软和 1.1.1.1），看网通不通；测速连苹果的，你点了才测",
-      "en": "Reads CPU, memory, disk, network, temperature, power and battery, and lists the busiest programs. Notes which app was behind a spike and keeps that for 24 hours. Asks devices for their battery over Bluetooth, and on a Mac records network use by app, only after you turn those on. While you view the network page, contacts Apple’s servers (Microsoft’s and 1.1.1.1 on Windows) every few seconds to see if you’re online. The speed test uses Apple’s, only when you run it"
+      "zh": "读取处理器、内存、磁盘、网络、温度、功率和电池状态，列出最忙的程序。超出限值时记录相关应用，保留 24 小时。仅在你打开相应功能后，才通过蓝牙读取设备电量，以及在 Mac 上按应用记录网络用量。查看“网络”页时，每隔几秒连接一次苹果的服务器（Windows 上是微软和 1.1.1.1），以检查网络是否连通；测速使用苹果的服务器，仅在你点击时进行。",
+      "en": "Reads CPU, memory, disk, network, temperature, power and battery, and lists the busiest programs. Records which app was responsible when a limit is passed and keeps that for 24 hours. Asks devices for their battery over Bluetooth, and on a Mac records network use by app, only after you turn those on. While you view the network page, contacts Apple’s servers (Microsoft’s and 1.1.1.1 on Windows) every few seconds to see if you’re online. The speed test uses Apple’s, only when you run it."
     },
     "processes.end": {
-      "zh": "结束或放慢你选的应用",
+      "zh": "结束或放慢你选择的应用",
       "en": "Ends or slows down the app you pick"
     },
     "processes.read": {
-      "zh": "在访达里显示你选的程序",
+      "zh": "在访达中显示你选择的程序",
       "en": "Shows the program you pick in Finder"
     },
     "notifications": {
-      "zh": "越过你设的线、设备快没电时提醒",
-      "en": "Tells you when something crosses the line you set or a device is running low"
+      "zh": "超出你设置的限值或设备电量低时提醒",
+      "en": "Alerts you when a limit you set is passed or a device’s battery is low"
     }
   },
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "一直显示处理器和网速，点开先说谁在拖慢电脑",
-      "en": "Always shows CPU and network speed. Click it to see what’s slowing your Mac down"
+      "zh": "始终显示处理器占用和网速，点击可查看哪个应用在拖慢电脑",
+      "en": "Always shows CPU and network speed. Click it to see what’s slowing your Mac down."
     },
     "suggested": true,
     "menu": [
       {
         "command": "processes",
         "title": {
-          "zh": "谁最忙",
-          "en": "What’s busiest"
+          "zh": "最忙的应用",
+          "en": "Busiest apps"
         },
         "symbol": "flame"
       },
@@ -394,8 +394,8 @@
         },
         "icon": "assets/net.svg",
         "note": {
-          "zh": "上传和下载单独放一个图标，主图标里就不再写了",
-          "en": "Upload and download speed in an icon of its own. The main icon then leaves it out"
+          "zh": "用单独的图标显示上传和下载速度，主图标不再重复显示",
+          "en": "Upload and download speed in an icon of its own. The main icon then leaves it out."
         },
         "menu": [
           {

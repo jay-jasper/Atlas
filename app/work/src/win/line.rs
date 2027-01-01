@@ -115,6 +115,8 @@ pub struct KeyEvent {
     pub down: bool,
     /// 手按的，不是别的软件发的。
     pub hand: bool,
+    /// 没有真的按：右 Alt 带出来的 Ctrl、数字区带出来的 Shift，系统自己补的。
+    pub ghost: bool,
     pub mods: u8,
     pub at: f64,
 }
@@ -208,7 +210,7 @@ unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                 TYPES.set(down);
             }
             let long = if one.flags.contains(LLKHF_EXTENDED) { 0xE000 } else { 0 };
-            let event = KeyEvent { key: Key { vk: one.vkCode as u16, scan: one.scanCode as u16 & 0xFF | long }, down, hand: !one.flags.contains(LLKHF_INJECTED), mods: mods(), at: at(one.time) };
+            let event = KeyEvent { key: Key { vk: one.vkCode as u16, scan: one.scanCode as u16 & 0xFF | long }, down, hand: !one.flags.contains(LLKHF_INJECTED), ghost: one.scanCode > 0xFF, mods: mods(), at: at(one.time) };
             // 先拿出来再叫：叫的时候可能会发按键，又走到这里
             let hand = HOOKS.try_with(|all| all.try_borrow().ok().and_then(|all| all.keys.as_ref().map(|one| one.1.clone()))).ok().flatten();
             if hand.is_some_and(|hand| hand(&event)) {

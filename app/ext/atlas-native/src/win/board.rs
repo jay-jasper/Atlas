@@ -148,7 +148,8 @@ pub fn read() -> Result<Snapshot, usize> {
     Ok(Snapshot(items.into_iter().chain(more).collect()))
 }
 
-fn dropped(drop: HDROP) -> Vec<String> {
+/// 拖来的、复制的文件，完整路径。
+pub fn dropped(drop: HDROP) -> Vec<String> {
     let count = unsafe { DragQueryFileW(drop, u32::MAX, None) };
     let one = |i| {
         let mut path = vec![0; unsafe { DragQueryFileW(drop, i, None) } as usize + 1];

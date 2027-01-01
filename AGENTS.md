@@ -17,7 +17,7 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/ext/atlas-native/src/win/` | 同一套功能的 Windows 实现，和 Mac 的文件一一对应，用 `cfg_attr(windows, path = …)` 选。没在真机上跑过 |
 | `app/ai/` | 问 AI 的小程序 `atlas-ai`：各家的接口、登录、本机命令。由 `ext/atlas-native/src/ai.rs` 启动，空闲就退出 |
 | `app/work/`、`app/senses/` | 两个能力程序：替工具干重活的 `atlas-work`（Rust），和靠苹果自带能力的 `atlas-senses`（Swift）。有活才由 `helper.rs` 启动，5 分钟没活就退；哪个函数归谁写在 `works.rs` |
-| `app/work/src/win/` | `atlas-work` 在 Windows 上的实现，连 Mac 上归 `atlas-senses` 的也在这里。纯计算放 `*_rules.rs`，Mac 上也跑测试。没在真机上跑过 |
+| `app/work/src/win/` | `atlas-work` 在 Windows 上的实现，连 Mac 上归 `atlas-senses` 的也在这里。纯计算放 `*_rules.rs`，Mac 上也跑测试。AI 会话的钩子是 `hook_main.rs`，和 `agents.rs` 里 Mac 的脚本一样，改一边要改另一边。没在真机上跑过 |
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权，里面的 `allowed/` 检查答应了的真做得成 |
 | `tools/` | 官方工具，一个文件夹一个；`clipboard`、`snippets`、`windows` 随应用自带，`shared/` 是公用代码 |
 | `market/` | 市场的清单机器人、工具模板、同步到四个公开仓库的 `publish.sh` |
@@ -67,8 +67,9 @@ senses/check.sh                             # 能力程序 atlas-senses 的自�
 - 清单里的 `hotkey` 只是建议，用户在安装页看过才生效，见 `store.rs` 的 `suggestion`。
 - 快捷键在主界面的“快捷键”页集中管，“工具”页的“快捷键”一栏和工具自己的设置里也能设，都是同一份；“概览”不放快捷键。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
 - 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。
+- 系统符号都写 Mac 的名字，Windows 上照 `sdk/src/signs.json` 换成系统图标字体里的，`Symbol`、`Act` 和菜单共用一份；用了新的符号要加进去，`bar_rules.rs` 的测试会查。
 - 工具有自己的彩色图标（清单 `logo`，SVG 自带圆角和底色），市场、工具页、搜索都用它；没写就用类别颜色配线条图标，见 `icons.ts` 和 `tools.ts` 的 `iconOf`。
-- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，两边共用的在 `bar.rs`，画在 `bar_mac.rs` 和 `win/bar.rs`（一个小方块，画哪一样由 `square` 挑，用到的系统符号要在 `win/bar_rules.rs` 的对照表里）；一个工具能放几个，主图标以外的写在 `menuBar.more` 或运行时加，每个单独放；右键菜单也由工具排（清单 `menuBar.menu` 或运行时 `menuBar.menu(…)`），没排的列前 8 条命令。菜单栏图标单独画成 `assets/bar.svg`（18×18，线宽 1.4，只有一块实心），菜单里每一项都要有图标。全部图标在主界面的“菜单栏图标”页（`ui/Bars.tsx`）管，别的应用的图标用 `src/trays.ts` 读和点，不做藏起来。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
+- 菜单栏图标由工具在清单 `menuBar` 里声明，放不放由用户定，默认不放；内容用 `sdk/src/menuBar.tsx` 的 `menuBar` 写，两边共用的在 `bar.rs`，画在 `bar_mac.rs` 和 `win/bar.rs`（一个小方块，画哪一样由 `square` 挑，用到的系统符号要在 `sdk/src/signs.json` 里）；一个工具能放几个，主图标以外的写在 `menuBar.more` 或运行时加，每个单独放；右键菜单也由工具排（清单 `menuBar.menu` 或运行时 `menuBar.menu(…)`），没排的列前 8 条命令。菜单栏图标单独画成 `assets/bar.svg`（18×18，线宽 1.4，只有一块实心），菜单里每一项都要有图标。全部图标在主界面的“菜单栏图标”页（`ui/Bars.tsx`）管，别的应用的图标用 `src/trays.ts` 读和点，不做藏起来。NSH 的 `Tray` 只有一个，留给 Atlas；工具不要自己用 Swift 另画一个。
 - 市场首页推荐哪几组看清单仓库的 `picks.json`，空着用 `app/src/picks.ts` 自带的。
 - 用得多的工具有自己的大窗口：清单里命令写 `"mode": "window"`，零件在 `sdk/src/Desk.tsx`，照 `tools/clipboard/Library.tsx` 写。每个窗口的布局由内容决定，不要都长一样。
 - 界面文字放 `locales/app.yml`，中英文都要有。按 Mac 写，Windows 的叫法由 `sdk/src/words.ts` 换；主程序从 `src/text.ts` 引 `t`，不要直接用 `nsh/i18n` 的。

@@ -33,7 +33,7 @@ test("双击打开的：装好、推出、告诉用户，记下来", async () =>
   await opened(inside);
   expect(names()).toEqual(["apps.onImage", "activity.set", "apps.install", "apps.eject", "activity.set", "notify.show"]);
   expect([of("apps.install")[0].from, of("apps.eject")[0]]).toEqual([`${PLACE}/Demo.app`, { place: PLACE, trash: false }]);
-  expect(of("notify.show")[0]).toEqual({ id: "install", title: "Demo 更新到 2.0 了", body: "开发者：Demo Inc.", command: "list" });
+  expect(of("notify.show")[0]).toEqual({ id: "install", title: "Demo 已更新到 2.0", body: "开发者：Demo Inc.", command: "list" });
   await app.host.send("run", { command: "list", input: null });
   await app.wait(50);
   expect(app.shows("role:option[Demo]")).toBe(true);
@@ -44,10 +44,10 @@ test("只管最常见的样子：没有“应用程序”替身、好几个应�
   expect(names()).toEqual(["apps.onImage"]);
 });
 test("没装成就让它开着，说清楚为什么", async () => {
-  for (const [code, said] of [["failed:unsigned", "没有装：它没有签名，看不出是谁做的。来源可靠的话，你可以自己从安装包里拖进去"], ["failed:running Demo", "Demo 正开着。退出它，再打开一次安装包"], ["denied:appManagement", "系统没让 Atlas 换掉旧的。到“系统设置 › 隐私与安全性 › App 管理”里允许 Atlas，再试一次"]] as const) {
+  for (const [code, said] of [["failed:unsigned", "未安装：应用没有签名，无法确认开发者。如果来源可靠，可以自行从安装包中拖入“应用程序”"], ["failed:running Demo", "Demo 正在运行。请先退出，再重新打开安装包"], ["denied:appManagement", "系统不允许 Atlas 替换旧版本。请在“系统设置 › 隐私与安全性 › App 管理”中允许 Atlas，然后重试"]] as const) {
     const { of, names, opened } = await start({ bin: true, open: true }, { refuse: code });
     await opened(inside);
-    expect([of("notify.show")[0].title, of("notify.show")[0].body]).toEqual(["安装包要你看一下", said]);
+    expect([of("notify.show")[0].title, of("notify.show")[0].body]).toEqual(["安装包需要你处理", said]);
     expect(names().includes("apps.eject") || names().includes("apps.open")).toBe(false);
   }
 });
@@ -65,11 +65,11 @@ test("点名要装的：没成也收好；里面不是一个应用就说怎么�
   const good = await start({ auto: false }, { mount: closed });
   await good.byHand();
   // 自己打开的，关掉就推出，不用另外推
-  expect([good.names(), good.of("ui.toast").at(-1).text]).toEqual([["apps.mount", "apps.install", "job.stop", "ui.toast"], "Demo 更新到 2.0 了"]);
+  expect([good.names(), good.of("ui.toast").at(-1).text]).toEqual([["apps.mount", "apps.install", "job.stop", "ui.toast"], "Demo 已更新到 2.0"]);
   const mine = await start({ auto: false });
   await mine.byHand();
   expect(mine.names()).toEqual(["apps.mount", "apps.install", "apps.eject", "job.stop", "ui.toast"]);
-  for (const [apps, said] of [[[], "里面没有能直接放进去的应用。双击它，照里面说的装"], [["/a.app", "/b.app"], "里面有 2 个应用，双击它自己挑"]] as const) {
+  for (const [apps, said] of [[[], "安装包中没有可直接安装的应用。请双击打开，按其中的说明安装"], [["/a.app", "/b.app"], "安装包中有 2 个应用，请双击打开后自行选择"]] as const) {
     const bad = await start({ auto: false }, { mount: { ...closed, apps } });
     await bad.byHand();
     expect([bad.names(), bad.of("ui.toast")[0]]).toEqual([["apps.mount", "job.stop", "ui.toast"], { text: said, failed: true }]);

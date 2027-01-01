@@ -244,7 +244,7 @@ pub fn side(on: &mut Canvas, side: &mut Side, marks: &[Mark], all: Rect) {
                 on.within(b.inset(8.0, 0.0), |on| {
                     // 写长了看最后那截
                     let x = b.x + 8.0 - if typing { (one.w + 4.0 - (b.w - 16.0)).max(0.0) } else { 0.0 };
-                    if text.is_empty() && !typing { on.text(&say("要改什么", "What should change"), pt(x, b.y + 6.0), 12.0, false, white(0.4)); }
+                    if text.is_empty() && !typing { on.text(&say("输入修改说明", "What should change"), pt(x, b.y + 6.0), 12.0, false, white(0.4)); }
                     on.text(&text, pt(x, b.y + 6.0), 12.0, false, WHITE);
                     if typing { on.line(pt(x + one.w + 1.0, b.y + 6.0), pt(x + one.w + 1.0, b.bottom() - 6.0), 1.0, WHITE) }
                 });

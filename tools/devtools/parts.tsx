@@ -2,7 +2,7 @@
 import { accent, copyText, fade, page, perform, type Result, say, Sheet, Symbol } from "atlas-sdk";
 import { platform, Text, View } from "nsh";
 
-export const MONO = platform.os === "macos" ? "Menlo" : "Consolas";
+export const MONO = "Menlo, ui-monospace";
 export function Title(props: { symbol: string; title: string; children?: unknown }) {
   return (
     <View style={{ minHeight: 26, paddingHorizontal: 4, gap: 8, flexDirection: "row", alignItems: "center" }}>

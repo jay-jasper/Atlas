@@ -5,20 +5,21 @@
     "en": "Translate"
   },
   "summary": {
-    "zh": "选中句子边翻边看，选中单词先出释义，屏幕上框一块也能翻",
-    "en": "Translate selected text as you watch, look up a word, or pick an area of the screen"
+    "zh": "选中文字即时翻译，也可以框选屏幕区域翻译；在 Mac 上选中单词还能查看释义",
+    "en": "Translate selected text as you read, or select an area of the screen. On a Mac, look up a word too"
   },
   "about": {
-    "zh": "选中文字，按一下，译文就在光标旁边，一边翻一边出字。选中的是一个词，先出系统词典里的音标和释义，还能念给你听。\n\n中翻英还是英翻中它自己判断，认错了点一下原文的语言就能改。翻完可以直接换掉原文。\n\n从 PDF 复制来的半句话会先接成一段再翻。很长的文章分成几份一起翻，先翻好的先看。\n\n选不中的字，框一块，译文直接盖在原来的位置上。漫画、图片、外语软件都行。\n\n默认用系统的离线翻译和词典，文字不离开电脑。想用 DeepL 或者你接好的 AI，要你自己打开。\n\n翻译台是一个大窗口，适合翻整段：左边原文，右边译文，一段对一段，一起滚。翻过的收在旁边，删错了能撤销。\n\n拿不准时，可以把译文翻回来和原文对着看，只作参考。喜欢的句子在小窗里就能收藏，全部收藏能存成文件，导进 Anki 背，或者用表格软件打开。",
-    "en": "Select text, press a key, and the translation appears by your cursor as it’s being written. If it’s a single word, you get the pronunciation and meaning from the macOS dictionaries first, and can hear it read aloud.\n\nIt works out the direction for you. If it guesses the original’s language wrong, click it and choose. The translation can go right where the original was.\n\nText copied from a PDF is put back into paragraphs first. Long pieces are translated in parts at the same time, so you can start reading right away.\n\nFor text you can’t select, pick an area and the translation appears right over the original. It works for comics, pictures and apps in another language.\n\nBy default it uses the system’s offline translator and dictionaries, so text never leaves your computer. DeepL or the AI you connected only works if you turn it on.\n\nFor longer pieces there’s a translation desk with the original on the left and the result on the right, matched paragraph by paragraph and scrolling together. Your history sits beside them, and you can undo a delete.\n\nNot sure about a result? Translate it back and compare it with the original, as a rough check. Star sentences right in the small window, then save them all to a file for Anki or a spreadsheet."
+    "zh": "选中文字后按快捷键，译文会显示在光标旁，边翻译边显示。译文和原文都可以朗读。在 Mac 上选中单词时，先显示系统词典中的音标和释义。\n\n翻译方向自动判断，识别有误时，点击原文语言即可更改。译文可以直接替换原文。\n\n从 PDF 复制的断行文字会先合并成段再翻译。长文章分成几部分同时翻译，先完成的先显示。\n\n无法选中的文字，可以框选屏幕区域，译文会直接覆盖在原位置，适用于漫画、图片和外语软件。\n\n默认使用离线翻译，文字不会离开电脑。在 Windows 上，离线翻译目前只支持中文和英文互译，首次使用需要下载模型，每个方向约 80–120 MB；翻译其他语言可以使用 DeepL 或 AI。DeepL 和你已连接的 AI 需要手动开启。\n\n翻译台是独立窗口，适合翻译整段内容：左侧原文，右侧译文，逐段对照，同步滚动。翻译记录显示在旁边，误删可以撤销。\n\n不确定时，可以将译文回译并与原文对照，仅供参考。喜欢的句子可以直接在小窗中收藏，全部收藏可以导出为文件，导入 Anki 或用表格软件打开。",
+    "en": "Select text, press a shortcut, and the translation appears by your cursor as it’s being written. You can hear the original or the translation read aloud. On a Mac, a single word shows its pronunciation and meaning from the system dictionaries first.\n\nThe direction is detected for you. If the original’s language is wrong, click it to change it. The translation can replace the original directly.\n\nBroken lines copied from a PDF are joined into paragraphs first. Long text is translated in parts at the same time, and each part appears as soon as it’s ready.\n\nFor text you can’t select, select an area of the screen and the translation appears right over the original. It works for comics, images and apps in another language.\n\nBy default it translates offline, so text never leaves your computer. On Windows, offline translation only supports Chinese and English for now, and each direction needs a one-time download of about 80–120 MB. For other languages, use DeepL or AI. DeepL and the AI you connected are used only if you turn them on.\n\nThe translation desk is a separate window for longer text, with the original on the left and the translation on the right, matched paragraph by paragraph and scrolling together. Your history is beside them, and you can undo a deletion.\n\nNot sure about a result? Translate it back and compare it with the original, as a rough check. Star sentences right in the small window, then export them all to a file for Anki or a spreadsheet."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "speech",
   "color": "teal",
   "logo": "assets/logo.svg",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "looks": [
     {
@@ -91,8 +92,8 @@
     "icon": "assets/bar.svg",
     "command": "translate",
     "note": {
-      "zh": "点一下翻选中的字，右键能框一块翻、换语言",
-      "en": "Click to translate the selection. Right-click to pick an area or change the language"
+      "zh": "点击翻译选中的文字，中键点击框选屏幕上的一块翻译。在 Mac 上，把图片拖到图标上即可翻译图中的文字",
+      "en": "Click to translate the selection, or middle-click to select part of the screen. On a Mac, drop an image on the icon to translate the text in it"
     },
     "menu": [
       {
@@ -118,8 +119,8 @@
       },
       {
         "title": {
-          "zh": "平时翻成",
-          "en": "Usually translate to"
+          "zh": "默认翻译为",
+          "en": "Translate to by default"
         },
         "symbol": "globe",
         "items": [
@@ -305,6 +306,10 @@
           }
         ]
       }
+    ],
+    "hears": [
+      "middle",
+      "drop"
     ]
   },
   "commands": [
@@ -344,8 +349,8 @@
     {
       "id": "shot",
       "title": {
-        "zh": "翻译屏幕上的一块",
-        "en": "Translate part of the screen"
+        "zh": "翻译屏幕区域",
+        "en": "Translate an area of the screen"
       },
       "icon": "assets/shot-area.svg",
       "keywords": [
@@ -359,7 +364,7 @@
     {
       "id": "shot-file",
       "title": {
-        "zh": "翻译图片里的字",
+        "zh": "翻译图片中的文字",
         "en": "Translate text in an image"
       },
       "accepts": [
@@ -394,6 +399,9 @@
         "释义",
         "单词",
         "音标"
+      ],
+      "platforms": [
+        "macos"
       ]
     },
     {
@@ -405,7 +413,10 @@
       "mode": "view",
       "icon": "assets/look.svg",
       "hidden": true,
-      "window": "look"
+      "window": "look",
+      "platforms": [
+        "macos"
+      ]
     },
     {
       "id": "desk",
@@ -443,8 +454,8 @@
     {
       "id": "into",
       "title": {
-        "zh": "换平时翻成的语言",
-        "en": "Change the usual language"
+        "zh": "更改默认目标语言",
+        "en": "Change default target language"
       },
       "icon": "assets/translate.svg",
       "hidden": true
@@ -471,27 +482,27 @@
       "id": "look",
       "type": "select",
       "title": {
-        "zh": "按快捷键打开成什么样",
-        "en": "How the shortcut opens it"
+        "zh": "快捷键打开方式",
+        "en": "Shortcut opens"
       },
       "note": {
-        "zh": "从 Atlas 搜索面板里打开时，总是在面板里看",
-        "en": "Opened from the Atlas panel, it always shows there"
+        "zh": "从 Atlas 搜索面板打开时，始终在面板中显示",
+        "en": "When opened from the Atlas panel, it always shows there"
       },
       "default": "caret",
       "options": [
         {
           "value": "caret",
           "title": {
-            "zh": "光标旁小窗",
+            "zh": "光标旁的小窗",
             "en": "By the cursor"
           }
         },
         {
           "value": "side",
           "title": {
-            "zh": "屏幕侧边，能一直开着",
-            "en": "At the side, can stay open"
+            "zh": "屏幕侧边，可保持打开",
+            "en": "Side of the screen, can stay open"
           }
         },
         {
@@ -506,36 +517,36 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "翻译你选中的文字或图片，或者查它的意思",
-      "en": "Translates the text or images you select, or looks up what a word means"
+      "zh": "翻译你选中的文字或图片，在 Mac 上还用于查询单词释义",
+      "en": "Translates the text or images you select. On a Mac, also looks up what a word means"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you choose"
     },
     "text.insert": {
-      "zh": "替换选中的内容，或放到光标处",
-      "en": "Replace the selection or insert at the cursor"
+      "zh": "替换选中的内容，或插入到光标处",
+      "en": "Replaces the selection or inserts at the cursor"
     },
     "ai.ask": {
-      "zh": "你打开了用 AI 翻时，把要翻的文字交给它",
-      "en": "If you turn on AI translation, sends it the text to translate"
+      "zh": "开启 AI 翻译后，将待翻译的文字发送给 AI 服务",
+      "en": "If you turn on AI translation, sends the text to your AI service"
     },
-"screen.capture": {
-      "zh": "拍下你框的地方，在本机认字。图片不会发出去",
-      "en": "Captures the area you pick and reads its text on this Mac. The picture is never sent anywhere"
+    "screen.capture": {
+      "zh": "截取你框选的区域，在本机识别文字。图片不会上传",
+      "en": "Captures the area you select and recognizes its text on this Mac. The image is never uploaded"
     },
     "overlay": {
-      "zh": "把翻好的图片放在小窗里给你看",
-      "en": "Shows the translated picture in a small window"
+      "zh": "在小窗中显示翻译后的图片",
+      "en": "Shows the translated image in a small window"
     },
     "network:api-free.deepl.com": {
-      "zh": "你打开了 DeepL、用免费的密钥时，把要翻的文字发给它",
-      "en": "If you turn on DeepL with a free key, sends it the text to translate"
+      "zh": "开启 DeepL 并使用免费密钥时，将待翻译的文字发送给 DeepL",
+      "en": "If you turn on DeepL with a free key, sends the text to DeepL"
     },
     "network:api.deepl.com": {
-      "zh": "你打开了 DeepL、用付费的密钥时，把要翻的文字发给它",
-      "en": "If you turn on DeepL with a paid key, sends it the text to translate"
+      "zh": "开启 DeepL 并使用付费密钥时，将待翻译的文字发送给 DeepL",
+      "en": "If you turn on DeepL with a paid key, sends the text to DeepL"
     }
   }
 }

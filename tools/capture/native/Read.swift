@@ -40,7 +40,7 @@ func joined(_ text: String) -> String {
         let shown = CGSize(width: max(320, size.width * fit), height: size.height * fit + 44)
         window = NSPanel(contentRect: CGRect(origin: .zero, size: shown), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
         super.init()
-        window.title = say("选中文字，按 ⌘C 复制", "Select text and press ⌘C to copy")
+        window.title = say("选择文字，按 ⌘C 复制", "Select text and press ⌘C to copy")
         (window.level, window.isReleasedWhenClosed, window.hidesOnDeactivate, window.delegate) = (.floating, false, false, self)
         let picture = NSImageView(image: NSImage(cgImage: image, size: size))
         picture.imageScaling = .scaleProportionallyUpOrDown
@@ -52,7 +52,7 @@ func joined(_ text: String) -> String {
         overlay.frame = picture.bounds
         picture.addSubview(overlay)
         let all = NSButton(title: say("复制全部", "Copy all"), target: self, action: #selector(copyAll))
-        let one = NSButton(title: say("接成段落再复制", "Copy as paragraphs"), target: self, action: #selector(copyJoined))
+        let one = NSButton(title: say("合并为段落并复制", "Copy as paragraphs"), target: self, action: #selector(copyJoined))
         for button in [all, one] { button.refusesFirstResponder = true }
         let bar = NSStackView(views: [NSView(), one, all])
         bar.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
@@ -86,7 +86,7 @@ func copied(_ text: String, astray: Bool = false) -> Never {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if !text.isEmpty {
         NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.setString(text, forType: .string) else { give(up: say("没能写进剪贴板", "Couldn’t write to the clipboard")) }
+        guard NSPasteboard.general.setString(text, forType: .string) else { give(up: say("无法写入剪贴板", "Couldn’t write to the clipboard")) }
     }
     tell(["text": text.count, "astray": astray])
     exit(0)

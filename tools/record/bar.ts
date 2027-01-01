@@ -16,18 +16,18 @@ export function menuOf(o: Options, found: Devices | undefined, recording: boolea
   });
   return [
     { command: "area", symbol: "rectangle.dashed" }, { command: "window", symbol: "macwindow" }, { command: "screen", symbol: "display" }, { command: "again", symbol: "arrow.counterclockwise" }, "-",
-    pick("mic", say("麦克风", "Microphone"), say("不录说话", "No voice"), ["mic.slash", "mic"], found?.mics),
-    ...(FACES ? [pick("camera", say("摄像头", "Camera"), say("不露脸", "No camera"), ["person.crop.circle", "web.camera"], found?.cameras)] : []),
-    { title: say("录电脑的声音", "Record computer audio"), symbol: o.sound ? "speaker.wave.2" : "speaker.slash", on: o.sound, id: "sound" }, "-",
+    pick("mic", say("麦克风", "Microphone"), say("不录麦克风", "No microphone"), ["mic.slash", "mic"], found?.mics),
+    ...(FACES ? [pick("camera", say("摄像头", "Camera"), say("不录摄像头", "No camera"), ["person.crop.circle", "web.camera"], found?.cameras)] : []),
+    { title: say("录制电脑的声音", "Record computer audio"), symbol: o.sound ? "speaker.wave.2" : "speaker.slash", on: o.sound, id: "sound" }, "-",
     { command: "studio", symbol: "film.stack" }, { command: "edit", symbol: "slider.horizontal.below.rectangle" },
   ];
 }
 export function barNow(now: number): BarContent {
   const on = live();
-  if (!on) return { tip: say("录屏。点一下选录哪里，右键有别的录法", "Screen recorder. Click to choose what to record") };
+  if (!on) return { tip: say("录屏。点击选择录制范围，点击右键显示更多选项。", "Screen recorder. Click to choose what to record, right-click for more options.") };
   const text = clock(on.held ?? Math.max(0, now - on.since) / 1000);
-  if (on.making) return { tip: say("录完了，正在合上摄像头", "Finished. Adding the camera"), parts: [{ symbol: "person.crop.circle" }, { text }] };
-  return { alert: on.held === null, tip: say(`录了 ${text}，点一下停`, `Recorded ${text}. Click to stop`), parts: [{ symbol: on.held === null ? "stop.circle" : "pause.circle" }, { text, wide: text.replace(/\d/g, "0") }] };
+  if (on.making) return { tip: say("录制完成，正在合成摄像头画面", "Finished. Adding the camera to the video."), parts: [{ symbol: "person.crop.circle" }, { text }] };
+  return { alert: on.held === null, tip: say(`已录制 ${text}，点击以停止`, `Recorded ${text}. Click to stop.`), parts: [{ symbol: on.held === null ? "stop.circle" : "pause.circle" }, { text, wide: text.replace(/\d/g, "0") }] };
 }
 /** 图标没放出来就什么都不算。 */
 export function keepBar(): void {

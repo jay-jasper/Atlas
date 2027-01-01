@@ -5,12 +5,12 @@
     "en": "Mirror"
   },
   "summary": {
-    "zh": "开会前按一下，看看自己",
+    "zh": "开会前按一下，查看自己的样子",
     "en": "See yourself in one keystroke before a call"
   },
   "about": {
-    "zh": "开会前按一下，看看头发乱不乱、光线够不够，再按一下关掉。\n\n画面只在你的屏幕上，不保存。",
-    "en": "Take a quick look at yourself before a call, then press again to close it.\n\nThe picture stays on your screen and is never saved."
+    "zh": "开会前按一下，查看头发是否整齐、光线是否足够，再按一下关闭。\n\n画面只显示在你的屏幕上，不保存。",
+    "en": "Press once before a call to check your hair and lighting, then press again to close it.\n\nThe picture stays on your screen and is never saved."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -24,7 +24,7 @@
     {
       "id": "open",
       "title": {
-        "zh": "打开或关掉手镜",
+        "zh": "打开或关闭手镜",
         "en": "Open or close the mirror"
       },
       "icon": "assets/open.svg",
@@ -55,8 +55,8 @@
   ],
   "permissions": {
     "camera": {
-      "zh": "打开摄像头，画面只在你的屏幕上，不保存",
-      "en": "Turns on the camera. The picture stays on your screen and isn’t saved"
+      "zh": "打开摄像头，画面只显示在你的屏幕上，不保存",
+      "en": "Turns on the camera. The picture stays on your screen and isn’t saved."
     }
   }
 }

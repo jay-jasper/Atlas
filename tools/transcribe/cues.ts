@@ -10,8 +10,8 @@ export interface Doc {
 }
 /** 帧率弄错时按比例改。值要和它们的比例一模一样，所以用算的。 */
 export const rates = () => [
-  { value: "1", title: say("不变", "Unchanged") }, { value: String(23.976 / 25), title: say("25 改成 23.976", "25 to 23.976") }, { value: String(25 / 23.976), title: say("23.976 改成 25", "23.976 to 25") }, { value: String(24 / 25), title: say("25 改成 24", "25 to 24") },
-  { value: String(25 / 24), title: say("24 改成 25", "24 to 25") }, { value: String(23.976 / 24), title: say("24 改成 23.976", "24 to 23.976") }, { value: String(24 / 23.976), title: say("23.976 改成 24", "23.976 to 24") },
+  { value: "1", title: say("不变", "Unchanged") }, { value: String(23.976 / 25), title: say("25 改为 23.976", "25 to 23.976") }, { value: String(25 / 23.976), title: say("23.976 改为 25", "23.976 to 25") }, { value: String(24 / 25), title: say("25 改为 24", "25 to 24") },
+  { value: String(25 / 24), title: say("24 改为 25", "24 to 25") }, { value: String(23.976 / 24), title: say("24 改为 23.976", "24 to 23.976") }, { value: String(24 / 23.976), title: say("23.976 改为 24", "23.976 to 24") },
 ];
 /** 挪过以后从几秒到几秒；整条都到开头之前的是 `null`，存的时候会去掉。 */
 export function moved([from, to]: Cue, shift: number, speed: number): [number, number] | null {

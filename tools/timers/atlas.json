@@ -5,15 +5,15 @@
     "en": "Timers"
   },
   "summary": {
-    "zh": "打“25 分钟 泡面”就开始，能同时开几个；也能专注一段、歇一段，看每周专注了多久",
-    "en": "Type “25 min tea” to start, several at once. Or focus and rest in turns, and see how long you focused each week"
+    "zh": "输入“25 分钟 泡面”即可开始，可同时运行多个；也可以交替专注和休息，查看每周专注时长",
+    "en": "Type “25 min tea” to start, and run several at once. Or alternate focus and breaks, and see how long you focused each week"
   },
   "about": {
-    "zh": "打“25 分钟 泡面”就开始，能同时开好几个，各有名字，也认得“到 18:30”。还有秒表，每一圈都记着。\n\n番茄钟也在这里：写一句要做什么，专注一段、歇一段，做几个以后歇长一点。电脑睡着的时间不算，正顺手就再延长 5 分钟。每天专注了多久，一周画成一张图。\n\n在 Mac 上还能放在菜单栏：图标旁写着最要紧的那个还剩多久；按住往下拖，拖得越远时间越长，松手起个名字就开始。",
-    "en": "Type “25 min tea” and it starts. Run several at once, each with its own name, or say “until 18:30”. There’s a stopwatch that keeps every lap.\n\nIt’s a Pomodoro timer too: write down what you’re working on, focus for a while, then rest, with a longer break after a few. Time asleep doesn’t count, and you can add five minutes when you’re on a roll. A weekly chart shows how long you focused each day.\n\nOn a Mac you can keep it in the menu bar. It shows what matters most right now. Hold the icon and drag down, further for longer, then let go and give it a name."
+    "zh": "输入“25 分钟 泡面”即可开始，可以同时运行多个并分别命名，也支持“到 18:30”这样的写法。还有秒表，可记录每一圈。\n\n也可以用作番茄钟：写下要做的事，交替专注和休息，完成几轮后休息更长时间。电脑睡眠的时间不计入，需要时可以延长 5 分钟。每天的专注时长会汇总为每周图表。\n\n在 Mac 上还可以添加到菜单栏：图标旁显示最要紧的剩余时间；按住图标往下拖，拖得越远时间越长，松手后命名即可开始。",
+    "en": "Type “25 min tea” to start. Run several at once, each with its own name, or type “until 18:30”. There’s also a stopwatch that records every lap.\n\nIt works as a Pomodoro timer too: write down what you’re working on, then alternate focus and breaks, with a longer break after a few rounds. Time asleep doesn’t count, and you can add 5 minutes when you need them. A weekly chart shows how long you focused each day.\n\nOn a Mac you can add it to the menu bar, where it shows the time left that matters most. Hold the icon and drag down, further for longer, then release and name the timer to start it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -165,8 +165,8 @@
         {
           "id": "goal",
           "title": {
-            "zh": "做什么，可以不写",
-            "en": "What for? Optional"
+            "zh": "要做的事（选填）",
+            "en": "What you’re working on (optional)"
           }
         }
       ],
@@ -199,7 +199,7 @@
     {
       "id": "focus-stop",
       "title": {
-        "zh": "停掉专注",
+        "zh": "停止专注",
         "en": "Stop focusing"
       },
       "icon": "assets/focus-stop.svg",
@@ -214,7 +214,7 @@
     {
       "id": "watch",
       "title": {
-        "zh": "秒表：开始或停下",
+        "zh": "秒表：开始或停止",
         "en": "Stopwatch: start or stop"
       },
       "icon": "assets/watch.svg",
@@ -227,23 +227,23 @@
   ],
   "permissions": {
     "notifications": {
-      "zh": "到点时告诉你",
-      "en": "Tells you when time’s up"
+      "zh": "时间到时通知你",
+      "en": "Notifies you when time’s up"
     }
   },
   "logo": "assets/logo.svg",
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "写着最要紧的那个还剩多久：到了的、专注、最快到的计时器；按住图标往下拖，松手就定好时间",
-      "en": "Shows what matters most: a timer that’s up, your focus session, or the next one due. Hold the icon and drag down to set a timer"
+      "zh": "写着最要紧的那个还剩多久：已到时间的、专注、最快到时间的计时器。中键点击暂停或继续。在 Mac 上，按住图标往下拖即可设置时间",
+      "en": "Shows what matters most: a timer that’s up, your focus session, or the next one due. Middle-click to pause or resume it. On a Mac, hold the icon and drag down to set a timer"
     },
     "suggested": true,
     "menu": [
       {
         "title": {
-          "zh": "定一个计时器",
-          "en": "Set a timer"
+          "zh": "新建计时器",
+          "en": "New timer"
         },
         "symbol": "timer",
         "items": [
@@ -305,7 +305,7 @@
           {
             "command": "list",
             "title": {
-              "zh": "自己写时间…",
+              "zh": "输入时间…",
               "en": "Type a time…"
             },
             "symbol": "pencil"
@@ -340,6 +340,9 @@
         "command": "desk",
         "symbol": "macwindow"
       }
+    ],
+    "hears": [
+      "middle"
     ]
   },
   "settings": [
@@ -347,12 +350,12 @@
       "id": "seconds",
       "type": "switch",
       "title": {
-        "zh": "菜单栏里写到秒",
+        "zh": "在菜单栏显示秒数",
         "en": "Show seconds in the menu bar"
       },
       "note": {
-        "zh": "关掉就只写分钟，不会一直跳",
-        "en": "Off shows minutes only, so it doesn’t keep ticking"
+        "zh": "关闭后只显示分钟",
+        "en": "When off, only minutes are shown"
       },
       "default": true
     },
@@ -360,8 +363,8 @@
       "id": "work",
       "type": "number",
       "title": {
-        "zh": "专注几分钟",
-        "en": "Focus minutes"
+        "zh": "专注时长（分钟）",
+        "en": "Focus length (minutes)"
       },
       "default": 25
     },
@@ -369,8 +372,8 @@
       "id": "short",
       "type": "number",
       "title": {
-        "zh": "休息几分钟",
-        "en": "Break minutes"
+        "zh": "休息时长（分钟）",
+        "en": "Break length (minutes)"
       },
       "default": 5
     },
@@ -378,8 +381,8 @@
       "id": "long",
       "type": "number",
       "title": {
-        "zh": "长休息几分钟",
-        "en": "Long break minutes"
+        "zh": "长休息时长（分钟）",
+        "en": "Long break length (minutes)"
       },
       "default": 15
     },
@@ -387,8 +390,8 @@
       "id": "every",
       "type": "number",
       "title": {
-        "zh": "做几个以后长休息",
-        "en": "Long break after this many"
+        "zh": "长休息前的专注次数",
+        "en": "Focus sessions before a long break"
       },
       "default": 4
     },
@@ -396,7 +399,7 @@
       "id": "auto",
       "type": "switch",
       "title": {
-        "zh": "到点自动开始下一段",
+        "zh": "时间到后自动开始下一段",
         "en": "Start the next one automatically"
       },
       "default": true

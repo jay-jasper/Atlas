@@ -5,11 +5,11 @@
     "en": "Verification codes"
   },
   "summary": {
-    "zh": "两步验证的六位数，扫屏幕上的二维码就能加，不用拿手机",
-    "en": "Two-step codes on your Mac. Add one by scanning the QR code on your screen"
+    "zh": "在 Mac 上获取两步验证码，扫描屏幕上的二维码即可添加，无需手机",
+    "en": "Two-step codes on your Mac. Add one by scanning the QR code on your screen."
   },
   "about": {
-    "zh": "登录要两步验证时，六位数在电脑上就能拿，不用找手机。屏幕上的二维码扫一下就加好。\n\n二维码在本机认。换电脑之前，可以做一份加密的备份。",
+    "zh": "登录需要两步验证时，直接在电脑上获取验证码，无需找手机。扫描屏幕上的二维码即可添加账号。\n\n二维码在本机识别。更换电脑前，可以创建一份加密备份。",
     "en": "Get your two-step codes on the computer instead of reaching for your phone. Scan a code on the screen to add an account.\n\nCodes are read on your computer, and you can make an encrypted backup before moving to a new one."
   },
   "version": "1.0.0",
@@ -42,8 +42,8 @@
     {
       "id": "scan",
       "title": {
-        "zh": "扫二维码加验证码",
-        "en": "Add a code by scanning"
+        "zh": "扫描二维码添加账号",
+        "en": "Add an account by scanning"
       },
       "icon": "assets/scan.svg",
       "keywords": [
@@ -58,7 +58,7 @@
     {
       "id": "edit",
       "title": {
-        "zh": "手动加一个验证码",
+        "zh": "手动输入密钥",
         "en": "Enter a key"
       },
       "mode": "view",
@@ -100,7 +100,7 @@
     {
       "id": "unlock",
       "title": {
-        "zh": "解开备份",
+        "zh": "解锁备份",
         "en": "Unlock backup"
       },
       "mode": "view",
@@ -110,8 +110,8 @@
     {
       "id": "picture",
       "title": {
-        "zh": "从图片里读验证码",
-        "en": "Read codes from an image"
+        "zh": "从图片读取二维码",
+        "en": "Read QR codes from an image"
       },
       "search": false,
       "accepts": [
@@ -122,16 +122,16 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制验证码，标成敏感的",
+      "zh": "复制验证码，并标记为敏感内容",
       "en": "Copies codes, marked as sensitive"
     },
     "text.insert": {
-      "zh": "把验证码放到光标处",
+      "zh": "将验证码填入光标处",
       "en": "Inserts a code at the cursor"
     },
     "screen.capture": {
-      "zh": "你要扫码时截一小块屏幕，在本机认二维码",
-      "en": "Takes a picture of the area you select and reads the QR code on this computer"
+      "zh": "在你扫描时截取所选区域，在本机识别二维码",
+      "en": "Captures the area you select when you scan, and reads the QR code on this Mac"
     }
   }
 }

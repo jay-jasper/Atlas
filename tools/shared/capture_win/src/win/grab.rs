@@ -233,7 +233,7 @@ fn blit(b: Rect, pointer: bool) -> Option<Pixels> {
     copied(b, pointer, |to, from| unsafe { BitBlt(to, 0, 0, b.w as i32, b.h as i32, Some(from), b.x as i32, b.y as i32, SRCCOPY | CAPTUREBLT) }.is_ok())
 }
 fn blind() -> Problem {
-    Problem::new("没有拍到屏幕", "Couldn’t capture the screen")
+    Problem::new("无法截取屏幕", "Couldn’t capture the screen")
 }
 /// 一块屏幕现在的样子，已经换成普通的颜色。
 pub fn screen(one: &Monitor, pointer: bool) -> Result<Pixels> {
@@ -333,5 +333,5 @@ pub fn pointer(old: &mut isize) -> Option<(Pixels, i32, i32)> {
 }
 /// 这台电脑能不能录：1903 起才有。
 pub fn can_record() -> Result<()> {
-    if GraphicsCaptureSession::IsSupported().map_err(wrong)? && build() >= 18362 { Ok(()) } else { Err(Problem::new("录屏要 Windows 10 1903 以上", "Recording needs Windows 10 version 1903 or later")) }
+    if GraphicsCaptureSession::IsSupported().map_err(wrong)? && build() >= 18362 { Ok(()) } else { Err(Problem::new("录屏需要 Windows 10 1903 或更高版本", "Recording needs Windows 10 version 1903 or later")) }
 }

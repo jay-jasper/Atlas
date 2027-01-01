@@ -36,7 +36,7 @@ export function Apps() {
   };
   const leaveOnly = async (one: Open) => {
     const rest = (all() ?? []).filter((other) => other.key !== one.key && !stays(other));
-    if (rest.length && (await sure(say(`退出别的 ${rest.length} 个应用，只留“${one.name}”？`, `Quit the other ${rest.length} apps and keep ${one.name}?`), say("退出别的", "Quit the others")))) await leave(rest);
+    if (rest.length && (await sure(say(`退出其他 ${rest.length} 个应用，只保留“${one.name}”？`, `Quit ${rest.length} other ${rest.length === 1 ? "app" : "apps"} and keep ${one.name}?`), say("退出其他", "Quit others")))) await leave(rest);
   };
   const stays = (one: Open) => kept().includes(one.id);
   return (
@@ -45,26 +45,26 @@ export function Apps() {
       loading={all() === null}
       id={(one) => one.key}
       title={(one) => one.name}
-      detail={(one) => (stays(one) ? say("全部退出时留着", "Kept when quitting all") : "")}
+      detail={(one) => (stays(one) ? say("全部退出时保留", "Kept when quitting all") : "")}
       icon={(one) => (
         <View style={{ gap: 12, flexDirection: "row", alignItems: "center" }}>
-          <View role="checkbox" accessibilityLabel={say(`勾上 ${one.name}`, `Select ${one.name}`)} accessibilityState={{ checked: marked().includes(one.key) }} onPress={() => mark(one)} style={{ width: 24, height: 32, alignItems: "center", justifyContent: "center" }}>
+          <View role="checkbox" accessibilityLabel={say(`选择 ${one.name}`, `Select ${one.name}`)} accessibilityState={{ checked: marked().includes(one.key) }} onPress={() => mark(one)} style={{ width: 24, height: 32, alignItems: "center", justifyContent: "center" }}>
             <Symbol name={marked().includes(one.key) ? "checkmark.circle.fill" : "circle"} size={17} color={marked().includes(one.key) ? look().accent : colors().sub} />
           </View>
           <Pic src={one.icon} />
         </View>
       )}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("退出哪个应用", "Quit which app?")}
-      status={chosen().length ? say(`勾了 ${chosen().length} 个，⌘回车退出`, `${chosen().length} selected. ⌘Return quits them`) : say("回车勾上，⌘回车退出", "Return selects, ⌘Return quits")}
-      empty={all() === null ? "" : all()!.length ? say("没有开着这个应用", "That app isn’t open") : say("没有打开的应用", "No apps are open")}
+      placeholder={say("选择要退出的应用", "Choose apps to quit")}
+      status={chosen().length ? say(`已选择 ${chosen().length} 个，按 ⌘回车退出`, `${chosen().length} selected. Press ⌘Return to quit.`) : say("按回车选择，按 ⌘回车退出", "Press Return to select, ⌘Return to quit")}
+      empty={all() === null ? "" : all()!.length ? say("这个应用没有打开", "That app isn’t open") : say("没有打开的应用", "No apps are open")}
       // 用鼠标勾的，列表里没有选中的一条，这件事也要在
-      always={chosen().length ? [{ title: say(`退出勾上的 ${chosen().length} 个`, `Quit ${chosen().length} selected`), shortcut: "mod+enter", run: () => leave(chosen()) }] : []}
+      always={chosen().length ? [{ title: say(`退出所选的 ${chosen().length} 个`, `Quit ${chosen().length} selected`), shortcut: "mod+enter", run: () => leave(chosen()) }] : []}
       actions={(one) => [
-        { title: marked().includes(one.key) ? say("去掉勾", "Deselect") : say("勾上", "Select"), run: () => mark(one) },
+        { title: marked().includes(one.key) ? say("取消选择", "Deselect") : say("选择", "Select"), run: () => mark(one) },
         ...(chosen().length ? [] : [{ title: say(`退出“${one.name}”`, `Quit ${one.name}`), shortcut: "mod+enter", run: () => leave([one]) }]),
-        { title: say(`只留“${one.name}”，退出别的`, `Quit all except ${one.name}`), run: () => leaveOnly(one) },
-        { title: stays(one) ? say("全部退出时不再留着它", "Stop keeping it when quitting all") : say("全部退出时留着它", "Keep it when quitting all"), run: () => changeSetting("keep", stays(one) ? kept().filter((id) => id !== one.id) : [...kept(), one.id]) },
+        { title: say(`只保留“${one.name}”，退出其他`, `Quit all except ${one.name}`), run: () => leaveOnly(one) },
+        { title: stays(one) ? say("全部退出时不再保留", "Don’t keep when quitting all") : say("全部退出时保留", "Keep when quitting all"), run: () => changeSetting("keep", stays(one) ? kept().filter((id) => id !== one.id) : [...kept(), one.id]) },
       ]}
     />
   );
@@ -91,7 +91,7 @@ export function Disks() {
     try {
       const { done, failed } = await system.eject([one.path]);
       if (failed[0]) stuck.set({ ...failed[0], path: one.path });
-      else if (done.length) toast(say(`已推出“${one.name}”，可以拔了`, `Ejected “${one.name}”. You can unplug it`));
+      else if (done.length) toast(say(`已推出“${one.name}”，可以拔出了`, `Ejected “${one.name}”. You can unplug it now.`));
     } finally {
       busy.set("");
     }
@@ -104,7 +104,7 @@ export function Disks() {
     if (!now || !one || !now.by.length || !now.by.every((one) => one.app)) return null;
     const names = now.by.map((app) => app.name);
     return {
-      title: say(`退出${names.map((name) => `“${name}”`).join("")}再推一次`, `Quit ${names.join(", ")} and try again`),
+      title: say(`退出${names.map((name) => `“${name}”`).join("")}后重试`, `Quit ${names.join(", ")} and try again`),
       run: async () => {
         if (!(await quit(now.by.map((one) => one.app!))).length) await push(one);
       },
@@ -117,11 +117,11 @@ export function Disks() {
       loading={all() === null}
       id={(one) => one.path}
       title={(one) => one.name}
-      detail={(one) => (busy() === one.path ? say("正在推出…", "Ejecting…") : one.with.length ? say(`和“${one.with.join("”“")}”一起推出`, `Ejects with ${one.with.join(", ")}`) : one.size ? say(`剩 ${sizeText(one.free)}，共 ${sizeText(one.size)}`, `${sizeText(one.free)} free of ${sizeText(one.size)}`) : "")}
+      detail={(one) => (busy() === one.path ? say("正在推出…", "Ejecting…") : one.with.length ? say(`和“${one.with.join("”“")}”一起推出`, `Ejects with ${one.with.join(", ")}`) : one.size ? say(`剩余 ${sizeText(one.free)}，共 ${sizeText(one.size)}`, `${sizeText(one.free)} free of ${sizeText(one.size)}`) : "")}
       icon={(one) => <Pic src={one.icon} />}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("推出哪块磁盘", "Eject which disk?")}
-      empty={all() === null ? "" : all()!.length ? say("没有叫这个名字的磁盘", "No disk matches") : say("没有能推出的磁盘", "No disks to eject")}
+      placeholder={say("选择要推出的磁盘", "Choose a disk to eject")}
+      empty={all() === null ? "" : all()!.length ? say("没有找到磁盘", "No disks found") : say("没有可推出的磁盘", "No disks to eject")}
       always={again() ? [again()!] : []}
       actions={(one) => [{ title: say(`推出“${one.name}”`, `Eject ${one.name}`), run: () => push(one) }]}
     />

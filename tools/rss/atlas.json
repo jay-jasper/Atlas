@@ -5,15 +5,15 @@
     "en": "RSS reader"
   },
   "summary": {
-    "zh": "贴网址就能订阅，在这里看正文，断网也能看",
+    "zh": "粘贴网址即可订阅，直接阅读正文，离线也能看",
     "en": "Paste an address to subscribe and read articles here, even offline"
   },
   "about": {
-    "zh": "贴一个网址就能订阅，不用先去找订阅地址。文章直接在这里看，断网也能读。\n\n多久更新一次由你定。好的收藏起来。",
-    "en": "Paste a website address to subscribe, with no feed address to hunt for. Read articles right here, even offline.\n\nChoose how often to refresh, and save the ones you like."
+    "zh": "粘贴网站地址即可订阅，无需查找订阅源地址。文章直接在这里阅读，离线也能看。\n\n更新间隔由你设置，喜欢的文章可以收藏。",
+    "en": "Paste a website address to subscribe, with no feed address to look for. Read articles right here, even offline.\n\nChoose how often to refresh, and star the articles you like."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -25,7 +25,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "没读的文章",
+        "zh": "未读文章",
         "en": "Unread articles"
       },
       "mode": "view",
@@ -89,7 +89,7 @@
     {
       "id": "one",
       "title": {
-        "zh": "一个源的文章",
+        "zh": "单个订阅的文章",
         "en": "Articles from one feed"
       },
       "mode": "view",
@@ -99,7 +99,7 @@
     {
       "id": "read",
       "title": {
-        "zh": "看正文",
+        "zh": "阅读正文",
         "en": "Read"
       },
       "mode": "view",
@@ -112,36 +112,66 @@
       "id": "every",
       "type": "number",
       "title": {
-        "zh": "每隔多少分钟更新",
-        "en": "Refresh every this many minutes"
+        "zh": "更新间隔（分钟）",
+        "en": "Refresh interval (minutes)"
       },
       "default": 30
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "旁边写着有几篇未读。点击查看最新的几篇",
+      "en": "Shows how many articles are unread. Click to see the latest ones"
+    },
+    "menu": [
+      {
+        "command": "list",
+        "symbol": "list.bullet"
+      },
+      {
+        "command": "stars",
+        "symbol": "star"
+      },
+      {
+        "id": "refresh",
+        "title": {
+          "zh": "立即更新",
+          "en": "Refresh now"
+        },
+        "symbol": "arrow.clockwise"
+      },
+      "-",
+      {
+        "command": "feeds",
+        "symbol": "slider.horizontal.3"
+      }
+    ]
+  },
   "permissions": {
     "schedule": {
-      "zh": "按你定的时间更新订阅",
-      "en": "Refresh your feeds on the schedule you set"
+      "zh": "按你设置的间隔更新订阅",
+      "en": "Refreshes your feeds at the interval you set"
     },
     "network.any": {
-      "zh": "读你订阅的网站，取文章正文",
+      "zh": "读取你订阅的网站，获取文章正文",
       "en": "Reads the sites you subscribe to and gets their articles"
     },
     "network.custom": {
-      "zh": "订阅你自己家里或公司里的服务器，每个地址先问你",
-      "en": "Subscribes to servers on your own network, asking you about each address first"
+      "zh": "订阅家中或公司内网的服务器，每个地址都会先征求你的同意",
+      "en": "Subscribes to servers on your home or work network, asking about each address first"
     },
     "links.open": {
-      "zh": "在浏览器里打开文章",
+      "zh": "在浏览器中打开文章",
       "en": "Opens articles in your browser"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you choose"
     },
     "ai.ask": {
-      "zh": "你点“让 AI 总结”时，把那篇文章交给它",
-      "en": "Sends an article to the AI when you choose Summarize"
+      "zh": "你选择“用 AI 总结”时，将该文章发送给 AI 服务",
+      "en": "Sends the article to your AI service when you choose “Summarize with AI”"
     }
   }
 }

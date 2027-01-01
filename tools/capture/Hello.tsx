@@ -34,24 +34,24 @@ export function Hello(props: { start: () => unknown }) {
         <View style={{ flex: 1 }}>
           <TitleBar style={{ height: BAR }} />
           <View style={{ flex: 1, paddingHorizontal: 34, paddingBottom: 28, gap: 18 }}>
-            <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: page().text }}>{allowed() ? say("好了，框一张试试", "All set. Try one") : say("先让 Atlas 看见屏幕", "Let Atlas see the screen")}</Text>
+            <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: page().text }}>{allowed() ? say("准备就绪，试着截一张图", "All set. Try a capture") : say("允许 Atlas 录制屏幕", "Allow Atlas to record the screen")}</Text>
             <If when={!allowed()} else={
               <View style={{ flex: 1, gap: 14 }}>
-                <Line symbol="rectangle.dashed" text={say("拖一块，或者点一个窗口", "Drag an area, or click a window")} />
+                <Line symbol="rectangle.dashed" text={say("拖动选取区域，或点击窗口", "Drag to select an area, or click a window")} />
                 <Line symbol="doc.on.doc" text={say("按 C 复制，按 S 保存", "Press C to copy, S to save")} />
-                <Line symbol="hand.draw" text={say("角上会留一张小图，能直接拖进聊天窗口", "A small card stays in the corner. Drag it straight into a chat")} />
+                <Line symbol="hand.draw" text={say("屏幕一角会显示缩略图，可直接拖进聊天窗口", "A thumbnail stays in the corner. Drag it straight into a chat")} />
               </View>
             }>
               <View style={{ flex: 1, gap: 14 }}>
-                <Line symbol="rectangle.dashed" text={say("截图前要先把屏幕定住，你才能慢慢框。macOS 把这叫“录屏”权限", "The screen is frozen first so you can take your time selecting. macOS calls this screen recording")} />
-                <Line symbol="camera" text={say("只在你按下截图的那一刻拍，平时不看", "It looks only when you start a capture, never in between")} />
-                <Line symbol="lock" text={say("图留在这台 Mac 上。只有你按上传，才会发出去", "Images stay on this Mac. Nothing is sent unless you press Upload")} />
-                <If when={asked()}><Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("在“录屏与系统录音”里打开 Atlas，再回到这里。系统要重新打开 Atlas 的话，照做就行", "Turn on Atlas under Screen & System Audio Recording, then come back. If macOS asks to reopen Atlas, let it")}</Text></If>
+                <Line symbol="rectangle.dashed" text={say("截图前会先定格画面，方便你从容选取。macOS 将此归为“录屏”权限。", "The screen is frozen first so you can take your time selecting. macOS calls this screen recording.")} />
+                <Line symbol="camera" text={say("只在你开始截图时捕捉画面，其他时候不会", "The screen is captured only when you start a capture, never in between")} />
+                <Line symbol="lock" text={say("图片保存在这台 Mac 上。只有你选择上传时才会发送。", "Images stay on this Mac. Nothing is sent unless you press Upload.")} />
+                <If when={asked()}><Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("在“录屏与系统录音”中打开 Atlas，再返回这里。如果系统要求重新打开 Atlas，请允许。", "Turn on Atlas under Screen & System Audio Recording, then come back. If macOS asks to reopen Atlas, allow it.")}</Text></If>
               </View>
             </If>
             <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
               <If when={allowed()} else={<Act strong title={asked() ? say("打开系统设置", "Open System Settings") : say("允许录屏", "Allow screen recording")} onPress={allow} />}>
-                <Act strong title={say("框一张", "Capture an area")} onPress={start} />
+                <Act strong title={say("截取区域", "Capture an area")} onPress={start} />
               </If>
             </View>
           </View>

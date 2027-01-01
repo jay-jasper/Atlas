@@ -11,13 +11,13 @@ export function Glance(props: { problem: string | null; insert: (id: string) => 
   return (
     <View style={{ padding: 6 }}>
       <View style={{ paddingVertical: 8, paddingHorizontal: 12, gap: 8 }}>
-        <Text role="status" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{!paused() && props.problem ? say("缩写现在展不开", "Keywords can’t expand right now") : pauseNote()}</Text>
+        <Text role="status" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{!paused() && props.problem ? say("缩写目前无法展开", "Keywords can’t expand right now") : pauseNote()}</Text>
         <If when={!paused() && props.problem}>{(why) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{why()}</Text>}</If>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <If when={paused()} else={
             <>
               <Act title={say("暂停一小时", "Pause for an hour")} onPress={() => perform(() => pause(60))} />
-              <Act title={say("一直暂停", "Pause")} onPress={() => perform(() => pause())} />
+              <Act title={say("暂停", "Pause")} onPress={() => perform(() => pause())} />
             </>
           }>
             <Act strong title={say("继续展开", "Resume")} onPress={() => perform(() => pause(0))} />
@@ -25,7 +25,7 @@ export function Glance(props: { problem: string | null; insert: (id: string) => 
         </View>
       </View>
       <Rule />
-      <If when={list().length} else={<Text style={{ padding: 14, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{say("用过的片段会排在这里，点一下就插入", "Snippets you use show up here. Click one to insert it")}</Text>}>
+      <If when={list().length} else={<Text style={{ padding: 14, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{say("使用过的片段会显示在这里，点击即可插入", "Snippets you’ve used appear here. Click one to insert it")}</Text>}>
         <Each of={list()} key={(s) => s.id}>
           {(s) => <BarLine title={s().name} icon={symbol("text.quote")} note={s().keyword} onPress={() => props.insert(s().id)} />}
         </Each>

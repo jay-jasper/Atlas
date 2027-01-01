@@ -2,5 +2,5 @@
   "name": "atlas-sdk",
   "version": "1.0.0",
   "nsh": ">=0.12",
-  "exports": { "atlas-sdk": "src/index.tsx" }
+  "exports": { "atlas-sdk": "src/index.tsx", "atlas-sdk/test": "src/test.ts" }
 }

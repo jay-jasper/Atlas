@@ -23,7 +23,7 @@ async function read(): Promise<void> {
     const found = await calendar.between(new Date(now).setHours(0, 0, 0, 0), new Date(now).setHours(24, 0, 0, 0));
     if (n === reads) planned.set(found);
   } catch (error) {
-    if (!(error instanceof AtlasError && error.code === "system")) wrong.set(say("日程没有读出来", "Couldn’t load your events"));
+    if (!(error instanceof AtlasError && error.code === "system")) wrong.set(say("无法读取日程", "Couldn’t load your events"));
   }
 }
 const connect = () =>
@@ -32,7 +32,7 @@ const connect = () =>
     seen.set(access.allowed);
     if (access.allowed) void read();
     else planned.set([]);
-  }, () => { listening = undefined; wrong.set(say("日程没有读出来", "Couldn’t load your events")); }).catch((error: unknown) => {
+  }, () => { listening = undefined; wrong.set(say("无法读取日程", "Couldn’t load your events")); }).catch((error: unknown) => {
     listening = undefined;
     wrong.set(error instanceof Error ? error.message : String(error));
     throw error;

@@ -11,8 +11,8 @@ const CORNERS = ["tl", "tr", "bl", "br"] as const;
 export type Corner = (typeof CORNERS)[number];
 const NAMES: Record<Corner, () => string> = { tl: () => say("左上", "Top left"), tr: () => say("右上", "Top right"), bl: () => say("左下", "Bottom left"), br: () => say("右下", "Bottom right") };
 const BUTTONS: [key: string, symbol: string, name: () => string][] = [
-  ["a", "pencil.tip.crop.circle", () => say("标注", "Annotate")], ["p", "pin", () => say("贴住", "Pin")], ["s", "square.and.arrow.down", () => say("保存", "Save")],
-  ["c", "doc.on.doc", () => say("复制", "Copy")], ["u", "icloud.and.arrow.up", () => say("上传", "Upload")], ["d", "trash", () => say("删掉", "Delete")],
+  ["a", "pencil.tip.crop.circle", () => say("标注", "Annotate")], ["p", "pin", () => say("贴图", "Pin")], ["s", "square.and.arrow.down", () => say("保存", "Save")],
+  ["c", "doc.on.doc", () => say("复制", "Copy")], ["u", "icloud.and.arrow.up", () => say("上传", "Upload")], ["d", "trash", () => say("删除", "Delete")],
 ];
 /** 默认只放三个，和 `Cards.buttons` 一样；别的在 ⋯ 和右键里。 */
 const FIRST = "aps";
@@ -20,13 +20,13 @@ const ORDER = BUTTONS.map(([key]) => key).join("");
 /** 工具条上直接摆出来的标注和去处，和 `Bar.tools`、`Bar.front` 的默认一样。 */
 const TOOLS: typeof BUTTONS = [
   ["3", "arrow.up.right", () => say("箭头", "Arrow")], ["1", "rectangle", () => say("方框", "Box")], ["7", "textformat", () => say("文字", "Text")], ["8", "1.circle", () => say("编号", "Number")],
-  ["9", "text.redaction", () => say("遮住", "Cover up")], ["2", "circle", () => say("圆圈", "Oval")], ["4", "line.diagonal", () => say("直线", "Line")], ["5", "pencil.tip", () => say("画笔", "Pen")],
-  ["6", "highlighter", () => say("荧光笔", "Highlighter")], ["m", "checkerboard.rectangle", () => say("马赛克", "Mosaic")], ["f", "flashlight.on.fill", () => say("聚光灯", "Spotlight")], ["z", "plus.magnifyingglass", () => say("放大镜", "Zoom")],
+  ["9", "text.redaction", () => say("遮盖", "Cover up")], ["2", "circle", () => say("圆形", "Oval")], ["4", "line.diagonal", () => say("直线", "Line")], ["5", "pencil.tip", () => say("画笔", "Pen")],
+  ["6", "highlighter", () => say("荧光笔", "Highlighter")], ["m", "checkerboard.rectangle", () => say("马赛克", "Mosaic")], ["f", "flashlight.on.fill", () => say("聚光灯", "Spotlight")], ["z", "plus.magnifyingglass", () => say("放大镜", "Magnifier")],
 ];
 const GOALS: typeof BUTTONS = [
-  ["p", "pin", () => say("贴住", "Pin")], ["s", "square.and.arrow.down", () => say("保存", "Save")], ["t", "text.viewfinder", () => say("认字", "Read text")],
-  ["x", "eye.slash", () => say("打码", "Redact")], ["b", "macwindow.on.rectangle", () => say("编辑", "Edit")], ["e", "folder.badge.plus", () => say("另存", "Save as")], ["w", "arrow.up.and.down.text.horizontal", () => say("滚动", "Scroll")],
-  ["l", "character.bubble", () => say("翻译", "Translate")], ["u", "icloud.and.arrow.up", () => say("上传", "Upload")], ["q", "bubble.left.and.text.bubble.right", () => say("问 AI", "Ask AI")],
+  ["p", "pin", () => say("贴图", "Pin")], ["s", "square.and.arrow.down", () => say("保存", "Save")], ["t", "text.viewfinder", () => say("识别文字", "Read text")],
+  ["x", "eye.slash", () => say("打码", "Redact")], ["b", "macwindow.on.rectangle", () => say("编辑", "Edit")], ["e", "folder.badge.plus", () => say("另存为", "Save as")], ["w", "arrow.up.and.down.text.horizontal", () => say("滚动", "Scroll")],
+  ["l", "character.bubble", () => say("翻译", "Translate")], ["u", "icloud.and.arrow.up", () => say("上传", "Upload")], ["q", "bubble.left.and.text.bubble.right", () => say("询问 AI", "Ask AI")],
 ];
 /** 点一下加上或去掉，顺序不变。 */
 export const flip = (now: string, key: string, order = ORDER) => [...order].filter((one) => (one === key ? !now.includes(one) : now.includes(one))).join("");
@@ -37,7 +37,7 @@ export const nearest = (x: number, y: number, width: number, height: number): Co
 const WIDE = 860;
 const text = (id: string, first: string) => setting<string | undefined>(id) || first;
 
-const PARTS = { during: () => say("截的时候", "While capturing"), after: () => say("截完以后", "Afterwards"), files: () => say("存成文件", "Files") };
+const PARTS = { during: () => say("截图时", "While capturing"), after: () => say("截图后", "After capturing"), files: () => say("文件", "Files") };
 type Part = keyof typeof PARTS;
 
 export function Setup(props: { back: () => void }) {
@@ -47,7 +47,7 @@ export function Setup(props: { back: () => void }) {
   return (
     <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <TitleBar style={{ height: BAR, paddingLeft: 88, paddingRight: 16, gap: 8, alignItems: "center" }}>
-        <Act bare title={say("回到墙上", "Back to the wall")} symbol="chevron.left" onPress={props.back} />
+        <Act bare title={say("返回截图墙", "Back to the capture wall")} symbol="chevron.left" onPress={props.back} />
         <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("设置", "Settings")}</Text>
         <Segments label={say("设置", "Settings")} value={part()} options={(Object.keys(PARTS) as Part[]).map((value) => ({ value, title: PARTS[value]() }))} onChange={(next) => part.set(next)} />
         <View style={{ flex: 1 }} />
@@ -75,22 +75,22 @@ const Column = (props: { children?: JSX.Element | JSX.Element[] }) => (
 function During() {
   return (
     <>
-      <SettingGroup title={say("框选", "Selecting")}>
-        <SettingRow title={say("框好以后", "After you select")} note={setting("then") === "copy" ? say("松手就复制。要标注时，按着 ⌥ 再松手", "Copies when you let go. Hold ⌥ while letting go to annotate") : say("停下来，标注完再选去哪", "Stops so you can annotate, then choose where it goes")}>
-          <Segments label={say("框好以后", "After you select")} value={text("then", "ask")} options={[{ value: "ask", title: say("先停下", "Stop") }, { value: "copy", title: say("直接复制", "Copy") }]} onChange={(next) => void saveSetting("then", next)} />
+      <SettingGroup title={say("选取", "Selection")}>
+        <SettingRow title={say("选取后", "After you select")} note={setting("then") === "copy" ? say("松开即复制。需要标注时，按住 ⌥ 再松开。", "Copies when you release. Hold ⌥ as you release to annotate.") : say("先标注，再选择操作", "Annotate first, then choose an action")}>
+          <Segments label={say("选取后", "After you select")} value={text("then", "ask")} options={[{ value: "ask", title: say("先标注", "Annotate") }, { value: "copy", title: say("直接复制", "Copy") }]} onChange={(next) => void saveSetting("then", next)} />
         </SettingRow>
-        <SettingRow title={say("下面放一条别的做法", "Show other ways to capture")} note={say("整屏、延时、长图、认字、打码。开始拖就收起来，不放也能按键", "Screen, delay, scrolling, text and redact. Hides when you drag, and the keys work without it")}>
-          <Toggle bare label={say("下面放一条别的做法", "Show other ways to capture")} value={setting("strip") !== false} onChange={(on) => void saveSetting("strip", on)} />
+        <SettingRow title={say("在底部显示其他截图方式", "Show other ways to capture at the bottom")} note={say("全屏、延时、长图、识别文字、打码等。开始拖动时自动隐藏，不显示时按键仍然有效。", "Screen, delay, scrolling, text, redact and more. It hides when you drag, and the keys work without it.")}>
+          <Toggle bare label={say("在底部显示其他截图方式", "Show other ways to capture at the bottom")} value={setting("strip") !== false} onChange={(on) => void saveSetting("strip", on)} />
         </SettingRow>
         <Snapping />
-        <SettingRow title={say("延时截图等多久", "Delay before a timed capture")}>
-          <Segments label={say("延时截图等多久", "Delay before a timed capture")} value={text("delay", "3")} options={["3", "5", "10"].map((value) => ({ value, title: say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("delay", next)} />
+        <SettingRow title={say("延时时长", "Delay")}>
+          <Segments label={say("延时时长", "Delay")} value={text("delay", "3")} options={["3", "5", "10"].map((value) => ({ value, title: say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("delay", next)} />
         </SettingRow>
-        <SettingRow title={say("带上鼠标指针", "Include the pointer")} note={say("画面定住那一刻，指针在哪就画在哪", "Drawn where it was when the screen froze")}>
-          <Toggle bare label={say("带上鼠标指针", "Include the pointer")} value={setting("pointer") === true} onChange={(on) => void saveSetting("pointer", on)} />
+        <SettingRow title={say("包含鼠标指针", "Include the pointer")} note={say("按画面定格时的位置显示指针", "Drawn where it was when the screen froze")}>
+          <Toggle bare label={say("包含鼠标指针", "Include the pointer")} value={setting("pointer") === true} onChange={(on) => void saveSetting("pointer", on)} />
         </SettingRow>
-        <SettingRow title={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} note={say("关掉就垫白底。JPEG 没有透明，总是白底", "When off, corners are white. JPEG has no transparency, so it’s always white")}>
-          <Toggle bare label={say("单独截窗口时，四角留透明", "Transparent corners on window captures")} value={setting("clear") !== false} onChange={(on) => void saveSetting("clear", on)} />
+        <SettingRow title={say("截取窗口时四角透明", "Transparent corners on window captures")} note={say("关闭时四角为白色。JPEG 不支持透明，始终为白色。", "When off, corners are white. JPEG has no transparency, so its corners are always white.")}>
+          <Toggle bare label={say("截取窗口时四角透明", "Transparent corners on window captures")} value={setting("clear") !== false} onChange={(on) => void saveSetting("clear", on)} />
         </SettingRow>
       </SettingGroup>
       <Toolbar />
@@ -100,15 +100,15 @@ function During() {
 }
 function After() {
   return (
-    <SettingGroup title={say("复制、认字和打码", "Copying, text and redacting")}>
-      <SettingRow title={say("复制时只给图片", "Copy the picture only")} note={say("贴进聊天、远程桌面变成附件时打开。打开后不能粘贴到访达里", "Turn on if pasting gives you an attachment. You can’t paste into Finder then")}>
-        <Toggle bare label={say("复制时只给图片", "Copy the picture only")} value={setting("plain") === true} onChange={(on) => void saveSetting("plain", on)} />
+    <SettingGroup title={say("复制、识别文字和打码", "Copying, text and redacting")}>
+      <SettingRow title={say("仅复制图片", "Copy the image only")} note={say("如果粘贴到聊天或远程桌面时变成附件，请打开此项。打开后无法粘贴到访达。", "Turn this on if pasting into chats or remote desktops gives you an attachment. You can’t paste into Finder while it’s on.")}>
+        <Toggle bare label={say("仅复制图片", "Copy the image only")} value={setting("plain") === true} onChange={(on) => void saveSetting("plain", on)} />
       </SettingRow>
-        <SettingRow title={say("认完字以后", "After reading text")}>
-          <Segments label={say("认完字以后", "After reading text")} value={text("after", "copy")} options={[{ value: "copy", title: say("全部复制", "Copy it all") }, { value: "show", title: say("自己选", "Let me select") }]} onChange={(next) => void saveSetting("after", next)} />
+        <SettingRow title={say("识别文字后", "After reading text")}>
+          <Segments label={say("识别文字后", "After reading text")} value={text("after", "copy")} options={[{ value: "copy", title: say("复制全部", "Copy all") }, { value: "show", title: say("手动选择", "Let me select") }]} onChange={(next) => void saveSetting("after", next)} />
         </SettingRow>
-        <SettingRow title={say("打码时人脸也遮", "Cover faces when redacting")}>
-          <Toggle bare label={say("打码时人脸也遮", "Cover faces when redacting")} value={setting("faces") !== false} onChange={(on) => void saveSetting("faces", on)} />
+        <SettingRow title={say("打码时遮盖人脸", "Cover faces when redacting")}>
+          <Toggle bare label={say("打码时遮盖人脸", "Cover faces when redacting")} value={setting("faces") !== false} onChange={(on) => void saveSetting("faces", on)} />
         </SettingRow>
     </SettingGroup>
   );
@@ -122,8 +122,8 @@ function Snapping() {
   // 去系统设置里开了再回来
   currentWindow().on("focusChange", ({ focused }) => focused && !trusted() && void look("trusted").catch((error: unknown) => console.warn(String(error))));
   return (
-    <SettingRow title={say("按 Tab 吸附按钮和栏目", "Press Tab to snap to buttons and panes")} note={trusted() === false ? say("要“辅助功能”权限。不给也能截，只吸附整个窗口", "Needs Accessibility access. Without it, captures still snap to whole windows") : say("框之前按，滚轮换大小", "Press it before you select. Scroll to change the size")}>
-      <If when={trusted() === false}><Act title={say("去打开", "Turn on")} onPress={() => perform(() => look("trust"))} /></If>
+    <SettingRow title={say("按 Tab 吸附到按钮和面板", "Press Tab to snap to buttons and panes")} note={trusted() === false ? say("需要“辅助功能”权限。未允许时仍可截图，但只能吸附到整个窗口。", "Needs Accessibility access. Without it, captures still snap to whole windows.") : say("选取前按 Tab，滚动可调整范围", "Press it before you select. Scroll to change the size")}>
+      <If when={trusted() === false}><Act title={say("前往打开", "Turn on")} onPress={() => perform(() => look("trust"))} /></If>
     </SettingRow>
   );
 }
@@ -157,7 +157,7 @@ function Stage() {
   });
   return (
     <View style={{ flex: 1, minHeight: 220, alignItems: "center", justifyContent: "center", gap: 18 }} onLayout={({ bounds }) => room.set(bounds.size)}>
-      <View testID="screen" role="radiogroup" accessibilityLabel={say("小图放在哪个角", "Corner for the card")} style={{ width: wide(), height: tall(), borderRadius: 12, overflow: "hidden", backgroundColor: fade(accent(), 0.16), boxShadow: `0 0 0 6px ${fade(page().text, 0.8)}, 0 18px 40px rgba(0, 0, 0, 0.2)` }}>
+      <View testID="screen" role="radiogroup" accessibilityLabel={say("缩略图位置", "Thumbnail position")} style={{ width: wide(), height: tall(), borderRadius: 12, overflow: "hidden", backgroundColor: fade(accent(), 0.16), boxShadow: `0 0 0 6px ${fade(page().text, 0.8)}, 0 18px 40px rgba(0, 0, 0, 0.2)` }}>
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: tall() * 0.05, backgroundColor: fade(page().text, 0.12) }} />
         <View style={{ position: "absolute", left: wide() * 0.27, top: tall() * 0.2, width: wide() * 0.46, height: tall() * 0.5, padding: 14, gap: 9, borderRadius: 9, backgroundColor: page().water, boxShadow: "0 8px 22px rgba(0, 0, 0, 0.12)" }}>
           <Each of={["55%", "85%", "70%", "40%"] as const} key="index">{(width) => <View style={{ width: width(), height: 6, borderRadius: 3, backgroundColor: fade(page().text, 0.13) }} />}</Each>
@@ -181,8 +181,8 @@ function Stage() {
         </View>
       </View>
       <View style={{ maxWidth: wide() + 40, gap: 3 }}>
-        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{say("截完留一张小图。拖着它换个角", "A small card stays after each capture. Drag it to another corner")}</Text>
-        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{WINDOWS ? say("点它接着画，空格看大图；右键能把整叠收成一条", "Click it to annotate, Space for a larger view. Right-click to tuck the stack away") : say("点它接着画，空格看大图；两指往边上划收起，往下划收成一条", "Click it to annotate, Space for a larger view. Swipe to the edge to dismiss, down to tuck the stack away")}</Text>
+        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{say("截图后会显示缩略图。拖动它可更换位置。", "A thumbnail stays after each capture. Drag it to another corner.")}</Text>
+        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{WINDOWS ? say("点击可标注，按空格键查看大图。右键点击可折叠整组。", "Click it to annotate, or press Space for a larger view. Right-click to collapse the stack.") : say("点击可标注，按空格键查看大图。双指向屏幕边缘轻扫可收起，向下轻扫可折叠整组。", "Click it to annotate, or press Space for a larger view. Swipe toward the edge to dismiss, or down to collapse the stack.")}</Text>
       </View>
     </View>
   );
@@ -197,8 +197,8 @@ function CardButtons() {
   return (
     <View style={{ paddingHorizontal: 30, paddingBottom: 26, gap: 14 }}>
       <View style={{ gap: 4 }}>
-        <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("小图上放什么", "What’s on the card")}</Text>
-        <Text style={{ fontSize: 12, color: page().sub }}>{say("鼠标停上去才出现，这时按字母也行。没选的在 ⋯ 和右键里", "Shown when you hover. The letter keys work then too. The rest are under ⋯ and right-click")}</Text>
+        <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("缩略图上的按钮", "Buttons on the thumbnail")}</Text>
+        <Text style={{ fontSize: 12, color: page().sub }}>{say("鼠标悬停时显示，此时也可以按字母键。未选择的在 ⋯ 和右键菜单中。", "Shown when you hover, and the letter keys work then too. The rest are under ⋯ and in the right-click menu.")}</Text>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Each of={BUTTONS} key={([key]) => key}>
@@ -208,7 +208,7 @@ function CardButtons() {
             return (
               <View
                 role="checkbox"
-                accessibilityLabel={name() + (missing(key) ? say("，还没装", ", not installed") : "")}
+                accessibilityLabel={name() + (missing(key) ? say("，未安装", ", not installed") : "")}
                 accessibilityState={{ checked: on() }}
                 onPress={() => void saveSetting("buttons", flip(now(), key))}
                 hoverStyle={{ opacity: 0.86 }}
@@ -216,15 +216,15 @@ function CardButtons() {
               >
                 <Symbol name={symbol} size={17} color={on() ? accent() : page().sub} />
                 <Text style={{ fontSize: 12, numberOfLines: 1, fontWeight: on() ? 600 : 400, color: on() ? page().text : page().sub }}>{name()}</Text>
-                <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{missing(key) ? say("还没装", "Not installed") : key === "d" ? (WINDOWS ? "Backspace" : "⌫") : key.toUpperCase()}</Text>
+                <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{missing(key) ? say("未安装", "Not installed") : key === "d" ? (WINDOWS ? "Backspace" : "⌫") : key.toUpperCase()}</Text>
               </View>
             );
           }}
         </Each>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 13, color: page().text }}>{say("多久自己收起", "Hide by itself after")}</Text>
-        <Segments label={say("多久自己收起", "Hide by itself after")} value={text("hold", "5")} options={["5", "10", "30", "0"].map((value) => ({ value, title: value === "0" ? say("不收", "Never") : say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("hold", next)} />
+        <Text style={{ fontSize: 13, color: page().text }}>{say("自动隐藏", "Hide automatically after")}</Text>
+        <Segments label={say("自动隐藏", "Hide automatically after")} value={text("hold", "5")} options={["5", "10", "30", "0"].map((value) => ({ value, title: value === "0" ? say("从不", "Never") : say(`${value} 秒`, `${value} s`) }))} onChange={(next) => void saveSetting("hold", next)} />
       </View>
     </View>
   );
@@ -262,13 +262,13 @@ function Toolbar() {
     );
   };
   return (
-    <SettingGroup title={say("工具条上直接放什么", "On the toolbar")}>
+    <SettingGroup title={say("工具条", "Toolbar")}>
       <View style={{ paddingVertical: 12, gap: 10 }}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("标注按摆的先后是 1、2、3……没点亮的收起来，按键一样能用。复制总在最右边", "Marks are numbered 1, 2, 3 in order. The rest are tucked away, and their keys still work. Copy is always on the right")}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("标注工具按顺序对应 1、2、3…… 键。未选择的收在“更多”中，按键仍然有效。“复制”始终在最右侧。", "Annotation tools use the keys 1, 2, 3 in order. The rest are under More, and their keys still work. Copy is always on the right.")}</Text>
         <View style={{ padding: 8, gap: 8, borderRadius: 12, backgroundColor: "#3A3A3C" }}>
-          <Row id="tools" first="31789" title={say("标注", "Marks")} all={TOOLS} />
+          <Row id="tools" first="31789" title={say("标注工具", "Annotation tools")} all={TOOLS} />
           <View style={{ height: 1, backgroundColor: "rgba(255, 255, 255, 0.14)" }} />
-          <Row id="front" first="ps" title={say("去处", "Actions")} all={GOALS} />
+          <Row id="front" first="ps" title={say("操作", "Actions")} all={GOALS} />
         </View>
       </View>
     </SettingGroup>
@@ -289,7 +289,7 @@ function Saved() {
     await program.run("capture", ["folder", JSON.stringify({ folder: to })]);
   };
   return (
-    <SettingGroup title={say("叫什么、放哪里、留多久", "Names, folder and cleanup")}>
+    <SettingGroup title={say("名称、位置和保留时间", "Names, folder and cleanup")}>
       <View style={{ paddingVertical: 14, gap: 12, flexDirection: "row", alignItems: "center" }}>
         <View style={{ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: fade(accent(), 0.14) }}><Symbol name="photo" size={20} color={accent()} /></View>
         <View style={{ flex: 1, gap: 3 }}>
@@ -297,24 +297,24 @@ function Saved() {
           <Text style={{ fontSize: 12, numberOfLines: 2, color: page().sub }}>{folder() || say("图片/Atlas", "Pictures/Atlas")}</Text>
         </View>
       </View>
-      <SettingRow title={say("名字开头", "Name starts with")}>
-        <Input accessibilityLabel={say("名字开头", "Name starts with")} autoCorrect={false} placeholder={say("截图", "Screenshot")} value={name()} onChange={({ value }) => (name.set(value), void saveSetting("name", value))} style={{ width: 170, height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+      <SettingRow title={say("文件名前缀", "File name prefix")}>
+        <Input accessibilityLabel={say("文件名前缀", "File name prefix")} autoCorrect={false} placeholder={say("截图", "Screenshot")} value={name()} onChange={({ value }) => (name.set(value), void saveSetting("name", value))} style={{ width: 170, height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
       </SettingRow>
-      <SettingRow title={say("名字里带上应用", "Add the app’s name")} note={say("截的是哪个应用，以后好找", "So you can search captures by app")}>
-        <Toggle bare label={say("名字里带上应用", "Add the app’s name")} value={setting("app") === true} onChange={(on) => void saveSetting("app", on)} />
+      <SettingRow title={say("文件名包含应用名称", "Include the app’s name")} note={say("便于按应用查找截图", "So you can find captures by app")}>
+        <Toggle bare label={say("文件名包含应用名称", "Include the app’s name")} value={setting("app") === true} onChange={(on) => void saveSetting("app", on)} />
       </SettingRow>
       <SettingRow title={say("格式", "Format")}>
         <Segments label={say("格式", "Format")} value={text("type", "png")} options={[["png", "PNG"], ["jpg", "JPEG"], ...(WINDOWS ? [] : [["heic", "HEIC"]])].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("type", next)} />
       </SettingRow>
-      <SettingRow title={say("存在哪", "Save to")} note={folder() ? say("录屏也存在这里", "Recordings go here too") : undefined}>
-        <If when={folder()}><Act title={say("用回默认", "Use default")} onPress={() => perform(() => move(""))} /></If>
-        <Act title={say("换文件夹", "Choose")} onPress={choose} />
+      <SettingRow title={say("保存位置", "Save to")} note={folder() ? say("录屏也保存在这里", "Recordings are saved here too") : undefined}>
+        <If when={folder()}><Act title={say("恢复默认", "Use default")} onPress={() => perform(() => move(""))} /></If>
+        <Act title={say("选择文件夹…", "Choose folder…")} onPress={choose} />
       </SettingRow>
-      <SettingRow title={say("每张都留一份", "Keep a copy of every capture")} note={say("只复制的也留，标过的以后还能改。拿去打码的，原图不留", "Even ones you only copy, and marks stay editable. Originals you redact aren’t kept")}>
-        <Toggle bare label={say("每张都留一份", "Keep a copy of every capture")} value={setting("keep") !== false} onChange={(on) => void saveSetting("keep", on)} />
+      <SettingRow title={say("保留每张截图的副本", "Keep a copy of every capture")} note={say("仅复制的截图也会保留，标注之后仍可修改。用于打码的原图不会保留。", "Includes captures you only copy, and marks stay editable. Originals you redact aren’t kept.")}>
+        <Toggle bare label={say("保留每张截图的副本", "Keep a copy of every capture")} value={setting("keep") !== false} onChange={(on) => void saveSetting("keep", on)} />
       </SettingRow>
-      <SettingRow title={say("留多久", "Keep them for")} note={say("过期的进废纸篓，收藏的一直留着", "Older ones go to the Trash. Starred ones stay")}>
-        <Segments label={say("留多久", "Keep them for")} value={text("days", "30")} options={[["7", say("7 天", "7 d")], ["30", say("30 天", "30 d")], ["90", say("90 天", "90 d")], ["never", say("一直", "Always")]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("days", next)} />
+      <SettingRow title={say("保留时间", "Keep captures for")} note={say("过期的移到废纸篓，收藏的始终保留", "Older ones go to the Trash. Starred ones are always kept")}>
+        <Segments label={say("保留时间", "Keep captures for")} value={text("days", "30")} options={[["7", say("7 天", "7 d")], ["30", say("30 天", "30 d")], ["90", say("90 天", "90 d")], ["never", say("永久", "Forever")]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("days", next)} />
       </SettingRow>
     </SettingGroup>
   );

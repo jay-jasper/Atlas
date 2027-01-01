@@ -5,15 +5,15 @@
     "en": "Scripts"
   },
   "summary": {
-    "zh": "脚本放进文件夹就成了命令，能处理选中的内容；认得 Raycast 的写法",
-    "en": "Scripts in a folder become commands and can work on your selection. Reads Raycast’s format"
+    "zh": "将脚本放入文件夹即可作为命令运行，可处理选中的内容，兼容 Raycast 格式",
+    "en": "Put scripts in a folder to run them as commands, even on your selection. Works with Raycast’s format"
   },
   "about": {
-    "zh": "把脚本放进文件夹，它就成了 Atlas 里的一条命令，能搜、能设快捷键，也能处理选中的内容。\n\nRaycast 脚本的写法也认得。新放进来的脚本，要你看过内容才会运行。",
-    "en": "Drop a script into a folder and it becomes a command in Atlas. Search for it, give it a shortcut, or run it on what you’ve selected.\n\nScripts written for Raycast work too. A new script only runs after you’ve looked at what’s in it."
+    "zh": "将脚本放入文件夹，它就会成为 Atlas 中的一条命令，可以搜索、设置快捷键，也可以处理选中的内容。\n\n兼容 Raycast 脚本的格式。新放入的脚本，需要你查看内容后才会运行。",
+    "en": "Put a script in the folder and it becomes a command in Atlas. Search for it, give it a shortcut, or run it on your selection.\n\nScripts written for Raycast work too. A new script runs only after you’ve reviewed it."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "automation",
   "platforms": [
     "macos",
@@ -59,7 +59,7 @@
     {
       "id": "result",
       "title": {
-        "zh": "上次脚本的结果",
+        "zh": "上次脚本的输出",
         "en": "Last script output"
       },
       "mode": "view",
@@ -75,7 +75,7 @@
     {
       "id": "review",
       "title": {
-        "zh": "看脚本内容",
+        "zh": "查看脚本内容",
         "en": "Script contents"
       },
       "mode": "view",
@@ -86,7 +86,7 @@
     {
       "id": "fill",
       "title": {
-        "zh": "填脚本的参数",
+        "zh": "填写脚本参数",
         "en": "Script values"
       },
       "mode": "view",
@@ -95,25 +95,53 @@
       "icon": "assets/result.svg"
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "点击列出脚本，常用的在前，选一个即可运行。可以在脚本列表中选一个脚本，把输出的第一行写在图标旁；中键点击重新运行它",
+      "en": "Click to list your scripts, most used first, and choose one to run it. In the script list you can pick one script to show the first line of its output beside the icon. Middle-click to run it again"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "list",
+        "symbol": "list.bullet",
+        "title": {
+          "zh": "查看全部",
+          "en": "Show all"
+        }
+      },
+      {
+        "command": "result",
+        "symbol": "text.quote"
+      },
+      {
+        "command": "new",
+        "symbol": "plus"
+      }
+    ]
+  },
   "permissions": {
     "files.write:~/Atlas Scripts": {
-      "zh": "读你的脚本，新建的也放在这里",
-      "en": "Reads your scripts, and puts new ones here"
+      "zh": "读取你的脚本，新建的脚本也保存在这里",
+      "en": "Reads your scripts and saves new ones here"
     },
     "shell.script": {
-      "zh": "运行你放进文件夹、看过内容的脚本。脚本能做你能做的任何事",
-      "en": "Runs the scripts you put in the folder, after you’ve read them. A script can do anything you can"
+      "zh": "运行你放入文件夹并查看过的脚本。脚本可以执行你能执行的任何操作",
+      "en": "Runs the scripts you put in the folder, after you’ve reviewed them. A script can do anything you can"
     },
     "selection.read": {
-      "zh": "把选中的内容交给脚本",
-      "en": "Gives your selection to the script"
+      "zh": "将选中的内容传给脚本",
+      "en": "Passes your selection to the script"
     },
     "text.insert": {
-      "zh": "脚本要求时，用结果替换选中的文字",
+      "zh": "脚本要求时，用输出替换选中的文字",
       "en": "Replaces the selected text with the output when a script asks for it"
     },
     "clipboard.write": {
-      "zh": "脚本要求时，复制结果",
+      "zh": "脚本要求时，复制输出",
       "en": "Copies the output when a script asks for it"
     }
   }

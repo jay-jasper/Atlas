@@ -5,12 +5,12 @@
     "en": "Packet monitor"
   },
   "summary": {
-    "zh": "这台电脑在和谁通信，哪个应用在传，传了多少",
-    "en": "Who your Mac talks to, which app does it, and how much"
+    "zh": "查看这台 Mac 在和谁通信、哪个应用在传输、传输了多少",
+    "en": "See who your Mac talks to, which app is responsible and how much is sent"
   },
   "about": {
-    "zh": "这台电脑在和谁通信、是哪个应用在传、传了多少，按连接列出来。\n\n用的是系统自带的 tcpdump，开始时系统会要管理员密码。",
-    "en": "See who your computer is talking to, which app is responsible and how much was sent.\n\nIt uses the tcpdump that comes with macOS, which asks for an administrator password when you start."
+    "zh": "按连接列出这台 Mac 在和谁通信、哪个应用在传输、传输了多少。\n\n使用系统自带的 tcpdump，开始时系统会要求输入管理员密码。",
+    "en": "See who your Mac is talking to, which app is responsible and how much was sent, listed by connection.\n\nIt uses the tcpdump that comes with macOS, which asks for an administrator password when you start."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -23,8 +23,8 @@
     {
       "id": "show",
       "title": {
-        "zh": "看网络数据包",
-        "en": "Watch network packets"
+        "zh": "监控网络数据包",
+        "en": "Monitor network packets"
       },
       "mode": "view",
       "icon": "assets/show.svg",
@@ -41,11 +41,11 @@
   ],
   "permissions": {
     "program": {
-      "zh": "用系统自带的 tcpdump 看数据包，开始时系统会要管理员密码",
-      "en": "Uses the built-in tcpdump. macOS asks for an admin password when you start"
+      "zh": "使用系统自带的 tcpdump 监控数据包，开始时系统会要求输入管理员密码",
+      "en": "Monitors packets with the built-in tcpdump. macOS asks for an administrator password when you start"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
+      "zh": "复制你选择的结果",
       "en": "Copy the result you pick"
     }
   }

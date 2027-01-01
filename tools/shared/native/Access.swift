@@ -191,6 +191,7 @@ final class Hint {
     private let words = NSTextField(labelWithString: "")
     private var timer: Timer?
     init(size: CGFloat = 13) {
+        window.title = "Atlas Hint" // 录屏认这个名字，不录进去
         let glass = NSVisualEffectView()
         (glass.material, glass.state, glass.blendingMode) = (.hudWindow, .active, .behindWindow)
         glass.wantsLayer = true

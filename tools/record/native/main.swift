@@ -61,10 +61,10 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private func filter() async throws -> (SCContentFilter, Set<CGWindowID>) {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         if target.kind == .window {
-            guard let window = content.windows.first(where: { $0.windowID == target.window }) else { throw Problem("那个窗口已经关了", "That window is closed") }
+            guard let window = content.windows.first(where: { $0.windowID == target.window }) else { throw Problem("所选窗口已关闭", "The selected window is closed") }
             return (SCContentFilter(desktopIndependentWindow: window), [])
         }
-        guard let display = content.displays.first(where: { $0.displayID == screen.id }) else { throw Problem("这块屏幕录不了", "This display can’t be recorded") }
+        guard let display = content.displays.first(where: { $0.displayID == screen.id }) else { throw Problem("无法录制这个屏幕", "This display can’t be recorded") }
         let out = content.windows.filter { window in
             guard let pid = window.owningApplication?.processID else { return false }
             return pid == getpid() || ["prompter", "aspect", "island"].contains(URL(fileURLWithPath: path(pid)).lastPathComponent) || ["Atlas Prompter", "Atlas Guide"].contains(window.title)
@@ -142,7 +142,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         lookFace(0)
         try? save(new)
         parts.append(old.url)
-        controls?.warn(say("前面的存好了，正录进新文件", "Saved so far. Now recording to a new file"))
+        controls?.warn(say("之前的内容已保存，正在录入新文件", "Earlier video is saved. Now recording to a new file."))
         tell(["part": old.url.path, "path": new.url.path, "paused": new.movie.paused, "at": 0])
         settling.enter()
         old.finish(at: host) { [self] error in
@@ -174,8 +174,8 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         let scale = screen.backingScaleFactor
         // 有摄像头的，合好的和没合的各存一份
         let minutes = minutesLeft(left, area.width * scale * area.height * scale, fps) / (camera == nil ? 1 : 2)
-        if minutes < 1 { throw Problem("磁盘快满了，录不了", "The disk is almost full") }
-        if minutes < 10 { tell(["said": say("磁盘剩得不多，大约还能录 \(minutes) 分钟", "The disk is low: about \(minutes) minutes of recording left")]) }
+        if minutes < 1 { throw Problem("磁盘空间不足，无法录制", "Not enough disk space to record") }
+        if minutes < 10 { tell(["said": say("磁盘空间不足，大约还能录制 \(minutes) 分钟", "Disk space is low. About \(minutes) min of recording left.")]) }
     }
     /// 屏幕拔掉、权限被收回：已经录的照样收好。
     func stream(_: SCStream, didStopWithError error: Error) {
@@ -220,13 +220,13 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         take.finish(at: end) { [self] error in
             settling.wait()
             guard settle(take, error) else {
-                give(up: say("录像没有收好：", "Couldn’t finish the recording: ") + (error.map(explain) ?? "") + (there(url) ? say("。前面录的在 ", ". What was recorded is at ") + url.path : ""))
+                give(up: say("未能完成录像：", "Couldn’t finish the recording: ") + (error.map(explain) ?? "") + (there(url) ? say("。已录制的部分保存在 ", ". Everything recorded so far is saved at ") + url.path : ""))
             }
             // 不进剪辑台的，合好了才交出去。要剪的先去剪，工具在后面合
             if there(faceFile(url)), drawn {
                 tell(["making": true, "at": take.movie.now(end)])
                 do { try joinFace(url) { at in DispatchQueue.main.async { controls?.making(at) } } } catch {
-                    tell(["problem": say("摄像头没有合进画面，点“剪辑”还在：", "The camera wasn’t added to the video. It’s still there in the editor: ") + explain(error)])
+                    tell(["problem": say("未能将摄像头画面合成到视频中，打开“剪辑”仍可找到：", "Couldn’t add the camera to the video. It’s still available in the editor: ") + explain(error)])
                 }
             }
             let why = because.isEmpty ? error.map(explain) ?? "" : because
@@ -275,7 +275,7 @@ final class Controls: NSObject {
         }
         let stop = Knob("stop.circle.fill", say("停止", "Stop"), name: say("停止", "Stop")) { _ in controls?.end() }
         stop.contentTintColor = .systemRed
-        let made = glassBar([time, meter, note, pause, Knob("bookmark", name: say("记一个章节", "Add a chapter")) { _ in controls?.mark() }, more, stop])
+        let made = glassBar([time, meter, note, pause, Knob("bookmark", name: say("添加章节", "Add chapter")) { _ in controls?.mark() }, more, stop])
         stack = made.1
         super.init()
         pauseButton = pause
@@ -300,7 +300,7 @@ final class Controls: NSObject {
     /// 录完了，正在把摄像头合进画面。
     func making(_ at: Double) {
         timer?.invalidate()
-        let text = say("正在合上摄像头 ", "Adding the camera ") + "\(Int(at * 100))%"
+        let text = say("正在合成摄像头画面 ", "Adding the camera to the video ") + "\(Int(at * 100))%"
         guard note.stringValue != text else { return }
         stack.views.forEach { $0.isHidden = $0 !== note }
         (note.textColor, note.stringValue, note.isHidden) = (.white, text, false)
@@ -315,11 +315,11 @@ final class Controls: NSObject {
         if !short {
             menu.addItem(Choice(say("停止录屏", "Stop recording"), "stop.circle") { [weak self] in self?.end() })
             menu.addItem(Choice(say("暂停或继续", "Pause or resume"), "playpause") { [weak self] in self?.pause() })
-            menu.addItem(Choice(say("记一个章节", "Add a chapter"), "bookmark") { [weak self] in self?.mark() })
+            menu.addItem(Choice(say("添加章节", "Add chapter"), "bookmark") { [weak self] in self?.mark() })
             menu.addItem(.separator())
         }
-        menu.addItem(Choice(say("重来（这一段进废纸篓）", "Start over (moves this one to the Trash)"), "arrow.counterclockwise") { [weak self] in self?.again() })
-        menu.addItem(Choice(say("不要这一段（进废纸篓）", "Discard (moves it to the Trash)"), "trash") { [weak self] in self?.discard() })
+        menu.addItem(Choice(say("重新录制（这一段移到废纸篓）", "Start over (moves this one to the Trash)"), "arrow.counterclockwise") { [weak self] in self?.again() })
+        menu.addItem(Choice(say("放弃这一段（移到废纸篓）", "Discard (moves it to the Trash)"), "trash") { [weak self] in self?.discard() })
         return menu
     }
     private func show() {
@@ -350,13 +350,13 @@ final class Controls: NSObject {
     func mark() {
         guard let recorder, !recorder.ending else { return }
         recorder.movie.mark(say("第 \(recorder.movie.chapters.count + 1) 段", "Chapter \(recorder.movie.chapters.count + 1)"))
-        tell(["said": say("记下了", "Chapter added")])
+        tell(["said": say("已添加章节", "Chapter added")])
     }
     func again() {
         guard let old = recorder, !old.ending else { return }
         recorder = nil
         old.shelve {
-            tell(["over": true, "said": say("刚才那段在废纸篓里", "The last take is in the Trash")])
+            tell(["over": true, "said": say("刚才的录像已移到废纸篓", "The last take was moved to the Trash")])
             // 窗口挪过了，从现在的地方录
             begin(Target(kind: old.target.kind, area: old.area, window: old.target.window), old.options)
         }
@@ -365,7 +365,7 @@ final class Controls: NSObject {
         guard let old = recorder, !old.ending else { return }
         recorder = nil
         old.shelve {
-            tell(["over": true, "said": say("那一段在废纸篓里", "That recording is in the Trash")])
+            tell(["over": true, "said": say("录像已移到废纸篓", "The recording was moved to the Trash")])
             exit(0)
         }
     }
@@ -385,7 +385,7 @@ private let cards = Cards { _, shot in tell(["edit": shot.file.path]) }
 /// 倒计时。这几秒按 `Esc`、点数字、再按一次录屏的键，都能不录。
 final class Countdown {
     private let window = Cover(.zero, level: .statusBar)
-    private let (number, hint) = (NSTextField(labelWithString: ""), NSTextField(labelWithString: say("Esc 不录了", "Esc to cancel")))
+    private let (number, hint) = (NSTextField(labelWithString: ""), NSTextField(labelWithString: say("按 Esc 取消", "Press Esc to cancel")))
     private let keys = LooseKeys()
     private var (timer, left): (Timer?, Int) = (nil, 0)
     var running: Bool { timer != nil }
@@ -455,10 +455,10 @@ func finished(_ url: URL, _ because: String) {
     cameraWindow?.close()
     recorder = nil
     if lastOptions["after"] as? String == "edit" { exit(0) }
-    guard let (image, seconds) = first(url) else { tell(["said": say("已存好", "Saved")]); exit(0) }
+    guard let (image, seconds) = first(url) else { tell(["said": say("已保存", "Saved")]); exit(0) }
     cards.buttons = "csad"
     cards.seconds = 8
-    var shot = CardShot(file: url, kept: true, frame: [], said: because.isEmpty ? String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) : say("停在 ", "Stopped at ") + String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60))
+    var shot = CardShot(file: url, kept: true, frame: [], said: because.isEmpty ? String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60) : say("已停止于 ", "Stopped at ") + String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60))
     (shot.film, shot.partners) = (image, partners(url))
     do { try cards.add(shot) } catch { exit(0) }
 }
@@ -537,12 +537,12 @@ func cover(_ url: URL) -> String {
 /// 改名，扩展名不变。返回新的位置。
 func rename(_ url: URL, to name: String) throws -> URL {
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":") else { throw Problem("名字不能空着，不能用点开头，也不能有斜杠和冒号", "The name can’t be empty, start with a period, or contain slashes or colons") }
+    guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":") else { throw Problem("名称不能为空，不能以点开头，也不能包含斜杠和冒号", "The name can’t be empty, start with a period, or contain slashes or colons") }
     let next = url.deletingLastPathComponent().appendingPathComponent("\(name).\(url.pathExtension)")
     if next == url { return url }
     // 只改大小写时，系统会说“已经有了”，其实就是它自己
     let same = next.path.lowercased() == url.path.lowercased()
-    guard same || !there(next) else { throw Problem("已经有一段叫“\(name)”", "There’s already a recording named “\(name)”") }
+    guard same || !there(next) else { throw Problem("已有名为“\(name)”的录像", "There’s already a recording named “\(name)”") }
     try FileManager.default.moveItem(at: url, to: next)
     for (old, new) in zip(partners(url), partners(next)) {
         // 这个名字没有录像，还剩下的就是没主的，不能配给这一段

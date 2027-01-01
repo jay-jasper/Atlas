@@ -5,11 +5,11 @@
     "en": "Bookmarks"
   },
   "summary": {
-    "zh": "各个浏览器的书签和浏览历史一起搜",
+    "zh": "同时搜索各个浏览器的书签和浏览历史",
     "en": "Search bookmarks and history from every browser"
   },
   "about": {
-    "zh": "同时用几个浏览器，常常想不起书签存在哪一个里。这里一起搜，浏览历史也能搜。\n\n书签和历史只在这台电脑上读，不上传。",
+    "zh": "使用多个浏览器时，很难记住书签保存在哪个浏览器中。这里可以同时搜索所有浏览器的书签，也可以搜索浏览历史。\n\n书签和历史记录只在本机读取，不会上传。",
     "en": "With more than one browser, it’s hard to remember where you saved something. Search all their bookmarks together, and the history too.\n\nEverything is read on your computer and never uploaded."
   },
   "version": "1.0.0",
@@ -56,20 +56,20 @@
   ],
   "permissions": {
     "browser.bookmarks": {
-      "zh": "在本机搜各个浏览器的书签，只拿搜到的那些",
+      "zh": "在本机搜索各个浏览器的书签，只获取匹配的结果",
       "en": "Searches your browsers’ bookmarks on this computer and gets only the matches"
     },
     "browser.history": {
-      "zh": "在本机搜各个浏览器的浏览历史，只拿搜到的那些",
+      "zh": "在本机搜索各个浏览器的浏览历史，只获取匹配的结果",
       "en": "Searches your browsers’ history on this computer and gets only the matches"
     },
     "links.open": {
-      "zh": "打开你选的网页",
+      "zh": "打开你选择的网页",
       "en": "Opens the page you pick"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you pick"
     }
   }
 }

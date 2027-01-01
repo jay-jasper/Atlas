@@ -5,15 +5,15 @@
     "en": "Archives"
   },
   "summary": {
-    "zh": "解开、打包、不解压先看里面",
-    "en": "Open, make and look inside archives"
+    "zh": "解压、打包，或不解压直接查看内容",
+    "en": "Extract, create and look inside archives"
   },
   "about": {
-    "zh": "选中压缩包就能解开，也可以先看看里面有什么，不用整个解压。\n\n反过来，选中几个文件就能打成一个包。",
-    "en": "Select an archive to unpack it, or look inside first without extracting anything.\n\nIt works the other way too: select some files and pack them into one."
+    "zh": "选中压缩包即可解压，也可以先查看里面的内容，不用全部解压。\n\n选中几个文件，也能打包成一个压缩包。",
+    "en": "Select an archive to extract it, or look inside first without extracting anything.\n\nYou can also select files and pack them into one archive."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "files",
   "platforms": [
     "macos",
@@ -24,7 +24,7 @@
     {
       "id": "look",
       "title": {
-        "zh": "看压缩包里面",
+        "zh": "查看压缩包内容",
         "en": "Look inside an archive"
       },
       "mode": "view",
@@ -42,7 +42,7 @@
     {
       "id": "extract",
       "title": {
-        "zh": "解压选中的",
+        "zh": "解压所选压缩包",
         "en": "Extract the selected archives"
       },
       "icon": "assets/extract.svg",
@@ -56,7 +56,7 @@
       "id": "pack",
       "title": {
         "zh": "打包",
-        "en": "Make an archive"
+        "en": "Create an archive"
       },
       "mode": "view",
       "search": false,
@@ -70,9 +70,32 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "look",
+    "note": {
+      "zh": "点击查看压缩包内容，处理时显示进度，完成后打勾。在 Mac 上，把压缩包拖到图标上即可解压，拖入其他文件则打包成一个压缩包，不加密码",
+      "en": "Click to look inside an archive. The icon shows progress while it works and a checkmark when it’s done. On a Mac, drop archives on the icon to extract them, or drop other files to pack them into one archive without a password"
+    },
+    "hears": [
+      "drop"
+    ],
+    "menu": [
+      {
+        "command": "extract"
+      },
+      {
+        "command": "pack"
+      },
+      "-",
+      {
+        "command": "look"
+      }
+    ]
+  },
   "permissions": {
     "selection.read": {
-      "zh": "用你在访达里选中的文件",
+      "zh": "读取你在访达中选中的文件",
       "en": "Uses the files you selected in Finder"
     }
   }

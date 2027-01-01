@@ -18,7 +18,7 @@ async function start({ allowed = true, found = (): object | null => ({ ...TWO, s
     await run("frame");
     await app.host.send("query", { text: ratio } as never);
     await app.waitFor(ratio);
-    await app.host.send("act", { title: "画在屏幕上" } as never);
+    await app.host.send("act", { title: "显示在屏幕上" } as never);
     await app.wait(50);
   };
   return { app, did, state, run, draw };

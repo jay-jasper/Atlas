@@ -5,15 +5,15 @@
     "en": "Break reminders"
   },
   "summary": {
-    "zh": "坐久了提醒你抬头；开会、录屏、全屏时不打断",
-    "en": "Reminds you to look up after a while, but never during calls, recordings or full screen"
+    "zh": "久坐时提醒你休息，通话、录屏或全屏时不打扰",
+    "en": "Reminds you to take a break after a while, but never during calls, recordings or full screen"
   },
   "about": {
-    "zh": "连着用久了，到时间提醒你抬头歇一会儿。多久提醒一次、每次歇多少秒，由你定。\n\n正在开会、录屏或者全屏时不打断你。也可以现在就歇一次。",
+    "zh": "连续使用一段时间后，提醒你抬头休息片刻。提醒间隔和休息时长由你决定。\n\n通话、录屏或使用全屏应用时不会打扰你。你也可以随时开始休息。",
     "en": "After a long stretch at the screen, it reminds you to look away for a moment. You choose how often and for how long.\n\nIt stays quiet during calls, screen recordings and full-screen apps. You can also take a break right now."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -26,7 +26,7 @@
     {
       "id": "now",
       "title": {
-        "zh": "现在休息一下",
+        "zh": "立即休息",
         "en": "Take a break now"
       },
       "icon": "assets/now.svg",
@@ -41,7 +41,7 @@
     {
       "id": "toggle",
       "title": {
-        "zh": "开关休息提醒",
+        "zh": "打开或关闭休息提醒",
         "en": "Turn break reminders on or off"
       },
       "icon": "assets/toggle.svg",
@@ -58,7 +58,7 @@
       "id": "every",
       "type": "number",
       "title": {
-        "zh": "连着用多少分钟以后提醒",
+        "zh": "连续使用多少分钟后提醒",
         "en": "Remind me after this many minutes"
       },
       "default": 25
@@ -67,23 +67,42 @@
       "id": "length",
       "type": "number",
       "title": {
-        "zh": "每次休息多少秒",
+        "zh": "每次休息的秒数",
         "en": "Break length in seconds"
       },
       "default": 20
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "now",
+    "note": {
+      "zh": "显示距离下次休息还有几分钟，点击立即休息。右键点击可推迟或关闭提醒",
+      "en": "Shows the minutes until your next break. Click to take a break now. Right-click to postpone it or turn reminders off"
+    },
+    "menu": [
+      {
+        "command": "now",
+        "symbol": "cup.and.saucer"
+      },
+      "-",
+      {
+        "command": "toggle",
+        "symbol": "bell"
+      }
+    ]
+  },
   "permissions": {
     "overlay": {
-      "zh": "休息以前先给一条提示",
+      "zh": "休息前显示提示",
       "en": "Shows a heads-up before each break"
     },
     "overlay.cover": {
-      "zh": "休息时盖住屏幕，按 Esc 就能结束",
-      "en": "Covers the screen during a break. Press Esc to end it"
+      "zh": "休息时覆盖屏幕，按 Esc 即可结束",
+      "en": "Covers the screen during a break. Press Esc to end it."
     },
     "activity.read": {
-      "zh": "知道计时工具是不是正在专注，专注时不弹",
+      "zh": "了解计时工具是否正在专注，专注时不提醒",
       "en": "Knows when the timer is in a focus session, so it doesn’t interrupt"
     }
   }

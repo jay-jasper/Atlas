@@ -127,7 +127,7 @@ function Joined(props: { link: Link }) {
         <Line colors={pageColors()} icon={<Mark name={one().name} color={colorOf(one())} />} title={one().name} note={about(one())}>
           <If when={one().id === ai().main}><Tag>{t("ai.isMain")}</Tag></If>
           <If when={one().id === ai().spare}><Tag>{t("ai.isSpare")}</Tag></If>
-          <Symbol name={open() ? "chevron.up" : "chevron.down"} size={11} color={pageColors().sub} or={open() ? "⌃" : "⌄"} />
+          <Symbol name={open() ? "chevron.up" : "chevron.down"} size={11} color={pageColors().sub} />
         </Line>
       </View>
       <If when={open()}><Details link={one()} /></If>
@@ -241,7 +241,7 @@ function ModelLine(props: { size: "fast" | "good"; models: Model[]; now: string;
             {(one) => (
               <View role="button" accessibilityLabel={one().name} onPress={() => take(one().id)} hoverStyle={{ backgroundColor: alpha(pageColors().text, 0.06) }} style={{ height: 28, paddingHorizontal: 8, gap: 8, borderRadius: 7, flexDirection: "row", alignItems: "center" }}>
                 <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: pageColors().text }}>{one().name}</Text>
-                <If when={one().id === props.now}><Symbol name="checkmark" size={11} color={accent()} or="✓" /></If>
+                <If when={one().id === props.now}><Symbol name="checkmark" size={11} color={accent()} /></If>
               </View>
             )}
           </Each>

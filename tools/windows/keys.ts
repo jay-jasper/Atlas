@@ -21,7 +21,7 @@ export const shownKey = (id: string) => (keyOf(id)?.problem ? "" : label(keyOf(i
 export const troubles = () => all().filter((one) => one.keys && one.problem);
 
 export async function record(id: string, keys: string): Promise<void> {
-  if (!(await commands.setHotkey(id, keys).catch(() => false))) toast(say("这个键用不了，要带上 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
+  if (!(await commands.setHotkey(id, keys).catch(() => false))) toast(say("此快捷键无法使用，需要包含 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
   setTimeout(() => void refreshKeys(), 250); // 登记要一点时间
 }
 

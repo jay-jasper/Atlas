@@ -239,7 +239,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Link<S> {
             ("POST", "/api/localsend/v2/upload") => self.upload(&head).await,
             ("POST", "/api/localsend/v2/cancel") => {
                 if let Some(one) = state().arrival.take_if(|one| Some(&one.id) == head.query.get("sessionId") && one.address == self.address) {
-                    tell(&json!({ "gone": one.id, "text": say(format!("{} 取消了", one.alias), format!("{} canceled", one.alias)) }));
+                    tell(&json!({ "gone": one.id, "text": say(format!("{} 已取消", one.alias), format!("{} canceled", one.alias)) }));
                 }
                 (200, Value::Null)
             }
@@ -320,7 +320,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Link<S> {
             let _ = fs::remove_file(&half);
             if let Some(one) = &mut one && let Some(piece) = one.pieces.get_mut(id) {
                 (piece.taken, piece.got) = (false, 0);
-                tell(&json!({ "failed": session, "text": say(format!("{name} 没有收完整"), format!("{name} didn’t arrive in full")) }));
+                tell(&json!({ "failed": session, "text": say(format!("{name} 未接收完整"), format!("{name} didn’t arrive in full")) }));
             }
             return (500, Value::Null);
         };
@@ -374,7 +374,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Link<S> {
 fn spot(name: &str, folder: &Path, folders: &mut HashMap<String, String>) -> Result<PathBuf> {
     let name = name.replace('\\', "/");
     let mut parts: Vec<String> = name.split('/').map(safe).filter(|part| !part.is_empty()).collect();
-    let file = parts.pop().ok_or_else(|| Problem::new("文件名不对", "Bad file name"))?;
+    let file = parts.pop().ok_or_else(|| Problem::new("文件名无效", "Invalid file name"))?;
     let mut place = folder.to_owned();
     if let Some((top, rest)) = parts.split_first() {
         // 同一批里的同一个文件夹放一起，和以前的不混

@@ -8,7 +8,7 @@ export { allow, allowed, connect, mac, trouble, turn, wanted } from "./remind";
 const MARK = "reminder ";
 export const isReminder = (id: string) => id.startsWith(MARK);
 const todoOf = (one: Item & { done?: number }): Todo => ({
-  ...LATER, id: MARK + one.id, title: one.title || say("没有名字", "Untitled"), day: one.day ?? null, time: one.time ?? null, repeat: "", first: null, note: null, noteTitle: "",
+  ...LATER, id: MARK + one.id, title: one.title || say("未命名", "Untitled"), day: one.day ?? null, time: one.time ?? null, repeat: "", first: null, note: null, noteTitle: "",
   done: one.done ?? null, made: one.made, changed: 0, told: null, list: one.list, memo: one.notes, source: "app:com.apple.reminders", sourceName: say("提醒事项", "Reminders"),
 });
 export const reminders = (): Todo[] => (wanted() ? all().map(todoOf) : []);

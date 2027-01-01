@@ -5,15 +5,15 @@
     "en": "Snippets"
   },
   "summary": {
-    "zh": "把常用的文字存起来，打缩写就能插入",
+    "zh": "保存常用文字，输入缩写即可插入",
     "en": "Save text you use often and insert it by typing a short keyword"
   },
   "about": {
-    "zh": "地址、签名、常回的话，存一次，以后打个缩写就换成整段。\n\n片段库像一本对照表：左边是缩写，右边是它变成什么。片段里能放日期、刚复制的内容、插入前再填的空。记不住缩写，搜出来回车也能插入。还能用标签整理，从别的软件搬过来。\n\n它只看光标前有没有打完的缩写，读到的字不保存。",
-    "en": "Save addresses, sign-offs and replies you type all the time, then type a short keyword to get the whole thing.\n\nThe library reads like a lookup table: what you type on the left, what you get on the right. Snippets can include the date, what you just copied, or blanks to fill in first. Can’t remember a keyword? Search and press Return. You can also organize with tags and bring snippets in from other apps.\n\nIt only checks whether a keyword was just typed, and never stores what it reads."
+    "zh": "保存地址、签名和常用回复，以后输入缩写即可展开为整段文字。\n\n片段库以对照表的形式显示：左侧是缩写，右侧是展开后的内容。片段中可以包含日期、剪贴板内容，以及插入前填写的字段。忘记缩写时，搜索后按回车也能插入。还可以用标签整理，或从其他软件导入。\n\n仅检查光标前是否输入了缩写，读取的文字不会保存。",
+    "en": "Save addresses, signatures and replies you use often, then type a short keyword to get the full text.\n\nThe library reads like a lookup table: keywords on the left, and the text they expand to on the right. Snippets can include the date, clipboard contents, or fields to fill in first. Can’t remember a keyword? Search and press Return. You can also organize with tags and import snippets from other apps.\n\nIt only checks whether a keyword was just typed, and never stores what it reads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.7",
   "category": "clipboard-text",
   "color": "indigo",
   "logo": "assets/logo.svg",
@@ -29,7 +29,7 @@
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "缩写展不开时图标上有记号。点开能暂停，也能插入最近用过的",
+      "zh": "缩写无法展开时，图标上会显示标记。点击可暂停展开，或插入最近使用的片段",
       "en": "Shows a mark when keywords can’t expand. Click to pause or insert a recent snippet"
     }
   },
@@ -136,7 +136,7 @@
     {
       "id": "new",
       "title": {
-        "zh": "存成文字片段",
+        "zh": "存为文字片段",
         "en": "Save as snippet"
       },
       "mode": "view",
@@ -186,11 +186,11 @@
       "id": "when",
       "type": "select",
       "title": {
-        "zh": "什么时候展开",
+        "zh": "展开时机",
         "en": "When to expand"
       },
       "note": {
-        "zh": "字母开头的缩写总是等到后面出现空格或标点",
+        "zh": "以字母开头的缩写，始终在输入空格或标点后展开",
         "en": "Keywords that start with a letter always wait for a space or punctuation"
       },
       "default": "now",
@@ -198,22 +198,22 @@
         {
           "value": "now",
           "title": {
-            "zh": "打完马上",
+            "zh": "输入后立即展开",
             "en": "Right away"
           }
         },
         {
           "value": "keep",
           "title": {
-            "zh": "打空格或标点后，留下它",
-            "en": "After a space or punctuation, and keep it"
+            "zh": "输入空格或标点后展开，并保留该字符",
+            "en": "After a space or punctuation, which is kept"
           }
         },
         {
           "value": "drop",
           "title": {
-            "zh": "打空格或标点后，去掉它",
-            "en": "After a space or punctuation, and drop it"
+            "zh": "输入空格或标点后展开，并移除该字符",
+            "en": "After a space or punctuation, which is removed"
           }
         }
       ]
@@ -231,11 +231,11 @@
       "id": "undo",
       "type": "switch",
       "title": {
-        "zh": "展开后按退格就换回缩写",
+        "zh": "展开后按退格恢复缩写",
         "en": "Press Delete to undo an expansion"
       },
       "note": {
-        "zh": "展开后 10 秒内、还没按别的键时有效",
+        "zh": "需在展开后 10 秒内且未按其他键时使用",
         "en": "Works within 10 seconds, before you press any other key"
       },
       "default": true
@@ -244,7 +244,7 @@
       "id": "editing",
       "type": "apps",
       "title": {
-        "zh": "正在编辑的片段只在哪些应用里展开",
+        "zh": "正在编辑的片段仅在以下应用中展开",
         "en": "Apps for the snippet being edited"
       },
       "default": []
@@ -253,7 +253,7 @@
       "id": "editing-2",
       "type": "apps",
       "title": {
-        "zh": "正在编辑的片段只在哪些应用里展开",
+        "zh": "正在编辑的片段仅在以下应用中展开",
         "en": "Apps for the snippet being edited"
       },
       "default": []
@@ -262,11 +262,11 @@
       "id": "ignore",
       "type": "apps",
       "title": {
-        "zh": "在这些应用里不展开",
+        "zh": "在以下应用中不展开",
         "en": "Don’t expand in"
       },
       "note": {
-        "zh": "VS Code 和打开了“安全键盘输入”的终端不让读光标前的字，在里面不会展开，仍可以搜索后插入",
+        "zh": "VS Code 和开启了“安全键盘输入”的终端不允许读取光标前的文字，因此无法展开，仍可以搜索后插入",
         "en": "VS Code, and terminals with Secure Keyboard Entry on, hide the text before the cursor, so keywords don’t expand there. You can still search and insert"
       },
       "default": [
@@ -279,20 +279,20 @@
   ],
   "permissions": {
     "text.triggers": {
-      "zh": "看光标前有没有打完的缩写，读到的字不保存",
-      "en": "Check whether a keyword was typed before the cursor. The text is never saved"
+      "zh": "检查光标前是否输入了缩写，读取的文字不会保存",
+      "en": "Checks whether a keyword was typed before the cursor. The text is never saved"
     },
     "text.insert": {
-      "zh": "把片段插入到你正在用的应用",
-      "en": "Insert snippets into the app you are using"
+      "zh": "将片段插入到正在使用的应用",
+      "en": "Inserts snippets into the app you’re using"
     },
     "clipboard.write": {
-      "zh": "把片段复制到剪贴板",
-      "en": "Copy snippets to the clipboard"
+      "zh": "将片段复制到剪贴板",
+      "en": "Copies snippets to the clipboard"
     },
     "clipboard.read": {
-      "zh": "片段里放了“剪贴板”，或你要把刚复制的存成片段时，读现在复制着的文字",
-      "en": "Read what you last copied when a snippet includes the clipboard, or when you save it as a snippet"
+      "zh": "片段中包含“剪贴板”，或将复制的文字存为片段时，读取剪贴板中的文字",
+      "en": "Reads what you last copied when a snippet includes the clipboard, or when you save it as a snippet"
     }
   },
   "sync": {

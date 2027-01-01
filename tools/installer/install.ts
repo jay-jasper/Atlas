@@ -14,8 +14,8 @@ export const appName = (path: string) => path.split("/").at(-1)!.replace(/\.app$
 /** 说清楚为什么没装。Atlas 的那句是给所有工具的，这两样在这里要说得更准。 */
 export function whyNot(error: unknown): string {
   const { code, detail, message } = error as AtlasError;
-  if (code === "failed" && detail.startsWith("running ")) return say(`${detail.slice(8)} 正开着。退出它，再打开一次安装包`, `${detail.slice(8)} is running. Quit it, then open the disk image again`);
-  if (code === "denied" && detail === "appManagement") return say("系统没让 Atlas 换掉旧的。到“系统设置 › 隐私与安全性 › App 管理”里允许 Atlas，再试一次", "macOS didn’t let Atlas replace the old version. Allow Atlas under System Settings › Privacy & Security › App Management, then try again");
+  if (code === "failed" && detail.startsWith("running ")) return say(`${detail.slice(8)} 正在运行。请先退出，再重新打开安装包`, `${detail.slice(8)} is running. Quit it, then open the disk image again`);
+  if (code === "denied" && detail === "appManagement") return say("系统不允许 Atlas 替换旧版本。请在“系统设置 › 隐私与安全性 › App 管理”中允许 Atlas，然后重试", "macOS didn’t let Atlas replace the old version. Allow Atlas under System Settings › Privacy & Security › App Management, then try again");
   return message;
 }
 
@@ -33,8 +33,8 @@ export async function fromFile(path: string, wishes: Wishes): Promise<InstalledN
   const image = await apps.mount(path);
   try {
     const count = image.apps.length;
-    if (!count) throw new Error(say("里面没有能直接放进去的应用。双击它，照里面说的装", "There’s no app to copy in it. Double-click it and follow its steps"));
-    if (count > 1) throw new Error(say(`里面有 ${count} 个应用，双击它自己挑`, `It has ${count} apps. Double-click it to choose`));
+    if (!count) throw new Error(say("安装包中没有可直接安装的应用。请双击打开，按其中的说明安装", "There’s no app to copy in this disk image. Double-click it and follow its steps"));
+    if (count > 1) throw new Error(say(`安装包中有 ${count} 个应用，请双击打开后自行选择`, `This disk image has ${count} apps. Double-click it to choose`));
     return await put(image, wishes);
   } finally {
     image.close();

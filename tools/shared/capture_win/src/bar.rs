@@ -12,12 +12,12 @@ pub fn goal(key: char) -> Option<(&'static str, String)> {
         's' => ("save", "保存", "Save"),
         'e' => ("save-as", "另存为…", "Save as…"),
         'p' => ("pin", "贴在屏幕上", "Pin to screen"),
-        't' => ("text", "认出文字", "Read text"),
+        't' => ("text", "识别文字", "Read text"),
         'l' => ("translate", "翻译", "Translate"),
         'x' => ("hide", "自动打码", "Redact"),
-        'b' => ("window", "在窗口里编辑，加背景", "Edit in a window, add a background"),
+        'b' => ("window", "在窗口中编辑、添加背景", "Edit in a window, add a background"),
         'u' => ("upload", "上传", "Upload"),
-        'q' => ("chat", "拿它问 AI", "Ask AI about it"),
+        'q' => ("chat", "询问 AI", "Ask AI"),
         'w' => ("scroll", "滚动截图", "Scrolling capture"),
         _ => return None,
     };
@@ -112,13 +112,13 @@ pub fn tools(s: &Shared, look: &Look) -> (Size, Vec<Button>) {
     front.iter().for_each(|k| mark(&mut first, *k));
     // 拿的是收起来的那几样，“更多”就换成它的样子
     let away = look.kind.filter(|k| look.using && extra.contains(k));
-    if !extra.is_empty() { first.icon("tools", away.map_or("more", kind_icon), &say("更多标注", "More marks"), "", look.more == Some(More::Tools) || away.is_some()) }
+    if !extra.is_empty() { first.icon("tools", away.map_or("more", kind_icon), &say("更多标注工具", "More annotation tools"), "", look.more == Some(More::Tools) || away.is_some()) }
     first.hair();
     first.icon("undo", "undo", &say("撤销", "Undo"), "Ctrl+Z", false);
     first.hair();
-    if let Some(on) = look.only { first.icon("o", "window", &say("只拍这个窗口，不带挡住它的", "This window only, without what covers it"), "O", on) }
+    if let Some(on) = look.only { first.icon("o", "window", &say("仅截取此窗口，不含遮挡它的内容", "This window only, without what covers it"), "O", on) }
     s.front.chars().filter(|k| places.contains(k)).for_each(|k| go(&mut first, k));
-    first.icon("goals", "down", &say("更多去处", "More actions"), "", look.more == Some(More::Goals));
+    first.icon("goals", "down", &say("更多操作", "More actions"), "", look.more == Some(More::Goals));
     first.x += 6.0;
     let copy = say("复制", "Copy");
     let wide = measure(&copy, 13.0, true).w + measure("Enter", 11.0, false).w + 34.0;
@@ -130,7 +130,7 @@ pub fn tools(s: &Shared, look: &Look) -> (Size, Vec<Button>) {
         Some(More::Tools) => extra.iter().for_each(|k| mark(&mut second, *k)),
         Some(More::Goals) => {
             places.iter().filter(|k| !s.front.contains(**k)).for_each(|k| go(&mut second, *k));
-            second.icon("close", "close", &say("关掉", "Close"), "Esc", false);
+            second.icon("close", "close", &say("关闭", "Close"), "Esc", false);
         }
         // 聚光灯没有颜色粗细，马赛克只有格子大小，遮住只有颜色
         None => if let Some(kind) = look.kind.filter(|k| *k != Kind::Spot) {
@@ -143,8 +143,8 @@ pub fn tools(s: &Shared, look: &Look) -> (Size, Vec<Button>) {
                 second.put("", "", "", "", 22.0, 26.0, Style::Words).text = (look.width as i64).to_string();
                 second.x += 8.0;
             }
-            if kind == Kind::Text { second.icon("d", "plate", &say("文字垫底色", "Fill behind text"), "D", look.plate) }
-            if s.twins && matches!(kind, Kind::Hide | Kind::Mosaic) { second.icon("v", "find", &say("图里同样的字也遮", "Cover the same text elsewhere"), "V", false) }
+            if kind == Kind::Text { second.icon("d", "plate", &say("文字底色", "Fill behind text"), "D", look.plate) }
+            if s.twins && matches!(kind, Kind::Hide | Kind::Mosaic) { second.icon("v", "find", &say("遮盖图中相同的文字", "Cover the same text elsewhere"), "V", false) }
         },
     }
     let (wide, mut all) = first.at(6.0, 5.0);
@@ -177,7 +177,7 @@ pub fn sizes(now: &Sizes, (w, h): (i64, i64), ratio: Option<f64>) -> (Size, Vec<
     for (n, (one, name)) in RATIOS.iter().enumerate().filter(|(_, r)| now.wide || r.0 == ratio) {
         let text = if !name.is_empty() { name.to_string() } else if now.wide { say("自由", "Free") } else { say("比例", "Ratio") };
         let wide = measure(&text, 11.0, false).w.ceil() + 14.0;
-        let tip = if one.is_none() { say("不锁比例", "Any proportions") } else { say(format!("比例 {name}"), format!("Ratio {name}")) };
+        let tip = if one.is_none() { say("不锁定比例", "Any proportions") } else { say(format!("比例 {name}"), format!("Ratio {name}")) };
         let button = row.put(&if now.wide { format!("ratio{n}") } else { "wide".into() }, "", &tip, "", wide, 22.0, Style::Plain);
         (button.text, button.on) = (text, *one == ratio);
     }
@@ -188,8 +188,8 @@ pub fn sizes(now: &Sizes, (w, h): (i64, i64), ratio: Option<f64>) -> (Size, Vec<
 /// 还没框的时候，屏幕下面那条：不拖、不点窗口，还能干什么。开始拖就收起来。
 pub fn ways(s: &Shared) -> (Size, Vec<Button>) {
     let groups: [&[(&str, &'static str, &str, &str)]; 3] = [
-        &[("a", "screen", "整屏", "Screen"), ("r", "again", "上次那块", "Last area"), ("d", "timer", "延时", "Delay")],
-        &[("w", "scroll", "长图", "Scrolling"), ("t", "text", "认字", "Read text"), ("x", "hide", "打码", "Redact")],
+        &[("a", "screen", "全屏", "Screen"), ("r", "again", "上次区域", "Last area"), ("d", "timer", "延时", "Delay")],
+        &[("w", "scroll", "长图", "Scrolling"), ("t", "text", "识别文字", "Read text"), ("x", "hide", "打码", "Redact")],
         &[("v", "record", "录屏", "Record")],
     ];
     let can = |key: &str| match key { "r" => !s.regions.is_empty(), "v" => s.record, "w" | "t" | "x" => s.allow.contains(key), _ => true };

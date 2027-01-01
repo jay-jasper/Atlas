@@ -167,9 +167,9 @@ final class Ruler: Frozen {
     private func help(away y: CGFloat) {
         let say = now.words
         let keys: [(String, String)] = [
-            (say("点", "Click"), say("留下这一段", "keep it")), (say("拖", "Drag"), say("量一块", "an area")), (say("滚轮", "Scroll"), say("灵敏 \(60 - now.slack)", "sensitivity \(60 - now.slack)")), ("P", say("换单位", "units")),
+            (say("点", "Click"), say("保留此段", "keep it")), (say("拖", "Drag"), say("测量区域", "an area")), (say("滚轮", "Scroll"), say("灵敏 \(60 - now.slack)", "sensitivity \(60 - now.slack)")), ("P", say("切换单位", "units")),
         ] + (now.kept.isEmpty ? [("↩", say("复制", "copy")), ("esc", say("退出", "quit"))]
-            : [("⌫", say("去掉上一段", "remove last")), ("esc", say("全清掉", "clear all")), (say("双击或 ↩", "Double-click or ↩"), say("复制并收起", "copy and close"))])
+            : [("⌫", say("移除上一段", "remove last")), ("esc", say("全部清除", "clear all")), (say("双击或 ↩", "Double-click or ↩"), say("复制并收起", "copy and close"))])
         let words = NSMutableAttributedString()
         for (n, (key, what)) in keys.enumerated() {
             words.append(NSAttributedString(string: (n > 0 ? "      " : "") + key, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white]))

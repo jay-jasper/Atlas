@@ -11,8 +11,8 @@ export function SpeechLanguage(props: { value: string; auto?: boolean; onChange:
     return [...list.filter((l) => first.includes(l.id)).sort((a, b) => first.indexOf(a.id) - first.indexOf(b.id)), ...list.filter((l) => !first.includes(l.id))];
   };
   return (
-    <Field label={say("说的是", "Spoken language")}>
-      <Choices label={say("说的是", "Spoken language")} value={props.value} options={[...(props.auto ? [{ value: "", title: say("自动听出来", "Detect") }] : []), ...sorted().map((l) => ({ value: l.id, title: l.name }))]} onChange={props.onChange} />
+    <Field label={say("语音语言", "Spoken language")}>
+      <Choices label={say("语音语言", "Spoken language")} value={props.value} options={[...(props.auto ? [{ value: "", title: say("自动检测", "Detect automatically") }] : []), ...sorted().map((l) => ({ value: l.id, title: l.name }))]} onChange={props.onChange} />
     </Field>
   );
 }

@@ -37,7 +37,7 @@ fn place(tls: bool, host: &str, port: u16, path: &str) -> String {
     format!("{}://{host}:{port}/api/localsend/v2/{path}", if tls { "https" } else { "http" })
 }
 async fn ask(net: &Client, peer: &Peer, path: &str, query: &[(&str, &str)], body: Option<&Value>, wait: u64) -> Result<(u16, Value)> {
-    let to = reqwest::Url::parse_with_params(&place(peer.tls, &peer.address, peer.port, path), query).map_err(|_| Problem::new("地址写得不对", "That address isn’t valid"))?;
+    let to = reqwest::Url::parse_with_params(&place(peer.tls, &peer.address, peer.port, path), query).map_err(|_| Problem::new("地址无效", "That address isn’t valid"))?;
     let request = match body {
         Some(body) => net.post(to).header("Content-Type", "application/json").body(body.to_string()),
         None => net.get(to),
@@ -55,7 +55,7 @@ pub async fn visit(typed: &str) -> Result<Peer> {
     let (host, port) = clean.split_once(':').unwrap_or((clean, ""));
     let port = port.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(USUAL);
     if host.is_empty() {
-        return Err(Problem::new("地址写得不对", "That address isn’t valid"));
+        return Err(Problem::new("地址无效", "That address isn’t valid"));
     }
     let net = client(None)?;
     for tls in [true, false] {
@@ -68,9 +68,9 @@ pub async fn visit(typed: &str) -> Result<Peer> {
         if let Some(print) = print {
             d["fingerprint"] = json!(print);
         }
-        return meet(&d, host, Some(port), Some(tls)).ok_or_else(|| Problem::new("这是你自己这台电脑", if cfg!(windows) { "That’s this PC" } else { "That’s this Mac" }));
+        return meet(&d, host, Some(port), Some(tls)).ok_or_else(|| Problem::new("这是你正在使用的电脑", if cfg!(windows) { "That’s this PC" } else { "That’s this Mac" }));
     }
-    Err(Problem::new(format!("连不上 {host}。看看两边是不是在同一个网络，那边开着没有"), format!("Couldn’t reach {host}. Check that both are on the same network and the other one is open")))
+    Err(Problem::new(format!("无法连接 {host}。请确认两台设备在同一网络中，且对方已打开接收"), format!("Couldn’t reach {host}. Check that both devices are on the same network and the other one is ready to receive")))
 }
 
 /// 文件夹拆成一个个文件，名字里带着在哪。
@@ -167,25 +167,25 @@ async fn work(id: &str, peer: &Peer, paths: &[&str], words: Option<&str>) -> Res
         list(None, words.len() as u64, "text/plain".into(), Some(words), What::Words(words.into()));
     }
     for (path, name) in unfold(paths) {
-        let size = fs::metadata(&path).map_err(|_| Problem::new(format!("读不了 {name}"), format!("Can’t read {name}")))?.len();
+        let size = fs::metadata(&path).map_err(|_| Problem::new(format!("无法读取 {name}"), format!("Can’t read {name}")))?.len();
         let kind = mime_guess::from_path(&path).first_or_octet_stream().essence_str().to_owned();
         list(Some(name), size, kind, None, What::File(path));
     }
     if files.is_empty() {
-        return Err(Problem::new("没有能发的文件", "There’s nothing to send"));
+        return Err(Problem::new("没有可发送的文件", "There are no files to send"));
     }
-    tell(&json!({ "progress": id, "at": 0, "text": say(format!("等 {} 答应", peer.alias), format!("Waiting for {} to accept", peer.alias)) }));
+    tell(&json!({ "progress": id, "at": 0, "text": say(format!("等待 {} 接受", peer.alias), format!("Waiting for {} to accept", peer.alias)) }));
     let net = client_for(peer)?;
     let (code, d) = ask(&net, peer, "prepare-upload", &[], Some(&json!({ "info": info(), "files": listed })), 300).await?;
     match code {
         200 => {}
         204 => return Ok(()),
-        401 => return Err(Problem::new("对方设了 PIN 码，先在那边关掉", "The other device requires a PIN. Turn it off there first")),
-        403 => return Err(Problem::new(format!("{} 没有接收", peer.alias), format!("{} declined", peer.alias))),
-        409 => return Err(Problem::new(format!("{} 正在收别的", peer.alias), format!("{} is busy with another transfer", peer.alias))),
-        _ => return Err(Problem::new(format!("对方回了 {code}"), format!("The other device answered {code}"))),
+        401 => return Err(Problem::new("对方设置了 PIN 码，请先在对方设备上关闭", "The other device requires a PIN. Turn it off there first")),
+        403 => return Err(Problem::new(format!("{} 已拒绝接收", peer.alias), format!("{} declined", peer.alias))),
+        409 => return Err(Problem::new(format!("{} 正在接收其他文件", peer.alias), format!("{} is busy with another transfer", peer.alias))),
+        _ => return Err(Problem::new(format!("对方设备返回错误 {code}"), format!("The other device returned error {code}"))),
     }
-    let (Some(session), Some(tokens)) = (d["sessionId"].as_str(), d["files"].as_object()) else { return Err(Problem::new("看不懂对方的回答", "Couldn’t understand the other device")) };
+    let (Some(session), Some(tokens)) = (d["sessionId"].as_str(), d["files"].as_object()) else { return Err(Problem::new("无法识别对方设备的响应", "Couldn’t read the other device’s response")) };
     if let Some(job) = state().sending.get_mut(id) {
         job.remote = Some((peer.clone(), session.into()));
     }
@@ -198,15 +198,15 @@ async fn work(id: &str, peer: &Peer, paths: &[&str], words: Option<&str>) -> Res
             What::Words(words) => (Box::new(Cursor::new(words)), String::new()),
         };
         let step = Arc::new(Step { id: id.into(), text: text.clone(), after: before + size, total, said: Mutex::default(), moved: Mutex::new(Instant::now()) });
-        let to = reqwest::Url::parse_with_params(&place(peer.tls, &peer.address, peer.port, "upload"), [("sessionId", session), ("fileId", &file), ("token", tokens[&file].as_str().unwrap_or(""))]).map_err(|_| Problem::new("地址写得不对", "That address isn’t valid"))?;
+        let to = reqwest::Url::parse_with_params(&place(peer.tls, &peer.address, peer.port, "upload"), [("sessionId", session), ("fileId", &file), ("token", tokens[&file].as_str().unwrap_or(""))]).map_err(|_| Problem::new("地址无效", "That address isn’t valid"))?;
         let request = net.post(to).header("Content-Type", "application/octet-stream").body(reqwest::Body::wrap(Feed { from, left: size, step: step.clone() })).send();
         let answer = tokio::select! {
             answer = request => answer?,
-            () = step.stuck() => return Err(Problem::new("等太久了，对方没有回应", "The other device took too long to answer")),
+            () = step.stuck() => return Err(Problem::new("等待时间过长，对方没有响应", "The other device took too long to answer")),
         };
         let code = answer.status().as_u16();
         if code != 200 {
-            return Err(Problem::new(format!("发 {text} 时对方回了 {code}"), format!("The other device answered {code} while sending {text}")));
+            return Err(Problem::new(format!("发送 {text} 时，对方设备返回错误 {code}"), format!("The other device returned error {code} while sending {text}")));
         }
         before += size;
     }

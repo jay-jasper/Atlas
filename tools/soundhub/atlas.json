@@ -5,12 +5,12 @@
     "en": "Sound control"
   },
   "summary": {
-    "zh": "一张调音台：每个应用、每台设备的音量放在一起调，耳机连上不抢麦克风，一键静音",
-    "en": "A mixer for every app and device, a microphone that stays put, and one-key mute"
+    "zh": "集中调节每个应用和设备的音量，连接耳机时不切换麦克风，一键静音",
+    "en": "Adjust every app and device in one mixer, keep your microphone when headphones connect, and mute with one key"
   },
   "about": {
-    "zh": "像调音台一样，正在出声的应用一个一根推子，总音量和麦克风在旁边。开会时把音乐调小，不动会议的声音；Mac 上还能让某个应用从另一台设备放出来，最大放大到两倍。\n\n几台设备都连着时谁优先用，排一次就记住。蓝牙耳机一连上，不再抢走麦克风。麦克风能一键静音。\n\n怕耳机没电时突然外放，可以在设置里定好：耳机一断开，外放先压低。平时默认不管。\n\n只处理你调过的应用，声音不录下来。Mac 上第一次调某个应用时，系统会问要不要让 Atlas 听系统的声音；只调设备不会问。",
-    "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call. On a Mac you can also send an app to a different output, or boost it to twice its volume.\n\nDecide once which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nWorried about sound blasting out when your headphones die? Choose a level in settings and the speakers are turned down the moment they disconnect. It’s off to begin with.\n\nOnly the apps you adjust are affected, and nothing is recorded. On a Mac, the first time you adjust an app the system asks to let Atlas hear system audio. Adjusting devices never asks."
+    "zh": "像调音台一样，每个正在播放声音的应用都有一根推子，旁边是总音量和麦克风。开会时可以调低音乐，而不影响会议的声音；在 Mac 上还可以让某个应用从另一台设备播放，或将音量放大到两倍。\n\n连接多台设备时，优先顺序只需设置一次。连接蓝牙耳机时，不再切换麦克风。麦克风可以一键静音。\n\n如果担心耳机没电时突然外放，可以在设置里指定音量：耳机断开时，先降低扬声器的音量。此功能默认关闭。\n\n只处理你调节过的应用，不录制声音。在 Mac 上第一次调节应用时，系统会询问是否允许 Atlas 获取系统音频；只调节设备时不会询问。",
+    "en": "It works like a mixing desk: one fader for each app that’s playing, with the main volume and microphone beside them. Turn the music down without touching the call. On a Mac you can also send an app to a different output, or boost it to twice its volume.\n\nSet the order once to decide which device is used first when several are connected. Bluetooth headphones no longer take over your microphone, and you can mute the mic with one key.\n\nWorried about sound blasting out when your headphones die? Choose a level in settings and the speakers are turned down the moment they disconnect. It’s off by default.\n\nOnly the apps you adjust are affected, and nothing is recorded. On a Mac, the first time you adjust an app the system asks to let Atlas hear system audio. Adjusting devices never asks."
   },
   "version": "1.0.0",
   "atlasApi": "1.8",
@@ -111,7 +111,7 @@
     {
       "id": "mic",
       "title": {
-        "zh": "静音或打开全部麦克风",
+        "zh": "静音或取消静音全部麦克风",
         "en": "Mute or unmute every microphone"
       },
       "icon": "assets/mic.svg",
@@ -126,7 +126,7 @@
     {
       "id": "apps",
       "title": {
-        "zh": "调应用的音量",
+        "zh": "调节应用音量",
         "en": "Adjust app volume"
       },
       "mode": "view",
@@ -149,8 +149,8 @@
     "icon": "assets/bar.svg",
     "command": "show",
     "note": {
-      "zh": "在图标上滚一滚就调音量，按中键静音。右键换喇叭",
-      "en": "Scroll on the icon to change the volume, middle-click to mute. Right-click to switch outputs"
+      "zh": "在图标上滚动可调节音量，点击中键静音，点击右键切换输出设备",
+      "en": "Scroll on the icon to change the volume, middle-click to mute. Right-click to switch outputs."
     },
     "hears": [
       "scroll",
@@ -167,12 +167,12 @@
   },
   "permissions": {
     "audio.control": {
-      "zh": "看有哪些声音设备，换默认的，调音量、静音",
+      "zh": "查看声音设备，切换默认设备，调节音量和静音",
       "en": "Sees your sound devices, switches the default, sets volume and mutes"
     },
     "audio.mix": {
-      "zh": "看哪些应用在出声，改你调过的应用的音量。Mac 上要接过它的声音，改好再放出来，不录下来",
-      "en": "Sees which apps are playing and changes the volume of the ones you adjust. On a Mac it takes their audio, changes it and plays it. Nothing is recorded"
+      "zh": "查看哪些应用正在播放声音，更改你调节过的应用的音量。在 Mac 上需要获取应用的声音，处理后再播放，不录制。",
+      "en": "Sees which apps are playing and changes the volume of the ones you adjust. On a Mac, it receives their audio, changes the volume and plays it back. Nothing is recorded."
     }
   }
 }

@@ -29,7 +29,7 @@ const read = (path: string) =>
     fileHashes.set([]);
     const job = files.hash(path, KINDS_OF);
     try {
-      const sums = await working(say(`正在算 ${nameOf(path)}`, `Hashing ${nameOf(path)}`), job, job.stop);
+      const sums = await working(say(`正在计算 ${nameOf(path)}`, `Hashing ${nameOf(path)}`), job, job.stop);
       if (mine === round) fileHashes.set(KINDS_OF.map((kind, i) => ({ name: NAMES[i]!, value: sums[kind]! })));
     } catch (error) {
       if (mine === round) file.set("");
@@ -49,7 +49,7 @@ export function Bench() {
   return (
     <Desk>
       <DeskBar clear title={say("开发小工具", "Dev tools")}>
-        <Segments label={say("做什么", "What to do")} value={at()} options={[{ value: "look", title: say("看看是什么", "Inspect") }, { value: "make", title: say("生成", "Generate") }]} onChange={(v) => at.set(v)} />
+        <Segments label={say("模式", "Mode")} value={at()} options={[{ value: "look", title: say("识别", "Inspect") }, { value: "make", title: say("生成", "Generate") }]} onChange={(v) => at.set(v)} />
       </DeskBar>
       <If when={at() === "look"} else={<Generate />}><Inspect /></If>
     </Desk>
@@ -62,10 +62,10 @@ function Inspect() {
   const own = resource(() => (file() || !text() ? null : text()), (now) => hashes(new TextEncoder().encode(now)));
   const sums = () => (file() ? fileHashes() : text() ? own() ?? [] : []);
   const match = () => sums().find((row) => row.value === expected(wanted()));
-  const verdict = () => (!wanted().trim() || !sums().length ? "" : !expected(wanted()) ? say("里面没有哈希", "No hash in there") : match() ? say(`一致，是 ${match()!.name}`, `It matches: ${match()!.name}`) : say("不一致", "It doesn’t match"));
+  const verdict = () => (!wanted().trim() || !sums().length ? "" : !expected(wanted()) ? say("内容中没有哈希值", "No hash found") : match() ? say(`一致，类型为 ${match()!.name}`, `It matches: ${match()!.name}`) : say("不一致", "It doesn’t match"));
   const groups = () => (file() ? [] : !text().trim() ? [{ title: say("现在", "Now"), symbol: "clock", rows: times("", true) }] : [
     { title: say("时间", "Time"), symbol: "clock", rows: times(text(), true) },
-    { title: say("解开以后", "Decoded"), symbol: "lock.open", rows: opened(text()) },
+    { title: say("解码结果", "Decoded"), symbol: "lock.open", rows: opened(text()) },
   ]).filter((group) => group.rows.length);
   keymap.bind("mod+n", () => { file.set(""); text.set(""); wanted.set(""); box?.focus(); }, { when: "always", scope: "window" });
   return (
@@ -76,21 +76,21 @@ function Inspect() {
             <View style={{ flex: 1, padding: 24, gap: 8, alignItems: "center", justifyContent: "center" }}>
               <Symbol name="doc" size={34} color={accent()} />
               <Text style={{ fontSize: 14, fontWeight: 600, textAlign: "center", numberOfLines: 3, color: page().text }}>{nameOf(file())}</Text>
-              <Text style={{ fontSize: 12, color: page().sub }}>{sums().length ? say("哈希算好了，在右边", "Its hashes are on the right") : say("正在算", "Hashing")}</Text>
+              <Text style={{ fontSize: 12, color: page().sub }}>{sums().length ? say("哈希值已显示在右侧", "The hashes are shown on the right") : say("正在计算", "Hashing")}</Text>
             </View>
           }>
             <Input
               testID="text" ref={(node) => (box = node)} multiline autoFocus autoCorrect={false} autoCapitalize="none"
-              accessibilityLabel={say("要看的内容", "What to inspect")}
-              placeholder={say("贴点什么进来\n\n时间戳、时区、cron\nBase64、网址、JWT、Unicode\ncurl 命令\n任何要算哈希的文字", "Paste something\n\nTimestamps, time zones, cron\nBase64, URLs, JWT, Unicode\nA curl command\nAny text to hash")}
+              accessibilityLabel={say("要识别的内容", "What to inspect")}
+              placeholder={say("粘贴要识别的内容\n\n时间戳、时区、cron\nBase64、网址、JWT、Unicode\ncurl 命令\n任何要计算哈希的文字", "Paste text to inspect\n\nTimestamps, time zones, cron\nBase64, URLs, JWT, Unicode\nA curl command\nAny text to hash")}
               value={text()} onChange={({ value }) => text.set(value)}
               style={{ flex: 1, paddingHorizontal: 18, paddingVertical: 16, fontSize: 13, lineHeight: 21, fontFamily: MONO, color: page().text, placeholderColor: page().sub }}
             />
           </If>
           <View style={{ height: 46, paddingHorizontal: 12, gap: 8, flexDirection: "row", alignItems: "center" }}>
-            <Act symbol="doc.badge.plus" title={say("选文件", "Choose file")} onPress={() => files.pick().then(([path]) => (path ? read(path) : undefined))} />
-            <If when={file() || text()}><Act title={file() ? say("回到文字", "Back to text") : say("清掉", "Clear")} onPress={() => { round++; if (file()) file.set(""); else text.set(""); }} /></If>
-            <Text style={{ flex: 1, textAlign: "right", numberOfLines: 1, fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{file() ? "" : text() ? say(`${[...text()].length} 字，${bytes()} 字节`, `${[...text()].length} chars, ${bytes()} bytes`) : say("也能拖文件进来", "Or drop a file")}</Text>
+            <Act symbol="doc.badge.plus" title={say("选择文件…", "Choose file…")} onPress={() => files.pick().then(([path]) => (path ? read(path) : undefined))} />
+            <If when={file() || text()}><Act title={file() ? say("返回文字", "Back to text") : say("清除", "Clear")} onPress={() => { round++; if (file()) file.set(""); else text.set(""); }} /></If>
+            <Text style={{ flex: 1, textAlign: "right", numberOfLines: 1, fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{file() ? "" : text() ? say(`${[...text()].length} 个字符，${bytes()} 字节`, `${[...text()].length} ${[...text()].length === 1 ? "char" : "chars"}, ${bytes()} ${bytes() === 1 ? "byte" : "bytes"}`) : say("也可以拖入文件", "Or drop a file")}</Text>
           </View>
         </Sheet>
       </View>
@@ -102,12 +102,12 @@ function Inspect() {
               <View style={{ gap: 8 }}>
                 <Title symbol="number" title={say("哈希", "Hashes")}>
                   <Text testID="says" accessibilityLiveRegion="polite" style={{ fontSize: 12, fontWeight: 600, color: match() ? accent() : page().text }}>{verdict()}</Text>
-                  <Input accessibilityLabel={say("期望的哈希", "Expected hash")} placeholder={say("粘贴期望值，直接对比", "Paste the expected value")} autoCorrect={false} autoCapitalize="none" value={wanted()} onChange={({ value }) => wanted.set(value)} style={{ width: 200, height: 26, paddingHorizontal: 11, borderRadius: 13, fontSize: 12, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+                  <Input accessibilityLabel={say("期望的哈希", "Expected hash")} placeholder={say("粘贴期望值以比对", "Paste expected value")} autoCorrect={false} autoCapitalize="none" value={wanted()} onChange={({ value }) => wanted.set(value)} style={{ width: 200, height: 26, paddingHorizontal: 11, borderRadius: 13, fontSize: 12, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
                 </Title>
                 <Lines rows={sums().map((row) => ({ title: row.value, note: row.name }))} marked={match()?.name} />
               </View>
             </If>
-          <If when={!file() && text().trim()}><Group title={say("编码成", "Encoded")} symbol="chevron.left.forwardslash.chevron.right" rows={encoded(text())} /></If>
+          <If when={!file() && text().trim()}><Group title={say("编码结果", "Encoded")} symbol="chevron.left.forwardslash.chevron.right" rows={encoded(text())} /></If>
         </View>
       </Scroll>
       </If>
@@ -116,7 +116,7 @@ function Inspect() {
 }
 
 // MARK: 生成
-const TEXTS: { id: Kind; name: string; note: string }[] = [{ id: "zh", name: say("中文假文", "Chinese filler"), note: say("排版用", "For layouts") }, { id: "en", name: say("英文假文", "English filler"), note: say("排版用", "For layouts") }, { id: "latin", name: "Lorem ipsum", note: say("拉丁文", "Latin") }];
+const TEXTS: { id: Kind; name: string; note: string }[] = [{ id: "zh", name: say("中文占位文本", "Chinese filler"), note: say("用于排版", "For layouts") }, { id: "en", name: say("英文占位文本", "English filler"), note: say("用于排版", "For layouts") }, { id: "latin", name: "Lorem ipsum", note: say("拉丁文", "Latin") }];
 const kind = signal("v4");
 const count = signal("10");
 const unit = signal<"words" | "paragraphs">("paragraphs");
@@ -149,7 +149,7 @@ function Generate() {
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 18, gap: 16, flexDirection: "row" }}>
       <Scroll style={{ width: 210, flexGrow: 0 }}>
-        <View role="radiogroup" accessibilityLabel={say("生成什么", "What to generate")} style={{ gap: 2 }}>
+        <View role="radiogroup" accessibilityLabel={say("生成类型", "What to generate")} style={{ gap: 2 }}>
           {KINDS.map((one) => choice(one.id, one.name, say(one.zh, one.en)))}
           <View style={{ height: 1, marginVertical: 8, marginHorizontal: 12, backgroundColor: page().shore }} />
           {TEXTS.map((one) => choice(one.id, one.name, one.note))}
@@ -157,13 +157,13 @@ function Generate() {
       </Scroll>
       <Sheet style={{ flex: 1 }}>
         <View style={{ height: 52, paddingHorizontal: 14, gap: 9, flexDirection: "row", alignItems: "center" }}>
-          <Input testID="count" accessibilityLabel={say("要多少", "How many")} value={count()} onChange={({ value }) => count.set(value.replace(/\D/g, ""))} style={{ width: 66, height: 28, paddingHorizontal: 10, borderRadius: 14, fontSize: 13, textAlign: "center", fontVariant: ["tabular-nums"], color: page().text, backgroundColor: page().selected }} />
+          <Input testID="count" accessibilityLabel={say("数量", "How many")} value={count()} onChange={({ value }) => count.set(value.replace(/\D/g, ""))} style={{ width: 66, height: 28, paddingHorizontal: 10, borderRadius: 14, fontSize: 13, textAlign: "center", fontVariant: ["tabular-nums"], color: page().text, backgroundColor: page().selected }} />
           <If when={filler()} else={<Text style={{ fontSize: 13, color: page().text }}>{say("个", many() === 1 ? "ID" : "IDs")}</Text>}>
-            <Segments label={say("按什么算", "Counted in")} value={unit()} options={[{ value: "paragraphs", title: say("段", "Paragraphs") }, { value: "words", title: kind() === "zh" ? say("字", "Characters") : say("词", "Words") }]} onChange={(v) => { unit.set(v); count.set(v === "words" ? "200" : "3"); }} />
+            <Segments label={say("计数单位", "Counted in")} value={unit()} options={[{ value: "paragraphs", title: say("段", "Paragraphs") }, { value: "words", title: kind() === "zh" ? say("字", "Characters") : say("词", "Words") }]} onChange={(v) => { unit.set(v); count.set(v === "words" ? "200" : "3"); }} />
           </If>
           <If when={!filler()}><Act title={say("大写", "Uppercase")} on={upper()} onPress={() => upper.set(!upper())} /></If>
           <View style={{ flex: 1 }} />
-          <Act symbol="arrow.clockwise" title={say("换一批", "Make new ones")} onPress={again} />
+          <Act symbol="arrow.clockwise" title={say("重新生成", "Generate new ones")} onPress={again} />
           <Act strong symbol="doc.on.doc" title={say("复制", "Copy")} onPress={copy} />
         </View>
         <Scroll style={{ flex: 1 }}><Text testID="made" style={{ paddingHorizontal: 18, paddingBottom: 18, userSelect: "text", fontSize: 13, lineHeight: filler() ? 24 : 21, fontFamily: filler() ? undefined : MONO, color: page().text }}>{(shown() ?? "").slice(0, 20_000)}</Text></Scroll>

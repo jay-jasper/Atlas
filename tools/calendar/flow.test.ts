@@ -47,7 +47,7 @@ test("右键能进的只列快到的，不写标题时也不露名字", () => {
   // 每一项都有图标；没有会的时候不多出分隔线
   for (const minutes of [-20, 100]) expect(menuOf(all, ten + minutes * MIN, false).every((i) => i === "-" || (typeof i === "object" && Boolean(i.symbol)))).toBe(true);
   expect(menuOf([], ten, false)[0]).not.toBe("-");
-  expect(menuOf([], ten, true).find((i) => typeof i === "object" && i.id === "plain")).toEqual({ id: "plain", title: "菜单栏不写标题", symbol: "eye.slash", on: true });
+  expect(menuOf([], ten, true).find((i) => typeof i === "object" && i.id === "plain")).toEqual({ id: "plain", title: "菜单栏不显示标题", symbol: "eye.slash", on: true });
 });
 test("接下来：一小时内的最多三场，没有就写再往后最近的一场", () => {
   const all = [make("一", -10, 20), make("二", 10, 40), make("三", 30, 60), make("四", 50, 80), make("晚", 600, 660)];

@@ -35,7 +35,7 @@ test("只有越线的那样变红；读不到的不放", () => {
 test("电池：没有电池、系统还没算出时间的不放；充电时说多久充满", () => {
   const part = (piece: Piece, battery: Timed["battery"]) => partOf(piece, [sample({ battery })], none);
   expect([part("battery.text", null), part("left.text", pack), part("left.text", { ...pack, left: 65 })]).toEqual([null, null, { text: "1:05", wide: "88:88", alert: false }]);
-  expect([state({ ...pack, left: 245 }), state({ ...pack, charging: true, plugged: true, left: 30 }), state({ ...pack, plugged: true }), said("battery", sample({ battery: pack }))]).toEqual(["还能用 4 小时 5 分", "30 分钟后充满", "插着电，没有在充", "电量 82%"]);
+  expect([state({ ...pack, left: 245 }), state({ ...pack, charging: true, plugged: true, left: 30 }), state({ ...pack, plugged: true }), said("battery", sample({ battery: pack }))]).toEqual(["剩余 4 小时 5 分", "30 分钟后充满", "已接通电源，未在充电", "电量 82%"]);
 });
 test("存的里面认不得的、重复的、放不下的去掉", () => {
   expect(readPieces("cpu.text x.y cpu.lines cpu.text free.text")).toEqual(["cpu.text", "free.text"]);

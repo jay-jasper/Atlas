@@ -49,10 +49,10 @@ export async function loadBars(): Promise<void> {
 
 interface Item { id: string; title: string; note?: string; symbol?: string; icon?: string; image?: string; keys?: string | null; on?: boolean; off?: boolean; items?: Item[] }
 const LINE: Item = { id: "", title: "" };
-/** 工具运行时给的菜单，停了就回到清单里写的。 */
+/** 工具运行时给的菜单，用户停用、出错了就回到清单里写的；没事自己停下的留着。 */
 const given = signal<Record<string, BarEntry[]>>({});
 export const giveMenu = (tool: string, menu: BarEntry[], which = "") => given.update((all) => ({ ...all, [keyOf(tool, which)]: menu }));
-/** 工具停了：运行时给的菜单和图标都不要了。 */
+/** 停用、出错了：运行时给的菜单和图标都不要了。 */
 export function dropMenu(tool: string): void {
   const rest = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([id]) => id.split("#")[0] !== tool));
   given.update(rest);

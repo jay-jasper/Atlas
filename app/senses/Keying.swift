@@ -297,7 +297,7 @@ final class KeyDesk {
         case .ask(let what):
             guard let found, let job = rules.first(where: { $0.all.contains { $0.id == what.id } })?.job else { return event }
             guarded = found.combo.flags
-            let plain = what.how == .hold ? job.words("按住才生效", "Hold to confirm") : job.words("再按一次才生效", "Press again to confirm")
+            let plain = what.how == .hold ? job.words("按住以确认", "Hold to confirm") : job.words("再按一次以确认", "Press again to confirm")
             card.show(found.combo.signs, (found.rule.words ?? plain).replacingOccurrences(of: "{app}", with: front.app?.localizedName ?? ""), what)
             guard what.how == .hold else { return nil }
             DispatchQueue.main.asyncAfter(deadline: .now() + what.seconds) { [weak self] in

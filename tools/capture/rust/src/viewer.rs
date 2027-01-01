@@ -41,7 +41,7 @@ fn show(image: Pixels, scale: f64, at: Option<Rect>, job: Job) -> Result<()> {
     let place = window_at(at, ((w * fit).max(400.0 * k), (h * fit).max(120.0 * k) + BAR * k));
     let title = title(&job);
     let me = Rc::new(RefCell::new(Viewer { image, job, surface: Surface::default(), sheet: None, from: None, pressing: None, mouse: None }));
-    let win = Win::open(me, &title, place, Look { framed: true, top: true, ..Look::default() }).ok_or_else(|| Problem::new("开不了窗口", "Couldn’t open a window"))?;
+    let win = Win::open(me, &title, place, Look { framed: true, top: true, ..Look::default() }).ok_or_else(|| Problem::new("无法打开窗口", "Couldn’t open a window"))?;
     win.focus();
     Ok(())
 }
@@ -49,7 +49,7 @@ fn show(image: Pixels, scale: f64, at: Option<Rect>, job: Job) -> Result<()> {
 pub fn redact(image: Pixels, scale: f64, at: Option<Rect>, faces: bool, done: impl Fn(&Pixels, char) -> Result<()> + 'static) -> Result<()> {
     // 出错就说，不当成“没有发现”
     let (image, all) = aside(move || { let all = see::all(&image).and_then(|seen| Ok((seen, if faces { see::faces(&image)? } else { vec![] }))); (image, all) })?;
-    let (seen, faces) = all.map_err(|p| Problem(format!("{}{}", say("没能检查这张图：", "Couldn’t check this image: "), p.0)))?;
+    let (seen, faces) = all.map_err(|p| Problem(format!("{}{}", say("无法检查这张图片：", "Couldn’t check this image: "), p.0)))?;
     let found = found(&seen.lines, &seen.codes.iter().map(|c| c.1).collect::<Vec<_>>(), &faces);
     show(image, scale, at, Job::Cover { found, new: None, done: Box::new(done) })
 }
@@ -63,10 +63,10 @@ pub fn read(image: Pixels, scale: f64, at: Option<Rect>, astray: bool) -> Result
 }
 fn title(job: &Job) -> String {
     match job {
-        Job::Read { .. } => say("拖着选字，按 Ctrl+C 复制", "Drag to select text, then press Ctrl+C"),
+        Job::Read { .. } => say("拖动选择文字，按 Ctrl+C 复制", "Drag to select text, then press Ctrl+C"),
         Job::Cover { found, .. } => match found.iter().filter(|f| f.on).count() {
-            0 => say("没有找到要遮的。拖一下，自己遮", "Nothing sensitive found. Drag to cover something yourself"),
-            n => say(format!("遮住 {n} 处，发出去前再看一遍。点一下取消，拖一下加一处"), format!("{n} covered. Check it before you share. Click to uncover, drag to add")),
+            0 => say("未找到敏感内容。拖动可手动遮盖", "Nothing sensitive found. Drag to cover something yourself"),
+            n => say(format!("已遮盖 {n} 处，分享前请检查。点击可取消，拖动可添加"), format!("{n} covered. Check before you share. Click to uncover, drag to add")),
         },
     }
 }
@@ -88,7 +88,7 @@ impl Viewer {
         let ((w, h), k) = (win.inside(), win.dpi());
         let names = match &self.job {
             Job::Cover { .. } => vec![('s', say("保存", "Save")), ('c', say("复制", "Copy"))],
-            Job::Read { some, .. } => vec![('j', say("接成段落再复制", "Copy as paragraphs")), ('a', if some.is_empty() { say("复制全部", "Copy all") } else { say("复制选中的", "Copy selection") })],
+            Job::Read { some, .. } => vec![('j', say("合并为段落并复制", "Copy as paragraphs")), ('a', if some.is_empty() { say("复制全部", "Copy all") } else { say("复制所选内容", "Copy selection") })],
         };
         let mut x = f64::from(w) / k - 12.0;
         let mut out: Vec<_> = names.into_iter().rev().map(|(key, name)| {

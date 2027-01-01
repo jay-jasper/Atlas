@@ -5,12 +5,12 @@
     "en": "Window management"
   },
   "summary": {
-    "zh": "用快捷键、拖到屏幕边或点菜单栏摆窗口，键和屏幕边都能自己定，整套窗口也能存下来一起放回去",
-    "en": "Place windows with shortcuts, screen edges or the menu bar. Set your own keys and edges, and bring back whole sets at once"
+    "zh": "通过快捷键、屏幕边缘或菜单栏排列窗口，快捷键和屏幕边缘均可自定，还可以保存并恢复整套窗口布局",
+    "en": "Place windows with shortcuts, screen edges or the menu bar. Customize the shortcuts and edges, and save and restore whole layouts"
   },
   "about": {
-    "zh": "左右半屏、三等分、四角、居中，一个快捷键就位。打开就能看到你的窗口和你设的每个键，点一下试试，点键就能改。想不起来是哪个键，叫出键位图，再按一个键就放好。\n\n也可以把窗口拖到屏幕边上。每条边、每个角放什么自己定，一条边最多分四段，两块屏幕相接的那条边也能用。还能打开居中线，或者按住 ⇧ 拖进你自己画的位置。\n\n拖标题栏太远？按住你设的键，在窗口任意地方都能拖动、改大小。贴到半屏以后，会问你另一半放什么；并排的两个窗口，拉中间的线一起变。\n\n把一整套窗口存成布局，起个名字、设个快捷键，以后一下全部回到原位，没开的应用也会打开。打开开关以后，插拔显示器，窗口也会自己回去。\n\n从 Rectangle 换过来的，快捷键可以直接导入。",
-    "en": "Halves, thirds, corners or centered: one shortcut and the window is in place. Open it to see your window next to every shortcut you’ve set. Click a position to try it, or click a shortcut to change it. Can’t remember one? Bring up the key map and press a single key.\n\nYou can also drag windows to the screen edges. Choose what each edge and corner does, split an edge into up to four parts, and use the edge between two displays too. Turn on center lines, or hold ⇧ to drop a window into a position you drew.\n\nHold a key of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. It puts everything back and opens apps that aren’t running. It can also put windows back when you plug displays in or out.\n\nComing from Rectangle? Import your shortcuts."
+    "zh": "左右半屏、三等分、四角、居中，按一个快捷键即可完成。打开后可以看到你的窗口和已设置的所有快捷键，点击位置可试用，点击快捷键可修改。忘记快捷键时，可以显示键位图，再按一个键即可放置窗口。\n\n也可以将窗口拖到屏幕边缘。每条边、每个角对应的位置都可以自定，每条边最多分为四段，两台显示器相接的边也可以使用。还可以开启居中线，或按住 ⇧ 拖入你绘制的位置。\n\n按住设置的按键，可以在窗口任意位置拖动或调整大小。窗口贴靠到半屏后，会提示选择另一半的窗口；拖动并排窗口中间的分隔线，两侧会一起调整。\n\n可以将整套窗口保存为布局，并设置名称和快捷键，之后一键恢复，未打开的应用也会自动打开。还可以设置在连接或断开显示器后，自动恢复窗口位置。\n\n如果之前使用 Rectangle，可以直接导入快捷键。",
+    "en": "Halves, thirds, corners or centered: one shortcut puts the window in place. Open it to see your window next to every shortcut you’ve set. Click a position to try it, or click a shortcut to change it. Can’t remember one? Show the key map and press a single key.\n\nYou can also drag windows to the screen edges. Choose what each edge and corner does, split an edge into up to four parts, and use the edge between two displays too. Turn on center lines, or hold ⇧ to drop a window into a position you drew.\n\nHold keys of your choice to move or resize from anywhere inside a window. After you fill one half, it offers windows for the other, and side-by-side windows resize together.\n\nSave a whole set of windows as a layout with its own name and shortcut. Restoring it puts every window back and opens apps that aren’t running. It can also put windows back when you connect or disconnect displays.\n\nComing from Rectangle? Import your shortcuts."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -125,8 +125,8 @@
     {
       "id": "keys",
       "title": {
-        "zh": "叫出键位图",
-        "en": "Show the key map"
+        "zh": "显示键位图",
+        "en": "Show key map"
       },
       "icon": "assets/keys.svg",
       "hotkey": "ctrl+alt+/",
@@ -158,8 +158,8 @@
     {
       "id": "layout-save",
       "title": {
-        "zh": "把现在的窗口存成布局",
-        "en": "Save windows as a layout"
+        "zh": "将当前窗口存为布局",
+        "en": "Save windows as layout"
       },
       "icon": "assets/layout-save.svg",
       "keywords": [
@@ -700,7 +700,7 @@
     {
       "id": "move-left",
       "title": {
-        "zh": "靠到左边",
+        "zh": "移到左边缘",
         "en": "Move to left edge"
       },
       "icon": "assets/move-left.svg"
@@ -708,7 +708,7 @@
     {
       "id": "move-right",
       "title": {
-        "zh": "靠到右边",
+        "zh": "移到右边缘",
         "en": "Move to right edge"
       },
       "icon": "assets/move-right.svg"
@@ -716,7 +716,7 @@
     {
       "id": "move-up",
       "title": {
-        "zh": "靠到上边",
+        "zh": "移到上边缘",
         "en": "Move to top edge"
       },
       "icon": "assets/move-up.svg"
@@ -724,7 +724,7 @@
     {
       "id": "move-down",
       "title": {
-        "zh": "靠到下边",
+        "zh": "移到下边缘",
         "en": "Move to bottom edge"
       },
       "icon": "assets/move-down.svg"
@@ -732,8 +732,8 @@
     {
       "id": "grid",
       "title": {
-        "zh": "选一块地方放窗口",
-        "en": "Pick an area"
+        "zh": "选择区域放置窗口",
+        "en": "Choose an area for the window"
       },
       "icon": "assets/grid.svg",
       "keywords": [
@@ -744,7 +744,7 @@
     {
       "id": "tile",
       "title": {
-        "zh": "整理本屏",
+        "zh": "排列此屏幕上的窗口",
         "en": "Arrange windows on this display"
       },
       "icon": "assets/tile.svg",
@@ -757,8 +757,8 @@
     {
       "id": "columns",
       "title": {
-        "zh": "并排本屏的窗口",
-        "en": "Put windows side by side"
+        "zh": "并排此屏幕上的窗口",
+        "en": "Arrange windows side by side"
       },
       "icon": "assets/columns.svg",
       "keywords": [
@@ -780,8 +780,8 @@
     {
       "id": "flip",
       "title": {
-        "zh": "翻看叠着的窗口",
-        "en": "Flip through stacked windows"
+        "zh": "切换重叠的窗口",
+        "en": "Cycle through stacked windows"
       },
       "icon": "assets/flip.svg",
       "keywords": [
@@ -794,7 +794,7 @@
     {
       "id": "minimize-all",
       "title": {
-        "zh": "最小化本屏所有窗口",
+        "zh": "最小化此屏幕上的所有窗口",
         "en": "Minimize all windows on this display"
       },
       "icon": "assets/minimize-all.svg",
@@ -806,8 +806,8 @@
     {
       "id": "stash",
       "title": {
-        "zh": "收到屏幕边",
-        "en": "Tuck away at the edge"
+        "zh": "收起到屏幕边缘",
+        "en": "Tuck away at the screen edge"
       },
       "icon": "assets/stash.svg",
       "keywords": [
@@ -819,8 +819,8 @@
     {
       "id": "unstash",
       "title": {
-        "zh": "放回所有收起的窗口",
-        "en": "Bring back tucked-away windows"
+        "zh": "恢复所有收起的窗口",
+        "en": "Restore tucked-away windows"
       },
       "icon": "assets/unstash.svg",
       "keywords": [
@@ -846,8 +846,8 @@
     {
       "id": "on-top",
       "title": {
-        "zh": "窗口置顶或取消",
-        "en": "Keep window on top, or stop"
+        "zh": "置顶或取消置顶窗口",
+        "en": "Keep window on top or stop"
       },
       "icon": "assets/on-top.svg",
       "platforms": [
@@ -881,7 +881,7 @@
     {
       "id": "import-rectangle",
       "title": {
-        "zh": "导入 Rectangle 的快捷键",
+        "zh": "导入 Rectangle 快捷键",
         "en": "Import shortcuts from Rectangle"
       },
       "icon": "assets/import-rectangle.svg",
@@ -895,11 +895,11 @@
       "id": "edge",
       "type": "switch",
       "title": {
-        "zh": "拖到屏幕边缘时摆放窗口",
+        "zh": "拖到屏幕边缘时放置窗口",
         "en": "Place windows when dragged to a screen edge"
       },
       "note": {
-        "zh": "系统自己的贴靠开着时，以系统的为准",
+        "zh": "系统自带的平铺功能开启时，以系统为准",
         "en": "When the system’s own tiling is on, it is used instead"
       },
       "default": true
@@ -912,8 +912,8 @@
         "en": "Show center lines while dragging"
       },
       "note": {
-        "zh": "靠近屏幕正中时出线，松手就对准",
-        "en": "Lines appear near the middle of the screen. Let go to line up"
+        "zh": "靠近屏幕中央时显示参考线，松手即可对齐",
+        "en": "Lines appear near the center of the screen. Release to align"
       },
       "default": false
     },
@@ -921,7 +921,7 @@
       "id": "areas",
       "type": "switch",
       "title": {
-        "zh": "按住 ⇧ 拖，放进自己画的位置",
+        "zh": "按住 ⇧ 拖动，放入自定位置",
         "en": "Hold ⇧ while dragging to use your own positions"
       },
       "default": false
@@ -930,11 +930,11 @@
       "id": "hold",
       "type": "switch",
       "title": {
-        "zh": "按住 ⌃⌥ 不动，显示键位图",
-        "en": "Hold ⌃⌥ still to show the key map"
+        "zh": "按住 ⌃⌥ 显示键位图",
+        "en": "Hold ⌃⌥ to show the key map"
       },
       "note": {
-        "zh": "读屏软件开着时不启用",
+        "zh": "开启屏幕朗读软件时不启用",
         "en": "Off while a screen reader is on"
       },
       "default": false
@@ -943,12 +943,12 @@
       "id": "throw",
       "type": "switch",
       "title": {
-        "zh": "按住 ⌃⌥ 甩窗口",
+        "zh": "按住 ⌃⌥ 轻甩以放置窗口",
         "en": "Hold ⌃⌥ and flick to place a window"
       },
       "note": {
-        "zh": "朝左、右、上、下或四角移动指针再松开。读屏软件开着时不启用",
-        "en": "Move the pointer left, right, up, down or to a corner, then let go. Off while a screen reader is on"
+        "zh": "向左、右、上、下或四角移动指针后松开。开启屏幕朗读软件时不启用",
+        "en": "Move the pointer left, right, up, down or to a corner, then release. Off while a screen reader is on"
       },
       "default": true
     },
@@ -956,30 +956,30 @@
       "id": "again",
       "type": "select",
       "title": {
-        "zh": "连按同一个快捷键",
-        "en": "Press the same shortcut again"
+        "zh": "重复按同一快捷键时",
+        "en": "When you repeat a shortcut"
       },
       "default": "size",
       "options": [
         {
           "value": "size",
           "title": {
-            "zh": "换大小",
+            "zh": "更改大小",
             "en": "Change size"
           }
         },
         {
           "value": "screen",
           "title": {
-            "zh": "去下一块屏幕",
-            "en": "Go to the next display"
+            "zh": "移到下一个屏幕",
+            "en": "Move to next display"
           }
         },
         {
           "value": "same",
           "title": {
             "zh": "不变",
-            "en": "Stay"
+            "en": "Keep in place"
           }
         }
       ]
@@ -988,8 +988,8 @@
       "id": "assist",
       "type": "switch",
       "title": {
-        "zh": "贴到半屏后，选另一半放什么",
-        "en": "After filling one half, choose a window for the other"
+        "zh": "贴靠到半屏后，选择另一半的窗口",
+        "en": "After filling one half, choose a window for the other half"
       },
       "default": true
     },
@@ -997,7 +997,7 @@
       "id": "link",
       "type": "switch",
       "title": {
-        "zh": "并排的窗口一起调大小",
+        "zh": "同时调整并排窗口的大小",
         "en": "Resize side-by-side windows together"
       },
       "default": true
@@ -1006,11 +1006,11 @@
       "id": "drag",
       "type": "select",
       "title": {
-        "zh": "按住这些键，在窗口任意处拖动",
+        "zh": "按住以下按键，可在窗口任意位置拖动",
         "en": "Hold these keys to drag from anywhere in a window"
       },
       "note": {
-        "zh": "右键拖动是改大小",
+        "zh": "按住右键拖动可调整大小",
         "en": "Drag with the right button to resize"
       },
       "default": "off",
@@ -1018,7 +1018,7 @@
         {
           "value": "off",
           "title": {
-            "zh": "不用",
+            "zh": "关闭",
             "en": "Off"
           }
         },
@@ -1049,12 +1049,12 @@
       "id": "swipe",
       "type": "switch",
       "title": {
-        "zh": "在标题栏上两指轻扫",
+        "zh": "在标题栏上双指轻扫",
         "en": "Swipe with two fingers on the title bar"
       },
       "note": {
-        "zh": "左右是半屏，上是铺满，下是最小化。会和浏览器的标签栏冲突",
-        "en": "Left or right for halves, up to fill, down to minimize. Clashes with browser tab bars"
+        "zh": "左右为半屏，上为铺满，下为最小化。可能与浏览器标签栏冲突",
+        "en": "Left or right for halves, up to fill, down to minimize. May conflict with browser tab bars"
       },
       "default": false
     },
@@ -1062,11 +1062,11 @@
       "id": "gap",
       "type": "number",
       "title": {
-        "zh": "窗口之间留多少",
+        "zh": "窗口间距",
         "en": "Gap between windows"
       },
       "note": {
-        "zh": "单位是点",
+        "zh": "单位为点",
         "en": "In points"
       },
       "default": 0
@@ -1075,11 +1075,11 @@
       "id": "margin",
       "type": "number",
       "title": {
-        "zh": "离屏幕边多远",
+        "zh": "与屏幕边缘的距离",
         "en": "Distance from the screen edges"
       },
       "note": {
-        "zh": "单位是点",
+        "zh": "单位为点",
         "en": "In points"
       },
       "default": 0
@@ -1088,12 +1088,12 @@
       "id": "displays",
       "type": "switch",
       "title": {
-        "zh": "插拔显示器后放回去",
-        "en": "Put windows back when displays change"
+        "zh": "连接或断开显示器后恢复窗口位置",
+        "en": "Restore windows when displays change"
       },
       "note": {
-        "zh": "每种显示器组合各记一套，每 30 秒记一次",
-        "en": "Remembers windows for each set of displays every 30 seconds"
+        "zh": "每种显示器组合分别记录，每 30 秒更新一次",
+        "en": "Saves window positions for each set of displays every 30 seconds"
       },
       "default": false
     },
@@ -1101,23 +1101,23 @@
       "id": "ignore",
       "type": "apps",
       "title": {
-        "zh": "不管的应用",
-        "en": "Apps to leave alone"
+        "zh": "忽略的应用",
+        "en": "Ignored apps"
       },
       "default": []
     }
   ],
   "permissions": {
     "windows.control": {
-      "zh": "移动、缩放、最小化你的窗口，看到窗口的标题，在放回布局时打开没开的应用，并认出你用鼠标和触控板做的窗口手势",
-      "en": "Move, resize and minimize your windows, see their titles, open apps that are missing from a layout, and notice window gestures made with the mouse or trackpad"
+      "zh": "移动、缩放和最小化窗口，读取窗口标题，在恢复布局时打开未运行的应用，并识别鼠标和触控板的窗口手势",
+      "en": "Moves, resizes and minimizes your windows, reads their titles, opens apps that are missing from a layout, and recognizes window gestures made with the mouse or trackpad"
     }
   },
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "点开是一张小屏幕，点哪放哪，拖一块就占那一块",
-      "en": "Opens a small screen: click where the window should go, or drag out an area"
+      "zh": "点击打开屏幕示意图，点击位置即可放置窗口，拖选区域可自定大小",
+      "en": "Click to open a small map of your screen, then click where the window should go or drag to select an area"
     },
     "suggested": false,
     "menu": [

@@ -69,11 +69,11 @@ export function Glance(props: GlanceProps) {
   const box = (frame: Rect) => ({ position: "absolute" as const, left: frame[0] * WIDTH, top: frame[1] * height(), width: frame[2] * WIDTH, height: frame[3] * height() });
   return (
     <View style={{ padding: 14, gap: 12 }}>
-      <Text testID="title" style={{ fontFamily: front() && named() ? "system-ui" : undefined, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{front() && named() ? named() : front() ? say(`把“${front()!.name}”放到`, `Place ${front()!.name}`) : say("没有找到能放的窗口", "No window to place")}</Text>
+      <Text testID="title" style={{ fontFamily: front() && named() ? "system-ui" : undefined, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{front() && named() ? named() : front() ? say(`将“${front()!.name}”放置到`, `Place ${front()!.name}`) : say("没有可放置的窗口", "No window to place")}</Text>
       <View
         {...pan.panHandlers}
         accessible
-        accessibilityLabel={say("点哪放哪，拖一块就占那一块", "Click where the window should go, or drag out an area")}
+        accessibilityLabel={say("点击放置窗口，或拖选区域", "Click where the window should go, or drag to select an area")}
         onMouseMove={(e) => {
           if (held) return;
           const id = zoneAt(share(e.position.x, e.position.y));
@@ -91,17 +91,17 @@ export function Glance(props: GlanceProps) {
         <Each of={props.saved.slice(0, 12)} key={(one) => one.id}>{(one) => <Thumb title={one().title} frame={previewOf(one(), area())} own over={(on) => { hint.set(on ? previewOf(one(), area()) : null); named.set(on ? [one().title, shownKey(one().id)].filter(Boolean).join("  ") : null); }} onPress={() => props.use(one())} />}</Each>
       </View>
       <If when={props.layouts.length}>
-        <View role="group" accessibilityLabel={say("整套布局", "Layouts")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <View role="group" accessibilityLabel={say("布局", "Layouts")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Each of={props.layouts.slice(0, 6)} key={(one) => one.id}>{(one) => <View style={{ maxWidth: WIDTH }}><Act symbol="rectangle.3.group" title={one().title} onPress={() => props.layout(one().id)} /></View>}</Each>
         </View>
       </If>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
         <Act bare symbol="arrow.uturn.backward" title={say("还原", "Restore")} onPress={() => props.move("restore")} />
         <Act bare symbol="rectangle.center.inset.filled" title={say("居中", "Center")} onPress={() => props.move("center")} />
-        <If when={(front()?.screens.length ?? 1) > 1}><Act bare symbol="display.2" title={say("去下一块屏幕", "Next display")} onPress={() => props.move("next-screen")} /></If>
-        <Act bare symbol="square.grid.2x2" title={say("整理本屏", "Arrange windows on this display")} onPress={() => props.tile(false)} />
-        <Act bare symbol="rectangle.split.3x1" title={say("并排本屏的窗口", "Put windows side by side")} onPress={() => props.tile(true)} />
-        <If when={front()}>{(one) => <Act bare symbol="nosign" on={skipped() || undefined} title={skipped() ? say(`又可以动“${one().name}”`, `Let Atlas move ${one().name}`) : say(`以后不动“${one().name}”`, `Leave ${one().name} alone`)} onPress={() => props.leave({ id: one().app, name: one().name })} />}</If>
+        <If when={(front()?.screens.length ?? 1) > 1}><Act bare symbol="display.2" title={say("移到下一个屏幕", "Next display")} onPress={() => props.move("next-screen")} /></If>
+        <Act bare symbol="square.grid.2x2" title={say("排列此屏幕上的窗口", "Arrange windows on this display")} onPress={() => props.tile(false)} />
+        <Act bare symbol="rectangle.split.3x1" title={say("并排此屏幕上的窗口", "Arrange windows side by side")} onPress={() => props.tile(true)} />
+        <If when={front()}>{(one) => <Act bare symbol="nosign" on={skipped() || undefined} title={skipped() ? say(`允许移动“${one().name}”`, `Let Atlas move ${one().name}`) : say(`忽略“${one().name}”`, `Ignore ${one().name}`)} onPress={() => props.leave({ id: one().app, name: one().name })} />}</If>
         <View style={{ flex: 1 }} />
         <Act title={say("窗口管理", "Open window")} onPress={() => props.more()} />
       </View>

@@ -247,10 +247,10 @@ fn settle(controller: &ICoreWebView2Controller, url: &str, room: Area, n: usize,
 /// 网页为什么打不开，给用户看的。
 fn reason(why: COREWEBVIEW2_WEB_ERROR_STATUS) -> &'static str {
     match why {
-        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => words("没有连上网络", "No internet connection"),
-        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => words("找不到这个网站", "The site couldn’t be found"),
-        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => words("网站太久没有回应", "The site took too long to respond"),
-        COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE | COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => words("连不上这个网站", "Couldn’t connect to the site"),
+        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => words("未连接网络", "No internet connection"),
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => words("找不到此网站", "The site couldn’t be found"),
+        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => words("网站响应超时", "The site took too long to respond"),
+        COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE | COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => words("无法连接此网站", "Couldn’t connect to the site"),
         COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT => words("网站的证书有问题", "The site’s certificate isn’t valid"),
         _ => words("网站出错了", "Something went wrong"),
     }
@@ -463,7 +463,7 @@ pub fn open(data: &Value, work: &Work) -> Done {
         for (n, event) in set.films.1.try_iter() {
             let Some(Wall { what: What::Film(film), pane, ready, .. }) = walls.get_mut(n) else { continue };
             match event {
-                MF_MEDIA_ENGINE_EVENT_ERROR => problem(Some(words("系统放不了这个视频的格式", "Windows can’t play this video format"))),
+                MF_MEDIA_ENGINE_EVENT_ERROR => problem(Some(words("系统不支持此视频格式", "Windows can’t play this video format"))),
                 MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA => film.fill(pane.at),
                 _ => {
                     film.fill(pane.at);

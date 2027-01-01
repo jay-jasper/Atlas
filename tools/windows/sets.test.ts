@@ -17,7 +17,7 @@ test("先配标题一样的，再按顺序，任意窗口拿剩下最前面的",
 });
 test("没放好的写出是谁、为什么，太多就说还有几个", () => {
   const missed = [1, 2, 3].map((at) => ({ at, slot: { ...slot("a"), name: `应用${at}` }, why: "没开" }));
-  expect(sayDone({ moved: 2, missed })).toBe("2 个放好了。应用1：没开；应用2：没开；还有 1 个，在“布局”页里看");
+  expect(sayDone({ moved: 2, missed })).toBe("已放置 2 个。应用1：没开；应用2：没开；还有 1 个，可在“布局”页面查看");
 });
 test("拖一格的边：贴着的跟着让；不挨着的、别的屏的不动；挤得太小就不让了", () => {
   const at = (app: string, frame: Rect, screen = "A"): Slot => ({ ...slot(app), frame, screen });

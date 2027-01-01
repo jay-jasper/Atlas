@@ -5,12 +5,12 @@
     "en": "System commands"
   },
   "summary": {
-    "zh": "锁屏、深色模式、Wi-Fi、废纸篓、系统设置的哪一页，打几个字就到",
+    "zh": "输入几个字，即可锁屏、切换深色模式和 Wi-Fi、清空废纸篓，或打开系统设置的任意页面",
     "en": "Lock, dark mode, Wi-Fi, the Trash and any page of System Settings, a few letters away"
   },
   "about": {
-    "zh": "锁屏、睡眠、清空废纸篓，打几个字就做，不用去菜单里找。\n\n要退出的应用能勾着一起退，总要开着的可以定好留下。磁盘能只推一块，推不出来时告诉你是谁在用。\n\n深色模式、麦克风、Wi-Fi、蓝牙、桌面图标，都在一页里开关，亮着就是开。\n\n想改一项系统设置，记不得在哪一页？搜名字，直接打开那一页。\n\n常用的可以各设一个快捷键。",
-    "en": "Lock the screen, sleep or empty the Trash by typing a few letters.\n\nTick the apps you want to quit together, and keep the ones you always need. Eject one disk at a time, and if it won’t come out, see what’s using it.\n\nDark mode, microphone, Wi-Fi, Bluetooth and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
+    "zh": "锁屏、睡眠、清空废纸篓，输入几个字即可执行，不必在菜单里查找。\n\n可以选择多个应用一起退出，需要一直打开的应用可以设为保留。磁盘可以单独推出，无法推出时会显示正在使用它的程序。\n\n深色模式、麦克风、Wi-Fi、蓝牙和桌面图标的开关集中在一页，亮起表示已打开。\n\n想更改系统设置，却忘了在哪一页？搜索名称，直接打开对应页面。\n\n常用的命令可以分别设置快捷键。",
+    "en": "Lock the screen, sleep or empty the Trash by typing a few letters.\n\nSelect the apps you want to quit together, and choose which ones always stay open. Eject one disk at a time, and if it won’t come out, see what’s using it.\n\nDark mode, microphone, Wi-Fi, Bluetooth and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -138,7 +138,7 @@
     {
       "id": "mic",
       "title": {
-        "zh": "静音或打开麦克风",
+        "zh": "静音或取消静音麦克风",
         "en": "Mute or unmute microphone"
       },
       "icon": "assets/mic.svg",
@@ -176,7 +176,7 @@
     {
       "id": "sleep",
       "title": {
-        "zh": "让电脑睡眠",
+        "zh": "睡眠",
         "en": "Sleep"
       },
       "icon": "assets/sleep.svg",
@@ -338,35 +338,35 @@
       "id": "keep",
       "type": "apps",
       "title": {
-        "zh": "全部退出时，留着这些",
-        "en": "Keep these when quitting all"
+        "zh": "全部退出时保留的应用",
+        "en": "Apps to keep when quitting all"
       },
       "default": []
     }
   ],
   "permissions": {
     "system.power": {
-      "zh": "你点了才锁屏、睡眠、注销、重启、关机",
-      "en": "Locks, sleeps, logs out, restarts or shuts down when you ask"
+      "zh": "仅在你操作时锁屏、睡眠、退出登录、重新启动或关机",
+      "en": "Locks, sleeps, logs out, restarts or shuts down only when you ask"
     },
     "system.switches": {
-      "zh": "看和改你点的那几个开关",
-      "en": "Shows system switches and changes the ones you press"
+      "zh": "查看系统开关，并更改你点击的开关",
+      "en": "Reads system switches and changes the ones you click"
     },
     "system.disks": {
-      "zh": "列出能推出的磁盘，推出你选的，推不出来时看是谁在用",
+      "zh": "列出可推出的磁盘，推出你选择的磁盘，无法推出时查找正在使用它的程序",
       "en": "Lists disks, ejects the ones you pick, and finds what’s using one that won’t eject"
     },
     "system.trash": {
-      "zh": "数废纸篓里有几项，你确认以后清空",
+      "zh": "统计废纸篓里的项目数量，并在你确认后清空",
       "en": "Counts items in the Trash and empties it after you confirm"
     },
     "apps.read": {
-      "zh": "列出开着的应用，让你挑着退出",
+      "zh": "列出已打开的应用，供你选择退出",
       "en": "Lists open apps so you can pick which to quit"
     },
     "apps.control": {
-      "zh": "退出你选的应用，隐藏其他应用",
+      "zh": "退出你选择的应用，隐藏其他应用",
       "en": "Quits the apps you pick and hides the others"
     }
   }

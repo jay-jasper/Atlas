@@ -28,7 +28,7 @@ export const now = (): Options => ({ ...FIRST, ...options() });
 const drafts = signal<Record<string, Partial<Script>>>({});
 export const all = computed(() => scripts().map((one) => ({ ...one, ...drafts()[one.id] })));
 export const byId = (id: string | null) => all().find((one) => one.id === id);
-export const nameOf = (one: Script) => one.title.trim() || (one.text.split("\n").map((line) => marksOf(line).reduceRight((s, m) => s.slice(0, m.from) + s.slice(m.to), line).split(/[。！？!?]|\. /)[0]!.trim()).find(Boolean) ?? "").slice(0, 40) || say("没写标题", "Untitled");
+export const nameOf = (one: Script) => one.title.trim() || (one.text.split("\n").map((line) => marksOf(line).reduceRight((s, m) => s.slice(0, m.from) + s.slice(m.to), line).split(/[。！？!?]|\. /)[0]!.trim()).find(Boolean) ?? "").slice(0, 40) || say("未命名", "Untitled");
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 export function edit(id: string, next: Partial<Script>): void {
@@ -36,7 +36,7 @@ export function edit(id: string, next: Partial<Script>): void {
   clearTimeout(timer);
   timer = setTimeout(() => void flush().catch((error: unknown) => {
     console.warn(String(error));
-    toast(say("稿子没存上，先别关窗口", "Couldn’t save the script. Keep the window open"), true);
+    toast(say("未能保存稿子，请先不要关闭窗口", "Couldn’t save the script. Don’t close the window yet."), true);
   }), 500);
 }
 /** 马上存好。没存成会抛错，没存的还留着。 */
@@ -104,7 +104,7 @@ export async function change(next: Partial<Options>): Promise<void> {
 }
 /** 从第几个字开始念。 */
 export async function start(script: Script | undefined, at = 0): Promise<void> {
-  if (!script?.text.trim()) return toast(say("这份稿是空的", "This script is empty"), true);
+  if (!script?.text.trim()) return toast(say("这份稿子是空的", "This script is empty"), true);
   await options.ready;
   await flush();
   await last.set(script.id);
@@ -137,7 +137,7 @@ export async function again(): Promise<void> {
 export const lastId = () => last();
 export const need = (what: "pause" | "faster" | "slower" | "back") => async () => {
   if (strip.on()) await tell((now) => now.press(what));
-  else toast(say("提词器没有开着", "The teleprompter isn’t open"), true);
+  else toast(say("提词器未打开", "The teleprompter isn’t open"), true);
 };
 /** 开着就当场换；没开着就记下来，下次照这个走。 */
 export async function toggleFollow(): Promise<void> {
@@ -145,7 +145,7 @@ export async function toggleFollow(): Promise<void> {
   await options.ready;
   const mode = now().mode === "follow" ? "even" : "follow";
   await pick(mode);
-  toast(mode === "follow" ? say("跟读打开了，下次念稿时你念到哪它跟到哪", "Following is on. Next time it keeps pace with your voice") : say("跟读关了，改回匀速", "Following is off. Back to steady scrolling"));
+  toast(mode === "follow" ? say("跟读已打开，下次会随你的朗读滚动", "Follow me is on. Next time the script scrolls with your voice.") : say("跟读已关闭，改为匀速滚动", "Follow me is off. Scrolling is steady again."));
 }
 
 /** 跟读准备得怎么样了。`mic` 是麦克风许没许，`ask` 是还没问过。 */

@@ -21,7 +21,7 @@ fn find(file: &str, name: &'static str) -> Option<usize> {
     unsafe { GetProcAddress(LoadLibraryExW(&HSTRING::from(file), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?, PCSTR(name.as_ptr())) }.map(|at| at as usize)
 }
 fn missing() -> Error {
-    Error::new(E_NOTIMPL, say("这台电脑没有装媒体功能包。到设置的“可选功能”里加上再试", "The Media Feature Pack isn’t installed on this PC. Add it under Optional features in Settings, then try again"))
+    Error::new(E_NOTIMPL, say("这台电脑未安装媒体功能包。请在设置的“可选功能”中添加后重试", "The Media Feature Pack isn’t installed on this PC. Add it under Optional features in Settings, then try again"))
 }
 mod raw {
     use super::*;

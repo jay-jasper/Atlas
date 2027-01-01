@@ -22,6 +22,11 @@ use windows::{
     core::{PCWSTR, w},
 };
 
+#[path = "drops.rs"]
+mod drops;
+#[path = "imports_rules.rs"]
+mod imports_rules;
+
 /// Mac 上要证明在主线程，这里靠消息窗口保证。
 pub type Main = ();
 
@@ -128,6 +133,7 @@ fn limbo() -> HWND {
 }
 
 pub fn make(_: Main, options: AppOptions) -> Result<Rc<AppView>, String> {
+    drops::hear();
     let view = AppView::new(Some(limbo()), options).map_err(|e| e.message())?;
     // 工具引擎里没有这个组件，不然一个工具能把别的工具画出来
     view.register_component("atlas.tool", Rc::new(|_: ComponentContext| -> Box<dyn NativeComponent> { Box::new(Nothing) }));

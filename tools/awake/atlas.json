@@ -5,15 +5,15 @@
     "en": "Stay awake"
   },
   "summary": {
-    "zh": "让电脑别睡，到点自己停",
-    "en": "Keep your Mac awake until you say so"
+    "zh": "让电脑保持唤醒，到时间自动停止",
+    "en": "Keep your computer awake, and stop automatically at the time you set"
   },
   "about": {
-    "zh": "下载、备份、跑长任务的时候，不让电脑睡着，到你定的时间自己停。\n\n可以定多久、到几点，也可以等某个应用退出、等下载文件夹里的东西下完，或者插着电时一直别睡。图标能放到菜单栏，点一下就开关，开着时写着还剩多久。\n\n屏幕可以照常变黑，只是电脑不睡。没插电时，电量低到你设的数就自动停，不会把电耗光。合上盖子电脑还是会睡。",
-    "en": "Keep the computer awake for a download, a backup or a long job, and let it stop by itself at the time you set.\n\nPick how long or until when, wait for an app to quit or for your downloads to finish, or stay awake for as long as it’s plugged in. Put the icon in the menu bar to turn it on and off with a click and see how much time is left.\n\nThe screen can still turn off as usual. On battery, it stops once the charge drops to the level you choose. Closing the lid still puts your Mac to sleep."
+    "zh": "下载、备份或运行耗时任务时，让电脑保持唤醒，到你设置的时间自动停止。\n\n可以设置时长或结束时间，也可以等待某个应用退出、下载完成，或在接通电源时一直保持唤醒。图标可以添加到菜单栏，点击即可开关，并显示剩余时间。\n\n屏幕仍可以照常关闭，只是电脑不会睡眠。使用电池时，电量低于你设置的值会自动停止。合上盖子后，电脑仍会睡眠。",
+    "en": "Keep your computer awake during a download, a backup or a long task, and have it stop automatically at the time you set.\n\nSet a duration or an end time, wait for an app to quit or for downloads to finish, or stay awake for as long as it’s plugged in. Add the icon to the menu bar to turn it on and off with a click and see how much time is left.\n\nThe display can still turn off as usual. On battery, it stops once the charge drops below the level you choose. Closing the lid still puts your computer to sleep."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "system",
   "platforms": [
     "macos",
@@ -42,8 +42,8 @@
     {
       "id": "toggle",
       "title": {
-        "zh": "开关保持唤醒",
-        "en": "Turn staying awake on or off"
+        "zh": "开启或关闭保持唤醒",
+        "en": "Turn keep awake on or off"
       },
       "mode": "action",
       "icon": "assets/toggle.svg",
@@ -58,8 +58,8 @@
     {
       "id": "downloads",
       "title": {
-        "zh": "下载完再睡",
-        "en": "Sleep after downloads finish"
+        "zh": "下载完成前保持唤醒",
+        "en": "Stay awake until downloads finish"
       },
       "mode": "action",
       "icon": "assets/downloads.svg",
@@ -73,7 +73,7 @@
     {
       "id": "plugged",
       "title": {
-        "zh": "插着电时别睡",
+        "zh": "接通电源时保持唤醒",
         "en": "Stay awake while plugged in"
       },
       "mode": "action",
@@ -105,11 +105,11 @@
       "id": "screen",
       "type": "switch",
       "title": {
-        "zh": "屏幕也一直亮着",
+        "zh": "同时保持屏幕常亮",
         "en": "Keep the display on too"
       },
       "note": {
-        "zh": "关掉以后屏幕照常变黑，电脑不睡",
+        "zh": "关闭后，屏幕可以照常关闭，电脑仍保持唤醒",
         "en": "When off, the display can sleep while your Mac stays awake"
       },
       "default": true
@@ -118,32 +118,32 @@
       "id": "battery",
       "type": "number",
       "title": {
-        "zh": "没插电时，电量低于多少就停",
-        "en": "Stop on battery below this percentage"
+        "zh": "使用电池时，电量低于此值则停止（%）",
+        "en": "On battery, stop below this level (%)"
       },
       "default": 20
     }
   ],
   "permissions": {
     "system.awake": {
-      "zh": "让系统先别睡眠",
+      "zh": "让系统暂不睡眠",
       "en": "Asks the system not to sleep"
     },
     "apps.read": {
-      "zh": "列出开着的应用，等你选的那个退出",
-      "en": "Lists open apps and waits for the one you pick to quit"
+      "zh": "列出正在运行的应用，并等待你选择的应用退出",
+      "en": "Lists open apps and waits for the one you choose to quit"
     },
     "files.read:~/Downloads": {
-      "zh": "选了“下载完再睡”，看下载文件夹里有没有没下完的",
-      "en": "If you choose to wait for downloads, checks your Downloads folder for unfinished files"
+      "zh": "选择“下载完成前保持唤醒”时，检查下载文件夹中未完成的文件",
+      "en": "When you choose “Stay awake until downloads finish”, checks your Downloads folder for unfinished files"
     }
   },
   "menuBar": {
     "icon": "assets/bar.svg",
     "command": "toggle",
     "note": {
-      "zh": "点一下就不让电脑睡，再点一下停；开着时杯子是满的，旁边写还剩多久",
-      "en": "Click to keep your Mac awake, click again to stop. While it’s on, the cup is full and shows the time left"
+      "zh": "点击让电脑保持唤醒，再点击停止。开启时杯子是满的，圆环和旁边的字是剩余时间，滚动滚轮增减 5 分钟",
+      "en": "Click to keep your Mac awake, and click again to stop. While it’s on, the cup is full and a ring and text show the time left. Scroll to add or remove 5 minutes"
     },
     "menu": [
       {
@@ -191,11 +191,14 @@
       {
         "command": "start",
         "title": {
-          "zh": "别的时间…",
-          "en": "Another time…"
+          "zh": "其他时间…",
+          "en": "Other time…"
         },
         "symbol": "ellipsis.circle"
       }
+    ],
+    "hears": [
+      "scroll"
     ]
   }
 }

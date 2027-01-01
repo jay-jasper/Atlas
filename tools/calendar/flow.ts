@@ -60,11 +60,11 @@ export function subject<T extends Timed>(all: T[], now: number, how: Beside): { 
 export interface Showing { how: Beside; /** 不写标题。 */ plain: boolean; /** 看不看得到日历。 */ allowed: boolean }
 export function barOf(all: Timed[], now: number, { how, plain, allowed }: Showing): BarContent {
   const date = `${new Date(now).getDate()}.calendar`;
-  if (!allowed) return { parts: [{ symbol: date }], tip: say("还看不到你的日历", "Your calendars aren’t visible yet") };
+  if (!allowed) return { parts: [{ symbol: date }], tip: say("尚无法读取你的日历", "Can’t read your calendars yet") };
   const one = subject(all, now, how);
   const write = (when: string) => {
     if (!one || plain) return when;
-    const title = short(one.event.title || say("没有名字", "Untitled"), Math.min(16, 23 - when.length));
+    const title = short(one.event.title || say("未命名", "Untitled"), Math.min(16, 23 - when.length));
     return one.before ? `${when} ${title}` : `${title} ${when}`;
   };
   const soon = one ?? subject(all, now, "next");
@@ -83,10 +83,10 @@ export function menuOf(all: Timed[], now: number, plain: boolean): BarItem[] {
   const name = (e: Timed, n: number) => (!plain ? say(`加入“${short(e.title, 32)}”`, `Join “${short(e.title, 32)}”`) : near.length > 1 ? say(`加入第 ${n + 1} 场`, `Join meeting ${n + 1}`) : say("加入会议", "Join meeting"));
   return [
     ...near.map((e, n) => ({ id: `join ${keyOf(e)}`, title: name(e, n), symbol: "video" })),
-    ...near.map((e, n) => ({ id: `copy ${keyOf(e)}`, title: near.length > 1 ? (plain ? say(`复制第 ${n + 1} 场的链接`, `Copy link ${n + 1}`) : say(`复制“${short(e.title)}”的链接`, `Copy the link to “${short(e.title)}”`)) : say("复制会议链接", "Copy the meeting link"), symbol: "link" })),
+    ...near.map((e, n) => ({ id: `copy ${keyOf(e)}`, title: near.length > 1 ? (plain ? say(`复制第 ${n + 1} 场的链接`, `Copy link ${n + 1}`) : say(`复制“${short(e.title)}”的链接`, `Copy the link to “${short(e.title)}”`)) : say("复制会议链接", "Copy meeting link"), symbol: "link" })),
     ...(near.length ? ["-"] : []),
     { id: "new", title: say("新建日程", "New event"), symbol: "plus.circle" }, "-",
     { command: "desk", symbol: "macwindow" }, { command: "month", symbol: "calendar" }, { command: "soon", symbol: "clock" }, "-",
-    { id: "plain", title: say("菜单栏不写标题", "Leave out titles"), symbol: "eye.slash", on: plain }, { command: "calendars", symbol: "checklist" },
+    { id: "plain", title: say("菜单栏不显示标题", "Hide titles"), symbol: "eye.slash", on: plain }, { command: "calendars", symbol: "checklist" },
   ];
 }

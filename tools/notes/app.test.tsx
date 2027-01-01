@@ -35,7 +35,7 @@ test("输入法选字时不接列表", async () => {
 });
 test("看排好的样子时点方框打勾，复制同时给原文和排版", async () => {
   const { app, act, copied, now } = await writing("- [ ] 买菜\n- [x] 洗碗");
-  await act("看排好的样子");
+  await act("预览");
   await app.press("role:checkbox >> nth=0");
   await app.wait(100);
   expect([await now(), copied.at(-1)!.html!.includes("☑ 买菜")]).toEqual(["- [x] 买菜\n- [x] 洗碗", true]);

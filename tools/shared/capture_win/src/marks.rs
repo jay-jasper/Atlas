@@ -20,7 +20,7 @@ impl Kind {
         Kind::ALL.into_iter().find(|k| k.key() == key)
     }
     pub fn name(self) -> String {
-        let (zh, en) = [("方框", "Rectangle"), ("圆", "Ellipse"), ("箭头", "Arrow"), ("直线", "Line"), ("画笔", "Pen"), ("荧光笔", "Highlighter"), ("文字", "Text"), ("编号", "Number"), ("遮住", "Cover up"), ("马赛克，只挡一眼", "Mosaic, hides at a glance only"), ("聚光灯", "Spotlight"), ("放大镜", "Magnifier")][self as usize];
+        let (zh, en) = [("方框", "Box"), ("圆形", "Oval"), ("箭头", "Arrow"), ("直线", "Line"), ("画笔", "Pen"), ("荧光笔", "Highlighter"), ("文字", "Text"), ("编号", "Number"), ("遮盖", "Cover up"), ("马赛克（可能被还原）", "Mosaic (can be undone)"), ("聚光灯", "Spotlight"), ("放大镜", "Magnifier")][self as usize];
         say(zh, en)
     }
     /// 工具条上的先后：直接摆出来的在前，收起来的在后。

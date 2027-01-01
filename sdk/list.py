@@ -5,7 +5,7 @@
 import json, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-source = {path.name: path.read_text() for path in sorted((root / "sdk/src").glob("*.ts*")) if ".test." not in path.name}
+source = {path.name: path.read_text() for path in sorted((root / "sdk/src").glob("*.ts*")) if ".test." not in path.name and path.name not in ("test.ts", "needs.ts")}
 rules = (root / "app/ext/atlas-native/src/tools/permissions.rs").read_text()
 CALLS = dict(re.findall(r'^    \("([\w.]+)", "([\w.]*)"\),', rules, re.M))
 names = (root / "app/locales/app.yml").read_text()
@@ -33,17 +33,25 @@ def needs_of(call):
 
 # 分组和先后。一组里写对象的名字，`=` 后面是单独的函数
 GROUPS = [
-    ("文件和硬盘", "files caches"), ("图、声音和屏幕", "image vision screen audio speech language sounds media =keep =release"),
-    ("上网和密钥", "net share secrets rates =allowAddress =addAddress =openLink =probe"), ("命令和脚本", "shell program"),
-    ("应用和进程", "apps processes"), ("这台电脑", "system input"), ("窗口和屏幕上的东西", "windows overlay =closePanel"),
+    ("文件和硬盘", "files table caches"), ("图、声音和屏幕", "image vision screen audio speech language sounds media =keep =release"),
+    ("上网和密钥", "net signIn share secrets rates =allowAddress =addAddress =openLink =probe"), ("命令和脚本", "shell shortcuts program"),
+    ("应用和进程", "apps processes"), ("这台电脑", "system displays input"), ("窗口和屏幕上的东西", "windows spaces overlay =closePanel"),
     ("剪贴板和文字", "clipboard queue triggers selection =insert =copyText =results"),
     ("AI 和编程助手", "ai agents"), ("浏览器、信息、访达菜单", "browser links messages menus"),
     ("告诉用户", "activity notify schedule menuBar widget =toast =ask =setProblem =working"),
     ("存东西", "db sync =setting =changeSetting =saveSetting"), ("命令和别的工具", "commands tools =openCommand =openWindow"),
 ]
 # 开发包自己在背后用的，工具不用管
-INSIDE = set("schedule.done tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
+INSIDE = set("ai.used schedule.done tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
 trouble = []
+# 每项权限都要有中英文的说法，和权限页上的图标
+icons = (root / "app/src/ui/Permissions.tsx").read_text()
+icons = icons[icons.index("const SYMBOLS"):]
+for one in sorted({*CALLS.values()} - {""}):
+    if f"\npermission.{one}:\n" not in names:
+        trouble.append(f"{one} 在 app.yml 里没有说法")
+    if not re.search(rf'(?<![\w."]){re.escape(one)}: "|"{re.escape(one)}": "', icons):
+        trouble.append(f"{one} 在 Permissions.tsx 里没有图标")
 
 
 def close(text, at):
@@ -133,7 +141,7 @@ COMMENT = r"(?:/\*\*((?:(?!\*/).)*)\*/\n)?"
 def alone(name, near=None):
     """单独的函数，先在 `near` 里找。重载的把几段说明接起来。"""
     for text in [near, *source.values()] if near else source.values():
-        found = list(re.finditer(rf"^{COMMENT}(?:export )?(?:async )?(?:const|function) {name}\b", text, re.M | re.S))
+        found = list(re.finditer(rf"^{COMMENT}{re.escape(name) if "." in name else rf"(?:export )?(?:async )?(?:const|function) {name}"}\b", text, re.M | re.S))
         if found:
             last = found[-1]
             end = re.search(r"\n(?=\S)(?![})\]])", text[last.end():])
@@ -237,5 +245,40 @@ if "--check" not in sys.argv:
     roll.write_text(fresh)
 elif not roll.exists() or roll.read_text() != fresh:
     trouble.append(f"{roll.relative_to(root)} 旧了，运行 sdk/list.py")
+# 假 Atlas（`atlas-sdk/test`）照这份拦权限、给空的回答：每个调用要哪项权限、给什么、路径在哪一栏
+def gives(call):
+    """从写法里的 `call<类型>("名字"` 认它给什么。"""
+    for code in source.values():
+        at = code.find(f'("{call}"')
+        while at > 0:
+            if code[at - 1] == ">":
+                depth, start = 0, at - 1
+                while start >= 0:
+                    depth += (code[start] == ">" and code[start - 1] != "=") - (code[start] == "<")
+                    if depth == 0:
+                        break
+                    start -= 1
+                kind = code[start + 1:at - 1].strip()
+                if kind in ("void", "null", "unknown", "T") or re.search(r"\| (null|undefined)$", kind):
+                    return ""
+                if kind.endswith("[]"):
+                    return "list"
+                return {"boolean": "yes", "number": "number", "string": "text"}.get(kind, "thing")
+            at = code.find(f'("{call}"', at + 1)
+    return ""
+
+
+def fields(call):
+    found = re.findall(r'\("(\w+)", Touch::(\w+)\)', TOUCHES.get(call, ""))
+    return " ".join(f"{name}:{'beside' if kind == 'Beside' else 'write' if 'Write' in kind else 'read'}" for name, kind in found)
+
+
+rows = "".join(f'  "{name}": {json.dumps([needs, gives(name)] + ([fields(name)] if fields(name) else []))},\n' for name, needs in sorted(CALLS.items()))
+table = root / "sdk/src/needs.ts"
+made = f"// 由 sdk/list.py 从 permissions.rs 和 works.rs 生成，不要手改。每个调用：要哪项权限、给什么、路径在哪一栏。\nexport const CALLS: Record<string, [needs: string, gives: string, touches?: string]> = {{\n{rows}}};\n"
+if "--check" not in sys.argv:
+    table.write_text(made)
+elif not table.exists() or table.read_text() != made:
+    trouble.append("sdk/src/needs.ts 旧了，运行 sdk/list.py")
 print("\n".join(trouble) or f"docs/SDK.md：{sum(line.startswith('| `') for line in lines)} 种写法")
 sys.exit(bool(trouble))

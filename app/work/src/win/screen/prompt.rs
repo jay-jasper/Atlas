@@ -210,7 +210,7 @@ impl Prompt {
     fn listen(&mut self, work: Option<&Work>) {
         if self.mode() == "follow" {
             self.fallen = true;
-            self.notice = Some((words("Windows 上还不能跟读，现在先匀速走", "Following your voice isn’t available on Windows yet. Scrolling steadily for now").into(), false));
+            self.notice = Some((words("Windows 上暂不支持跟读，目前匀速滚动", "Following your voice isn’t available on Windows yet. Scrolling steadily for now").into(), false));
         }
         self.dirty = true;
         if self.mode() == "even" || !self.going && self.counting.is_none() {
@@ -223,7 +223,7 @@ impl Prompt {
     }
     fn failed(&mut self, code: &str) {
         let denied = code == "denied:microphone";
-        let why = if denied { words("没有麦克风权限，先匀速走", "No microphone access. Scrolling steadily") } else { words("没有找到麦克风，现在先匀速走", "No microphone found. Scrolling steadily for now") };
+        let why = if denied { words("没有麦克风权限，将匀速滚动", "No microphone access. Scrolling steadily") } else { words("没有找到麦克风，目前匀速滚动", "No microphone found. Scrolling steadily for now") };
         (self.fallen, self.notice) = (true, Some((why.into(), denied)));
         self.listen(None);
     }
@@ -263,7 +263,7 @@ impl Prompt {
             Some("slower") => return self.act(Act::Slower, work),
             Some("back") => return self.act(Act::Back, work),
             Some("follow") => {
-                self.notice = Some((words("Windows 上还不能跟读", "Following your voice isn’t available on Windows yet").into(), false));
+                self.notice = Some((words("Windows 上暂不支持跟读", "Following your voice isn’t available on Windows yet").into(), false));
                 self.dirty = true;
                 return;
             }
@@ -325,12 +325,12 @@ impl Prompt {
         let script = &self.page.script;
         let n = (self.at as usize).min(script.tokens.len());
         if n >= script.tokens.len() {
-            return words("念完了", "The end").into();
+            return words("已读完", "The end").into();
         }
         let left = (script.left[n] / self.o.pace) as u64;
         let time = format!("{}:{:02}", left / 60, left % 60);
-        let time = if chinese() { format!("还要 {time}") } else { format!("{time} left") };
-        if self.mode() == "voice" { format!("{}{time}", words("出声才走，", "Moves as you speak, ")) } else { time }
+        let time = if chinese() { format!("剩余 {time}") } else { format!("{time} left") };
+        if self.mode() == "voice" { format!("{}{time}", words("随声音滚动，", "Moves as you speak, ")) } else { time }
     }
 
     // MARK: 画

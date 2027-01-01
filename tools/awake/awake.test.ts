@@ -21,7 +21,8 @@ async function shown(settings: object = {}) {
   const run = async (command: string, text?: string) => { await app.host.send("run", { command, input: text === undefined ? null : { text } } as never); await app.wait(40); await hold(); };
   const battery = (now: object) => say(power.at(-1)!, { say: now });
   const change = async (next: object) => { await app.host.send("settings", next as never); await app.wait(40); await hold(); };
-  return { held, did, run, battery, change, say, last: (name: string) => did[name]?.at(-1) };
+  const scroll = async (...steps: number[]) => { await Promise.all(steps.map((one) => app.host.send("barScroll", { steps: one } as never))); await app.wait(120); };
+  return { held, did, run, battery, change, say, scroll, last: (name: string) => did[name]?.at(-1) };
 }
 const ON = { icon: "assets/bar-on.svg" };
 
@@ -56,4 +57,20 @@ test("用户定好的不会被自动化换掉；改设置马上生效；电量�
   const [next] = held.keys();
   await say(next!, { ended: "failed:restarted" });
   expect(last("menuBar.set").parts).toBe(undefined);
+});
+test("滚轮加减时间，不重新拿“保持唤醒”；没定时间的、没开着的滚了没用", async () => {
+  const { held, run, scroll, last } = await shown({ screen: true, battery: 20 });
+  await scroll(3);
+  expect([held.size, last("menuBar.set").parts]).toEqual([0, undefined]);
+  await run("toggle", "60");
+  const [first] = held.keys();
+  const [, ring, text] = last("menuBar.set").parts;
+  expect([ring.ring > 0.99, text.text]).toEqual([true, "1 时 0 分"]);
+  await scroll(1, 1);
+  expect([last("menuBar.set").parts[2].text, [...held.keys()]]).toEqual(["1 时 10 分", [first!]]);
+  await scroll(-100);
+  expect([last("menuBar.set").parts[2].text, held.size]).toEqual(["5 分", 1]);
+  await run("toggle", "0");
+  await scroll(2);
+  expect(last("menuBar.set").parts.length).toBe(1);
 });

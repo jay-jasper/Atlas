@@ -7,6 +7,8 @@ use sha2::{Digest, Sha256};
 mod system;
 #[cfg(target_os = "macos")]
 pub use system::draw;
+#[cfg(windows)]
+pub use system::dropped;
 pub use system::{access, count, marks, pixels, png, pooled, read, thumbnail, write};
 
 /// 一条内容超过这么多就不记。

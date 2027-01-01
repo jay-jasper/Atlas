@@ -656,7 +656,7 @@ impl Switch {
         let mut acts = vec![];
         match step {
             Step::Close if one.spot == Spot::Away => {
-                self.sorry = self.say("它在别的桌面，先切过去再关", "It’s on another desktop. Switch to it first");
+                self.sorry = self.say("窗口在其他桌面，请先切换过去再关闭", "It’s on another desktop. Switch to it before closing");
                 return self.redraw();
             }
             Step::Close => {
@@ -737,11 +737,11 @@ impl Switch {
         }
         let text = &self.typing.text;
         match (self.typing.busy(), text.is_empty(), self.list.is_empty()) {
-            (true, true, _) => self.say("找窗口：接着打字", "Find a window: keep typing"),
-            (true, _, true) => if self.chinese { format!("没有窗口叫“{text}”") } else { format!("No window matches “{text}”") },
-            (true, ..) => if self.chinese { format!("找：{text}") } else { format!("Find: {text}") },
-            _ if self.list.len() > 40 => self.say("窗口很多，直接打字更快　　W 关窗口　　Q 退出", "Lots of windows. Typing is quicker     W close     Q quit"),
-            _ => self.say("打字就能找　　W 关窗口　　M 最小化　　H 全收起来　　Q 退出", "Type to find     W close     M minimize     H minimize all     Q quit"),
+            (true, true, _) => self.say("查找窗口：继续输入", "Find a window: keep typing"),
+            (true, _, true) => if self.chinese { format!("没有匹配“{text}”的窗口") } else { format!("No window matches “{text}”") },
+            (true, ..) => if self.chinese { format!("查找：{text}") } else { format!("Find: {text}") },
+            _ if self.list.len() > 40 => self.say("窗口较多，输入名称查找更快　　W 关闭窗口　　Q 退出", "Lots of windows. Typing is quicker     W close     Q quit"),
+            _ => self.say("输入以查找　　W 关闭窗口　　M 最小化　　H 全部最小化　　Q 退出", "Type to find     W close     M minimize     H minimize all     Q quit"),
         }
     }
     /// 标题里已经有应用名的，不再写一遍。
@@ -832,11 +832,11 @@ mod tests {
     fn typing_finds_and_remembers() {
         let mut one = opened(four());
         one.hit(Hit::Type('g'), 1, 0.3);
-        assert_eq!((ids(&one).len(), one.note()), (4, "找：g".into()));
+        assert_eq!((ids(&one).len(), one.note()), (4, "查找：g".into()));
         one.hit(Hit::Type('w'), 1, 0.4);
         assert_eq!(ids(&one), [4], "gw 是购物");
         one.hit(Hit::Type('x'), 1, 0.5);
-        assert_eq!((ids(&one), one.note()), (vec![], "没有窗口叫“gwx”".into()));
+        assert_eq!((ids(&one), one.note()), (vec![], "没有匹配“gwx”的窗口".into()));
         assert_eq!(one.hit(Hit::Turn(Way::Left), 1, 0.5), []);
         for _ in 0..3 {
             one.hit(Hit::Erase, 1, 0.6);
@@ -882,7 +882,7 @@ mod tests {
         assert_eq!(ids(&one), [1, 3]);
         one.hit(Hit::Type('/'), 1, 7.0);
         one.hit(Hit::Type('w'), 1, 7.1);
-        assert_eq!(one.note(), "没有窗口叫“w”", "按过 / 以后 W 只是字");
+        assert_eq!(one.note(), "没有匹配“w”的窗口", "按过 / 以后 W 只是字");
         // 关掉最后一个就收起来，松手不再切
         let mut one = opened(vec![pane(1, 1, "一")]);
         one.hit(Hit::Type('w'), 1, 1.0);
@@ -891,7 +891,7 @@ mod tests {
         let mut one = opened(vec![pane(1, 1, "一"), Pane { spot: Spot::Away, ..pane(2, 2, "二") }]);
         one.hit(Hit::Type('w'), 1, 1.0);
         assert_eq!(one.tick(true, 1.5), [Do::Draw]);
-        assert!(one.note().starts_with("它在别的桌面") && !one.closable(1));
+        assert!(one.note().starts_with("窗口在其他桌面") && !one.closable(1));
     }
     #[test]
     fn what_was_typed_is_told_apart() {

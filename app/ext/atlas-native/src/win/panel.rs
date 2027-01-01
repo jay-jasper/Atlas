@@ -61,6 +61,11 @@ unsafe fn show(wanted: &Wanted) -> windows::core::Result<Vec<PathBuf>> {
             let types = HSTRING::from(types.join(";"));
             dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(types.as_ptr()), pszSpec: PCWSTR(types.as_ptr()) }])?;
         }
+        if let Some(from) = &wanted.from
+            && let Ok(folder) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(from.as_os_str()), None)
+        {
+            _ = dialog.SetDefaultFolder(&folder); // 用户上次停在别处的，还从那里开始
+        }
         dialog.Show(None)?;
         let found = dialog.GetResults()?;
         (0..found.GetCount()?).map(|i| found.GetItemAt(i)).filter_map(|item| item.map(|item| path(&item)).transpose()).collect()

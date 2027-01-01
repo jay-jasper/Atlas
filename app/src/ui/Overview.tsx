@@ -116,7 +116,7 @@ function Mine(props: Go & { tool: Tool; run: MainProps["run"] }) {
         </View>
       </View>
       <View role="button" accessibilityLabel={t("overview.manageOne", { name: props.tool.name })} onPress={() => props.go("tools", props.tool.id)} hoverStyle={{ backgroundColor: c().selected }} style={{ width: 28, height: 28, marginRight: 8, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
-        <Symbol name="slider.horizontal.3" size={12} color={c().sub} or="⋯" />
+        <Symbol name="slider.horizontal.3" size={12} color={c().sub} />
       </View>
     </View>
   );

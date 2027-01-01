@@ -3,6 +3,7 @@
 import { type InputRef, type JSX, nativeComponent, platform, Scroll, signal, Text, View, type ViewStyle } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { look, problem } from "./host";
+import { sign } from "./signs";
 import { Tune } from "./Tune";
 
 /** 顶栏多高，红绿灯在里面。 */
@@ -24,9 +25,11 @@ export const inkOn = (color: string) => (1.05 / (light(color) + 0.05) >= 3 ? "#F
 export const fade = (color: string, opacity: number) => color.slice(0, 7) + Math.round(opacity * 255).toString(16).padStart(2, "0");
 
 const NativeSymbol = nativeComponent<{ name: string; size: number; color: string }>("atlas.symbol", { props: ["name", "size", "color"] });
-/** 系统符号，只有 Mac 有；只作装饰，旁边要有字或者 `accessibilityLabel`。它不接点击，不然点在图标正中，外面的按钮收不到。 */
+/** 系统符号，写 Mac 的名字；Windows 上换成系统图标字体里意思最近的，没有的不画。只作装饰，旁边要有字或者 `accessibilityLabel`。它不接点击，不然点在图标正中，外面的按钮收不到。 */
 export function Symbol(props: { name: string; size?: number; color?: string }) {
-  return <If when={platform.os === "macos"}><NativeSymbol name={props.name} size={props.size ?? 14} color={props.color ?? page().sub} style={{ pointerEvents: "none" }} /></If>;
+  const size = () => props.size ?? 14;
+  const color = () => props.color ?? page().sub;
+  return <If when={platform.os === "macos"} else={<If when={sign(props.name)}>{(one) => <Text style={{ fontFamily: one().font, fontSize: size() + 1, lineHeight: size() + 3, color: color(), pointerEvents: "none" }}>{one().text}</Text>}</If>}><NativeSymbol name={props.name} size={size()} color={color()} style={{ pointerEvents: "none" }} /></If>;
 }
 
 /** 整个窗口：左边侧栏（可以没有），右边内容。 */

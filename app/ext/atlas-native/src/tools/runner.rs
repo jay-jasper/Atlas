@@ -40,6 +40,12 @@ fn whose(view: &nsh_platform_macos::objc2_app_kit::NSView) -> Option<String> {
     ENGINES.with_borrow(|all| all.iter().find(|(_, engine)| std::ptr::eq(&*engine.view(), view)).map(|(id, _)| id.clone()))
 }
 
+/// 这个窗口是哪个工具的整个界面。
+#[cfg(windows)]
+fn whose(window: ::windows::Win32::Foundation::HWND) -> Option<String> {
+    ENGINES.with_borrow(|all| all.iter().find(|(_, engine)| engine.hwnd() == window).map(|(id, _)| id.clone()))
+}
+
 /// 正在运行的引擎，没有就启动。起不来返回 `None`，并告诉界面。
 fn engine(mtm: Main, id: &str) -> Option<Rc<AppView>> {
     if let Some(running) = ENGINES.with_borrow(|all| all.get(id).cloned()) {

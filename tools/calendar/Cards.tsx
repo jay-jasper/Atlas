@@ -26,7 +26,7 @@ export function Pop(props: { card: Card; size: { width: number; height: number }
   const { card } = props;
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
-      <View role="button" accessibilityLabel={say("关掉", "Close")} onPress={props.close} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
+      <View role="button" accessibilityLabel={say("关闭", "Close")} onPress={props.close} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
       <View role="dialog" class={look().font} onPress={() => {}} onLayout={({ bounds }) => height.set(bounds.size.height)} style={{ position: "absolute", left: left(), top: top(), width: CARD, maxHeight: props.size.height - 20, borderRadius: 14, overflow: "hidden", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.1)}, 0 14px 40px rgba(0, 0, 0, 0.28)` }}>
         <If when={"draft" in card}><Compose draft={(props.card as { draft: Draft }).draft} change={props.change} close={props.close} /></If>
         <If when={"event" in card}><Details at={(card as { event: { id: string; start: number } }).event} drop={(card as { drop?: boolean }).drop} close={props.close} /></If>
@@ -73,18 +73,18 @@ function Rest(props: { value: Omit<Fields, "title">; /** 备注太长，这里�
         <Row label={say("重复", "Repeat")}><Choices<Often> label={say("重复", "Repeat")} value={v().repeat} options={[...OFTEN, ...(props.custom ? ["other" as const] : [])].map((value) => ({ value, title: oftenName(value) }))} onChange={(repeat) => props.change({ repeat })} /></Row>
         <Row label={say("日历", "Calendar")}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: tint(calendars().find((c) => c.id === v().calendar) ?? { color: "" }) }} />
-          <Choices label={say("放进哪份日历", "Calendar")} value={v().calendar} options={calendars().filter((c) => c.writable).map((c) => ({ value: c.id, title: c.title }))} onChange={(calendar) => props.change({ calendar })} />
+          <Choices label={say("日历", "Calendar")} value={v().calendar} options={calendars().filter((c) => c.writable).map((c) => ({ value: c.id, title: c.title }))} onChange={(calendar) => props.change({ calendar })} />
         </Row>
       </View>
       <Input autoCorrect={false} accessibilityLabel={say("地点", "Location")} placeholder={say("地点，或会议链接", "Location or meeting link")} value={v().place} onChange={({ value }) => props.change({ place: value })} style={{ ...field(), height: 30 }} />
-      <If when={!props.cut} else={<Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("备注很长，要改它去“日历”里", "The notes are long. Edit them in Calendar")}</Text>}>
+      <If when={!props.cut} else={<Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("备注较长，请在“日历”中编辑", "The notes are long. Edit them in Calendar")}</Text>}>
         <Input multiline accessibilityLabel={say("备注", "Notes")} placeholder={say("备注", "Notes")} value={v().notes} onChange={({ value }) => props.change({ notes: value })} style={{ ...field(), height: 62, paddingVertical: 7 }} />
       </If>
     </>
   );
 }
 
-const why = (error: unknown) => (error instanceof Error && error.message ? error.message : say("没写进去，再试一次", "That didn’t go through. Try again"));
+const why = (error: unknown) => (error instanceof Error && error.message ? error.message : say("未能保存，请重试", "Couldn’t save that. Try again"));
 /** 出错写在卡片里，不是弹一条就没了。 */
 const Wrong = (props: { text: string }) => <If when={props.text}>{(text) => <View role="alert" style={{ padding: 10, gap: 8, borderRadius: 9, flexDirection: "row", backgroundColor: page().selected }}><Symbol name="exclamationmark.triangle.fill" size={12} color={accent()} /><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().text }}>{text()}</Text></View>}</If>;
 
@@ -111,19 +111,19 @@ function Compose(props: { draft: Draft; change: (draft: Draft) => void; close: (
     <Scroll>
       <View style={{ padding: 16, gap: 12 }}>
         <View style={{ gap: 3 }}>
-          <Input autoFocus autoCorrect={false} accessibilityLabel={say("写一句", "Describe it")} placeholder={say("例如 明天下午三点 评审", "Such as review tomorrow 3pm")} value={d().words} onChange={({ value }) => props.change({ ...d(), words: value })} onSubmit={() => void put()} style={{ height: 32, fontSize: 17, fontWeight: 600, color: page().text, placeholderColor: page().sub, outlineWidth: 0 }} />
+          <Input autoFocus autoCorrect={false} accessibilityLabel={say("输入描述", "Describe it")} placeholder={say("例如“明天下午三点 评审”", "Event, such as “review tomorrow 3pm”")} value={d().words} onChange={({ value }) => props.change({ ...d(), words: value })} onSubmit={() => void put()} style={{ height: 32, fontSize: 17, fontWeight: 600, color: page().text, placeholderColor: page().sub, outlineWidth: 0 }} />
           <If when={e().found}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, numberOfLines: 2, color: accent() }}>{e().title ? say(`时间认出来了，记成“${e().title}”`, `Got the time. It’ll be called “${e().title}”`) : say("时间认出来了，还差要做什么", "Got the time. Now add what it is")}</Text>
-              <Act title={say("照原话写", "Keep my words")} onPress={() => props.change({ ...d(), literal: true })} />
+              <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, numberOfLines: 2, color: accent() }}>{e().title ? say(`已识别时间，标题为“${e().title}”`, `Time recognized. The title is “${e().title}”`) : say("已识别时间，请继续输入标题", "Time recognized. Now type a title")}</Text>
+              <Act title={say("使用原文", "Use my text as is")} onPress={() => props.change({ ...d(), literal: true })} />
             </View>
           </If>
         </View>
         <Rest value={{ ...e(), calendar: d().calendar, place: d().place, notes: d().notes }} change={change} />
         <Wrong text={wrong()} />
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-          <Act title={say("不加了", "Cancel")} onPress={props.close} />
-          <Act strong title={say("加进日历", "Add")} onPress={put} />
+          <Act title={say("取消", "Cancel")} onPress={props.close} />
+          <Act strong title={say("添加到日历", "Add")} onPress={put} />
         </View>
       </View>
     </Scroll>
@@ -140,13 +140,13 @@ function Which(props: Asked & { done: () => void; cancel: () => void }) {
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: 600, numberOfLines: 2, color: page().text }}>{set ? say(`“${event.title}”会重复，改哪几次？`, `“${event.title}” repeats. Which ones?`) : say(`“${event.title}”会重复，删哪几次？`, `“${event.title}” repeats. Delete which?`)}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{whole ? say("日历和重复方式要从这次起一起改。以前的不动", "Calendar and repeat change from this one on. Earlier ones stay") : say("“以后都”是从这次起的每一次，以前的不动", "“All later” starts with this one. Earlier ones stay")}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: 600, numberOfLines: 2, color: page().text }}>{set ? say(`“${event.title}”是重复日程，要更改哪些？`, `“${event.title}” repeats. Change which?`) : say(`“${event.title}”是重复日程，要删除哪些？`, `“${event.title}” repeats. Delete which?`)}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{whole ? say("更改日历或重复方式时，会应用到这次及以后的日程，之前的不变", "Changes to the calendar or repeat apply to this one and all later ones. Earlier ones stay the same") : say("更改以后的日程时，会包括这一次，之前的不变", "“All later” includes this one. Earlier ones stay the same")}</Text>
       </View>
       <View style={{ gap: 8 }}>
-        <If when={!whole}><Act title={set ? say("只改这一次", "Only this one") : say("只删这一次", "Delete only this one")} onPress={() => go(false)} /></If>
-        <Act title={set ? say("以后都改", "This and all later") : say("以后都删", "Delete this and all later")} onPress={() => go(true)} />
-        <Act title={say("算了", "Cancel")} onPress={props.cancel} />
+        <If when={!whole}><Act title={set ? say("仅更改这一次", "Only this one") : say("仅删除这一次", "Delete only this one")} onPress={() => go(false)} /></If>
+        <Act title={set ? say("更改这次及以后", "This and all later") : say("删除这次及以后", "Delete this and all later")} onPress={() => go(true)} />
+        <Act title={say("取消", "Cancel")} onPress={props.cancel} />
       </View>
       <Wrong text={wrong()} />
     </View>
@@ -195,21 +195,21 @@ export function Details(props: { at: { id: string; start: number }; drop?: boole
             <If when={next()} else={
               <View style={{ padding: 16, gap: 12 }}>
                 <View style={{ gap: 5 }}>
-                  <Text style={{ userSelect: "text", fontSize: 17, lineHeight: 23, fontWeight: 600, numberOfLines: 5, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
+                  <Text style={{ userSelect: "text", fontSize: 17, lineHeight: 23, fontWeight: 600, numberOfLines: 5, color: page().text }}>{e().title || say("未命名", "Untitled")}</Text>
                   <Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{whenText(e())}</Text>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
                     <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: tint(e()) }} />
-                    <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{[e().calendar, e().guests ? say(`${e().guests} 位参加人`, `${e().guests} guests`) : "", e().writable ? "" : say("只能看", "read only")].filter(Boolean).join(say("，", ", "))}</Text>
+                    <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{[e().calendar, e().guests ? say(`${e().guests} 位参与者`, `${e().guests} guests`) : "", e().writable ? "" : say("只读", "read only")].filter(Boolean).join(say("，", ", "))}</Text>
                   </View>
                 </View>
                 <If when={e().link}><View style={{ flexDirection: "row" }}><Act strong title={say("加入会议", "Join meeting")} symbol="video" onPress={() => perform(() => enter(e()))} /></View></If>
                 <If when={e().place && !e().place.startsWith("http")}><View style={{ flexDirection: "row", gap: 7 }}><Symbol name="mappin.and.ellipse" size={12} /><Text style={{ flex: 1, userSelect: "text", fontSize: 13, lineHeight: 18, color: page().text }}>{e().place}</Text></View></If>
                 <If when={e().notes}>{(notes) => <Text style={{ userSelect: "text", fontSize: 12, lineHeight: 18, numberOfLines: 8, color: page().sub }}>{notes()}</Text>}</If>
-                <If when={sure()}><Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{say("删掉以后能撤销，但参加人带不回来", "You can undo this, but the guests won’t come back")}</Text></If>
+                <If when={sure()}><Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{say("删除后可以撤销，但参与者无法恢复", "You can undo this, but the guests can’t be restored")}</Text></If>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  <If when={!sure()} else={<><Act title={say("还是删掉", "Delete anyway")} onPress={() => drop(e())} /><Act title={say("留着", "Keep")} onPress={() => sure.set(false)} /></>}>
-                    <If when={e().writable}><Act title={say("修改", "Edit")} onPress={() => next.set(fieldsOf(e()))} /></If>
-                    <Act title={say("在日历里看", "Show in Calendar")} onPress={() => perform(() => showInCalendar(e()))} />
+                  <If when={!sure()} else={<><Act title={say("仍要删除", "Delete anyway")} onPress={() => drop(e())} /><Act title={say("保留", "Keep")} onPress={() => sure.set(false)} /></>}>
+                    <If when={e().writable}><Act title={say("编辑", "Edit")} onPress={() => next.set(fieldsOf(e()))} /></If>
+                    <Act title={say("在日历中显示", "Show in Calendar")} onPress={() => perform(() => showInCalendar(e()))} />
                     <If when={e().writable}><Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => drop(e())} /></If>
                   </If>
                 </View>
@@ -217,12 +217,12 @@ export function Details(props: { at: { id: string; start: number }; drop?: boole
             }>
               {(now) => (
                 <View style={{ padding: 16, gap: 12 }}>
-                  <Input autoCorrect={false} accessibilityLabel={say("标题", "Title")} placeholder={say("没有名字", "Untitled")} value={now().title} onChange={({ value }) => next.set({ ...now(), title: value })} onSubmit={() => void save(e())} style={{ ...field(), height: 34, fontSize: 15, fontWeight: 600 }} />
+                  <Input autoCorrect={false} accessibilityLabel={say("标题", "Title")} placeholder={say("未命名", "Untitled")} value={now().title} onChange={({ value }) => next.set({ ...now(), title: value })} onSubmit={() => void save(e())} style={{ ...field(), height: 34, fontSize: 15, fontWeight: 600 }} />
                   <Rest value={now()} cut={e().cut} custom={e().repeat === "other"} change={(more) => next.set({ ...now(), ...more })} />
                   <Wrong text={wrong()} />
                   <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-                    <Act title={say("不改了", "Cancel")} onPress={() => next.set(null)} />
-                    <Act strong title={say("改好了", "Save")} onPress={() => save(e())} />
+                    <Act title={say("取消", "Cancel")} onPress={() => next.set(null)} />
+                    <Act strong title={say("保存", "Save")} onPress={() => save(e())} />
                   </View>
                 </View>
               )}
@@ -240,14 +240,14 @@ function Chore(props: { event: Event; close: () => void }) {
   return (
     <View style={{ padding: 16, gap: 12 }}>
       <View style={{ gap: 5 }}>
-        <Text style={{ userSelect: "text", fontSize: 17, lineHeight: 23, fontWeight: 600, numberOfLines: 5, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{e().late ? say(`晚了 ${e().late} 天`, `${e().late} days late`) : e().allDay ? longDay(e().start) : `${longDay(e().start)} ${clock(e().start)}`}</Text>
+        <Text style={{ userSelect: "text", fontSize: 17, lineHeight: 23, fontWeight: 600, numberOfLines: 5, color: page().text }}>{e().title || say("未命名", "Untitled")}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: page().text }}>{e().late ? say(`已过期 ${e().late} 天`, `${e().late} d overdue`) : e().allDay ? longDay(e().start) : `${longDay(e().start)} ${clock(e().start)}`}</Text>
         <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{[say("提醒事项", "Reminders"), e().calendar].filter(Boolean).join(say("，", ", "))}</Text>
       </View>
       <If when={e().notes}>{(notes) => <Text style={{ userSelect: "text", fontSize: 12, lineHeight: 18, numberOfLines: 8, color: page().sub }}>{notes()}</Text>}</If>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Act strong title={e().done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done")} symbol={e().done ? "arrow.uturn.backward" : "checkmark"} onPress={() => perform(async () => { await tickOff(e()); props.close(); })} />
-        <Act title={say("去提醒事项里改", "Edit in Reminders")} onPress={() => perform(openReminders)} />
+        <Act strong title={e().done ? say("标为未完成", "Mark as not done") : say("标为完成", "Mark as done")} symbol={e().done ? "arrow.uturn.backward" : "checkmark"} onPress={() => perform(async () => { await tickOff(e()); props.close(); })} />
+        <Act title={say("在提醒事项中编辑", "Edit in Reminders")} onPress={() => perform(openReminders)} />
       </View>
     </View>
   );

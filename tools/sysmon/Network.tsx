@@ -45,21 +45,21 @@ export function Network(props: { time: Time; now: Timed; find: string }) {
             />
             <View style={{ flexDirection: "row", gap: 12 }}>
               <Text style={{ fontSize: 11, color: page().sub }}>{ago(range())}</Text>
-              <Text style={{ flex: 1, fontSize: 11, textAlign: "center", userSelect: "text", color: page().sub }}>{props.now.address ? say(`内网地址 ${props.now.address}`, `Local address ${props.now.address}`) : ""}</Text>
+              <Text style={{ flex: 1, fontSize: 11, textAlign: "center", userSelect: "text", color: page().sub }}>{props.now.address ? say(`本地地址 ${props.now.address}`, `Local address ${props.now.address}`) : ""}</Text>
               <Text style={{ fontSize: 11, color: page().sub }}>{say("现在", "Now")}</Text>
             </View>
           </Sheet>
           <If when={recording()}>
             <Sheet style={{ width: 216, height: 250, padding: 18, gap: 22, justifyContent: "center" }}>
               {total(say("今天", "Today"), () => [...today().values()])}
-              {total(say("这个月", "This month"), months)}
+              {total(say("本月", "This month"), months)}
             </Sheet>
           </If>
         </View>
         <If when={recording()} else={platform.os === "windows" ? null : (
           <Sheet>
-            <Nothing symbol="list.bullet.rectangle" title={say("看看是哪个应用在用网", "See which apps use the network")} note={say("打开以后开始记每个应用今天、这个月用了多少。要一直开着系统自带的 nettop，约占一个核心的 0.5%，所以平时是关着的。", "Once on, it records how much each app uses today and this month. It keeps the system’s nettop running, about 0.5% of one core, so it’s off by default.")}>
-              <Act strong title={say("开始记", "Start recording")} onPress={() => perform(() => saveSetting("usage", true))} />
+            <Nothing symbol="list.bullet.rectangle" title={say("查看使用网络的应用", "See which apps use the network")} note={say("打开后，会记录每个应用今天和本月的用量。需要持续运行系统自带的 nettop，约占一个核心的 0.5%，因此默认关闭。", "Once on, it records how much each app uses today and this month. It keeps the system’s nettop running, about 0.5% of one core, so it’s off by default.")}>
+              <Act strong title={say("开始记录", "Start recording")} onPress={() => perform(() => saveSetting("usage", true))} />
             </Nothing>
           </Sheet>
         )}>
@@ -86,16 +86,16 @@ function Apps(props: { months: Use[]; find: string }) {
   const write = (n: number) => (span() === "now" ? speedText(n) : sizeText(n));
   const nothing = () =>
     words().trim() ? say("没有找到", "Nothing found")
-    : stopped() ? say(`记录停了：${stopped()}。关掉再打开“按应用记”试试`, `Recording stopped: ${stopped()}. Try turning it off and on in settings`)
-    : span() === "now" ? (using() ? say("现在没有应用在用网", "Nothing is using the network right now") : say("正在听，要十来秒…", "Listening, about ten seconds…"))
-    : say("还没有记录。只记 Atlas 开着的时候", "Nothing recorded yet. Only counted while Atlas is open");
+    : stopped() ? say(`记录已停止：${stopped()}。请在设置里关闭“按应用记录网络用量”后重新打开。`, `Recording stopped: ${stopped()}. Turn “Record network use by app” off and on again in settings.`)
+    : span() === "now" ? (using() ? say("目前没有应用使用网络", "No apps are using the network right now") : say("正在检测，约需十秒…", "Checking, about ten seconds…"))
+    : say("还没有记录。仅在 Atlas 打开时记录。", "Nothing recorded yet. Usage is recorded only while Atlas is open.");
   return (
     <Sheet>
       <View style={{ height: 52, paddingLeft: 16, paddingRight: 12, gap: 10, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: page().shore }}>
         <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("各应用", "By app")}</Text>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{stopped() && all().length ? say(`记录停了：${stopped()}`, `Recording stopped: ${stopped()}`) : say("点一行，看它现在连着谁", "Click a row to see what it’s connected to")}</Text>
-        <SearchBox label={say("找一个应用", "Find an app")} value={words()} onChange={words.set} width={170} handle={(input) => (box = input)} />
-        <Segments label={say("哪段时间", "Period")} value={span()} options={[{ value: "now", title: say("现在", "Now") }, { value: "today", title: say("今天", "Today") }, { value: "month", title: say("这个月", "This month") }]} onChange={span.set} />
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{stopped() && all().length ? say(`记录已停止：${stopped()}`, `Recording stopped: ${stopped()}`) : say("点击一行，查看应用当前的连接", "Click a row to see the app’s connections")}</Text>
+        <SearchBox label={say("查找应用", "Find an app")} value={words()} onChange={words.set} width={170} handle={(input) => (box = input)} />
+        <Segments label={say("时间段", "Period")} value={span()} options={[{ value: "now", title: say("现在", "Now") }, { value: "today", title: say("今天", "Today") }, { value: "month", title: say("本月", "This month") }]} onChange={span.set} />
       </View>
       <If when={found().length} else={<Text style={{ padding: 24, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{nothing()}</Text>}>
         <View role="list" style={{ paddingVertical: 6 }}>
@@ -152,8 +152,8 @@ function Hosts(props: { app: string }) {
     <View style={{ paddingLeft: 56, paddingRight: 16, paddingTop: 2, paddingBottom: 12, gap: 5 }}>
       <Text style={{ fontSize: 12, color: page().sub }}>
         {[
-          first() ? say(`第一次记到它联网是 ${first()}`, `First recorded on ${first()}`) : "",
-          failed() ? say(`查不到它连着谁：${failed()}`, `Couldn’t look up its connections: ${failed()}`) : !all() ? say("正在查它连着谁…", "Looking up its connections…") : all()!.length ? say("现在连着", "Connected to") : say("现在没有连着谁", "No connections right now"),
+          first() ? say(`首次记录到联网：${first()}`, `First recorded on ${first()}`) : "",
+          failed() ? say(`无法查询连接：${failed()}`, `Couldn’t look up connections: ${failed()}`) : !all() ? say("正在查询连接…", "Looking up connections…") : all()!.length ? say("当前连接", "Connected to") : say("目前没有连接", "No connections right now"),
         ].filter(Boolean).join(say("。", ". "))}
       </Text>
       <If when={all()?.length}>

@@ -152,7 +152,7 @@ fn unused(path: PathBuf) -> PathBuf {
     (2..).map(|n| path.with_file_name(format!("{base} {n}{end}"))).find(|path| !path.exists()).unwrap_or(path)
 }
 /// 名字里不能有的换掉。Windows 上还有几个名字留给了设备。
-fn plain_name(text: &str) -> String {
+pub fn plain_name(text: &str) -> String {
     let made: String = text.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '-' } else { c }).collect();
     let made: String = made.trim_matches(['.', ' ']).chars().take(100).collect();
     let made = made.trim_end_matches(['.', ' ']);

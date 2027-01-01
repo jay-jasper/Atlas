@@ -5,11 +5,11 @@
     "en": "Browser routing"
   },
   "summary": {
-    "zh": "点链接时按网址、按从哪个应用点的，自动选浏览器和用户配置",
+    "zh": "根据网址或来源应用，自动选择打开链接的浏览器和用户配置",
     "en": "Opens links in the right browser and profile, by address or by the app you clicked in"
   },
   "about": {
-    "zh": "工作的链接用一个浏览器，私人的用另一个。按网址，或者按从哪个应用点的，自动挑浏览器和用户配置。\n\n它要登记成默认浏览器才能接到链接，随时能换回原来的。不联网，也不记录你打开了什么。",
+    "zh": "工作链接用一个浏览器打开，私人链接用另一个。可以按网址或来源应用设置规则，自动选择浏览器和用户配置。\n\n需要设为默认浏览器才能接收链接，随时可以恢复原来的浏览器。它不联网，也不记录你打开的内容。",
     "en": "Open work links in one browser and personal ones in another. Rules look at the address, or at the app you clicked in, and pick the browser and profile.\n\nIt has to be your default browser to receive links, and you can switch back at any time. It never goes online or records what you open."
   },
   "version": "1.0.0",
@@ -45,8 +45,8 @@
     {
       "id": "rule",
       "title": {
-        "zh": "加一条分流规则",
-        "en": "Add a rule"
+        "zh": "添加分流规则",
+        "en": "Add routing rule"
       },
       "mode": "view",
       "search": false,
@@ -60,7 +60,7 @@
     {
       "id": "setup",
       "title": {
-        "zh": "没有规则时用哪个浏览器",
+        "zh": "分流的默认浏览器与按键",
         "en": "Default browser and key"
       },
       "mode": "view",
@@ -89,8 +89,8 @@
     {
       "id": "off",
       "title": {
-        "zh": "换回原来的默认浏览器",
-        "en": "Restore my browser"
+        "zh": "恢复原来的默认浏览器",
+        "en": "Restore my default browser"
       },
       "icon": "assets/off.svg",
       "keywords": [
@@ -104,11 +104,11 @@
   ],
   "permissions": {
     "links.handle": {
-      "zh": "登记成默认浏览器来接链接，再交给你选的浏览器；不记录你打开了什么",
+      "zh": "设为默认浏览器以接收链接，再用你选择的浏览器打开；不记录你打开的内容",
       "en": "Receives links as the default browser and passes them to the one you chose. Never records what you open"
     },
     "apps.read": {
-      "zh": "列出你的应用，好按从哪个应用点的来定规则",
+      "zh": "列出你的应用，以便按来源应用设置规则",
       "en": "Lists your apps so a rule can depend on where you clicked"
     }
   }

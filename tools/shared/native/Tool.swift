@@ -124,7 +124,7 @@ func script(_ source: String) throws -> NSAppleEventDescriptor {
     guard let result = NSAppleScript(source: source)?.executeAndReturnError(&error) else {
         let number = error?[NSAppleScript.errorNumber] as? Int ?? 0
         if number == -1743 {
-            throw Problem("系统没让 Atlas 控制这个应用。到“系统设置 › 隐私与安全性 › 自动化”里打开", "macOS isn’t letting Atlas control that app. Turn it on in System Settings › Privacy & Security › Automation")
+            throw Problem("Atlas 没有控制此应用的权限。请在“系统设置 › 隐私与安全性 › 自动化”中打开", "macOS isn’t letting Atlas control that app. Turn it on in System Settings › Privacy & Security › Automation")
         }
         if number == -128 { throw Problem("已取消", "Canceled") }
         throw Problem(error?[NSAppleScript.errorMessage] as? String ?? "AppleScript \(number)")

@@ -17,7 +17,7 @@ const OPEN = 520;
 const title = (coin: Coin) => nameOf(coin, look().chinese) || coin.symbol;
 export const copyPrice = (coin: Coin) => {
   const quote = liveOf(coin);
-  if (!quote) return toast(say(`${coin.symbol} 现在没有现价`, `No current price for ${coin.symbol}`), true);
+  if (!quote) return toast(say(`${coin.symbol} 暂无价格`, `No current price for ${coin.symbol}`), true);
   return copyText(plainMoney(quote.price, shown()));
 };
 /** CoinPaprika 要求的署名，字和链接都不能改。 */
@@ -28,7 +28,7 @@ export function Powered() {
     </View>
   );
 }
-export const sourceLine = () => sources().length > 1 ? say("价格来自 Binance，USDT 当成美元；它没有的来自 CoinPaprika，约 10 分钟更新一次", "Prices from Binance, counting USDT as US dollars, or CoinPaprika about every 10 minutes for the rest") : sources()[0] !== "paprika" ? say("价格来自 Binance，按 USDT 算，约等于美元", "Prices from Binance in USDT, close to US dollars") : say("价格来自 CoinPaprika，按美元算，约 10 分钟更新一次", "Prices from CoinPaprika in US dollars, updated about every 10 minutes");
+export const sourceLine = () => sources().length > 1 ? say("价格来自 Binance，USDT 按美元计算；其余来自 CoinPaprika，约 10 分钟更新一次", "Prices from Binance, counting USDT as US dollars, or CoinPaprika about every 10 minutes for the rest") : sources()[0] !== "paprika" ? say("价格来自 Binance，以 USDT 计价，约等于美元", "Prices from Binance in USDT, close to US dollars") : say("价格来自 CoinPaprika，以美元计价，约 10 分钟更新一次", "Prices from CoinPaprika in US dollars, updated about every 10 minutes");
 
 export function Board(props: { id?: string }) {
   watch();
@@ -71,7 +71,7 @@ export function Board(props: { id?: string }) {
   return (
     <Desk>
       <DeskBar clear title={say("币价", "Coin prices")}>
-        <SearchBox width={236} handle={(node) => (box = node)} label={say("加一个币，搜代号或名字", "Add a coin by name")} value={text()} onChange={type} />
+        <SearchBox width={236} handle={(node) => (box = node)} label={say("按代号或名称添加币种", "Add a coin by symbol or name")} value={text()} onChange={type} />
       </DeskBar>
       <If when={!text().trim()} else={<Found text={text()} />}>
         <If when={[trouble()?.text, rateTrouble()].filter(Boolean).join("\n")}>
@@ -82,8 +82,8 @@ export function Board(props: { id?: string }) {
           )}
         </If>
         <If when={coins().length} else={
-          <Nothing symbol="chart.line.uptrend.xyaxis" title={say("还没有自选", "Nothing here yet")} note={say("在右上角搜一个币，加进来就能看价", "Search for a coin at the top right to add it")}>
-            <Act strong title={say("先加比特币和以太坊", "Start with Bitcoin and Ethereum")} onPress={() => perform(async () => { for (const one of FIRST.slice(0, 2)) await add(one); })} />
+          <Nothing symbol="chart.line.uptrend.xyaxis" title={say("还没有自选", "Your list is empty")} note={say("在右上角搜索币种并添加", "Search for a coin at the top right to add it")}>
+            <Act strong title={say("添加比特币和以太坊", "Add Bitcoin and Ethereum")} onPress={() => perform(async () => { for (const one of FIRST.slice(0, 2)) await add(one); })} />
           </Nothing>
         }>
           <Scroll ref={(node) => (scroll = node ?? undefined)} scrollable={!drag()} onScroll={(e) => void (top = e.offset.y)} onLayout={({ bounds }) => void (tall = bounds.size.height)} style={{ flex: 1 }}>
@@ -106,7 +106,7 @@ export function Board(props: { id?: string }) {
       </If>
       <View style={{ minHeight: 38, paddingHorizontal: 22, gap: 12, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: page().shore }}>
         <View style={{ flex: 1, paddingVertical: 7, gap: 2 }}>
-          <Text role="status" style={{ fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().sub }}>{quoted() || !coins().length ? sourceLine() : trouble() ? "" : say("正在取价格…", "Getting prices…")}</Text>
+          <Text role="status" style={{ fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().sub }}>{quoted() || !coins().length ? sourceLine() : trouble() ? "" : say("正在获取价格…", "Getting prices…")}</Text>
           <If when={quoted() && rateLine()}>{(text) => <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().sub }}>{text()}</Text>}</If>
         </View>
         <Powered />
@@ -115,7 +115,7 @@ export function Board(props: { id?: string }) {
         {(one) => (
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 52, alignItems: "center" }}>
             <View style={{ height: 44, paddingLeft: 18, paddingRight: 8, gap: 12, borderRadius: 22, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: `0 0 0 1px ${page().shore}, 0 8px 28px rgba(0, 0, 0, 0.24)` }}>
-              <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: page().text }}>{has(one().coin) ? say(`取消了 ${one().coin.symbol} 的提醒`, `Canceled the ${one().coin.symbol} alert`) : one().alerts.length ? say(`删掉了 ${one().coin.symbol} 和它的提醒`, `Removed ${one().coin.symbol} and its alerts`) : say(`删掉了 ${one().coin.symbol}`, `Removed ${one().coin.symbol}`)}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, color: page().text }}>{has(one().coin) ? say(`已取消 ${one().coin.symbol} 的提醒`, `Canceled the ${one().coin.symbol} alert`) : one().alerts.length ? say(`已移除 ${one().coin.symbol} 及其提醒`, `Removed ${one().coin.symbol} and its alerts`) : say(`已移除 ${one().coin.symbol}`, `Removed ${one().coin.symbol}`)}</Text>
               <Act title={say("好", "OK")} onPress={() => gone.set(null)} />
               <Act strong title={say("撤销", "Undo")} onPress={() => perform(putBack)} />
             </View>
@@ -140,12 +140,12 @@ function Row(props: RowProps) {
     onPanResponderRelease: () => props.drop(),
     onPanResponderTerminate: () => props.cancel(),
   });
-  const note = () => waiting() ? say(`等它${sayAlert(waiting()!)}`, `Alert at ${alertPrice(waiting()!)}`) : coin().name ? title(coin()) : `${coin().symbol}/USDT`;
-  const spoken = () => [coin().symbol, live() ? `${show(live()!.price)}，${changeText(live()!.change)}` : say("没有现价", "no current price")].join(" ");
+  const note = () => waiting() ? say(`${sayAlert(waiting()!)}时提醒`, `Alert at ${alertPrice(waiting()!)}`) : coin().name ? title(coin()) : `${coin().symbol}/USDT`;
+  const spoken = () => [coin().symbol, live() ? `${show(live()!.price)}，${changeText(live()!.change)}` : say("暂无价格", "no current price")].join(" ");
   return (
     <View style={{ borderRadius: 14, marginVertical: props.open ? 4 : 0, backgroundColor: props.open || props.held ? page().water : "transparent", zIndex: props.held ? 2 : 0, transform: [{ translateY: props.shift }], boxShadow: props.held ? "0 8px 24px rgba(0, 0, 0, 0.22)" : "none" }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View {...pan.panHandlers} testID={`grip ${coin().symbol}`} accessibilityLabel={say(`拖动 ${coin().symbol} 排序，展开以后也能按 ⌥ 加上下键`, `Drag to reorder ${coin().symbol}, or press ⌥ with an arrow key while it’s open`)} hoverStyle={{ opacity: 1 }} style={{ width: 24, height: ROW, opacity: props.held ? 1 : 0.4, cursor: props.held ? "grabbing" : "grab", alignItems: "center", justifyContent: "center", gap: 3 }}>
+        <View {...pan.panHandlers} testID={`grip ${coin().symbol}`} accessibilityLabel={say(`拖动 ${coin().symbol} 排序，展开后也可以按 ⌥ 加上下方向键`, `Drag to reorder ${coin().symbol}, or press ⌥ with an arrow key while it’s open`)} hoverStyle={{ opacity: 1 }} style={{ width: 24, height: ROW, opacity: props.held ? 1 : 0.4, cursor: props.held ? "grabbing" : "grab", alignItems: "center", justifyContent: "center", gap: 3 }}>
           <Each of={[0, 1, 2]}>{() => <View style={{ flexDirection: "row", gap: 3 }}><View style={{ width: 2.5, height: 2.5, borderRadius: 2, backgroundColor: page().sub }} /><View style={{ width: 2.5, height: 2.5, borderRadius: 2, backgroundColor: page().sub }} /></View>}</Each>
         </View>
         <View role="button" accessibilityLabel={spoken()} accessibilityState={{ expanded: props.open }} onPress={props.toggle} hoverStyle={props.open || props.moving ? undefined : { backgroundColor: page().selected }} style={{ flex: 1, height: ROW, paddingLeft: 6, paddingRight: 14, gap: 12, borderRadius: 12, flexDirection: "row", alignItems: "center" }}>
@@ -158,7 +158,7 @@ function Row(props: RowProps) {
           <View style={{ width: shown().code === "USD" ? 210 : 248, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
             <Text style={{ flexShrink: 1, fontSize: show(quote()?.price).length > 13 ? 15 : 18, lineHeight: 23, fontWeight: 600, numberOfLines: 1, fontVariant: ["tabular-nums"], color: live() ? page().text : page().sub }}>{show(quote()?.price)}</Text>
             <View style={{ width: 84 }}>
-              <If when={live()} else={<Text style={{ fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{quote() ? agoText(quote()!.at) : lost(coin()) ? say("没有价", "No price") : ""}</Text>}>
+              <If when={live()} else={<Text style={{ fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{quote() ? agoText(quote()!.at) : lost(coin()) ? say("无价格", "No price") : ""}</Text>}>
                 <Change value={live()?.change} />
               </If>
             </View>
@@ -203,18 +203,18 @@ function Detail(props: { coin: Coin }) {
   return (
     <View style={{ paddingHorizontal: 20, paddingBottom: 16, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Segments label={say("看多久的", "Period")} value={range()} options={[{ value: "day", title: say("24 小时", "24 hours") }, { value: "week", title: say("7 天", "7 days") }, { value: "month", title: say("30 天", "30 days") }]} onChange={(next) => { hover.set(null); range.set(next); }} />
+        <Segments label={say("时间范围", "Period")} value={range()} options={[{ value: "day", title: say("24 小时", "24 hours") }, { value: "week", title: say("7 天", "7 days") }, { value: "month", title: say("30 天", "30 days") }]} onChange={(next) => { hover.set(null); range.set(next); }} />
         <Text style={{ flex: 1, fontSize: 13, textAlign: "right", numberOfLines: 1, fontVariant: ["tabular-nums"], color: hover() === null ? hue(moved()) : page().text }}>{read()}</Text>
       </View>
       <View style={{ height: 176 }}>
-        <If when={points().length > 1} else={<View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 13, color: page().sub }}>{pathFailed(coin(), range()) || lost(coin()) ? say("这段走势没取到", "Couldn’t load this chart") : say("正在取走势…", "Loading the chart…")}</Text></View>}>
+        <If when={points().length > 1} else={<View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 13, color: page().sub }}>{pathFailed(coin(), range()) || lost(coin()) ? say("无法获取走势", "Couldn’t load this chart") : say("正在获取走势…", "Loading the chart…")}</Text></View>}>
           <Chart points={points()} color={hue(moved())} hover={hover()} onHover={hover.set} label={say(`${coin().symbol} 的走势，${changeText(moved())}`, `${coin().symbol} chart, ${changeText(moved())}`)} />
         </If>
       </View>
       <View style={{ flexDirection: "row", gap: 28, alignItems: "flex-start" }}>
         <View style={{ flex: 1 }}><If when={span()}>{(one) => <Span low={one().low} high={one().high} now={quote()!.price} />}</If></View>
         <View style={{ width: 176, gap: 1 }}>
-          <Text style={{ fontSize: 11, color: page().sub }}>{quote()?.from === "paprika" ? say("24 小时成交额，各家合计", "24 h volume, all exchanges") : say("24 小时成交额，Binance", "24 h volume on Binance")}</Text>
+          <Text style={{ fontSize: 11, color: page().sub }}>{quote()?.from === "paprika" ? say("24 小时成交额，所有交易所合计", "24 h volume, all exchanges") : say("24 小时成交额，Binance", "24 h volume on Binance")}</Text>
           <Text style={{ fontSize: 13, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{show(quote()?.volume, (n) => amountText(n, look().chinese))}</Text>
         </View>
       </View>
@@ -222,10 +222,10 @@ function Detail(props: { coin: Coin }) {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Act title={say("复制价格", "Copy price")} disabled={!live()} onPress={() => perform(() => copyPrice(coin()))} />
         <If when={menuBar.can("wide") && menuBar.on()}>
-          <Act title={inBar() ? say("从菜单栏拿掉", "Remove from menu bar") : say("写在菜单栏", "Show in menu bar")} disabled={inBar() ? barCoins().length === 1 : barCoins().length >= MOST_BAR} onPress={() => perform(() => pickBar(coin().id))} />
+          <Act title={inBar() ? say("从菜单栏移除", "Remove from menu bar") : say("显示在菜单栏", "Show in menu bar")} disabled={inBar() ? barCoins().length === 1 : barCoins().length >= MOST_BAR} onPress={() => perform(() => pickBar(coin().id))} />
         </If>
         <View style={{ flex: 1 }} />
-        <Act title={say("删掉", "Remove")} onPress={() => perform(() => remove(coin().id))} />
+        <Act title={say("移除", "Remove")} onPress={() => perform(() => remove(coin().id))} />
       </View>
     </View>
   );
@@ -242,11 +242,11 @@ function Remind(props: { coin: Coin; now: number | undefined }) {
   const price = () => readPrice(typed(), signOf(unit()));
   const mine = () => alerts().filter((one) => one.coin === props.coin.id);
   const hint = () => {
-    if (!typed().trim()) return say(`按${moneyName(unit())}算，到了发一条通知，只响一次`, `In ${moneyName(unit())}. Notifies you once`);
+    if (!typed().trim()) return say(`以${moneyName(unit())}计价，到价后通知一次`, `In ${moneyName(unit())}. Notifies you once`);
     const at = now();
-    if (at === undefined) return say("现在没有现价，先不能设", "No current price, so an alert can’t be set yet");
+    if (at === undefined) return say("暂无价格，无法设置提醒", "No current price, so an alert can’t be set yet");
     const n = price();
-    return n === null ? say(`按${moneyName(unit())}写一个数，例如 50,000`, `Type a number in ${moneyName(unit())}, such as 50,000`) : aim(n, at) ? say(`涨到 ${text(n)} 时提醒`, `When it rises to ${text(n)}`) : say(`跌到 ${text(n)} 时提醒`, `When it falls to ${text(n)}`);
+    return n === null ? say(`输入以${moneyName(unit())}计价的数字，例如 50,000`, `Enter a number in ${moneyName(unit())}, such as 50,000`) : aim(n, at) ? say(`涨到 ${text(n)} 时提醒`, `When it rises to ${text(n)}`) : say(`跌到 ${text(n)} 时提醒`, `When it falls to ${text(n)}`);
   };
   const set = () => {
     const [n, at, money] = [price(), now(), unit()];
@@ -257,13 +257,13 @@ function Remind(props: { coin: Coin; now: number | undefined }) {
   return (
     <View style={{ paddingVertical: 12, gap: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: page().shore }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Text style={{ fontSize: 13, color: page().text }}>{say("到这个价提醒我", "Alert me at")}</Text>
+        <Text style={{ fontSize: 13, color: page().text }}>{say("到价提醒", "Alert me at")}</Text>
         <Input
-          testID="alert" accessibilityLabel={say("到什么价提醒", "Alert price")} placeholder={now() === undefined ? "" : moneyText(now(), { code: unit(), sign: signOf(unit()), times: 1 })} autoCorrect={false} value={typed()}
+          testID="alert" accessibilityLabel={say("提醒价格", "Alert price")} placeholder={now() === undefined ? "" : moneyText(now(), { code: unit(), sign: signOf(unit()), times: 1 })} autoCorrect={false} value={typed()}
           onChange={({ value }) => { if (!typed()) kept.set(shown().code); typed.set(value); }} onSubmit={() => void perform(set)} onFocus={() => focused.set(true)} onBlur={() => focused.set(false)}
           style={{ width: 130, height: 28, paddingHorizontal: 10, borderRadius: 8, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected, boxShadow: focused() ? `0 0 0 2px ${fade(accent(), 0.55)}` : "none" }}
         />
-        <Act title={say("提醒我", "Set alert")} disabled={price() === null || now() === undefined} onPress={() => perform(set)} />
+        <Act title={say("设置提醒", "Set alert")} disabled={price() === null || now() === undefined} onPress={() => perform(set)} />
         <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{hint()}</Text>
       </View>
       <If when={mine().length}>
@@ -271,7 +271,7 @@ function Remind(props: { coin: Coin; now: number | undefined }) {
           <Each of={mine()} key={(one) => one.id}>
             {(one) => (
               <View style={{ height: 28, paddingLeft: 11, paddingRight: 4, gap: 4, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: one().on ? fade(accent(), 0.16) : page().selected }}>
-                <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: one().on ? page().text : page().sub }}>{one().on ? sayAlert(one()) : say(`${sayAlert(one())}，响过了`, `${sayAlert(one())}, done`)}</Text>
+                <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: one().on ? page().text : page().sub }}>{one().on ? sayAlert(one()) : say(`${sayAlert(one())}，已提醒`, `${sayAlert(one())}, alerted`)}</Text>
                 <View role="button" accessibilityLabel={say(`取消“${sayAlert(one())}”`, `Cancel “${sayAlert(one())}”`)} onPress={() => void perform(() => forget(one().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ fontSize: 14, lineHeight: 16, color: page().sub }}>×</Text>
                 </View>
@@ -289,15 +289,15 @@ function Found(props: { text: string }) {
   const all = () => find(catalog(), props.text);
   const twins = () => { const seen = new Map<string, number>(); for (const one of all()) seen.set(one.symbol, (seen.get(one.symbol) ?? 0) + 1); return seen; };
   const about = (coin: Coin) => [
-    coin.name ? (coin.rank ? say(`市值第 ${coin.rank}`, `No. ${coin.rank} by market cap`) : "") : say("只有代号，先确认是你要的那个", "Symbol only. Make sure it’s the one you want"),
+    coin.name ? (coin.rank ? say(`市值第 ${coin.rank}`, `No. ${coin.rank} by market cap`) : "") : say("仅有代号，请确认是否为你要添加的币种", "Symbol only. Make sure it’s the one you want"),
     coin.pair ? say(`Binance 的 ${coin.symbol}/USDT`, `${coin.symbol}/USDT on Binance`) : say("价格来自 CoinPaprika，约 10 分钟更新一次", "Price from CoinPaprika, updated about every 10 minutes"),
   ].filter(Boolean).join(say("，", ", "));
   return (
     <If when={all().length} else={
       <Nothing
         symbol="magnifyingglass"
-        title={looking() === "busy" ? say("正在取币的名单…", "Getting the list of coins…") : looking() === "failed" ? say("名单没取到", "Couldn’t get the list") : say(`没找到“${props.text.trim()}”`, `No results for “${props.text.trim()}”`)}
-        note={looking() === "busy" ? undefined : looking() === "failed" ? say("看看网络，过半分钟再试", "Check your network and try again in half a minute") : say("试试代号，例如 BTC，或者英文名", "Try the symbol, such as BTC, or the full name")}
+        title={looking() === "busy" ? say("正在获取币种列表…", "Getting the list of coins…") : looking() === "failed" ? say("无法获取币种列表", "Couldn’t get the list of coins") : say(`未找到“${props.text.trim()}”`, `No results for “${props.text.trim()}”`)}
+        note={looking() === "busy" ? undefined : looking() === "failed" ? say("请检查网络，半分钟后重试", "Check your network and try again in half a minute") : say("请尝试代号（例如 BTC）或英文名称", "Try the symbol, such as BTC, or the full name")}
       />
     }>
       <Scroll style={{ flex: 1 }}>
@@ -310,11 +310,11 @@ function Found(props: { text: string }) {
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <Text style={{ flexShrink: 0, fontSize: 14, fontWeight: 600, color: page().text }}>{coin().symbol}</Text>
                     <Text style={{ flexShrink: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{nameOf(coin(), look().chinese)}</Text>
-                    <If when={(twins().get(coin().symbol) ?? 0) > 1}><Text style={{ flexShrink: 0, fontSize: 11, color: accent() }}>{say("有同代号的", "Shared symbol")}</Text></If>
+                    <If when={(twins().get(coin().symbol) ?? 0) > 1}><Text style={{ flexShrink: 0, fontSize: 11, color: accent() }}>{say("代号重复", "Shared symbol")}</Text></If>
                   </View>
                   <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{about(coin())}</Text>
                 </View>
-                <Act title={has(coin()) ? say("已经在了", "Added") : say("加上", "Add")} disabled={has(coin())} onPress={() => perform(() => add(coin()))} />
+                <Act title={has(coin()) ? say("已添加", "Added") : say("添加", "Add")} disabled={has(coin())} onPress={() => perform(() => add(coin()))} />
               </View>
             )}
           </Each>

@@ -30,7 +30,7 @@ export interface FindPages {
 }
 
 export const browser = {
-  /** 最前面的浏览器正开着哪一页。最前面的不是浏览器，或者是火狐（它不给问），就是 `null`。第一次问每个浏览器时系统会问用户准不准。要 `browser.tab`，只有 Mac。 */
+  /** 最前面的浏览器正开着哪一页。最前面的不是浏览器就是 `null`；Mac 上的火狐不给问，也是。Mac 上第一次问每个浏览器时，系统会问用户准不准。要 `browser.tab`。 */
   tab: () => call<{ url: string; title: string; /** 浏览器的编号。 */ browser: string } | null>("browser.tab"),
   /** 搜书签：名字、网址、文件夹、拼音，每个词都要对上。空的给最前面一些。要 `browser.bookmarks`。 */
   bookmarks: (words: string, options: FindPages = {}): Job<WebPages> => job("browser.bookmarks", { words, ...options }),

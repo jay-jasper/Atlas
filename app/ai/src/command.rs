@@ -14,7 +14,7 @@ use std::{
 use serde_json::{Value, json};
 use tool::{Output, data_folder, tell};
 
-use crate::{Answer, Ask, Done, Trouble, add, agent, answered, api::picture, words};
+use crate::{Answer, Ask, Done, Trouble, add, agent, answered, api::picture, words, shape};
 
 pub struct Known {
     pub kind: &'static str,
@@ -107,7 +107,7 @@ fn place(one: &'static Known) -> Done<PathBuf> {
     if let Some(path) = SEEN.lock().unwrap().get(one.kind).filter(|path| path.is_file()) {
         return Ok(path.clone());
     }
-    let path = find(&[one.bin]).remove(one.bin).ok_or_else(|| Trouble::new("missing", format!("这台电脑上没有找到 {}", one.name), format!("{} isn’t on this computer", one.name)))?;
+    let path = find(&[one.bin]).remove(one.bin).ok_or_else(|| Trouble::new("missing", format!("在这台电脑上找不到 {}", one.name), format!("{} isn’t on this computer", one.name)))?;
     SEEN.lock().unwrap().insert(one.kind, path.clone());
     Ok(path)
 }
@@ -187,11 +187,11 @@ pub fn console_token() -> Done<String> {
     let path = place(&CONSOLE)?;
     let done = if ours(&path) { quick(&path, &["auth", "print-credentials", "--access-token"])? } else { Output { ok: false, out: String::new(), err: String::new() } };
     let token = done.out.trim();
-    if done.ok && !token.is_empty() { Ok(token.into()) } else { Err(Trouble::new("signin", "Claude Console 要重新登录", "Sign in to Claude Console again")) }
+    if done.ok && !token.is_empty() { Ok(token.into()) } else { Err(Trouble::new("signin", "需要重新登录 Claude Console", "Sign in to Claude Console again")) }
 }
 /// 在终端里登录：登录是用户和它之间的事，这里不经手。
 pub fn sign_in(kind: &str) -> Done<Value> {
-    let one = if kind == CONSOLE.kind { &CONSOLE } else { known(kind).ok_or_else(|| Trouble::new("missing", "没有这个命令", "No such command"))? };
+    let one = if kind == CONSOLE.kind { &CONSOLE } else { known(kind).ok_or_else(|| Trouble::new("missing", "找不到此命令", "Command not found"))? };
     let path = place(one)?;
     #[cfg(unix)]
     {
@@ -318,11 +318,11 @@ fn trouble(one: &Known, why: &str) -> Trouble {
     let has = |all: &[&str]| all.iter().any(|word| low.contains(word));
     let name = one.name;
     if has(&["/login", "not logged in", "log in", "login", "sign in", "authenticat", "401", "unauthorized"]) {
-        Trouble::new("signin", format!("{name} 要重新登录"), format!("Sign in to {name} again"))
+        Trouble::new("signin", format!("需要重新登录 {name}"), format!("Sign in to {name} again"))
     } else if has(&["usage limit", "rate limit", "limit reached", "quota", "429", "credit"]) {
-        Trouble { why: "limit", text: format!("{}\n{why}", tool::say(format!("{name} 的用量到上限了"), format!("{name} is out of usage"))) }
+        Trouble { why: "limit", text: format!("{}\n{why}", tool::say(format!("{name} 的用量已达上限"), format!("{name} is out of usage"))) }
     } else if why.is_empty() {
-        Trouble::new("other", format!("{name} 没有回答"), format!("{name} sent nothing back"))
+        Trouble::new("other", format!("{name} 没有返回内容"), format!("{name} didn’t return anything"))
     } else {
         Trouble { why: "other", text: why.into() }
     }
@@ -356,7 +356,20 @@ pub fn start(ask: Ask) {
     RUNNING.lock().unwrap().insert(ask.id.clone(), Running::default());
     thread::spawn(move || {
         let one = known(&ask.link.kind).expect("认识才会来");
-        let done = place(one).and_then(|path| if one.agent.is_empty() { run(&ask, one, &path) } else { talk(&ask, one, &path) });
+        let mut ask = ask;
+        let done = place(one).and_then(|path| {
+            let go = |ask: &Ask| if one.agent.is_empty() { run(ask, one, &path) } else { talk(ask, one, &path) };
+            shape::begin(&mut ask)?;
+            let first = go(&ask)?;
+            match shape::settle(&mut ask, first, None)? {
+                Ok(done) => Ok(done),
+                Err(used) => {
+                    let second = go(&ask)?;
+                    shape::settle(&mut ask, second, Some(used))?.map_err(|_| shape::failed(&ask.link.name))
+                }
+            }
+        });
+        shape::forget(&ask.id);
         let canceled = RUNNING.lock().unwrap().remove(&ask.id).is_none_or(|one| one.canceled);
         if canceled { tell(&json!({ "id": ask.id, "failed": "", "why": "stopped" })) } else { answered(&ask.id, done) }
     });

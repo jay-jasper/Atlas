@@ -5,18 +5,19 @@
     "en": "Transcribe and subtitles"
   },
   "summary": {
-    "zh": "录音和视频听一遍，文字、字幕随便存，对不上就接着调，不用上传",
-    "en": "Turn a recording or video into text and subtitles in one go, then fix the timing, without uploading anything"
+    "zh": "将录音和视频转为文字和字幕，可保存为多种格式并调整时间，无需上传",
+    "en": "Turn recordings and videos into text and subtitles, save them in several formats and fix the timing, without uploading anything"
   },
   "about": {
-    "zh": "把会议录音、采访、视频变成文字，或者带时间的字幕。全在这台电脑上转，声音不会传出去。先写上会出现的人名和术语，认得更准；总听错的词写一次，以后每次都改对。\n\n听一遍就够了：文字、SRT、VTT、带时间的文字随时换着看、换着存，也能一下复制全文。\n\n转好的字幕不用另外打开，在同一个窗口里接着调。别处来的字幕也行：对不上就整体往前往后挪，越往后越对不上就改帧率，每条变成几点马上看得到。\n\n还能换格式，修好打开是乱码的，用系统翻译给每条加上译文，不联网。\n\n新的存在旁边，原来的不动。",
-    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on your computer and the audio never leaves it. Add names and terms first for better accuracy, and list the words it always gets wrong so they’re corrected every time.\n\nOne pass is enough: switch between plain text, SRT, VTT and timed text whenever you like, save any of them, or copy the whole thing.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix files that open as gibberish, and add a translation under each line with the offline system translator.\n\nNew files are saved next to the originals, which stay as they are."
+    "zh": "将会议录音、采访和视频转为文字，或带时间的字幕。全部在这台 Mac 上处理，声音不会上传。提前填写可能出现的人名和术语，识别更准确；经常听错的词添加一次，以后每次都会自动更正。\n\n只需转写一次：可以随时切换查看和保存为纯文字、SRT、VTT 或带时间的文字，也可以复制全部文字。\n\n转写完成的字幕可以直接在同一个窗口里调整。其他来源的字幕也可以：时间不对时整体提前或延后，偏差越来越大时更改帧率，每条字幕的新时间会立即显示。\n\n还可以转换格式、修复乱码，并用离线翻译为每条字幕添加译文。\n\n新文件保存在原文件旁边，原文件不变。\n\n在 Windows 上，目前只能识别中文和英文，并在两者之间翻译。首次使用需要下载语音识别模型（约 150 MB），添加译文还需要下载翻译模型（约 80–120 MB），之后可离线使用。",
+    "en": "Turn a meeting, an interview or a video into text, or into timed subtitles. It all runs on this Mac and the audio never leaves it. Add names and terms first for better accuracy, and add words that are often misheard so they’re corrected every time.\n\nOne pass is enough: switch between plain text, SRT, VTT and timed text whenever you like, save any of them, or copy the whole thing.\n\nOnce the subtitles are ready, adjust them right there in the same window. Ones from elsewhere work too: shift them if they’re early or late, or change the frame rate if they drift. You see the new time of every line as you go.\n\nYou can also change the format, fix garbled text, and add a translation under each line with offline translation.\n\nNew files are saved next to the originals, which stay as they are.\n\nOn Windows, only Chinese and English can be recognized and translated for now. The first use needs a one-time download of a speech recognition model (about 150 MB), and translating needs a translation model (about 80–120 MB). After that it works offline."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "speech",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "green",
   "logo": "assets/logo.svg",
@@ -83,7 +84,7 @@
     {
       "id": "make",
       "title": {
-        "zh": "把录音转成文字或字幕",
+        "zh": "将录音转为文字或字幕",
         "en": "Turn a recording into text or subtitles"
       },
       "mode": "window",
@@ -111,7 +112,7 @@
     {
       "id": "subtitles",
       "title": {
-        "zh": "改字幕文件",
+        "zh": "编辑字幕文件",
         "en": "Edit subtitle files"
       },
       "mode": "window",
@@ -140,11 +141,11 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制转好的稿子",
+      "zh": "复制转写的文字",
       "en": "Copies the transcript"
     },
     "selection.read": {
-      "zh": "用你在访达里选中的录音和字幕",
+      "zh": "使用你在访达中选中的录音和字幕",
       "en": "Uses the recordings and subtitles you selected in Finder"
     }
   }

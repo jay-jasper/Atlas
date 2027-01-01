@@ -11,20 +11,20 @@ export const levelColor = (level: Level) => (level === "note" ? page().sub : loo
 
 export function meaning(cell: Cell, kind: Row["kind"], column: Column): string {
   switch (cell) {
-    case "own": return column === "shared" ? say("放在共用文件夹", "In the shared folder") : say("装在它自己的文件夹", "In its own folder");
-    case "shared": return say("从共用的或别家的文件夹读到", "Read from a shared folder or another agent’s");
-    case "maybe": return say("可能会读，官方文档没写", "May read it, but the docs don’t say");
-    case "on": return say("开着", "On");
-    case "unknown": return say("写在设置里，开没开要到 Grok Build 里看", "In its settings. Check in Grok Build whether it’s on");
-    case "off": return say("停用", "Off");
-    case "broken": return say("坏了", "Broken");
+    case "own": return column === "shared" ? say("在共用文件夹里", "In the shared folder") : say("在自己的文件夹里", "In its own folder");
+    case "shared": return say("从共用或其他助手的文件夹读取", "Read from a shared folder or another agent’s");
+    case "maybe": return say("可能会读取，官方文档未说明", "May read it, but the docs don’t say");
+    case "on": return say("已启用", "On");
+    case "unknown": return say("已写在设置中，是否启用请在 Grok Build 中查看", "In its settings. Check in Grok Build whether it’s on.");
+    case "off": return say("已停用", "Off");
+    case "broken": return say("已损坏", "Broken");
     case "wrong": return say("设置有错，会被跳过", "Skipped because of a mistake in its settings");
-    default: return kind === "skill" ? say("没有", "Not there") : say("没有", "Not set up");
+    default: return kind === "skill" ? say("未安装", "Not installed") : say("未设置", "Not set up");
   }
 }
 /** 实心、空心，或者一两个字。 */
 export function Dot(props: { cell: Cell }) {
-  const word = () => ({ on: say("开着", "On"), unknown: say("已设", "Set"), maybe: "?", off: say("停用", "Off"), broken: say("坏了", "Broken"), wrong: say("有错", "Error") })[props.cell as "off"];
+  const word = () => ({ on: say("已启用", "On"), unknown: say("已设置", "Set"), maybe: "?", off: say("已停用", "Off"), broken: say("已损坏", "Broken"), wrong: say("有错", "Error") })[props.cell as "off"];
   const full = () => props.cell === "own";
   const ink = () => (props.cell === "on" ? accent() : props.cell === "unknown" ? page().text : props.cell === "off" || props.cell === "maybe" ? page().sub : levelColor("bad"));
   return (

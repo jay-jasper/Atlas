@@ -15,8 +15,8 @@ export const sceneOf = (id?: string) => scenes().find((scene) => scene.id === id
 /** 现在是哪个，为什么。 */
 export const because = () => {
   const one = sceneOf(current().id);
-  if (one) return say(`因为${current().why.join("，而且")}`, `Because ${current().why.join(" and ")}`);
-  return manual() === "none" ? say("场景关着，都是原来的样子", "Scenes are off. Everything is as it was") : say("现在没有场景对得上，都是原来的样子", "No scene matches, so everything is as it was");
+  if (one) return say(`因为${current().why.join("，且")}`, `Because ${current().why.join(" and ")}`);
+  return manual() === "none" ? say("场景已停用，使用原有设置", "Scenes are off. Your original settings are in use") : say("当前没有符合条件的场景，使用原有设置", "No scene matches. Your original settings are in use");
 };
 
 // MARK: 能改的东西，值都写成文字
@@ -48,7 +48,7 @@ async function move(scene?: Scene): Promise<void> {
   }
   for (const key of skipped) {
     if (wanted[key] === undefined) continue;
-    failed.push(key === "wallpaper" ? say("现在用的是动态墙纸，换了就回不去，所以没换", "Your wallpaper is dynamic and couldn’t be restored later, so it was left alone") : key === "volume" ? say("这个设备的音量调不了，没动它", "This device’s volume can’t be changed, so it was left alone") : say("有个开关读不到，没动它", "One switch couldn’t be read, so it was left alone"));
+    failed.push(key === "wallpaper" ? say("当前使用的是动态墙纸，更换后无法恢复，因此未更改", "Your wallpaper is dynamic and couldn’t be restored later, so it wasn’t changed") : key === "volume" ? say("此设备的音量无法调节，因此未更改", "This device’s volume can’t be adjusted, so it wasn’t changed") : say("有一个开关的状态无法读取，因此未更改", "One switch couldn’t be read, so it wasn’t changed"));
   }
   if (old.close) for (const id of old.opened) if (!scene?.open.includes(id)) await apps.quit(id).catch((error: Error) => failed.push(error.message));
   if (scene?.open.length) {
@@ -57,7 +57,7 @@ async function move(scene?: Scene): Promise<void> {
       // 本来就开着的不算我们打开的，离开时不关它
       if (open.has(id)) { if (old.opened.includes(id)) next.opened.push(id); continue; }
       if (await apps.open(id, { quiet: true }).catch(() => false)) next.opened.push(id);
-      else failed.push(say(`打不开 ${appName(id)}，可能没装`, `Couldn’t open ${appName(id)}. It may not be installed`));
+      else failed.push(say(`无法打开 ${appName(id)}，可能未安装`, `Couldn’t open ${appName(id)}. It may not be installed`));
     }
   }
   await kept.set(next);

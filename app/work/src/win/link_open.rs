@@ -83,7 +83,7 @@ mod chooser {
         }).collect();
         // `&` 在单子里是“按这个键”的意思，名字里真有的要写两遍
         let plain = |text: &str| text.replace('&', "&&");
-        let title = if chinese { format!("以后 {} 都用", plain(host)) } else { format!("Always open {} in", plain(host)) };
+        let title = if chinese { format!("始终用以下应用打开 {}", plain(host)) } else { format!("Always open {} in", plain(host)) };
         // SAFETY: 单子和窗口都在这里建、在这里放；字活到叫完
         let picked = unsafe {
             _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

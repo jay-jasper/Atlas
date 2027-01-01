@@ -55,9 +55,9 @@ final class Panel: NSVisualEffectView {
     }
     required init?(coder: NSCoder) { nil }
     func running(_ on: Bool) {
-        auto.title = on ? say("停下", "Stop") : say("自动滚", "Scroll for me")
+        auto.title = on ? say("停止", "Stop") : say("自动滚动", "Scroll automatically")
         auto.image = NSImage(systemSymbolName: on ? "pause.fill" : "arrow.down.to.line", accessibilityDescription: nil)
-        auto.toolTip = say("空格也行", "Or press Space")
+        auto.toolTip = say("也可以按空格键", "Or press Space")
     }
 }
 final class Press: NSButton {
@@ -73,15 +73,15 @@ final class Press: NSButton {
 /// 接不上时说为什么，和怎么办。
 func explain(_ why: Why) -> String {
     switch why {
-    case .fast: say("滚过头了，往回滚一点就能接上", "Scrolled too far. Scroll back a little")
-    case .blank: say("刚才那里是一片空白，对不上。往回滚一点，再慢慢过去", "There was nothing to match on that blank part. Scroll back a little, then go slowly")
-    case .restless: say("画面自己一直在变，对不上。等它停下，或者往回滚一点", "The page keeps changing by itself. Wait for it to settle, or scroll back a little")
+    case .fast: say("滚动幅度过大，请往回滚动一点", "Scrolled too far. Scroll back a little")
+    case .blank: say("空白区域无法拼接。请往回滚动一点，再慢慢滚动。", "There was nothing to match on that blank part. Scroll back a little, then go slowly.")
+    case .restless: say("画面一直在变化，无法拼接。请等画面静止，或往回滚动一点。", "The page keeps changing. Wait for it to settle, or scroll back a little.")
     }
 }
 func explain(_ end: Auto.End) -> String {
     switch end {
-    case .bottom: say("到底了，看看上面对不对，再按“完成”", "Reached the end. Check the preview, then press Done")
-    case .stuck: say("这里自动滚不动，自己滚也一样能接", "Couldn’t scroll this for you. Scroll it yourself and it still works")
+    case .bottom: say("已到底部。请检查预览，再按“完成”。", "Reached the end. Check the preview, then press Done.")
+    case .stuck: say("此处无法自动滚动，请手动滚动，仍可拼接", "Couldn’t scroll this automatically. Scroll it yourself and it still works")
     case .lost(let why): explain(why)
     }
 }
@@ -116,7 +116,7 @@ final class Session: NSObject {
         cover.contentView = outline
         cover.orderFrontRegardless()
         view = Panel(auto: { [weak self] in self?.clicked() }, cancel: { [weak self] in self?.cancel() }, edit: { [weak self] in self?.finish("a") }, done: { [weak self] in self?.finish("c") })
-        view.words.stringValue = say("慢慢往下滚，会自己接起来", "Scroll down slowly and it joins up as you go")
+        view.words.stringValue = say("慢慢向下滚动，画面会自动拼接", "Scroll down slowly and the image is joined as you go")
         // 放在框旁边，左右都放不下才压在框里
         let size = CGSize(width: Panel.width, height: min(440, screen.visibleFrame.height - 40))
         let x = area.maxX + 14 + size.width < screen.frame.maxX ? area.maxX + 14 : area.minX - 14 - size.width > screen.frame.minX ? area.minX - 14 - size.width : area.maxX - size.width - 10
@@ -164,9 +164,9 @@ final class Session: NSObject {
                 if image != nil { drive() }
                 outline.color = joiner.lost ? .systemOrange : .white
                 outline.needsDisplay = true
-                if !asking { view.words.stringValue = joiner.why.map(explain) ?? ended ?? (joiner.grown ? say("已经 \(joiner.height) 像素高。滚完按“完成”", "\(joiner.height) px tall so far. Press Done when finished") : view.words.stringValue) }
+                if !asking { view.words.stringValue = joiner.why.map(explain) ?? ended ?? (joiner.grown ? say("当前高度 \(joiner.height) 像素。滚动完成后按“完成”。", "\(joiner.height) px tall so far. Press Done when finished.") : view.words.stringValue) }
                 // 再长很多应用都打不开了
-                if joiner.height > 30000 { finish("c", said: say("太长了，先接到这里，\(joiner.height) 像素高，已复制", "That’s as long as it gets. Copied \(joiner.height) px")) }
+                if joiner.height > 30000 { finish("c", said: say("已达到长度上限，已复制高 \(joiner.height) 像素的长图", "Reached the maximum length. Copied \(joiner.height) px")) }
             }
         }
     }
@@ -182,7 +182,7 @@ final class Session: NSObject {
         guard AXIsProcessTrusted() else {
             asking = true
             AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-            view.words.stringValue = say("替你滚要“辅助功能”权限，打开 Atlas 那一项就开始。不给也行，自己滚一样能接", "Scrolling for you needs Accessibility access for Atlas. It starts once that’s on. Scrolling yourself works without it")
+            view.words.stringValue = say("自动滚动需要“辅助功能”权限，为 Atlas 打开后即开始。未允许时也可以手动滚动。", "Automatic scrolling needs Accessibility access for Atlas, and starts once that’s on. Scrolling yourself works without it.")
             return
         }
         // 滚轮发给鼠标下面的窗口，所以先把鼠标放进框里
@@ -200,7 +200,7 @@ final class Session: NSObject {
     private func drive() {
         guard auto != nil else { return }
         let mouse = NSEvent.mouseLocation
-        if hypot(mouse.x - parked.x, mouse.y - parked.y) > 6 { moved = Date(); return rest(say("停下了。自己接着滚，或者再按空格", "Stopped. Keep scrolling yourself, or press Space again")) }
+        if hypot(mouse.x - parked.x, mouse.y - parked.y) > 6 { moved = Date(); return rest(say("已停止。可继续手动滚动，或再按一次空格键。", "Stopped. Keep scrolling yourself, or press Space again.")) }
         switch auto!.next(joiner.seen) {
         case .wait: break
         case .stop(let end): rest(explain(end))
@@ -236,7 +236,7 @@ final class Session: NSObject {
             let keep = to != "draft" && options["keep"] as? Bool ?? true
             let file = try keep ? keepShot(image, scale: scale, name: say("长截图", "Scrolling capture")) : passShot(image, scale: scale)
             if to == "c" { try copyShot(image, scale: scale, file: file) }
-            report(to, (file, keep), flip(area), more: ["said": to == "draft" ? say("长图先留在这里", "Your long capture is here") : said ?? say("长图已复制，\(image.height) 像素高", "Copied an image \(image.height) px tall")])
+            report(to, (file, keep), flip(area), more: ["said": to == "draft" ? say("长图已暂存在这里", "Your long capture is kept here") : said ?? say("长图已复制，高 \(image.height) 像素", "Copied an image \(image.height) px tall")])
         } catch { give(up: explain(error)) }
     }
 }

@@ -38,12 +38,12 @@ export function refusal(status: number, text: string): Trouble {
     const body = JSON.parse(text) as { message?: string; error?: { message?: string } };
     said = body.error?.message ?? body.message ?? "";
   } catch { /* 不是 JSON 就用原话 */ }
-  if (status === 401 || status === 403) return new Trouble("key", say("DeepL 不认这个密钥，看看有没有抄漏", "DeepL didn’t accept this key. Check that it’s complete"));
-  if (status === 456) return new Trouble("quota", say("DeepL 这个月的额度用完了", "Your DeepL quota for this month is used up"));
-  if (status === 429) return new Trouble("busy", say("DeepL 说问得太快了，等了几次还是不行。过一会儿再试", "DeepL is getting too many requests, even after a few waits. Try again in a moment"));
-  if (status === 413) return new Trouble("long", say("这一段太长，DeepL 收不下", "That’s too long for DeepL"));
-  if (status >= 500) return new Trouble("busy", say("DeepL 那边现在忙，过一会儿再试", "DeepL is busy right now. Try again in a moment"));
-  return new Trouble("other", say(`DeepL 没有翻（${status}）${said ? `：${said}` : ""}`, `DeepL didn’t translate it (${status})${said ? `: ${said}` : ""}`));
+  if (status === 401 || status === 403) return new Trouble("key", say("DeepL 无法验证此密钥，请检查是否完整", "DeepL didn’t accept this key. Check that it’s complete"));
+  if (status === 456) return new Trouble("quota", say("DeepL 本月额度已用完", "Your DeepL quota for this month is used up"));
+  if (status === 429) return new Trouble("busy", say("DeepL 请求过于频繁，多次重试后仍失败，请稍后再试", "DeepL is getting too many requests, even after several retries. Try again later"));
+  if (status === 413) return new Trouble("long", say("这段文字过长，超出 DeepL 的限制", "That’s too long for DeepL"));
+  if (status >= 500) return new Trouble("busy", say("DeepL 当前繁忙，请稍后再试", "DeepL is busy right now. Try again later"));
+  return new Trouble("other", say(`DeepL 未能翻译（${status}）${said ? `：${said}` : ""}`, `DeepL didn’t translate it (${status})${said ? `: ${said}` : ""}`));
 }
 /** 等多久再试第 `turn` 次；对方说了等多久就照它的。 */
 export const restOf = (turn: number, after?: string) => (Number(after) > 0 ? Math.min(Math.max(Number(after), 0.5), 30) : 2 ** turn * (1 + Math.random() * 0.3));
@@ -56,7 +56,7 @@ export interface Waits {
 }
 /** 太快了、对方忙、网断了一下，都等一等自己再试，一次比一次久，最多再试四次。 */
 export async function deepl(plan: Plan, asked: Asked, { waiting, hold }: Waits = {}): Promise<string> {
-  if (!plan) throw new Trouble("key", say("还没填 DeepL 的密钥", "Add your DeepL key first"));
+  if (!plan) throw new Trouble("key", say("尚未输入 DeepL 密钥", "Add your DeepL key first"));
   let stopped = false;
   for (let turn = 0; ; turn++) {
     const job = net.send(`${HOMES[plan]}/v2/translate`, { method: "POST", headers: { Authorization: { secret: KEY, before: "DeepL-Auth-Key " }, "Content-Type": "application/json" }, body: JSON.stringify(bodyOf(asked)), seconds: 30 });
@@ -67,7 +67,7 @@ export async function deepl(plan: Plan, asked: Asked, { waiting, hold }: Waits =
       const answer: NetAnswer = await job;
       if (answer.status === 200) {
         const made = (JSON.parse(answer.text) as { translations?: { text?: string }[] }).translations?.[0]?.text;
-        if (made === undefined) throw new Trouble("other", say("DeepL 没有给译文", "DeepL sent no translation"));
+        if (made === undefined) throw new Trouble("other", say("DeepL 未返回译文", "DeepL returned no translation"));
         return made;
       }
       wrong = refusal(answer.status, answer.text);

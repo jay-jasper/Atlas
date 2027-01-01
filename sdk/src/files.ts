@@ -103,6 +103,13 @@ export const files = {
   /** 用默认的应用打开，或者用 `app`（应用的编号或位置，`text-editor` 是默认的文字编辑器）。没有 `app` 时不打开程序和脚本。只有用户刚用过这个工具才行。 */
   launch: (path: string | string[], app?: string) => call<boolean>("files.launch", { paths: [path].flat(), app }),
 
+  /** 打开系统的打印窗口，由用户按打印；交给打印机了是 `true`，取消是 `false`。认 PDF、图片、文字，别的抛 `unsupported`。只有 Mac，而且用户刚用过这个工具才行。 */
+  print: (path: string) => job<boolean>("files.print", { path }),
+  /** 访达的标签，和 `paths` 一一对应；文件没有了的是 `null`。只有 Mac。 */
+  tags: (paths: string[]) => job<(string[] | null)[]>("files.tags", { paths }),
+  /** 整个换成这几个标签，空的是全去掉；返回写进去的。颜色由访达按名字配。要能写这个文件。只有 Mac。 */
+  setTags: (path: string, tags: string[]) => job<string[]>("files.setTags", { path, tags }),
+
   /** 见上面的 `read`。 */
   read,
   /** Markdown 和它开头用 `---` 夹着的那段。`wrong` 是那段写坏了，在第几行；没有那段时 `fields` 是 `null`。 */

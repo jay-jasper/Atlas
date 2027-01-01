@@ -5,15 +5,15 @@ import { wordy } from "./typed";
 
 export const explain = (error: unknown) => {
   const text = error instanceof Error ? error.message : String(error);
-  return text.startsWith("loop:") ? say(`片段互相套成了圈：${text.slice(5)}`, `These snippets include each other: ${text.slice(5)}`) : text;
+  return text.startsWith("loop:") ? say(`片段之间循环引用：${text.slice(5)}`, `These snippets include each other: ${text.slice(5)}`) : text;
 };
 
-export const strange = (odd: string[]) => say(`不认识这些变量，会原样插入：${odd.join(" ")}`, `These placeholders aren’t supported and are inserted as they are: ${odd.join(" ")}`);
+export const strange = (odd: string[]) => say(`无法识别以下变量，将原样插入：${odd.join(" ")}`, `These placeholders aren’t supported and are inserted as they are: ${odd.join(" ")}`);
 
 /** 前四个最常用，别的收在“更多”里。 */
 export const variables = (): { code: string; title: string }[] => [
-  { code: "{date}", title: say("日期", "Date") }, { code: "{clipboard}", title: say("剪贴板", "Clipboard") }, { code: "{cursor}", title: say("光标停在这", "Cursor") },
-  { code: `{argument name="${say("称呼", "Name")}"}`, title: say("插入前填", "Ask me") },
+  { code: "{date}", title: say("日期", "Date") }, { code: "{clipboard}", title: say("剪贴板", "Clipboard") }, { code: "{cursor}", title: say("光标位置", "Cursor") },
+  { code: `{argument name="${say("称呼", "Name")}"}`, title: say("插入前填写", "Fill in") },
   { code: "{time}", title: say("时间", "Time") }, { code: "{date offset=\"+1d\"}", title: say("明天", "Tomorrow") },
   { code: `{argument name="${say("选几样", "Pick")}" options="${say("甲, 乙, 丙", "A, B, C")}" type="many"}`, title: say("插入前多选", "Pick several") },
   { code: "{snippet name=\"\"}", title: say("另一个片段", "Another snippet") }, { code: "{uuid}", title: say("随机编号", "Random ID") },
@@ -24,15 +24,15 @@ export const USUAL = 4;
 export function refusal(written: string, id?: string, apps = ""): string | null {
   const keyword = written.trim();
   const clash = taken({ keyword, apps }, id);
-  if (/\s/.test(keyword)) return say("缩写里不能有空格", "Keywords can’t contain spaces");
-  return clash ? say(`“${clash.name}”已经用了这个缩写`, `“${clash.name}” already uses this keyword`) : null;
+  if (/\s/.test(keyword)) return say("缩写不能包含空格", "Keywords can’t contain spaces");
+  return clash ? say(`“${clash.name}”已使用此缩写`, `“${clash.name}” already uses this keyword`) : null;
 }
 /** 要提醒的才说，没事就不写。 */
 export function keywordNote(written: string, id?: string, apps = ""): string | undefined {
   const keyword = written.trim();
   const [near] = overlaps({ keyword, apps }, id);
-  return refusal(written, id, apps) ?? (near ? say(`和“${near.name}”的缩写 ${near.keyword} 开头相同，短的会先展开`, `Starts like ${near.keyword} (“${near.name}”). The shorter one expands first`)
-    : keyword && wordy(keyword[0]!) ? say("字母开头的，打完空格或标点才展开。用 ; 或 / 开头就能马上展开", "Starts with a letter, so it waits for a space or punctuation. Start with ; or / to expand right away")
+  return refusal(written, id, apps) ?? (near ? say(`与“${near.name}”的缩写 ${near.keyword} 开头相同，较短的会先展开`, `Starts like ${near.keyword} (“${near.name}”). The shorter one expands first`)
+    : keyword && wordy(keyword[0]!) ? say("以字母开头的缩写，输入空格或标点后才会展开。以 ; 或 / 开头则立即展开", "Starts with a letter, so it waits for a space or punctuation. Start with ; or / to expand right away")
     : undefined);
 }
 
@@ -52,5 +52,5 @@ export function ago(at: number, now = Date.now()): string {
 export const lately = (s: Snippet, now = Date.now()): string => {
   if (s.deleted === null) return s.used ? ago(s.used, now) : "";
   const left = Math.max(1, Math.ceil(KEPT_DAYS - (now - s.deleted) / DAY));
-  return say(`还留 ${left} 天`, `${left}d left`);
+  return say(`保留 ${left} 天`, `${left}d left`);
 };

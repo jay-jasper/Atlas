@@ -25,7 +25,7 @@ export const long = (ms: number) => {
   return [h && say(`${h} 小时`, `${h} h`), m && say(`${m} 分钟`, `${m} min`), s && say(`${s} 秒`, `${s} s`)].filter(Boolean).join(" ") || say("0 分钟", "0 min");
 };
 export const clockAt = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-export const late = (t: Timer) => { const ago = Math.floor((now() - t.end!) / 60_000); return ago < 1 ? say("到了", "Time’s up") : say(`到了 ${ago} 分钟`, `Up ${ago} min ago`); };
+export const late = (t: Timer) => { const ago = Math.floor((now() - t.end!) / 60_000); return ago < 1 ? say("时间到", "Time’s up") : say(`已过 ${ago} 分钟`, `${ago} min ago`); };
 export const nameOf = (t: { name: string; length: number }) => t.name || long(t.length);
 export const spoken = (one: { ms: number; until?: number }) => (one.until ? say(`到 ${clockAt(one.until)}`, `Until ${clockAt(one.until)}`) : long(one.ms));
 
@@ -34,13 +34,13 @@ export async function put(list: Timer[]): Promise<void> {
   await timers.set(list);
   now.set(Date.now());
   for (const t of gone) activity.end(t.id);
-  for (const t of list) activity.set({ id: t.id, title: nameOf(t), command: "list", ...(t.rang ? { waiting: true, since: t.end!, note: say(`${clockAt(t.end!)} 到的`, `Was due at ${clockAt(t.end!)}`), buttons: [{ id: "more", title: say("再一分钟", "1 more min") }, { id: "done", title: say("知道了", "Got it") }] } : t.end === null ? { note: say(`停着，还剩 ${text(t.left)}`, `Paused, ${text(t.left)} left`) } : { until: t.end }) });
+  for (const t of list) activity.set({ id: t.id, title: nameOf(t), command: "list", ...(t.rang ? { waiting: true, since: t.end!, note: say(`${clockAt(t.end!)} 时间到`, `Was due at ${clockAt(t.end!)}`), buttons: [{ id: "more", title: say("延长 1 分钟", "Add 1 min") }, { id: "done", title: say("关闭", "Dismiss") }] } : t.end === null ? { note: say(`已暂停，还剩 ${text(t.left)}`, `Paused, ${text(t.left)} left`) } : { until: t.end }) });
 }
 export async function begin(name: string, length: number): Promise<void> {
   await ready;
   await recent.set([{ name, length }, ...recent().filter((r) => r.name !== name || r.length !== length)].slice(0, 6));
   await put([...timers(), { id: `t${Date.now().toString(36)}`, name, length, end: Date.now() + length, left: length }].sort((a, b) => left(a) - left(b)));
-  toast(say(`${name ? `“${name}”` : ""}${long(length)}，开始了`, `${name ? `“${name}”, ` : ""}${long(length)}, started`));
+  toast(say(`${name ? `“${name}”` : ""}${long(length)}，已开始`, `${name ? `“${name}”, ` : ""}${long(length)}, started`));
 }
 const change = (id: string, next: (t: Timer) => Timer) => put(timers().map((t) => (t.id === id ? next(t) : t)));
 export const toggle = (id: string) => change(id, (t) => (t.end === null ? { ...t, end: Date.now() + t.left } : { ...t, end: null, left: left(t) }));
@@ -65,7 +65,7 @@ export async function press(): Promise<void> {
   now.set(Date.now());
   const w = watch();
   await setWatch(w.since === null ? { ...w, since: Date.now() } : { ...w, since: null, sum: passed() });
-  toast(w.since === null ? say("秒表走着", "Stopwatch running") : say(`停在 ${precise(watch().sum)}`, `Stopped at ${precise(watch().sum)}`));
+  toast(w.since === null ? say("秒表正在运行", "Stopwatch running") : say(`已停止，${precise(watch().sum)}`, `Stopped at ${precise(watch().sum)}`));
 }
 
 /** 每秒看一次：到了的留着，用户理了才走。 */
@@ -75,6 +75,6 @@ export async function tick(): Promise<void> {
   await put(timers().map((t) => (over.includes(t) ? { ...t, rang: true } : t)));
   for (const t of over) {
     const ago = Math.round((Date.now() - t.end!) / 60_000);
-    await notify({ id: t.id, title: t.name || say("时间到", "Time’s up"), body: ago > 1 ? say(`${long(t.length)}，${ago} 分钟前就到了`, `${long(t.length)}, up ${ago} minutes ago`) : say(`${long(t.length)}到了`, `${long(t.length)} is up`), command: "list" });
+    await notify({ id: t.id, title: t.name || say("时间到", "Time’s up"), body: ago > 1 ? say(`${long(t.length)}，${ago} 分钟前时间到`, `${long(t.length)}, up ${ago} minutes ago`) : say(`${long(t.length)}时间到`, `${long(t.length)} is up`), command: "list" });
   }
 }

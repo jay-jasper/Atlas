@@ -15,16 +15,16 @@ function Show() {
   looker.start();
   const rules = () => [...allRules()].sort((a, b) => Number(a.look) - Number(b.look));
   const go = async () => {
-    if ((await ask(say(`把 ${chosen().length} 类、${sizeText(total())} 移到废纸篓？清空废纸篓后才真的腾出空间`, `Move ${chosen().length} groups (${sizeText(total())}) to the Trash? Space is freed once you empty it`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
+    if ((await ask(say(`将 ${chosen().length} 类缓存（${sizeText(total())}）移到废纸篓？清空废纸篓后才会释放空间。`, `Move ${chosen().length} ${chosen().length === 1 ? "group" : "groups"} of caches (${sizeText(total())}) to the Trash? Space is freed once you empty it.`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
     const r = await clean();
     result.set(r.skipped);
-    toast(r.done ? say(`${sizeText(r.freed)} 进了废纸篓，清空后腾出空间`, `${sizeText(r.freed)} is in the Trash. Empty it to free the space`) : say("什么都没有移走", "Nothing was moved"), !r.done);
+    toast(r.done ? say(`${sizeText(r.freed)} 已移到废纸篓，清空后释放空间`, `${sizeText(r.freed)} is in the Trash. Empty it to free the space`) : say("未移动任何项目", "Nothing was moved"), !r.done);
   };
   effect(() => setChrome({
-    search: false, title: say("快速清理缓存", "Clear caches quickly"),
-    status: busy() ? say(`正在移到废纸篓，${Math.floor(100 * cleanedPart())}%`, `Moving to the Trash, ${Math.floor(100 * cleanedPart())}%`) : ready() ? say(`选了 ${sizeText(total())}`, `${sizeText(total())} selected`) : say("正在量", "Measuring"),
+    search: false, title: say("快速清理缓存", "Quick cache cleanup"),
+    status: busy() ? say(`正在移到废纸篓，${Math.floor(100 * cleanedPart())}%`, `Moving to the Trash, ${Math.floor(100 * cleanedPart())}%`) : ready() ? say(`已选择 ${sizeText(total())}`, `${sizeText(total())} selected`) : say("正在计算", "Measuring"),
     actions: [
-      ...(busy() ? [{ title: say("停下", "Stop"), run: stopClean }] : ready() && chosen().length ? [{ title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+enter", run: go }] : []),
+      ...(busy() ? [{ title: say("停止", "Stop"), run: stopClean }] : ready() && chosen().length ? [{ title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+enter", run: go }] : []),
       { title: inside(), run: () => openCommand("desk", { id: "data" }) },
       { title: say("打开废纸篓", "Open Trash"), run: openTrash },
     ],
@@ -33,7 +33,7 @@ function Show() {
     <Scroll style={{ flex: 1 }}>
       <View style={{ padding: 16, gap: 4 }}>
         <Each of={result()}>{(line) => <Text style={{ fontSize: 13, color: colors().text }}>{line()}</Text>}</Each>
-        <If when={ready() && rules().length === 0}><Text style={{ fontSize: 13, color: colors().sub }}>{trouble() || say("没有找到能清的", "Nothing to clean")}</Text></If>
+        <If when={ready() && rules().length === 0}><Text style={{ fontSize: 13, color: colors().sub }}>{trouble() || say("没有可清理的缓存", "No caches to clear")}</Text></If>
         <Each of={rules()} key={(r) => r.id}>
           {(rule) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }}>
@@ -42,10 +42,10 @@ function Show() {
               </View>
               <View style={{ flex: 1, gap: 1 }}>
                 <Text style={{ fontSize: 13, color: colors().text }}>{rule().name}</Text>
-                <Text style={{ fontSize: 12, lineHeight: 17, color: colors().sub }}>{rule().busy ? say(`${rule().busy} 开着，先关掉它`, `${rule().busy} is open. Close it first`) : rule().look ? say(`只告诉你有多大。${rule().what}`, `Shown for information only. ${rule().what}`) : rule().what}</Text>
+                <Text style={{ fontSize: 12, lineHeight: 17, color: colors().sub }}>{rule().busy ? say(`${rule().busy} 正在运行，请先退出`, `${rule().busy} is open. Quit it first`) : rule().look ? say(`仅显示大小。${rule().what}`, `Shown for information only. ${rule().what}`) : rule().what}</Text>
               </View>
-              <Text style={{ fontSize: 13, color: colors().text }}>{rule().missed && !rule().size ? say("读不到", "Unavailable") : sizeText(rule().size)}</Text>
-              <Button title={say("看看", "Show")} onPress={() => void reveal(rule().id)} />
+              <Text style={{ fontSize: 13, color: colors().text }}>{rule().missed && !rule().size ? say("无法读取", "Unavailable") : sizeText(rule().size)}</Text>
+              <Button title={say("查看", "Show")} onPress={() => void reveal(rule().id)} />
             </View>
           )}
         </Each>

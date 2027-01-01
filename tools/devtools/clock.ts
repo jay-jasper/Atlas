@@ -25,7 +25,7 @@ function others(at: number): Zone[] {
 
 function all(at: number, from: Zone | null): Result[] {
   const iso = new Date(at).toISOString().replace(".000Z", "Z");
-  const label = from ? say(`${from.zh}，换成你这里`, `${from.en}, in your time`) : say("你这里", "Your time");
+  const label = from ? say(`${from.zh}，换算为本地时间`, `${from.en}, in your time`) : say("本地时间", "Your time");
   return [
     { title: written(at, LOCAL), note: `${label}，${away(at)}` },
     ...others(at).map((zone) => ({ title: written(at, zone.id), note: say(zone.zh, zone.en) })),
@@ -43,5 +43,5 @@ export function times(text: string, now: boolean): Result[] {
   if (at !== null) return all(at, null);
   const found = findTimes(line, Date.now(), LOCAL);
   // 缩写有歧义：每种都只给换算好的那一行
-  return found.length > 1 ? found.map(({ at: when, zone }) => ({ title: written(when, LOCAL), note: say(`如果是${zone!.zh}`, `If ${zone!.en}`) })) : found.flatMap((one) => all(one.at, one.zone));
+  return found.length > 1 ? found.map(({ at: when, zone }) => ({ title: written(when, LOCAL), note: say(`如果为${zone!.zh}`, `If ${zone!.en}`) })) : found.flatMap((one) => all(one.at, one.zone));
 }

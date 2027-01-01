@@ -2,7 +2,8 @@
 import { type AppUpdate, apps as mac, AtlasError, copyText, type Job, openLink, type Removed, type Removing, say, setting, shell, toast } from "atlas-sdk";
 import { signal, Storage } from "nsh";
 import { saved } from "../shared/saved";
-import type { App, Quiet, Update } from "./list";
+import { type App, isLoose, type Quiet, type Update } from "./list";
+import { windows } from "./words";
 
 const all = signal<App[] | null>(null);
 const sized = signal(false);
@@ -14,7 +15,7 @@ export const apps = () => all();
 export const measured = () => sized();
 export const trouble = () => wrong();
 export const pasts = () => gone();
-const readPasts = () => mac.removed().then((list) => void gone.set(list), (error: unknown) => console.warn(String(error)));
+const readPasts = async () => mac.removed().then((list) => void gone.set(list), (error: unknown) => console.warn(String(error)));
 
 let sizing: Job<void> | undefined;
 let listing = 0;
@@ -53,7 +54,7 @@ const moving = signal(false);
 export const busyMoving = () => moving();
 /** 一件没做完，不开始下一件：列表和“放回去”说的才是同一件事。 */
 async function alone<T>(work: () => Promise<T>): Promise<T> {
-  if (moving()) throw new Error(say("上一件还没做完，等它好了再来", "Still working on the last one. Try again when it’s done"));
+  if (moving()) throw new Error(say("上一项操作尚未完成，请稍后再试", "The last operation is still running. Try again when it’s done"));
   moving.set(true);
   try {
     return await work();
@@ -62,25 +63,28 @@ async function alone<T>(work: () => Promise<T>): Promise<T> {
     void load();
   }
 }
+let began = 0;
+/** 刚卸的这一次能放回去的。Windows 上可能什么都没留下，不能拿上一次的来充数。 */
+export const justNow = (): Removed | undefined => (!windows || (pasts()[0]?.at ?? 0) >= began ? pasts()[0] : undefined);
 /** `app` 是清单属于哪个应用；开着的话，只清数据也会先退出它。移一项说一项。返回应用是不是没了。 */
-export const remove = (app: string, paths: string[], tell: (told: Removing) => void) => alone(() => mac.remove(app, paths, tell).catch((error: unknown) => {
+export const remove = (app: string, paths: string[], tell: (told: Removing) => void) => alone(() => ((began = Date.now()), mac.remove(app, paths, tell)).catch((error: unknown) => {
   const half = error instanceof AtlasError && error.detail === "restarted";
-  throw half ? new Error(say("中途停了。已经移走的都记着，能放回去", "It stopped partway. What was moved is on record and can be put back")) : error;
+  throw half ? new Error(say("操作中断。已移动的项目有记录，可以放回原处。", "It stopped partway. Anything already moved can be put back.")) : error;
 }));
 export async function putBack(past: Removed): Promise<void> {
   const { back, lost, taken, stuck } = await alone(() => mac.putBack(past.id));
   const bad = [
-    lost ? say(`${lost} 项已经不在废纸篓里`, `${lost} are no longer in the Trash`) : "",
-    taken ? say(`${taken} 项原来的位置已经有了新的，没有盖掉`, `${taken} stayed in the Trash because something new is in their place`) : "",
-    stuck ? say(`${stuck} 项系统不让动`, `macOS blocked ${stuck}`) : "",
+    lost ? say(`${lost} 项已不在废纸篓中`, `${lost} no longer in the Trash`) : "",
+    taken ? say(`${taken} 项的原位置已有同名项目，未覆盖`, windows ? `${taken} not put back because something new is in the original place` : `${taken} kept in the Trash because something new is in the original place`) : "",
+    stuck ? say(`${stuck} 项被系统阻止`, `macOS blocked ${stuck}`) : "",
   ].filter(Boolean);
-  toast(bad.length ? [back ? say(`放回了 ${back} 项`, `Put back ${back}`) : say("没有放回去", "Nothing was put back"), ...bad].join(say("；", ". ")) : say(`“${past.name}”都放回去了`, `“${past.name}” is back`), bad.length > 0);
+  toast(bad.length ? [back ? say(`已放回 ${back} 项`, `Put back ${back}`) : say("未能放回原处", "Nothing was put back"), ...bad].join(say("；", ". ")) : windows ? say(`“${past.name}”的文件和设置已放回原处`, `Files and settings from “${past.name}” were put back`) : say(`“${past.name}”已放回原处`, `“${past.name}” was put back`), bad.length > 0);
 }
-/** 命令“撤销上次卸载”：放回最近的一次。 */
+/** 命令“撤销上次卸载”，Windows 上是“放回上次移除的文件和设置”：放回最近的一次。 */
 export async function undo(): Promise<void> {
   await readPasts();
   const last = pasts()[0];
-  if (!last) throw new Error(say("废纸篓里没有能放回去的了", "Nothing left in the Trash to put back"));
+  if (!last) throw new Error(windows ? say("没有可以放回的文件和设置", "No files or settings to put back") : say("废纸篓中没有可以放回的应用", "No apps in the Trash to put back"));
   await putBack(last);
 }
 
@@ -138,7 +142,9 @@ export async function check(): Promise<void> {
         tell({ count });
         if (brew && mine === turn) brewing = outdated().then(add);
       },
-      found: (some: AppUpdate[]) => add(some.map(({ id, team = "", ...one }) => {
+      found: (some: AppUpdate[]) => add(some.map(({ id: own, team = "", ...one }) => {
+        // Windows 上编号只是程序的文件名，两个应用可能一样
+        const id = windows ? one.path : own;
         const signer = Boolean(known?.[id]) && known![id] !== team;
         seen[id] = team;
         return signer ? { ...one, signer } : one;
@@ -178,11 +184,13 @@ export function skip(path: string, version?: string): void {
   void Storage.setItem(KEY, JSON.stringify(skipped()));
 }
 
-/** 怎么更新它：带用户去能更新的地方，不替他装。 */
-export function wayTo(update: Update): { title: string; symbol: string; run: () => unknown } | undefined {
+/** Windows 上只认编号。 */
+export const openApp = (path: string, id?: string) => mac.open((windows && id) || path);
+/** 怎么更新它：带用户去能更新的地方，不替他装。`id` 是应用的编号，Windows 上靠它打开。 */
+export function wayTo(update: Update, id?: string): { title: string; symbol: string; run: () => unknown } | undefined {
   const { go, from, state, path } = update;
-  if (go?.copy && state === "newer") return { title: say("复制更新命令", "Copy the update command"), symbol: "doc.on.doc", run: () => copyText(go.copy!) };
-  if (go?.open) return { title: from === "store" ? say("在 App Store 里打开", "Open in the App Store") : say("打开它的网站", "Open its website"), symbol: "arrow.up.forward", run: () => openLink(go.open!) };
-  if (path.startsWith("brew:")) return undefined;
-  return { title: state === "newer" ? say("打开它，让它自己更新", "Open it to update") : say("打开", "Open"), symbol: "arrow.up.forward.app", run: () => mac.open(path) };
+  if (go?.copy && state === "newer") return { title: say("复制更新命令", "Copy update command"), symbol: "doc.on.doc", run: () => copyText(go.copy!) };
+  if (go?.open) return { title: from === "store" ? (windows ? say("在微软商店中打开", "Open in Microsoft Store") : say("在 App Store 里打开", "Open in the App Store")) : say("打开官方网站", "Open its website"), symbol: "arrow.up.forward", run: () => openLink(go.open!) };
+  if (isLoose(path)) return undefined;
+  return { title: state === "newer" ? say("打开应用以更新", "Open app to update") : say("打开", "Open"), symbol: "arrow.up.forward.app", run: () => openApp(path, id) };
 }

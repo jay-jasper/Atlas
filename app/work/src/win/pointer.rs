@@ -62,7 +62,7 @@ fn kept(file: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(file).ok()?).ok()
 }
 /// 真的落到硬盘上才算记下。
-fn keep(file: &Path, what: &Value) -> std::io::Result<()> {
+pub fn keep(file: &Path, what: &Value) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }

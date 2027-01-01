@@ -1,6 +1,6 @@
 //! 托盘图标里不碰系统的部分。Mac 上也跑测试。
 
-use std::f64::consts::TAU;
+use std::{collections::HashMap, f64::consts::TAU, sync::LazyLock};
 
 use super::{Color, Item, Key, TURNS, What};
 use crate::windows::geometry::Rect;
@@ -209,143 +209,18 @@ pub enum Sign<'a> {
     Number(&'a str),
 }
 
-/// Mac 的符号对到 `Segoe Fluent Icons` 和 `Segoe MDL2 Assets` 都有的字，照微软文档里的两张表核对过。
-/// 没有一样的就用意思最近的。
+/// Mac 的符号对到 `Segoe Fluent Icons` 和 `Segoe MDL2 Assets` 都有的字，照微软文档里的两张表核对过，
+/// 没有一样的就用意思最近的。工具和主程序的界面也用这一份，见 `sdk/src/signs.ts`。
+static SIGNS: LazyLock<HashMap<&str, char>> = LazyLock::new(|| serde_json::from_str(include_str!("../../../../../sdk/src/signs.json")).expect("对照表"));
+/// 一个符号在 Windows 上画什么。
 pub fn sign(name: &str) -> Option<Sign<'_>> {
     if let Some((number, "calendar" | "circle" | "circle.fill" | "square" | "square.fill")) = name.split_once('.')
         && number.parse::<u8>().is_ok()
     {
         return Some(Sign::Number(number));
     }
-    Some(Sign::Glyph(match name {
-        "app" | "app.dashed" => '\u{ECAA}',
-        "arrow.clockwise" => '\u{E72C}',
-        "arrow.counterclockwise" => '\u{EF3B}',
-        "arrow.down" | "arrow.down.right" => '\u{E74B}',
-        "arrow.down.circle" | "square.and.arrow.down" => '\u{E896}',
-        "arrow.left" => '\u{E72B}',
-        "arrow.right" => '\u{E72A}',
-        "arrow.triangle.2.circlepath" => '\u{E895}',
-        "arrow.up" | "arrow.up.right" => '\u{E74A}',
-        "arrow.up.and.down.text.horizontal" => '\u{EC8F}',
-        "arrow.up.circle" => '\u{E898}',
-        "arrow.up.forward" | "arrow.up.forward.app" => '\u{E8A7}',
-        "arrow.uturn.backward" => '\u{E7A7}',
-        "arrow.uturn.forward" => '\u{E7A6}',
-        "backward" => '\u{EB9E}',
-        "battery.100" => '\u{E83F}',
-        "bell" => '\u{EA8F}',
-        "bell.slash" => '\u{E7ED}',
-        "bolt" => '\u{E945}',
-        "book" => '\u{E736}',
-        "calendar" => '\u{E787}',
-        "calendar.day.timeline.left" => '\u{E8BF}',
-        "camera" => '\u{E722}',
-        "chart.bar" => '\u{E9D2}',
-        "character.book.closed" => '\u{E82D}',
-        "character.bubble" => '\u{F2B7}',
-        "checklist" => '\u{E9D5}',
-        "checkmark" => '\u{E73E}',
-        "checkmark.circle" => '\u{E930}',
-        "checkmark.circle.fill" => '\u{EC61}',
-        "circle" => '\u{EA3A}',
-        "circle.fill" => '\u{EA3B}',
-        "clock" => '\u{E823}',
-        "clock.arrow.circlepath" => '\u{E81C}',
-        "clock.badge.xmark" => '\u{EA99}',
-        "cloud" | "icloud" => '\u{E753}',
-        "cpu" => '\u{E950}',
-        "crop" => '\u{E7A8}',
-        "cup.and.saucer" => '\u{EC32}',
-        "display" => '\u{E7F4}',
-        "doc" => '\u{E8A5}',
-        "doc.on.clipboard" => '\u{E77F}',
-        "doc.on.doc" => '\u{E8C8}',
-        "dollarsign.circle" => '\u{E8C7}',
-        "ellipsis" | "ellipsis.circle" => '\u{E712}',
-        "envelope" => '\u{E715}',
-        "exclamationmark.triangle" => '\u{E7BA}',
-        "eye" => '\u{E890}',
-        "eye.slash" => '\u{ECE4}',
-        "film.stack" => '\u{E8B2}',
-        "bookmark" | "flag" => '\u{E7C1}',
-        "flame" => '\u{ECAD}',
-        "folder" => '\u{E8B7}',
-        "forward" => '\u{EB9D}',
-        "gearshape" => '\u{E713}',
-        "globe" => '\u{E774}',
-        "headphones" => '\u{E7F6}',
-        "heart" => '\u{EB51}',
-        "heart.fill" => '\u{EB52}',
-        "house" => '\u{E80F}',
-        "infinity" => '\u{E8EE}',
-        "info.circle" => '\u{E946}',
-        "internaldrive" => '\u{EDA2}',
-        "keyboard" => '\u{E765}',
-        "link" => '\u{E71B}',
-        "list.bullet" => '\u{E8FD}',
-        "list.number" => '\u{EA37}',
-        "location" => '\u{E81D}',
-        "lock" => '\u{E72E}',
-        "lock.open" => '\u{E785}',
-        "macwindow" => '\u{E737}',
-        "magnifyingglass" => '\u{E721}',
-        "menubar.rectangle" => '\u{E90E}',
-        "mic" => '\u{E720}',
-        "mic.slash" => '\u{EC54}',
-        "minus" => '\u{E738}',
-        "minus.circle" => '\u{ECC9}',
-        "moon" => '\u{E708}',
-        "music.note" => '\u{EC4F}',
-        "network" => '\u{E968}',
-        "pause" | "pause.circle" | "playpause" => '\u{E769}',
-        "pencil" => '\u{E70F}',
-        "percent" => '\u{E94C}',
-        "person" | "person.crop.circle" => '\u{E77B}',
-        "person.2" => '\u{E716}',
-        "phone" => '\u{E717}',
-        "photo" => '\u{E8B9}',
-        "photo.on.rectangle.angled" => '\u{E7C5}',
-        "pin" => '\u{E718}',
-        "play" | "play.circle" => '\u{E768}',
-        "play.fill" => '\u{F5B0}',
-        "plus" => '\u{E710}',
-        "plus.circle" => '\u{ECC8}',
-        "plusminus" => '\u{E94D}',
-        "power" => '\u{E7E8}',
-        "powerplug" => '\u{E83E}',
-        "printer" => '\u{E749}',
-        "questionmark.circle" => '\u{E897}',
-        "record.circle" => '\u{E7C8}',
-        "rectangle.dashed" => '\u{EF20}',
-        "slider.horizontal.3" | "slider.horizontal.below.rectangle" | "slider.vertical.3" => '\u{E9E9}',
-        "speaker" => '\u{E992}',
-        "speaker.slash" => '\u{E74F}',
-        "speaker.wave.2" => '\u{E767}',
-        "square.and.arrow.up" => '\u{E72D}',
-        "square.grid.2x2" => '\u{F0E2}',
-        "star" => '\u{E734}',
-        "star.fill" => '\u{E735}',
-        "stop" | "stop.circle" => '\u{E71A}',
-        "hourglass" | "stopwatch" | "timer" => '\u{E916}',
-        "sun.max" => '\u{E706}',
-        "tag" => '\u{E8EC}',
-        "terminal" => '\u{E756}',
-        "text.insert" => '\u{E8AC}',
-        "text.quote" => '\u{E8E4}',
-        "text.viewfinder" => '\u{E8FE}',
-        "textformat.123" => '\u{E8D2}',
-        "trash" => '\u{E74D}',
-        "tray" => '\u{E7B8}',
-        "tray.and.arrow.down" => '\u{E8B5}',
-        "video" => '\u{E714}',
-        "video.fill" => '\u{EA0C}',
-        "web.camera" => '\u{E8B8}',
-        "wifi" => '\u{E701}',
-        "xmark" | "xmark.circle" => '\u{E711}',
-        // 实心的没有单独的字，就用空心的
-        _ => return sign(name.strip_suffix(".fill")?),
-    }))
+    // 实心的没有单独的字，就用空心的
+    SIGNS.get(name).map(|glyph| Sign::Glyph(*glyph)).or_else(|| sign(name.strip_suffix(".fill")?))
 }
 
 #[cfg(test)]
@@ -411,6 +286,41 @@ mod tests {
         found.extend(["mic", "mic.slash", "web.camera", "person.crop.circle", "28.calendar", "app"].map(|one| (PathBuf::new(), one.to_owned())));
         let missing: Vec<_> = found.iter().filter(|(_, one)| sign(one).is_none()).collect();
         assert!(missing.is_empty(), "对照表里没有：{missing:?}");
+    }
+
+    /// 工具、开发包和主程序的界面里用到的符号，在 Windows 上都画得出来。没有的话，只有图标的按钮是空白的。
+    #[test]
+    fn every_symbol_on_screen_has_a_sign() {
+        fn walk(folder: &Path, into: &mut Vec<PathBuf>) {
+            for path in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|one| one.path()) {
+                let called = path.file_name().unwrap().to_string_lossy().into_owned();
+                if path.is_dir() && !called.starts_with('.') && !["dist", "target", "assets", "bin"].contains(&&*called) {
+                    walk(&path, into);
+                } else if (called.ends_with(".tsx") || called.ends_with(".ts")) && !called.contains(".test.") && !called.contains(".stage.") {
+                    into.push(path);
+                }
+            }
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let mut files = vec![];
+        ["tools", "sdk/src", "app/src"].iter().for_each(|one| walk(&root.join(one), &mut files));
+        let given = regex::Regex::new(r#"\bsymbol\s*[=:]\s*("[^"]*"|\{[^}]*\}|[^,}\n/>]*)|<Symbol\b[^>]*?\bname=(\{[^}]*\}|"[^"]*")|\b[A-Z_]*SYMBOLS?\b[^=\n]*=\s*(\{[^}]*\})"#).unwrap();
+        let compared = regex::Regex::new(r#"[=!]==?\s*"[^"]*"|\?\? "[^"]*"\]"#).unwrap();
+        let name = regex::Regex::new(r#""([a-z0-9]+(?:\.[a-z0-9]+)*)""#).unwrap();
+        let key = regex::Regex::new(r#""[^"]*"\s*:"#).unwrap();
+        let mut found = vec![];
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            for one in given.captures_iter(&text) {
+                let value = compared.replace_all(one.iter().skip(1).flatten().next().unwrap().as_str(), "");
+                // 对照表里冒号前面的是别的编号
+                let value = if one.get(3).is_some() { key.replace_all(&value, "").into_owned() } else { value.into_owned() };
+                found.extend(name.captures_iter(&value).map(|name| (file.strip_prefix(&root).unwrap().to_owned(), name[1].to_owned())));
+            }
+        }
+        assert!(found.len() > 300, "没扫到：{}", found.len());
+        let missing: Vec<_> = found.iter().filter(|(_, one)| sign(one).is_none()).collect();
+        assert!(missing.is_empty(), "sdk/src/signs.json 里没有：{missing:?}");
     }
 
     #[test]

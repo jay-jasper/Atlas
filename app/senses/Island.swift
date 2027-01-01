@@ -288,7 +288,7 @@ final class Island: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
     override func accessibilityLabel() -> String? { job.words("刘海岛", "Notch island") }
     override func accessibilityChildren() -> [Any]? { spots }
-    private func spoken(_ item: IslandItem) -> String { [item.waiting ? job.words("在等你", "Waiting for you") : "", item.title, item.label, item.note, item.side].filter { !$0.isEmpty }.joined(separator: job.words("，", ", ")) }
+    private func spoken(_ item: IslandItem) -> String { [item.waiting ? job.words("等待处理", "Waiting for you") : "", item.title, item.label, item.note, item.side].filter { !$0.isEmpty }.joined(separator: job.words("，", ", ")) }
     /// 位置变了以后重新摆。字是读的时候才算，时间不会旧。
     private func describe() {
         removeAllToolTips()
@@ -306,7 +306,7 @@ final class Island: NSView {
                 let (item, count) = (items[n], items.count)
                 return [Spot(self, bounds, { [weak self] in
                     guard let self else { return "" }
-                    return self.spoken(item) + (count > 1 ? self.job.words("，一共 \(count) 件，按下展开", ", \(count) in all. Press to expand") : self.job.words("，按下展开", ". Press to expand"))
+                    return self.spoken(item) + (count > 1 ? self.job.words("，共 \(count) 项，按下展开", ", \(count) in all. Press to expand") : self.job.words("，按下展开", ". Press to expand"))
                 }, { [weak self] in self?.change { $0.toggle() } })]
             } ?? []
         }

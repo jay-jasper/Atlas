@@ -107,11 +107,11 @@ async function step(text: string, run: () => Promise<{ undo: string }>): Promise
   await refresh();
 }
 export type Fields = EventFields;
-const brief = (title: string) => (title.length > 24 ? `${title.slice(0, 24)}…` : title || say("没有名字", "Untitled"));
-export const add = (one: Omit<Fields, "place" | "notes" | "calendar"> & Partial<Fields>) => step(say(`加了“${brief(one.title)}”`, `Added “${brief(one.title)}”`), () => calendar.save(one));
+const brief = (title: string) => (title.length > 24 ? `${title.slice(0, 24)}…` : title || say("未命名", "Untitled"));
+export const add = (one: Omit<Fields, "place" | "notes" | "calendar"> & Partial<Fields>) => step(say(`已添加“${brief(one.title)}”`, `Added “${brief(one.title)}”`), () => calendar.save(one));
 /** `rest` 是这次和以后都改。 */
-export const edit = (e: Event, set: Partial<Fields>, rest = false) => step(say(`改好了“${brief(set.title ?? e.title)}”`, `Changed “${brief(set.title ?? e.title)}”`), () => calendar.save(set, { event: e, rest }));
-export const remove = (e: Event, rest = false) => step(say(`删掉了“${brief(e.title)}”`, `Deleted “${brief(e.title)}”`), () => calendar.remove(e, { rest }));
+export const edit = (e: Event, set: Partial<Fields>, rest = false) => step(say(`已更改“${brief(set.title ?? e.title)}”`, `Changed “${brief(set.title ?? e.title)}”`), () => calendar.save(set, { event: e, rest }));
+export const remove = (e: Event, rest = false) => step(say(`已删除“${brief(e.title)}”`, `Deleted “${brief(e.title)}”`), () => calendar.remove(e, { rest }));
 export async function undo(): Promise<void> {
   const one = last();
   if (!one) return;
@@ -146,7 +146,7 @@ export const dayName = (at: number) => {
   return n === 0 ? say("今天", "Today") : n === 1 ? say("明天", "Tomorrow") : new Date(at).toLocaleDateString(look().chinese ? "zh-CN" : "en-US", { month: "long", day: "numeric", weekday: "short" });
 };
 export const span = (e: { start: number; end: number; allDay: boolean }) => (e.allDay ? say("全天", "All day") : `${clock(e.start)}–${clock(e.end)}`);
-const away = (at: number) => { const n = Math.ceil((at - Date.now()) / 60_000); return n <= 0 ? say("开始了", "Started") : n < 60 ? say(`${n} 分钟后`, `in ${n} min`) : n < 1440 ? say(`${Math.floor(n / 60)} 小时后`, `in ${Math.floor(n / 60)} h`) : dayName(at); };
+const away = (at: number) => { const n = Math.ceil((at - Date.now()) / 60_000); return n <= 0 ? say("已开始", "Started") : n < 60 ? say(`${n} 分钟后`, `in ${n} min`) : n < 1440 ? say(`${Math.floor(n / 60)} 小时后`, `in ${Math.floor(n / 60)} h`) : dayName(at); };
 /** 大窗口打开着这一场。 */
 export const lookAt = (e: Pick<Event, "id" | "start">) => openWindow("desk", { id: `event ${keyOf(e)}` });
 /** `key` 是指定了哪一场，例如点了它的提醒。能进的不止一场就列出来选。 */
@@ -157,11 +157,11 @@ export async function join(key?: string): Promise<void> {
   if (all[0]) { closePanel(); await enter(all[0]); return; }
   const next = one ?? near(soon(), Date.now())[0] ?? soon().find((e) => !e.allDay && e.start > Date.now());
   if (next) lookAt(next);
-  else toast(say("一周内没有日程", "Nothing in the next week"));
+  else toast(say("一周内没有日程", "No events in the next week"));
 }
 function show(): void {
   const rows = soon().filter((e) => e.end > Date.now());
-  widget.set({ rows: rows.slice(0, 5).map((e) => ({ id: keyOf(e), title: e.title, note: e.allDay ? dayName(e.start) : away(e.start), color: e.color })), empty: allowed() === false ? say("打开日历，允许 Atlas 读取", "Open Calendar to let Atlas read it") : say("一周内没有日程", "Nothing in the next week") });
+  widget.set({ rows: rows.slice(0, 5).map((e) => ({ id: keyOf(e), title: e.title, note: e.allDay ? dayName(e.start) : away(e.start), color: e.color })), empty: allowed() === false ? say("打开日历并允许 Atlas 读取", "Open Calendar to let Atlas read it") : say("一周内没有日程", "No events in the next week") });
 }
 /** 提醒过的、整屏提醒过的。 */
 const [told, called] = [new Set<string>(), new Set<string>()];
@@ -170,7 +170,7 @@ export function tick(): void {
   const at = Date.now();
   now.set(at);
   const one = subject(soon(), at, "next");
-  if (one && (one.urgent || (one.before && one.event.start - at < 900_000))) activity.set({ id: "next", title: one.event.title, until: one.event.start, note: one.event.link ? say("点一下入会", "Click to join") : one.event.place, command: "join", input: { id: keyOf(one.event) } });
+  if (one && (one.urgent || (one.before && one.event.start - at < 900_000))) activity.set({ id: "next", title: one.event.title, until: one.event.start, note: one.event.link ? say("点击加入", "Click to join") : one.event.place, command: "join", input: { id: keyOf(one.event) } });
   else activity.end("next");
   for (const e of due(soon(), at, Number(setting("lead") ?? 5) * 60_000, told)) {
     told.add(keyOf(e));
@@ -186,7 +186,7 @@ export function tick(): void {
   show();
 }
 /** 每场一条，挨着的两场谁也不顶掉谁。 */
-const remind = (e: Event) => notify({ id: keyOf(e), title: e.title, body: `${away(e.start)}  ${e.link ? say("点一下入会", "Click to join") : e.place}`.trim(), command: "join", input: { id: keyOf(e) } });
+const remind = (e: Event) => notify({ id: keyOf(e), title: e.title, body: `${away(e.start)}  ${e.link ? say("点击加入", "Click to join") : e.place}`.trim(), command: "join", input: { id: keyOf(e) } });
 /** 面板、菜单栏小窗和大窗口各要看哪一段。合成一段去读，谁也不会把谁的冲掉。 */
 const wanted = new Map<string, [number, number]>();
 export function want(who: string, from: number, to: number): void {
@@ -232,10 +232,10 @@ export async function showCalendar(id: string, on: boolean): Promise<void> {
   await refresh();
 }
 /** 复制给别人看的：“12月30日 周三 14:00–15:30”。 */
-export const copyLink = async (e: Pick<Event, "link">) => { if (e.link) { await copyText(e.link); toast(say("复制了会议链接", "Meeting link copied")); } };
+export const copyLink = async (e: Pick<Event, "link">) => { if (e.link) { await copyText(e.link); toast(say("已复制会议链接", "Meeting link copied")); } };
 /** 没有权限时怎么说，按钮做什么。 */
-export const noAccess = () => (refused() ? { text: refused(), button: say("再试一次", "Try again"), run: connect } : {
-  text: asked() ? say("系统没让 Atlas 读日历。到“系统设置 › 隐私与安全性 › 日历”里打开，这里马上就有了", "macOS isn’t letting Atlas read your calendars. Turn it on in System Settings › Privacy & Security › Calendars and they’ll show up here") : say("要看到你的日程、到点提醒、把新的写进去，得先允许读日历。日程不会发到别处", "To show your events, remind you and add new ones, this needs to read your calendars. Your events aren’t sent anywhere"),
-  button: asked() ? say("去系统设置", "Open System Settings") : say("允许读日历", "Allow calendar access"),
+export const noAccess = () => (refused() ? { text: refused(), button: say("重试", "Try again"), run: connect } : {
+  text: asked() ? say("系统未允许 Atlas 读取日历。请在“系统设置 › 隐私与安全性 › 日历”中开启，之后会立即显示在这里", "macOS hasn’t allowed Atlas to read your calendars. Turn it on in System Settings › Privacy & Security › Calendars and they’ll appear here right away") : say("显示日程、按时提醒和添加日程都需要读取日历。你的日程不会发送到其他地方", "To show your events, remind you and add new ones, this needs to read your calendars. Your events aren’t sent anywhere"),
+  button: asked() ? say("打开系统设置", "Open System Settings") : say("允许访问日历", "Allow calendar access"),
   run: () => (asked() ? system.guide("calendar") : calendar.allow()),
 });

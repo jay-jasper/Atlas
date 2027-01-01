@@ -85,6 +85,6 @@ func dress(_ image: CGImage, _ style: Style) throws -> CGImage {
     context.addPath(shape)
     context.clip()
     context.draw(image, in: place)
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return made
 }

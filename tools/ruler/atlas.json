@@ -5,12 +5,12 @@
     "en": "Screen ruler"
   },
   "summary": {
-    "zh": "量屏幕上的间距，也能画一个 16:9 这样的框，看东西出不出界",
-    "en": "Measure gaps on screen, or draw a frame such as 16:9 to see what fits"
+    "zh": "测量屏幕上的间距，也可以显示 16:9 等比例的参考框，检查内容是否超出范围",
+    "en": "Measure gaps on screen, or show a frame such as 16:9 to check what fits"
   },
   "about": {
-    "zh": "把鼠标放在两个东西中间，间距直接读出来，不用拖线对齐。拖一下能量一块的大小，按 P 随时换单位。\n\n点一下就留在屏幕上，接着量下一段，量完一起复制，按 esc 一下全清掉。淡淡的分隔线量不到时，滚一下滚轮调灵敏。\n\n录竖屏视频、做封面时，先把 16:9、9:16 这样的框画在屏幕上，知道东西会不会出界。也能自己写，例如 1200x630。框只有你看得见，录屏里没有，框里还能再画三分线、中线或安全区。",
-    "en": "Put the pointer between two things and read the gap, with no lines to drag. Drag to measure an area, and press P to change units.\n\nClick to keep a measurement on screen and go on to the next, then copy them all at once, or press Esc to clear them. If it misses a faint divider, scroll to make it more sensitive.\n\nRecording for a particular shape? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
+    "zh": "将鼠标移到两个元素之间，即可直接读出间距，无需拖线对齐。拖动可以测量区域大小，按 P 随时切换单位。\n\n点击可将测量结果留在屏幕上，继续测量下一段，最后一起复制，按 Esc 全部清除。测不到较淡的分隔线时，滚动滚轮可调高灵敏度。\n\n录制竖屏视频或制作封面时，可以先在屏幕上显示 16:9、9:16 等比例的参考框，查看内容是否会超出范围。也可以自行输入尺寸，例如 1200x630。参考框只有你能看到，不会出现在录屏里，框内还可以显示三分线、中线或安全区。",
+    "en": "Put the pointer between two elements and read the gap, with no lines to drag. Drag to measure an area, and press P to change units.\n\nClick to keep a measurement on screen and go on to the next, then copy them all at once, or press Esc to clear them. If it misses a faint divider, scroll to make it more sensitive.\n\nRecording a vertical video or designing a cover? Put a 16:9 or 9:16 frame on screen so you know what stays in the picture. You can type your own too, such as 1200x630. Only you see the frame. It doesn’t show up in recordings, and you can add thirds, center lines or a safe area inside."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -24,7 +24,7 @@
     {
       "id": "measure",
       "title": {
-        "zh": "量一量",
+        "zh": "测量",
         "en": "Measure"
       },
       "icon": "assets/measure.svg",
@@ -59,7 +59,7 @@
     {
       "id": "frame-off",
       "title": {
-        "zh": "收起参考框",
+        "zh": "隐藏参考框",
         "en": "Hide the frame"
       },
       "icon": "assets/frame-off.svg",
@@ -78,11 +78,11 @@
       "id": "unit",
       "type": "select",
       "title": {
-        "zh": "先用哪种单位",
-        "en": "Start with"
+        "zh": "默认单位",
+        "en": "Default unit"
       },
       "note": {
-        "zh": "量的时候按 P 随时换",
+        "zh": "测量时按 P 可随时切换",
         "en": "Press P while measuring to switch"
       },
       "default": "points",
@@ -107,16 +107,16 @@
       "id": "lines",
       "type": "select",
       "title": {
-        "zh": "框里再画",
-        "en": "Inside the frame"
+        "zh": "框内参考线",
+        "en": "Guides inside the frame"
       },
       "default": "none",
       "options": [
         {
           "value": "none",
           "title": {
-            "zh": "不画",
-            "en": "Nothing"
+            "zh": "无",
+            "en": "None"
           }
         },
         {
@@ -145,15 +145,15 @@
   ],
   "permissions": {
     "screen.capture": {
-      "zh": "量的时候先定住屏幕，看清上面的像素。画面留在 Atlas 里，这个工具只拿到尺寸",
-      "en": "Freezes the screen so you can measure its pixels. The picture stays in Atlas, and this tool only gets the sizes"
+      "zh": "测量时先定格屏幕，以读取像素。画面保留在 Atlas 里，此工具只获得尺寸。",
+      "en": "Freezes the screen so you can measure its pixels. The picture stays in Atlas, and this tool only gets the sizes."
     },
     "overlay": {
-      "zh": "在屏幕最上层画一个框",
-      "en": "Draws a frame on top of the screen"
+      "zh": "在屏幕最上层显示参考框",
+      "en": "Shows a frame on top of the screen"
     },
     "clipboard.write": {
-      "zh": "复制量到的尺寸",
+      "zh": "复制测量的尺寸",
       "en": "Copies the sizes you measured"
     }
   },

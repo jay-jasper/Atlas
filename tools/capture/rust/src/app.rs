@@ -55,8 +55,8 @@ fn open(app: &Rc<RefCell<App>>) -> Result<()> {
             app.borrow_mut().direct(here.all)?;
         }
         "again" => {
-            let last = app.borrow().desk.s.regions.first().copied().ok_or_else(|| Problem::new("还没有截过区域", "No area captured yet"))?;
-            if !win::monitors().iter().any(|m| m.all.has(last.mid())) { return Err(Problem::new("上次那块屏幕不在了", "That display isn’t connected")) }
+            let last = app.borrow().desk.s.regions.first().copied().ok_or_else(|| Problem::new("还没有截取过区域", "No area captured yet"))?;
+            if !win::monitors().iter().any(|m| m.all.has(last.mid())) { return Err(Problem::new("上次使用的屏幕未连接", "The last display isn’t connected")) }
             app.borrow_mut().direct(last)?;
         }
         "edit" => {
@@ -83,7 +83,7 @@ fn open(app: &Rc<RefCell<App>>) -> Result<()> {
     Ok(())
 }
 fn no_file() -> Problem {
-    Problem::new("没有选图片", "No image chosen")
+    Problem::new("未选择图片", "No image chosen")
 }
 /// 一直开着，管角上的卡片。工具每行给一条：放一张，或者找回刚才那张。没有卡片了自己退出。
 fn stay(shelf: Shelf) {
@@ -176,7 +176,7 @@ impl App {
         // 头几次在放大镜下面说能按什么
         let times: usize = fs::read_to_string(data("hints")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0);
         if times < 5 {
-            s.hint = if s.quick { say("松手就复制，按着 Alt 松手才标注", "Release to copy. Hold Alt to annotate") } else if s.modes && s.strip { say("拖一块，或点窗口   Tab 吸附更细", "Drag, or click a window   Tab finer") } else { say("拖一块，或点窗口   Tab 吸附更细   A 整屏   R 上次", "Drag, or click a window   Tab finer   A screen   R last") };
+            s.hint = if s.quick { say("松开即复制，按住 Alt 松开可标注", "Release to copy. Hold Alt to annotate") } else if s.modes && s.strip { say("拖动选取，或点击窗口   Tab 精细吸附", "Drag or click a window   Tab: finer snapping") } else { say("拖动选取，或点击窗口   Tab 精细吸附   A 全屏   R 上次区域", "Drag or click a window   Tab: finer snapping   A: screen   R: last area") };
             let _ = fs::write(data("hints"), (times + 1).to_string());
         }
         for (screen, shot) in grab::screens(self.on("pointer", false))? {
@@ -191,7 +191,7 @@ impl App {
             self.arts.push(Art::default());
             self.screens.push(screen);
         }
-        if self.covers.is_empty() { return Err(Problem::new("开不了窗口", "Couldn’t open a window")) }
+        if self.covers.is_empty() { return Err(Problem::new("无法打开窗口", "Couldn’t open a window")) }
         let at = win::mouse();
         let here = self.screens.iter().position(|m| m.all.has(at)).unwrap_or(0);
         let screen = &self.screens[here];
@@ -220,9 +220,9 @@ impl App {
     fn direct(&mut self, part: Rect) -> Result<()> {
         self.shown = win::windows();
         let shots = grab::screens(self.on("pointer", false))?;
-        let (screen, shot) = shots.into_iter().find(|(m, _)| m.all.has(part.mid())).ok_or_else(|| Problem::new("没有拍到屏幕", "Couldn’t capture the screen"))?;
+        let (screen, shot) = shots.into_iter().find(|(m, _)| m.all.has(part.mid())).ok_or_else(|| Problem::new("无法截取屏幕", "Couldn’t capture the screen"))?;
         let part = part.cut(screen.all);
-        let image = shot.crop(part.shift(-screen.all.x, -screen.all.y).round()).ok_or_else(|| Problem::new("没有拍到屏幕", "Couldn’t capture the screen"))?;
+        let image = shot.crop(part.shift(-screen.all.x, -screen.all.y).round()).ok_or_else(|| Problem::new("无法截取屏幕", "Couldn’t capture the screen"))?;
         self.deliver('c', image, screen.dpi, part, None)
     }
 
@@ -249,7 +249,7 @@ impl App {
         self.bench = Some(Bench { side, real: scale, sample: e.image.within(80), under: None });
         self.desk.all = vec![e];
         let title = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let win = Win::open(me.clone(), &title, at, Look { framed: true, ..Look::default() }).ok_or_else(|| Problem::new("开不了窗口", "Couldn’t open a window"))?;
+        let win = Win::open(me.clone(), &title, at, Look { framed: true, ..Look::default() }).ok_or_else(|| Problem::new("无法打开窗口", "Couldn’t open a window"))?;
         (self.covers, self.surfaces, self.arts, self.screens) = (vec![win], vec![Surface::default()], vec![Art::default()], vec![here]);
         self.fit();
         win.focus();
@@ -416,7 +416,7 @@ impl App {
                 let e = &self.desk.all[0];
                 let all = self.bench.as_ref().map_or(rect(0.0, 0.0, 1.0, 1.0), |b| b.side.framed(e.inner(seen)));
                 board::text(&brief(&made.0.to_string_lossy(), &e.marks, all, dots))?;
-                self.report("c", Some(made), frame, json!({ "said": say("图和说明已复制", "Copied the image path and notes") }))
+                self.report("c", Some(made), frame, json!({ "said": say("图片路径和说明已复制", "Copied the image path and notes") }))
             }
             't' => {
                 let astray = made.is_some_and(|m| self.shelf.astray(&m.0));
@@ -451,7 +451,7 @@ impl App {
             let kept = to == 's';
             let file = if kept { shelf.keep(covered, scale, Some(&say("已打码", "Redacted")))? } else { shelf.pass(covered, scale)? };
             if !kept { board::image(covered, scale, (!shelf.plain).then_some(&file))? }
-            report(&shelf, &to.to_string(), Some((file, kept)), frame.unwrap_or_default(), json!({ "said": if kept { say("打码后的图已存好", "Saved the redacted image") } else { say("打码后的图已复制", "Copied the redacted image") } }))
+            report(&shelf, &to.to_string(), Some((file, kept)), frame.unwrap_or_default(), json!({ "said": if kept { say("打码后的图片已保存", "Saved the redacted image") } else { say("打码后的图片已复制", "Copied the redacted image") } }))
         })
     }
 

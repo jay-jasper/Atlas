@@ -10,8 +10,8 @@ func needDevice(_ kind: AVMediaType, _ then: @escaping (Problem?) -> Void) {
     AVCaptureDevice.requestAccess(for: kind) { yes in
         DispatchQueue.main.async {
             then(yes ? nil : kind == .video
-                ? Problem("系统没让 Atlas 用摄像头。到“系统设置 › 隐私与安全性 › 摄像头”里打开", "macOS isn’t letting Atlas use the camera. Turn it on in System Settings › Privacy & Security › Camera")
-                : Problem("系统没让 Atlas 用麦克风。到“系统设置 › 隐私与安全性 › 麦克风”里打开", "macOS isn’t letting Atlas use the microphone. Turn it on in System Settings › Privacy & Security › Microphone"))
+                ? Problem("Atlas 没有摄像头权限。请在“系统设置 › 隐私与安全性 › 摄像头”中打开", "macOS isn’t letting Atlas use the camera. Turn it on in System Settings › Privacy & Security › Camera")
+                : Problem("Atlas 没有麦克风权限。请在“系统设置 › 隐私与安全性 › 麦克风”中打开", "macOS isn’t letting Atlas use the microphone. Turn it on in System Settings › Privacy & Security › Microphone"))
         }
     }
 }
@@ -26,11 +26,11 @@ final class CameraWindow {
 
     init(id: String?, round: Bool, size: CGFloat) throws {
         let all = cameras()
-        guard let camera = all.first(where: { $0.uniqueID == id }) ?? AVCaptureDevice.default(for: .video) ?? all.first else { throw Problem("没有找到摄像头", "No camera found") }
-        if camera.isInUseByAnotherApplication, camera.isSuspended { throw Problem("“\(camera.localizedName)”被别的应用占着，或者合上了盖子", "“\(camera.localizedName)” is unavailable, or the lid is closed") }
+        guard let camera = all.first(where: { $0.uniqueID == id }) ?? AVCaptureDevice.default(for: .video) ?? all.first else { throw Problem("未找到摄像头", "No camera found") }
+        if camera.isInUseByAnotherApplication, camera.isSuspended { throw Problem("“\(camera.localizedName)”正被其他应用使用，或 Mac 的上盖已合上", "“\(camera.localizedName)” is in use by another app, or the lid is closed") }
         let input: AVCaptureDeviceInput
-        do { input = try AVCaptureDeviceInput(device: camera) } catch { throw Problem("“\(camera.localizedName)”打不开：\(error.localizedDescription)", "Couldn’t open “\(camera.localizedName)”: \(error.localizedDescription)") }
-        guard session.canAddInput(input) else { throw Problem("“\(camera.localizedName)”现在用不了", "“\(camera.localizedName)” isn’t available right now") }
+        do { input = try AVCaptureDeviceInput(device: camera) } catch { throw Problem("无法打开“\(camera.localizedName)”：\(error.localizedDescription)", "Couldn’t open “\(camera.localizedName)”: \(error.localizedDescription)") }
+        guard session.canAddInput(input) else { throw Problem("“\(camera.localizedName)”当前不可用", "“\(camera.localizedName)” isn’t available right now") }
         session.addInput(input)
         self.round = round
         layer = AVCaptureVideoPreviewLayer(session: session)

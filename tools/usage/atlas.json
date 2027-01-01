@@ -5,15 +5,15 @@
     "en": "AI usage"
   },
   "summary": {
-    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，额度还剩多少、撑不撑得到重置",
+    "zh": "查看 Claude Code 和 Codex 每天的用量和折合费用，以及剩余额度能否用到重置",
     "en": "What Claude Code and Codex used each day, what it would cost, and whether your limits will last"
   },
   "about": {
-    "zh": "Claude Code 和 Codex 每天用了多少、折合多少钱，一眼看清。\n\n订阅额度还剩多少、多久以后重置、照现在的速度撑不撑得到，都写在最上面。剩 20% 时提醒你一次。官方那边出故障时也会写明，免得以为是自己的问题。\n\nCodex 的额度直接就有。Claude 的在 Mac 上从 Claude Code 的状态行读，要你先点一下连上：会给你看改哪几行，先备份，已有的状态行接着显示，随时能还原。\n\n只读记录里的用量数字，不读对话，也不读登录信息。价格表和状态页都是公开的。",
-    "en": "See how much you use Claude Code and Codex each day, and what it would cost.\n\nAt the top you’ll find how much of each subscription limit is left, when it resets and whether it will last at your current pace. You’re told once when 20% is left. If the service itself is having trouble, it says so.\n\nCodex limits show up by themselves. Claude’s are read from Claude Code’s status line on a Mac, after you connect it: you see the exact lines that change, a backup is made, your own status line keeps showing, and you can restore it any time.\n\nIt reads only usage numbers, never your conversations or sign-in. The price list and status pages are public."
+    "zh": "清楚了解 Claude Code 和 Codex 每天的用量和折合费用。\n\n顶部显示订阅额度的剩余量、重置时间，以及按当前速度能否用到重置。剩余 20% 时提醒一次。服务出现故障时也会说明，避免误以为是自己的问题。\n\nCodex 的额度会自动显示。Claude 的额度在 Mac 上从 Claude Code 的状态行读取，需要先连接：连接前会显示要更改的内容并进行备份，已有的状态行会继续显示，可随时还原。\n\n图标可以添加到菜单栏，用圆环显示已用的额度。\n\n仅读取记录中的用量数字，不读取对话和登录信息。价格表和状态页均为公开信息。",
+    "en": "See how much you use Claude Code and Codex each day, and what it would cost.\n\nAt the top you’ll find how much of each subscription limit is left, when it resets and whether it will last at your current pace. You’re notified once when 20% is left. If the service itself is having trouble, it says so.\n\nCodex limits appear by themselves. Claude’s are read from Claude Code’s status line on a Mac, after you connect it: you see the exact lines that will change, a backup is made, your own status line keeps showing, and you can restore it at any time.\n\nAdd the icon to the menu bar to see how much of your limit is used as a ring.\n\nIt reads only usage numbers, never your conversations or sign-in. The price list and status pages are public."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "ai",
   "platforms": [
     "macos",
@@ -25,8 +25,8 @@
     {
       "id": "show",
       "title": {
-        "zh": "看 AI 用量",
-        "en": "See AI usage"
+        "zh": "查看 AI 用量",
+        "en": "View AI usage"
       },
       "mode": "view",
       "search": false,
@@ -46,7 +46,7 @@
     {
       "id": "claude",
       "title": {
-        "zh": "从 Claude Code 读额度",
+        "zh": "从 Claude Code 读取额度",
         "en": "Read limits from Claude Code"
       },
       "mode": "view",
@@ -65,50 +65,67 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "用圆环显示已用的额度，即将用完时变为橙色或红色。点击查看各项额度和重置时间",
+      "en": "Shows how much of your limit is used as a ring, which turns orange or red as it runs out. Click to see each limit and when it resets"
+    },
+    "menu": [
+      {
+        "command": "show",
+        "symbol": "chart.bar"
+      },
+      {
+        "command": "claude",
+        "symbol": "link"
+      }
+    ]
+  },
   "permissions": {
     "schedule": {
-      "zh": "每 5 分钟更新用量，额度快用完时提醒",
-      "en": "Update usage every 5 minutes and warn before a limit runs out"
+      "zh": "每 5 分钟更新用量，并在额度即将用完时通知",
+      "en": "Updates usage every 5 minutes and notifies you before a limit runs out"
     },
     "files.read:~/.claude/projects": {
-      "zh": "读 Claude Code 记录里的用量数字，不读对话",
+      "zh": "读取 Claude Code 记录中的用量数字，不读取对话",
       "en": "Reads the usage numbers in Claude Code’s logs, not your conversations"
     },
     "files.read:~/.config/claude/projects": {
-      "zh": "Claude Code 的记录有时放在这里，也只读用量数字",
+      "zh": "Claude Code 的记录有时保存在这里，同样仅读取用量数字",
       "en": "Claude Code sometimes keeps its logs here. Only the usage numbers are read"
     },
     "files.read:~/.codex/sessions": {
-      "zh": "读 Codex 记录里的用量数字，不读对话",
+      "zh": "读取 Codex 记录中的用量数字，不读取对话",
       "en": "Reads the usage numbers in Codex’s logs, not your conversations"
     },
     "files.read:~/.codex/archived_sessions": {
-      "zh": "读 Codex 归档了的记录，也只读用量数字",
-      "en": "Reads Codex’s archived logs, again only the usage numbers"
+      "zh": "读取 Codex 已归档的记录，同样仅读取用量数字",
+      "en": "Reads Codex’s archived logs. Only the usage numbers are read"
     },
     "files.write:~/.claude/settings.json": {
-      "zh": "你点了连上以后，只改状态行那一项。别的项看不到",
-      "en": "If you choose to connect, changes only the status line entry. It can’t see the others"
+      "zh": "连接后仅更改状态行这一项，无法查看其他设置",
+      "en": "If you choose to connect, changes only the status line entry. It can’t see the other settings"
     },
     "files.write:~/.claude/atlas": {
-      "zh": "连上以后，放一个记额度的小脚本和它记下的几个数",
-      "en": "Once connected, keeps a small script here and the few numbers it notes down"
+      "zh": "连接后在这里保存一个读取额度的小脚本及其记录的数值",
+      "en": "Once connected, keeps a small script here that reads your limits, and the few numbers it records"
     },
     "network:raw.githubusercontent.com": {
       "zh": "下载公开的价格表",
       "en": "Downloads a public price list"
     },
     "network:status.claude.com": {
-      "zh": "看 Claude 官方状态页有没有故障",
-      "en": "Checks Claude’s official status page"
+      "zh": "查看 Claude 官方状态页是否有故障",
+      "en": "Checks Claude’s official status page for problems"
     },
     "network:status.openai.com": {
-      "zh": "看 OpenAI 官方状态页有没有故障",
-      "en": "Checks OpenAI’s official status page"
+      "zh": "查看 OpenAI 官方状态页是否有故障",
+      "en": "Checks OpenAI’s official status page for problems"
     },
     "notifications": {
-      "zh": "额度快用完时告诉你",
-      "en": "Tells you when a limit is almost used up"
+      "zh": "额度即将用完时通知你",
+      "en": "Notifies you when a limit is almost used up"
     }
   },
   "leave": true,
@@ -117,11 +134,11 @@
       "id": "low",
       "type": "switch",
       "title": {
-        "zh": "额度剩 20% 时提醒",
-        "en": "Alert when 20% of a limit is left"
+        "zh": "额度剩余 20% 时通知",
+        "en": "Notify me when 20% of a limit is left"
       },
       "note": {
-        "zh": "每段额度只说一次，重置以后重新算",
+        "zh": "每段额度仅通知一次，重置后重新计算",
         "en": "Once per limit, and again after it resets"
       },
       "default": true

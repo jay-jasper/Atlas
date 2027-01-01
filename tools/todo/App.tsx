@@ -20,19 +20,19 @@ function show(): void {
   const done = everything().filter((t) => t.done !== null && t.done >= new Date(clock()).setHours(0, 0, 0, 0)).sort((a, b) => b.done! - a.done!);
   widget.set({
     rows: [
-      ...left.map((t) => ({ id: t.id, title: t.title, icon: "assets/open.svg", note: t.day! < today() ? say(`晚了 ${lateDays(t.day!)} 天`, `${lateDays(t.day!)} d late`) : t.time === null ? "" : timeText(t.time) })),
+      ...left.map((t) => ({ id: t.id, title: t.title, icon: "assets/open.svg", note: t.day! < today() ? say(`已过期 ${lateDays(t.day!)} 天`, `${lateDays(t.day!)} d overdue`) : t.time === null ? "" : timeText(t.time) })),
       // 点错了，再点一下就回来
-      ...done.map((t) => ({ id: t.id, title: t.title, icon: "assets/done.svg", note: say("做完了", "Done") })),
+      ...done.map((t) => ({ id: t.id, title: t.title, icon: "assets/done.svg", note: say("已完成", "Done") })),
     ].slice(0, 5),
     note: left.length ? say(`还有 ${left.length} 件`, `${left.length} left`) : "",
-    empty: say("今天没有要做的", "Nothing for today"),
+    empty: say("今天没有待办", "Nothing for today"),
   });
 }
 async function beat(): Promise<void> {
   clock.set(Date.now());
   for (const { todo, key, late } of due(todos(), Date.now(), Number(setting("ahead")) || 0)) {
     await mark(todo.id, key);
-    await notify({ id: todo.id, title: todo.title, body: late < -1 ? say(`还有 ${-late} 分钟，${whenText(todo)}`, `In ${-late} min, ${whenText(todo)}`) : late > 1 ? say(`${whenText(todo)}，已经过了 ${late} 分钟`, `${whenText(todo)}, ${late} min ago`) : whenText(todo), command: "desk", input: { id: todo.id } });
+    await notify({ id: todo.id, title: todo.title, body: late < -1 ? say(`${-late} 分钟后，${whenText(todo)}`, `In ${-late} min, ${whenText(todo)}`) : late > 1 ? say(`${whenText(todo)}，已过 ${late} 分钟`, `${whenText(todo)}, ${late} min ago`) : whenText(todo), command: "desk", input: { id: todo.id } });
   }
   await daily();
 }
@@ -49,20 +49,20 @@ async function daily(): Promise<void> {
   if (!at || minute < at || minute > at + 180 || (await Storage.getItem("said")) === today()) return;
   await Storage.setItem("said", today());
   const list = untimed(todos(), today());
-  if (list.length) await notify({ id: "morning", title: say(`今天有 ${list.length} 件没定几点的`, `${list.length} to-dos without a time today`), body: list.slice(0, 3).map((t) => t.title).join(say("、", ", ")) + (list.length > 3 ? "…" : ""), command: "desk" });
+  if (list.length) await notify({ id: "morning", title: say(`今天有 ${list.length} 件待办未设置时间`, `Without a time today: ${list.length}`), body: list.slice(0, 3).map((t) => t.title).join(say("、", ", ")) + (list.length > 3 ? "…" : ""), command: "desk" });
 }
 
 const actionsOf = (t: Todo): Action[] => [
-  { title: t.done === null ? say("做完了", "Mark as done") : say("还没做完", "Not done yet"), run: () => flip(t.id) },
-  ...(isReminder(t.id) ? [{ title: say("去提醒事项里改", "Edit in Reminders"), run: () => openSource(t) }] : ownActions(t)),
+  { title: t.done === null ? say("标为完成", "Mark as done") : say("标为未完成", "Mark as not done"), run: () => flip(t.id) },
+  ...(isReminder(t.id) ? [{ title: say("在提醒事项中编辑", "Edit in Reminders"), run: () => openSource(t) }] : ownActions(t)),
 ];
 const ownActions = (t: Todo): Action[] => [
   ...back(),
-  ...(t.done === null ? [{ title: t.day === tomorrow() ? say("改到今天", "Move to today") : say("改到明天", "Move to tomorrow"), shortcut: "mod+e", run: () => move([t.id], { day: t.day === tomorrow() ? today() : tomorrow() }) }] : []),
-  { title: say("在时间轴里改", "Edit in the timeline"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
-  t.note ? { title: say("打开关联的笔记", "Open the linked note"), run: () => openNote(t) } : { title: say("关联一条笔记", "Link a note"), run: () => pickNote(t) },
-  ...(t.done === null && able().includes(CALENDAR) ? [{ title: say("放进日历", "Add to Calendar"), run: () => toCalendar(t) }] : []),
-  { title: say("删掉", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
+  ...(t.done === null ? [{ title: t.day === tomorrow() ? say("移到今天", "Move to today") : say("移到明天", "Move to tomorrow"), shortcut: "mod+e", run: () => move([t.id], { day: t.day === tomorrow() ? today() : tomorrow() }) }] : []),
+  { title: say("在时间轴中编辑", "Edit in timeline"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
+  t.note ? { title: say("打开关联的笔记", "Open linked note"), run: () => openNote(t) } : { title: say("关联笔记", "Link note"), run: () => pickNote(t) },
+  ...(t.done === null && able().includes(CALENDAR) ? [{ title: say("添加到日历", "Add to Calendar"), run: () => toCalendar(t) }] : []),
+  { title: say("删除", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
 ];
 
 function New(props: { text?: string }) {
@@ -79,7 +79,7 @@ function New(props: { text?: string }) {
     if (!typed()) return todos().filter((t) => t.done === null && fresh.has(t.id)).sort((a, b) => b.made - a.made).map((t) => ({ id: t.id, title: t.title, note: whenText(t), actions: actionsOf(t) }));
     const one = said();
     if (!one.title) return [];
-    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("记下", "Add"), run: async () => { fresh.add((await add(one, { memo, minutes: one.minutes })).id); memo = ""; setSearchText(""); toast(say(`记下了，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
+    return [{ id: "new", title: one.title, note: whenText(one), actions: [{ title: say("添加", "Add"), run: async () => { fresh.add((await add(one, { memo, minutes: one.minutes })).id); memo = ""; setSearchText(""); toast(say(`已添加，${whenText(one)}`, `Added, ${whenText(one)}`)); } }] }];
   };
   return (
     <List
@@ -88,10 +88,10 @@ function New(props: { text?: string }) {
       title={(l) => l.title}
       detail={(l) => l.note}
       actions={(l) => l.actions}
-      always={[...back(), { title: say("看时间轴", "Show the timeline"), run: () => openCommand("desk") }]}
+      always={[...back(), { title: say("查看时间轴", "Show timeline"), run: () => openCommand("desk") }]}
       selectFirst={typed() !== ""}
-      placeholder={say("要做什么，例如 明天下午三点 交周报", "What to do, such as tomorrow 3pm send report")}
-      empty={typed() ? say(`认出了${whenText(said())}，还差要做的事`, `Got ${whenText(said())}. Now add what to do`) : say("直接写。认得“周五”“每天 8 点”“半小时后”，不写时间也行", "Just type. “Friday”, “every day 8am” and “in 30 min” all work, or leave the time out")}
+      placeholder={say("输入待办，例如“明天下午三点 交周报”", "To-do, such as “tomorrow 3pm send report”")}
+      empty={typed() ? say(`已识别${whenText(said())}，请继续输入待办内容`, `Recognized ${whenText(said())}. Now type what to do`) : say("直接输入，支持“周五”“每天 8 点”“半小时后”，也可以不写时间", "Just type. “Friday”, “every day 8am” and “in 30 min” all work, and the time is optional")}
     />
   );
 }
@@ -110,13 +110,13 @@ function All() {
       loading={!loaded()}
       id={(t) => t.id}
       title={(t) => `${t.done === null ? "○" : "✓"}  ${t.title}`}
-      detail={(t) => (t.done !== null ? say("做完了", "Done") : t.day !== null && t.day < today() ? say(`晚了 ${lateDays(t.day)} 天`, `${lateDays(t.day)} days late`) : whenText(t))}
+      detail={(t) => (t.done !== null ? say("已完成", "Done") : t.day !== null && t.day < today() ? say(`已过期 ${lateDays(t.day)} 天`, `${lateDays(t.day)} d overdue`) : whenText(t))}
       text={(t) => t.title}
       actions={actionsOf}
-      always={[{ title: say("记一件事", "Add a to-do"), shortcut: "mod+n", run: () => openCommand("new") }, { title: say("看时间轴", "Show the timeline"), run: () => openCommand("desk") }, ...back()]}
+      always={[{ title: say("添加待办", "Add to-do"), shortcut: "mod+n", run: () => openCommand("new") }, { title: say("查看时间轴", "Show timeline"), run: () => openCommand("desk") }, ...back()]}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一件事，回车打勾", "Find a to-do, Return to tick it off")}
-      empty={searchText() ? say("没有找到", "Nothing found") : say("一件也没有。按 ⌘N 记一件", "Nothing here. Press ⌘N to add one")}
+      placeholder={say("搜索待办，按回车标为完成", "Search to-dos. Press Return to mark as done")}
+      empty={searchText() ? say("没有找到", "Nothing found") : say("还没有待办，按 ⌘N 添加", "No to-dos yet. Press ⌘N to add one")}
     />
   );
 }
@@ -128,18 +128,18 @@ function Inbox() {
     return todos().filter((t) => t.done === null && inInbox(t) && `${t.title}\n${t.memo}\n${t.source}\n${t.sourceName}`.toLowerCase().includes(word)).sort((a, b) => b.made - a.made);
   };
   const gone = resource(() => todos().filter((t) => t.done === null && inInbox(t)), goneOf);
-  const kind = (t: Todo) => (gone()?.has(t.source) ? say("文件不在了", "File is gone") : { file: say("文件", "File"), link: say("网址", "Link"), app: fromText(t), "": "" }[kindOf(t)]);
+  const kind = (t: Todo) => (gone()?.has(t.source) ? say("文件已不存在", "File is gone") : { file: say("文件", "File"), link: say("网址", "Link"), app: fromText(t), "": "" }[kindOf(t)]);
   const actions = (t: Todo): Action[] => {
     const own = kindOf(t);
     const copy = { title: isLink(t) ? say("复制网址", "Copy link") : say("复制", "Copy"), shortcut: "mod+shift+c", run: () => copyText(isLink(t) ? t.source : t.memo || t.title) };
-    const open = { title: own === "app" ? say(`回到“${fromText(t)}”`, `Back to ${fromText(t)}`) : own === "link" ? say("打开网页", "Open the page") : say("打开", "Open"), run: () => openSource(t) };
+    const open = { title: own === "app" ? say(`返回“${fromText(t)}”`, `Back to ${fromText(t)}`) : own === "link" ? say("打开网页", "Open page") : say("打开", "Open"), run: () => openSource(t) };
     return [
       ...(own === "file" || isLink(t) ? [open] : [copy]),
-      { title: say("处理完了", "Done"), shortcut: "mod+d", run: () => flip(t.id) },
-      { title: say("定个日子，或放进清单", "Set a day or pick a list"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
-      ...(own === "file" ? [{ title: say("在访达里显示", "Show in Finder"), run: () => reveal(t) }] : isLink(t) ? [copy] : own ? [open] : []),
+      { title: say("标为完成", "Done"), shortcut: "mod+d", run: () => flip(t.id) },
+      { title: say("设置日期或清单", "Set date or list"), shortcut: "mod+o", run: () => openCommand("desk", { id: t.id }) },
+      ...(own === "file" ? [{ title: say("在访达中显示", "Show in Finder"), run: () => reveal(t) }] : isLink(t) ? [copy] : own ? [open] : []),
       ...back(),
-      { title: say("删掉", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
+      { title: say("删除", "Delete"), shortcut: "mod+backspace", run: () => remove(t.id) },
     ];
   };
   const typed = () => searchText().trim();
@@ -153,12 +153,12 @@ function Inbox() {
       preview={(t) => <Scroll style={{ flex: 1 }}><Text style={{ padding: 16, fontSize: 13, lineHeight: 20, color: colors().text }}>{[t.memo || t.title, kindOf(t) && kindOf(t) !== "app" && t.source !== t.title ? t.source : ""].filter(Boolean).join("\n\n")}</Text></Scroll>}
       actions={actions}
       always={[
-        ...(typed() ? [{ title: say(`加上“${typed().slice(0, 30)}”`, `Add “${typed().slice(0, 30)}”`), shortcut: "mod+n", run: async () => { const text = typed(); setSearchText(""); await take({ text }); } }] : []),
-        { title: say("全部待办，做完的也在", "All to-dos, finished ones too"), run: () => openCommand("list") },
+        ...(typed() ? [{ title: say(`添加“${typed().slice(0, 30)}”`, `Add “${typed().slice(0, 30)}”`), shortcut: "mod+n", run: async () => { const text = typed(); setSearchText(""); await take({ text }); } }] : []),
+        { title: say("全部待办（包括已完成）", "All to-dos, including completed"), run: () => openCommand("list") },
       ]}
       selectFirst={typed() !== ""}
-      placeholder={say("找，或者写一条要做的", "Find, or type something to do")}
-      empty={typed() ? say("没有找到。按 ⌘N 把它加进来", "Nothing found. Press ⌘N to add it") : say("都处理完了", "All done")}
+      placeholder={say("搜索，或输入新待办", "Search, or type a new to-do")}
+      empty={typed() ? say("没有找到。按 ⌘N 添加为待办", "Nothing found. Press ⌘N to add it as a to-do") : say("已全部处理", "All done")}
     />
   );
 }
@@ -169,9 +169,9 @@ async function link(text: string | undefined): Promise<void> {
   if (typeof id !== "string" || typeof note !== "string") return;
   await ready;
   const todo = byId(id);
-  if (!todo) throw new Error(say("这件事已经不在了", "That to-do is gone"));
+  if (!todo) throw new Error(say("这条待办已不存在", "That to-do is gone"));
   await change(id, { note, noteTitle: String(title ?? "") });
-  toast(say(`“${todo.title}”关联上笔记了`, `Note linked to “${todo.title}”`));
+  toast(say(`已将笔记关联到“${todo.title}”`, `Note linked to “${todo.title}”`));
 }
 
 /** 图标没放出来就什么都不算。 */
@@ -182,6 +182,7 @@ function bar(): void {
     const [what, which] = at < 0 ? [id, ""] : [id.slice(0, at), id.slice(at + 1)];
     return what === "done" ? flip(which) : what === "later" ? putOff(which) : what === "late" ? tidy() : undefined;
   });
+  menuBar.onDrop((files) => (files.length ? take({ files }) : undefined));
   effect(() => { if (menuBar.on()) menuBar.set(barNow(everything(), today(), clock())); });
   effect(() => { if (menuBar.on()) menuBar.menu(menuOf(everything(), today(), clock())); });
 }

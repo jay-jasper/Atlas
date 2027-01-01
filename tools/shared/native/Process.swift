@@ -23,11 +23,11 @@ func owner(_ pid: Int32) -> NSRunningApplication? {
 }
 /// 参数是编号、启动时间，和可能有的 `force`。先客气地说，最多等三秒；还在就返回 `false`。
 func end(_ args: [String]) throws -> Bool {
-    guard args.count >= 2, let pid = Int32(args[0]), pid > 1, !args[1].isEmpty else { throw Problem("没有这个进程", "No such process") }
+    guard args.count >= 2, let pid = Int32(args[0]), pid > 1, !args[1].isEmpty else { throw Problem("进程不存在", "No such process") }
     guard started(pid) == args[1] else { return true } // 已经没了，或者编号给了别的程序
     guard kill(pid, args.last == "force" ? SIGKILL : SIGTERM) == 0 else {
         if errno == ESRCH { return true }
-        throw Problem("这是别的用户或系统的进程，不能结束", "This process belongs to another user or the system")
+        throw Problem("此进程属于其他用户或系统，无法结束", "This process belongs to another user or the system")
     }
     for _ in 0..<60 {
         if started(pid) != args[1] { return true }

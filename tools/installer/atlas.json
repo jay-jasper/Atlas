@@ -5,11 +5,11 @@
     "en": "Easy install"
   },
   "summary": {
-    "zh": "双击 .dmg 安装包，应用自己装好，安装包自己推出",
+    "zh": "双击 .dmg 安装包即可自动安装应用并推出安装包",
     "en": "Double-click a .dmg and the app installs itself, then the image ejects"
   },
   "about": {
-    "zh": "双击下载来的 .dmg，应用就放进“应用程序”，安装包自己推出，不用拖来拖去再收拾。装着旧版的会换成新的，旧的进废纸篓。\n\n装之前先查签名：签名完整，而且 macOS 认可它，才会装。没过就停下，说清楚为什么，安装包还开着，由你决定。它不会替你绕过系统的检查，“从网上下载的”这个记号也留着。\n\n只管最常见的那种：打开以后是一个应用和一个“应用程序”的替身。里面有好几个应用的、要一步步点的 .pkg，它不动，照常自己来。正开着的应用也不换。",
+    "zh": "双击下载的 .dmg，应用会自动安装到“应用程序”，安装包随后自动推出，无需手动拖移和清理。如果已安装旧版本，会替换为新版本，旧版本移到废纸篓。\n\n安装前会检查签名：只有签名完整且 macOS 认可时才会安装。未通过检查时会停止并说明原因，安装包保持打开，由你决定。它不会绕过系统的检查，“从互联网下载”的标记也会保留。\n\n仅支持最常见的类型：打开后包含一个应用和一个“应用程序”替身。包含多个应用的安装包和 .pkg 安装器需要你自行安装。正在运行的应用不会被替换。",
     "en": "Double-click a downloaded .dmg and the app goes into Applications, then the image ejects. No dragging or tidying up. An older version is replaced and goes to the Trash.\n\nThe signature is checked first. The app is installed only if its signature is intact and macOS accepts it. Otherwise it stops, tells you why, and leaves the image open for you to decide. It never gets around the system’s checks, and the mark that says “downloaded from the internet” is kept.\n\nIt handles only the common kind: one app next to a shortcut to Applications. Images with several apps and .pkg installers are left to you, and so are apps that are running."
   },
   "version": "1.0.0",
@@ -24,8 +24,8 @@
     {
       "id": "install",
       "title": {
-        "zh": "装这个安装包",
-        "en": "Install a disk image"
+        "zh": "安装选中的安装包",
+        "en": "Install selected disk image"
       },
       "icon": "assets/install.svg",
       "accepts": [
@@ -42,7 +42,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "最近装的应用",
+        "zh": "最近安装的应用",
         "en": "Recently installed apps"
       },
       "mode": "view",
@@ -62,12 +62,12 @@
       "type": "switch",
       "default": true,
       "title": {
-        "zh": "双击安装包就装",
-        "en": "Install when a disk image is opened"
+        "zh": "打开安装包时自动安装",
+        "en": "Install automatically when a disk image is opened"
       },
       "note": {
-        "zh": "关了以后，可以从搜索里“装这个安装包”",
-        "en": "When off, use “Install a disk image” from search"
+        "zh": "关闭后，可在搜索中使用“安装选中的安装包”",
+        "en": "When off, use “Install selected disk image” from search"
       }
     },
     {
@@ -75,8 +75,8 @@
       "type": "switch",
       "default": false,
       "title": {
-        "zh": "装完把安装包扔进废纸篓",
-        "en": "Move the disk image to the Trash afterwards"
+        "zh": "安装后将安装包移到废纸篓",
+        "en": "Move the disk image to the Trash after installing"
       }
     },
     {
@@ -84,26 +84,26 @@
       "type": "switch",
       "default": false,
       "title": {
-        "zh": "装完就打开",
-        "en": "Open the app afterwards"
+        "zh": "安装后打开应用",
+        "en": "Open the app after installing"
       }
     }
   ],
   "permissions": {
     "apps.install": {
-      "zh": "看打开的安装包里有什么，查签名，把应用放进“应用程序”，再推出安装包",
+      "zh": "查看已打开的安装包的内容，检查签名，将应用安装到“应用程序”，然后推出安装包",
       "en": "Looks inside disk images you open, checks the signature, puts the app in Applications and ejects the image"
     },
     "apps.open": {
-      "zh": "打开装好的应用",
+      "zh": "打开已安装的应用",
       "en": "Opens the app you installed"
     },
     "notifications": {
-      "zh": "装好了，或者没有装时告诉你",
+      "zh": "应用安装完成或未能安装时通知你",
       "en": "Tells you when an app is installed, or why it wasn’t"
     },
     "selection.read": {
-      "zh": "装你在访达里选中的安装包",
+      "zh": "安装你在访达中选择的安装包",
       "en": "Installs the disk image you selected in Finder"
     }
   }

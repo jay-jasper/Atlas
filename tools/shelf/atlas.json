@@ -5,15 +5,15 @@
     "en": "Shelf"
   },
   "summary": {
-    "zh": "拖着东西晃一晃，架子就出现；先放着，换个地方再拖出去",
-    "en": "Shake while dragging to open a shelf. Drop things there, then drag them out somewhere else"
+    "zh": "拖动时晃一晃鼠标，架子就会出现；先放上去，再拖到其他位置",
+    "en": "Shake while dragging to open a shelf, drop items there, then drag them out somewhere else"
   },
   "about": {
-    "zh": "拖着文件晃一晃鼠标，架子就出现。先放上去，换到别的窗口再拖出来，不用把两个窗口摆在一起。\n\n拖出去是复制，原来的文件不动。想移动，Mac 上先按住 Command 再拖，Windows 上按住 Shift。\n\n选中的东西也能直接放上去。拖出去以后留不留，由你定。",
-    "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nDragging out makes a copy and leaves the original where it is. To move it instead, hold Command before you drag on a Mac, or Shift on Windows.\n\nYou can also send the current selection to it, and choose whether things stay after you drag them out."
+    "zh": "拖动文件时晃一晃鼠标，架子就会出现。先把文件放上去，切换到其他窗口再拖出来，不用把两个窗口并排摆放。\n\n拖出是复制，原来的文件不变。如果要移动，Mac 上先按住 Command 再拖，Windows 上按住 Shift。\n\n选中的文件和文字也能直接添加到架子。拖出后是否保留，由你决定。",
+    "en": "Shake the pointer while dragging and a shelf appears. Drop your files there, go to another window and drag them out, with no need to line up two windows.\n\nDragging out makes a copy and leaves the original where it is. To move it instead, hold Command before you drag on a Mac, or Shift on Windows.\n\nYou can also add the files or text you’ve selected, and choose whether items stay after you drag them out."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -42,8 +42,8 @@
     {
       "id": "add",
       "title": {
-        "zh": "把选中的放到暂存架",
-        "en": "Put the selection on the shelf"
+        "zh": "将所选内容添加到暂存架",
+        "en": "Add the selection to the shelf"
       },
       "accepts": [
         "text",
@@ -75,7 +75,7 @@
       "id": "shake",
       "type": "switch",
       "title": {
-        "zh": "拖着东西晃一晃就打开",
+        "zh": "拖动时晃一晃鼠标即可打开",
         "en": "Open when I shake while dragging"
       },
       "default": true
@@ -84,24 +84,47 @@
       "id": "keep",
       "type": "switch",
       "title": {
-        "zh": "拖出去以后还留在架子上",
+        "zh": "拖出后保留在架子上",
         "en": "Keep items after dragging them out"
       },
       "note": {
-        "zh": "拖出去是复制，原来的文件不动。想移动，Mac 上先按住 Command 再拖，Windows 上按住 Shift",
-        "en": "Dragging out makes a copy. To move the original, hold Command before you drag on a Mac, or Shift on Windows"
+        "zh": "拖出是复制，原来的文件不变。如果要移动，Mac 上先按住 Command 再拖，Windows 上按住 Shift。",
+        "en": "Dragging out makes a copy. To move the original, hold Command before you drag on a Mac, or Shift on Windows."
       },
       "default": false
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "show",
+    "note": {
+      "zh": "点击打开或收起架子，旁边显示架子上有几件。在 Mac 上，把文件拖到图标上即可放入架子",
+      "en": "Click to show or hide the shelf. The number shows how many items are on it. On a Mac, drop files on the icon to add them"
+    },
+    "hears": [
+      "drop"
+    ],
+    "menu": [
+      {
+        "command": "show"
+      },
+      {
+        "command": "add"
+      },
+      "-",
+      {
+        "command": "clear"
+      }
+    ]
+  },
   "permissions": {
     "overlay": {
-      "zh": "显示能拖进拖出的架子，看你是不是拖着东西在晃鼠标",
+      "zh": "显示暂存架，并检测你是否在拖动时晃动鼠标",
       "en": "Shows the shelf and notices when you shake the mouse while dragging"
     },
     "selection.read": {
-      "zh": "把你选中的文件或文字放上去",
-      "en": "Puts the files or text you selected on the shelf"
+      "zh": "将你选中的文件或文字添加到架子",
+      "en": "Adds the files or text you selected to the shelf"
     }
   }
 }

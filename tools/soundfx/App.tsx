@@ -14,19 +14,19 @@ function Setup() {
   const change = (next: Partial<ReturnType<typeof options>>) => void options.set({ ...options(), ...next });
   const pick = (label: string, key: "done" | "failed") => (
     <Field label={label}>
-      <Choices label={label} value={options()[key]} options={[{ value: "", title: say("不响", "None") }, { value: "system", title: say("系统提示音", "System alert") }, ...(names() ?? []).map((n) => ({ value: n, title: n }))]} onChange={(name) => { change({ [key]: name }); if (name) void sounds.play(name); }} />
+      <Choices label={label} value={options()[key]} options={[{ value: "", title: say("无", "None") }, { value: "system", title: say("系统提示音", "System alert") }, ...(names() ?? []).map((n) => ({ value: n, title: n }))]} onChange={(name) => { change({ [key]: name }); if (name) void sounds.play(name); }} />
     </Field>
   );
   return (
     <Form>
-      {pick(say("做完时", "When something finishes"), "done")}
-      {pick(say("没做成时", "When something fails"), "failed")}
+      {pick(say("完成时", "When something finishes"), "done")}
+      {pick(say("失败时", "When something fails"), "failed")}
       <Toggle
-        label={say("专注模式时不响", "Stay quiet during Focus")}
-        note={focus()?.known === false ? !mac ? say("Atlas 现在看不到专注开没开，提示音照样响", "Atlas can’t see Focus right now, so sounds still play") : say("Atlas 现在看不到专注模式开没开。在“系统设置 › 隐私与安全性 › 完全磁盘访问权限”里打开 Atlas 才行", "Atlas can’t see Focus right now. Allow it in System Settings › Privacy & Security › Full Disk Access") : undefined}
+        label={say("专注模式期间静音", "Stay quiet during Focus")}
+        note={focus()?.known === false ? !mac ? say("Atlas 目前无法获取专注状态，提示音仍会播放", "Atlas can’t check Focus right now, so sounds still play") : say("Atlas 目前无法获取专注模式状态。请在“系统设置 › 隐私与安全性 › 完全磁盘访问权限”里打开 Atlas。", "Atlas can’t check Focus right now. Turn on Atlas in System Settings › Privacy & Security › Full Disk Access.") : undefined}
         value={options().focus} onChange={(on) => change({ focus: on })}
       />
-      <Text style={{ fontSize: 12, lineHeight: 18, color: colors().sub }}>{say("别的工具说“好了”或“没成”时响一下。音量和从哪里响，跟着系统设置里的提示音", "Plays when another tool reports success or failure. Volume and output follow the alert sound in System Settings")}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: colors().sub }}>{say("其他工具完成或失败时播放。音量和输出设备与系统设置里的提示音相同。", "Plays when another tool finishes or fails. Volume and output follow the alert sound in System Settings.")}</Text>
     </Form>
   );
 }

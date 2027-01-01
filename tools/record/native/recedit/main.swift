@@ -4,7 +4,7 @@ import CoreImage
 
 func readJSON(_ url: URL) throws -> [String: Any] {
     guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
-    guard let d = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else { throw Problem("数据坏了：\(url.lastPathComponent)", "Damaged data: \(url.lastPathComponent)") }
+    guard let d = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else { throw Problem("数据已损坏：\(url.lastPathComponent)", "Damaged data: \(url.lastPathComponent)") }
     return d
 }
 
@@ -188,7 +188,7 @@ final class Film {
         let whole = dressed(CIImage(cgImage: image), t, face: twin)
         let k = min(1, longest / max(canvasSize.width, canvasSize.height))
         let small = whole.transformed(by: CGAffineTransform(scaleX: k, y: k), highQualityDownsample: true)
-        guard let data = context.jpegRepresentation(of: small, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.85]) else { throw Problem("画不出来", "Couldn’t draw it") }
+        guard let data = context.jpegRepresentation(of: small, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.85]) else { throw Problem("无法绘制画面", "Couldn’t draw the picture") }
         return data
     }
     /// 点了预览上的哪里，是录像里的哪里。都用占的比例，左上角起。
@@ -202,7 +202,7 @@ final class Film {
         let made = AVMutableComposition()
         let time = { (s: Double) in CMTime(seconds: s, preferredTimescale: 48000) }
         for track in tracks {
-            guard let into = made.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw Problem("拼不起来", "Couldn’t join the parts") }
+            guard let into = made.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw Problem("无法拼接片段", "Couldn’t join the parts") }
             into.preferredTransform = track.preferredTransform
             for (part, start) in zip(cuts.parts, cuts.starts) {
                 // 声音常常比画面晚一点开始、早一点结束，空着的那截照样占着时间
@@ -264,10 +264,10 @@ final class Film {
             let from = AVAssetReaderTrackOutput(track: face, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
             from.alwaysCopiesSampleData = false
             one.add(from)
-            guard one.startReading() else { throw one.error ?? Problem("读不到摄像头那一轨", "Couldn’t read the camera track") }
+            guard one.startReading() else { throw one.error ?? Problem("无法读取摄像头轨道", "Couldn’t read the camera track") }
             faces = (one, from)
         }
-        guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? Problem("没能开始导出", "Couldn’t start the export") }
+        guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? Problem("未能开始导出", "Couldn’t start the export") }
         writer.startSession(atSourceTime: .zero)
         let group = DispatchGroup()
         if let (_, mix, input) = sound {
@@ -294,13 +294,13 @@ final class Film {
                     if let pixels = CMSampleBufferGetImageBuffer(buffer) { twin = CIImage(cvPixelBuffer: pixels) }
                     nextTwin = faces?.1.copyNextSampleBuffer()
                 }
-                guard let held else { throw Problem("读不到画面", "Couldn’t read the video") }
+                guard let held else { throw Problem("无法读取画面", "Couldn’t read the video") }
                 while !picture.isReadyForMoreMediaData { if writer.status == .failed { throw writer.error! }; Thread.sleep(forTimeInterval: 0.002) }
                 var made: CVPixelBuffer?
                 CVPixelBufferPoolCreatePixelBuffer(nil, into.pixelBufferPool!, &made)
                 guard let made else { throw Problem("内存不够", "Not enough memory") }
                 context.render(dressed(held, t, face: twin), to: made, bounds: CGRect(origin: .zero, size: canvasSize), colorSpace: space)
-                guard into.append(made, withPresentationTime: CMTime(seconds: Double(n) / fps, preferredTimescale: 6000)) else { throw writer.error ?? Problem("没有写成", "Couldn’t write the file") }
+                guard into.append(made, withPresentationTime: CMTime(seconds: Double(n) / fps, preferredTimescale: 6000)) else { throw writer.error ?? Problem("未能写入文件", "Couldn’t write the file") }
                 step(Double(n) / Double(count))
             }
         }
@@ -312,7 +312,7 @@ final class Film {
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
         done.wait()
-        guard writer.status == .completed else { throw writer.error ?? Problem("没有写成", "Couldn’t write the file") }
+        guard writer.status == .completed else { throw writer.error ?? Problem("未能写入文件", "Couldn’t write the file") }
         let kept = chapters.filter { cuts.has($0.at) }.map { (at: cuts.out($0.at), title: $0.title) }
         if !kept.isEmpty { try addChapters(out, kept) }
     }
@@ -329,13 +329,13 @@ func join(_ url: URL) throws -> Made {
     let file = temporary(beside: url, "mp4")
     try film.export(to: file, chapters: chapters(try readJSON(traceFile(url)))) { progress($0) }
     // 合的时候改了名、删了的，这份就不要了
-    guard there(url) else { throw Problem("录像挪走了", "The recording was moved") }
+    guard there(url) else { throw Problem("录像已被移走", "The recording was moved") }
     guard needsFace(url) else { return Made(out: url) } // 别处刚好先合好了
     if isOurs(url) { markOurs(file) }
     markFace(file)
     if let made = try? FileManager.default.attributesOfItem(atPath: url.path)[.creationDate] { try? FileManager.default.setAttributes([.creationDate: made], ofItemAtPath: file.path) }
     // 一下子换过去，中间断了也不会没有
-    guard rename(file.path, url.path) == 0 else { throw Problem("换不了原来的文件", "Couldn’t replace the file") }
+    guard rename(file.path, url.path) == 0 else { throw Problem("无法替换原文件", "Couldn’t replace the original file") }
     return Made(out: url)
 }
 func chapters(_ d: [String: Any]) -> [(at: Double, title: String)] { (d["chapters"] as? [[Any]] ?? []).compactMap { one in (one.first as? Double).flatMap { t in (one.last as? String).map { (t, $0) } } } }

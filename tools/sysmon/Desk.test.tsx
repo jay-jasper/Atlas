@@ -84,7 +84,7 @@ test("结束：先问，不肯退再问要不要强制；整个应用走正常�
   expect(app.shows("label:结束 乙")).toBe(false);
   await app.press("label:结束整个 画图板");
   expect(tried).toEqual([]);
-  expect(app.shows("结束整个“画图板”？它的 2 个进程会一起关掉")).toBe(true);
+  expect(app.shows("结束整个“画图板”？2 个进程会一起关闭。")).toBe(true);
   await app.press("role:button[结束]");
   expect(tried).toEqual([["quit", "3", "1"]]);
   await app.press("role:button[强制结束]");
@@ -121,14 +121,14 @@ test("小窗：打开时哪行都没选，点了才换；结束在同一行里�
 });
 test("设置：点一下加减、换样子；提醒关了再开还是刚才的数", async () => {
   const { app, saved } = await start("settings");
-  await app.waitFor("还能放 3 样");
+  await app.waitFor("还可添加 3 项");
   await app.press("label:磁盘剩余");
   expect(saved.at(-1)).toEqual({ id: "bar", value: "cpu.meter cpu.text heat.text free.text" });
   await app.press("label:处理器，数字 >> nth=0");
   await app.press("role:radio[曲线]");
   expect(saved.at(-1)!.value).toBe("cpu.meter cpu.graph heat.text free.text");
-  await app.press("role:button[拿掉]");
-  expect([saved.at(-1)!.value, app.shows("还能放 3 样")]).toEqual(["cpu.meter heat.text free.text", true]);
+  await app.press("role:button[移除]");
+  expect([saved.at(-1)!.value, app.shows("还可添加 3 项")]).toEqual(["cpu.meter heat.text free.text", true]);
   await app.press("role:switch[温度提醒]");
   expect(saved.at(-1)).toEqual({ id: "heat", value: 0 });
   await app.press("role:switch[温度提醒]");
@@ -140,9 +140,9 @@ test("设置：点一下加减、换样子；提醒关了再开还是刚才的�
 const battery = { level: 82, cycles: 214, most: 1000, heat: 31, watts: -12.4, full: 5600, first: 6200, plugged: false, charging: false, left: 245 };
 test("按应用记：平时不开程序；打开才开，列出谁在用；关了就停", async () => {
   const { app, heard, tell, saved } = await start("network");
-  await app.waitFor("看看是哪个应用在用网");
+  await app.waitFor("查看使用网络的应用");
   expect(heard).toEqual(["量网络"]);
-  await app.press("role:button[开始记]");
+  await app.press("role:button[开始记录]");
   await app.wait(50);
   expect([saved.at(-1), heard]).toEqual([{ id: "usage", value: true }, ["量网络", "记网速"]]);
   await tell("记网速", { apps: [{ app: "画图板", down: 5_000_000, up: 50_000 }, { app: "读信", down: 5000, up: 0 }], icons: {}, seconds: 5 });
@@ -155,19 +155,19 @@ test("按应用记：平时不开程序；打开才开，列出谁在用；关�
 });
 test("Windows 上没有按应用记，网络那一页和设置里都不提", async () => {
   const { app, heard } = await start("network", undefined, { on: "windows", settings: { usage: undefined } });
-  await app.waitFor("内网地址 192.168.1.5");
-  expect([app.shows("看看是哪个应用在用网"), heard]).toEqual([false, ["量网络"]]);
+  await app.waitFor("本地地址 192.168.1.5");
+  expect([app.shows("查看使用网络的应用"), heard]).toEqual([false, ["量网络"]]);
   await app.host.send("run", { command: "settings", input: null });
-  await app.waitFor("看蓝牙设备的电量");
-  expect([app.shows("按应用记网络用量"), app.shows("每 10 分钟问一次连着的设备")]).toEqual([false, true]);
+  await app.waitFor("显示蓝牙设备电量");
+  expect([app.shows("按应用记录网络用量"), app.shows("每 10 分钟读取一次已连接的设备")]).toEqual([false, true]);
 });
 test("电源：有电池才有电池那几块；设备打开了才问，低了提醒", async () => {
   const asked: string[] = [];
   const answers = ([what = ""]: string[]) => (asked.push(what), what === "devices" ? [{ name: "鼠标", parts: [{ part: "", level: 64 }], charging: false }, { name: "键盘", parts: [{ part: "", level: 18 }], charging: false }] : what === "health" ? { percent: 91, state: "normal" } : true);
   const { app, told } = await start("power", answers, { sample: { battery } });
   await app.waitFor("91%");
-  expect([app.shows("还能用 4 小时 5 分"), app.shows("214 次，设计 1000 次"), asked]).toEqual([true, true, ["health"]]);
-  await app.press("role:button[看设备电量]");
+  expect([app.shows("剩余 4 小时 5 分"), app.shows("214 次，设计寿命 1000 次"), asked]).toEqual([true, true, ["health"]]);
+  await app.press("role:button[显示设备电量]");
   await app.waitFor("键盘");
   expect(asked.filter((name) => name === "devices").length).toBe(1);
   expect(told).toEqual(["键盘 电量低。18%"]);
@@ -175,23 +175,23 @@ test("电源：有电池才有电池那几块；设备打开了才问，低了�
 test("网络好不好：说清断在哪；点了才测速，离开就停；没在看就不量", async () => {
   const { app, heard, tell, finish } = await start("network");
   const look = (message: object) => tell("量网络", message);
-  await app.waitFor("正在看网络…");
+  await app.waitFor("正在检查网络…");
   const good = { up: true, wifi: true, signal: -52, router: 4, outer: "ok", delay: 30, costly: false };
   await look(good);
   await app.waitFor("网络正常");
-  expect([app.shows("label:Wi-Fi 信号，好，-52 dBm"), app.shows("label:到路由器，4 ms"), app.shows("label:到外网，30 ms")]).toEqual([true, true, true]);
+  expect([app.shows("label:Wi-Fi 信号，好，-52 dBm"), app.shows("label:到路由器，4 ms"), app.shows("label:到互联网，30 ms")]).toEqual([true, true, true]);
   for (let i = 0; i < 2; i++) await look({ up: true, wifi: true, signal: -52, router: 5, outer: "down" });
-  await app.waitFor("外网不通");
+  await app.waitFor("无法连接互联网");
   for (let i = 0; i < 6; i++) await look({ up: true, wifi: true, signal: -52, outer: "down" });
-  expect(app.shows("路由器不通")).toBe(true);
+  expect(app.shows("路由器无响应")).toBe(true);
   expect(heard).toEqual(["量网络"]);
-  await app.press("role:button[测一下]");
+  await app.press("role:button[开始测速]");
   await app.wait(50);
   expect(heard.at(-1)).toBe("测速");
   finish({ down: 312e6, up: 48e6, used: 4e8 });
   await app.waitFor("↓ 312 Mbps");
-  expect(app.shows("几个人同时看 4K 也够。这次用了 400 MB")).toBe(true);
-  await app.press("role:button[再测一次]");
+  expect(app.shows("可供多人同时观看 4K 视频。本次使用了 400 MB。")).toBe(true);
+  await app.press("role:button[重新测速]");
   await app.wait(50);
   await app.press("role:radio[概览]");
   await app.wait(50);
@@ -200,7 +200,7 @@ test("网络好不好：说清断在哪；点了才测速，离开就停；没�
 test("没有电池的电脑不出现电池", async () => {
   const { app } = await start("power");
   await app.waitFor("处理器温度");
-  expect([app.shows("电池健康"), app.shows("满电能装"), app.shows("蓝牙设备"), app.shows("看设备电量")]).toEqual([false, false, false, true]);
+  expect([app.shows("电池健康"), app.shows("满电容量"), app.shows("蓝牙设备"), app.shows("显示设备电量")]).toEqual([false, false, false, true]);
 });
 
 /** 往后走 `seconds` 秒，每十秒来一次数；中间要列程序就给。 */
@@ -217,8 +217,8 @@ test("第一句话：连着十秒才说谁在拖慢；旁边能结束；放慢�
   expect(app.shows("画图板 在拖慢电脑")).toBe(false);
   await pass(it, 20, { cpu: 90 }, hot);
   await app.waitFor("画图板 在拖慢电脑");
-  expect(app.shows("占满 1.3 个核心，已经 1 分钟")).toBe(true);
-  await app.press("role:button[让它慢点]");
+  expect(app.shows("占用 1.3 个核心，已经 1 分钟")).toBe(true);
+  await app.press("role:button[放慢]");
   expect(ran.at(-1)).toEqual(["slow", "on", "3", "1"]);
   await app.press("label:恢复 画图板");
   expect(ran.at(-1)).toEqual(["slow", "off", "3", "1"]);
@@ -233,7 +233,7 @@ test("最忙的是系统的：只说，不给结束和放慢", async () => {
   const system = { ...list, programs: [one(2, "乙", 160, G, false)] };
   await pass(it, 20, {}, system);
   await app.waitFor("乙 在拖慢电脑");
-  expect([app.shows("role:button[结束]"), app.shows("role:button[让它慢点]")]).toEqual([false, false]);
+  expect([app.shows("role:button[结束]"), app.shows("role:button[放慢]")]).toEqual([false, false]);
 });
 test("没人看时出事：才列程序，记下是谁，提醒里写上；之后能翻看", async () => {
   const { app, line, plans, told, bars } = await start(null, undefined, { settings: { cpu: 80, minutes: 1, blame: true, bar: "cpu.text", heat: 0 } });
@@ -244,12 +244,12 @@ test("没人看时出事：才列程序，记下是谁，提醒里写上；之�
   await line(hot); await line(hot); await app.wait(20);
   expect(plans.at(-1)!.list).toBe(0);
   await at(80);
-  expect(told).toEqual(["处理器已经 1 分钟高过 80%。画图板 占了 1.3 个核心"]);
+  expect(told).toEqual(["处理器已持续 1 分钟高于 80%。画图板 占了 1.3 个核心"]);
   expect(bars.at(-1)!.parts.map((p) => p.text)).toEqual(["画图板 134%", "92%"]);
   await app.host.send("run", { command: "desk", input: null });
-  await app.press("role:radio[出过的事 1]");
-  await app.waitFor("处理器到过 92%");
-  expect([app.shows("画图板"), app.shows("1.3 个核心"), app.shows("还没过去")]).toEqual([true, true, true]);
+  await app.press("role:radio[历史记录 1]");
+  await app.waitFor("处理器曾达到 92%");
+  expect([app.shows("画图板"), app.shows("1.3 个核心"), app.shows("仍在持续")]).toEqual([true, true, true]);
 });
 test("右键菜单：每项有图标；一小时内别提醒，提醒就真的不来", async () => {
   const it = await start(null, undefined, { settings: { cpu: 50, minutes: 1, heat: 0 } });
@@ -273,15 +273,15 @@ test("键盘：打开时没选着；按了方向键才选，⌘⌫ 问要不要�
   await desk.press("down"); await desk.press("down"); await desk.press("right");
   expect(app.shows("画图助手")).toBe(true);
   await desk.press("mod+backspace");
-  expect(app.shows("结束整个“画图板”？它的 2 个进程会一起关掉")).toBe(true);
+  expect(app.shows("结束整个“画图板”？2 个进程会一起关闭。")).toBe(true);
 });
-test("取数的程序停了：旧数留着，点“重新开始”再开一个", async () => {
+test("监控程序已停止：旧数留着，点“重新开始”再开一个", async () => {
   const { app, plans, fall } = await start("desk", undefined, { settings: { heat: 0 } });
   await app.waitFor("一切正常");
   await fall();
-  await app.waitFor("取数的程序停了");
+  await app.waitFor("监控程序已停止");
   const before = plans.length;
-  await app.press("role:button[重新开始]");
+  await app.press("role:button[重新启动]");
   await app.waitUntil(() => plans.length > before);
-  expect(app.shows("取数的程序停了")).toBe(false);
+  expect(app.shows("监控程序已停止")).toBe(false);
 });

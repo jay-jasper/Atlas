@@ -85,7 +85,7 @@ func paint(_ image: CGImage, _ draw: () -> Void) throws -> CGImage {
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
     draw()
     NSGraphicsContext.current = before
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return made
 }
 /// 截图交来的位置。

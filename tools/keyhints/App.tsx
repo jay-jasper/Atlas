@@ -38,11 +38,11 @@ function Hints(props: { clashes?: boolean }) {
       title={(item) => item.titles.at(-1)!}
       detail={(item) => `${item.titles.slice(0, -1).join(" › ")}    ${item.keys}`}
       selectFirst={searchText() !== ""}
-      placeholder={found() ? say(`搜 ${found()!.app} 的快捷键`, `Search ${found()!.app} shortcuts`) : say("搜快捷键", "Search shortcuts")}
-      empty={found.error() ? String((found.error() as Error).message) : found() ? (props.clashes ? say("没有重复的快捷键", "No conflicting shortcuts") : say("没有找到", "Nothing found")) : ""}
+      placeholder={found() ? say(`搜索 ${found()!.app} 的快捷键`, `Search ${found()!.app} shortcuts`) : say("搜索快捷键", "Search shortcuts")}
+      empty={found.error() ? String((found.error() as Error).message) : found() ? (props.clashes ? say("没有重复的快捷键", "No conflicting shortcuts") : say("未找到快捷键", "No shortcuts found")) : ""}
       actions={(item) => [
         ...(item.on ? [{ title: say("执行", "Run"), run: async () => { closePanel(); await elements.press(item); } }] : []),
-        { title: pinned(item) ? say("不再置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+d", run: () => pin(item) },
+        { title: pinned(item) ? say("取消置顶", "Unpin") : say("置顶", "Pin"), shortcut: "mod+d", run: () => pin(item) },
       ]}
     />
   );

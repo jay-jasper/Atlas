@@ -5,18 +5,19 @@
     "en": "App manager"
   },
   "summary": {
-    "zh": "哪些很久没用、哪些有新版本，一眼看到；卸载时每一项写明凭什么说是它的，卸过的能放回去",
-    "en": "See what you no longer use and what has an update. Uninstall cleanly, with a reason for every file, and put things back"
+    "zh": "查看哪些应用长期未用、哪些有更新；卸载时列出相关文件并说明依据，移除的文件可以放回原处",
+    "en": "See what you no longer use and what has an update. Uninstall cleanly, with a reason for every file, and put removed files back if you change your mind"
   },
   "about": {
-    "zh": "打开先告诉你两件事：多少个应用半年没开过、占了多大；多少个有新版本。点一下就是筛好的表。\n\n把应用拖进废纸篓，它的数据和登录项往往还留着。在这里卸载，会先列出跟它有关的东西，每一项写明凭什么说是它的。认得准的替你勾上；只是名字像的、还有别的应用在用的，不勾。游戏、虚拟机、下载的模型、浏览器的书签和密码永远不替你勾。确认以前什么都不动，全部移到废纸篓，没清空以前随时能放回去。用 Homebrew 装的会认出来，给你卸载命令。有些文件系统会要管理员密码。\n\n新版本会问 App Store、应用自己的更新地址、Homebrew 和 GitHub，写明是从哪里查到的；版本号写法不一样、比不出来的单独列。你点了才查，也可以设成一打开就查。它不替你装，会带你到能更新的地方。",
-    "en": "It opens with two facts: how many apps you haven’t opened in six months and how much they take, and how many have an update. Click either one for the list.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app, each with the reason it’s listed. Sure matches are ticked for you. Anything matched by name only, or shared with another app, isn’t. Games, virtual machines, downloaded models and browser profiles are never ticked for you. Nothing is touched until you confirm. It all moves to the Trash, and you can put it back until you empty it. Apps installed with Homebrew are recognized, and you get the command to uninstall them. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. Versions that can’t be compared are listed separately. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself, it takes you to where you can."
+    "zh": "打开后先显示两项信息：多少个应用半年未打开、占用多少空间，以及多少个应用有更新。点击任意一项即可查看对应的列表。\n\n将应用拖到废纸篓后，它的数据和登录项往往仍会保留。在这里卸载时，会先列出与应用有关的文件，并逐项说明依据。确定属于该应用的会自动选中；仅名称相似或其他应用也在使用的，不会选中。游戏、虚拟机、下载的模型、浏览器的书签和密码始终不会自动选中。在你确认之前，不会移动任何文件；确认后全部移到废纸篓，清空之前随时可以放回原处。由 Homebrew 安装的应用会被识别出来，并提供卸载命令。部分文件需要输入管理员密码。\n\n检查更新时会查询 App Store、应用自带的更新地址、Homebrew 和 GitHub，并注明来源；版本号无法比较的会单独列出。默认只在你点击后检查，也可以设为打开窗口时检查。它不会自动安装更新，只会带你前往可以更新的位置。\n\n在 Windows 上，应用由自带的卸载程序卸载，卸载后无法撤销，需要时只能重新安装。应用留下的文件和注册表项会先列出，移除后可以放回原处；需要管理员权限的项目只列出，不会移除。更新通过 winget 检查，会提供更新命令，或带你前往微软商店。",
+    "en": "It opens with two facts: how many apps you haven’t opened in six months and how much space they use, and how many have an update. Click either one for the list.\n\nDragging an app to the Trash often leaves its data and login items behind. Here you first see everything that belongs to the app, each with the reason it’s listed. Sure matches are selected for you. Anything matched by name only, or shared with another app, isn’t. Games, virtual machines, downloaded models and browser bookmarks and passwords are never selected for you. Nothing is moved until you confirm. It all moves to the Trash, and you can put it back until you empty it. Apps installed with Homebrew are recognized, and you get the command to uninstall them. macOS asks for an administrator password for some files.\n\nTo find newer versions it asks the App Store, the app’s own update address, Homebrew and GitHub, and tells you where each answer came from. Versions that can’t be compared are listed separately. It checks when you ask, or every time you open it if you prefer. It doesn’t install updates itself; it takes you to where you can.\n\nOn Windows each app is removed by its own uninstaller. That can’t be undone, so you’d have to install the app again. The files and registry keys it leaves behind are listed first, and you can put back the ones you remove. Items that need an administrator are listed but not removed. Updates are checked with winget, and you get the command to update or a link to Microsoft Store."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "teal",
   "logo": "assets/logo.svg",
@@ -131,8 +132,8 @@
     {
       "id": "updates",
       "title": {
-        "zh": "看哪些应用有新版本",
-        "en": "See app updates"
+        "zh": "检查应用更新",
+        "en": "Check for app updates"
       },
       "mode": "action",
       "icon": "assets/updates.svg",
@@ -160,6 +161,27 @@
         "uninstall",
         "restore",
         "撤销"
+      ],
+      "platforms": [
+        "macos"
+      ]
+    },
+    {
+      "id": "restore",
+      "title": {
+        "zh": "放回上次移除的文件和设置",
+        "en": "Put back the last removed files and settings"
+      },
+      "icon": "assets/undo.svg",
+      "keywords": [
+        "undo",
+        "uninstall",
+        "restore",
+        "撤销",
+        "卸载"
+      ],
+      "platforms": [
+        "windows"
       ]
     }
   ],
@@ -168,7 +190,7 @@
       "id": "check",
       "type": "switch",
       "title": {
-        "zh": "打开应用管理时就查新版本",
+        "zh": "打开窗口时检查更新",
         "en": "Check for updates when the window opens"
       },
       "default": false
@@ -177,7 +199,7 @@
       "id": "ignore",
       "type": "apps",
       "title": {
-        "zh": "不看这些应用的更新",
+        "zh": "忽略这些应用的更新",
         "en": "Ignore updates for these apps"
       },
       "default": []
@@ -185,31 +207,31 @@
   ],
   "permissions": {
     "apps.read": {
-      "zh": "列出装了哪些应用、各占多大、多久没用；卸过的还能放回去的也在这里",
-      "en": "Lists your apps with their size and when you last used them, and what you uninstalled and can still put back"
+      "zh": "列出已安装的应用、占用空间和上次使用时间，以及已卸载但可以放回原处的应用",
+      "en": "Lists your apps with their size and when you last used them, and the uninstalled apps you can still put back"
     },
     "apps.remove": {
-      "zh": "找出应用留下的文件；你确认以后退出它，把你勾的移到废纸篓，有些要管理员密码",
-      "en": "Finds what an app leaves behind. Once you confirm, quits the app and moves what you ticked to the Trash. Some items need an admin password"
+      "zh": "查找与应用相关的文件；在你确认后退出应用，并将选中的项目移到废纸篓，部分项目需要管理员密码。在 Windows 上，使用应用自带的卸载程序，并移除选中的文件和注册表项",
+      "en": "Finds the files that belong to an app. Once you confirm, quits the app and moves what you selected to the Trash. Some items need an admin password. On Windows, runs the app’s own uninstaller and removes the files and registry keys you selected"
     },
     "apps.updates": {
-      "zh": "你要查的时候，向 App Store、应用自己的更新地址、Homebrew 和 GitHub 问版本号",
-      "en": "When you ask, checks the App Store, each app’s update address, Homebrew and GitHub for version numbers"
+      "zh": "检查更新时，向 App Store、应用自带的更新地址、Homebrew 和 GitHub 查询版本号；在 Windows 上通过 winget 查询",
+      "en": "When checking for updates, asks the App Store, each app’s own update address, Homebrew and GitHub for version numbers. On Windows, asks winget"
     },
     "shell:brew": {
-      "zh": "问 Homebrew 哪些命令行程序有新版本，只问，不更新",
-      "en": "Asks Homebrew which command-line programs have updates. It only asks, never updates"
+      "zh": "通过 Homebrew 检查哪些命令行程序有更新，仅检查，不会更新",
+      "en": "Checks with Homebrew which command-line programs have updates. It never updates them"
     },
     "apps.open": {
-      "zh": "打开应用，让它自己更新",
+      "zh": "打开应用，以便在应用内更新",
       "en": "Opens an app so it can update itself"
     },
     "links.open": {
-      "zh": "到 App Store 或者应用的网站去更新",
-      "en": "Opens the App Store or the app’s website so you can update"
+      "zh": "打开 App Store、微软商店或应用的网站，以便更新",
+      "en": "Opens the App Store, Microsoft Store or the app’s website so you can update"
     },
     "clipboard.write": {
-      "zh": "复制更新和卸载用的命令",
+      "zh": "复制用于更新和卸载的命令",
       "en": "Copies the update and uninstall commands"
     }
   },

@@ -23,7 +23,7 @@ export function run(name: string, input: Record<string, unknown>, on: { step: (a
     cancel = () => reject(new Error(say("已取消", "Canceled")));
     program.start<{ at?: number; text?: string; done?: Made[] }>(name, ["work"], {
       message: (m) => (m.done ? resolve(m.done) : on.step(m.at ?? 0, m.text ?? "")),
-      end: ({ err }) => reject(new Error(err.trim() || say("没有做完", "It didn’t finish"))),
+      end: ({ err }) => reject(new Error(err.trim() || say("未能完成", "It didn’t finish"))),
     }).then((one) => {
       running = one;
       if (stopped) void one.stop();
@@ -35,7 +35,7 @@ export function run(name: string, input: Record<string, unknown>, on: { step: (a
 /** 省了多少，压小一类的都这么写。 */
 export const savedText = (old: number, now: number) => {
   const part = Math.round(100 * (1 - now / Math.max(old, 1)));
-  return say(`${sizeText(old)} 变成 ${sizeText(now)}，小了 ${part}%`, `${sizeText(old)} to ${sizeText(now)}, ${part}% smaller`);
+  return say(`从 ${sizeText(old)} 缩小到 ${sizeText(now)}，减少 ${part}%`, `${sizeText(old)} to ${sizeText(now)}, ${part}% smaller`);
 };
 
 type Make = (file: string, onStop: (stop: () => void) => void, step: (part: number) => void) => Promise<Omit<Made, "file">>;
@@ -83,7 +83,7 @@ function together(files: string[], all: NonNullable<FilesProps["all"]>, step: (a
   });
   return { done, stop: () => { stopped = true; stop(); } };
 }
-/** 在访达里显示。带程序的由程序去做。 */
+/** 在访达中显示。带程序的由程序去做。 */
 export const reveal = (name: string | undefined, paths: string[]) => (name ? program.json(name, ["reveal", ...paths]) : dialogs.reveal(paths));
 
 export interface FilesProps {
@@ -117,6 +117,8 @@ export interface FilesProps {
   /** 先后有关系，能上下挪。 */
   ordered?: boolean;
   more?: () => Action[];
+  /** 做到一半要用户拿主意时，代替进度条，例如问要不要下载模型。 */
+  instead?: JSX.Element | null;
 }
 
 export function Files(props: FilesProps) {
@@ -129,7 +131,7 @@ export function Files(props: FilesProps) {
     const spent = (Date.now() - began) / 1000;
     if (!busy() || spent < 3 || busy()!.at < 0.02) return "";
     const seconds = Math.ceil((spent * (1 - busy()!.at)) / busy()!.at);
-    return seconds < 60 ? say(`大约还要 ${seconds} 秒`, `About ${seconds} s left`) : say(`大约还要 ${Math.ceil(seconds / 60)} 分钟`, `About ${Math.ceil(seconds / 60)} min left`);
+    return seconds < 60 ? say(`大约剩余 ${seconds} 秒`, `About ${seconds} s left`) : say(`大约剩余 ${Math.ceil(seconds / 60)} 分钟`, `About ${Math.ceil(seconds / 60)} min left`);
   };
   const made = signal<Made[]>([]);
   const failed = signal("");
@@ -138,7 +140,7 @@ export function Files(props: FilesProps) {
 
   const add = (paths: string[]) => {
     const good = paths.map((p) => p.replace(here.windows ? /[\\/]$/ : /\/$/, "")).filter((p) => fits(p, props.types) || (props.folders && !/\.[^/\\.]{1,5}$/.test(p)));
-    if (!good.length) return void (paths.length && failed.set(say("这种文件处理不了", "This kind of file isn’t supported")));
+    if (!good.length) return void (paths.length && failed.set(say("不支持此类文件", "This kind of file isn’t supported")));
     failed.set("");
     made.set([]);
     files.set([...new Set([...files(), ...good])]);
@@ -174,13 +176,13 @@ export function Files(props: FilesProps) {
   effect(() =>
     setChrome({
       search: false, title: props.title, unsaved: busy() !== null,
-      status: busy() ? `${Math.floor(busy()!.at * 100)}%` : files().length ? say(`${files().length} 个文件`, `${files().length} files`) : "",
+      status: busy() ? `${Math.floor(busy()!.at * 100)}%` : files().length ? say(`${files().length} 个文件`, `${files().length} ${files().length === 1 ? "file" : "files"}`) : "",
       actions: busy()
         ? [{ title: say("取消", "Cancel"), shortcut: "mod+.", run: () => stop?.() }]
         : [
             ...(files().length ? [{ title: props.go(files().length), shortcut: "mod+enter", run: go }] : []),
-            ...(outs().length ? [{ title: say("在访达里显示", "Show in Finder"), shortcut: "mod+shift+f", run: () => reveal(props.program, outs()) }] : []),
-            { title: say("选文件", "Choose files"), shortcut: "mod+o", run: pick },
+            ...(outs().length ? [{ title: say("在访达中显示", "Show in Finder"), shortcut: "mod+shift+f", run: () => reveal(props.program, outs()) }] : []),
+            { title: say("选择文件…", "Choose files…"), shortcut: "mod+o", run: pick },
             ...(files().length ? [{ title: say("清空", "Clear"), run: () => { set([]); made.set([]); } }] : []),
             ...(props.more?.() ?? []),
           ],
@@ -213,7 +215,7 @@ export function Files(props: FilesProps) {
           <If when={files().length} else={
             <View style={{ height: 120, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: over() ? colors().selected : colors().land }}>
               <Text style={{ fontSize: 13, color: colors().sub }}>{props.hint}</Text>
-              <Button title={say("选文件", "Choose files")} onPress={() => void pick()} />
+              <Button title={say("选择文件…", "Choose files…")} onPress={() => void pick()} />
             </View>
           }>
             <View style={{ borderRadius: 10, paddingVertical: 4, backgroundColor: over() ? colors().selected : colors().land }}>
@@ -226,11 +228,11 @@ export function Files(props: FilesProps) {
                       <View style={{ flexDirection: "row" }}>
                         <If when={props.ordered && files().length > 1}>
                           <View style={{ flexDirection: "row" }}>
-                            <Small label={say("往上挪", "Move up")} text="↑" onPress={() => move(path(), -1)} />
-                            <Small label={say("往下挪", "Move down")} text="↓" onPress={() => move(path(), 1)} />
+                            <Small label={say("上移", "Move up")} text="↑" onPress={() => move(path(), -1)} />
+                            <Small label={say("下移", "Move down")} text="↓" onPress={() => move(path(), 1)} />
                           </View>
                         </If>
-                        <Small label={say(`不要 ${nameOf(path())}`, `Remove ${nameOf(path())}`)} text="×" onPress={() => set(files().filter((p) => p !== path()))} />
+                        <Small label={say(`移除 ${nameOf(path())}`, `Remove ${nameOf(path())}`)} text="×" onPress={() => set(files().filter((p) => p !== path()))} />
                       </View>
                     </If>
                   </View>
@@ -243,10 +245,10 @@ export function Files(props: FilesProps) {
           <If when={busy()} else={
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button title={props.go(files().length)} onPress={() => void go()} />
-              <If when={outs().length}><Button title={say("在访达里显示", "Show in Finder")} onPress={() => void reveal(props.program, outs())} /></If>
+              <If when={outs().length}><Button title={say("在访达中显示", "Show in Finder")} onPress={() => void reveal(props.program, outs())} /></If>
             </View>
           }>
-            {(now) => (
+            {(now) => <If when={!props.instead} else={props.instead}>
               <View style={{ gap: 6 }}>
                 <View role="progressbar" accessibilityLabel={props.title} accessibilityValue={{ now: Math.floor(now().at * 100), min: 0, max: 100 }} style={{ height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colors().selected }}>
                   <View style={{ height: 6, width: `${now().at * 100}%`, backgroundColor: colors().text }} />
@@ -256,7 +258,7 @@ export function Files(props: FilesProps) {
                   <Button title={say("取消", "Cancel")} onPress={() => stop?.()} />
                 </View>
               </View>
-            )}
+            </If>}
           </If>
         </View>
       </Scroll>

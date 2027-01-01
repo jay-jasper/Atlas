@@ -144,6 +144,7 @@ export function MenuBar(props: MenuBarProps & { close: () => void; onHeight?: (h
   for (const to of ["up", "down", "left", "right"] as Direction[]) keymap.bind(to, () => chosen.set(step(stops(), chosen(), to)), always);
   keymap.bind("enter", () => void (chosen() && press(chosen()!)), always);
   keymap.bind("mod+,", then(() => props.main("general")), always); // ⌘Q 系统自己会处理
+  keymap.bind("mod+w", then(() => {}), always);
   return (
     <View role="menu" accessibilityLabel="Atlas" onLayout={({ bounds }) => props.onHeight?.(bounds.size.height)} style={{ width: WIDTH, padding: 12, gap: 10, ...glass(), borderRadius: 18 }}>
       <Texture />

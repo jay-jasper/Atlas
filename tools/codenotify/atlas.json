@@ -5,15 +5,15 @@
     "en": "Code notifications"
   },
   "summary": {
-    "zh": "等你评审的、挂掉的构建、提到你的，GitHub 和 GitLab 都行",
+    "zh": "汇总 GitHub 和 GitLab 中等你评审的请求、失败的构建和提到你的内容",
     "en": "Reviews waiting for you, failed builds and mentions, from GitHub and GitLab"
   },
   "about": {
-    "zh": "有人等你评审、构建挂了、有人提到你，GitHub 和 GitLab 的都在一张表里，点一下就在浏览器里打开。\n\n三种提醒可以分开关。要用你自己的令牌连接。",
-    "en": "Reviews waiting for you, failed builds and mentions from GitHub and GitLab, all in one list. Click one to open it in your browser.\n\nEach of the three reminders can be turned off. You connect with your own token."
+    "zh": "等你评审的请求、失败的构建、提到你的内容，GitHub 和 GitLab 的都列在一起，点击即可在浏览器中打开。\n\n三种提醒可以分别开关。需要用你自己的访问令牌连接。",
+    "en": "Reviews waiting for you, failed builds and mentions from GitHub and GitLab, all in one list. Click one to open it in your browser.\n\nYou can turn each of the three alerts on or off. Connect with your own access token."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "developer",
   "platforms": [
     "macos",
@@ -25,7 +25,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "等我处理的代码",
+        "zh": "需要我处理的代码",
         "en": "Code that needs me"
       },
       "mode": "view",
@@ -45,7 +45,7 @@
     {
       "id": "account",
       "title": {
-        "zh": "加一个代码账号",
+        "zh": "添加代码账号",
         "en": "Add a code account"
       },
       "mode": "view",
@@ -63,8 +63,8 @@
     {
       "id": "go",
       "title": {
-        "zh": "打开最近的代码通知",
-        "en": "Open the latest code notification"
+        "zh": "查看代码通知",
+        "en": "Show code notifications"
       },
       "icon": "assets/list.svg",
       "keywords": [
@@ -88,7 +88,7 @@
       "id": "failed",
       "type": "switch",
       "title": {
-        "zh": "构建挂了时提醒",
+        "zh": "构建失败时提醒",
         "en": "Alert for failed builds"
       },
       "default": true
@@ -103,30 +103,56 @@
       "default": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "旁边写着有几条需要处理，构建失败时变红。点击查看，再点一条就在浏览器中打开",
+      "en": "Shows how many items need you, and turns red when a build fails. Click to see them, then click one to open it in your browser"
+    },
+    "menu": [
+      {
+        "command": "list",
+        "symbol": "list.bullet"
+      },
+      {
+        "id": "refresh",
+        "title": {
+          "zh": "立即检查",
+          "en": "Check now"
+        },
+        "symbol": "arrow.clockwise"
+      },
+      "-",
+      {
+        "command": "account",
+        "symbol": "person.crop.circle"
+      }
+    ]
+  },
   "permissions": {
     "schedule": {
-      "zh": "每 5 分钟看一次有没有新的",
-      "en": "Check for news every 5 minutes"
+      "zh": "每 5 分钟检查一次更新",
+      "en": "Checks for updates every 5 minutes"
     },
     "network:api.github.com": {
-      "zh": "用你的令牌问 GitHub",
-      "en": "Asks GitHub with your token"
+      "zh": "用你的令牌查询 GitHub",
+      "en": "Checks GitHub with your token"
     },
     "network:gitlab.com": {
-      "zh": "用你的令牌问 GitLab",
-      "en": "Asks GitLab with your token"
+      "zh": "用你的令牌查询 GitLab",
+      "en": "Checks GitLab with your token"
     },
     "network.custom": {
-      "zh": "连你自己填的 GitHub 或 GitLab",
+      "zh": "连接你填写的 GitHub 或 GitLab 地址",
       "en": "Connects to the GitHub or GitLab address you enter"
     },
     "links.open": {
-      "zh": "在浏览器里打开链接",
+      "zh": "在浏览器中打开链接",
       "en": "Opens links in your browser"
     },
     "notifications": {
-      "zh": "有新的要你处理时告诉你",
-      "en": "Tells you when something new needs you"
+      "zh": "有新内容需要处理时通知你",
+      "en": "Notifies you when something new needs you"
     }
   }
 }

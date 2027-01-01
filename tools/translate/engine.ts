@@ -1,7 +1,8 @@
 // 怎么翻：选哪个引擎、翻成什么、分批、边翻边给。小窗、翻译台、直接替换共用。
 import { ai, AiError, type AiNow, insert, language, look, say, toast } from "atlas-sdk";
 import { effect, signal, untracked } from "nsh";
-import { LANGUAGES } from "../shared/languages";
+import { LANGUAGES, OFFLINE, OFFLINE_FROM } from "../shared/languages";
+import { fetchingText, translator, WINDOWS } from "../shared/models";
 import { saved } from "../shared/saved";
 import { deepl, type Plan } from "./deepl";
 import { batchesOf, blocksOf, type Row, rowsOf, spoken, textOf } from "./pages";
@@ -22,6 +23,8 @@ export interface Answer extends Made {
   rows: Row[];
   /** 对方嫌太快，正在等。 */
   waiting?: boolean;
+  /** 正在下载翻译的模型，到几成了。只有 Windows 上说得出。 */
+  loading?: number;
   /** 有几批已经翻好了，再试不用重翻。 */
   kept?: boolean;
   trouble?: Trouble;
@@ -52,11 +55,20 @@ effect(() => {
   ai.changed();
   if (now().engines.includes("ai")) void ai.now().then(brain.set, () => brain.set(null));
 });
-export const nameOf = (engine: Engine) => ({ system: say("系统翻译", "macOS"), deepl: "DeepL", ai: brain()?.name ?? "AI" })[engine];
+export const nameOf = (engine: Engine) => ({ system: WINDOWS ? say("离线翻译", "Offline") : say("系统翻译", "macOS"), deepl: "DeepL", ai: brain()?.name ?? "AI" })[engine];
 const known = (id: string) => LANGUAGES.find((l) => l.value === id) ?? LANGUAGES.find((l) => l.value.split("-")[0] === id.split("-")[0]);
 export const languageOf = (id: string) => known(id)?.title ?? id;
 /** 认出来的语言对应列表里的哪一个；没认出来是空的，也就是自动。 */
 export const listed = (id: string) => (id ? (known(id)?.value ?? "") : "");
+
+/** 语言表里不用全列：Windows 上自带的只会中英互译，开了 DeepL 或 AI 才有别的。 */
+export const narrow = () => WINDOWS && now().engines.every((one) => one === "system");
+/** 翻成这种，这个引擎会不会；Windows 上自带的出不来繁体，换成简体。 */
+export const reach = (engine: Engine | undefined, id: string) => (WINDOWS && engine === "system" && id === "zh-Hant" ? "zh-Hans" : id);
+/** 这种语言现在能不能翻。`from` 是当原文。 */
+export const offered = (id: string, from = false) => !narrow() || (from ? OFFLINE_FROM : OFFLINE).some((one) => one.value === id);
+/** 正在做什么：下载、等对方缓一缓、翻译。 */
+export const doing = (one?: Answer, waiting = say("服务要求稍候，即将自动重试", "The service asked to wait. Retrying soon"), usual = say("正在翻译", "Translating")) => (one?.loading !== undefined ? fetchingText(translator(one.to), one.loading) : one?.waiting ? waiting : usual);
 
 /** 用过的几种语言，新的在前。只记是哪种语言，不记翻了什么。 */
 const recent = saved<string[]>("recent", []);
@@ -126,9 +138,12 @@ export function translate(engine: Engine, text: string, to: string, more: More =
   /** 哪几批在等对方缓一缓。 */
   const waits = new Set<number>();
   let stopped = false;
+  let loading: number | undefined;
+  /** 用户点过下载了。下到一半停下、断了，再接着翻就是接着下。 */
+  let agreed = false;
   const all = () => {
     const rows = rowsOf(blocks, batches, made, way.to);
-    return { ...way, rows, text: textOf(rows), waiting: waits.size > 0, kept: ready.size > 0 };
+    return { ...way, rows, text: textOf(rows), waiting: waits.size > 0, loading, kept: ready.size > 0 };
   };
   let telling: ReturnType<typeof setTimeout> | undefined;
   /** 字来得很密，攒一下再画。 */
@@ -152,7 +167,7 @@ export function translate(engine: Engine, text: string, to: string, more: More =
 
   /** 系统翻译，翻好一段说一段。 */
   const local = async (texts: string[], download: boolean, heard: (n: number, text: string) => void) => {
-    const job = language.translate(texts, { from: way.from || undefined, to: way.to, download, onPart: (n, said) => { if (!stopped) heard(n, said); } });
+    const job = language.translate(texts, { from: way.from || undefined, to: way.to, download, onPart: (n, said) => { if (!stopped) heard(n, said); }, onProgress(at) { loading = at < 1 ? at : undefined; tell(); } });
     stops.add(job.stop);
     const made = await job.finally(() => stops.delete(job.stop));
     if (!stopped) made.forEach((said, n) => heard(n, said));
@@ -194,11 +209,12 @@ export function translate(engine: Engine, text: string, to: string, more: More =
 
   const go = async (extra: Pick<More, "link" | "download"> = {}): Promise<Made> => {
     stopped = false;
+    agreed ||= WINDOWS && extra.download === true;
     const left = batches.map((_, n) => n).filter((n) => !ready.has(n));
     // 用谁翻都先在本机认语言、定方向，分开的几批才一样
     if (!way.from || !way.to) way = await directions(text, way.from, way.to);
     if (stopped) throw halted();
-    if (engine === "system") await local(left.map((n) => batches[n]!.text), extra.download ?? false, (n, said) => put(left[n]!, said, true));
+    if (engine === "system") await local(left.map((n) => batches[n]!.text), extra.download ?? agreed, (n, said) => put(left[n]!, said, true));
     else {
       let wrong: Trouble | undefined;
       const line = async () => {
@@ -224,8 +240,9 @@ export function translate(engine: Engine, text: string, to: string, more: More =
   };
   const guarded = (extra?: Pick<More, "link" | "download">) =>
     go(extra).catch((error: unknown) => {
-      throw stopped ? halted() : troubleOf(error);
+      throw stopped ? halted() : troubleOf(error, way.to);
     }).finally(() => {
+      loading = undefined;
       clearTimeout(telling);
       telling = undefined;
       waits.clear();
@@ -255,9 +272,9 @@ export async function askAi(text: string, to: string, more: { link?: string; hol
   more.hold?.(job.stop);
   const { text: said, cut, stopped, link } = await job.done;
   if (stopped) throw new AiError("stopped", "");
-  if (cut) throw new AiError("long", say("太长，没有翻完。分成几段再翻", "Too long to finish. Try it in smaller parts"), link);
+  if (cut) throw new AiError("long", say("内容过长，未能翻译完。请分段翻译", "Too long to finish. Translate it in smaller parts"), link);
   const made = spoken(said, text, true);
-  if (!made) throw new AiError("other", say("AI 想了半天，没有给译文", "The AI thought about it but gave no translation"), link);
+  if (!made) throw new AiError("other", say("AI 未返回译文", "The AI returned no translation"), link);
   return made;
 }
 /** 放到光标处。放不进去就复制好，说一声，返回 `false`。 */

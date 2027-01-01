@@ -5,7 +5,7 @@ enum Kind: Int, CaseIterable {
     case box = 1, oval, arrow, line, pen, light, text, number, hide, mosaic, spot, loupe
     var symbol: String { ["rectangle", "circle", "arrow.up.right", "line.diagonal", "pencil.tip", "highlighter", "textformat", "1.circle", "text.redaction", "checkerboard.rectangle", "flashlight.on.fill", "plus.magnifyingglass"][rawValue - 1] }
     var name: String {
-        [say("方框", "Rectangle"), say("圆", "Ellipse"), say("箭头", "Arrow"), say("直线", "Line"), say("画笔", "Pen"), say("荧光笔", "Highlighter"), say("文字", "Text"), say("编号", "Number"), say("遮住", "Cover up"), say("马赛克，只挡一眼", "Mosaic, hides at a glance only"), say("聚光灯", "Spotlight"), say("放大镜", "Magnifier")][rawValue - 1]
+        [say("方框", "Box"), say("圆形", "Oval"), say("箭头", "Arrow"), say("直线", "Line"), say("画笔", "Pen"), say("荧光笔", "Highlighter"), say("文字", "Text"), say("编号", "Number"), say("遮盖", "Cover up"), say("马赛克（可能被还原）", "Mosaic (can be undone)"), say("聚光灯", "Spotlight"), say("放大镜", "Magnifier")][rawValue - 1]
     }
     /// 设置和记下来的颜色粗细里用的编号，不随位置变。数字只有九个，后面的用字母。
     var key: String { self == .mosaic ? "m" : self == .spot ? "f" : self == .loupe ? "z" : "\(rawValue)" }
@@ -245,7 +245,7 @@ func drawMarks(_ marks: [Mark], on ground: Ground) {
 /// 把图裁到 `crop`（点），叠上标注，按原来的像素写出来。
 func render(_ image: CGImage, scale: CGFloat, crop: CGRect, marks: [Mark]) throws -> CGImage {
     let box = CGRect(x: (crop.minX * scale).rounded(), y: (crop.minY * scale).rounded(), width: (crop.width * scale).rounded(), height: (crop.height * scale).rounded())
-    guard let part = image.cropping(to: box) else { throw Problem("框的地方不在图里", "The selection is outside the image") }
+    guard let part = image.cropping(to: box) else { throw Problem("选区不在图片范围内", "The selection is outside the image") }
     guard !marks.isEmpty else { return part }
     let space = part.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
     guard let context = CGContext(data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("图片太大", "The image is too large") }
@@ -257,7 +257,7 @@ func render(_ image: CGImage, scale: CGFloat, crop: CGRect, marks: [Mark]) throw
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
     drawMarks(marks, on: Ground(image: image, place: CGRect(x: 0, y: 0, width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)))
     NSGraphicsContext.restoreGraphicsState()
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return made
 }
 /// 四边各加一条，标注画到图外时用。颜色照图的边：四个角有两个一样就用它，不然是白的；角上透明的，加的也透明。
@@ -269,7 +269,7 @@ func widened(_ image: CGImage, left: Int, top: Int, right: Int, bottom: Int) thr
     context.fill(CGRect(x: 0, y: 0, width: w, height: h))
     context.clear(CGRect(x: left, y: bottom, width: image.width, height: image.height))
     context.draw(image, in: CGRect(x: left, y: bottom, width: image.width, height: image.height))
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return made
 }
 func edgeColor(_ image: CGImage) -> CGColor {

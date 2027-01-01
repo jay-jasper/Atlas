@@ -90,29 +90,29 @@ export function People(props: { ending: Endings; /** 指针停在过去的哪一
         { label: endTitle(one), symbol: "xmark.circle", onSelect: () => props.ending.ask(one) },
         { label: say("强制结束", "Force quit"), symbol: "bolt.circle", onSelect: () => props.ending.force(one) },
         ...(line.part ? [] : [isSlow(line.row.id)
-          ? { label: say("恢复原来的快慢", "Restore its speed"), symbol: "hare", onSelect: () => void perform(() => speedUp(line.row.id)) }
-          : { label: say("让它慢点", "Slow it down"), symbol: "tortoise", onSelect: () => void perform(() => slowDown(line.row)) }]),
+          ? { label: say("恢复正常速度", "Restore normal speed"), symbol: "hare", onSelect: () => void perform(() => speedUp(line.row.id)) }
+          : { label: say("放慢", "Slow down"), symbol: "tortoise", onSelect: () => void perform(() => slowDown(line.row)) }]),
         { type: "separator" as const },
       ] : []),
-      { label: say("在访达里显示", "Show in Finder"), symbol: "folder", onSelect: () => void perform(() => reveal(one)) },
-      { label: say("只看它的网络", "Show its network use"), symbol: "network", onSelect: () => props.network(line.row.name) },
+      { label: say("在访达中显示", "Show in Finder"), symbol: "folder", onSelect: () => void perform(() => reveal(one)) },
+      { label: say("查看网络用量", "Show network use"), symbol: "network", onSelect: () => props.network(line.row.name) },
     ], at);
   };
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <View style={{ height: 44, paddingLeft: 20, paddingRight: 14, gap: 10, flexDirection: "row", alignItems: "center" }}>
-        <Segments label={say("看现在还是看出过的事", "Now or earlier")} value={props.past ? "past" : "now"} options={[{ value: "now", title: say("谁在用", "Who’s using it") }, { value: "past", title: incidents().length ? say(`出过的事 ${incidents().length}`, `Earlier ${incidents().length}`) : say("出过的事", "Earlier") }]} onChange={(next) => props.turn(next === "past")} />
+        <Segments label={say("当前或历史", "Current or history")} value={props.past ? "past" : "now"} options={[{ value: "now", title: say("占用排行", "Top apps") }, { value: "past", title: incidents().length ? say(`历史记录 ${incidents().length}`, `History ${incidents().length}`) : say("历史记录", "History") }]} onChange={(next) => props.turn(next === "past")} />
         <View style={{ flex: 1 }} />
         <If when={!props.past}>
-          <SearchBox label={say("找", "Find")} value={words()} onChange={(text) => { words.set(text); chosen.set(null); }} width={112} handle={(input) => (box = input)} />
-          <Segments label={say("按什么排", "Sort by")} value={by()} options={[{ value: "cpu", title: say("处理器", "CPU") }, { value: "memory", title: say("内存", "Memory") }]} onChange={by.set} />
+          <SearchBox label={say("查找", "Find")} value={words()} onChange={(text) => { words.set(text); chosen.set(null); }} width={112} handle={(input) => (box = input)} />
+          <Segments label={say("排序方式", "Sort by")} value={by()} options={[{ value: "cpu", title: say("处理器", "CPU") }, { value: "memory", title: say("内存", "Memory") }]} onChange={by.set} />
         </If>
       </View>
       <If when={props.past}><Past picked={props.picked} /></If>
       <If when={!props.past && props.moment !== null}><Then at={props.moment ?? 0} /></If>
       <If when={live()}>
         <Scroll ref={(node) => (scroll = node)} onLayout={({ bounds }) => void (height = bounds.size.height)} onScroll={(e) => void (top = e.offset.y)} style={{ flex: 1 }}>
-          <If when={lines().length} else={<Text style={{ padding: 28, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{all() ? say("没有找到", "Nothing found") : problem() ? say(`读不到程序列表：${problem()}`, `Couldn’t list programs: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
+          <If when={lines().length} else={<Text style={{ padding: 28, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{all() ? say("没有找到", "Nothing found") : problem() ? say(`无法获取程序列表：${problem()}`, `Couldn’t list programs: ${problem()}`) : say("正在读取…", "Reading…")}</Text>}>
             <View ref={(node) => (list = node)} role="list" onMouseEnter={() => inside.set(true)} onMouseLeave={() => inside.set(false)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
               <Each of={lines()} key={(line) => line.id}>
                 {(line) => <Person line={line()} by={by()} most={most()} on={chosen() === line().id} open={open().includes(line().row.id)} press={() => { if (!line().part && line().row.count > 1) toggle(line().row.id); }} end={mine(line()) ? () => props.ending.ask(target(line())) : undefined} menu={(at) => menu(line(), at)} />}
@@ -123,9 +123,9 @@ export function People(props: { ending: Endings; /** 指针停在过去的哪一
       </If>
       <View style={{ height: 32, paddingHorizontal: 20, justifyContent: "center", borderTopWidth: 1, borderColor: page().shore }}>
         <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>
-          {props.past ? say("只记应用名和数字，留 24 小时", "Only app names and numbers, kept for 24 hours")
-            : !live() ? say("鼠标离开曲线就回到现在", "Move off the chart to return to now")
-            : say("100% 是占满一个核心　　↑↓ 选　　⌘⌫ 结束　　⌘F 找", "100% is one full core    ↑↓ select    ⌘⌫ end    ⌘F find")}
+          {props.past ? say("仅记录应用名和数值，保留 24 小时", "Only app names and numbers, kept for 24 hours")
+            : !live() ? say("鼠标移出曲线后返回当前状态", "Move off the chart to return to now")
+            : say("100% 表示占满一个核心　　↑↓ 选择　　⌘⌫ 结束　　⌘F 查找", "100% is one full core    ↑↓ select    ⌘⌫ end    ⌘F find")}
         </Text>
       </View>
     </View>
@@ -195,8 +195,8 @@ function Then(props: { at: number }) {
   const one = () => during(incidents(), props.at);
   return (
     <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 8, gap: 10 }}>
-      <Text role="header" style={{ fontSize: 15, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{say(`${two(props.at)} 那时`, `At ${two(props.at)}`)}</Text>
-      <If when={one()?.who.length ? one() : null} else={<Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("那时没有记下是谁。只有越线十秒以上才记", "No record of who it was. That’s only noted after ten seconds over the line")}</Text>}>
+      <Text role="header" style={{ fontSize: 15, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{say(`${two(props.at)} 的情况`, `At ${two(props.at)}`)}</Text>
+      <If when={one()?.who.length ? one() : null} else={<Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("当时没有记录相关应用。超出限值十秒以上才会记录。", "No apps were recorded then. That happens only after ten seconds over a limit.")}</Text>}>
         {(found) => <View style={{ gap: 4 }}><Text style={{ marginBottom: 4, fontSize: 13, color: page().sub }}>{titleOf(found())}</Text><Names of={found()} /></View>}
       </If>
     </View>
@@ -218,13 +218,13 @@ function Names(props: { of: Incident }) {
 
 /** 今天出过的事，新的在前。左边一条时间线，粗的一段是那件事有多久。 */
 function Past(props: { picked: number | null }) {
-  const long = (one: Incident) => (one.until ? lasting(one.until - one.at).replace(/^，已经 |^ for /, "") || say("不到一分钟", "under a minute") : say("还没过去", "still going"));
+  const long = (one: Incident) => (one.until ? lasting(one.until - one.at).replace(/^，已经 |^ for /, "") || say("不到一分钟", "under a minute") : say("仍在持续", "ongoing"));
   return (
     <Scroll style={{ flex: 1 }}>
       <If when={incidents().length} else={
         <View style={{ padding: 32, gap: 6, alignItems: "center" }}>
-          <Text style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("这一天都很平稳", "It’s been a quiet day")}</Text>
-          <Text style={{ maxWidth: 330, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{say("处理器、内存、温度或磁盘越线时，这里会记下那时是谁", "When the CPU, memory, temperature or disk crosses its line, who was behind it is noted here")}</Text>
+          <Text style={{ fontSize: 15, fontWeight: 600, color: page().text }}>{say("过去 24 小时一切平稳", "All quiet for the past 24 hours")}</Text>
+          <Text style={{ maxWidth: 330, fontSize: 13, lineHeight: 19, textAlign: "center", color: page().sub }}>{say("处理器、内存、温度或磁盘超出限值时，相关应用会记录在这里", "When CPU, memory, temperature or disk space passes its limit, the apps responsible are recorded here")}</Text>
         </View>
       }>
         <View role="list" style={{ paddingLeft: 20, paddingRight: 20, paddingVertical: 8 }}>
@@ -238,7 +238,7 @@ function Past(props: { picked: number | null }) {
                     <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{titleOf(one())}</Text>
                     <Text style={{ fontSize: 12, color: page().sub }}>{long(one())}</Text>
                   </View>
-                  <If when={one().who.length} else={<Text style={{ fontSize: 12, color: page().sub }}>{one().until ? say("没来得及记下是谁", "Over too quickly to tell who") : say("正在看是谁…", "Finding out who…")}</Text>}><Names of={one()} /></If>
+                  <If when={one().who.length} else={<Text style={{ fontSize: 12, color: page().sub }}>{one().until ? say("持续时间太短，未能记录应用", "Too brief to record an app") : say("正在查找相关应用…", "Finding the app…")}</Text>}><Names of={one()} /></If>
                 </View>
               </View>
             )}

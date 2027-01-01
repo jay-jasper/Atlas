@@ -34,17 +34,17 @@ func collagePlaces(_ sizes: [CGSize], across: Bool, gap: CGFloat, around: Bool) 
 }
 /// `longest` 是长边最多多少，预览用小的。再长很多应用打不开，存的也不超过三万。
 func collage(_ want: Collage, longest: Int = 30000) throws -> (image: CGImage, scale: CGFloat) {
-    guard want.files.count > 1 else { throw Problem("至少要两张图", "Choose at least two images") }
+    guard want.files.count > 1 else { throw Problem("请至少选择两张图片", "Choose at least two images") }
     let scale = want.files.map(scaleOf).max()!
     let sizes = try want.files.map { file -> CGSize in
         let (w, h) = shape(file)
-        guard w > 0, h > 0 else { throw Problem("“\(file.lastPathComponent)”读不出来", "Couldn’t read “\(file.lastPathComponent)”") }
+        guard w > 0, h > 0 else { throw Problem("无法读取“\(file.lastPathComponent)”", "Couldn’t read “\(file.lastPathComponent)”") }
         return CGSize(width: w, height: h)
     }
     let (size, places) = collagePlaces(sizes, across: want.across, gap: (want.gap * scale).rounded(), around: want.around)
     let by = min(1, CGFloat(longest) / max(size.width, size.height))
     let all = CGSize(width: max(1, (size.width * by).rounded()), height: max(1, (size.height * by).rounded()))
-    guard let context = CGContext(data: nil, width: Int(all.width), height: Int(all.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("拼出来太大了，少选几张", "The result is too large. Choose fewer images") }
+    guard let context = CGContext(data: nil, width: Int(all.width), height: Int(all.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("拼合后的图片过大，请减少图片数量", "The result is too large. Choose fewer images") }
     context.interpolationQuality = .high
     for (n, (file, place)) in zip(want.files, places).enumerated() {
         try autoreleasepool {
@@ -53,7 +53,7 @@ func collage(_ want: Collage, longest: Int = 30000) throws -> (image: CGImage, s
             context.draw(image, in: CGRect(x: place.minX * by, y: all.height - place.maxY * by, width: place.width * by, height: place.height * by))
         }
     }
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return (made, scale)
 }
 private func wanted() throws -> Collage {

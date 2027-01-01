@@ -363,6 +363,9 @@ export function Panel(props: PanelProps) {
     else props.close();
   };
 
+  /** ⌘W 直接关掉面板；有没存的内容时和 Esc 一样，先问。 */
+  const shut = () => (tool() && chromeOf(tool()!.tool.id).unsaved ? back() : props.close());
+
   const runCommand = (id: string, input?: Given) => {
     props.runCommand(id, input);
   };
@@ -717,6 +720,7 @@ export function Panel(props: PanelProps) {
   keymap.bind("mod+,", openSettings, always);
   keymap.bind("mod+e", () => atHome() && toggleEditing(), always);
   keymap.bind("escape", back, always);
+  keymap.bind("mod+w", shut, always);
   bindTool(() => tool()?.tool.id, typing);
   effect(() => {
     if (inside()) return;
@@ -800,6 +804,7 @@ export function Panel(props: PanelProps) {
       if (key === "escape") back();
       else if (key === "mod+k") openMenu();
       else if (key === "mod+,") openSettings();
+      else if (key === "mod+w") shut();
     },
   });
 
@@ -1070,7 +1075,7 @@ export function Panel(props: PanelProps) {
                     <Text role="header" style={{ numberOfLines: 1, flexShrink: 1, fontSize: 12, fontWeight: 500, color: colors().sub }}>{headText(group())}</Text>
                     <If when={group() === "go"}>
                       <View role="button" accessibilityLabel={t("go.arrange")} onPress={arrangeGo} hoverStyle={{ backgroundColor: colors().selected }} style={{ width: 22, height: 22, borderRadius: 7, alignItems: "center", justifyContent: "center" }}>
-                        <Symbol name="gearshape" size={11} color={colors().sub} or="⚙" />
+                        <Symbol name="gearshape" size={11} color={colors().sub} />
                       </View>
                     </If>
                   </View>
@@ -1096,7 +1101,7 @@ export function Panel(props: PanelProps) {
                   {row().title}
                 </Text>
                 <If when={beside(row())}>{(note) => <Text style={{ numberOfLines: 1, flex: 1, fontSize: 12, color: colors().sub }}>{note()}</Text>}</If>
-                <If when={isTaken(row())}><Symbol name="checkmark.circle.fill" size={14} color={colors().text} or="✓" /></If>
+                <If when={isTaken(row())}><Symbol name="checkmark.circle.fill" size={14} color={colors().text} /></If>
                 <If when={(commandHeld() && i() < 9) || pref("side") || row().kind === "setting"}>
                   <Text style={{ numberOfLines: 1, maxWidth: 220, fontSize: 12, color: colors().sub }}>
                     {commandHeld() && i() < 9 ? words(`⌘${i() + 1}`) : detail(row())}

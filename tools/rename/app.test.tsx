@@ -27,10 +27,10 @@ test("先看结果再改：照片用拍摄那天，别的用创建那天；只�
   await app.type("id:to", "{日期}");
   await app.wait(50);
   expect(app.shows("text:2019-03-04 1.jpg") && app.shows("text:2026-01-05 2.jpg") && app.shows("text:不变")).toBe(true);
-  await act("改 2 个");
+  await act("重新命名 2 个");
   expect(of("files.rename")[0].plan).toEqual([{ from: FILES[0], name: "2019-03-04 1.jpg" }, { from: FILES[1], name: "2026-01-05 2.jpg" }]);
-  expect(app.shows("text:没有变")).toBe(true);
-  await act("在访达里显示");
+  expect(app.shows("text:未更改")).toBe(true);
+  await act("在访达中显示");
   expect(of("files.reveal")).toEqual([{ paths: ["/照片/2019-03-04 1.jpg", "/照片/2026-01-05 2.jpg"] }]);
 });
 test("有一个不成就说清楚，什么都没改；撤销说改回了几个", async () => {
@@ -38,8 +38,8 @@ test("有一个不成就说清楚，什么都没改；撤销说改回了几个",
   await run("names", { files: [FILES[0]] });
   await app.type("id:to", "新");
   await app.wait(50);
-  await act("改 1 个");
-  expect(app.shows("text:已经有 新.jpg，什么都没有改")).toBe(true);
+  await act("重新命名 1 个");
+  expect(app.shows("text:新.jpg 已存在，没有重命名任何文件")).toBe(true);
   await run("undo");
-  expect([of("files.undoRename").length, of("ui.toast").at(-1).text]).toEqual([1, "2 个文件改回了原来的名字"]);
+  expect([of("files.undoRename").length, of("ui.toast").at(-1).text]).toEqual([1, "已恢复 2 个文件的原名称"]);
 });

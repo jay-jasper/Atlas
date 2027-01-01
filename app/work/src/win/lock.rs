@@ -52,8 +52,8 @@ impl Lock {
         let (now, say) = (self.now(), |zh: &str, en: &str| if self.chinese { zh.to_owned() } else { en.to_owned() });
         let (left, held) = ((self.clock.end - now).ceil().max(0.0), self.clock.held(now));
         let more = (Clock::HOLD - held).ceil().max(0.0);
-        let small = if held > 0.2 { say(&format!("再按住 {more} 秒"), &format!("Keep holding for {more} s")) } else {
-            say("键盘和鼠标都锁住了。按住鼠标左键 3 秒解开。\nCtrl+Alt+Del、Win+L 和电源键锁不住，别碰到它们", "Keyboard and mouse are locked. Hold the left mouse button for 3 seconds to unlock.\nCtrl+Alt+Del, Win+L and the power button can’t be locked, so avoid pressing them")
+        let small = if held > 0.2 { say(&format!("请继续按住 {more} 秒"), &format!("Keep holding for {more} s")) } else {
+            say("键盘和鼠标已锁定。按住鼠标左键 3 秒可解锁。\nCtrl+Alt+Del、Win+L 和电源键无法锁定，请避免按到", "Keyboard and mouse are locked. Hold the left mouse button for 3 seconds to unlock.\nCtrl+Alt+Del, Win+L and the power button can’t be locked, so avoid pressing them")
         };
         (left.to_string(), small)
     }

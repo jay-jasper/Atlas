@@ -67,27 +67,27 @@ export function Table(props: { at?: string }) {
 
   const nobody = () => scan() !== null && !scan()!.agents.length && !rows().length;
   const wrongs = () => [
-    ...(scan() && trouble() ? [say(`刚才没读成，下面是上次的。${trouble()}`, `Couldn’t read just now, so this is from last time. ${trouble()}`)] : []),
-    ...(scan()?.problems ?? []).map((one) => { const path = short(one.path, scan()!.home); return one.line ? say(`${path} 第 ${one.line} 行读不懂，里面写的都没算进来`, `Can’t read ${path} at line ${one.line}, so nothing in it is counted`) : say(`${path} 打不开，里面写的都没算进来`, `Can’t open ${path}, so nothing in it is counted`); }),
-    ...(scan()?.blocked ?? []).map((path) => say(`${short(path, scan()!.home)} 连到了别处，还没让 Atlas 看，里面的都没算进来`, `${short(path, scan()!.home)} points somewhere Atlas can’t look yet, so nothing in it is counted`)),
-    ...(scan()?.lost ?? []).map((path) => say(`找不到 ${short(path, scan()!.home)}，可能挪走了，或者磁盘没接上`, `Can’t find ${short(path, scan()!.home)}. It may have moved, or its disk isn’t connected`)),
+    ...(scan() && trouble() ? [say(`读取失败，以下是上次的结果。${trouble()}`, `Couldn’t read the skills, so these are the last results. ${trouble()}`)] : []),
+    ...(scan()?.problems ?? []).map((one) => { const path = short(one.path, scan()!.home); return one.line ? say(`无法识别 ${path} 第 ${one.line} 行，其中的内容未计入`, `Couldn’t read ${path} at line ${one.line}, so its contents aren’t included`) : say(`无法打开 ${path}，其中的内容未计入`, `Couldn’t open ${path}, so its contents aren’t included`); }),
+    ...(scan()?.blocked ?? []).map((path) => say(`${short(path, scan()!.home)} 指向其他位置，尚未允许 Atlas 读取，其中的内容未计入`, `${short(path, scan()!.home)} points to a location Atlas isn’t allowed to read yet, so its contents aren’t included`)),
+    ...(scan()?.lost ?? []).map((path) => say(`找不到 ${short(path, scan()!.home)}，可能已移动，或磁盘未连接`, `Couldn’t find ${short(path, scan()!.home)}. It may have moved, or its disk isn’t connected.`)),
   ];
   return (
     <Desk>
       <DeskBar clear title={say("编程助手的技能", "Agent skills")}>
         <If when={!nobody() && scan()}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <SearchBox handle={(node) => (box = node)} label={say("找一个", "Find one")} width={wide() < 860 ? 116 : 170} value={text()} onChange={text.set} />
-            <Segments label={say("看哪些", "Show")} value={at()} options={[{ value: "look" as Page, title: say(`看一眼 ${look().length}`, `To look at ${look().length}`) }, { value: "all" as Page, title: say(`技能 ${skills().length}`, `Skills ${skills().length}`) }, { value: "mcp" as Page, title: `MCP ${servers().length}` }]} onChange={go} />
+            <SearchBox handle={(node) => (box = node)} label={say("查找", "Find")} width={wide() < 860 ? 116 : 170} value={text()} onChange={text.set} />
+            <Segments label={say("显示", "Show")} value={at()} options={[{ value: "look" as Page, title: say(`待查看 ${look().length}`, `To review ${look().length}`) }, { value: "all" as Page, title: say(`技能 ${skills().length}`, `Skills ${skills().length}`) }, { value: "mcp" as Page, title: `MCP ${servers().length}` }]} onChange={go} />
           </View>
         </If>
       </DeskBar>
       <View onLayout={({ bounds }) => wide.set(bounds.size.width)} style={{ flex: 1 }}>
-        <If when={scan()} else={<If when={trouble()} else={<View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 13, color: page().sub }}>{say("正在读", "Reading")}</Text></View>}><Nothing symbol="exclamationmark.triangle" title={say("没读成", "Couldn’t read them")} note={trouble()}><Act title={say("再试一次", "Try again")} onPress={load} /></Nothing></If>}>
+        <If when={scan()} else={<If when={trouble()} else={<View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 13, color: page().sub }}>{say("正在读取", "Reading…")}</Text></View>}><Nothing symbol="exclamationmark.triangle" title={say("读取失败", "Couldn’t read the skills")} note={trouble()}><Act title={say("重试", "Try again")} onPress={load} /></Nothing></If>}>
           <If when={!nobody()} else={
-            <Nothing symbol="circle.grid.3x3" title={say("没找到编程助手", "No coding agents found")} note={say("装了 Claude Code、Codex 或 Grok Build 以后，它们的技能和 MCP 会列在这里。配置文件夹放在别处的话，自己选一下。", "Once you install Claude Code, Codex or Grok Build, their skills and MCP servers appear here. If you keep the config folder somewhere else, pick it yourself.")}>
-              <Act strong title={say("选配置文件夹", "Choose a config folder")} onPress={() => openWindow("settings")} />
-              <Act title={say("再看一次", "Look again")} onPress={load} />
+            <Nothing symbol="circle.grid.3x3" title={say("没有找到编程助手", "No coding agents found")} note={say("安装 Claude Code、Codex 或 Grok Build 后，它们的技能和 MCP 会显示在这里。如果配置文件夹在其他位置，请手动选择。", "Once you install Claude Code, Codex or Grok Build, their skills and MCP servers appear here. If the config folder is somewhere else, choose it yourself.")}>
+              <Act strong title={say("选择配置文件夹…", "Choose config folder…")} onPress={() => openWindow("settings")} />
+              <Act title={say("重新读取", "Read again")} onPress={load} />
             </Nothing>
           }>
             <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
@@ -96,14 +96,14 @@ export function Table(props: { at?: string }) {
                   <If when={wrongs().length}>
                     <View role="alert" style={{ paddingVertical: 10, paddingHorizontal: 22, gap: 3, backgroundColor: fade(accent(), 0.1) }}>
                       <Each of={wrongs().slice(0, 4)}>{(line) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{line()}</Text>}</Each>
-                      <If when={scan()?.blocked.length}><View style={{ flexDirection: "row", paddingTop: 5 }}><Act title={say("选它连到的文件夹", "Choose the folder it points to")} onPress={() => perform(allowFolder)} /></View></If>
+                      <If when={scan()?.blocked.length}><View style={{ flexDirection: "row", paddingTop: 5 }}><Act title={say("选择指向的文件夹…", "Choose the folder it points to…")} onPress={() => perform(allowFolder)} /></View></If>
                     </View>
                   </If>
                   <View style={{ flex: 1 }}>
                     <If when={shown().length}><Lanes columns={columns()} cell={cell()} /></If>
                     <If when={shown().length || twice()}><Head columns={shown().length ? columns() : []} cell={cell()} rows={at() === "look" ? [] : shown()}>
-                      <If when={at() === "look" && look().length > 0}><Act title={say("都知道了", "Got them all")} onPress={() => perform(() => know(look()))} /></If>
-                      <If when={at() === "all" && doubled().length > 0}><Act on={twice()} title={say(`放了几份的 ${doubled().length}`, `Several copies ${doubled().length}`)} onPress={() => twice.set(!twice())} /></If>
+                      <If when={at() === "look" && look().length > 0}><Act title={say("全部标为已查看", "Mark all as reviewed")} onPress={() => perform(() => know(look()))} /></If>
+                      <If when={at() === "all" && doubled().length > 0}><Act on={twice()} title={say(`有多个副本 ${doubled().length}`, `Several copies ${doubled().length}`)} onPress={() => twice.set(!twice())} /></If>
                     </Head></If>
                     <If when={shown().length} else={<Empty page={at()} text={text()} all={() => go("all")} />}>
                       <List ref={(node) => (list = node)} each={shown()} keyExtractor={(one) => one.id} estimatedItemSize={ROW} style={{ flex: 1 }}>
@@ -151,7 +151,7 @@ function Line(props: { row: Row; columns: Column[]; cell: number; on: boolean; o
   const row = () => props.row;
   const first = () => row().marks[0];
   const more = () => row().marks.length - 1;
-  const under = () => (first() ? `${told(first()!).title}${more() > 0 ? say(`，还有 ${more()} 样`, `, and ${more()} more`) : ""}` : row().same > 1 ? say(`同样的内容放了 ${row().same} 份`, `${row().same} identical copies`) : row().about);
+  const under = () => (first() ? `${told(first()!).title}${more() > 0 ? say(`，还有 ${more()} 项`, `, and ${more()} more`) : ""}` : row().same > 1 ? say(`${row().same} 个内容相同的副本`, `${row().same} identical copies`) : row().about);
   const spoken = () => [row().name, under(), ...props.columns.filter((column) => row().cells[column] !== "none").map((column) => `${columnName(column)}${say("：", ": ")}${meaning(row().cells[column], row().kind, column)}`)].join(say("，", ", "));
   return (
     <View
@@ -173,24 +173,24 @@ function Line(props: { row: Row; columns: Column[]; cell: number; on: boolean; o
 /** 只解释现在表里有的几种。 */
 function Legend(props: { rows: Row[]; columns: Column[] }) {
   const words: [Cell, () => string][] = [
-    ["own", () => say("在自己的文件夹", "In its own folder")], ["shared", () => say("从共用的或别家的读到", "Read from a shared or another’s folder")],
-    ["unknown", () => say("开没开，到 Grok Build 里看", "Check in Grok Build if it’s on")], ["maybe", () => say("文档没写，可能也读", "Not in the docs, may read it")],
+    ["own", () => say("在自己的文件夹里", "In its own folder")], ["shared", () => say("从共用或其他助手的文件夹读取", "Read from a shared or another agent’s folder")],
+    ["unknown", () => say("是否启用请在 Grok Build 中查看", "Check in Grok Build whether it’s on")], ["maybe", () => say("文档未说明，可能也会读取", "Not documented, but may read it")],
   ];
   const there = () => words.filter(([cell]) => props.rows.some((row) => props.columns.some((column) => row.cells[column] === cell)));
   return (
     <View style={{ minHeight: 36, paddingHorizontal: 22, paddingVertical: 8, columnGap: 18, rowGap: 4, flexDirection: "row", flexWrap: "wrap", alignItems: "center", borderTopWidth: 1, borderColor: page().shore }}>
       <Each of={there()} key={(one) => one[0]}>{(one) => <View style={{ gap: 7, flexDirection: "row", alignItems: "center" }}><Dot cell={one()[0]} /><Text style={{ fontSize: 12, color: page().sub }}>{one()[1]()}</Text></View>}</Each>
-      <If when={busy()}><Text style={{ fontSize: 12, color: page().sub }}>{say("正在读", "Reading")}</Text></If>
+      <If when={busy()}><Text style={{ fontSize: 12, color: page().sub }}>{say("正在读取", "Reading…")}</Text></If>
     </View>
   );
 }
 function Empty(props: { page: Page; text: string; all: () => void }) {
   return (
-    <If when={!props.text.trim()} else={<Nothing symbol="magnifyingglass" title={say("没有找到", "Nothing found")} note={say("换个词试试，名字和说明里都会找", "Try another word. Names and descriptions are both searched")} />}>
+    <If when={!props.text.trim()} else={<Nothing symbol="magnifyingglass" title={say("没有找到", "Nothing found")} note={say("请换个词再试。会同时搜索名称和说明。", "Try another word. Names and descriptions are both searched.")} />}>
       <If when={props.page === "look"} else={props.page === "mcp"
-        ? <Nothing symbol="powerplug" title={say("还没有 MCP", "No MCP servers yet")} note={say("在编程助手里加了以后，会列在这里", "The ones you add in your coding agents appear here")} />
-        : <Nothing symbol="circle.grid.3x3" title={say("还没有技能", "No skills yet")} note={say("放进技能文件夹以后，会列在这里。项目里的要先在设置里加上项目", "Skills appear here once they’re in a skills folder. For a project’s skills, add the project in settings")}><Act title={say("加项目", "Add a project")} onPress={() => openWindow("settings")} /></Nothing>}>
-        <Nothing symbol="eye" title={say("没有要看一眼的", "Nothing to look at")} note={say("有坏了的、改过的、能不问就运行命令的，会出现在这里", "Anything broken, changed or able to run commands without asking shows up here")}><Act title={say("看全部技能", "See all skills")} onPress={props.all} /></Nothing>
+        ? <Nothing symbol="powerplug" title={say("还没有 MCP", "No MCP servers yet")} note={say("在编程助手里添加后，会显示在这里", "The ones you add in your coding agents appear here")} />
+        : <Nothing symbol="circle.grid.3x3" title={say("还没有技能", "No skills yet")} note={say("将技能放进技能文件夹后，会显示在这里。要查看项目里的技能，请先在设置中添加项目。", "Skills appear here once they’re in a skills folder. For a project’s skills, add the project in settings.")}><Act title={say("添加项目…", "Add project…")} onPress={() => openWindow("settings")} /></Nothing>}>
+        <Nothing symbol="eye" title={say("没有需要查看的内容", "Nothing to review")} note={say("已损坏、已更改或无需询问即可运行命令的项目会显示在这里", "Anything broken, changed or able to run commands without asking appears here")}><Act title={say("查看全部技能", "See all skills")} onPress={props.all} /></Nothing>
       </If>
     </If>
   );

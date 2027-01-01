@@ -46,16 +46,16 @@ function Talk(props: { id?: string; text?: string; files?: string[]; send?: bool
   effect(() => {
     const reply = [...turns()].reverse().find((t) => t.role === "assistant" && t.text);
     setChrome({
-      placeholder: turns().length ? say("接着问", "Ask a follow-up") : say("问点什么", "Ask anything"),
+      placeholder: turns().length ? say("继续提问", "Ask a follow-up") : say("输入问题", "Ask anything"),
       status: busy() ? say("正在回答", "Answering") : [using()?.name, model()].filter(Boolean).join("  "),
       actions: [
-        busy() ? { title: say("停下", "Stop"), shortcut: "mod+.", run: one.stop } : { title: say("发送", "Send"), run: () => send(searchText().trim()) },
-        ...(reply && !busy() ? [{ title: say("复制回答", "Copy the answer"), shortcut: "mod+shift+c", run: () => copyText(reply.text) }, { title: say("放到光标处", "Insert at the cursor"), shortcut: "mod+shift+enter", run: () => put(reply.text) }, { title: say("重新回答", "Answer again"), shortcut: "mod+r", run: () => one.again() }] : []),
-        { title: say("带上选中的内容", "Add the selection"), run: take },
-        { title: say("带上截图", "Add a screenshot"), shortcut: "mod+shift+s", run: shoot },
+        busy() ? { title: say("停止", "Stop"), shortcut: "mod+.", run: one.stop } : { title: say("发送", "Send"), run: () => send(searchText().trim()) },
+        ...(reply && !busy() ? [{ title: say("复制回答", "Copy answer"), shortcut: "mod+shift+c", run: () => copyText(reply.text) }, { title: say("插入到光标处", "Insert at the cursor"), shortcut: "mod+shift+enter", run: () => put(reply.text) }, { title: say("重新回答", "Answer again"), shortcut: "mod+r", run: () => one.again() }] : []),
+        { title: say("添加选中的内容", "Add selection"), run: take },
+        { title: say("添加截图", "Add screenshot"), shortcut: "mod+shift+s", run: shoot },
         { title: say("新对话", "New chat"), shortcut: "mod+n", run: () => openCommand("chat") },
-        { title: say("在大窗口里接着聊", "Continue in a window"), shortcut: "mod+shift+o", run: () => openCommand("desk", { id: chat()?.id }) },
-        { title: say("以前的对话", "Past chats"), run: () => openCommand("history") },
+        { title: say("在窗口中继续", "Continue in a window"), shortcut: "mod+shift+o", run: () => openCommand("desk", { id: chat()?.id }) },
+        { title: say("历史对话", "Past chats"), run: () => openCommand("history") },
         { title: say("设置", "Settings"), run: () => openWindow("setup") },
       ],
     });
@@ -73,23 +73,23 @@ function Talk(props: { id?: string; text?: string; files?: string[]; send?: bool
                     <Text style={{ fontSize: 14, lineHeight: 20, color: colors().text }}>{turn().text}</Text>
                   </View>
                 </If>
-                <If when={busy() && turn().role === "assistant" && !turn().text}><Text style={{ fontSize: 13, color: colors().sub }}>{say("在想", "Thinking")}</Text></If>
+                <If when={busy() && turn().role === "assistant" && !turn().text}><Text style={{ fontSize: 13, color: colors().sub }}>{say("正在思考", "Thinking")}</Text></If>
                 <If when={turn().failed}>{(why) => <AiTrouble panel error={why()} again={turn().id === turns().at(-1)?.id ? one.again : undefined} />}</If>
               </View>
             )}
           </Each>
           <If when={one.loaded() && !using() && !turns().length}>
             <View style={{ gap: 10 }}>
-              <Text style={{ fontSize: 13, lineHeight: 19, color: colors().sub }}>{say("还没有接 AI。装好的 Claude Code、Codex 命令，ChatGPT 套餐，自己的密钥，本机的模型，都行", "No AI is connected yet. The Claude Code or Codex command, a ChatGPT plan, your own key or a local model all work")}</Text>
-              <Button title={say("去接入", "Connect an AI")} onPress={() => ai.connect()} />
+              <Text style={{ fontSize: 13, lineHeight: 19, color: colors().sub }}>{say("尚未连接 AI。可以使用已安装的 Claude Code 或 Codex 命令、ChatGPT 套餐、自己的密钥或本机模型。", "No AI is connected yet. You can use the Claude Code or Codex command, a ChatGPT plan, your own key or a local model.")}</Text>
+              <Button title={say("连接 AI…", "Connect an AI…")} onPress={() => ai.connect()} />
             </View>
           </If>
         </View>
       </Scroll>
       <If when={quote() || images().length}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderColor: colors().selected }}>
-          <Text style={{ flex: 1, fontSize: 12, color: colors().sub, numberOfLines: 2 }}>{[say("会一起发出去：", "Will be sent along: "), quote().slice(0, 200), images().map(nameOf).join("  ")].filter(Boolean).join(" ")}</Text>
-          <Button title={say("不带了", "Remove")} onPress={() => { quote.set(""); images.set([]); }} />
+          <Text style={{ flex: 1, fontSize: 12, color: colors().sub, numberOfLines: 2 }}>{[say("将一并发送：", "Will be sent with your message: "), quote().slice(0, 200), images().map(nameOf).join("  ")].filter(Boolean).join(" ")}</Text>
+          <Button title={say("移除", "Remove")} onPress={() => { quote.set(""); images.set([]); }} />
         </View>
       </If>
     </View>
@@ -108,9 +108,9 @@ function History() {
       title={(c) => c.title}
       detail={(c) => `${c.name}  ${new Date(Number(c.at)).toLocaleDateString()}`}
       selectFirst={searchText() !== ""}
-      placeholder={say("搜标题和说过的话", "Search titles and messages")}
-      empty={searchText() ? say("没有找到", "Nothing found") : say("还没有对话", "No chats yet")}
-      actions={(c) => [{ title: say("接着聊", "Continue"), run: () => openCommand("chat", { id: c.id }) }, { title: say("删除", "Delete"), shortcut: "mod+backspace", run: () => drop(c) }]}
+      placeholder={say("搜索标题和消息", "Search titles and messages")}
+      empty={searchText() ? say("未找到结果", "Nothing found") : say("还没有对话", "No chats yet")}
+      actions={(c) => [{ title: say("继续对话", "Continue"), run: () => openCommand("chat", { id: c.id }) }, { title: say("删除", "Delete"), shortcut: "mod+backspace", run: () => drop(c) }]}
       always={[{ title: say("新对话", "New chat"), shortcut: "mod+n", run: () => openCommand("chat") }]}
     />
   );
@@ -119,12 +119,12 @@ function Setup() {
   return (
     <SettingsPage>
       <SettingGroup title="AI">
-        <AiLine note={say("新对话和技能用它。已经聊开的对话不换", "Used for new chats and skills. Chats you already started keep theirs")} />
+        <AiLine note={say("用于新对话和技能。已开始的对话不受影响。", "Used for new chats and skills. Chats you already started keep theirs.")} />
         <View style={{ paddingVertical: 10, gap: 6 }}>
-          <Text style={{ fontSize: 13, color: page().text }}>{say("每次对话都带上的要求", "Instructions for every chat")}</Text>
+          <Text style={{ fontSize: 13, color: page().text }}>{say("应用于每次对话的要求", "Instructions for every chat")}</Text>
           <Input
-            testID="system" multiline accessibilityLabel={say("每次对话都带上的要求", "Instructions for every chat")} value={options().system} onChange={({ value }) => void options.set({ system: value })}
-            placeholder={say("可以空着。例如：说短一点，代码用 TypeScript", "Optional. For example: keep it short, write code in TypeScript")}
+            testID="system" multiline accessibilityLabel={say("应用于每次对话的要求", "Instructions for every chat")} value={options().system} onChange={({ value }) => void options.set({ system: value })}
+            placeholder={say("可选。例如：回答简短，代码使用 TypeScript", "Optional. For example: keep it short, write code in TypeScript")}
             style={{ minHeight: 64, maxHeight: 160, padding: 10, borderRadius: 10, fontSize: 13, lineHeight: 19, color: page().text, placeholderColor: page().sub, backgroundColor: page().land }}
           />
         </View>
@@ -139,19 +139,19 @@ function Skills(props: { text?: string }) {
       items={all().filter((s) => `${s.title} ${s.prompt}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
       id={(s) => s.id}
       title={(s) => s.title}
-      detail={(s) => (builtIn().some((b) => b.id === s.id) ? "" : say("自己加的", "Yours"))}
+      detail={(s) => (builtIn().some((b) => b.id === s.id) ? "" : say("自定", "Custom"))}
       preview={(s) => <View style={{ padding: 16 }}><Text style={{ fontSize: 13, lineHeight: 19, color: colors().text }}>{s.prompt}</Text></View>}
       selectFirst={searchText() !== ""}
-      placeholder={say("找技能", "Find a skill")}
-      empty={say("没有找到", "Nothing found")}
+      placeholder={say("搜索技能", "Search skills")}
+      empty={say("未找到结果", "Nothing found")}
       actions={(s) => [
-        { title: say("用在选中的文字上", "Use on the selection"), run: () => start(s.id, props.text) },
+        { title: say("用于选中的文字", "Use on selection"), run: () => start(s.id, props.text) },
         ...(mine().some((m) => m.id === s.id) ? [
-          { title: say("改", "Edit"), shortcut: "mod+e", run: () => openCommand("skill", { id: s.id }) },
+          { title: say("编辑", "Edit"), shortcut: "mod+e", run: () => openCommand("skill", { id: s.id }) },
           { title: say("删除", "Delete"), shortcut: "mod+backspace", run: async () => { if ((await question(say(`删除“${s.title}”？`, `Delete “${s.title}”?`), [say("删除", "Delete"), say("取消", "Cancel")])) === 0) { await commands.delete(s.id); await mine.set(mine().filter((m) => m.id !== s.id)); } } },
         ] : []),
       ]}
-      always={[{ title: say("加一个技能", "Add a skill"), shortcut: "mod+n", run: () => openCommand("skill") }]}
+      always={[{ title: say("添加技能", "Add skill"), shortcut: "mod+n", run: () => openCommand("skill") }]}
     />
   );
 }
@@ -159,23 +159,23 @@ function EditSkill(props: { id?: string }) {
   const old = mine().find((m) => m.id === props.id);
   const title = signal(old?.title ?? "");
   const prompt = signal(old?.prompt ?? "");
-  effect(() => setChrome({ search: false, title: old?.title ?? say("新技能", "New skill"), actions: title().trim() && prompt().trim() ? [{ title: say("存好", "Save"), shortcut: "mod+s", run: async () => {
+  effect(() => setChrome({ search: false, title: old?.title ?? say("新技能", "New skill"), actions: title().trim() && prompt().trim() ? [{ title: say("保存", "Save"), shortcut: "mod+s", run: async () => {
     const next: Skill = { id: old?.id ?? `my-${Date.now().toString(36)}`, title: title().trim(), prompt: prompt().trim() };
     await mine.set(old ? mine().map((m) => (m.id === old.id ? next : m)) : [...mine(), next]);
-    if (!(await commands.save({ id: next.id, title: next.title, icon: "assets/skills.svg", keywords: ["ai"] }))) toast(say("技能存好了，但搜索里放不下更多命令", "Saved, but no more commands fit in search"));
+    if (!(await commands.save({ id: next.id, title: next.title, icon: "assets/skills.svg", keywords: ["ai"] }))) toast(say("技能已保存，但搜索中的命令数量已达上限", "Skill saved, but search has reached its command limit"));
     await openCommand("skills");
   } }] : [] }));
   return (
     <Form>
-      <TextField testID="title" label={say("名字", "Name")} value={title()} onChange={(v) => title.set(v)} autoFocus />
-      <TextField testID="prompt" label={say("要怎么改选中的文字", "What to do with the selected text")} value={prompt()} onChange={(v) => prompt.set(v)} lines={6} placeholder={say("例如：改成给客户看的更新说明，分点写", "For example: turn this into customer release notes with bullets")} />
+      <TextField testID="title" label={say("名称", "Name")} value={title()} onChange={(v) => title.set(v)} autoFocus />
+      <TextField testID="prompt" label={say("如何处理选中的文字", "What to do with the selected text")} value={prompt()} onChange={(v) => prompt.set(v)} lines={6} placeholder={say("例如：改写为面向客户的更新说明，分点列出", "For example: turn this into customer release notes with bullets")} />
     </Form>
   );
 }
 async function start(id: string, given?: string): Promise<void> {
   await mine.ready;
   const text = given || (await selection.read()).text;
-  if (!text?.trim()) return toast(say("先选中一段文字", "Select some text first"), true);
+  if (!text?.trim()) return toast(say("请先选中一段文字", "Select some text first"), true);
   await openCommand("change", { id, text });
 }
 function Change(props: { id: string; text: string }) {
@@ -192,7 +192,7 @@ function Change(props: { id: string; text: string }) {
       job = ai.ask({ system: instructions(skill), turns: [{ role: "user", text: props.text }], size: "fast", link }, (add) => out.set(out() + add));
       const done = await job.done;
       if (done.stopped) return;
-      if (done.cut) throw new AiError("long", say("太长，没有改完", "Too long to finish"), done.link);
+      if (done.cut) throw new AiError("long", say("内容过长，未能完成修改", "The text is too long to finish"), done.link);
       out.set(done.text.trim());
       state.set("done");
     } catch (error) { problem.set(error instanceof AiError ? error : { why: "other", message: (error as Error).message }); state.set("failed"); }
@@ -202,13 +202,13 @@ function Change(props: { id: string; text: string }) {
   // 改完再比，边出字边比会闪
   const parts = () => compare(words(props.text), words(out()), (a, b) => a === b);
   effect(() => setChrome({
-    search: false, title: skill?.title ?? "", status: state() === "going" ? say("正在改", "Working") : state() === "failed" ? "" : out() === props.text.trim() ? say("没有要改的", "Nothing to change") : say("划掉的是去掉的，加粗的是新的", "Struck out is removed, bold is new"),
+    search: false, title: skill?.title ?? "", status: state() === "going" ? say("正在修改", "Working") : state() === "failed" ? "" : out() === props.text.trim() ? say("无需修改", "Nothing to change") : say("删除线为删除的内容，粗体为新增的内容", "Strikethrough is removed, bold is new"),
     actions: state() === "done" ? [
-      { title: say("替换选中的文字", "Replace the selection"), run: () => put(out()) },
+      { title: say("替换选中的文字", "Replace selection"), run: () => put(out()) },
       { title: say("复制", "Copy"), shortcut: "mod+shift+c", run: () => copyText(out()) },
-      { title: say("再来一次", "Try again"), shortcut: "mod+r", run: () => run() },
-      { title: say("接着聊", "Continue in chat"), run: () => openCommand("chat", { text: out() }) },
-    ] : state() === "failed" ? [{ title: say("再来一次", "Try again"), run: () => run() }] : [],
+      { title: say("重试", "Try again"), shortcut: "mod+r", run: () => run() },
+      { title: say("在对话中继续", "Continue in chat"), run: () => openCommand("chat", { text: out() }) },
+    ] : state() === "failed" ? [{ title: say("重试", "Try again"), run: () => run() }] : [],
   }));
   return (
     <Scroll style={{ flex: 1 }}>
@@ -228,7 +228,7 @@ tool({
   desk: { window: { title: () => say("AI 对话", "AI chat"), width: 1040, height: 720, minWidth: 720, minHeight: 480, view: (input) => <Library id={input.id} text={input.text} files={input.files} /> } },
   selected: { async run() { const got = await selection.read(); await openCommand("chat", { text: got.text, files: got.files?.filter(isImage) }); } },
   history: { view: () => <History /> },
-  setup: { window: { title: () => say("AI 对话的设置", "AI chat settings"), width: 580, height: 680, minWidth: 480, minHeight: 420, view: () => <Setup /> } },
+  setup: { window: { title: () => say("AI 对话设置", "AI chat settings"), width: 580, height: 680, minWidth: 480, minHeight: 420, view: () => <Setup /> } },
   skills: { view: (input) => <Skills text={input.text} /> },
   skill: { view: (input) => <EditSkill id={input.id} /> },
   change: { view: (input) => <Change id={input.id ?? ""} text={input.text ?? ""} /> },

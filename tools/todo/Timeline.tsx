@@ -193,7 +193,7 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
     else if (typed()) typed.set("");
     else word.set("");
   }, here);
-  const title = () => (settings() ? say("待办的设置", "To-do settings") : scope() === "all" ? say("时间轴", "Timeline") : scope() === "inbox" ? say("收件箱", "Inbox") : scope() === "reminders" ? say("提醒事项", "Reminders") : listOf(scope()));
+  const title = () => (settings() ? say("待办设置", "To-do settings") : scope() === "all" ? say("时间轴", "Timeline") : scope() === "inbox" ? say("收件箱", "Inbox") : scope() === "reminders" ? say("提醒事项", "Reminders") : listOf(scope()));
   // 时间轴上，今天几件写在“今天”旁边，顶上不再说一遍
   const note = () => (settings() || !loaded() || scope() === "all" || !left(scope()).length ? "" : say(`还有 ${left(scope()).length} 件`, `${left(scope()).length} left`));
   /** 左边的一项；能接住拖过来的就写 `take`。 */
@@ -204,16 +204,16 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
   );
   const Naming = () => <ListName value={naming()?.from ?? ""} done={(name) => void saveName(name)} />;
   const empty = (): { symbol: string; title: string; note?: string } =>
-    word() ? { symbol: "magnifyingglass", title: say(`没有“${word()}”`, `No results for “${word()}”`) }
-    : scope() === "inbox" ? { symbol: "tray", title: say("收件箱是空的", "Your inbox is empty"), note: say("在别的应用里选中文字、网址或文件，搜“收进待办”，先放这里", "Select text, a link or files in any app, then search for “Add the selection to To-do”") }
-    : scope() === "reminders" ? { symbol: "checklist", title: say("提醒事项里都做完了", "Nothing left in Reminders") }
-    : { symbol: "list.bullet", title: say("这个清单还是空的", "This list is empty"), note: say("在上面写一句，或者把事情拖到左边的名字上", "Type a line above, or drag to-dos onto its name on the left") };
+    word() ? { symbol: "magnifyingglass", title: say(`没有找到“${word()}”`, `No results for “${word()}”`) }
+    : scope() === "inbox" ? { symbol: "tray", title: say("收件箱为空", "Your inbox is empty"), note: say("在其他应用中选中文字、网址或文件，然后搜索“将选中内容添加到待办”", "Select text, a link or files in any app, then search for “Add selection to To-do”") }
+    : scope() === "reminders" ? { symbol: "checklist", title: say("提醒事项已全部完成", "Everything in Reminders is done") }
+    : { symbol: "list.bullet", title: say("清单为空", "This list is empty"), note: say("在上方输入，或将待办拖到左侧的清单名称上", "Type above, or drag to-dos onto the list’s name on the left") };
   const wide = () => width() >= ROOM;
   const hint = () => {
     const one = said();
-    if (!one) return say("写上“周五”“每天 8 点”“半小时后”，会自己排好日子", "Add “Friday”, “every day 8am” or “in 30 min” and it finds its place");
+    if (!one) return say("输入“周五”“每天 8 点”“半小时后”，会自动设置日期", "Type “Friday”, “every day 8am” or “in 30 min” to set the date automatically");
     const when = [whenText(one), one.minutes ? lengthText(one.minutes) : ""].filter(Boolean).join(say("，", ", "));
-    return one.title ? say(`${when}。按回车记下“${one.title}”`, `${when}. Press Return to add “${one.title}”`) : say(`${when}，还差要做的事`, `${when}. Now add what to do`);
+    return one.title ? say(`${when}。按回车添加“${one.title}”`, `${when}. Press Return to add “${one.title}”`) : say(`${when}，请继续输入待办内容`, `${when}. Now type what to do`);
   };
 
   return (
@@ -240,14 +240,14 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
           <If when={settings() ? "" : listOf(scope())}>
             {(name) => (
               <>
-                <Act bare symbol="pencil" title={say("给清单改名", "Rename list")} onPress={() => naming.set({ from: name() })} />
-                <Act bare symbol="folder.badge.minus" title={say("去掉这个清单，事情留下", "Remove this list and keep its to-dos")} onPress={() => perform(async () => { const gone = name(); go("all"); await renameList(gone, ""); })} />
+                <Act bare symbol="pencil" title={say("重命名清单", "Rename list")} onPress={() => naming.set({ from: name() })} />
+                <Act bare symbol="folder.badge.minus" title={say("移除清单，保留待办", "Remove list, keep its to-dos")} onPress={() => perform(async () => { const gone = name(); go("all"); await renameList(gone, ""); })} />
               </>
             )}
           </If>
           <If when={!settings()}>
-            <SearchBox handle={(node) => (finder = node)} label={say("找一件事", "Find")} width={170} value={word()} onChange={word.set} />
-            <If when={mac}><Act bare symbol="sidebar.right" title={beside() ? say("收起今天的日程", "Hide today’s schedule") : say("打开今天的日程", "Show today’s schedule")} on={beside()} onPress={() => perform(() => showBeside(!beside()))} /></If>
+            <SearchBox handle={(node) => (finder = node)} label={say("搜索待办", "Search")} width={170} value={word()} onChange={word.set} />
+            <If when={mac}><Act bare symbol="sidebar.right" title={beside() ? say("隐藏今天的日程", "Hide today’s schedule") : say("显示今天的日程", "Show today’s schedule")} on={beside()} onPress={() => perform(() => showBeside(!beside()))} /></If>
           </If>
         </DeskBar>
         <If when={!settings()} else={<Habits />}>
@@ -276,13 +276,13 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
   function Main(): JSX.Element {
     return (
       <>
-        <If when={scope() !== "reminders"} else={<Text style={{ paddingHorizontal: 22, paddingBottom: 10, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("系统“提醒事项”里没做完的，在这里打勾，那边也会打勾", "What’s left in Apple Reminders. Tick it here and it’s ticked there too")}</Text>}>
+        <If when={scope() !== "reminders"} else={<Text style={{ paddingHorizontal: 22, paddingBottom: 10, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("系统“提醒事项”中未完成的项目，在这里勾选会同步到“提醒事项”", "Incomplete items from Apple Reminders. Check one off here and it’s checked there too")}</Text>}>
           <Along group="start" nodeTop={12} node={<View style={{ width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: accent() }}><Text style={{ fontSize: 15, lineHeight: 19, fontWeight: 600, color: inkOn(accent()) }}>+</Text></View>}>
             <Input
               ref={(node) => (box = node)}
               autoCorrect={false}
-              accessibilityLabel={say("记一件事", "Add a to-do")}
-              placeholder={say("要做什么，例如 明天下午三点 交周报", "What to do, such as tomorrow 3pm send report")}
+              accessibilityLabel={say("添加待办", "Add to-do")}
+              placeholder={say("输入待办，例如“明天下午三点 交周报”", "To-do, such as “tomorrow 3pm send report”")}
               value={typed()}
               onChange={({ value }) => typed.set(value)}
               onSubmit={() => void put()}
@@ -293,7 +293,7 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
         </If>
         <If when={wanted() && trouble()}>
           {(text) => (
-            <Along group="none"><View style={{ minHeight: 36, paddingLeft: 14, gap: 8, flexDirection: "row", alignItems: "center" }}><Symbol name="exclamationmark.triangle.fill" size={12} color={accent()} /><Text style={{ flex: 1, fontSize: 13, color: page().text }}>{text()}</Text><Act title={say("再试一次", "Try again")} onPress={() => perform(connect)} /></View></Along>
+            <Along group="none"><View style={{ minHeight: 36, paddingLeft: 14, gap: 8, flexDirection: "row", alignItems: "center" }}><Symbol name="exclamationmark.triangle.fill" size={12} color={accent()} /><Text style={{ flex: 1, fontSize: 13, color: page().text }}>{text()}</Text><Act title={say("重试", "Try again")} onPress={() => perform(connect)} /></View></Along>
           )}
         </If>
         <If when={scope() === "reminders" && allowed() === false} else={
@@ -303,7 +303,7 @@ export function Timeline(props: { id?: string; settings?: boolean }) {
             </List>
           </If>
         }>
-          <Nothing symbol="checklist" title={say("还看不到提醒事项", "Can’t see Reminders yet")} note={say("要你允许 Atlas 读写提醒事项。只列出来和打勾，别的都不动", "Allow Atlas to use Reminders. It only lists them and ticks them off")}><Act strong title={say("允许", "Allow")} onPress={() => perform(allow)} /></Nothing>
+          <Nothing symbol="checklist" title={say("尚无法读取提醒事项", "Can’t see Reminders yet")} note={say("需要允许 Atlas 读写提醒事项。仅用于显示和勾选，不会更改其他内容", "Allow Atlas to use Reminders. It only shows them and checks them off")}><Act strong title={say("允许", "Allow")} onPress={() => perform(allow)} /></Nothing>
         </If>
       </>
     );
@@ -320,9 +320,9 @@ function Review(props: { all: Todo[]; skipped: string[]; skip: (id: string) => v
       { title: say("今天做", "Do today"), key: "t", hint: "T", symbol: "sun.max", run: () => move([t.id], { day: today() }) },
       { title: say("明天", "Tomorrow"), key: "m", hint: "M", symbol: "sunrise", run: () => move([t.id], { day: tomorrow() }) },
       { title: say("下周一", "Next Monday"), key: "w", hint: "W", symbol: "calendar", run: () => move([t.id], { day: monday }) },
-      { title: say("不定日子", "No date"), key: "i", hint: "I", symbol: "tray", run: () => move([t.id], { day: null }) },
-      { title: say("其实做完了", "Already done"), key: "space", hint: say("空格", "Space"), symbol: "checkmark.circle", run: () => flip(t.id) },
-      { title: say("不做了，删掉", "Delete it"), key: "backspace", hint: "⌫", symbol: "trash", run: () => remove(t.id) },
+      { title: say("不设日期", "No date"), key: "i", hint: "I", symbol: "tray", run: () => move([t.id], { day: null }) },
+      { title: say("标为已完成", "Mark as done"), key: "space", hint: say("空格", "Space"), symbol: "checkmark.circle", run: () => flip(t.id) },
+      { title: say("删除", "Delete"), key: "backspace", hint: "⌫", symbol: "trash", run: () => remove(t.id) },
     ];
   };
   effect(() => {
@@ -337,7 +337,7 @@ function Review(props: { all: Todo[]; skipped: string[]; skip: (id: string) => v
         <View style={{ flex: 1, padding: 24, alignItems: "center", justifyContent: "center" }}>
           <View style={{ width: "100%", maxWidth: 440, gap: 18 }}>
             <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 13, color: page().sub }}>{say(`过期的还有 ${left().length} 件没看。这件晚了 ${lateDays(t().day!)} 天，原来是${dayText(t().day!)}`, `${left().length} late to go through. This one was due ${dayText(t().day!)}, ${lateDays(t().day!)} days ago`)}</Text>
+              <Text style={{ fontSize: 13, color: page().sub }}>{say(`还有 ${left().length} 件过期待办未处理。这件已过期 ${lateDays(t().day!)} 天，原定于${dayText(t().day!)}`, `Overdue to go through: ${left().length}. This one was due ${dayText(t().day!)}, ${lateDays(t().day!)} d ago`)}</Text>
               <Text role="header" style={{ fontSize: 24, lineHeight: 32, fontWeight: 700, numberOfLines: 5, color: page().text }}>{t().title}</Text>
               <If when={t().memo && !t().memo.startsWith(t().title)}><Text style={{ fontSize: 14, lineHeight: 21, numberOfLines: 4, color: page().sub }}>{t().memo}</Text></If>
             </View>
@@ -353,10 +353,10 @@ function Review(props: { all: Todo[]; skipped: string[]; skip: (id: string) => v
               </Each>
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Act title={say("先跳过", "Skip")} onPress={() => props.skip(t().id)} />
-              <Act title={say("选别的日子", "Pick another day")} onPress={() => props.dates(t())} />
+              <Act title={say("跳过", "Skip")} onPress={() => props.skip(t().id)} />
+              <Act title={say("选择其他日期", "Choose another day")} onPress={() => props.dates(t())} />
               <View style={{ flex: 1 }} />
-              <Act title={say("不看了", "Stop")} onPress={props.end} />
+              <Act title={say("停止处理", "Stop")} onPress={props.end} />
             </View>
           </View>
         </View>

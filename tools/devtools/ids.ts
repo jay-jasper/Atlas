@@ -28,5 +28,5 @@ export const KINDS = [
   { id: "v4", name: "UUID v4", zh: "随机", en: "random", make: () => crypto.randomUUID() },
   { id: "v7", name: "UUID v7", zh: "按时间排序", en: "sorted by time", make: () => uuid7() },
   { id: "ulid", name: "ULID", zh: "按时间排序，26 位", en: "sorted by time, 26 characters", make: () => ulid() },
-  { id: "nano", name: "Nano ID", zh: "21 位，能放进网址", en: "21 characters, safe in URLs", make: () => pick("useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict", 21) },
+  { id: "nano", name: "Nano ID", zh: "21 位，可用于网址", en: "21 characters, safe in URLs", make: () => pick("useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict", 21) },
 ];

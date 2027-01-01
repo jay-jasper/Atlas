@@ -44,15 +44,15 @@ export function dateOf(at: number): string {
 }
 export function lastText(one: One): string {
   const found = last(one);
-  if (!found) return say("不知道上次什么时候用过", "Last use unknown");
+  if (!found) return say("上次使用时间未知", "Last use unknown");
   const date = dateOf(found.at);
-  return { opened: say(`上次打开 ${date}`, `Opened ${date}`), changed: say(`上次修改 ${date}`, `Modified ${date}`), added: say(`放进来 ${date}`, `Added ${date}`) }[found.kind];
+  return { opened: say(`上次打开 ${date}`, `Opened ${date}`), changed: say(`上次修改 ${date}`, `Modified ${date}`), added: say(`添加于 ${date}`, `Added ${date}`) }[found.kind];
 }
 export function idleText(one: One, now = Date.now()): string {
   const found = last(one);
   if (!found) return "";
   const days = Math.max(0, Math.floor((now - found.at) / DAY));
-  const long = days < 60 ? say(`${days} 天没动`, `${days} ${days === 1 ? "day" : "days"} untouched`) : days < 730 ? say(`${Math.round(days / 30.4)} 个月没动`, `${Math.round(days / 30.4)} months untouched`) : say(`${Math.floor(days / 365.25)} 年没动`, `${Math.floor(days / 365.25)} years untouched`);
-  return one.opened ? long : say(`${long}，有没有打开过不知道`, `${long.replace(" untouched", "")}, opens not recorded`);
+  const long = days < 60 ? say(`${days} 天未用`, `${days} ${days === 1 ? "day" : "days"} untouched`) : days < 730 ? say(`${Math.round(days / 30.4)} 个月未用`, `${Math.round(days / 30.4)} months untouched`) : say(`${Math.floor(days / 365.25)} 年未用`, `${Math.floor(days / 365.25)} years untouched`);
+  return one.opened ? long : say(`${long}，无打开记录`, `${long}, opens not recorded`);
 }
 export const tilde = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");

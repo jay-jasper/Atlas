@@ -5,12 +5,12 @@
     "en": "Cleaning lock"
   },
   "summary": {
-    "zh": "锁住键盘和触控板，屏幕变黑，放心擦",
-    "en": "Lock the keyboard and trackpad and black out the screen to wipe them"
+    "zh": "锁定键盘和触控板并将屏幕变黑，方便清洁",
+    "en": "Lock the keyboard and trackpad and black out the screen for cleaning"
   },
   "about": {
-    "zh": "擦键盘时怕乱按？先锁住键盘和触控板，屏幕也变黑，指印看得更清楚。\n\n到了你设的秒数会自动解开，不会锁死，也可以按住鼠标键 3 秒解开。Windows 上拦不住 Ctrl+Alt+Del、Win+L 和电源键，擦的时候避开它们。",
-    "en": "Wipe the keyboard without typing nonsense. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set, or when you hold a mouse button for 3 seconds. On Windows it can’t block Ctrl+Alt+Del, Win+L or the power button, so take care around those."
+    "zh": "清洁键盘时避免误触：锁定键盘和触控板，同时将屏幕变黑，更容易看清指印。\n\n达到你设置的秒数后会自动解锁，也可以按住鼠标键 3 秒解锁。在 Windows 上无法拦截 Ctrl+Alt+Del、Win+L 和电源键，清洁时请避开这些按键。",
+    "en": "Clean the keyboard without pressing keys by accident. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set, or when you hold a mouse button for 3 seconds. On Windows it can’t block Ctrl+Alt+Del, Win+L or the power button, so take care around those."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -24,7 +24,7 @@
     {
       "id": "lock",
       "title": {
-        "zh": "锁住键盘来擦",
+        "zh": "锁定键盘以便清洁",
         "en": "Lock the keyboard for cleaning"
       },
       "icon": "assets/lock.svg",
@@ -43,16 +43,16 @@
       "id": "seconds",
       "type": "number",
       "title": {
-        "zh": "最多锁几秒，到点自动解开",
-        "en": "Unlock by itself after this many seconds"
+        "zh": "自动解锁时间（秒）",
+        "en": "Unlock automatically after (seconds)"
       },
       "default": 60
     }
   ],
   "permissions": {
     "input.lock": {
-      "zh": "在擦的时候吃掉键盘和触控板的输入，屏幕变黑",
-      "en": "Swallows keyboard and trackpad input and blacks out the screen while you clean"
+      "zh": "清洁期间拦截键盘和触控板的输入，并将屏幕变黑",
+      "en": "Blocks keyboard and trackpad input and blacks out the screen while you clean"
     }
   }
 }

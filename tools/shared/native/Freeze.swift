@@ -16,7 +16,7 @@ struct Shot {
         space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         guard let context = CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
-            throw Problem("读不到屏幕的像素", "Couldn’t read the screen’s pixels")
+            throw Problem("无法读取屏幕画面", "Couldn’t read the screen")
         }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         self.bytes = bytes
@@ -67,7 +67,7 @@ struct Shot {
 /// 有没有录屏权限。没有就申请一次，还没有就说明去哪开。
 func needScreen() throws {
     guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-        throw Problem("系统没让 Atlas 录制屏幕。到“系统设置 › 隐私与安全性 › 录屏与系统录音”里打开，再重新打开 Atlas", "macOS isn’t letting Atlas record the screen. Turn it on in System Settings › Privacy & Security › Screen & System Audio Recording, then reopen Atlas")
+        throw Problem("Atlas 没有录屏权限。请在“系统设置 › 隐私与安全性 › 录屏与系统录音”中打开，再重新打开 Atlas", "macOS isn’t letting Atlas record the screen. Turn it on in System Settings › Privacy & Security › Screen & System Audio Recording, then reopen Atlas")
     }
 }
 /// 每块屏幕各拍一张，倍率跟各自的屏幕走。`pointer` 带上鼠标指针，`hiding` 是不拍进去的窗口。
@@ -89,7 +89,7 @@ func shots(pointer: Bool = false, hiding: [CGWindowID] = []) async throws -> [(s
         }
         var found: [Int: Shot] = [:]
         for try await (n, shot) in group { found[n] = shot }
-        guard !found.isEmpty else { throw Problem("没有拍到屏幕", "Couldn’t capture the screen") }
+        guard !found.isEmpty else { throw Problem("无法截取屏幕", "Couldn’t capture the screen") }
         return found.sorted { $0.key < $1.key }.map { (screens[$0.key], $0.value) }
     }
 }

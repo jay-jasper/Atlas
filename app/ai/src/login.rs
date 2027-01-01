@@ -48,7 +48,7 @@ fn challenge(verifier: &str) -> String {
     coded(digest::digest(&digest::SHA256, verifier.as_bytes()).as_ref())
 }
 fn lost() -> Trouble {
-    Trouble::new("signin", "登录没有完成，再试一次", "Sign-in didn’t finish. Try again")
+    Trouble::new("signin", "登录未完成，请重试", "Sign-in didn’t finish. Try again")
 }
 
 /// 登录一家，做完给出要存的东西。`host` 是这台电脑的编号，`old` 是上次登录留下的。
@@ -84,10 +84,10 @@ pub async fn start(kind: &str, host: &str, old: &str) -> Done<Value> {
             let answer = trade(&[("grant_type", "authorization_code"), ("client_id", mine), ("code", code), ("code_verifier", &verifier), ("redirect_uri", &back), ("resource", API)]).await?;
             let who = checked(answer["id_token"].as_str().unwrap_or_default(), mine, &nonce).await?;
             if known.is_some() && who["sub"] != old["sub"] {
-                return Err(Trouble::new("signin", "登录的不是原来那个账号。要换账号，先退出再接入", "That’s a different account. Sign out first to switch accounts"));
+                return Err(Trouble::new("signin", "登录的账号与原账号不同。如需更换账号，请先退出登录", "That’s a different account. Sign out first to switch accounts"));
             }
             if !word(&answer, "scope").split(' ').any(|one| one == PLAN) {
-                return Err(Trouble::new("signin", "登录了，但没有同意使用套餐。再登录一次，在网页上同意", "Signed in, but plan use wasn’t approved. Sign in again and approve it on the page"));
+                return Err(Trouble::new("signin", "已登录，但未授权使用套餐。请重新登录，并在网页上同意授权", "Signed in, but plan use wasn’t approved. Sign in again and approve it on the page"));
             }
             let mut kept = json!({ "client_id": mine, "sub": who["sub"]});
             renew(&mut kept, &answer);
@@ -124,9 +124,9 @@ async fn browse(door: TcpListener, url: &Url, path: &str, state: &str) -> Done<H
             }
             let found = heard(&asked[..size], path, state);
             let (zh, en) = match &found {
-                Some(found) if found.contains_key("code") => ("接好了，可以关掉这一页，回到 Atlas。", "All set. You can close this page and go back to Atlas."),
-                Some(_) => ("没有接上。可以关掉这一页，回到 Atlas 再试。", "Not connected. Close this page and try again in Atlas."),
-                None => ("这里什么都没有。", "Nothing here."),
+                Some(found) if found.contains_key("code") => ("已连接。你可以关闭此页面，回到 Atlas。", "Connected. You can close this page and go back to Atlas."),
+                Some(_) => ("未能连接。请关闭此页面，回到 Atlas 重试。", "Not connected. Close this page and try again in Atlas."),
+                None => ("此页面没有内容。", "Nothing here."),
             };
             let page = format!("<!doctype html><meta charset=utf-8><title>Atlas</title><body style='font:17px -apple-system,sans-serif;display:grid;place-items:center;height:90vh'>{}", say(zh, en));
             let head = if found.is_some() { "200 OK" } else { "404 Not Found" };
@@ -137,9 +137,9 @@ async fn browse(door: TcpListener, url: &Url, path: &str, state: &str) -> Done<H
             }
         }
     });
-    let found = came.await.map_err(|_| Trouble::new("signin", "等了五分钟没有回来，再试一次", "Nothing came back in five minutes. Try again"))??;
+    let found = came.await.map_err(|_| Trouble::new("signin", "五分钟内未完成登录，请重试", "Sign-in wasn’t finished within five minutes. Try again"))??;
     if found.contains_key("error") {
-        return Err(Trouble::new("signin", "你在网页上没有同意，所以没接上", "You didn’t approve it on the page, so nothing was connected"));
+        return Err(Trouble::new("signin", "你没有在网页上同意授权，因此未连接", "You didn’t approve it on the page, so nothing was connected"));
     }
     Ok(found)
 }
@@ -160,8 +160,8 @@ async fn trade(form: &[(&str, &str)]) -> Done<Value> {
     let body: Value = answer.json().await.unwrap_or_default();
     match code {
         200 => Ok(body),
-        400..=403 => Err(Trouble::new("signin", "ChatGPT 要重新登录", "Sign in to ChatGPT again")),
-        _ => Err(Trouble::new("busy", "ChatGPT 那边暂时连不上，过一会儿再试", "ChatGPT isn’t responding. Try again in a moment")),
+        400..=403 => Err(Trouble::new("signin", "需要重新登录 ChatGPT", "Sign in to ChatGPT again")),
+        _ => Err(Trouble::new("busy", "ChatGPT 暂时没有响应，请稍后再试", "ChatGPT isn’t responding. Try again in a moment")),
     }
 }
 /// 换成新的一套。对方没给新的就留着旧的。
@@ -188,7 +188,7 @@ pub async fn token(id: &str, secret: &str) -> Done<String> {
         renew(kept, &answer);
         tell(&json!({ "id": id, "secret": kept.to_string() }));
     }
-    kept["access_token"].as_str().map(str::to_owned).ok_or_else(|| Trouble::new("signin", "ChatGPT 要重新登录", "Sign in to ChatGPT again"))
+    kept["access_token"].as_str().map(str::to_owned).ok_or_else(|| Trouble::new("signin", "需要重新登录 ChatGPT", "Sign in to ChatGPT again"))
 }
 /// 退出。`false` 是没能通知对方，用户要自己去对方网站断开。
 pub async fn end(link: &Link) -> Done<Value> {

@@ -44,11 +44,11 @@
 const late = () => AbortSignal.timeout?.(8000);
 const zh = /^zh/i.test(navigator.language);
 const T = zh ? {
-  title: "和电脑互传", note: "电脑上的窗口关了，这一页就用不了了。", send: "选照片或文件", sendNote: "存到电脑的“下载”文件夹",
-  words: "发一段文字", type: "验证码、网址、地址…", give: "发到电脑", here: "电脑给你的", none: "还没有。电脑上把文件拖进窗口，这里就会出现。",
-  done: "传好了", failed: "没传成，再点一次", gone: "电脑上已经关了。重新打开，再扫一次。", copy: "复制", copied: "已复制", select: "长按上面的字复制",
+  title: "与电脑互传", note: "电脑上的窗口关闭后，此页将无法使用", send: "选择照片或文件", sendNote: "保存到电脑的“下载”文件夹",
+  words: "发送文字", type: "验证码、网址、地址…", give: "发送到电脑", here: "来自电脑", none: "暂无内容。在电脑上将文件拖到窗口中，就会显示在这里。",
+  done: "已发送", failed: "发送失败，点击重试", gone: "电脑上的窗口已关闭。请重新打开，并扫描新的二维码。", copy: "复制", copied: "已复制", select: "长按上方文字进行复制",
 } : {
-  title: "Share with your computer", note: "This page stops working when the window on your computer closes.", send: "Choose photos or files", sendNote: "Saved to Downloads on your computer",
+  title: "Share with your computer", note: "This page stops working when the window on your computer closes", send: "Choose photos or files", sendNote: "Saved to Downloads on your computer",
   words: "Send some text", type: "A code, a link, an address…", give: "Send to computer", here: "From your computer", none: "Nothing yet. Drag files into the window on your computer and they appear here.",
   done: "Sent", failed: "Not sent. Tap to try again", gone: "Closed on your computer. Open it again and scan the new code.", copy: "Copy", copied: "Copied", select: "Press and hold the text to copy it",
 };

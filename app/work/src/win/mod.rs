@@ -8,22 +8,38 @@ mod clean;
 mod clean_rules;
 mod context;
 mod context_rules;
+mod cutout;
+mod dictate;
+mod dictate_rules;
+mod displays;
+mod displays_desk_rules;
+mod displays_line;
+mod displays_panel;
+mod displays_rules;
+mod displays_screens;
 mod draw;
 mod film;
 mod front;
 mod gadgets;
 mod gauge;
+mod hear;
 mod image;
 mod image_rules;
 mod installed;
+mod handling;
+mod key_ear;
 mod keys;
 mod keys_rules;
+mod keysounds;
+mod keysounds_rules;
 mod language;
 mod language_rules;
 mod line;
 mod links;
 mod links_hand;
 mod links_rules;
+mod leftovers;
+mod leftovers_rules;
 mod lock;
 mod making;
 mod media;
@@ -43,6 +59,9 @@ mod playing;
 mod pointer;
 mod programs;
 mod reach;
+mod reading;
+mod reading_rules;
+mod removing;
 mod running;
 mod screen;
 mod screen_rules;
@@ -59,12 +78,17 @@ mod sound_record;
 mod sound_rules;
 mod sound_tape_rules;
 mod sources;
+mod staging;
 mod switcher;
 mod switcher_rules;
 mod system;
 mod system_pages_rules;
 mod system_rules;
+mod tab;
 mod terminals;
+mod translate;
+mod updates;
+mod updates_rules;
 mod vision;
 mod vision_rules;
 mod who;
@@ -90,7 +114,7 @@ pub const fn stays(name: &'static str, run: fn(&Value, &Work) -> Done) -> Job {
     Job { name, stays: true, run }
 }
 
-const ALL: &[&[Job]] = &[system::JOBS, gadgets::JOBS, gauge::JOBS, installed::JOBS, links::JOBS, programs::JOBS, reach::JOBS, running::JOBS, terminals::JOBS, camera::JOBS, image::JOBS, language::JOBS, media::JOBS, pdf::JOBS, playing::JOBS, vision::JOBS, screen::JOBS, keys::JOBS, sources::JOBS, mouse::JOBS, lock::JOBS, panes::JOBS, switcher::JOBS, menus::JOBS, sound_devices::JOBS, sound_hear::JOBS, sound_mixer::JOBS, sound_play::JOBS, sound_record::JOBS, clean::JOBS, context::JOBS, shelf::JOBS];
+const ALL: &[&[Job]] = &[system::JOBS, gadgets::JOBS, gauge::JOBS, installed::JOBS, links::JOBS, programs::JOBS, reach::JOBS, running::JOBS, terminals::JOBS, camera::JOBS, image::JOBS, language::JOBS, media::JOBS, pdf::JOBS, playing::JOBS, vision::JOBS, screen::JOBS, keys::JOBS, sources::JOBS, mouse::JOBS, lock::JOBS, panes::JOBS, switcher::JOBS, menus::JOBS, sound_devices::JOBS, sound_hear::JOBS, sound_mixer::JOBS, sound_play::JOBS, sound_record::JOBS, clean::JOBS, context::JOBS, shelf::JOBS, tab::JOBS, leftovers::JOBS, removing::JOBS, updates::JOBS, reading::JOBS, handling::JOBS, hear::JOBS, cutout::JOBS, translate::JOBS, dictate::JOBS, displays::JOBS, keysounds::JOBS];
 
 /// 另开一个做的在哪里排队。`PEEKS` 是等着看的小活，不排在大的后面。
 pub fn lane(name: &str) -> Option<&'static making::Lane> {
@@ -106,6 +130,8 @@ pub fn lane(name: &str) -> Option<&'static making::Lane> {
         _ => return None,
     })
 }
+
+pub use programs::version;
 
 pub fn find(name: &str) -> Option<&'static Job> {
     ALL.iter().flat_map(|jobs| jobs.iter()).find(|job| job.name == name)

@@ -26,12 +26,12 @@ impl Board {
             if unsafe { OpenClipboard(None) }.is_ok() { return Ok(Board) }
             std::thread::sleep(std::time::Duration::from_millis(15));
         }
-        Err(Problem::new("没能写进剪贴板", "Couldn’t write to the clipboard"))
+        Err(Problem::new("无法写入剪贴板", "Couldn’t write to the clipboard"))
     }
     fn put(&self, kind: u32, data: &[u8]) -> Result<()> {
         // SAFETY: 交出去以后内存归系统；没交成自己放
         unsafe {
-            let bad = || Problem::new("没能写进剪贴板", "Couldn’t write to the clipboard");
+            let bad = || Problem::new("无法写入剪贴板", "Couldn’t write to the clipboard");
             let block = GlobalAlloc(GMEM_MOVEABLE, data.len().max(1)).map_err(|_| bad())?;
             let to = GlobalLock(block);
             if to.is_null() { let _ = GlobalFree(Some(block)); return Err(bad()) }

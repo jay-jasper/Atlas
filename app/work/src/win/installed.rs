@@ -1,4 +1,4 @@
-//! 装了哪些应用：在哪、多大、多久没用，和卸载。卸载走应用自己登记的卸载程序（系统安装器、商店应用用系统的），从不直接删文件夹。
+//! 装了哪些应用：在哪、多大、多久没用，和卸载。卸载走应用自己登记的卸载程序（系统安装器、商店应用用系统的），它留下的另外清，见 `leftovers.rs`。
 
 use std::{
     collections::{HashMap, HashSet},
@@ -24,7 +24,9 @@ use windows::{
 use winreg::{RegKey, enums::*};
 
 use super::{
-    Job, apps_rules, once,
+    Job, apps_rules,
+    leftovers::Rest,
+    once,
     programs::{self, trouble},
     running,
     who::{self, Com, Held, take, text},
@@ -83,25 +85,41 @@ enum How {
     Store(String),
 }
 #[derive(Clone, Debug)]
-struct App {
+pub struct App {
     /// 程序在哪；商店应用是 `shell:AppsFolder\编号`；找不到程序的是文件夹，再没有就是 `uninstall:登记的名字`。
-    path: String,
-    id: String,
-    name: String,
-    version: String,
-    program: Option<String>,
-    folder: Option<String>,
+    pub path: String,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// 登记的是谁做的。
+    pub publisher: String,
+    pub program: Option<String>,
+    pub folder: Option<String>,
     icon: String,
     /// 它自己登记的大小，字节。
-    said: Option<u64>,
-    by_store: bool,
+    pub said: Option<u64>,
+    pub by_store: bool,
     how: How,
 }
-fn var(name: &str) -> Option<String> {
+impl App {
+    /// 它在卸载记录里的名字；商店应用是空的。
+    pub fn key(&self) -> &str {
+        match &self.how { How::Entry { key, .. } => key, How::Store(_) => "" }
+    }
+    /// 由系统装、由系统卸的那种，不一定是从商店来的。
+    pub fn in_store(&self) -> bool {
+        matches!(self.how, How::Store(_))
+    }
+    /// 给整台电脑装的，卸载要管理员。
+    pub fn for_all(&self) -> bool {
+        matches!(self.how, How::Entry { root, .. } if root == HKEY_LOCAL_MACHINE as isize)
+    }
+}
+pub fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 /// 大家共用的那几层文件夹。
-fn shared() -> Vec<String> {
+pub fn shared() -> Vec<String> {
     let profile = var("USERPROFILE").unwrap_or_default();
     let mut all: Vec<String> = ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP"].iter().filter_map(|name| var(name)).collect();
     all.extend(["Desktop", "Documents", "Downloads", r"AppData\Local\Programs", r"AppData\Local\Microsoft"].map(|part| format!("{profile}\\{part}")));
@@ -135,7 +153,7 @@ fn entries(menu: &[Item]) -> Vec<App> {
             let folder = written.or_else(|| program.as_deref().and_then(|path| Path::new(path).parent()).map(|place| place.to_string_lossy().into_owned()).filter(|place| apps_rules::own_folder(place, &shared)));
             let file = program.as_deref().and_then(|path| Path::new(path).file_name()).map(|file| file.to_string_lossy().to_lowercase());
             all.push(App {
-                path: program.clone().or_else(|| folder.clone()).unwrap_or_else(|| format!("uninstall:{key}")), id: file.unwrap_or_else(|| key.clone()), name, version: words("DisplayVersion"), program, folder, icon,
+                path: program.clone().or_else(|| folder.clone()).unwrap_or_else(|| format!("uninstall:{key}")), id: file.unwrap_or_else(|| key.clone()), name, version: words("DisplayVersion"), publisher: words("Publisher"), program, folder, icon,
                 said: Some(u64::from(number("EstimatedSize")) * 1024).filter(|size| *size > 0), by_store: false, how: How::Entry { root: root as isize, view, key, command },
             });
         }
@@ -159,7 +177,7 @@ fn packages(menu: &[Item]) -> windows::core::Result<Vec<App>> {
             let folder = one.InstalledLocation().and_then(|place| place.Path()).ok().map(|place| place.to_string());
             Ok(Some(App {
                 path: item.place.clone(), id: item.place[FOLDER.len()..].to_owned(), name: item.name.clone(), version: format!("{}.{}.{}.{}", v.Major, v.Minor, v.Build, v.Revision),
-                program: None, folder, icon: item.place.clone(), said: None, by_store: kind == PackageSignatureKind::Store, how: How::Store(id.FullName()?.to_string()),
+                publisher: String::new(), program: None, folder, icon: item.place.clone(), said: None, by_store: kind == PackageSignatureKind::Store, how: How::Store(id.FullName()?.to_string()),
             }))
         };
         // 一个装坏了的不影响别的
@@ -173,7 +191,7 @@ fn is_atlas(app: &App) -> bool {
     app.folder.as_ref().is_some_and(|folder| me.starts_with(&format!("{}\\", folder.to_lowercase())))
 }
 /// 自己装的全部，一个位置只留一条：同一个应用常常登记两遍。
-fn catalog() -> Vec<App> {
+pub fn catalog() -> Vec<App> {
     let _com = Com::new();
     let menu = menu();
     let mut seen = HashSet::new();
@@ -278,15 +296,19 @@ fn info(data: &Value, _: &Work) -> Done {
     let app = known(data["path"].as_str().filter(|path| !path.is_empty()).ok_or_else(|| trouble("failed:path"))?)?;
     let mut one = about(&app, &used());
     one["build"] = json!(app.program.as_ref().and_then(|path| programs::version(Path::new(path))).unwrap_or_else(|| app.version.clone()));
+    if let Some(team) = team(&app) {
+        one["team"] = json!(team);
+    }
+    Ok(one)
+}
+/// 谁签的名。
+pub fn team(app: &App) -> Option<String> {
     let team = match &app.how {
         // 完整名字最后一段是开发者的编号
         How::Store(name) => name.rsplit('_').next().map(str::to_owned),
         How::Entry { .. } => app.program.as_ref().and_then(|path| signer(Path::new(path))),
     };
-    if let Some(team) = team.filter(|team| !team.is_empty()) {
-        one["team"] = json!(team);
-    }
-    Ok(one)
+    team.filter(|team| !team.is_empty())
 }
 /// 程序文件里的签名写的是谁。只读出来，不查对不对；签在系统目录里的读不到。
 fn signer(path: &Path) -> Option<String> {
@@ -384,17 +406,18 @@ fn uninstall(command: &str, work: &Work) -> Result<(), Trouble> {
         sleep(Duration::from_millis(200));
     }
 }
-/// `{app, paths}`：`paths` 只能是应用自己。它留下的别的由它的卸载程序清，这里不碰。
-/// 先说 `{asking}`（要管理员时系统会问），再说 `{moved}` 或 `{failed, why}`。返回应用是不是没了。没有回收站可放，放不回去。
+/// `{app, paths}`：应用由它自己的卸载程序卸，放不回去；别的只能是 `apps.leftovers` 找出来的，进回收站，能放回去。
+/// 先说 `{asking}`（要管理员时系统会问），再一样样说 `{moved}` 或 `{failed, why}`。返回应用是不是没了。
+/// 应用没卸掉（多半是用户在它的卸载程序里点了取消），它的东西一样都不动。
 fn remove(data: &Value, work: &Work) -> Done {
     let path = data["app"].as_str().filter(|path| !path.is_empty()).ok_or_else(|| trouble("failed:app"))?;
     let paths: Vec<&str> = data["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if paths.is_empty() {
         return Err(trouble("failed:paths"));
     }
-    if paths.iter().any(|one| !one.eq_ignore_ascii_case(path)) {
-        return Err(trouble("denied:app"));
-    }
+    let more: Vec<&str> = paths.iter().copied().filter(|one| !one.eq_ignore_ascii_case(path)).collect();
+    let going = more.len() < paths.len();
+    let mut rest = Rest::of(data, path, &more)?;
     // 一次只卸一个：两个卸载程序一起跑，系统安装器会说正忙
     static TURN: Mutex<()> = Mutex::new(());
     let _turn = loop {
@@ -406,10 +429,25 @@ fn remove(data: &Value, work: &Work) -> Done {
         }
     };
     let app = known(path)?;
+    rest.check(&app, going, work);
+    if !going && rest.is_empty() {
+        return Ok(json!(false));
+    }
     leave(&app, work)?;
     if work.stopped() {
         return Err(trouble("failed:stopped"));
     }
+    // 卸了以后程序没了，图标先拿
+    let icon = if rest.is_empty() { None } else { app.program.as_deref().and_then(|place| programs::icon(place, 56)) }.unwrap_or_default();
+    if going && !take_off(&app, work) {
+        rest.spare(work);
+        return Ok(json!(false));
+    }
+    rest.clear(&app.name, icon, work)?;
+    Ok(json!(going))
+}
+/// 卸掉应用自己，返回是不是没了。
+fn take_off(app: &App, work: &Work) -> bool {
     let done = match &app.how {
         How::Entry { command, .. } if command.is_empty() => Err(trouble("failed:uninstall.none")),
         How::Entry { command, root, .. } => {
@@ -439,7 +477,7 @@ fn remove(data: &Value, work: &Work) -> Done {
     } else {
         work.say(json!({ "moved": app.path }));
     }
-    Ok(json!(!left))
+    !left
 }
 
 pub const JOBS: &[Job] = &[once("apps.installed", installed), once("apps.details", details), once("apps.info", info), once("apps.remove", remove)];

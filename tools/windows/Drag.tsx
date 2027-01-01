@@ -32,11 +32,11 @@ export function Drag(props: { screen: FrontWindow["screens"][number]; /** macOS 
   /** 换过几段的，再换回来还在。 */
   const kept = new Map<string, string[]>();
   const own = () => allSaved().filter((one) => "frame" in one);
-  const nameOf = (id: string) => own().find((one) => one.id === id)?.title ?? (FRAMES[id] ? titleOf(id) : say("不放", "Nothing"));
+  const nameOf = (id: string) => own().find((one) => one.id === id)?.title ?? (FRAMES[id] ? titleOf(id) : say("无", "None"));
   /** 这一格写什么。角上空着不是没反应，是照碰到的那条边放。 */
   const landsOn = (one: Spot) => {
     const id = placeAt(edges(), one);
-    return !sideOf(one) && !frameOf(id, own()) ? say("和旁边的边一样", "same as the edge") : nameOf(id);
+    return !sideOf(one) && !frameOf(id, own()) ? say("与相邻的边相同", "same as the edge") : nameOf(id);
   };
   const on = () => setting("edge") === true;
   const say1 = (one: Spot) => {
@@ -116,8 +116,8 @@ export function Drag(props: { screen: FrontWindow["screens"][number]; /** macOS 
               <View style={{ position: "absolute", left: 0, top: 0, ...size(), opacity: on() ? 1 : 0.45 }}>
                 <View style={{ position: "absolute", left: thick(), right: thick(), top: thick(), bottom: thick(), padding: 16, gap: 5, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
                   <If when={!shadow()}>
-                    <Text style={{ fontSize: 15, fontWeight: 600, textAlign: "center", color: page().text }}>{over() ? say(`${say1(over()!)}：${landsOn(over()!)}`, `${say1(over()!)}: ${landsOn(over()!)}`) : say("点一条边或一个角来改", "Click an edge or a corner to change it")}</Text>
-                    <Text style={{ fontSize: 12, lineHeight: 18, textAlign: "center", color: page().sub }}>{say("拖着窗口碰到那里，就会放成格子里画的样子", "Drag a window there and it lands as drawn")}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: 600, textAlign: "center", color: page().text }}>{over() ? say(`${say1(over()!)}：${landsOn(over()!)}`, `${say1(over()!)}: ${landsOn(over()!)}`) : say("点击一条边或一个角进行更改", "Click an edge or a corner to change it")}</Text>
+                    <Text style={{ fontSize: 12, lineHeight: 18, textAlign: "center", color: page().sub }}>{say("将窗口拖到该处，会按图示位置放置", "Drag a window there and it’s placed as shown")}</Text>
                   </If>
                 </View>
                 <If when={shadow()}>
@@ -159,8 +159,8 @@ export function Drag(props: { screen: FrontWindow["screens"][number]; /** macOS 
           }}
         </Monitor>
         <View style={{ minHeight: 34, gap: 12, flexDirection: "row", alignItems: "center" }}>
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, numberOfLines: 2, color: page().sub }}>{!on() ? say("“拖到屏幕边”关着，改好了也不起作用", "Dragging to an edge is off, so these do nothing yet") : say("几块屏幕用同一份。两块屏幕相接的那条边也能贴，指针在那里停一下就行", "All displays share these. The edge between two displays works too: pause the pointer there")}</Text>
-          <If when={before() || changed()}><Act title={before() ? say("换回我的", "Bring mine back") : say("全部恢复成原来的", "Reset all")} onPress={reset} /></If>
+          <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, numberOfLines: 2, color: page().sub }}>{!on() ? say("“拖到屏幕边缘”已关闭，更改暂不生效", "“Snap at screen edges” is off, so changes here have no effect yet") : say("所有屏幕共用此设置。两台显示器相接的边也可以使用，将指针停留片刻即可", "All displays share these. The edge between two displays works too: pause the pointer there")}</Text>
+          <If when={before() || changed()}><Act title={before() ? say("恢复我的设置", "Restore mine") : say("全部恢复默认", "Reset all")} onPress={reset} /></If>
         </View>
       </View>
 
@@ -169,45 +169,45 @@ export function Drag(props: { screen: FrontWindow["screens"][number]; /** macOS 
           <View style={{ paddingHorizontal: 14, paddingBottom: 26 }}>
             <If when={spot()} else={
               <>
-                <SideHead>{say("碰到屏幕边", "At a screen edge")}</SideHead>
-                <Card id="edge" title={say("拖到屏幕边就位", "Snap at screen edges")} note={say("抓住标题栏，碰到边上松手", "Drag a title bar to an edge and let go")} />
+                <SideHead>{say("屏幕边缘", "At a screen edge")}</SideHead>
+                <Card id="edge" title={say("拖到屏幕边缘", "Snap at screen edges")} note={say("拖动标题栏，到屏幕边缘松手", "Drag a title bar to an edge and release")} />
                 <If when={props.system}>
                   <View style={{ marginHorizontal: 10, marginVertical: 4, padding: 12, gap: 9, borderRadius: 10, alignItems: "flex-start", backgroundColor: page().water }}>
-                    <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{say("macOS 自己的贴靠开着，所以屏幕边现在归它管。想用这里的，在系统设置“窗口”里关掉“拖移窗口…”那两个开关。", "macOS tiling is on, so it handles the screen edges. To use these, turn off the two “Drag windows to…” switches under “Windows” in System Settings.")}</Text>
+                    <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{say("macOS 自带的平铺功能已开启，屏幕边缘目前由系统管理。如需使用此处的设置，请在系统设置的“窗口”中关闭两个“拖移窗口…”开关。", "macOS tiling is on, so it handles the screen edges. To use these, turn off the two “Drag windows to…” switches under “Windows” in System Settings.")}</Text>
                     <Act title={say("打开系统设置", "Open System Settings")} onPress={() => perform(() => windows.openTiling())} />
                   </View>
                 </If>
-                <Card id="assist" title={say("帮我填另一半", "Fill the other half")} note={say("贴到半屏后，选另一半放哪个窗口", "After a half, choose a window for the other one")} />
-                <SideHead>{say("拖到一半的时候", "While you drag")}</SideHead>
-                <Card id="center" title={say("居中线", "Center lines")} note={say("靠近屏幕正中时出线，松手就对准", "Lines appear near the middle. Let go to line up")} />
-                <Card id="areas" title={say("按住 ⇧ 放进自己的位置", "Hold ⇧ for your own positions")} note={own().length ? say(`你画的 ${own().length} 个位置会摆在屏幕上，拖到哪个就进哪个`, own().length === 1 ? "Your own position shows on the screen. Drop the window into it" : `Your ${own().length} positions show on the screen. Drop the window into one`) : say("先画一个自己的位置，再打开它", "Draw a position of your own first")} />
-                <If when={!own().length}><View style={{ paddingLeft: 91, flexDirection: "row" }}><Act symbol="plus" title={say("画一个", "Draw one")} onPress={() => props.draw()} /></View></If>
+                <Card id="assist" title={say("填充另一半", "Fill the other half")} note={say("贴靠到半屏后，选择另一半的窗口", "After filling one half, choose a window for the other")} />
+                <SideHead>{say("拖动时", "While you drag")}</SideHead>
+                <Card id="center" title={say("居中线", "Center lines")} note={say("靠近屏幕中央时显示参考线，松手即可对齐", "Lines appear near the center. Release to align")} />
+                <Card id="areas" title={say("按住 ⇧ 放入自定位置", "Hold ⇧ for your own positions")} note={own().length ? say(`屏幕上会显示你绘制的 ${own().length} 个位置，拖入即可放置`, own().length === 1 ? "Your own position shows on the screen. Drop the window into it" : `Your ${own().length} positions show on the screen. Drop the window into one`) : say("请先绘制一个位置，再开启此项", "Draw a position of your own first")} />
+                <If when={!own().length}><View style={{ paddingLeft: 91, flexDirection: "row" }}><Act symbol="plus" title={say("绘制位置", "Draw position")} onPress={() => props.draw()} /></View></If>
               </>
             }>
               {(one) => (
                 <>
                   <View style={{ marginTop: 12, paddingHorizontal: 10, height: 32, flexDirection: "row", alignItems: "center" }}>
-                    <Text role="header" style={{ flex: 1, fontSize: 15, fontWeight: 700, color: page().text }}>{say(`拖到${say1(one())}，放到`, say1(one()))}</Text>
-                    <Act title={say("好了", "Done")} onPress={() => spot.set(null)} />
+                    <Text role="header" style={{ flex: 1, fontSize: 15, fontWeight: 700, color: page().text }}>{say(`拖到${say1(one())}时，放置到`, say1(one()))}</Text>
+                    <Act title={say("完成", "Done")} onPress={() => spot.set(null)} />
                   </View>
                   <If when={sideOf(one())}>
                     {(side) => (
                       <View style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 12, flexDirection: "row", alignItems: "center" }}>
-                        <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("这条边分几段", "Split this edge into")}</Text>
-                        <Segments label={say("这条边分几段", "Split this edge into")} value={String(edges()[side()].length)} options={Array.from({ length: MOST }, (_, i) => ({ value: String(i + 1), title: String(i + 1) }))} onChange={(n) => void cut(Number(n))} />
+                        <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("此边的分段数", "Parts on this edge")}</Text>
+                        <Segments label={say("此边的分段数", "Parts on this edge")} value={String(edges()[side()].length)} options={Array.from({ length: MOST }, (_, i) => ({ value: String(i + 1), title: String(i + 1) }))} onChange={(n) => void cut(Number(n))} />
                       </View>
                     )}
                   </If>
-                  <View role="radiogroup" accessibilityLabel={say("放到哪", "Where it lands")}>
+                  <View role="radiogroup" accessibilityLabel={say("放置位置", "Placement")}>
                     <If when={own().length}>
-                      <SideHead>{say("自己的", "Yours")}</SideHead>
+                      <SideHead>{say("自定", "Custom")}</SideHead>
                       <Choices of={own().map((mine) => ({ id: mine.id, title: mine.title, frame: frameOf(mine.id, own()) }))} />
                     </If>
                     <Each of={GROUPS} key={([id]) => id}>
                       {(group) => (
                         <>
                           <SideHead>{group()[1]()}</SideHead>
-                          <Choices of={[...Object.keys(FRAMES).filter((id) => groupOf(id) === group()[0]).map((id) => ({ id, title: titleOf(id), frame: FRAMES[id] })), ...(group()[0] === "others" ? [{ id: "", title: sideOf(one()) ? say("不放", "Nothing") : say("和旁边的边一样", "Same as the edge") }] : [])]} />
+                          <Choices of={[...Object.keys(FRAMES).filter((id) => groupOf(id) === group()[0]).map((id) => ({ id, title: titleOf(id), frame: FRAMES[id] })), ...(group()[0] === "others" ? [{ id: "", title: sideOf(one()) ? say("无", "None") : say("与相邻的边相同", "Same as the edge") }] : [])]} />
                         </>
                       )}
                     </Each>

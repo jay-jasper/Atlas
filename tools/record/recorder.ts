@@ -80,16 +80,16 @@ export async function start(what?: What, quick = false): Promise<void> {
           parts.push(m.part);
           live.update((now) => now && { ...now, path: m.path ?? "" });
           made.update((n) => n + 1);
-          toast(say("写文件时出了错，刚才几秒可能没录上。前面的留着，正接着录进一个新文件", "There was a problem writing the file, so the last few seconds may be missing. Earlier video is kept, and recording continues in a new file"), true);
+          toast(say("写入文件时出错，最近几秒可能未录制。之前的内容已保留，正在继续录入新文件。", "There was a problem writing the file, so the last few seconds may be missing. Earlier video is kept, and recording continues in a new file."), true);
         }
         if (m.paused !== undefined) {
           const since = Date.now() - (m.at ?? 0) * 1000;
           live.update((now) => now && { ...now, since, held: m.paused ? (m.at ?? 0) : null });
-          activity.set({ id: "record", title: m.paused ? say("录屏暂停了", "Recording paused") : say("正在录屏", "Recording the screen"), since: m.paused ? undefined : since, command: "stop" });
+          activity.set({ id: "record", title: m.paused ? say("录屏已暂停", "Recording paused") : say("正在录屏", "Recording the screen"), since: m.paused ? undefined : since, command: "stop" });
         }
         if (m.making) {
           live.update((now) => now && { ...now, held: m.at ?? 0, making: true });
-          activity.set({ id: "record", title: say("正在合上摄像头", "Adding the camera") });
+          activity.set({ id: "record", title: say("正在合成摄像头画面", "Adding the camera to the video") });
         }
         if (m.over) idle();
         if (m.said) toast(m.said);
@@ -97,8 +97,8 @@ export async function start(what?: What, quick = false): Promise<void> {
         if (m.edit) openWindow("edit", { files: [m.edit] });
         if (m.file) {
           made.update((n) => n + 1);
-          if (parts.length) toast(say(`这次录成了 ${parts.length + 1} 段，都在录像库里`, `This recording is in ${parts.length + 1} parts, all in the library`));
-          if (m.because) toast(say(`录屏停了：${m.because}。前面的已经存好`, `Recording stopped: ${m.because}. What was recorded is saved`), true);
+          if (parts.length) toast(say(`这次录像分成了 ${parts.length + 1} 段，都在录像库里`, `This recording is in ${parts.length + 1} parts, all in the recording studio`));
+          if (m.because) toast(say(`录屏已停止：${m.because}。已录制的内容已保存。`, `Recording stopped: ${m.because}. Everything recorded so far is saved.`), true);
           if (edit) {
             next = m.file;
             // 先去剪，后面慢慢合。没合成的，录像库里用到时会再试
@@ -122,7 +122,7 @@ export async function start(what?: What, quick = false): Promise<void> {
 export const stop = async () => void (await helper?.send({ do: "stop" }));
 export const need = (what: string) => async () => {
   if (helper) await helper.send({ do: what });
-  else toast(say("现在没有在录", "Nothing is being recorded"), true);
+  else toast(say("当前没有在录制", "Nothing is being recorded"), true);
 };
 
 export interface Devices {
@@ -133,5 +133,5 @@ export const devices = () => program.json<Devices>("record", ["devices"]);
 /** 麦克风和摄像头的选项。选过的拔掉了也列着，不然看着像没选。 */
 export function choices(all: { id: string; name: string }[] | undefined, none: string, chosen: string): { value: string; title: string }[] {
   const list = [{ value: "", title: none }, ...(all ?? []).map((d) => ({ value: d.id, title: d.name }))];
-  return list.some((one) => one.value === chosen) ? list : [...list, { value: chosen, title: all ? say("选过的那个，现在没接上", "Your choice, not connected") : say("正在找设备", "Looking for devices") }];
+  return list.some((one) => one.value === chosen) ? list : [...list, { value: chosen, title: all ? say("所选设备未连接", "Chosen device, not connected") : say("正在查找设备", "Looking for devices") }];
 }

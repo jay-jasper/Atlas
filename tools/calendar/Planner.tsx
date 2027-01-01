@@ -90,7 +90,7 @@ export function Planner(props: { id?: string }) {
   const go = (day: number) => { close(); on.set(null); at.set(day); };
   const goTo = (e: Event) => { word.set(""); find(""); close(); at.set(startOf(e.start)); gaze.set(e.allDay ? null : { to: minutesOf(e.start) }); goal.set({ id: e.id, start: e.start }); };
   const write = (start: number, allDay: boolean, where: Point, end = allDay ? start : start + 3_600_000) => {
-    if (!target()) return toast(say("没有能写的日历", "No calendar can be written to"), true);
+    if (!target()) return toast(say("没有可写入的日历", "No writable calendar"), true);
     on.set(null);
     card.set({ ...where, draft: { words: "", literal: false, base: { start, end, allDay, repeat: "" }, calendar: target()!.id, place: "", notes: "" } });
   };
@@ -101,7 +101,7 @@ export function Planner(props: { id?: string }) {
   };
   /** 能撤销就不问；重复的要问删哪几次，有参加人的撤销带不回来，也问一句。 */
   const drop = (e: Event, at?: Point) => {
-    if (!e.writable) return toast(e.done === undefined ? say("这份日历只能看，不能删", "This calendar is read only") : say("提醒事项要去那边删", "Delete it in Reminders"), true);
+    if (!e.writable) return toast(e.done === undefined ? say("此日历为只读，无法删除", "This calendar is read only") : say("请在“提醒事项”中删除", "Delete it in Reminders"), true);
     if (e.repeats || e.guests) return openCard(e, true, at);
     void perform(() => remove(e));
   };
@@ -158,22 +158,22 @@ export function Planner(props: { id?: string }) {
     },
     look: (e, press) => { if (on()) on.set({ id: e.id, start: e.start }); openCard(e, false, press.pagePosition); },
     menu: (e, where) => popup(e.done !== undefined ? [
-      { label: e.done ? say("还没做完", "Not done yet") : say("做完了", "Mark as done"), symbol: "checkmark.circle", run: () => tickOff(e) },
-      { label: say("去提醒事项里改", "Edit in Reminders"), symbol: "checklist", run: openReminders },
+      { label: e.done ? say("标为未完成", "Mark as not done") : say("标为完成", "Mark as done"), symbol: "checkmark.circle", run: () => tickOff(e) },
+      { label: say("在提醒事项中编辑", "Edit in Reminders"), symbol: "checklist", run: openReminders },
     ] : [
       Boolean(e.link) && { label: say("加入会议", "Join meeting"), symbol: "video", run: () => enter(e) },
-      Boolean(e.link) && { label: say("复制会议链接", "Copy the meeting link"), symbol: "link", run: () => copyLink(e) },
+      Boolean(e.link) && { label: say("复制会议链接", "Copy meeting link"), symbol: "link", run: () => copyLink(e) },
       Boolean(e.link) && "-",
-      { label: say("看它", "Show details"), symbol: "info.circle", run: () => openCard(e, false, where) },
-      { label: say("复制时间", "Copy the time"), symbol: "doc.on.doc", run: async () => { await copyText(whenText({ ...e, repeat: "" })); toast(say("复制了时间", "Time copied")); } },
-      e.writable && { label: say("挪到明天", "Move a day later"), symbol: "arrow.right", run: () => tomorrow(e, where) },
+      { label: say("查看详情", "Show details"), symbol: "info.circle", run: () => openCard(e, false, where) },
+      { label: say("复制时间", "Copy time"), symbol: "doc.on.doc", run: async () => { await copyText(whenText({ ...e, repeat: "" })); toast(say("已复制时间", "Time copied")); } },
+      e.writable && { label: say("推后一天", "Move a day later"), symbol: "arrow.right", run: () => tomorrow(e, where) },
       e.writable && "-",
       e.writable && { label: say("删除", "Delete"), symbol: "trash", run: () => drop(e, where) },
     ], where),
     blank: (start, allDay, where) => popup([
       { label: allDay ? say("新建全天日程", "New all-day event") : say(`新建日程，${clock(start)} 开始`, `New event at ${clock(start)}`), symbol: "plus", run: () => write(start, allDay, where) },
       // 不去读剪贴板，只替用户按一下粘贴
-      { label: say("把复制的一句话贴成日程", "Paste a sentence as an event"), symbol: "doc.on.clipboard", run: () => { write(start, allDay, where); setTimeout(() => Menu.perform("paste"), 120); } },
+      { label: say("将复制的文字粘贴为日程", "Paste text as an event"), symbol: "doc.on.clipboard", run: () => { write(start, allDay, where); setTimeout(() => Menu.perform("paste"), 120); } },
     ], where),
     add: (start, allDay, where) => write(start, allDay, where),
     pull: (range, where) => {
@@ -239,14 +239,14 @@ export function Planner(props: { id?: string }) {
   keymap.bind("mod+z", () => void back(), { when: "notEditing", scope: "window" });
   keymap.bind("escape", () => (keys() ? keys.set(false) : card() || drag() || pulled() ? close() : on() ? on.set(null) : word.set("")), here);
   const title = () => text(mode() === "week" ? days()[3]! : at(), { year: "numeric", month: "long" });
-  const note = () => (fresh() ? say("下面是示例", "This is a sample") : mode() === "month" ? "" : mode() === "day" ? longDay(at()) : `${text(days()[0]!, { month: "long", day: "numeric" })} – ${text(days()[6]!, { month: "long", day: "numeric" })}`);
+  const note = () => (fresh() ? say("以下为示例", "This is a sample") : mode() === "month" ? "" : mode() === "day" ? longDay(at()) : `${text(days()[0]!, { month: "long", day: "numeric" })} – ${text(days()[6]!, { month: "long", day: "numeric" })}`);
   const turns = () => ({ day: [say("前一天", "Previous day"), say("后一天", "Next day")], week: [say("上一周", "Previous week"), say("下一周", "Next week")], month: [say("上个月", "Previous month"), say("下个月", "Next month")] })[mode()];
 
   return (
     <View style={{ flex: 1 }} onLayout={({ bounds }) => size.set(bounds.size)}>
       <Desk sideWidth={SIDE} foot={<SideItem title={say("快捷键", "Shortcuts")} symbol="keyboard" count="?" onPress={() => keys.set(true)} />} side={
         <>
-          <If when={allowed()}><View style={{ marginBottom: 8 }}><SearchBox handle={(node) => (finder = node)} label={say("搜全部日程", "Search all events")} value={word()} onChange={word.set} /></View></If>
+          <If when={allowed()}><View style={{ marginBottom: 8 }}><SearchBox handle={(node) => (finder = node)} label={say("搜索全部日程", "Search all events")} value={word()} onChange={word.set} /></View></If>
           <Small at={at()} today={today()} shown={mode() === "month" ? [] : days()} pick={(day) => { word.set(""); go(day); }} />
           <CalendarList />
         </>
@@ -257,12 +257,12 @@ export function Planner(props: { id?: string }) {
               <Act bare title={turns()[0]!} symbol="chevron.left" onPress={() => turn(-1)} />
               <Act title={say("今天", "Today")} onPress={() => go(today())} />
               <Act bare title={turns()[1]!} symbol="chevron.right" onPress={() => turn(1)} />
-              <Segments label={say("怎么看", "View")} value={mode()} options={[{ value: "day", title: say("日", "Day") }, { value: "week", title: say("周", "Week") }, { value: "month", title: say("月", "Month") }]} onChange={show} />
+              <Segments label={say("视图", "View")} value={mode()} options={[{ value: "day", title: say("日", "Day") }, { value: "week", title: say("周", "Week") }, { value: "month", title: say("月", "Month") }]} onChange={show} />
               <Act bare title={say("新建日程", "New event")} symbol="plus" disabled={!allowed() || !target()} onPress={blank} />
             </If>
           </DeskBar>
           <If when={fresh()}><Hello days={weekOf(today(), first())} column={(size().width - SIDE - GUTTER) / 7} today={today()} now={now()} /></If>
-          <If when={allowed() === false && asked()}><Nothing symbol="calendar" title={say("还看不到你的日历", "Your calendars aren’t visible yet")} note={noAccess().text}><Act strong title={noAccess().button} onPress={() => perform(noAccess().run)} /></Nothing></If>
+          <If when={allowed() === false && asked()}><Nothing symbol="calendar" title={say("尚无法读取你的日历", "Can’t read your calendars yet")} note={noAccess().text}><Act strong title={noAccess().button} onPress={() => perform(noAccess().run)} /></Nothing></If>
           <If when={allowed() !== false}>
             <If when={!word().trim()} else={<Results word={word().trim()} now={now()} open={goTo} />}>
               <Ahead open={goTo} />
@@ -319,23 +319,23 @@ function Ahead(props: { open: (e: Event) => void }) {
   const more = () => soon().filter((e) => !e.allDay && e.start > now() && startOf(e.start) === startOf(now()) && !same(one()?.event, e)).length;
   const wait = (e: Event) => {
     const n = Math.ceil((e.start - now()) / 60_000);
-    if (n <= 0) return say(`正在开，还剩 ${Math.max(1, Math.ceil((e.end - now()) / 60_000))} 分钟`, `On now, ${Math.max(1, Math.ceil((e.end - now()) / 60_000))} min left`);
+    if (n <= 0) return say(`进行中，还剩 ${Math.max(1, Math.ceil((e.end - now()) / 60_000))} 分钟`, `On now, ${Math.max(1, Math.ceil((e.end - now()) / 60_000))} min left`);
     return n < 60 ? say(`${n} 分钟后`, `in ${n} min`) : startOf(e.start) === startOf(now()) ? say(`${Math.round(n / 30) / 2} 小时后`, `in ${Math.round(n / 30) / 2} h`) : longDay(e.start);
   };
   return (
     <If when={calendars().length}>
-      <If when={one()?.event} else={<Text style={{ height: 30, paddingHorizontal: 22, fontSize: 13, lineHeight: 18, color: page().sub }}>{say("接下来一周没有日程", "Nothing in the next week")}</Text>}>
+      <If when={one()?.event} else={<Text style={{ height: 30, paddingHorizontal: 22, fontSize: 13, lineHeight: 18, color: page().sub }}>{say("接下来一周没有日程", "No events in the next week")}</Text>}>
         {(e) => (
           <View style={{ height: 52, marginHorizontal: 14, marginBottom: 6, paddingLeft: 8, paddingRight: 10, gap: 10, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: fade(accent(), 0.1) }}>
             <View role="button" accessibilityLabel={say(`接下来：${e().title}，${wait(e())}`, `Next: ${e().title}, ${wait(e())}`)} onPress={() => props.open(e())} hoverStyle={{ opacity: 0.7 }} style={{ flex: 1, height: 52, gap: 11, flexDirection: "row", alignItems: "center" }}>
               <View style={{ width: 4, height: 30, borderRadius: 2, backgroundColor: tint(e()) }} />
               <View style={{ flexShrink: 1, gap: 1 }}>
-                <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: 700, numberOfLines: 1, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
+                <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: 700, numberOfLines: 1, color: page().text }}>{e().title || say("未命名", "Untitled")}</Text>
                 <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().text }}>{[span(e()), wait(e()), e().place.startsWith("http") ? "" : e().place].filter(Boolean).join(say("，", ", "))}</Text>
               </View>
             </View>
-            <If when={more()}>{(n) => <Text style={{ fontSize: 12, color: page().sub }}>{say(`今天后面还有 ${n()} 场`, `${n()} more today`)}</Text>}</If>
-            <If when={e().link}><Act strong title={say("入会", "Join")} symbol="video" onPress={() => perform(() => enter(e()))} /></If>
+            <If when={more()}>{(n) => <Text style={{ fontSize: 12, color: page().sub }}>{say(`今天还有 ${n()} 场`, `${n()} more today`)}</Text>}</If>
+            <If when={e().link}><Act strong title={say("加入", "Join")} symbol="video" onPress={() => perform(() => enter(e()))} /></If>
           </View>
         )}
       </If>
@@ -353,13 +353,13 @@ function Days(props: { from: number; open: (e: Event) => void }) {
           {(day) => (
             <View style={{ gap: 2 }}>
               <Text role="header" style={{ paddingHorizontal: 10, paddingBottom: 6, fontSize: 15, fontWeight: 700, color: page().text }}>{longDay(day())}</Text>
-              <If when={on(day()).length} else={<Text style={{ paddingHorizontal: 10, fontSize: 13, color: page().sub }}>{say("没有日程", "Nothing planned")}</Text>}>
+              <If when={on(day()).length} else={<Text style={{ paddingHorizontal: 10, fontSize: 13, color: page().sub }}>{say("没有日程", "No events")}</Text>}>
                 <Each of={on(day())} key={(e) => `${e.id} ${e.start}`}>
                   {(e) => (
                     <View role="button" accessibilityLabel={`${longDay(day())} ${span(e())} ${e().title}`} onPress={() => props.open(e())} hoverStyle={{ backgroundColor: page().selected }} style={{ minHeight: 40, paddingHorizontal: 10, paddingVertical: 5, gap: 10, borderRadius: 9, flexDirection: "row", alignItems: "center" }}>
                       <View style={{ width: 4, height: 28, borderRadius: 2, backgroundColor: tint(e()) }} />
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 500, numberOfLines: 1, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
+                        <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: 500, numberOfLines: 1, color: page().text }}>{e().title || say("未命名", "Untitled")}</Text>
                         <Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{[span(e()), e().place.startsWith("http") ? "" : e().place].filter(Boolean).join(say("，", ", "))}</Text>
                       </View>
                     </View>
@@ -378,13 +378,13 @@ function Days(props: { from: number; open: (e: Event) => void }) {
 function Keys(props: { close: () => void }) {
   const label = (key: string) => keymap.label(key);
   const all: [string, string][] = [
-    ["← ↑ ↓ →", say("一场场走", "Walk through events")], [say("回车", "Return"), say("看选中的", "Show the selected one")], [label("backspace"), say("删掉选中的", "Delete the selected one")], ["J", say("进会", "Join the meeting")],
-    [say("空格", "Space"), say("给提醒事项打勾", "Tick off a reminder")], [label("mod+n"), say("新建日程", "New event")], [label("mod+z"), say("撤销", "Undo")], [label("mod+f"), say("搜全部日程", "Search all events")],
-    [`${label("mod+1")} 2 3`, say("日、周、月", "Day, week, month")], [label("mod+t"), say("回到今天", "Back to today")], [`${label("mod+[")} ${label("mod+]")}`, say("往前、往后翻", "Previous or next")], ["?", say("打开、关掉这张表", "Show or hide this list")],
+    ["← ↑ ↓ →", say("逐个浏览日程", "Move between events")], [say("回车", "Return"), say("查看选中的日程", "Show selected event")], [label("backspace"), say("删除选中的日程", "Delete selected event")], ["J", say("加入会议", "Join meeting")],
+    [say("空格", "Space"), say("勾选提醒事项", "Check off a reminder")], [label("mod+n"), say("新建日程", "New event")], [label("mod+z"), say("撤销", "Undo")], [label("mod+f"), say("搜索全部日程", "Search all events")],
+    [`${label("mod+1")} 2 3`, say("日、周、月", "Day, week, month")], [label("mod+t"), say("回到今天", "Back to today")], [`${label("mod+[")} ${label("mod+]")}`, say("上一页或下一页", "Previous or next")], ["?", say("显示或隐藏此列表", "Show or hide this list")],
   ];
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
-      <View role="button" accessibilityLabel={say("关掉", "Close")} onPress={props.close} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0, 0, 0, 0.22)" }} />
+      <View role="button" accessibilityLabel={say("关闭", "Close")} onPress={props.close} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(0, 0, 0, 0.22)" }} />
       <View role="dialog" style={{ width: 380, padding: 20, gap: 4, borderRadius: 18, backgroundColor: page().water, boxShadow: "0 18px 50px rgba(0, 0, 0, 0.3)" }}>
         <Text role="header" style={{ paddingBottom: 8, fontSize: 17, fontWeight: 700, color: page().text }}>{say("快捷键", "Shortcuts")}</Text>
         <Each of={all} key={(k) => k[1]}>{(k) => <View style={{ height: 27, flexDirection: "row", alignItems: "center" }}><Text style={{ width: 110, fontSize: 13, fontWeight: 600, color: page().text }}>{k()[0]}</Text><Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().sub }}>{k()[1]}</Text></View>}</Each>
@@ -401,12 +401,12 @@ function Hello(props: { days: number[]; column: number; today: number; now: numb
       <View style={{ position: "absolute", left: 24, right: 24, bottom: 28, alignItems: "center" }}>
         <View style={{ width: "100%", maxWidth: 460, padding: 22, gap: 14, borderRadius: 18, backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.1)}, 0 18px 50px rgba(0, 0, 0, 0.28)` }}>
           <View style={{ gap: 6 }}>
-            <Text role="header" style={{ fontSize: 17, lineHeight: 23, fontWeight: 700, color: page().text }}>{say("换成你自己的一周", "Make this your own week")}</Text>
+            <Text role="header" style={{ fontSize: 17, lineHeight: 23, fontWeight: 700, color: page().text }}>{say("显示你自己的日程", "Show your own events")}</Text>
             <Text style={{ fontSize: 13, lineHeight: 20, color: page().sub }}>{noAccess().text}</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Act strong title={noAccess().button} onPress={() => perform(noAccess().run)} />
-            <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("系统会再问你一次", "macOS will ask you once more")}</Text>
+            <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("系统会再次询问", "macOS will ask you again")}</Text>
           </View>
         </View>
       </View>
@@ -417,10 +417,10 @@ function Hello(props: { days: number[]; column: number; today: number; now: numb
 /** 搜到的，以后的在前面。 */
 function Results(props: { word: string; now: number; open: (e: Event) => void }) {
   const all = () => found() ?? [];
-  const groups = () => [{ title: say("接下来", "Coming up"), of: all().filter((e) => e.end >= props.now) }, { title: say("以前的", "Earlier"), of: all().filter((e) => e.end < props.now) }].filter((g) => g.of.length);
+  const groups = () => [{ title: say("接下来", "Coming up"), of: all().filter((e) => e.end >= props.now) }, { title: say("之前", "Earlier"), of: all().filter((e) => e.end < props.now) }].filter((g) => g.of.length);
   const year = (at: number) => new Date(at).getFullYear() !== new Date(props.now).getFullYear();
   return (
-    <If when={found() === null || all().length} else={<Nothing symbol="magnifyingglass" title={say(`没有“${props.word}”`, `No results for “${props.word}”`)} note={say("找了往前八年、往后四年的标题、地点和备注。没勾上的日历不找", "Searched titles, locations and notes from 8 years back to 4 years ahead, in the calendars you have checked")} />}>
+    <If when={found() === null || all().length} else={<Nothing symbol="magnifyingglass" title={say(`没有找到“${props.word}”`, `No results for “${props.word}”`)} note={say("已搜索过去 8 年到未来 4 年的标题、地点和备注，不包括未勾选的日历", "Searched titles, locations and notes from 8 years back to 4 years ahead, in the calendars you have checked")} />}>
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 22, paddingBottom: 28, gap: 2 }}>
           <Each of={groups()} key={(g) => g.title}>
@@ -436,8 +436,8 @@ function Results(props: { word: string; now: number; open: (e: Event) => void })
                       </View>
                       <View style={{ width: 4, height: 28, borderRadius: 2, backgroundColor: tint(e()) }} />
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 13, fontWeight: 500, numberOfLines: 1, color: page().text }}>{e().title || say("没有名字", "Untitled")}</Text>
-                        <Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 1, color: page().sub }}>{[e().calendar, e().place.startsWith("http") ? "" : e().place, e().repeats ? say("会重复，这是最近的一次", "repeats, nearest one shown") : ""].filter(Boolean).join(say("，", ", "))}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: 500, numberOfLines: 1, color: page().text }}>{e().title || say("未命名", "Untitled")}</Text>
+                        <Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 1, color: page().sub }}>{[e().calendar, e().place.startsWith("http") ? "" : e().place, e().repeats ? say("重复日程，显示最近的一次", "repeats, nearest one shown") : ""].filter(Boolean).join(say("，", ", "))}</Text>
                       </View>
                     </View>
                   )}

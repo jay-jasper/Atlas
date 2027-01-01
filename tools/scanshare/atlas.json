@@ -5,15 +5,15 @@
     "en": "Scan to share"
   },
   "summary": {
-    "zh": "手机扫一下就能和电脑互传文件和文字，手机上什么都不用装",
-    "en": "Scan with your phone to swap files and text. Nothing to install on the phone"
+    "zh": "手机扫码即可与电脑互传文件和文字，手机上无需安装应用",
+    "en": "Scan with your phone to send files and text both ways, with nothing to install on the phone"
   },
   "about": {
-    "zh": "电脑上显示一个二维码，手机扫一下，浏览器里就能互传文件和文字。手机不用装任何东西。\n\n只在同一个局域网里传，不经过别人的服务器。窗口一关，网页就没了。手机传来的存在“下载”里。",
-    "en": "Your computer shows a code. Scan it with your phone and send files and text both ways in the browser, with nothing to install on the phone.\n\nEverything stays on your local network. Close the window and the page is gone. Files from the phone go to Downloads."
+    "zh": "电脑上显示一个二维码，用手机扫描后，就能在浏览器里互传文件和文字。手机上无需安装应用。\n\n只在同一个局域网内传输，不经过其他服务器。关闭窗口后，网页随即失效。手机传来的文件保存在“下载”文件夹。",
+    "en": "Your computer shows a QR code. Scan it with your phone to send files and text both ways in the browser, with nothing to install on the phone.\n\nEverything stays on your local network. Close the window and the page stops working. Files from the phone are saved to Downloads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -108,7 +108,7 @@
     {
       "id": "send",
       "title": {
-        "zh": "把选中的给手机",
+        "zh": "将所选内容发送到手机",
         "en": "Send the selection to my phone"
       },
       "icon": "assets/send.svg",
@@ -121,13 +121,32 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "share",
+    "note": {
+      "zh": "点击显示二维码，传输时显示进度，完成后打勾。在 Mac 上，把文件拖到图标上即可发送到手机",
+      "en": "Click to show the QR code. The icon shows progress during a transfer and a checkmark when it’s done. On a Mac, drop files on the icon to send them to your phone"
+    },
+    "hears": [
+      "drop"
+    ],
+    "menu": [
+      {
+        "command": "share"
+      },
+      {
+        "command": "send"
+      }
+    ]
+  },
   "permissions": {
     "network.share": {
-      "zh": "窗口开着时在局域网里开一个临时网页，手机传来的存到“下载”",
+      "zh": "窗口打开时，在局域网内提供一个临时网页，并把手机传来的文件保存到“下载”",
       "en": "Opens a temporary page on your local network while the window is open, and saves what your phone sends to Downloads"
     },
     "selection.read": {
-      "zh": "发你选中的文件或文字",
+      "zh": "发送你选中的文件或文字",
       "en": "Sends the files or text you selected"
     },
     "clipboard.write": {

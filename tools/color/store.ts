@@ -39,7 +39,7 @@ export async function addPalette(name: string, colors: string[]): Promise<string
 export const changePalette = (id: string, change: (palette: Palette) => Palette) => palettes.set(palettes().map((p) => (p.id === id ? change(p) : p)));
 export const removePalette = (id: string) => palettes.set(palettes().filter((p) => p.id !== id));
 
-/** 在屏幕上点一个颜色，只有 Mac 能用；没点是 `null`。 */
+/** 在屏幕上点一个颜色；没点是 `null`。 */
 export async function fromScreen(): Promise<string | null> {
   const color = await screen.pickColor();
   return color && parseColor(color) ? color : null;
@@ -66,7 +66,7 @@ export interface Found {
 /** `clipboard`、`screen` 或者图片在哪。截屏时取消是 `null`。 */
 export async function readImage(from: string): Promise<Found | null> {
   const held = from === "clipboard" ? await clipboard.currentImage() : from === "screen" ? await screen.pick() : null;
-  if (from === "clipboard" && !held) throw new Error(say("剪贴板里没有图片", "There’s no image on the clipboard"));
+  if (from === "clipboard" && !held) throw new Error(say("剪贴板中没有图片", "There’s no image on the clipboard"));
   if (from === "screen" && !held) return null;
   const at = held ?? from;
   try {
@@ -90,6 +90,6 @@ export function judge(front: string, back: string) {
   return {
     front: toHex(top), back: toHex(under), better: better && toHex(better),
     // 往下取，4.498 不能写成 4.5
-    text: `${ratio >= BODY ? say("正文合格", "Good for body text") : ratio >= LARGE ? say("大字合格，正文不合格", "Good for large text only") : say("不合格", "Not readable enough")}${say("，", ", ")}${(Math.floor(ratio * 100) / 100).toFixed(2)} : 1`,
+    text: `${ratio >= BODY ? say("正文合格", "Readable as body text") : ratio >= LARGE ? say("仅大号文字合格", "Readable as large text only") : say("不合格", "Hard to read")}${say("，", ", ")}${(Math.floor(ratio * 100) / 100).toFixed(2)} : 1`,
   };
 }

@@ -19,6 +19,12 @@ name = "atlas-menu"
 path = "src/win/menu_main.rs"
 test = false
 
+# Claude Code 和 Codex 的钩子，不开黑窗口。只有 Windows 用，Mac 上是一段脚本
+[[bin]]
+name = "atlas-hook"
+path = "src/win/hook_main.rs"
+test = false
+
 [dependencies]
 base64 = "0.22"
 bytes = "1"
@@ -41,7 +47,7 @@ qrcode = { version = "0.15", default-features = false }
 notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 pinyin = { version = "0.10", default-features = false, features = ["plain"] }
 plist = "1"
 regex = "1"
@@ -65,7 +71,9 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDate", "NSDictionary", "NSError", "NSFileManager", "NSString", "NSURL", "NSValue"] }
 
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_DataTransfer", "Data_Pdf", "Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Devices_Radios", "Foundation", "Foundation_Collections", "Foundation_Numerics", "Globalization", "Graphics_Imaging", "Management_Deployment", "Media_Control", "Media_Core", "Media_Ocr", "Media_SpeechSynthesis", "Networking_Connectivity", "Storage", "Storage_Search", "Storage_Streams", "System_UserProfile", "UI", "UI_Notifications", "Wdk_System_SystemInformation", "Wdk_System_SystemServices", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Display", "Win32_Devices_FunctionDiscovery", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Media_KernelStreaming", "Win32_Media_MediaFoundation", "Win32_Media_Multimedia", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WiFi", "Win32_Networking_NetworkListManager", "Win32_Networking_WinInet", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_EventLog", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_TextServices", "Win32_UI_WindowsAndMessaging"] }
+# 截屏、录屏、接长图，和“截图”“录屏”两个工具共用
+capture_win = { path = "../../tools/shared/capture_win" }
+windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_DataTransfer", "Data_Pdf", "Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Enumeration", "Devices_Radios", "Foundation", "Foundation_Collections", "Foundation_Numerics", "Globalization", "Graphics_Imaging", "Management_Deployment", "Media_Control", "Media_Core", "Media_Ocr", "Media_SpeechSynthesis", "Networking_Connectivity", "Storage", "Storage_Search", "Storage_Streams", "System_UserProfile", "UI", "UI_Notifications", "Wdk_System_SystemInformation", "Wdk_System_SystemServices", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Display", "Win32_Devices_FunctionDiscovery", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Media_KernelStreaming", "Win32_Media_MediaFoundation", "Win32_Media_Multimedia", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WiFi", "Win32_Networking_NetworkListManager", "Win32_Networking_WinInet", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_EventLog", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Rpc", "Win32_System_Wmi", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_TextServices", "Win32_UI_WindowsAndMessaging"] }
 sysinfo = { version = "0.37", default-features = false, features = ["system", "user"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 winreg = "0.56"
@@ -77,6 +85,9 @@ windows-future = "0.3"
 # 去噪：RNNoise 的 Rust 版，模型也在里面。Mac 上只在测试里用
 nnnoiseless = { version = "0.5", default-features = false }
 windows-numerics = "0.3"
+# 本地模型（听写、抠图、翻译）：只是 ONNX Runtime 的接口，运行库用到时才下载、才载入，不链接进来。Mac 上只在测试里用
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-22", "load-dynamic", "std"] }
+bzip2 = "0.6"
 # PDF、认语言、分句、写 PNG：不挑系统，Mac 上只在测试里用
 lopdf = { version = "0.42", default-features = false }
 png = "0.18"
@@ -85,6 +96,8 @@ whatlang = "0.18"
 
 [target."cfg(not(windows))".dev-dependencies]
 lopdf = { version = "0.42", default-features = false }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-22", "load-dynamic", "std"] }
+bzip2 = "0.6"
 png = "0.18"
 unicode-segmentation = "1"
 whatlang = "0.18"

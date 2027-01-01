@@ -71,8 +71,8 @@ function OnlyIn(props: { id: string; apps: string }) {
   if (!here) void saveSetting(slot, appsOf({ apps: wanted }));
   return (
     <View style={{ flex: 1, gap: 7 }}>
-      <AppsSetting id={slot} label={say("只在这些应用里展开", "Expand only in these apps")} />
-      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("空着就在哪都展开。同一个缩写，写了应用的优先", "Leave it empty to expand everywhere. With the same keyword, the one with apps wins")}</Text>
+      <AppsSetting id={slot} label={say("仅在以下应用中展开", "Expand only in these apps")} />
+      <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("留空则在所有应用中展开。缩写相同时，指定了应用的片段优先", "Leave it empty to expand everywhere. If two snippets share a keyword, the one with apps takes priority")}</Text>
     </View>
   );
 }
@@ -145,10 +145,10 @@ export function Editor(props: EditorProps) {
   const asking = () => (declined().includes(id) ? [] : blanks(draft().body));
   const long = () => draft().body.length > LONGEST;
   const state = () =>
-    long() ? say(`${draft().body.length} 个字，最多 ${LONGEST} 个，超了没有存`, `${draft().body.length} characters. The limit is ${LONGEST}, so this isn’t saved`)
-      : draft() !== kept() ? say("正在写", "Editing")
-      : refusal(draft().keyword, id, draft().apps) ? say("缩写没有存", "Keyword not saved")
-      : stored() ? say("已存好", "Saved") : "";
+    long() ? say(`${draft().body.length} 个字符，最多 ${LONGEST} 个，超出上限，未保存`, `${draft().body.length} characters. The limit is ${LONGEST}, so this isn’t saved`)
+      : draft() !== kept() ? say("正在编辑", "Editing")
+      : refusal(draft().keyword, id, draft().apps) ? say("缩写未保存", "Keyword not saved")
+      : stored() ? say("已保存", "Saved") : "";
   const after = (run: () => Promise<unknown>) => perform(async () => {
     await flush();
     await run();
@@ -171,17 +171,17 @@ export function Editor(props: EditorProps) {
   /** 收起来的那几样里改过的，写成一句。 */
   const changed = () => [
     tagsOf(draft()).map((tag) => `#${tag}`).join(" "), draft().rich && say("带格式", "Formatted"),
-    draft().keyword && appsOf(draft()).length > 0 && (appsHere(draft()).length ? say(`只在 ${appsHere(draft()).length} 个应用里`, `Only in ${appsHere(draft()).length} apps`) : say("只限定了另一个系统的应用，这里都展开", "Limited to apps on another system. Expands everywhere here")), lettered() && draft().cased && say("跟着大小写变", "Matches case"),
+    draft().keyword && appsOf(draft()).length > 0 && (appsHere(draft()).length ? say(`仅在 ${appsHere(draft()).length} 个应用中`, `Limited to apps: ${appsHere(draft()).length}`) : say("仅限定了另一系统的应用，在此系统中均会展开", "Limited to apps on another system. Expands everywhere here")), lettered() && draft().cased && say("匹配大小写", "Matches case"),
   ].filter(Boolean).join(say("，", ", "));
 
   return (
     <View onLayout={({ bounds }) => low.set(bounds.size.height < LOW)} style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR, paddingLeft: 24, paddingRight: 14, gap: 4, alignItems: "center" }}>
-        <Act bare title={say("回到整张表", "Back to the full list")} symbol="chevron.left" onPress={props.back} />
+        <Act bare title={say("返回完整列表", "Back to full list")} symbol="chevron.left" onPress={props.back} />
         <Text role="status" style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{state()}</Text>
         <Act strong title={say("插入", "Insert")} symbol="arrow.turn.down.left" disabled={!draft().body || long()} onPress={insertIt} />
         <Act bare title={say("复制", "Copy")} symbol="doc.on.doc" disabled={!draft().body} onPress={() => perform(() => props.copy(draft()))} />
-        <Act bare title={say("再建一个一样的", "Duplicate")} symbol="plus.square.on.square" disabled={blank(draft())} onPress={() => after(() => props.twin(draft()))} />
+        <Act bare title={say("复制为新片段", "Duplicate")} symbol="plus.square.on.square" disabled={blank(draft())} onPress={() => after(() => props.twin(draft()))} />
         <Act bare title={stored()?.pinned ? say("取消置顶", "Unpin") : say("置顶", "Pin")} symbol={stored()?.pinned ? "pin.fill" : "pin"} on={stored()?.pinned === 1} disabled={!stored()} onPress={() => after(() => pin(id, !stored()?.pinned))} />
         <Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => after(() => props.drop(id))} />
       </TitleBar>
@@ -189,15 +189,15 @@ export function Editor(props: EditorProps) {
         <Input
           testID="name"
           autoCorrect={false}
-          accessibilityLabel={say("名字", "Name")}
-          placeholder={settle({ ...draft(), name: "" }).name || say("名字", "Name")}
+          accessibilityLabel={say("名称", "Name")}
+          placeholder={settle({ ...draft(), name: "" }).name || say("名称", "Name")}
           value={draft().name}
           onChange={({ value }) => set({ name: value })}
           style={{ height: 36, fontSize: 24, fontWeight: 700, color: page().text, placeholderColor: page().sub }}
         />
         <View style={{ marginTop: 4, height: 30, flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Input
-            testID="keyword" autoFocus={props.aim === "keyword"} autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("缩写", "Keyword")} placeholder={say("加个缩写，例如 ;dz", "Keyword, like ;addr")}
+            testID="keyword" autoFocus={props.aim === "keyword"} autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("缩写", "Keyword")} placeholder={say("添加缩写，例如 ;dz", "Keyword, such as ;addr")}
             value={draft().keyword} onChange={({ value }) => set({ keyword: value })}
             style={{ flex: 1, height: 28, fontSize: 15, fontWeight: 600, fontFamily: "ui-monospace", color: accent(), placeholderColor: page().sub }}
           />
@@ -208,15 +208,15 @@ export function Editor(props: EditorProps) {
           {(note) => (
             <View style={{ marginTop: 4, minHeight: 28, flexDirection: "row", alignItems: "center", gap: 7 }}>
               <If when={refused()}><Symbol name="exclamationmark.triangle.fill" size={13} color={accent()} /></If>
-              <Text testID="keyword-note" style={{ flexShrink: 1, fontSize: 12, lineHeight: 17, fontWeight: refused() ? 600 : 400, color: refused() ? page().text : page().sub }}>{refused() ? say(`${note()}，缩写没有存`, `${note()}, so it isn’t saved`) : note()}</Text>
-              <If when={rival()}>{(one) => <Act title={say("去看那一条", "Show it")} onPress={() => props.open(one().id)} />}</If>
+              <Text testID="keyword-note" style={{ flexShrink: 1, fontSize: 12, lineHeight: 17, fontWeight: refused() ? 600 : 400, color: refused() ? page().text : page().sub }}>{refused() ? say(`${note()}，缩写未保存`, `${note()}, so it isn’t saved`) : note()}</Text>
+              <If when={rival()}>{(one) => <Act title={say("查看该片段", "Show")} onPress={() => props.open(one().id)} />}</If>
             </View>
           )}
         </If>
         <If when={more()}>
           <View style={{ marginTop: 6, paddingVertical: 12, paddingHorizontal: 14, gap: 12, borderRadius: 10, backgroundColor: page().water }}>
             <Extra label={say("标签", "Tags")}>
-              <Input testID="tags" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("标签", "Tags")} placeholder={say("用逗号分开", "Separate with commas")} value={draft().tags} onChange={({ value }) => set({ tags: value })} style={{ flex: 1, height: 26, paddingHorizontal: 9, borderRadius: 7, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+              <Input testID="tags" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("标签", "Tags")} placeholder={say("用逗号分隔", "Separate with commas")} value={draft().tags} onChange={({ value }) => set({ tags: value })} style={{ flex: 1, height: 26, paddingHorizontal: 9, borderRadius: 7, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
             </Extra>
             <Extra label={say("带格式", "Formatted")}>
               <Toggle bare label={say("带格式", "Formatted")} value={draft().rich} onChange={(rich) => set({ rich })} />
@@ -225,8 +225,8 @@ export function Editor(props: EditorProps) {
             <If when={draft().keyword}>
               <If when={lettered()}>
                 <Extra label={say("大小写", "Case")}>
-                  <Toggle bare label={say("跟着打的大小写变", "Match the case I type")} value={draft().cased} onChange={(cased) => set({ cased })} />
-                  <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("缩写打成大写，结果也跟着大写", "Type the keyword in capitals to capitalize the text")}</Text>
+                  <Toggle bare label={say("匹配输入的大小写", "Match the case I type")} value={draft().cased} onChange={(cased) => set({ cased })} />
+                  <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("缩写大写时，结果也大写", "Type the keyword in capitals to capitalize the text")}</Text>
                 </Extra>
               </If>
               <Extra label={say("应用", "Apps")}><OnlyIn id={id} apps={draft().apps} /></Extra>
@@ -243,7 +243,7 @@ export function Editor(props: EditorProps) {
         autoCorrect={false}
         autoCapitalize="none"
         accessibilityLabel={say("内容", "Text")}
-        placeholder={say("写点什么。下面的变量点一下就放进来", "Write something. Click a placeholder below to add it")}
+        placeholder={say("输入内容。点击下方的变量即可插入", "Enter some text. Click a placeholder below to add it")}
         value={text.shown()}
         onChange={({ value }) => text.change(value)}
         onSelectionChange={text.moved}
@@ -273,18 +273,18 @@ function Proof(props: { low: boolean; draft: Draft; keyword: string; of: Seen; w
   const trying = signal(false);
   const can = () => Boolean(props.keyword && props.draft.body);
   const waits = () => (setting("when") ?? "now") !== "now" || (wordy(props.keyword[0]!) && setting("inside") !== true);
-  const hint = () => (!can() ? "" : !trying() ? say(`点进来打 ${props.keyword} 试试`, `Click and type ${props.keyword} to try it`) : waits() ? say("打完再按空格", "Then press Space") : props.draft.rich ? say("试打只看字，插入时带格式", "Plain here, formatted when inserted") : "");
+  const hint = () => (!can() ? "" : !trying() ? say(`点击后输入 ${props.keyword} 试用`, `Click and type ${props.keyword} to try it`) : waits() ? say("输入后按空格", "Then press Space") : props.draft.rich ? say("此处仅显示文字，插入时包含格式", "Plain here, formatted when inserted") : "");
   return (
     <View style={{ flex: 2, minHeight: props.low ? 104 : 150, borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
       <View style={{ paddingTop: 12, paddingHorizontal: 32, flexDirection: "row", gap: 12 }}>
-        <Text role="header" style={{ flex: 1, fontSize: 12, fontWeight: 600, color: page().sub }}>{say("展开以后", "When it expands")}</Text>
+        <Text role="header" style={{ flex: 1, fontSize: 12, fontWeight: 600, color: page().sub }}>{say("展开效果", "When it expands")}</Text>
         <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{hint()}</Text>
       </View>
       <If when={trying() && can()} else={
         <Scroll style={{ flex: 1 }}>
           <View
             role={can() ? "button" : undefined}
-            accessibilityLabel={can() ? say(`打 ${props.keyword} 试试`, `Type ${props.keyword} to try it`) : undefined}
+            accessibilityLabel={can() ? say(`输入 ${props.keyword} 试用`, `Type ${props.keyword} to try it`) : undefined}
             onPress={can() ? () => trying.set(true) : undefined}
             style={{ minHeight: 100, paddingHorizontal: 32, paddingTop: 8, paddingBottom: 18, gap: 10 }}
           >
@@ -292,14 +292,14 @@ function Proof(props: { low: boolean; draft: Draft; keyword: string; of: Seen; w
           </View>
         </Scroll>
       }>
-        <TryBox label={say(`在这里打 ${props.keyword}`, `Type ${props.keyword} here`)} all={() => [{ keyword: props.keyword, draft: props.draft }]} leave={() => trying.set(false)} />
+        <TryBox label={say(`在此输入 ${props.keyword}`, `Type ${props.keyword} here`)} all={() => [{ keyword: props.keyword, draft: props.draft }]} leave={() => trying.set(false)} />
       </If>
       <If when={props.wrong}>{(why) => <Text style={{ paddingHorizontal: 32, paddingBottom: 12, fontSize: 12, lineHeight: 18, color: page().text }}>{why()}</Text>}</If>
       <If when={props.asking.length}>
         <View style={{ paddingLeft: 32, paddingRight: 14, paddingBottom: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ flexShrink: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`${props.asking.slice(0, 3).join("、")} 是要填的吗？`, `Are ${props.asking.slice(0, 3).join(", ")} blanks to fill in?`)}</Text>
-          <Act title={say("换成插入前填", "Ask me each time")} onPress={props.adopt} />
-          <Act bare title={say("不用", "No")} symbol="xmark" onPress={props.decline} />
+          <Text style={{ flexShrink: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`${props.asking.slice(0, 3).join("、")} 是需要填写的内容吗？`, `Should ${props.asking.slice(0, 3).join(", ")} be filled in each time?`)}</Text>
+          <Act title={say("改为插入前填写", "Ask me each time")} onPress={props.adopt} />
+          <Act bare title={say("否", "No")} symbol="xmark" onPress={props.decline} />
         </View>
       </If>
     </View>

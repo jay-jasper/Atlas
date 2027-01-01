@@ -67,7 +67,7 @@ export async function showPins(): Promise<void> {
 export async function shoot(mode: string, more: { goal?: string; file?: string; files?: string[]; delay?: number; dress?: boolean } = {}, pinned?: string): Promise<void> {
   closePanel();
   const [goals, films] = await Promise.all([open(), tools.can([RECORD])]);
-  const long = setTimeout(() => activity.set({ id: "marking", title: say("截图还没做完", "Working on a capture") }), LONG_MS);
+  const long = setTimeout(() => activity.set({ id: "marking", title: say("正在处理截图", "Working on a capture") }), LONG_MS);
   const options = {
     ...saving(), ...more, goals: OWN + goals.join(""), keep: keeping(), delay: more.delay ?? (Number(setting("delay")) || 3), pointer: setting("pointer") === true, clear: setting("clear") !== false,
     after: setting<string>("after") ?? "copy", faces: setting("faces") !== false,
@@ -91,17 +91,17 @@ export const beautify = (file: string) => shoot("edit", { file, dress: true });
 async function follow(done: Done): Promise<void> {
   if (done.need) return openWindow("hello");
   if (done.to === "record") {
-    if (!(await tools.open(RECORD, {}))) toast(say("没能打开录屏", "Couldn’t open Screen recording"), true);
+    if (!(await tools.open(RECORD, {}))) toast(say("无法打开录屏", "Couldn’t open Screen recording"), true);
     return;
   }
   if (done.color) return toast(say(`已复制 ${done.color}`, `Copied ${done.color}`));
-  if (done.astray) toast(say("你选的文件夹写不进去，这张存到了 图片/Atlas", "Couldn’t write to your folder, so this one is in Pictures/Atlas"), true);
-  if (done.text !== undefined) return done.text ? toast(say(`已复制 ${done.text} 个字`, `Copied ${done.text} characters`)) : toast(say("没有认出文字，剪贴板没动", "No text found. The clipboard is unchanged"), true);
+  if (done.astray) toast(say("无法写入你选择的文件夹，这张截图已保存到“图片/Atlas”", "Couldn’t write to your folder, so this capture was saved in Pictures/Atlas"), true);
+  if (done.text !== undefined) return done.text ? toast(say(`已复制 ${done.text} 个字符`, `Copied ${done.text} characters`)) : toast(say("未识别到文字，剪贴板内容未更改", "No text found. The clipboard is unchanged"), true);
   const show = (said: string) => card({ add: done.file, kept: done.kept, said, frame: done.frame });
   switch (done.to) {
     case "c": return show(done.said ?? say("已复制", "Copied"));
-    case "s": return show(done.said ?? say("已存好", "Saved"));
-    case "draft": return show(done.said ?? say("没画完，点一下接着画", "Unfinished. Click to continue"));
+    case "s": return show(done.said ?? say("已保存", "Saved"));
+    case "draft": return show(done.said ?? say("标注未完成，点击继续", "Unfinished. Click to continue"));
     case "a": return edit(done.file);
     case "p": return pin(done.file, done.frame, !done.kept);
     case "b": return beautify(done.file);

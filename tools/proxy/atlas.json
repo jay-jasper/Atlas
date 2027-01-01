@@ -5,15 +5,15 @@
     "en": "Proxy switcher"
   },
   "summary": {
-    "zh": "一下打开、关掉或换一个代理，改完读回来确认",
-    "en": "Turn a proxy on, off or swap it, then confirm it really changed"
+    "zh": "快速打开、关闭或切换代理，更改后再次读取确认",
+    "en": "Turn a proxy on or off or switch to another, then confirm the change took effect"
   },
   "about": {
-    "zh": "存好几个代理，一下打开、关掉或换一个，不用进网络设置。\n\n改完会再读一遍，确认真的生效了才说好。",
-    "en": "Save several proxies and switch between them, or turn them off, without opening network settings.\n\nAfter each change it reads the setting back to make sure it really took effect."
+    "zh": "保存多个代理，随时打开、关闭或切换，不用进入网络设置。\n\n更改后会再次读取设置，确认生效后才提示完成。",
+    "en": "Save several proxies, then switch between them or turn them off without opening network settings.\n\nAfter each change, it reads the setting back to make sure it took effect."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "system",
   "platforms": [
     "macos",
@@ -24,7 +24,7 @@
     {
       "id": "toggle",
       "title": {
-        "zh": "打开或关掉代理",
+        "zh": "打开或关闭代理",
         "en": "Turn the proxy on or off"
       },
       "icon": "assets/toggle.svg",
@@ -40,7 +40,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "换代理",
+        "zh": "切换代理",
         "en": "Switch proxy"
       },
       "mode": "view",
@@ -55,7 +55,7 @@
     {
       "id": "edit",
       "title": {
-        "zh": "新加一个代理",
+        "zh": "添加代理",
         "en": "Add a proxy"
       },
       "mode": "view",
@@ -68,18 +68,49 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击打开或关闭代理，打开时图标变为实心，旁边显示代理名称。右键点击可切换代理。其他软件更改代理后，下次使用时才会更新",
+      "en": "Click to turn the proxy on or off. When it’s on, the icon is filled and shows the proxy’s name. Right-click to switch proxies. If another app changes the proxy, the icon updates the next time you use it"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "power"
+      },
+      {
+        "command": "list",
+        "title": {
+          "zh": "切换代理…",
+          "en": "Switch proxy…"
+        },
+        "symbol": "list.bullet"
+      },
+      "-",
+      {
+        "command": "edit",
+        "title": {
+          "zh": "添加代理…",
+          "en": "Add a proxy…"
+        },
+        "symbol": "plus"
+      }
+    ]
+  },
   "permissions": {
     "system.proxy": {
-      "zh": "读和改当前网络的代理设置",
+      "zh": "读取和更改当前网络的代理设置",
       "en": "Reads and changes the proxy of your current network"
     },
     "network.any": {
-      "zh": "切过去之前，先看代理软件开着没有",
+      "zh": "切换前，检查代理软件是否正在运行",
       "en": "Checks that the proxy app is running before switching to it"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制终端命令",
+      "en": "Copies the Terminal command"
     }
   }
 }

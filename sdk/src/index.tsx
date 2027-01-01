@@ -1,4 +1,4 @@
-// Atlas 工具的开发包，对应接口 1.8。
+// Atlas 工具的开发包，对应接口 1.9。
 export { ask, AtlasError, call, changeSetting, closePanel, colors, look, type Look, post, say, setProblem, setting, t, toast, why } from "./host";
 export {
   beforeLeaving, handleKeys,
@@ -6,6 +6,10 @@ export {
 } from "./tool";
 export { type Access, clipboard, type Content, type Copied, insert, queue, type Watching } from "./clipboard";
 export { db, type Step, type Value } from "./data";
+export { type Display, type DisplayControl, type DisplayEvents, type DisplayOptions, displays, type DisplayValues } from "./displays";
+export type { KeySounding, KeySoundFiles, KeySoundOptions } from "./keySounds";
+export { type Space, spaces, type SpacesNow } from "./spaces";
+export { table, type TableAbout, type TableCell, type TableColumn, type TableFilter, type TableFormat, type TableOptions, type TableSheet, type TableSort } from "./table";
 export { type Bundle, type Carried, type CarryOptions, type FileInfo, files, type FileStep, type Finding, openLink, type OpenedFile, type Skimmed, visit } from "./files";
 export { Answers, type AnswersProps, Editor, type EditorProps } from "./Answers";
 export { addAddress, copyText, type Result, results, type Selected, selection } from "./results";
@@ -28,7 +32,8 @@ export type { MadeFile, MakeOptions } from "./making";
 export { browser, type FindPages, type WebPage, type WebPages } from "./browser";
 export { messages, type TextCode } from "./messages";
 export { allowAddress, type DownloadOptions, type FeedPost, type Filled, net, type NetAnswer, type NetRequest, type Page, type S3Sign, secrets, type UploadOptions } from "./net";
-export { type From, type Guides, type Held, image, type ImageMake, type ImageStep, type MadeImage, keep, kept, type Measures, release, screen, type SeenLine, vision } from "./held";
+export { type From, type Held, image, type ImageMake, type ImageStep, type MadeImage, keep, kept, release, type SeenLine, vision } from "./held";
+export { type Filmed, type FilmedNow, type Filming, type FilmOptions, type FilmState, type Guides, type Measures, screen, type ShotArea, type ShotOptions, type ShotWhat } from "./screen";
 export { camera, type CameraLook } from "./camera";
 export { type ButtonDoes, type InApps, input, type InputEvents, type InputSource, type KeyboardOptions, type KeyRule, type Keys, type KeysLook, type Modifier, type MouseOptions, type Refused } from "./input";
 export { type Combo, parseKeys, showKeys } from "./keys";
@@ -42,11 +47,11 @@ export { type CaptionLook, captions, type PictureOptions, prompter, type Prompti
 export { type CalendarAccess, type CalendarEvent, type CalendarList, calendar, type EventFields, type EventRepeat, type Reminder, type ReminderFields, reminders } from "./calendar";
 export type { BatteryStats, BusyApp, BusyProgram, Gadget, NetCheck, NetSpeed, NetUsage, StatKind, Stats } from "./stats";
 export { type Island, type IslandContent, type IslandItem, openIsland, openShelf, type Shelf, type ShelfNews, type ShelfSettings } from "./panels";
-export { type AppMenuItem, type AppMenus, elements, type SystemShortcut, type Tray } from "./elements";
+export { type AppElement, type AppMenuItem, type AppMenus, type AppPage, type ElementRole, elements, type LookAt, type SystemShortcut, type Tray } from "./elements";
 export { type Box, type Overlay, overlay, type OverlayOptions, type OverlayPlace, type PointerLook, type ShortcutOptions, Tip, type Wallpaper } from "./overlay";
-export { type EnvChange, type EnvFolder, type EnvNow, type EnvVar, type Script, shell, type ShellDone, type ShellOptions } from "./shell";
+export { type EnvChange, type EnvFolder, type EnvNow, type EnvVar, type Script, shell, type Shortcut, shortcuts, type ShellDone, type ShellOptions } from "./shell";
 export { type Ended, program, type Ran, type Running, type RunOptions } from "./program";
-export { ai, type AiAnswer, AiError, type AiJob, type AiLink, type AiNow, type AiQuestion, type AiTurn, AiLine, AiTrouble } from "./ai";
+export { ai, type AiAnswer, AiError, type AiJob, type AiLink, type AiNow, type AiQuestion, type AiShape, type AiTool, type AiTurn, AiLine, AiTrouble } from "./ai";
 export { schedule } from "./schedule";
 export { widget, type WidgetRow } from "./widget";
 export { type BarColor, type BarContent, type BarIcon, type BarItem, type BarPart, menuBar } from "./menuBar";
@@ -60,6 +65,7 @@ export { List, type ListProps, type PickProps, usePick } from "./List";
 export { Floating, type FloatingProps, type Frame, frame } from "./frame";
 export { words } from "./words";
 export { isSecret, mask } from "./secret";
+export { signIn, type SignInOptions } from "./signin";
 export { accent, Act, type ActProps, BAR, Desk, DeskBar, fade, inkOn, Nothing, page, SearchBox, type SearchBoxProps, Segments, Sheet, SideHead, SideItem, type SideItemProps, Symbol } from "./Desk";
 export { Tune } from "./Tune";
 export { AppsSetting, Looks, openInAtlas, openSettings, saveSetting, SettingGroup, SettingRow, SettingsPage, Shortcuts } from "./Settings";

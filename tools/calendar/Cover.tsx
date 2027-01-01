@@ -47,17 +47,17 @@ function Call(props: { one: Calling; now: number; born: number; go?: () => void;
       <Text style={{ fontSize: 17, color: main ? "#1D1D1F" : "#FFFFFF" }}>{title}</Text>
     </View>
   );
-  const later = () => button(say("一分钟后再提醒", "Remind me in a minute"), props.later);
+  const later = () => button(say("1 分钟后提醒", "Remind me in 1 minute"), props.later);
   return (
     <View testID="call" macos={{ backdrop: { material: "fullScreenUI", blending: "behindWindow", state: "active" } }} style={{ flex: 1, opacity: on() ? 1 : 0, transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 250 }}>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, backgroundColor: "rgba(0,0,0,0.45)" }}>
         <Text style={{ fontSize: 24, fontWeight: 500, fontVariant: ["tabular-nums"], color: "#FFFFFF" }}>{seconds() > 0 ? say(`${seconds()} 秒后开始`, `Starts in ${seconds()} s`) : say("已经开始了", "It has started")}</Text>
         <Text role="header" style={{ maxWidth: 1000, paddingHorizontal: 60, fontSize: 52, lineHeight: 62, fontWeight: 700, textAlign: "center", numberOfLines: 3, color: "#FFFFFF" }}>{props.one.title}</Text>
         <Text style={{ fontSize: 20, marginBottom: 18, color: "rgba(255,255,255,0.7)" }}>{props.one.about}</Text>
-        <If when={props.go} else={<View style={{ flexDirection: "row", gap: 14 }}>{button(say("知道了", "Got it"), props.enough)}{later()}</View>}>
-          <View style={{ flexDirection: "row", gap: 14 }}>{button(say("加入会议", "Join"), () => props.go?.(), true)}{later()}{button(say("不参加", "Not joining"), props.enough)}</View>
+        <If when={props.go} else={<View style={{ flexDirection: "row", gap: 14 }}>{button(say("关闭", "Dismiss"), props.enough)}{later()}</View>}>
+          <View style={{ flexDirection: "row", gap: 14 }}>{button(say("加入会议", "Join"), () => props.go?.(), true)}{later()}{button(say("不加入", "Not joining"), props.enough)}</View>
         </If>
-        <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.55)" }}>{props.go ? say("回车 加入，Esc 一分钟后再提醒", "Return to join, Esc to be reminded in a minute") : say("回车 知道了，Esc 一分钟后再提醒", "Return for got it, Esc to be reminded in a minute")}</Text>
+        <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.55)" }}>{props.go ? say("按回车加入，按 Esc 1 分钟后提醒", "Press Return to join, or Esc to be reminded in 1 minute") : say("按回车关闭，按 Esc 1 分钟后提醒", "Press Return to dismiss, or Esc to be reminded in 1 minute")}</Text>
       </View>
     </View>
   );

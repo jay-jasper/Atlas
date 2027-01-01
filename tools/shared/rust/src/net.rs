@@ -34,17 +34,17 @@ pub fn send(request: RequestBuilder) -> Result<Response> {
 }
 pub fn body(answer: Response) -> Result<Vec<u8>> {
     let mut data = vec![];
-    answer.take(MOST).read_to_end(&mut data).map_err(|_| Problem::new("下到一半断了", "The connection dropped partway"))?;
+    answer.take(MOST).read_to_end(&mut data).map_err(|_| Problem::new("下载中断", "The connection dropped partway"))?;
     Ok(data)
 }
 impl From<reqwest::Error> for Problem {
     fn from(error: reqwest::Error) -> Self {
         Self(if error.is_timeout() {
-            say("等太久了，对方没有回应", "The server took too long to answer")
+            say("服务器响应超时", "The server took too long to answer")
         } else if error.is_connect() {
-            say("连不上。看看网络，或者网址对不对", "Couldn’t connect. Check your network and the address")
+            say("无法连接。请检查网络和网址", "Couldn’t connect. Check your network and the address")
         } else if error.is_redirect() {
-            say("对方一直在跳转", "The site keeps redirecting")
+            say("网站重定向次数过多", "The site keeps redirecting")
         } else {
             // 网址里可能有密钥，不写进报错
             error.without_url().to_string()

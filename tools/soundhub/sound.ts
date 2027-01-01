@@ -81,7 +81,7 @@ export function watchApps(): void {
 export async function toggleMic(): Promise<void> {
   const { muted, some } = await audio.muteMics();
   void sounds.play(muted ? (mac ? "Tink" : "Speech Off") : mac ? "Pop" : "Speech On").catch(() => {});
-  toast(muted ? (some ? say("麦克风静音了，有的设备不让关", "Microphone muted. Some devices don’t allow it") : say("麦克风静音了", "Microphone muted")) : say("麦克风打开了", "Microphone on"));
+  toast(muted ? (some ? say("麦克风已静音，部分设备不支持静音", "Microphone muted. Some devices don’t support it.") : say("麦克风已静音", "Microphone muted")) : say("麦克风已取消静音", "Microphone unmuted"));
 }
 export const setDevice = (way: Way, id: string, change: { use?: true; volume?: number; mute?: boolean }) => audio.setDevice(way, id, change);
 /** 一直用这个麦克风；空的是不固定。 */
@@ -129,7 +129,7 @@ function show(): void {
   widget.set({
     rows: [
       ...(out ? [{ id: "show", title: out.name, note: out.muted ? say("静音", "Muted") : out.volume === undefined ? "" : percent(out.volume) }] : []),
-      ...(mic ? [{ id: "mic", title: mic.name, note: mic.muted ? say("麦克风静音了", "Mic muted") : say("麦克风开着", "Mic on") }] : []),
+      ...(mic ? [{ id: "mic", title: mic.name, note: mic.muted ? say("麦克风已静音", "Mic muted") : say("麦克风已打开", "Mic on") }] : []),
       ...loud.map((a) => ({ id: a.id, title: a.name, image: a.icon || undefined, note: of(a.id).muted ? say("静音", "Muted") : percent(of(a.id).volume) })),
     ].slice(0, 5),
     empty: say("没有声音设备", "No sound devices"),

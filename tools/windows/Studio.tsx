@@ -92,9 +92,9 @@ export function Studio(props: StudioProps) {
       <If when={fresh() === false && !drawing()}>
         <DeskBar clear title={say("窗口管理", "Window management")}>
           <If when={(where() === "places" || where() === "drag") && screens().length > 1}>
-            <Segments label={say("哪块屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosen.set(Number(i))} />
+            <Segments label={say("屏幕", "Display")} value={String(at())} options={screens().map((_, i) => ({ value: String(i), title: say(`屏幕 ${i + 1}`, `Display ${i + 1}`) }))} onChange={(i) => chosen.set(Number(i))} />
           </If>
-          <Segments label={say("看哪一页", "Page")} value={where()} options={[{ value: "places", title: say("位置", "Positions") }, { value: "drag", title: say("拖动", "Dragging") }, { value: "layouts", title: say("布局", "Layouts") }, { value: "feel", title: say("手感和设置", "Feel and settings") }]} onChange={where.set} />
+          <Segments label={say("页面", "Page")} value={where()} options={[{ value: "places", title: say("位置", "Positions") }, { value: "drag", title: say("拖动", "Dragging") }, { value: "layouts", title: say("布局", "Layouts") }, { value: "feel", title: say("操作和设置", "Controls and settings") }]} onChange={where.set} />
         </DeskBar>
         <If when={denied() && where() !== "places"}><Allow slim /></If>
         <If when={where() === "places"}>

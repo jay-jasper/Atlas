@@ -56,10 +56,10 @@ export function EditDesk(props: { given?: string }) {
     <If when={file()} else={
       <Desk>
         <DeskBar clear title={say("剪辑台", "Editor")} />
-        <Nothing symbol="film" title={say("选一段录像来剪", "Choose a recording to edit")} note={say("上次改到哪都还在，录像本身不会动", "Your last changes are kept, and the recording itself never changes")}>
+        <Nothing symbol="film" title={say("选择要剪辑的录像", "Choose a recording to edit")} note={say("上次的修改都已保留，原录像不会更改", "Your last changes are kept, and the original recording never changes")}>
           <View style={{ gap: 8, flexDirection: "row" }}>
-            <Act strong title={say("选录像", "Choose a recording")} onPress={() => perform(pick)} />
-            <Act title={say("打开录像库", "Open the library")} onPress={() => openWindow("studio")} />
+            <Act strong title={say("选择录像…", "Choose recording…")} onPress={() => perform(pick)} />
+            <Act title={say("打开录像库", "Open recording studio")} onPress={() => openWindow("studio")} />
           </View>
         </Nothing>
       </Desk>
@@ -182,7 +182,7 @@ function Editor(props: { file: string }) {
   const here = () => partAt(edit()!.parts, at());
   const cutHere = () => {
     const parts = split(edit()!.parts, at());
-    if (parts) change({ parts }); else toast(say("这里剪不开，挪开一点再试", "Can’t cut here. Move a little and try again"), true);
+    if (parts) change({ parts }); else toast(say("无法在此处分割，请移开一点再试", "Can’t split here. Move a little and try again."), true);
   };
   const clip = (side: "from" | "to") => () => { const parts = trim(edit()!.parts, at(), side); if (parts) change({ parts }); };
   const drop = () => {
@@ -192,7 +192,7 @@ function Editor(props: { file: string }) {
     if (one?.kind === "hides") return bare(one.n);
     const { parts } = edit()!;
     if (here() < 0) return;
-    if (parts.length < 2) return toast(say("只有一段。先按 B 把不要的剪开", "There’s only one part. Press B to cut around what you don’t want"), true);
+    if (parts.length < 2) return toast(say("只有一个片段。请先按 B 分割出不需要的部分。", "There’s only one part. Press B to split off what you don’t want."), true);
     change({ parts: parts.filter((_, n) => n !== here()) });
   };
   const speed = (fast: number) => { if (here() >= 0) change({ parts: edit()!.parts.map((p, n) => (n === here() ? { ...p, speed: fast } : p)) }); };
@@ -201,7 +201,7 @@ function Editor(props: { file: string }) {
   const tighten = () => {
     const before = total(edit()!.parts);
     change({ parts: carve(edit()!.parts, idle()) });
-    toast(say(`短了 ${clock(before - total(edit()!.parts), true)}，⌘Z 放回来`, `${clock(before - total(edit()!.parts), true)} shorter. ⌘Z to put it back`));
+    toast(say(`已缩短 ${clock(before - total(edit()!.parts), true)}，按 ⌘Z 撤销`, `${clock(before - total(edit()!.parts), true)} shorter. Press ⌘Z to undo.`));
   };
   const widen = (next: number) => wide.set(Math.min(Math.max(next, 1), 20));
   const mute = () => { quiet.set(!quiet()); void helper?.send({ quiet: quiet() }); };
@@ -228,7 +228,7 @@ function Editor(props: { file: string }) {
   };
   const add = () => {
     const slot = room(edit()!.zooms, at(), info()!.seconds);
-    if (!slot) return toast(say("这一刻已经放大了", "It’s already zoomed in here"), true);
+    if (!slot) return toast(say("此处已有放大效果", "There’s already a zoom here"), true);
     const zooms = [...edit()!.zooms, { ...slot, x: 0.5, y: 0.5, scale: 1.8 }].sort((a, b) => a.from - b.from);
     change({ zooms });
     picked.set({ kind: "zooms", n: zooms.findIndex((z) => z.from === slot.from) });
@@ -252,7 +252,7 @@ function Editor(props: { file: string }) {
   const hide = () => {
     if (!info()!.face || !edit()!.face.show) return;
     const slot = room(edit()!.face.hides, at(), info()!.seconds);
-    if (!slot) return toast(say("这一刻已经藏起来了", "The camera is already hidden here"), true);
+    if (!slot) return toast(say("摄像头在此处已隐藏", "The camera is already hidden here"), true);
     const hides = [...edit()!.face.hides, slot].sort((a, b) => a.from - b.from);
     face({ hides });
     picked.set({ kind: "hides", n: hides.indexOf(slot) });
@@ -273,7 +273,7 @@ function Editor(props: { file: string }) {
       if (one?.failed) throw new Error(one.failed);
       out.set(one?.out ?? "");
       saved.update((n) => n + 1);
-      toast(say("成片存在录像旁边", "Saved next to the recording"));
+      toast(say("成片已保存在录像旁边", "Saved next to the recording"));
     } catch (error) {
       toast((error as Error).message, true);
     }
@@ -281,7 +281,7 @@ function Editor(props: { file: string }) {
     busy.set(null);
   };
   const hand = (id: string) => perform(async () => {
-    if (!(await tools.open(id, { files: [out()] }))) toast(say("没能打开那个工具", "Couldn’t open that tool"), true);
+    if (!(await tools.open(id, { files: [out()] }))) toast(say("未能打开所选工具", "Couldn’t open the tool"), true);
   });
 
   const idly = { scope: "window", when: "notEditing", overFocused: "pointer" } as const;
@@ -301,9 +301,9 @@ function Editor(props: { file: string }) {
         <If when={busy() !== null} else={
           <>
             <If when={out()}>
-              <Act title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => reveal(out()))} />
-              <If when={can()?.includes("atlas.video/gif")}><Act title={say("转 GIF", "Make GIF")} onPress={() => hand("atlas.video/gif")} /></If>
-              <If when={can()?.includes("atlas.video/shrink")}><Act title={say("压小", "Shrink")} onPress={() => hand("atlas.video/shrink")} /></If>
+              <Act title={say("在访达中显示", "Show in Finder")} onPress={() => perform(() => reveal(out()))} />
+              <If when={can()?.includes("atlas.video/gif")}><Act title={say("转为 GIF", "Make GIF")} onPress={() => hand("atlas.video/gif")} /></If>
+              <If when={can()?.includes("atlas.video/shrink")}><Act title={say("压缩", "Compress")} onPress={() => hand("atlas.video/shrink")} /></If>
             </If>
             <Hint text="⌘Z"><Act bare title={say("撤销", "Undo")} symbol="arrow.uturn.backward" disabled={!past().length} onPress={undo} /></Hint>
             <Hint text="⇧⌘Z"><Act bare title={say("重做", "Redo")} symbol="arrow.uturn.forward" disabled={!later().length} onPress={redo} /></Hint>
@@ -317,16 +317,16 @@ function Editor(props: { file: string }) {
           <Act title={say("取消", "Cancel")} onPress={() => stop?.()} />
         </If>
       </DeskBar>
-      <If when={edit()} else={<If when={problem()}>{(why) => <Nothing symbol="exclamationmark.triangle" title={say("这段录像打不开", "Can’t open this recording")} note={why()} />}</If>}>
+      <If when={edit()} else={<If when={problem()}>{(why) => <Nothing symbol="exclamationmark.triangle" title={say("无法打开这段录像", "Couldn’t open this recording")} note={why()} />}</If>}>
         {(now) => (
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
               <View style={{ flex: 1, minWidth: 0, marginLeft: EDGE, gap: 10 }}>
                 <View style={{ height: 28, flexDirection: "row", justifyContent: "center" }}>
-                  <Segments label={say("画面比例", "Shape")} value={String(now().style.ratio)} options={SHAPES.map(([v, title]) => ({ value: String(v), title: title || say("跟着录像", "As recorded") }))} onChange={(v) => change({ style: { ...now().style, ratio: Number(v) } })} />
+                  <Segments label={say("画面比例", "Aspect ratio")} value={String(now().style.ratio)} options={SHAPES.map(([v, title]) => ({ value: String(v), title: title || say("与录像相同", "As recorded") }))} onChange={(v) => change({ style: { ...now().style, ratio: Number(v) } })} />
                 </View>
                 <View onLayout={({ bounds }) => box.set(bounds.size)} onPress={({ position }) => aim(position.x, position.y)} style={{ flex: 1, minHeight: 0, borderRadius: 16, overflow: "hidden", alignItems: "center", justifyContent: "center", cursor: zoomed() === null ? "auto" : "crosshair", backgroundColor: page().water }}>
-                  <If when={image()}>{(src) => <Image src={src()} fadeDuration={0} accessibilityLabel={say("成片现在的样子", "How it looks now")} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />}</If>
+                  <If when={image()}>{(src) => <Image src={src()} fadeDuration={0} accessibilityLabel={say("成片预览", "Preview of the finished video")} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />}</If>
                   <If when={stage()}>
                     {(at0) => (
                       <View style={{ position: "absolute", ...at0(), pointerEvents: "box-none" }}>
@@ -344,8 +344,8 @@ function Editor(props: { file: string }) {
                     <If when={veil()} else={
                       <If when={gap()} else={<Whole info={info()!} edit={now()} change={change} face={face} hide={hide} />}>
                         {(h) => (
-                          <Piece title={say("这段没有摄像头", "Camera hidden here")} span={h()} close={() => picked.set(null)} note={say("拖时间轴上那一段的两头，改从哪到哪", "Drag the ends in the timeline to change when")}>
-                            <View style={{ flexDirection: "row" }}><Act title={say("让它露出来", "Show it again")} symbol="person.crop.circle" onPress={() => bare(picked()!.n)} /></View>
+                          <Piece title={say("这一段隐藏了摄像头", "Camera hidden in this part")} span={h()} close={() => picked.set(null)} note={say("拖动时间轴上这一段的两端，调整起止时间", "Drag its ends in the timeline to change when it starts and ends")}>
+                            <View style={{ flexDirection: "row" }}><Act title={say("重新显示", "Show again")} symbol="person.crop.circle" onPress={() => bare(picked()!.n)} /></View>
                           </Piece>
                         )}
                       </If>
@@ -360,19 +360,19 @@ function Editor(props: { file: string }) {
             </View>
             <View style={{ paddingHorizontal: EDGE, paddingTop: 12, paddingBottom: 16, gap: 10 }}>
               <View style={{ height: 32, gap: 8, flexDirection: "row", alignItems: "center" }}>
-                <Hint text={say("空格", "Space")}><Act strong bare title={playing() ? say("停下", "Pause") : say("播放", "Play")} symbol={playing() ? "pause.fill" : "play.fill"} onPress={play} /></Hint>
-                <Hint text="M"><Act bare title={quiet() ? say("试听放声音", "Unmute preview") : say("试听静音", "Mute preview")} symbol={quiet() ? "speaker.slash.fill" : "speaker.wave.2.fill"} onPress={mute} /></Hint>
+                <Hint text={say("空格", "Space")}><Act strong bare title={playing() ? say("暂停", "Pause") : say("播放", "Play")} symbol={playing() ? "pause.fill" : "play.fill"} onPress={play} /></Hint>
+                <Hint text="M"><Act bare title={quiet() ? say("打开预览声音", "Unmute preview") : say("预览静音", "Mute preview")} symbol={quiet() ? "speaker.slash.fill" : "speaker.wave.2.fill"} onPress={mute} /></Hint>
                 <Text style={{ minWidth: 104, fontSize: 13, fontVariant: ["tabular-nums"], color: page().text }}>{`${clock(at(), true)} / ${clock(info()!.seconds, true)}`}</Text>
-                <Hint text="B"><Act title={say("剪开", "Cut")} symbol="scissors" onPress={cutHere} /></Hint>
-                <Hint text="⌫"><Act bare title={picked() === null ? say("去掉这一段", "Remove this part") : say("去掉选中的", "Remove the selection")} symbol="trash" disabled={picked() === null && (now().parts.length < 2 || here() < 0)} onPress={drop} /></Hint>
-                <Hint text="1  2  4"><Device label={say("这一段的速度", "Speed of this part")} value={String(now().parts[here()]?.speed ?? 1)} options={[0.5, 1, 1.5, 2, 4, 8].map((v) => ({ value: String(v), title: `${v}×` }))} onChange={(v) => speed(Number(v))} /></Hint>
+                <Hint text="B"><Act title={say("分割", "Split")} symbol="scissors" onPress={cutHere} /></Hint>
+                <Hint text="⌫"><Act bare title={picked() === null ? say("删除这一段", "Delete this part") : say("删除所选项", "Delete selection")} symbol="trash" disabled={picked() === null && (now().parts.length < 2 || here() < 0)} onPress={drop} /></Hint>
+                <Hint text="1  2  4"><Device label={say("片段速度", "Part speed")} value={String(now().parts[here()]?.speed ?? 1)} options={[0.5, 1, 1.5, 2, 4, 8].map((v) => ({ value: String(v), title: `${v}×` }))} onChange={(v) => speed(Number(v))} /></Hint>
                 <Hint text="Z"><Act title={say("放大", "Zoom")} symbol="plus.magnifyingglass" onPress={add} /></Hint>
-                <Hint text="X"><Act title={say("遮住", "Cover")} symbol="eye.slash" onPress={cloak} /></Hint>
+                <Hint text="X"><Act title={say("遮挡", "Cover")} symbol="eye.slash" onPress={cloak} /></Hint>
                 <View style={{ flex: 1 }} />
-                <If when={idle().length}><Act title={say(`剪掉 ${idle().length} 处停顿`, `Cut ${idle().length} pauses`)} symbol="arrow.right.and.line.vertical.and.arrow.left" onPress={tighten} /></If>
+                <If when={idle().length}><Act title={say(`剪掉 ${idle().length} 处停顿`, `Cut ${idle().length} ${idle().length === 1 ? "pause" : "pauses"}`)} symbol="arrow.right.and.line.vertical.and.arrow.left" onPress={tighten} /></If>
                 <Text style={{ fontSize: 12, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`成片 ${clock(total(now().parts))}`, `${clock(total(now().parts))} long`)}</Text>
-                <Hint text="⌘−"><Act bare title={say("时间轴缩小", "Zoom timeline out")} symbol="minus" disabled={wide() <= 1} onPress={() => widen(wide() / 1.5)} /></Hint>
-                <Hint text="⌘+"><Act bare title={say("时间轴放大", "Zoom timeline in")} symbol="plus" onPress={() => widen(wide() * 1.5)} /></Hint>
+                <Hint text="⌘−"><Act bare title={say("缩小时间轴", "Zoom timeline out")} symbol="minus" disabled={wide() <= 1} onPress={() => widen(wide() / 1.5)} /></Hint>
+                <Hint text="⌘+"><Act bare title={say("放大时间轴", "Zoom timeline in")} symbol="plus" onPress={() => widen(wide() * 1.5)} /></Hint>
               </View>
               <Lanes length={info()!.seconds} chapters={info()!.chapters} strip={strip().image} parts={now().parts} zooms={now().zooms} masks={now().masks} hides={info()!.face && now().face.show ? now().face.hides : []} at={at()} picked={picked()} wide={wide()} onWide={widen} seek={seek}
                 change={({ hides, ...next }) => change(hides ? { ...next, face: { ...edit()!.face, hides } } : next)}
@@ -423,8 +423,8 @@ function FaceBox(props: { at: Layout; box: Box; frame: Frame; change: (next: Par
   const pull = dragged({ grab, move: (dx) => props.change(faceSized(props.at, old, dx / props.frame.width)) });
   return (
     <View style={{ ...at(props.box, props.frame), pointerEvents: "box-none" }}>
-      <View {...slide} role="button" accessibilityLabel={say("摄像头，拖着换地方", "Camera. Drag to move it")} hoverStyle={{ boxShadow: `0 0 0 2px ${accent()}` }} style={{ width: "100%", height: "100%", borderRadius: props.at.shape === "circle" ? 9999 : 10, cursor: "move" }} />
-      <View {...pull} role="adjustable" accessibilityLabel={say("拖它改摄像头的大小", "Drag to resize the camera")} style={{ position: "absolute", right: inset(), bottom: inset(), width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: "nwse-resize" }}><View style={DOT} /></View>
+      <View {...slide} role="button" accessibilityLabel={say("摄像头，拖动以移动", "Camera. Drag to move it")} hoverStyle={{ boxShadow: `0 0 0 2px ${accent()}` }} style={{ width: "100%", height: "100%", borderRadius: props.at.shape === "circle" ? 9999 : 10, cursor: "move" }} />
+      <View {...pull} role="adjustable" accessibilityLabel={say("拖动以调整摄像头大小", "Drag to resize the camera")} style={{ position: "absolute", right: inset(), bottom: inset(), width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: "nwse-resize" }}><View style={DOT} /></View>
     </View>
   );
 }
@@ -437,11 +437,11 @@ function MaskBox(props: { at: Layout; mask: Mask; frame: Frame; change: (next: M
   const slide = dragged({ grab, move: (dx, dy) => props.change(moved(old, ...far(dx, dy))) });
   return (
     <View style={{ ...at(shown(props.at, [props.mask.x, props.mask.y, props.mask.w, props.mask.h]), props.frame), pointerEvents: "box-none" }}>
-      <View {...slide} role="button" accessibilityLabel={say("遮住的地方，拖着挪", "Covered area. Drag to move it")} style={{ width: "100%", height: "100%", cursor: "move", boxShadow: `0 0 0 1.5px ${accent()}, 0 0 0 2.5px rgba(0, 0, 0, 0.35)` }} />
+      <View {...slide} role="button" accessibilityLabel={say("遮挡区域，拖动以移动", "Covered area. Drag to move it")} style={{ width: "100%", height: "100%", cursor: "move", boxShadow: `0 0 0 1.5px ${accent()}, 0 0 0 2.5px rgba(0, 0, 0, 0.35)` }} />
       <Each of={CORNERS}>
         {(corner) => {
           const pull = dragged({ grab, move: (dx, dy) => props.change(pulled(old, corner(), ...far(dx, dy))) });
-          return <View {...pull} accessibilityLabel={say("拖它改遮多大", "Drag to resize the covered area")} style={{ position: "absolute", [corner().endsWith("l") ? "left" : "right"]: -11, [corner().startsWith("t") ? "top" : "bottom"]: -11, width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: corner() === "tl" || corner() === "br" ? "nwse-resize" : "nesw-resize" }}><View style={DOT} /></View>;
+          return <View {...pull} accessibilityLabel={say("拖动以调整遮挡区域大小", "Drag to resize the covered area")} style={{ position: "absolute", [corner().endsWith("l") ? "left" : "right"]: -11, [corner().startsWith("t") ? "top" : "bottom"]: -11, width: 22, height: 22, alignItems: "center", justifyContent: "center", cursor: corner() === "tl" || corner() === "br" ? "nwse-resize" : "nesw-resize" }}><View style={DOT} /></View>;
         }}
       </Each>
     </View>
@@ -453,7 +453,7 @@ function Piece(props: { title: string; span: Span; note: string; close: () => vo
     <View style={{ gap: 10 }}>
       <View style={{ height: 28, flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1 }}><Head>{props.title}</Head></View>
-        <Act bare title={say("改整段的样子", "Back to the whole video")} symbol="xmark" onPress={props.close} />
+        <Act bare title={say("返回整体设置", "Back to video settings")} symbol="xmark" onPress={props.close} />
       </View>
       <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{`${clock(props.span.from, true)} – ${clock(props.span.to, true)}`}</Text>
       {props.children}
@@ -466,9 +466,9 @@ const INKS: [string, string, string][] = [["#1E1F22", "深灰", "Dark gray"], ["
 function Cloak(props: { mask: Mask; change: (next: Partial<Mask> | null) => void; close: () => void }) {
   const solid = () => props.mask.fill !== "blur";
   return (
-    <Piece title={say("遮住的地方", "Covered area")} span={props.mask} close={props.close} note={say("在画面上拖框换地方、改大小；拖时间轴上的两头，改从哪到哪。导出以后遮住的内容找不回来，原来的录像里还有", "Drag the box on the picture to move or resize it, and the ends in the timeline to change when. What’s covered can’t be recovered from the exported video, but it’s still in the original recording")}>
+    <Piece title={say("遮挡区域", "Covered area")} span={props.mask} close={props.close} note={say("在画面上拖动方框可移动位置、调整大小；拖动时间轴上的两端可调整起止时间。导出后的视频无法恢复被遮挡的内容，原录像里仍然保留。", "Drag the box on the picture to move or resize it, and its ends in the timeline to change when it starts and ends. What’s covered can’t be recovered from the exported video, but it’s still in the original recording.")}>
       <View style={{ flexDirection: "row" }}>
-        <Segments label={say("怎么遮", "How")} value={solid() ? "solid" : "blur"} options={[{ value: "blur", title: say("模糊", "Blur") }, { value: "solid", title: say("实色", "Solid color") }]} onChange={(v) => props.change({ fill: v === "blur" ? "blur" : INKS[0]![0] })} />
+        <Segments label={say("遮挡方式", "Style")} value={solid() ? "solid" : "blur"} options={[{ value: "blur", title: say("模糊", "Blur") }, { value: "solid", title: say("纯色", "Solid color") }]} onChange={(v) => props.change({ fill: v === "blur" ? "blur" : INKS[0]![0] })} />
       </View>
       <If when={solid()}>
         <View role="radiogroup" accessibilityLabel={say("颜色", "Color")} style={{ paddingVertical: 4, gap: 9, flexDirection: "row" }}>
@@ -477,7 +477,7 @@ function Cloak(props: { mask: Mask; change: (next: Partial<Mask> | null) => void
           </Each>
         </View>
       </If>
-      <View style={{ flexDirection: "row" }}><Act title={say("不遮了", "Remove")} symbol="trash" onPress={() => props.change(null)} /></View>
+      <View style={{ flexDirection: "row" }}><Act title={say("移除遮挡", "Remove cover")} symbol="trash" onPress={() => props.change(null)} /></View>
     </Piece>
   );
 }
@@ -494,9 +494,9 @@ function Voice(props: { kind: string; value: { loud: number; off: boolean }; cha
         <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{off() ? say("静音", "Muted") : `${Math.round(props.value.loud * 100)}%`}</Text>
       </View>
       <View style={{ height: 28, gap: 8, flexDirection: "row", alignItems: "center" }}>
-        <Act bare title={off() ? say(`打开${name}`, `Unmute ${name.toLowerCase()}`) : say(`关掉${name}`, `Mute ${name.toLowerCase()}`)} symbol={off() ? "speaker.slash.fill" : symbol} onPress={() => props.change({ ...props.value, off: !off() })} />
+        <Act bare title={off() ? say(`取消静音${name}`, `Unmute ${name.toLowerCase()}`) : say(`静音${name}`, `Mute ${name.toLowerCase()}`)} symbol={off() ? "speaker.slash.fill" : symbol} onPress={() => props.change({ ...props.value, off: !off() })} />
         <Slider
-          accessibilityLabel={say(`${name}多大`, `${name} volume`)} min={0} max={200} step={5} value={Math.round(props.value.loud * 100)}
+          accessibilityLabel={say(`${name}的音量`, `${name} volume`)} min={0} max={200} step={5} value={Math.round(props.value.loud * 100)}
           onChange={({ value }) => props.change({ loud: (value as number) / 100, off: false })}
           style={{ flex: 1, opacity: off() ? 0.4 : 1 }} trackStyle={{ height: 24, justifyContent: "center" }}
           indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: page().selected }} rangeStyle={{ borderRadius: 2, backgroundColor: accent() }}
@@ -507,20 +507,20 @@ function Voice(props: { kind: string; value: { loud: number; off: boolean }; cha
   );
 }
 
-const WHERE: [FaceLook["spot"], string, string][] = [["", "录的时候的位置", "Where it was"], ["tl", "左上角", "Top left"], ["tr", "右上角", "Top right"], ["bl", "左下角", "Bottom left"], ["br", "右下角", "Bottom right"]];
-const BIG: [number, string, string][] = [[0, "录的时候那么大", "As recorded"], [0.18, "小", "Small"], [0.28, "中", "Medium"], [0.42, "大", "Large"]];
+const WHERE: [FaceLook["spot"], string, string][] = [["", "录制时的位置", "As recorded"], ["tl", "左上角", "Top left"], ["tr", "右上角", "Top right"], ["bl", "左下角", "Bottom left"], ["br", "右下角", "Bottom right"]];
+const BIG: [number, string, string][] = [[0, "录制时的大小", "As recorded"], [0.18, "小", "Small"], [0.28, "中", "Medium"], [0.42, "大", "Large"]];
 /** 摄像头怎么放。 */
 function FacePart(props: { face: FaceLook; change: (next: Partial<FaceLook>) => void; hide: () => void }) {
-  const spots = () => [...(props.face.spot === "own" ? [{ value: "own", title: say("自己拖的地方", "Where you put it") }] : []), ...WHERE.map(([value, zh, en]) => ({ value: value as string, title: say(zh, en) }))];
-  const sizes = () => [...(BIG.some(([v]) => v === props.face.size) ? [] : [{ value: String(props.face.size), title: say("自己拖的大小", "Your size") }]), ...BIG.map(([v, zh, en]) => ({ value: String(v), title: say(zh, en) }))];
+  const spots = () => [...(props.face.spot === "own" ? [{ value: "own", title: say("自定位置", "Custom position") }] : []), ...WHERE.map(([value, zh, en]) => ({ value: value as string, title: say(zh, en) }))];
+  const sizes = () => [...(BIG.some(([v]) => v === props.face.size) ? [] : [{ value: String(props.face.size), title: say("自定大小", "Custom size") }]), ...BIG.map(([v, zh, en]) => ({ value: String(v), title: say(zh, en) }))];
   return (
     <View style={{ gap: 8 }}>
-      <Toggle label={say("露出摄像头", "Show the camera")} value={props.face.show} onChange={(show) => props.change({ show })} />
+      <Toggle label={say("显示摄像头", "Show the camera")} value={props.face.show} onChange={(show) => props.change({ show })} />
       <If when={props.face.show}>
         <Row label={say("位置", "Position")}><Device label={say("位置", "Position")} value={props.face.spot} options={spots()} onChange={(spot) => props.change({ spot: spot as FaceLook["spot"] })} /></Row>
         <Row label={say("大小", "Size")}><Device label={say("大小", "Size")} value={String(props.face.size)} options={sizes()} onChange={(size) => props.change({ size: Number(size) })} /></Row>
-        <Row label={say("形状", "Shape")}><Device label={say("形状", "Shape")} value={props.face.shape} options={[["", "录的时候那样", "As recorded"], ["circle", "圆", "Circle"], ["square", "方", "Square"], ["wide", "长方", "Wide"]].map(([value, zh, en]) => ({ value: value!, title: say(zh!, en!) }))} onChange={(shape) => props.change({ shape: shape as FaceLook["shape"] })} /></Row>
-        <View style={{ flexDirection: "row" }}><Hint text="H"><Act title={say("从这一刻起藏一会儿", "Hide it for a moment")} symbol="person.crop.circle.badge.xmark" onPress={props.hide} /></Hint></View>
+        <Row label={say("形状", "Shape")}><Device label={say("形状", "Shape")} value={props.face.shape} options={[["", "录制时的形状", "As recorded"], ["circle", "圆形", "Circle"], ["square", "方形", "Square"], ["wide", "长方形", "Wide"]].map(([value, zh, en]) => ({ value: value!, title: say(zh!, en!) }))} onChange={(shape) => props.change({ shape: shape as FaceLook["shape"] })} /></Row>
+        <View style={{ flexDirection: "row" }}><Hint text="H"><Act title={say("从此处起隐藏一段", "Hide from here for a while")} symbol="person.crop.circle.badge.xmark" onPress={props.hide} /></Hint></View>
       </If>
     </View>
   );
@@ -541,10 +541,10 @@ function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) =>
       <View style={{ gap: 10 }}>
         <Head>{say("背景", "Backdrop")}</Head>
         <Backs value={props.edit.style.back} onChange={(back) => style({ back })} />
-        <Line label={say("留白", "Padding")} value={props.edit.style.pad} options={[[0, say("没有", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]]} onChange={(pad) => style({ pad })} />
+        <Line label={say("留白", "Padding")} value={props.edit.style.pad} options={[[0, say("无", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]]} onChange={(pad) => style({ pad })} />
         <Line label={say("圆角", "Corners")} value={props.edit.style.radius} options={[[0, say("直角", "Square")], [0.015, say("小", "Small")], [0.035, say("大", "Large")]]} onChange={(radius) => style({ radius })} />
-        <Line label={say("阴影", "Shadow")} value={props.edit.style.shadow} options={[[0, say("没有", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]]} onChange={(shadow) => style({ shadow })} />
-        <Line label={say("成片大小", "Export size")} value={props.edit.size} options={[[0, say("跟录像一样", "As recorded")], [1080, "1080p"], [720, "720p"]]} onChange={(size) => props.change({ size })} />
+        <Line label={say("阴影", "Shadow")} value={props.edit.style.shadow} options={[[0, say("无", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]]} onChange={(shadow) => style({ shadow })} />
+        <Line label={say("导出尺寸", "Export size")} value={props.edit.size} options={[[0, say("与录像相同", "As recorded")], [1080, "1080p"], [720, "720p"]]} onChange={(size) => props.change({ size })} />
       </View>
       <If when={props.info.sounds.length}>
         <View style={{ gap: 8 }}>
@@ -557,15 +557,15 @@ function Whole(props: { info: Info; edit: Edit; change: (next: Partial<Edit>) =>
       <If when={props.info.cursor || props.info.clicks > 0 || props.info.keys > 0}>
         <View style={{ gap: 8 }}>
           <Head>{say("光标和按键", "Pointer and keys")}</Head>
-          <If when={props.info.cursor}><Line label={say("光标大小", "Pointer size")} value={props.edit.cursor} options={[[1, say("原来大小", "Actual")], [1.4, say("大一点", "Larger")], [2, say("很大", "Largest")]]} onChange={(cursor) => props.change({ cursor })} /></If>
-          <If when={props.info.clicks > 0}><Toggle label={say("点击时画一圈波纹", "Ripple on clicks")} value={props.edit.ripple} onChange={(ripple) => props.change({ ripple })} /></If>
-          <If when={props.info.keys > 0}><Toggle label={say("显示按过的快捷键", "Show shortcuts pressed")} value={props.edit.keys} onChange={(keys) => props.change({ keys })} /></If>
+          <If when={props.info.cursor}><Line label={say("光标大小", "Pointer size")} value={props.edit.cursor} options={[[1, say("原始大小", "Original")], [1.4, say("较大", "Larger")], [2, say("最大", "Largest")]]} onChange={(cursor) => props.change({ cursor })} /></If>
+          <If when={props.info.clicks > 0}><Toggle label={say("点击时显示波纹", "Show a ripple on clicks")} value={props.edit.ripple} onChange={(ripple) => props.change({ ripple })} /></If>
+          <If when={props.info.keys > 0}><Toggle label={say("显示按下的快捷键", "Show shortcuts pressed")} value={props.edit.keys} onChange={(keys) => props.change({ keys })} /></If>
         </View>
       </If>
       <View style={{ gap: 8 }}>
         <Head>{say("放大", "Zooms")}</Head>
-        <If when={props.info.zooms.length}><Toggle label={say("点过的地方自动放大", "Zoom in where you clicked")} value={props.edit.zooms.some((z) => props.info.zooms.some((a) => overlap(a, z)))} onChange={auto} /></If>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点时间轴上的一段，改倍数和位置", "Click a zoom in the timeline to change it")}</Text>
+        <If when={props.info.zooms.length}><Toggle label={say("自动放大点击过的位置", "Zoom in where you clicked")} value={props.edit.zooms.some((z) => props.info.zooms.some((a) => overlap(a, z)))} onChange={auto} /></If>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("点击时间轴上的放大片段，可更改倍数和位置", "Click a zoom in the timeline to change its amount and position")}</Text>
       </View>
     </>
   );
@@ -578,18 +578,18 @@ function One(props: { zoom: Zoom; auto?: Zoom; change: (next: Partial<Zoom> | nu
   return (
     <View style={{ gap: 10 }}>
       <View style={{ height: 28, flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1 }}><Head>{say("这段放大", "This zoom")}</Head></View>
-        <Act bare title={say("改整段的样子", "Back to the whole video")} symbol="xmark" onPress={props.close} />
+        <View style={{ flex: 1 }}><Head>{say("放大片段", "Zoom")}</Head></View>
+        <Act bare title={say("返回整体设置", "Back to video settings")} symbol="xmark" onPress={props.close} />
       </View>
       <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{`${clock(props.zoom.from, true)} – ${clock(props.zoom.to, true)}`}</Text>
-      <Line label={say("放大几倍", "How much")} value={props.zoom.scale} options={[1.4, 1.8, 2.4, 3].map((v) => [v, `${v}×`])} onChange={(scale) => props.change({ scale })} />
+      <Line label={say("放大倍数", "Zoom amount")} value={props.zoom.scale} options={[1.4, 1.8, 2.4, 3].map((v) => [v, `${v}×`])} onChange={(scale) => props.change({ scale })} />
       <Line
-        label={say("放大哪里", "Where")} value={spot()}
-        options={[...(props.auto || spot() < 0 ? [[-1, props.auto?.x === props.zoom.x && props.auto.y === props.zoom.y ? say("点击的地方", "Where you clicked") : say("自己点的地方", "Where you picked")] as [number, string]] : []), ...SPOTS.map((s, n): [number, string] => [n, say(s[0], s[1])])]}
+        label={say("放大位置", "Position")} value={spot()}
+        options={[...(props.auto || spot() < 0 ? [[-1, props.auto?.x === props.zoom.x && props.auto.y === props.zoom.y ? say("点击的位置", "Where you clicked") : say("自定位置", "Custom position")] as [number, string]] : []), ...SPOTS.map((s, n): [number, string] => [n, say(s[0], s[1])])]}
         onChange={(n) => { const s = SPOTS[n]; if (s) props.change({ x: s[2], y: s[3] }); else if (props.auto) props.change({ x: props.auto.x, y: props.auto.y }); }}
       />
-      <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("也可以直接点画面，点哪里就放大哪里", "Or click the picture to zoom in on that spot")}</Text>
-      <View style={{ flexDirection: "row" }}><Act title={say("去掉这段放大", "Remove this zoom")} symbol="trash" onPress={() => props.change(null)} /></View>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("也可以直接点击画面，放大所点的位置", "Or click the picture to zoom in on that spot")}</Text>
+      <View style={{ flexDirection: "row" }}><Act title={say("移除这段放大", "Remove this zoom")} symbol="trash" onPress={() => props.change(null)} /></View>
     </View>
   );
 }

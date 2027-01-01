@@ -7,8 +7,8 @@ import { secondsOf } from "./words";
 function All() {
   setChrome({
     actions: [
-      { title: say("新写一份", "New script"), shortcut: "mod+n", run: () => openWindow("desk", { id: "new" }) },
-      ...(gone().length ? [{ title: say("放回刚删的", "Restore deleted"), shortcut: "mod+z", run: putBack }] : []),
+      { title: say("新建稿子", "New script"), shortcut: "mod+n", run: () => openWindow("desk", { id: "new" }) },
+      ...(gone().length ? [{ title: say("恢复刚删除的稿子", "Restore deleted script"), shortcut: "mod+z", run: putBack }] : []),
       { title: say("设置", "Settings"), run: openSettings },
     ],
   });
@@ -20,12 +20,12 @@ function All() {
       detail={(s) => timeText(secondsOf(s.text, now().pace))}
       text={(s) => s.text.slice(0, 80)}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一份稿", "Find a script")}
-      empty={searchText() ? say("没有这样的稿子", "No scripts match") : say("还没有稿子，按 ⌘N 写一份", "No scripts yet. Press ⌘N to write one")}
+      placeholder={say("查找稿子", "Find a script")}
+      empty={searchText() ? say("没有找到稿子", "No scripts match") : say("还没有稿子，按 ⌘N 新建", "No scripts yet. Press ⌘N to write one.")}
       actions={(s) => [
         { title: say("开始提词", "Start"), run: () => start(s) },
-        { title: say("改", "Edit"), shortcut: "mod+e", run: () => openWindow("desk", { id: s.id }) },
-        { title: say("删除", "Delete"), shortcut: "mod+backspace", run: async () => { await drop(s.id); toast(say("删了，按 ⌘Z 放回来", "Deleted. Press ⌘Z to restore")); } },
+        { title: say("编辑", "Edit"), shortcut: "mod+e", run: () => openWindow("desk", { id: s.id }) },
+        { title: say("删除", "Delete"), shortcut: "mod+backspace", run: async () => { await drop(s.id); toast(say("已删除，按 ⌘Z 恢复", "Deleted. Press ⌘Z to restore.")); } },
       ]}
     />
   );

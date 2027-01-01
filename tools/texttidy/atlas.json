@@ -5,11 +5,11 @@
     "en": "Tidy text"
   },
   "summary": {
-    "zh": "换大小写和命名风格，排序、去重、数字数",
-    "en": "Change case, sort, remove duplicates and count"
+    "zh": "更改大小写和命名风格，排序、去重、统计字数",
+    "en": "Change case and naming style, sort, remove duplicates and count words"
   },
   "about": {
-    "zh": "选中一段文字，换大小写、换命名风格、按行排序、去掉重复的，也能数字数。\n\n不用先贴到别的编辑器里。",
+    "zh": "选中一段文字，可以更改大小写或命名风格、按行排序、删除重复行，也可以统计字数。\n\n无需先粘贴到其他编辑器里。",
     "en": "Change the case or naming style of the selected text, sort its lines, remove duplicates or count the words.\n\nThere’s no need to paste it into another editor first."
   },
   "version": "1.0.0",
@@ -41,15 +41,15 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "选中内容再打开 Atlas 时，直接给出答案",
-      "en": "Answer right away when you open Atlas with something selected"
+      "zh": "选中内容后打开 Atlas 时，直接显示结果",
+      "en": "Shows results right away when you open Atlas with text selected"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
+      "zh": "复制你选择的结果",
       "en": "Copy the result you pick"
     },
     "text.insert": {
-      "zh": "用整理好的替换你选中的文字",
+      "zh": "用整理后的文字替换你选中的文字",
       "en": "Replace your selection with the tidied text"
     }
   }

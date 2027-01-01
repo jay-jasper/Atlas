@@ -87,8 +87,8 @@ final class HintBoard: NSView {
         guard plan.more else { return }
         let hidden = plan.hidden(first)
         let foot = CGRect(x: HintPlan.pad + 8, y: bounds.maxY - HintPlan.pad - 14, width: bounds.width - HintPlan.pad * 2 - 16, height: 20)
-        if hidden.left > 0 { text(words("左边还有 \(hidden.left) 条", "\(hidden.left) more on the left"), .medium, .secondaryLabelColor, foot, .left) }
-        text(hidden.right > 0 ? words("右边还有 \(hidden.right) 条，滚一下看", "\(hidden.right) more on the right. Scroll to see them") : words("到头了", "That’s all"), .medium, .secondaryLabelColor, foot, .right)
+        if hidden.left > 0 { text(words("左侧还有 \(hidden.left) 条", "\(hidden.left) more on the left"), .medium, .secondaryLabelColor, foot, .left) }
+        text(hidden.right > 0 ? words("右侧还有 \(hidden.right) 条，滚动查看", "\(hidden.right) more on the right. Scroll to see them") : words("已显示全部", "That’s all"), .medium, .secondaryLabelColor, foot, .right)
     }
     private func row(_ event: NSEvent) -> Int? {
         let point = convert(event.locationInWindow, from: nil)

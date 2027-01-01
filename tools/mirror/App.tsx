@@ -18,9 +18,9 @@ function Setup() {
         <Choices label={say("摄像头", "Camera")} value={options().camera} options={[{ value: "", title: say("系统默认", "System default") }, ...(all() ?? []).map((c) => ({ value: c.id, title: c.name }))]} onChange={(camera) => void change({ camera })} />
       </Field>
       <Field label={say("形状", "Shape")}>
-        <Choices label={say("形状", "Shape")} value={options().round ? "round" : "wide"} options={[{ value: "round", title: say("圆的", "Round") }, { value: "wide", title: say("宽的", "Wide") }]} onChange={(v) => void change({ round: v === "round" })} />
+        <Choices label={say("形状", "Shape")} value={options().round ? "round" : "wide"} options={[{ value: "round", title: say("圆形", "Circle") }, { value: "wide", title: say("宽幅", "Wide") }]} onChange={(v) => void change({ round: v === "round" })} />
       </Field>
-      <Field label={say("大小", "Size")} note={say("滚轮改大小，双击换形状，右键或 Esc 关掉", "Scroll to resize, double-click to change shape, right-click or press Esc to close")}>
+      <Field label={say("大小", "Size")} note={say("滚动滚轮调整大小，双击切换形状，点击右键或按 Esc 关闭", "Scroll to resize, double-click to change shape, right-click or press Esc to close")}>
         <Choices label={say("大小", "Size")} value={String(options().size)} options={[["160", say("小", "Small")], ["260", say("中", "Medium")], ["420", say("大", "Large")]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(v) => void change({ size: Number(v) })} />
       </Field>
     </Form>

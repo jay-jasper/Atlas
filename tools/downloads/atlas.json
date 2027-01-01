@@ -1,13 +1,13 @@
 {
   "id": "atlas.downloads",
   "name": { "zh": "最近下载", "en": "Downloads" },
-  "summary": { "zh": "刚下载的文件，一个快捷键就贴出去、打开或删掉；也能把选中的文件送进任何文件夹", "en": "Paste, open or trash what you just downloaded, and send selected files to any folder" },
+  "summary": { "zh": "用快捷键粘贴、打开或删除刚下载的文件，也可以将选中的文件移到任意文件夹", "en": "Use a shortcut to paste, open or trash what you just downloaded, and move selected files to any folder" },
   "about": {
-    "zh": "刚下载的文件，按一下就能贴进聊天、打开或者删掉，不用先去找“下载”文件夹。\n\n还能把在访达里选中的文件，打几个字就送进任何一个文件夹。",
-    "en": "Paste the file you just downloaded into a chat, open it or delete it, without hunting for the Downloads folder.\n\nYou can also send files selected in Finder to any folder by typing a few letters."
+    "zh": "将刚下载的文件直接粘贴到聊天中、打开或删除，无需先打开“下载”文件夹。\n\n还可以将访达中选中的文件移到任意文件夹，输入几个字即可找到目标。",
+    "en": "Paste the file you just downloaded into a chat, open it or delete it, without opening the Downloads folder.\n\nYou can also move files selected in Finder to any folder by typing a few letters."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "files",
   "platforms": ["macos", "windows"],
   "color": "blue",
@@ -16,14 +16,14 @@
     { "id": "paste", "title": { "zh": "粘贴刚下载的文件", "en": "Paste the latest download" }, "icon": "assets/paste.svg", "keywords": ["downloads", "paste", "attach", "下载", "粘贴", "附件"] },
     { "id": "open", "title": { "zh": "打开刚下载的文件", "en": "Open the latest download" }, "icon": "assets/open.svg", "keywords": ["downloads", "open", "下载", "打开"] },
     { "id": "copy", "title": { "zh": "复制刚下载的文件", "en": "Copy the latest download" }, "icon": "assets/paste.svg", "keywords": ["downloads", "copy", "下载", "复制"] },
-    { "id": "trash", "title": { "zh": "删掉刚下载的文件", "en": "Trash the latest download" }, "icon": "assets/trash.svg", "keywords": ["downloads", "trash", "delete", "下载", "删除", "废纸篓"] },
-    { "id": "send", "title": { "zh": "把选中的文件移到…", "en": "Move selected files to…" }, "mode": "view", "accepts": ["files"], "icon": "assets/move.svg", "keywords": ["move", "folder", "send", "移动", "文件夹", "整理"] }
+    { "id": "trash", "title": { "zh": "删除刚下载的文件", "en": "Trash the latest download" }, "icon": "assets/trash.svg", "keywords": ["downloads", "trash", "delete", "下载", "删除", "废纸篓"] },
+    { "id": "send", "title": { "zh": "将选中的文件移到…", "en": "Move selected files to…" }, "mode": "view", "accepts": ["files"], "icon": "assets/move.svg", "keywords": ["move", "folder", "send", "移动", "文件夹", "整理"] }
   ],
   "permissions": {
-    "files.write:~/Downloads": { "zh": "列出刚下载的文件，打开、移走或删掉你选的", "en": "Lists what you just downloaded, and opens, moves or trashes the files you pick" },
-    "files.write:~": { "zh": "把文件送进你选的文件夹", "en": "Moves files into the folder you choose" },
-    "text.insert": { "zh": "把文件贴进你正在用的应用", "en": "Pastes files into the app you are using" },
+    "files.write:~/Downloads": { "zh": "列出刚下载的文件，打开、移动或删除你选择的文件", "en": "Lists what you just downloaded, and opens, moves or trashes the files you pick" },
+    "files.write:~": { "zh": "将文件移到你选择的文件夹", "en": "Moves files into the folder you choose" },
+    "text.insert": { "zh": "将文件粘贴到你正在使用的应用", "en": "Pastes files into the app you are using" },
     "clipboard.write": { "zh": "复制文件", "en": "Copies files" },
-    "selection.read": { "zh": "知道你在访达里选了哪些文件", "en": "Knows which files you selected in Finder" }
+    "selection.read": { "zh": "获取你在访达中选择的文件", "en": "Gets the files you selected in Finder" }
   }
 }

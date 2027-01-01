@@ -33,7 +33,7 @@ interface Live {
 const live = new Map<number, Live>();
 /** 程序说"access"，就是系统还没让 Atlas 控制别的应用。带用户去开，卡片上也写明。`input.show` 也用它。 */
 export const needAccess = () => {
-  setProblem(say("要在“系统设置 › 隐私与安全性”里允许 Atlas 控制这台电脑", "Allow Atlas to control this Mac in System Settings › Privacy & Security"));
+  setProblem(say("请在“系统设置 › 隐私与安全性”中允许 Atlas 控制这台电脑", "Allow Atlas to control this Mac in System Settings › Privacy & Security"));
   post("ui.guide");
 };
 /** 能力程序说系统让不让 Atlas 控制电脑：没让就带用户去开，开了就去掉卡片上那句。 */
@@ -74,7 +74,7 @@ export const program = {
     const { code, out, err } = await program.run(name, args, options);
     if (code !== 0 && err.trim() === "access") {
       needAccess();
-      throw new Error(say("还没有权限", "Not allowed yet"));
+      throw new Error(say("没有权限", "Not allowed yet"));
     }
     if (code !== 0) throw new Error(err.trim() || `code ${code}`);
     return JSON.parse(out) as T;

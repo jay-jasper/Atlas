@@ -54,11 +54,11 @@ export function rateTroubleOf(want: Money, waiting: Money[], rates: Rates | null
   const names = (all: Money[]) => all.map(moneyName).join(say("、", ", "));
   const missing = others.filter((one) => timesOf(one, rates) === null);
   const lines: string[] = [];
-  if (timesOf(want, rates) === null) lines.push(say(`没取到${moneyName(want)}的汇率，先显示美元`, `No exchange rate for ${moneyName(want)} yet, so prices are in US dollars`));
-  if (missing.length) lines.push(say(`按${names(missing)}设的提醒，要等有了汇率才会响`, `Alerts in ${names(missing)} can’t go off until there’s a rate`));
+  if (timesOf(want, rates) === null) lines.push(say(`无法获取${moneyName(want)}的汇率，暂时显示美元`, `No exchange rate for ${moneyName(want)} yet, so prices are in US dollars`));
+  if (missing.length) lines.push(say(`以${names(missing)}设置的提醒，获取汇率后才会生效`, `Alerts in ${names(missing)} won’t work until there’s a rate`));
   if (lines.length) return lines.join(say("。", ". "));
   if (!rates?.old || (want === "USD" && !others.length)) return null;
   const day = dayText(rates.date, now);
-  return want === "USD" ? say(`汇率还是 ${day}的，旧了，按${names(others)}设的提醒可能不准`, `The exchange rate is from ${day} and out of date, so alerts in ${names(others)} may be off`)
-    : say(`汇率还是 ${day}的，旧了，换成${moneyName(want)}的价可能不准`, `The exchange rate is from ${day} and out of date, so prices in ${moneyName(want)} may be off`);
+  return want === "USD" ? say(`汇率停留在 ${day}，已过期，以${names(others)}设置的提醒可能不准确`, `The exchange rate is from ${day} and out of date, so alerts in ${names(others)} may be off`)
+    : say(`汇率停留在 ${day}，已过期，换算为${moneyName(want)}的价格可能不准确`, `The exchange rate is from ${day} and out of date, so prices in ${moneyName(want)} may be off`);
 }

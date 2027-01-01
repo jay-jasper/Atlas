@@ -1,13 +1,9 @@
+import { fake } from "atlas-sdk/test";
 import { expect, open, test } from "nsh/test";
+import manifest from "./atlas.json";
 
 async function start() {
-  const app = await open("./App.tsx", {
-    platform: "macos", width: 800, height: 440,
-    host: {
-      params: { chinese: true },
-      handlers: { "tool.ready": null, "tool.alive": null, "ui.set": null, "ui.close": null, "ui.toast": null, "settings.all": { loud: true } },
-    },
-  });
+  const app = await open("./App.tsx", { platform: "macos", width: 800, height: 440, host: fake({ manifest, settings: { loud: true } }).host });
   await app.host.send("run", { command: "fruit", input: null });
   return app;
 }
@@ -64,19 +60,32 @@ test("只执行的命令能读到设置，问它还在不在会回答", async ()
 });
 
 test("没写设置界面的，也有一个现成的设置窗口", async () => {
-  const app = await open("./App.tsx", {
-    platform: "macos", width: 580, height: 640,
-    host: {
-      params: { chinese: true },
-      handlers: {
-        "tool.ready": null, "ui.set": null, "ui.window": null, "ui.toast": null, "settings.all": { loud: true }, "settings.set": null,
-        "settings.list": [{ id: "loud", type: "switch", title: "大声", options: [], value: true }], "commands.hotkeyList": [{ id: "fruit", title: "水果", keys: "", problem: null }],
-      },
-    },
+  const atlas = fake({
+    manifest, settings: { loud: true },
+    "settings.list": [{ id: "loud", type: "switch", title: "大声", options: [], value: true }], "commands.hotkeyList": [{ id: "fruit", title: "水果", keys: "", problem: null }],
   });
+  const app = await open("./App.tsx", { platform: "macos", width: 580, height: 640, host: atlas.host });
   await app.host.send("configure", null as never);
   await app.waitFor("role:switch[大声]");
   expect(app.shows("label:水果的快捷键")).toBe(true);
   await app.press("role:switch[大声]");
-  expect(calls(app, "settings.set")).toEqual([{ id: "loud", value: false }]);
+  expect(atlas.calls("settings.set")).toEqual([{ id: "loud", value: false }]);
+});
+
+test("假的 Atlas 照权限拦，没写回答的说缺哪一个", async () => {
+  const atlas = fake({ permissions: ["files.read:~/Notes", "network:*.example.com"], handed: ["/tmp/给的"], "files.read": { text: "内容" }, "net.page": { url: "" }, "files.pick": ["/挑的"] });
+  const ask = (name: string, data: unknown) => atlas.host.handlers[name]!(data).then(() => "好", (error: Error) => error.message);
+  expect(await ask("files.read", { path: "/Users/x/Notes/a.txt" })).toBe("好");
+  expect(await ask("files.read", { path: "/tmp/给的/a" })).toBe("好");
+  expect(await ask("files.read", { path: "~/Notes2/a" })).toBe("denied:files.read:~/Notes2/a");
+  expect(await ask("files.write", { path: "~/Notes/a" })).toBe("denied:files.write:~/Notes/a");
+  expect(await ask("files.read", { path: "/挑的/a" })).toBe("denied:files.read:/挑的/a");
+  await ask("files.pick", {});
+  expect(await ask("files.read", { path: "/挑的/a" })).toBe("好");
+  expect(await ask("clipboard.current", null)).toBe("denied:clipboard.read");
+  expect([await ask("net.page", { url: "https://a.example.com/x" }), await ask("net.page", { url: "https://example.com.evil.com" })]).toEqual(["好", "denied:network:https://example.com.evil.com"]);
+  expect(await ask("image.info", { path: "~/Notes/a.png" })).toBe('failed:fake() 里没写 "image.info" 怎么回答');
+  atlas.answer("image.info", { width: 1 });
+  expect(await ask("image.info", { path: "~/Notes/a.png" })).toBe("好");
+  expect(atlas.calls("files.read").length).toBe(5);
 });

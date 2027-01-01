@@ -7,11 +7,11 @@ import { Card } from "./Card";
 const EDGE = 30;
 /** 不是位置的那些，第一页上没有它们的键。 */
 const OTHERS = ["keys", "grid", "next-screen", "previous-screen", "tile", "columns", "flip", "full-screen", "stash", "unstash", "minimize-all", "layout-save", ...(platform.os === "windows" ? ["on-top", "on-top-clear"] : [])];
-const KEYS = [["off", "不用", "Off"], ["cmd+ctrl", "⌃⌘", "⌃⌘"], ["cmd+alt", "⌥⌘", "⌥⌘"], ["ctrl+shift", "⌃⇧", "⌃⇧"]] as const;
+const KEYS = [["off", "关闭", "Off"], ["cmd+ctrl", "⌃⌘", "⌃⌘"], ["cmd+alt", "⌥⌘", "⌥⌘"], ["ctrl+shift", "⌃⇧", "⌃⇧"]] as const;
 const AGAIN: Record<string, () => string> = {
-  size: () => say("半屏会依次变成二分之一、三分之二、三分之一", "Halves go to one half, two thirds, then one third"),
-  screen: () => say("摆法不变，搬到下一块屏幕。只有一块屏时不动", "Keeps the same place on the next display. Does nothing with one display"),
-  same: () => say("按多少次都是同一个位置", "Always the same place"),
+  size: () => say("半屏依次切换为二分之一、三分之二、三分之一", "Halves go to one half, two thirds, then one third"),
+  screen: () => say("保持位置不变，移到下一个屏幕。只有一个屏幕时不移动", "Moves to the same position on the next display. Does nothing with one display"),
+  same: () => say("始终保持同一位置", "Always the same position"),
 };
 
 export function Feel(props: { screen: FrontWindow["screens"][number] }) {
@@ -34,7 +34,7 @@ export function Feel(props: { screen: FrontWindow["screens"][number] }) {
     <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }} onLayout={({ bounds }) => size.set(bounds.size)}>
-          <View accessible accessibilityLabel={say(`两个窗口并排，中间留 ${gap()} 点，离屏幕边 ${margin()} 点`, `Two windows side by side, ${gap()} points apart and ${margin()} from the edges`)} style={{ width: wide(), height: tall(), borderRadius: 12, overflow: "hidden", backgroundColor: page().shore, boxShadow: `0 0 0 6px ${fade(page().text, 0.8)}, 0 18px 40px rgba(0, 0, 0, 0.2)` }}>
+          <View accessible accessibilityLabel={say(`两个窗口并排，间距 ${gap()} 点，距屏幕边缘 ${margin()} 点`, `Two windows side by side, ${gap()} points apart and ${margin()} from the edges`)} style={{ width: wide(), height: tall(), borderRadius: 12, overflow: "hidden", backgroundColor: page().shore, boxShadow: `0 0 0 6px ${fade(page().text, 0.8)}, 0 18px 40px rgba(0, 0, 0, 0.2)` }}>
             <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: bar(), backgroundColor: fade(page().text, 0.1) }} />
             {mock(margin() * scale(), true)}
             {mock(wide() - margin() * scale() - half(), false)}
@@ -42,32 +42,32 @@ export function Feel(props: { screen: FrontWindow["screens"][number] }) {
         </View>
         <View style={{ paddingHorizontal: 30, paddingBottom: 24, gap: 6 }}>
           <Dial label={say("窗口之间", "Between windows")} most={40} value={gap()} move={gap.set} done={(n) => void saveSetting("gap", n)} />
-          <Dial label={say("离屏幕边", "From the edges")} most={80} value={margin()} move={margin.set} done={(n) => void saveSetting("margin", n)} />
+          <Dial label={say("距屏幕边缘", "From the edges")} most={80} value={margin()} move={margin.set} done={(n) => void saveSetting("margin", n)} />
         </View>
       </View>
       <View style={{ width: 388, borderLeftWidth: 1, borderColor: page().shore }}>
         <Scroll style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 14, paddingBottom: 26 }}>
-            <SideHead>{say("怎么摆", "Ways to place")}</SideHead>
-            <Card id="throw" title={say("按住 ⌃⌥ 甩", "Hold ⌃⌥ and flick")} note={say("朝左右、上下或四角移动指针，再松开。读屏软件开着时不启用", "Move toward a side or corner, then let go. Off while a screen reader is on")} />
-            <Card id="swipe" title={say("标题栏上两指轻扫", "Swipe on the title bar")} note={say("左右是半屏，上是铺满，下是最小化。会和浏览器的标签栏冲突", "Sides for halves, up to fill, down to minimize. Clashes with browser tab bars")} />
-            <SideHead>{say("忘了键的时候", "When you forget a shortcut")}</SideHead>
-            <Card id="hold" title={say("按住 ⌃⌥ 看键位", "Hold ⌃⌥ to see your keys")} note={say("按住不动一会儿，屏幕上摆出每个键会放到哪，松开就收起。读屏软件开着时不启用", "Hold still for a moment and a map of your shortcuts appears. Let go to hide it. Off while a screen reader is on")} />
-            <SideHead>{say("连按同一个键", "Press the same shortcut again")}</SideHead>
+            <SideHead>{say("放置方式", "Ways to place")}</SideHead>
+            <Card id="throw" title={say("按住 ⌃⌥ 轻甩", "Hold ⌃⌥ and flick")} note={say("向左右、上下或四角移动指针后松开。开启屏幕朗读软件时不启用", "Move toward a side or corner, then release. Off while a screen reader is on")} />
+            <Card id="swipe" title={say("标题栏双指轻扫", "Swipe with two fingers on the title bar")} note={say("左右为半屏，上为铺满，下为最小化。可能与浏览器标签栏冲突", "Left or right for halves, up to fill, down to minimize. May conflict with browser tab bars")} />
+            <SideHead>{say("忘记快捷键时", "When you forget a shortcut")}</SideHead>
+            <Card id="hold" title={say("按住 ⌃⌥ 查看键位图", "Hold ⌃⌥ to see your keys")} note={say("按住片刻，屏幕上会显示各快捷键对应的位置，松开后隐藏。开启屏幕朗读软件时不启用", "Hold for a moment to show a map of your shortcuts. Release to hide it. Off while a screen reader is on")} />
+            <SideHead>{say("重复按同一快捷键时", "When you repeat a shortcut")}</SideHead>
             <View style={{ paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: "flex-start" }}>
-              <Segments label={say("连按同一个键", "Press the same shortcut again")} value={String(setting("again") ?? "size")} options={[{ value: "size", title: say("换大小", "Change size") }, { value: "screen", title: say("去下一块屏", "Next display") }, { value: "same", title: say("不变", "Stay") }]} onChange={(next) => void saveSetting("again", next)} />
+              <Segments label={say("重复按同一快捷键时", "When you repeat a shortcut")} value={String(setting("again") ?? "size")} options={[{ value: "size", title: say("更改大小", "Change size") }, { value: "screen", title: say("移到下一屏", "Next display") }, { value: "same", title: say("不变", "Keep in place") }]} onChange={(next) => void saveSetting("again", next)} />
               <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{AGAIN[String(setting("again") ?? "size")]!()}</Text>
             </View>
-            <SideHead>{say("摆好以后", "After placing")}</SideHead>
-            <Card id="link" title={say("一起调大小", "Resize together")} note={say("拉并排窗口中间的线，两边一起变", "Drag the line between two windows and both change")} />
-            <SideHead>{say("从窗口任意处拖动", "Drag from anywhere in a window")}</SideHead>
+            <SideHead>{say("放置后", "After placing")}</SideHead>
+            <Card id="link" title={say("同时调整大小", "Resize together")} note={say("拖动并排窗口中间的分隔线，两侧同时调整", "Drag the divider between two windows to resize both")} />
+            <SideHead>{say("从窗口任意位置拖动", "Drag from anywhere in a window")}</SideHead>
             <View style={{ paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: "flex-start" }}>
-              <Segments label={say("按住哪些键", "Keys to hold")} value={String(setting("drag") ?? "off")} options={KEYS.map(([value, zh, en]) => ({ value: value as string, title: say(zh, en) }))} onChange={(next) => void saveSetting("drag", next)} />
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("按住它们拖动是移动，用右键拖是改大小", "Hold them and drag to move. Drag with the right button to resize")}</Text>
+              <Segments label={say("按住的按键", "Keys to hold")} value={String(setting("drag") ?? "off")} options={KEYS.map(([value, zh, en]) => ({ value: value as string, title: say(zh, en) }))} onChange={(next) => void saveSetting("drag", next)} />
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("按住这些键拖动可移动窗口，按住右键拖动可调整大小", "Hold them and drag to move. Drag with the right button to resize")}</Text>
             </View>
-            <SideHead>{say("不管的应用", "Apps to leave alone")}</SideHead>
-            <View style={{ paddingHorizontal: 10, paddingVertical: 6 }}><AppsSetting id="ignore" label={say("不管的应用", "Apps to leave alone")} /></View>
-            <View style={{ marginTop: 18, paddingHorizontal: 10 }}><SettingGroup title={say("别的动作的键", "Other shortcuts")}><Shortcuts only={OTHERS} /></SettingGroup></View>
+            <SideHead>{say("忽略的应用", "Ignored apps")}</SideHead>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 6 }}><AppsSetting id="ignore" label={say("忽略的应用", "Ignored apps")} /></View>
+            <View style={{ marginTop: 18, paddingHorizontal: 10 }}><SettingGroup title={say("其他操作的快捷键", "Other shortcuts")}><Shortcuts only={OTHERS} /></SettingGroup></View>
           </View>
         </Scroll>
       </View>

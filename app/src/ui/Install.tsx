@@ -130,7 +130,7 @@ function Installed(props: { ids: string[]; lost: string; done: () => void }) {
           {(tool) => (
             <View style={{ width: 72, height: 72 }}>
               <Badge size={72} color={tool()} />
-              <View style={{ position: "absolute", right: -6, bottom: -6, width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: c().panel, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D" }}><Symbol name="checkmark" size={10} color="#FFFFFF" or="✓" /></View>
+              <View style={{ position: "absolute", right: -6, bottom: -6, width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: c().panel, alignItems: "center", justifyContent: "center", backgroundColor: "#248A3D" }}><Symbol name="checkmark" size={10} color="#FFFFFF" /></View>
             </View>
           )}
         </If>
@@ -261,7 +261,7 @@ function SuggestedKeys(props: { tool: Tool; keys: Record<string, string>; choose
                 <View style={{ width: 24, height: 24 }}>
                   <If when={props.keys[one().id]}>
                     <View role="button" accessibilityLabel={t("hotkey.clear", { name: one().title })} onPress={() => record(one().id, "")} hoverStyle={{ backgroundColor: c().selected }} style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
-                      <Symbol name="xmark" size={9} color={c().sub} or="×" />
+                      <Symbol name="xmark" size={9} color={c().sub} />
                     </View>
                   </If>
                 </View>

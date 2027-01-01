@@ -17,10 +17,10 @@ test("一个打不开不影响别的，结果写在各自后面", async () => {
   const { app, said } = await start(["/文/甲.pdf", "/文/乙.pdf"], "split", {
     "pdf.split": ({ path }) => { if (path.includes("乙")) throw new Error("failed:locked"); return { path: "/文/甲", pages: 12 }; },
   });
-  await app.waitFor("role:button[拆开]");
-  await app.press("role:button[拆开]");
+  await app.waitFor("role:button[拆分]");
+  await app.press("role:button[拆分]");
   await app.waitFor("12 个文件");
-  expect(app.shows("这个 PDF 有密码，填在下面的“密码”里")).toBe(true);
+  expect(app.shows("这个 PDF 有密码，请在下方的“当前密码”中输入")).toBe(true);
   expect(said.map(([, data]) => [data.path, data.beside])).toEqual([["/文/甲.pdf", "/文/甲.pdf"], ["/文/乙.pdf", "/文/乙.pdf"]]);
 });
 test("合并是一件活：说从第几页开始，结果只有一个", async () => {

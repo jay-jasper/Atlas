@@ -38,9 +38,9 @@ func markOurs(_ url: URL) { _ = Data("1".utf8).withUnsafeBytes { setxattr(url.pa
 
 /// 写成 PNG，记下倍率，别的应用打开时大小才对。
 func writePNG(_ image: CGImage, _ url: URL, scale: CGFloat) throws {
-    guard let out = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw Problem("写不了这个位置：\(url.path)", "Can’t write to \(url.path)") }
+    guard let out = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw Problem("无法写入此位置：\(url.path)", "Can’t write to \(url.path)") }
     CGImageDestinationAddImage(out, image, [kCGImagePropertyDPIWidth: 72 * scale, kCGImagePropertyDPIHeight: 72 * scale] as CFDictionary)
-    guard CGImageDestinationFinalize(out) else { throw Problem("图片没有写成，看看磁盘是不是满了", "Couldn’t write the image. Check that the disk isn’t full") }
+    guard CGImageDestinationFinalize(out) else { throw Problem("无法保存图片，请检查磁盘空间是否充足", "Couldn’t save the image. Check that the disk isn’t full") }
 }
 /// 斜杠和冒号会被当成文件夹，点开头的看不见。
 private func tidy(_ name: String) -> String { name.components(separatedBy: CharacterSet(charactersIn: "/:\n")).joined(separator: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". ")) }
@@ -103,5 +103,5 @@ func copyShot(_ image: CGImage, scale: CGFloat, file: URL? = nil, to board: NSPa
     item.setData(try Data(contentsOf: file.pathExtension == "png" ? file : passShot(image, scale: scale)), forType: .png)
     if !copyPlain { item.setString(file.absoluteString, forType: .fileURL) }
     board.clearContents()
-    guard board.writeObjects([item]) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
+    guard board.writeObjects([item]) else { throw Problem("无法写入剪贴板", "Couldn’t write to the clipboard") }
 }

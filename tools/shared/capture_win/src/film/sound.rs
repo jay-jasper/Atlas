@@ -266,7 +266,7 @@ impl WavIn {
         let mut file = File::open(path)?;
         let mut start = [0; 44];
         let good = file.read_exact(&mut start).is_ok() && start[..4] == *b"RIFF" && start[36..40] == *b"data";
-        if !good { return Err(Problem::new("声音那一份坏了", "The audio file is damaged")) }
+        if !good { return Err(Problem::new("音频文件已损坏", "The audio file is damaged")) }
         let count = (file.metadata()?.len().saturating_sub(HEAD) / 4) as usize;
         Ok(WavIn { file, count })
     }

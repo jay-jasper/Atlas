@@ -9,21 +9,21 @@ const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as con
 export const kinds: Record<Kind, () => [string, string]> = {
   cache: () => ["shippingbox", say("缓存", "Caches")],
   logs: () => ["doc.plaintext", say("日志", "Logs")],
-  system: () => ["gearshape", say("系统自己的", "macOS itself")],
-  sim: () => ["iphone", say("仿真手机", "Simulators")],
+  system: () => ["gearshape", say("系统自身", "macOS itself")],
+  sim: () => ["iphone", say("模拟器", "Simulators")],
   dev: () => ["hammer", say("开发工具", "Developer tools")],
   pkg: () => ["cube", say("包管理器", "Package managers")],
   vm: () => ["server.rack", say("容器和虚拟机", "Containers and virtual machines")],
   model: () => ["brain", say("本地 AI 模型", "Local AI models")],
   backup: () => ["externaldrive", say("手机备份", "Phone backups")],
   app: () => ["square.grid.2x2", say("应用的数据", "App data")],
-  other: () => ["questionmark.folder", say("没认出是谁的，500 MB 以上", "Unrecognized, over 500 MB")],
+  other: () => ["questionmark.folder", say("未识别（大于 500 MB）", "Unrecognized, over 500 MB")],
 };
 const sides: Record<Side, () => { title: string; symbol: string; color: string }> = {
-  free: () => ({ title: say("可以放心清", "Safe to clear"), symbol: "checkmark.circle.fill", color: accent() }),
-  judge: () => ({ title: say("要你判断", "Up to you"), symbol: "questionmark.circle", color: fade(accent(), 0.45) }),
-  keep: () => ({ title: say("别动", "Leave alone"), symbol: "lock", color: fade(page().text, 0.42) }),
-  unknown: () => ({ title: say("没认出来", "Unrecognized"), symbol: "questionmark.folder", color: fade(page().text, 0.2) }),
+  free: () => ({ title: say("可安全清理", "Safe to clear"), symbol: "checkmark.circle.fill", color: accent() }),
+  judge: () => ({ title: say("需要你判断", "Up to you"), symbol: "questionmark.circle", color: fade(accent(), 0.45) }),
+  keep: () => ({ title: say("请勿删除", "Leave alone"), symbol: "lock", color: fade(page().text, 0.42) }),
+  unknown: () => ({ title: say("未识别", "Unrecognized"), symbol: "questionmark.folder", color: fade(page().text, 0.2) }),
 };
 
 export function Inside(props: { toClean: (id: string) => void; /** 从“什么变大了”过来，只看这一项。 */ only?: Found }) {
@@ -43,8 +43,8 @@ export function Inside(props: { toClean: (id: string) => void; /** 从“什么�
   keymap.bind("escape", () => (open() ? open.set(null) : text() ? text.set("") : side.set(undefined)), here);
   return (
     <If when={found().length} else={
-      <If when={now()?.state !== "stopped"} else={<Nothing symbol="exclamationmark.triangle" title={say("没量成", "Couldn’t measure")} note={now()?.problem}><Act title={say("再试一次", "Try again")} onPress={unpacker.start} /></Nothing>}>
-        <Nothing symbol="square.3.layers.3d" title={say("正在拆开看…", "Opening it up…")} note={say("只看大小，不读内容，也不动任何东西", "It only looks at sizes. Nothing is read or changed")}><Act title={say("停下", "Stop")} onPress={stopScan} /></Nothing>
+      <If when={now()?.state !== "stopped"} else={<Nothing symbol="exclamationmark.triangle" title={say("无法计算大小", "Couldn’t measure")} note={now()?.problem}><Act title={say("重试", "Try again")} onPress={unpacker.start} /></Nothing>}>
+        <Nothing symbol="square.3.layers.3d" title={say("正在分析…", "Analyzing…")} note={say("只计算大小，不读取内容，也不更改任何文件", "Only sizes are measured. No contents are read and nothing is changed")}><Act title={say("停止", "Stop")} onPress={stopScan} /></Nothing>
       </If>
     }>
       <View style={{ flex: 1 }}>
@@ -54,10 +54,10 @@ export function Inside(props: { toClean: (id: string) => void; /** 从“什么�
             <Each of={parts()} key={(part) => part.kind}>
               {(part) => <Section part={part()} biggest={biggest()} open={open()} toggle={(id) => open.set(open() === id ? null : id)} toClean={props.toClean} />}
             </Each>
-            <If when={!parts().length}><Text style={{ paddingVertical: 48, textAlign: "center", fontSize: 13, color: page().sub }}>{text() ? say(`没有“${text()}”`, `No results for “${text()}”`) : going() ? say("还没量到这一种", "None measured yet") : say("没有这一种", "Nothing here")}</Text></If>
+            <If when={!parts().length}><Text style={{ paddingVertical: 48, textAlign: "center", fontSize: 13, color: page().sub }}>{text() ? say(`未找到“${text()}”`, `No results for “${text()}”`) : going() ? say("此类尚未计算", "None measured yet") : say("没有此类项目", "Nothing here")}</Text></If>
             <If when={blind().length && !side() && !text()}><Blind items={blind()} /></If>
             <If when={!going()}>
-              <Text style={{ paddingHorizontal: 12, paddingTop: 22, ...small() }}>{windows() ? say("和“设置”里“存储”的数不会完全一样：几处共用的内容可能算了两遍，要管理员才能看的看不到。摆在桌面、文档里的是你自己的文件，不算在这里。", "This won’t match Storage in Settings exactly. Shared content may be counted twice, and places only administrators can see are left out. Files on your desktop and in Documents are yours, so they aren’t part of this.") : say("和“储存空间”里的数不会完全一样：快照系统不说多大，几处共用的内容可能算了两遍。摆在桌面、文稿里的是你自己的文件，不算在这里。", "This won’t match Storage settings exactly. macOS doesn’t say how big snapshots are, and shared content may be counted twice. Files on your desktop and in Documents are yours, so they aren’t part of this.")}</Text>
+              <Text style={{ paddingHorizontal: 12, paddingTop: 22, ...small() }}>{windows() ? say("结果与“设置”中“存储”显示的数值不会完全一致：共用的内容可能被重复计算，需要管理员权限的位置无法查看。桌面和文档中是你自己的文件，不计入此处。", "This won’t match Storage in Settings exactly. Shared content may be counted twice, and places only administrators can see are left out. Files on your desktop and in Documents are yours, so they aren’t part of this.") : say("结果与“储存空间”显示的数值不会完全一致：系统不提供快照的大小，共用的内容可能被重复计算。桌面和文稿中是你自己的文件，不计入此处。", "This won’t match Storage settings exactly. macOS doesn’t say how big snapshots are, and shared content may be counted twice. Files on your desktop and in Documents are yours, so they aren’t part of this.")}</Text>
             </If>
           </View>
         </Scroll>
@@ -73,20 +73,20 @@ function Top(props: { box: (node: InputRef) => void; text: string; setText: (tex
   const now = () => scan()!;
   const going = () => now().state === "going";
   const note = () => {
-    if (going()) return now().count ? say(`看了 ${now().steps} 处，一共 ${now().count} 处`, `${now().steps} of ${now().count} places checked`) : say("正在看有哪些地方", "Finding places to check");
-    const left = now().disk ? say(`，这块盘还剩 ${sizeText(now().disk!.free)}`, `. ${sizeText(now().disk!.free)} free on this disk`) : "";
-    if (now().state === "stopped") return now().problem || say(`停在第 ${now().steps} 处，一共 ${now().count} 处`, `Stopped after ${now().steps} of ${now().count} places`);
-    return say(`${clockOf(now().at!)} 量的${left}`, `Measured at ${clockOf(now().at!)}${left}`);
+    if (going()) return now().count ? say(`已检查 ${now().steps} 处，共 ${now().count} 处`, `${now().steps} of ${now().count} places checked`) : say("正在查找要检查的位置", "Finding places to check");
+    const left = now().disk ? say(`，此磁盘剩余 ${sizeText(now().disk!.free)}`, `. ${sizeText(now().disk!.free)} free on this disk`) : "";
+    if (now().state === "stopped") return now().problem || say(`已检查 ${now().steps} 处后停止，共 ${now().count} 处`, `Stopped after ${now().steps} of ${now().count} places`);
+    return say(`计算时间：${clockOf(now().at!)}${left}`, `Measured at ${clockOf(now().at!)}${left}`);
   };
   return (
     <View style={{ paddingHorizontal: 26, paddingTop: 4, paddingBottom: 14, gap: 14 }}>
       <View style={{ gap: 14, flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text role="header" style={{ fontSize: 22, lineHeight: 28, fontWeight: 700, numberOfLines: 1, color: page().text }}>{going() ? say(`已经认出 ${sizeText(all())}`, `${sizeText(all())} so far`) : say(`拆出来 ${sizeText(all())}，${sizeText(of("free"))} 可以放心清`, `${sizeText(all())} found, ${sizeText(of("free"))} safe to clear`)}</Text>
+          <Text role="header" style={{ fontSize: 22, lineHeight: 28, fontWeight: 700, numberOfLines: 1, color: page().text }}>{going() ? say(`已识别 ${sizeText(all())}`, `${sizeText(all())} so far`) : say(`共 ${sizeText(all())}，其中 ${sizeText(of("free"))} 可安全清理`, `${sizeText(all())} found, ${sizeText(of("free"))} safe to clear`)}</Text>
           <Text accessibilityLiveRegion="polite" style={{ ...small(), numberOfLines: 1, fontVariant: ["tabular-nums"] }}>{note()}</Text>
         </View>
-        <SearchBox handle={props.box} label={say("找一项", "Find an item")} width={150} value={props.text} onChange={props.setText} />
-        <If when={going()} else={<Act symbol="arrow.clockwise" title={say("重新量", "Measure again")} onPress={unpacker.start} />}><Act symbol="stop.fill" title={say("停下", "Stop")} onPress={stopScan} /></If>
+        <SearchBox handle={props.box} label={say("搜索项目", "Search items")} width={150} value={props.text} onChange={props.setText} />
+        <If when={going()} else={<Act symbol="arrow.clockwise" title={say("重新计算", "Measure again")} onPress={unpacker.start} />}><Act symbol="stop.fill" title={say("停止", "Stop")} onPress={stopScan} /></If>
       </View>
       <View accessibilityLabel={SIDES.map((side) => `${sides[side]().title} ${sizeText(of(side))}`).join(say("，", ", "))} style={{ height: 20, gap: 2, borderRadius: 10, overflow: "hidden", flexDirection: "row" }}>
         <Each of={SIDES.filter((side) => of(side) > 0)} key={(side) => side}>
@@ -96,7 +96,7 @@ function Top(props: { box: (node: InputRef) => void; text: string; setText: (tex
       <View style={{ marginLeft: -10, gap: 6, flexDirection: "row" }}>
         <Each of={SIDES} key={(side) => side}>
           {(side) => (
-            <View role="button" accessibilityLabel={say(`只看${sides[side()]().title}`, `Show only: ${sides[side()]().title}`)} accessibilityState={{ pressed: props.side === side() }} onPress={() => props.setSide(props.side === side() ? undefined : side())} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 26, paddingHorizontal: 10, gap: 7, borderRadius: 13, flexDirection: "row", alignItems: "center", backgroundColor: props.side === side() ? page().selected : "transparent" }}>
+            <View role="button" accessibilityLabel={say(`仅显示：${sides[side()]().title}`, `Show only: ${sides[side()]().title}`)} accessibilityState={{ pressed: props.side === side() }} onPress={() => props.setSide(props.side === side() ? undefined : side())} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 26, paddingHorizontal: 10, gap: 7, borderRadius: 13, flexDirection: "row", alignItems: "center", backgroundColor: props.side === side() ? page().selected : "transparent" }}>
               <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: sides[side()]().color }} />
               <Text style={{ fontSize: 12, fontWeight: props.side === side() ? 600 : 400, color: page().text }}>{sides[side()]().title}</Text>
               <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{sizeText(of(side()))}</Text>
@@ -159,10 +159,10 @@ function More(props: { item: Found; toClean: (id: string) => void }) {
       </View>
       <If when={parts().length > 1}>
         <View style={{ gap: 5 }}>
-          <Text style={{ fontSize: 12, fontWeight: 600, color: page().text }}>{say("里面最大的", "Largest inside")}</Text>
+          <Text style={{ fontSize: 12, fontWeight: 600, color: page().text }}>{say("其中最大的", "Largest inside")}</Text>
           <Each of={parts()} key={(part) => part.path}>
             {(part) => (
-              <View role="button" accessibilityLabel={say(`在访达里显示 ${part().path}`, `Show ${part().path} in Finder`)} onPress={() => perform(() => files.reveal(part().path))} hoverStyle={{ opacity: 0.65 }} style={{ gap: 12, flexDirection: "row" }}>
+              <View role="button" accessibilityLabel={say(`在访达中显示 ${part().path}`, `Show ${part().path} in Finder`)} onPress={() => perform(() => files.reveal(part().path))} hoverStyle={{ opacity: 0.65 }} style={{ gap: 12, flexDirection: "row" }}>
                 <Text style={{ flex: 1, ...small(), numberOfLines: 1 }}>{tilde(part().path)}</Text>
                 <Text style={{ ...small(), fontVariant: ["tabular-nums"] }}>{sizeText(part().size)}</Text>
               </View>
@@ -173,9 +173,9 @@ function More(props: { item: Found; toClean: (id: string) => void }) {
       <If when={one().command}>{(command) => <Text style={{ fontSize: 12, lineHeight: 17, fontFamily: "ui-monospace", userSelect: "text", color: page().text }}>{command()}</Text>}</If>
       <If when={one().clean || one().command || one().paths.length}>
         <View style={{ gap: 8, flexDirection: "row", flexWrap: "wrap" }}>
-          <If when={one().clean}>{(id) => <Act strong symbol="sparkles" title={say("去清理", "Go clear it")} onPress={() => props.toClean(id())} />}</If>
-          <If when={one().command}>{(command) => <Act symbol="doc.on.doc" title={say("复制命令", "Copy the command")} onPress={() => perform(() => copyText(command()))} />}</If>
-          <If when={one().paths[0]}>{(path) => <Act symbol="folder" title={say("在访达里显示", "Show in Finder")} onPress={() => perform(() => files.reveal(path()))} />}</If>
+          <If when={one().clean}>{(id) => <Act strong symbol="sparkles" title={say("前往清理", "Go to cleanup")} onPress={() => props.toClean(id())} />}</If>
+          <If when={one().command}>{(command) => <Act symbol="doc.on.doc" title={say("复制命令", "Copy command")} onPress={() => perform(() => copyText(command()))} />}</If>
+          <If when={one().paths[0]}>{(path) => <Act symbol="folder" title={say("在访达中显示", "Show in Finder")} onPress={() => perform(() => files.reveal(path()))} />}</If>
         </View>
       </If>
     </View>
@@ -188,8 +188,8 @@ function Blind(props: { items: Found[] }) {
     <View>
       <View style={{ height: 40, paddingHorizontal: 12, gap: 9, marginTop: 6, flexDirection: "row", alignItems: "center" }}>
         <View style={{ width: 18, alignItems: "center" }}><Symbol name="eye.slash" size={14} /></View>
-        <Text role="header" style={{ fontSize: 14, fontWeight: 700, color: page().text }}>{say("量不到的", "Can’t be measured")}</Text>
-        <Text style={{ flex: 1, ...small(), numberOfLines: 1 }}>{say("没算进上面的数，不影响别的", "Not included above. Everything else still works")}</Text>
+        <Text role="header" style={{ fontSize: 14, fontWeight: 700, color: page().text }}>{say("无法计算的项目", "Can’t be measured")}</Text>
+        <Text style={{ flex: 1, ...small(), numberOfLines: 1 }}>{say("未计入上面的总数，不影响其他结果", "Not included in the total above. Other results aren’t affected")}</Text>
       </View>
       <Each of={props.items} key={(one) => one.id}>
         {(one) => (

@@ -104,4 +104,4 @@ export function setSpeed(next: number): void {
   speed = next;
   if (voice) go();
 }
-export const nothing = () => say("没有能念的文字", "Nothing to read");
+export const nothing = () => say("没有可朗读的文字", "There’s no text to read");

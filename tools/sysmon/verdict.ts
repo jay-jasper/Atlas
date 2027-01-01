@@ -71,11 +71,11 @@ export interface Told { title: string; note: string; /** 是坏消息。 */ bad:
 export function words(v: Verdict, s: Sample & { at: number }): Told {
   const { kind, row } = v;
   const long = lasting(s.at - v.since);
-  const free = say(`还剩 ${sizeText(s.free)}`, `${sizeText(s.free)} left`);
-  if (kind === "hog") return { bad: true, title: say(`${row!.name} 在拖慢电脑`, `${row!.name} is slowing things down`), note: say(`占满 ${coresText(row!.cpu)}${long}`, `Using ${coresText(row!.cpu)}${long}`) };
-  if (kind === "memory") return { bad: true, title: say("内存很紧", "Memory is running out"), note: row ? say(`${row.name} 用得最多，${sizeText(row.memory, 1024)}${long}`, `${row.name} uses the most, ${sizeText(row.memory, 1024)}${long}`) : say(`关掉几个应用会快些${long}`, `Quitting a few apps will help${long}`) };
-  if (kind === "busy") return { bad: true, title: say("处理器很忙", "The CPU is busy"), note: row ? say(`最忙的是 ${row.name}，占${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say(`一共用了 ${Math.round(s.cpu)}%${long}`, `${Math.round(s.cpu)}% in total${long}`) };
-  if (kind === "heat") return { bad: true, title: say(`处理器很热，${Math.round(s.heat ?? 0)}°`, `The CPU is hot, ${Math.round(s.heat ?? 0)}°`), note: row ? say(`最忙的是 ${row.name}，占${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say("最近在做很重的活", "It has been working hard") };
-  if (kind === "disk") return { bad: true, title: say("磁盘快满了", "The disk is nearly full"), note: free };
-  return { bad: false, title: say("一切正常", "All good"), note: row && row.cpu >= 1 ? say(`最忙的是 ${row.name}，占${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say("没有谁特别忙", "Nothing is busy") };
+  const free = say(`剩余 ${sizeText(s.free)}`, `${sizeText(s.free)} left`);
+  if (kind === "hog") return { bad: true, title: say(`${row!.name} 在拖慢电脑`, `${row!.name} is slowing things down`), note: say(`占用 ${coresText(row!.cpu)}${long}`, `Using ${coresText(row!.cpu)}${long}`) };
+  if (kind === "memory") return { bad: true, title: say("内存严重不足", "Memory is running out"), note: row ? say(`${row.name} 占用最多，${sizeText(row.memory, 1024)}${long}`, `${row.name} uses the most, ${sizeText(row.memory, 1024)}${long}`) : say(`关闭几个应用可以加快速度${long}`, `Quitting a few apps will help${long}`) };
+  if (kind === "busy") return { bad: true, title: say("处理器很忙", "The CPU is busy"), note: row ? say(`最忙的是 ${row.name}，占用${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say(`总占用 ${Math.round(s.cpu)}%${long}`, `${Math.round(s.cpu)}% in total${long}`) };
+  if (kind === "heat") return { bad: true, title: say(`处理器很热，${Math.round(s.heat ?? 0)}°`, `The CPU is hot, ${Math.round(s.heat ?? 0)}°`), note: row ? say(`最忙的是 ${row.name}，占用${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say("近期负载较高", "It has been under heavy load") };
+  if (kind === "disk") return { bad: true, title: say("磁盘空间即将用尽", "The disk is nearly full"), note: free };
+  return { bad: false, title: say("一切正常", "All good"), note: row && row.cpu >= 1 ? say(`最忙的是 ${row.name}，占用${gap(row.cpu)}${coresText(row.cpu)}`, `${row.name} is busiest, using ${coresText(row.cpu)}`) : say("没有占用过高的应用", "No apps are using too much") };
 }

@@ -319,7 +319,7 @@ func drawSwitcher(_ folder: URL) throws {
         if let chosen { let box = holder.board.box(chosen); if box.minY < 0 || box.maxY > size.height { wrong.append("\(name) 选中的看不见") } }
         try savePicture(holder.window.contentView!, folder.appendingPathComponent("switcher-\(name).png"), (PaneSkin(skin)).panel)
     }
-    let hint = say("打字就能找　　W 关窗口　　M 最小化　　H 隐藏　　Q 退出", "Type to find     W close     M minimize     H hide     Q quit")
+    let hint = say("输入以查找　　W 关闭窗口　　M 最小化　　H 隐藏　　Q 退出", "Type to find     W close     M minimize     H hide     Q quit")
     try shoot("no-pictures", 5, looks[1].1, chosen: 1, note: hint, pictures: false)
     try shoot("one", 1, looks[0].1, chosen: 0, note: hint)
     for (name, skin) in looks { try shoot("large-\(name)", 8, skin, chosen: 2, note: hint) }
@@ -329,7 +329,7 @@ func drawSwitcher(_ folder: URL) throws {
     try shoot("bare-list", 44, looks[2].1, chosen: 45, note: hint, bare: 3)
     try shoot("small", 30, looks[1].1, chosen: 17, note: hint)
     try shoot("small-full", 40, looks[3].1, chosen: 39, note: hint)
-    try shoot("list", 64, looks[0].1, chosen: 41, note: say("窗口很多，直接打字更快　　W 关窗口　　Q 退出", "Lots of windows. PaneTyping is quicker     W close     Q quit"))
+    try shoot("list", 64, looks[0].1, chosen: 41, note: say("窗口较多，输入名称查找更快　　W 关闭窗口　　Q 退出", "Lots of windows. PaneTyping is quicker     W close     Q quit"))
     try shoot("list-light", 64, looks[2].1, chosen: 0, note: say("找：bwl", "Find: bwl"))
     try shoot("peek", 3, looks[1].1, chosen: nil, note: "")
     let trouble = PaneRefused(say)

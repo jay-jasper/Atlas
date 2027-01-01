@@ -95,7 +95,7 @@ impl<R: BufRead, W: Write> Line<R, W> {
             }
             // 想一想、上网查都可以，要动文件或者跑命令就停
             Some("tool_call") if ["edit", "delete", "move", "execute"].iter().any(|kind| d["kind"] == *kind) => {
-                return Err(Trouble::new("acted", "它想改文件或运行命令，已经停下。Atlas 里的 AI 只回答，不动手", "It tried to change files or run a command, so it was stopped. AI in Atlas only answers").into());
+                return Err(Trouble::new("acted", "AI 尝试更改文件或运行命令，已停止。Atlas 中的 AI 只能回答，不能执行操作", "The AI tried to change files or run a command, so it was stopped. AI in Atlas can only answer").into());
             }
             _ => {}
         }
@@ -116,7 +116,7 @@ pub fn ask(ask: &Ask, to: impl Write, from: impl BufRead, folder: &Path) -> Resu
     let mut parts = vec![];
     for path in ask.turns.last().map(|turn| &turn.images[..]).unwrap_or_default() {
         if hello["agentCapabilities"]["promptCapabilities"]["image"] != true {
-            return Err(Trouble::new("picture", "它看不了图片，换一个 AI 再试", "It can’t read images. Try a different AI").into());
+            return Err(Trouble::new("picture", "此 AI 不支持图片，请换一个 AI 再试", "This AI can’t read images. Try a different one").into());
         }
         if let Some(png) = picture(path)? {
             parts.push(json!({ "type": "image", "mimeType": "image/png", "data": png }));
@@ -127,7 +127,7 @@ pub fn ask(ask: &Ask, to: impl Write, from: impl BufRead, folder: &Path) -> Resu
     line.id = Some(ask.id.clone());
     let done = line.call("session/prompt", json!({ "sessionId": session, "prompt": parts }))?;
     if done["stopReason"] == "refusal" {
-        return Err(Trouble::new("refused", "它不肯回答这个", "It declined to answer this").into());
+        return Err(Trouble::new("refused", "AI 拒绝回答此问题", "The AI declined to answer this").into());
     }
     if !line.said {
         return Err(Wrong::Said(String::new()));

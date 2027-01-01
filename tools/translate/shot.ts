@@ -1,5 +1,6 @@
 // 翻译图片里的字：框一块或者给一张图，认字，挨着的行合成一段再翻，译文写回原来的位置。
-import { clipboard, closePanel, type Held, image, language, release, type SeenLine, say, screen, showPicture, toast, vision, working } from "atlas-sdk";
+import { clipboard, closePanel, type Held, image, type JobOptions, language, release, type SeenLine, say, screen, showPicture, toast, vision, working } from "atlas-sdk";
+import { asking, stoppable, translator, WINDOWS } from "../shared/models";
 import { deepl } from "./deepl";
 import { askAi, directions, now, options } from "./engine";
 import { Trouble, troubleOf } from "./trouble";
@@ -32,22 +33,22 @@ async function together(texts: string[], many: number, one: (text: string) => Pr
   }));
   return made;
 }
-/** 用排第一的那家引擎，和翻文字的设置是同一份。返回译文和怎么停。 */
-function translateAll(texts: string[]): { done: Promise<string[]>; stop: () => void } {
+/** 用排第一的那家引擎，和翻文字的设置是同一份。返回译文和怎么停。`go` 是用户答应下载了，只有 Windows 上要先问。 */
+function translateAll(texts: string[], go?: JobOptions): { done: Promise<string[]>; stop: () => void } {
   const engine = now().engines[0] ?? "system";
   const stops = new Set<() => void>();
   let stopped = false;
   const hold = (stop: () => void) => (stopped ? stop() : void stops.add(stop));
-  const go = async () => {
+  const turn = async () => {
     const way = await directions(texts.join("\n"));
     if (engine === "deepl") return together(texts, 4, (text) => deepl(now().deepl, { text, to: way.to }, { hold }));
     if (engine === "ai") return together(texts, 2, (text) => askAi(text, way.to, { hold }));
-    // 没下语言包的，用户叫它翻就是要翻，直接去下
-    const job = language.translate(texts, { from: way.from || undefined, to: way.to, download: true });
+    // 没下语言包的，用户叫它翻就是要翻，直接去下；Mac 上由系统问
+    const job = language.translate(texts, { from: way.from || undefined, to: way.to, download: !WINDOWS || go !== undefined, onProgress: go?.onProgress });
     hold(job.stop);
     return job;
   };
-  return { done: go().catch((error: unknown) => { throw stopped ? new Trouble("stopped", "") : troubleOf(error); }), stop() { stopped = true; for (const stop of stops) stop(); } };
+  return { done: turn().catch((error: unknown) => { throw stopped ? new Trouble("stopped", "") : troubleOf(error); }), stop() { stopped = true; for (const stop of stops) stop(); } };
 }
 
 /** 框一块，或者翻一张图。`at` 是截图交来的，图在屏幕上原来的位置：左、上、宽、高。 */
@@ -61,17 +62,20 @@ export async function shot(file = "", at = ""): Promise<void> {
   try {
     const [lines, size] = await Promise.all([vision.text(from), image.info(from)]);
     const blocks = blocksIn(lines, size);
-    if (!blocks.length) return toast(say("图上没有认出文字", "No text found in the image"), true);
-    const job = translateAll(blocks.map((block) => block.text));
-    const texts = await working(say("正在翻译", "Translating"), job.done, job.stop);
+    if (!blocks.length) return toast(say("图片中未识别到文字", "No text found in the image"), true);
+    const words = blocks.map((block) => block.text);
+    const begin = (go?: JobOptions) => { const job = translateAll(words, go); return stoppable(job.done, job.stop); };
+    const job = WINDOWS ? undefined : begin();
+    const texts = job ? await working(say("正在翻译", "Translating"), job, job.stop) : await asking(translator((await directions(words.join("\n"))).to), say("正在翻译", "Translating"), begin);
+    if (!texts) return;
     const made = await image.write(from, blocks.map((block, n) => ({ ...block, text: texts[n]! })));
     mine.push(made);
     await new Promise<void>((closed, failed) => {
       let place: number[] | undefined;
       try { place = JSON.parse(at || "null") ?? undefined; } catch { /* 没给位置就在中间 */ }
       const open = showPicture({
-        picture: made, title: say("译文", "Translation"), at: place, other: { picture: from, other: say("看原文", "Show original"), back: say("看译文", "Show translation") },
-        buttons: [say("复制译文", "Copy text"), say("复制图片", "Copy image")],
+        picture: made, title: say("译文", "Translation"), at: place, other: { picture: from, other: say("查看原文", "Show original"), back: say("查看译文", "Show translation") },
+        buttons: [say("复制译文", "Copy translation"), say("复制图片", "Copy image")],
         onPress: (n) => void clipboard.write(n ? { image: made.path } : { text: texts.join("\n\n") }).then(async () => {
           toast(say("已复制", "Copied"));
           (await open)();

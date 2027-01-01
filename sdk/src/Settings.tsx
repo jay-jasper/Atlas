@@ -29,7 +29,7 @@ export async function saveSetting(id: string, value: unknown): Promise<void> {
     await call("settings.set", { id, value });
   } catch (error) {
     console.warn(String(error));
-    toast(say("没存上，再试一次", "Couldn’t save that. Try again"), true);
+    toast(say("未能保存，请重试", "Couldn’t save that. Try again"), true);
   }
 }
 
@@ -59,15 +59,15 @@ export function AppsSetting(props: { id: string; label: string }) {
           <View style={{ height: 30, paddingLeft: 7, paddingRight: 4, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
             <If when={app().icon} else={<Symbol name="app.dashed" size={14} />}>{(icon) => <Image src={icon()} style={{ width: 18, height: 18 }} />}</If>
             <Text style={{ maxWidth: 160, fontSize: 12, numberOfLines: 1, color: page().text }}>{app().name}</Text>
-            <View role="button" accessibilityLabel={say(`去掉 ${app().name}`, `Remove ${app().name}`)} onPress={() => void saveSetting(props.id, ids().filter((id) => id !== app().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
+            <View role="button" accessibilityLabel={say(`移除 ${app().name}`, `Remove ${app().name}`)} onPress={() => void saveSetting(props.id, ids().filter((id) => id !== app().id))} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}>
               <Symbol name="xmark" size={8} color={page().sub} />
             </View>
           </View>
         )}
       </Each>
-      <View role="button" accessibilityLabel={say(`加应用，${props.label}`, `Add apps, ${props.label}`)} onPress={() => void add()} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 30, paddingHorizontal: 11, gap: 6, borderRadius: 9, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5), flexDirection: "row", alignItems: "center" }}>
+      <View role="button" accessibilityLabel={say(`添加应用，${props.label}`, `Add apps, ${props.label}`)} onPress={() => void add()} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 30, paddingHorizontal: 11, gap: 6, borderRadius: 9, borderWidth: 1, borderStyle: "dashed", borderColor: fade(page().sub, 0.5), flexDirection: "row", alignItems: "center" }}>
         <Symbol name="plus" size={10} color={page().text} />
-        <Text style={{ fontSize: 12, color: page().text }}>{say("加应用", "Add apps")}</Text>
+        <Text style={{ fontSize: 12, color: page().text }}>{say("添加应用", "Add apps")}</Text>
       </View>
     </View>
   );
@@ -86,14 +86,14 @@ export function Shortcuts(props: { only?: string[] }) {
 function KeyLine(props: { one: Hotkey; changed: () => void }) {
   const focused = signal(false);
   const record = async (keys: string) => {
-    if (!(await commands.setHotkey(props.one.id, keys).catch(() => false))) toast(say("这个键用不了，要带上 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
+    if (!(await commands.setHotkey(props.one.id, keys).catch(() => false))) toast(say("此快捷键无法使用，需要包含 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
     props.changed();
   };
   return (
     <SettingRow title={props.one.title} note={props.one.problem}>
       <ShortcutInput
         accessibilityLabel={say(`${props.one.title}的快捷键`, `Shortcut for ${props.one.title}`)}
-        placeholder={say("录快捷键", "Record")}
+        placeholder={say("录制快捷键", "Record shortcut")}
         value={props.one.keys}
         onChange={({ value }) => void record(value)}
         onFocus={() => focused.set(true)}
@@ -108,9 +108,9 @@ function KeyLine(props: { one: Hotkey; changed: () => void }) {
 /** 工具自己的几套样子，每套画一个小窗口，点了马上换。没有 `looks` 的什么也不画。 */
 export function Looks(props: { width?: number }) {
   const wide = () => props.width ?? 88;
-  const all = () => (look().looks.length ? [...look().looks, { id: "follow", name: say("跟 Atlas 一样", "Same as Atlas"), panel: "", text: "", selected: "", accent: "" }] : []);
+  const all = () => (look().looks.length ? [...look().looks, { id: "follow", name: say("与 Atlas 一致", "Match Atlas"), panel: "", text: "", selected: "", accent: "" }] : []);
   return (
-    <View role="radiogroup" accessibilityLabel={say("样子", "Look")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+    <View role="radiogroup" accessibilityLabel={say("样式", "Look")} style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
       <Each of={all()} key={(one) => one.id}>
         {(one) => {
           const on = () => look().look === one().id;
@@ -190,7 +190,7 @@ export function SettingsPage(props: { children?: JSX.Element }) {
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 28, gap: 24 }}>
           <If when={look().looks.length}><Looks width={118} /></If>
-          <If when={all()?.length}><SettingGroup title={say("怎么工作", "How it works")}><Each of={all()!} key={(one) => one.id}>{(one) => <Line setting={one()} />}</Each></SettingGroup></If>
+          <If when={all()?.length}><SettingGroup title={say("工作方式", "How it works")}><Each of={all()!} key={(one) => one.id}>{(one) => <Line setting={one()} />}</Each></SettingGroup></If>
           {props.children}
           <If when={keys()?.length}><SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup></If>
         </View>

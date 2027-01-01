@@ -11,7 +11,7 @@ export interface CaptionLook {
   /** 鼠标穿过去。 */
   through: boolean;
 }
-/** 实时字幕：听哪里就把那里说的写在屏幕下方，不保存。另要 `microphone` 或 `audio.system`。只有 Mac。 */
+/** 实时字幕：听哪里就把那里说的写在屏幕下方，不保存。另要 `microphone` 或 `audio.system`。Windows 上只认中文和英文，先看 `speech.ready`。 */
 export const captions = {
   open: async (what: { from: HearFrom; language: string }, now: CaptionLook, onEnd?: (why: string) => void): Promise<Showing<CaptionLook>> =>
     showing(await listen("overlay.captions", { ...what, now }, () => {}, onEnd)),

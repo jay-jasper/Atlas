@@ -15,7 +15,7 @@ export function opened(text: string): Result[] {
   const found = rows(text, false);
   const expires = readJwt(text)?.expires;
   if (expires === undefined) return found;
-  return [...found, { title: new Date(expires).toLocaleString(), note: expires < Date.now() ? say("已过期", "Expired") : say("到这时过期", "Expires") }];
+  return [...found, { title: new Date(expires).toLocaleString(), note: expires < Date.now() ? say("已过期", "Expired") : say("过期时间", "Expires") }];
 }
 /** 编码成别的写法。 */
 export function encoded(text: string): Result[] {

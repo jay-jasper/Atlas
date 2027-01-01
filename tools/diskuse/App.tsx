@@ -31,7 +31,7 @@ function Show(props: { path?: string }) {
     now.set(null);
     problem.set("");
     disk.set(null);
-    tree = files.scan(path, (state) => { now.set(state); void look(); }, (why) => { problem.set(why || say("扫到一半停了", "It stopped partway")); });
+    tree = files.scan(path, (state) => { now.set(state); void look(); }, (why) => { problem.set(why || say("扫描中断", "The scan stopped partway")); });
     files.space(path).then(disk.set, () => {});
   };
   start(props.path ?? "/");
@@ -46,10 +46,10 @@ function Show(props: { path?: string }) {
   });
   const trash = async (r: Row) => {
     const [mine, path] = [tree!, inside(level()!.path, r.name)];
-    if ((await ask(say(`把“${r.name}”（${sizeText(r.size)}）移到废纸篓？`, `Move “${r.name}” (${sizeText(r.size)}) to the Trash?`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
+    if ((await ask(say(`将“${r.name}”（${sizeText(r.size)}）移到废纸篓？`, `Move “${r.name}” (${sizeText(r.size)}) to the Trash?`), [say("移到废纸篓", "Move to Trash"), say("取消", "Cancel")])) !== 0) return;
     const { kept } = await mine.tidy([path]);
     if (kept[0]) toast(kept[0].why, true);
-    else toast(say(`“${r.name}”进了废纸篓，清空后才腾出空间`, `“${r.name}” is in the Trash. Empty it to free the space`));
+    else toast(say(`“${r.name}”已移到废纸篓，清空后释放空间`, `“${r.name}” is in the Trash. Empty it to free the space`));
     await look();
   };
   /** 正看着哪个文件夹，就在哪个里找；还在最外面就让用户再选。 */
@@ -75,31 +75,31 @@ function Show(props: { path?: string }) {
           <Text style={{ fontSize: 13, color: colors().text, numberOfLines: 1 }}>{level() ? `${level()!.path}  ${sizeText(level()!.size)}` : ""}</Text>
           <Text style={{ fontSize: 12, color: colors().sub }}>
             {[
-              now() && !problem() ? (now()!.done ? say(`共 ${count()} 个文件`, `${count()} files`) : now()!.round > 1 ? say(`中途断了，正在重新扫，已看过 ${count()} 个文件`, `It was interrupted. Scanning again, ${count()} files so far`) : say(`正在扫，已看过 ${count()} 个文件`, `Scanning, ${count()} files so far`)) : "",
-              disk() ? say(`磁盘还剩 ${sizeText(disk()!.free)}`, `${sizeText(disk()!.free)} free on disk`) : "",
-              level()?.small ? say(`这里的小文件加起来 ${sizeText(level()!.small)}`, `small files here add up to ${sizeText(level()!.small)}`) : "",
+              now() && !problem() ? (now()!.done ? say(`共 ${count()} 个文件`, `${count()} files`) : now()!.round > 1 ? say(`扫描曾中断，正在重新扫描，已检查 ${count()} 个文件`, `It was interrupted. Scanning again, ${count()} files so far`) : say(`正在扫描，已检查 ${count()} 个文件`, `Scanning, ${count()} files so far`)) : "",
+              disk() ? say(`磁盘剩余 ${sizeText(disk()!.free)}`, `${sizeText(disk()!.free)} free on disk`) : "",
+              level()?.small ? say(`此处的小文件共 ${sizeText(level()!.small)}`, `small files here total ${sizeText(level()!.small)}`) : "",
             ].filter(Boolean).join(say("，", ", "))}
           </Text>
         </View>
       }
-      status={now()?.blocked ? say(`${now()!.blocked} 个文件夹没有权限读，没算进来`, `${now()!.blocked} folders couldn’t be read and aren’t counted`) : ""}
-      empty={problem() || (now()?.done ? say("这里没有大的东西", "Nothing large here") : "")}
+      status={now()?.blocked ? say(`${now()!.blocked} 个文件夹因权限不足无法读取，未计入`, `${now()!.blocked} ${now()!.blocked === 1 ? "folder" : "folders"} couldn’t be read and ${now()!.blocked === 1 ? "isn’t" : "aren’t"} counted`) : ""}
+      empty={problem() || (now()?.done ? say("此处没有大文件", "No large files here") : "")}
       actions={(r) => [
-        ...(r.folder ? [{ title: say("进去看", "Look inside"), run: () => into(r) }] : []),
-        { title: say("在访达里显示", "Show in Finder"), run: () => files.reveal(inside(level()!.path, r.name)) },
+        ...(r.folder ? [{ title: say("打开", "Open"), run: () => into(r) }] : []),
+        { title: say("在访达中显示", "Show in Finder"), run: () => files.reveal(inside(level()!.path, r.name)) },
         { title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+backspace", run: () => trash(r) },
       ]}
       always={[
-        { title: say("找重复的文件", "Find duplicate files"), run: () => find("twins") },
-        { title: say("看很久没动的大文件", "See large untouched files"), run: () => find("old") },
-        { title: say("只看一个文件夹", "Scan one folder"), shortcut: "mod+o", run: async () => { const [path] = await files.pick({ folders: true, files: false }); if (path) start(path); } },
-        ...(now()?.blocked && !paths.windows ? [{ title: say("让 Atlas 能读全部文件", "Let Atlas read every folder"), run: () => files.askAccess() }] : []),
+        { title: say("查找重复文件", "Find duplicate files"), run: () => find("twins") },
+        { title: say("查看长期未用的大文件", "See large untouched files"), run: () => find("old") },
+        { title: say("扫描指定文件夹…", "Scan a folder…"), shortcut: "mod+o", run: async () => { const [path] = await files.pick({ folders: true, files: false }); if (path) start(path); } },
+        ...(now()?.blocked && !paths.windows ? [{ title: say("允许 Atlas 读取所有文件夹", "Let Atlas read every folder"), run: () => files.askAccess() }] : []),
       ]}
     />
   );
 }
 tool({
   show: { view: (input) => <Show path={(input as { files?: string[] }).files?.[0]} /> },
-  desk: { window: { title: () => say("占地方的文件", "Files taking up space"), width: 940, height: 680, minWidth: 780, minHeight: 480, view: (input) => <Room at={input.id} path={(input as { files?: string[] }).files?.[0]} /> } },
+  desk: { window: { title: () => say("占用空间的文件", "Files taking up space"), width: 940, height: 680, minWidth: 780, minHeight: 480, view: (input) => <Room at={input.id} path={(input as { files?: string[] }).files?.[0]} /> } },
   old: { run: (input) => openCommand("desk", { ...input, id: "old" }) },
 });

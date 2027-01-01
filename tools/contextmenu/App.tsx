@@ -16,11 +16,11 @@ const fixed = (): Item[] => {
     { id: "newmd", name: say("新建 Markdown 文件", "New Markdown File"), icon: "NSTouchBarAddDetailTemplate", symbol: "text.badge.plus", action: { create: "md", name: blank } },
     { id: "path", name: say("复制路径", "Copy Path"), icon: "NSTouchBarFolderTemplate", symbol: "folder", action: { copy: "path" } },
     { id: "name", name: say("复制文件名", "Copy File Name"), icon: "NSTouchBarTagIconTemplate", symbol: "tag", action: { copy: "name" } },
-    { id: "terminal", name: say("在终端打开", "Open in Terminal"), icon: "NSTouchBarTextBoxTemplate", symbol: "terminal", action: { open: setting<string>("terminal") ?? (mac ? "com.apple.Terminal" : "wt.exe"), folder: true } },
+    { id: "terminal", name: say("在终端中打开", "Open in Terminal"), icon: "NSTouchBarTextBoxTemplate", symbol: "terminal", action: { open: setting<string>("terminal") ?? (mac ? "com.apple.Terminal" : "wt.exe"), folder: true } },
     // 链接只能打开有界面的命令，所以是 `share`，不是直接做事的 `send`
-    { id: "phone", name: say("传到手机", "Send to Phone"), icon: "NSTouchBarSendTemplate", symbol: "iphone", needs: say("扫码快传", "Scan to share"), action: { command: "atlas.scanshare/share" } },
-    { id: "look", name: say("看压缩包里面", "Look Inside Archive"), on: "archive", icon: "NSTouchBarQuickLookTemplate", symbol: "eye", needs: archives, action: { command: "atlas.archive/look" } },
-    { id: "pack", name: say("打包", "Make an Archive"), icon: "NSTouchBarDownloadTemplate", symbol: "archivebox", needs: archives, action: { command: "atlas.archive/pack" } },
+    { id: "phone", name: say("发送到手机", "Send to Phone"), icon: "NSTouchBarSendTemplate", symbol: "iphone", needs: say("扫码快传", "Scan to share"), action: { command: "atlas.scanshare/share" } },
+    { id: "look", name: say("查看压缩包内容", "View Archive Contents"), on: "archive", icon: "NSTouchBarQuickLookTemplate", symbol: "eye", needs: archives, action: { command: "atlas.archive/look" } },
+    { id: "pack", name: say("压缩为归档文件", "Create Archive"), icon: "NSTouchBarDownloadTemplate", symbol: "archivebox", needs: archives, action: { command: "atlas.archive/pack" } },
     { id: "imgsmall", name: say("压缩图片", "Compress Images"), on: "image", icon: "NSTouchBarExitFullScreenTemplate", symbol: "arrow.down.right.and.arrow.up.left", needs: images, action: { command: "atlas.images/shrink" } },
     { id: "imgconvert", name: say("转换图片", "Convert Images"), on: "image", icon: "NSTouchBarRefreshTemplate", symbol: "photo", needs: images, action: { command: "atlas.images/convert" } },
     { id: "rename", name: say("批量改名", "Rename Files"), icon: "NSTouchBarTextListTemplate", symbol: "character.cursor.ibeam", needs: say("批量改名", "Batch rename"), action: { command: "atlas.rename/names" } },
@@ -79,11 +79,11 @@ function Row(props: { symbol: string; label: string; note?: string; value: boole
 
 function Items() {
   void load();
-  setChrome({ search: false, title: say("右键菜单里放什么", "Choose menu items") });
+  setChrome({ search: false, title: say("选择右键菜单项", "Choose menu items") });
   const change = async (item: Item, on: boolean) => {
     try {
       await tidy({ id: item.id, on });
-      if (on && !placed().includes(item.id)) toast(say("这台电脑上没装这个终端，到设置里换一个", "That terminal app isn’t installed. Choose another in settings"), true);
+      if (on && !placed().includes(item.id)) toast(say("未安装此终端，请在设置中选择其他终端", "That terminal app isn’t installed. Choose another in settings"), true);
     } catch (error) {
       toast((error as Error).message, true);
       placed.set(await menus.list());
@@ -92,20 +92,20 @@ function Items() {
   const Rows = (props: { of: Item[] }) => (
     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
       <Each of={props.of} key={(item) => item.id}>
-        {(item) => <Row symbol={item().symbol} label={item().name} note={item().needs && say(`要先装“${item().needs}”`, `Needs “${item().needs}”`)} value={placed().includes(item().id)} onChange={(on) => change(item(), on)} />}
+        {(item) => <Row symbol={item().symbol} label={item().name} note={item().needs && say(`需要安装“${item().needs}”`, `Needs “${item().needs}” installed`)} value={placed().includes(item().id)} onChange={(on) => change(item(), on)} />}
       </Each>
     </View>
   );
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 24, gap: 24 }}>
-        <Group title={say("新建、复制、打开", "Create, copy and open")} note={!mac ? say("选中文件或文件夹再点右键就有。Windows 11 上先点“显示更多选项”", "Right-click a file or folder. On Windows 11, choose Show more options first") : say("选中文件或文件夹再点右键，在“快速操作”或“服务”里。刚打开的要等几秒才出现", "Right-click a file or folder and look in Quick Actions or Services. New ones take a few seconds to show up")}>
+        <Group title={say("新建、复制、打开", "Create, copy and open")} note={!mac ? say("右键点击文件或文件夹即可看到。在 Windows 11 上需先选择“显示更多选项”。", "Right-click a file or folder. On Windows 11, choose Show more options first.") : say("右键点击文件或文件夹，在“快速操作”或“服务”中查看。新打开的项目需要几秒才会出现。", "Right-click a file or folder and look in Quick Actions or Services. New items take a few seconds to appear.")}>
           <Rows of={fixed().filter((item) => !item.needs)} />
         </Group>
-        <Group title={say("用这些应用打开", "Open in these apps")} note={say("每加一个，右键里就多一条“用它打开”。去掉就没了", "Each app you add gets its own “Open in” item. Remove it here and the item goes too")}>
-          <AppsSetting id="apps" label={say("用这些应用打开", "Open in these apps")} />
+        <Group title={say("用以下应用打开", "Open in these apps")} note={say("每添加一个应用，右键菜单中就会增加一个“打开”菜单项。移除应用后，菜单项也会移除。", "Each app you add gets its own “Open in” item. Removing the app here removes the item too.")}>
+          <AppsSetting id="apps" label={say("用以下应用打开", "Open in these apps")} />
         </Group>
-        <Group title={say("交给 Atlas 里别的工具", "Hand over to other Atlas tools")} note={say("右键选中的文件，直接在那个工具里打开", "Opens the files you right-clicked in that tool")}>
+        <Group title={say("用其他 Atlas 工具处理", "Open in other Atlas tools")} note={say("在对应的工具中直接打开右键点击的文件", "Opens the files you right-clicked in that tool")}>
           <Rows of={fixed().filter((item) => item.needs)} />
         </Group>
       </View>

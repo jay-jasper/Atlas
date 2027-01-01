@@ -73,14 +73,14 @@ export function Dashboard(props: { page?: string }) {
   const network = (app: string) => { wanted.set(app); turn("network"); };
   return (
     <Desk>
-      <DeskBar clear title={say("监控台", "Monitor desk")} note={problem() && latest() && at() !== "overview" ? say(`取数的程序停了，下面是${stale(latest()!)}`, `The helper stopped. Readings from ${stale(latest()!).toLowerCase()}`) : ""}>
-        <If when={problem() && at() !== "overview"}><Act title={say("重新开始", "Restart")} onPress={() => perform(restart)} /></If>
-        <Segments label={say("看哪一页", "Page")} value={at()} options={[{ value: "overview", title: say("概览", "Overview") }, { value: "network", title: say("网络", "Network") }, { value: "power", title: say("电源", "Power") }]} onChange={(to) => { wanted.set(""); turn(to); }} />
-        <Segments label={say("看多久的", "Time range")} value={time.range()} options={RANGES.map(({ value, title }) => ({ value, title: title() }))} onChange={time.range.set} />
+      <DeskBar clear title={say("监控台", "Monitor desk")} note={problem() && latest() && at() !== "overview" ? say(`监控程序已停止。数据时间：${stale(latest()!)}。`, `Monitoring stopped. Readings from ${stale(latest()!).toLowerCase()}.`) : ""}>
+        <If when={problem() && at() !== "overview"}><Act title={say("重新启动", "Restart")} onPress={() => perform(restart)} /></If>
+        <Segments label={say("页面", "Page")} value={at()} options={[{ value: "overview", title: say("概览", "Overview") }, { value: "network", title: say("网络", "Network") }, { value: "power", title: say("电源", "Power") }]} onChange={(to) => { wanted.set(""); turn(to); }} />
+        <Segments label={say("时间范围", "Time range")} value={time.range()} options={RANGES.map(({ value, title }) => ({ value, title: title() }))} onChange={time.range.set} />
       </DeskBar>
       <If when={latest()} else={
         problem()
-          ? <Nothing symbol="exclamationmark.triangle" title={say("读不到数据", "No readings")} note={say(`取数的程序停了：${problem()}`, `The helper stopped: ${problem()}`)}><Act strong title={say("重新开始", "Restart")} onPress={() => perform(restart)} /></Nothing>
+          ? <Nothing symbol="exclamationmark.triangle" title={say("无法读取数据", "Couldn’t get readings")} note={say(`监控程序已停止：${problem()}`, `Monitoring stopped: ${problem()}`)}><Act strong title={say("重新启动", "Restart")} onPress={() => perform(restart)} /></Nothing>
           : <Nothing symbol="gauge.with.dots.needle.33percent" title={say("正在读取…", "Reading…")} />
       }>
         {(now) => (
@@ -133,7 +133,7 @@ function Amounts(props: { time: Time; now: Timed; narrow: boolean; pick: (one: I
   const up = () => text(read((s) => s.up, (m) => m.up), speedText);
   const disk = (of: "read" | "write") => text(then(true)?.[of] ?? null, speedText);
   /** 装上还不到一天：写从几点开始记的，不让人以为前面都是 0。 */
-  const young = () => { const first = minutes()[0]?.at; return first === undefined || first * MINUTE < to(range()) ? "" : say(`从 ${clockText(first * MINUTE, false)} 开始记`, `Since ${clockText(first * MINUTE, false)}`); };
+  const young = () => { const first = minutes()[0]?.at; return first === undefined || first * MINUTE < to(range()) ? "" : say(`自 ${clockText(first * MINUTE, false)} 起记录`, `Since ${clockText(first * MINUTE, false)}`); };
   const vitals = () => [
     ...(then(true)?.heat == null ? [] : [`${Math.round(then(true)!.heat!)}°`]), ...(then(true)?.power == null ? [] : [`${Math.round(then(true)!.power!)} W`]),
     ...(then(true)?.fans.length ? [say(`${Math.max(...then(true)!.fans)} 转`, `${Math.max(...then(true)!.fans)} rpm`)] : []),
@@ -170,7 +170,7 @@ function Amounts(props: { time: Time; now: Timed; narrow: boolean; pick: (one: I
           <If when={now().size > 0}>
             <View style={{ gap: 6 }}>
               <Bar parts={[{ share: 1 - now().free / now().size, color: accent() }]} />
-              <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{`${say(`还剩 ${sizeText(now().free)}，共 ${sizeText(now().size)}`, `${sizeText(now().free)} free of ${sizeText(now().size)}`)}${day() ? say("。读写是最近 15 分钟的", ". Activity covers the last 15 minutes") : ""}`}</Text>
+              <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{`${say(`剩余 ${sizeText(now().free)}，共 ${sizeText(now().size)}`, `${sizeText(now().free)} free of ${sizeText(now().size)}`)}${day() ? say("。读写为最近 15 分钟的数据", ". Activity covers the last 15 minutes") : ""}`}</Text>
             </View>
           </If>
         </Part>
@@ -367,9 +367,9 @@ export function MemoryBar(props: { memory: Sample["memory"] }) {
       <Bar parts={[{ share: (m().used - m().compressed) / Math.max(m().all, 1), color: accent() }, { share: m().compressed / Math.max(m().all, 1), color: second() }]} />
       <View style={{ height: 32, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2, overflow: "hidden" }}>
         {key(accent, () => say("在用", "In use"), () => m().used - m().compressed)}
-        {key(second, () => say("压缩了", "Compressed"), () => m().compressed)}
-        {key(() => fade(page().text, 0.18), () => say("还能用", "Available"), () => Math.max(0, m().all - m().used))}
-        <If when={m().swap > 0}><Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{say(`换到磁盘 ${sizeText(m().swap, 1024)}`, `Swapped ${sizeText(m().swap, 1024)}`)}</Text></If>
+        {key(second, () => say("已压缩", "Compressed"), () => m().compressed)}
+        {key(() => fade(page().text, 0.18), () => say("可用", "Available"), () => Math.max(0, m().all - m().used))}
+        <If when={m().swap > 0}><Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{say(`已交换 ${sizeText(m().swap, 1024)}`, `Swapped ${sizeText(m().swap, 1024)}`)}</Text></If>
       </View>
     </View>
   );
@@ -492,19 +492,19 @@ function EndBar(props: { ending: Endings }) {
   const name = () => { const all = one()?.name ?? ""; return all.length > 40 ? `${all.slice(0, 39)}…` : all; };
   const question = () =>
     one()?.app
-      ? (one()!.count > 1 ? say(`结束整个“${name()}”？它的 ${one()!.count} 个进程会一起关掉`, `Quit all of “${name()}”? Its ${one()!.count} processes close together`) : say(`结束整个“${name()}”？`, `Quit all of “${name()}”?`))
-      : say(`结束“${name()}”？没保存的内容可能会丢`, `End “${name()}”? Unsaved work may be lost`);
+      ? (one()!.count > 1 ? say(`结束整个“${name()}”？${one()!.count} 个进程会一起关闭。`, `Quit all of “${name()}”? Its ${one()!.count} processes will close together.`) : say(`结束整个“${name()}”？`, `Quit all of “${name()}”?`))
+      : say(`结束“${name()}”？未保存的内容可能会丢失。`, `End “${name()}”? Unsaved work may be lost.`);
   return (
     <View style={{ position: "absolute", left: 20, right: 20, bottom: 18, alignItems: "center", pointerEvents: "box-none" }}>
       <View role="alert" style={{ maxWidth: 680, paddingLeft: 20, paddingRight: 10, paddingVertical: 10, gap: 10, borderRadius: 24, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: `0 0 0 1px ${fade(page().text, 0.12)}, 0 10px 32px rgba(0, 0, 0, 0.3)` }}>
         <Text style={{ flexShrink: 1, marginRight: 6, fontSize: 13, lineHeight: 18, numberOfLines: 2, color: page().text }}>
           {step() === "ask" ? question()
-            : step() === "wait" ? say(`正在等“${name()}”退出…`, `Waiting for “${name()}” to quit…`)
-            : props.ending.now()?.blunt ? say(`强制结束“${name()}”？没保存的内容会丢`, `Force “${name()}” to quit? Unsaved work will be lost`)
-            : say(`“${name()}”没有退出，可能在问要不要保存。强制结束会丢掉没保存的内容`, `“${name()}” didn’t quit. It may be asking you to save. Forcing it loses unsaved work`)}
+            : step() === "wait" ? say(`正在等待“${name()}”退出…`, `Waiting for “${name()}” to quit…`)
+            : props.ending.now()?.blunt ? say(`强制结束“${name()}”？未保存的内容会丢失。`, `Force “${name()}” to quit? Unsaved work will be lost.`)
+            : say(`“${name()}”没有退出，可能正在询问是否保存。强制结束会丢失未保存的内容。`, `“${name()}” didn’t quit. It may be asking you to save. Forcing it to quit loses unsaved work.`)}
         </Text>
         <If when={step() !== "wait"}>
-          <Act title={say("不结束", "Keep running")} onPress={props.ending.cancel} />
+          <Act title={say("继续运行", "Keep running")} onPress={props.ending.cancel} />
           <Act strong title={step() === "force" ? say("强制结束", "Force quit") : say("结束", "End")} onPress={() => perform(props.ending.go)} />
         </If>
       </View>

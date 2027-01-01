@@ -12,6 +12,8 @@ export interface Rules {
 export interface Keeping {
   /** 改了设置，别的不变。 */
   change: (rules: Rules) => void;
+  /** 换一个停的时刻。本来就不是定了时间的不理。 */
+  move: (until: number) => void;
   stop: () => void;
 }
 
@@ -41,6 +43,9 @@ export async function keep(wanted: Kept, first: Rules, ended: (why: Why) => void
     hold?.();
     hold = next;
   };
+  let { until } = wanted;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const aim = () => { clearTimeout(timer); timer = setTimeout(() => end("time"), Math.max(0, until! - Date.now())); };
   try {
     if (wanted.downloads) {
       const waiting = new Waiting(await look().catch(() => { throw new Error("folder"); }), Date.now());
@@ -55,10 +60,9 @@ export async function keep(wanted: Kept, first: Rules, ended: (why: Why) => void
   }
   if (wanted.until) {
     // 电脑睡过一觉，定时器会晚，所以隔一会儿对一次表
-    const left = wanted.until - Date.now();
-    const timer = setTimeout(() => end("time"), Math.max(0, left));
+    aim();
     stops.push(() => clearTimeout(timer));
-    every(30_000, () => { if (Date.now() >= wanted.until!) end("time"); });
+    every(30_000, () => { if (Date.now() >= until!) end("time"); });
   }
   if (wanted.app) {
     const { pid } = wanted.app;
@@ -74,6 +78,11 @@ export async function keep(wanted: Kept, first: Rules, ended: (why: Why) => void
   if (over) stop(); // 登记的时候就该停了
   return {
     stop,
+    move(next) {
+      if (over || until === undefined) return;
+      until = next;
+      aim();
+    },
     change(next) {
       const screen = next.screen !== rules.screen;
       rules = next;

@@ -241,24 +241,24 @@ export const offLines = (agent: "claude" | "codex", copy: Copy) =>
 /** 一条提醒怎么说。只说看到了什么，不下结论。 */
 export function told(mark: Mark): { title: string; note?: string } {
   switch (mark.id) {
-    case "link": return { title: say("快捷方式断了", "The link is broken"), note: say("它指向的文件夹已经不在了", "The folder it points to is gone") };
-    case "empty": return { title: say("里面没有 SKILL.md", "There’s no SKILL.md inside"), note: say("没有这个文件，就不算技能", "Without that file it isn’t a skill") };
-    case "away": return { title: say("放在别处，还没让 Atlas 看", "It’s kept elsewhere, and Atlas can’t look there yet"), note: say("这是个快捷方式。选一下它指向的文件夹，就能看到说明和原文", "This is a link. Choose the folder it points to, and its description and text will show") };
-    case "header": return { title: say("文件头读不懂", "The header can’t be read"), note: say("多半照样会用，但文件头里的设置都不算数，包括“不许自己用”", "It’s probably still used, but every setting in the header is ignored, including “don’t use on your own”") };
-    case "untyped": return { title: say("写了网址，没写类型", "It has an address but no type"), note: say("Claude 会跳过它。在那一段里加上 \"type\": \"http\"，也可能是 sse 或 ws", "Claude skips it. Add \"type\": \"http\" there, or sse or ws") };
-    case "tools": return { title: say("能不问就运行任何命令", "Can run any command without asking"), note: say("用到它的那一轮里，Claude 不会先问你", "While it’s in use, Claude won’t ask you first") };
-    case "runs": return { title: say("一用就先运行命令", "Runs commands as soon as it’s used"), note: say("Claude 会先运行这几条，再看内容", "Claude runs these before reading the rest") };
-    case "hooks": return { title: say("带着钩子", "Comes with hooks"), note: say("用它的时候，会自动运行钩子里的命令", "The commands in its hooks run on their own while it’s in use") };
-    case "fetch": return { title: say("有下载后直接运行的命令", "Has a command that downloads and runs"), note: say("看看是从哪里下载的", "See where it downloads from") };
-    case "hidden": return { title: say("有看不见的字", "Has invisible characters"), note: say("可能是复制时带进来的，AI 读得到，你看不到", "They may have come along when copying. The AI reads them, you can’t see them") };
-    case "comment": return { title: say("注释里有写给 AI 的话", "A comment talks to the AI"), note: say("平时看不到注释，AI 读得到", "Comments are usually hidden from you, but the AI reads them") };
-    case "literal": return { title: say("密钥直接写在文件里", "A key is written in the file"), note: say("会跟着文件一起被备份和同步。可以改成从环境变量里取", "It goes wherever the file is backed up or synced. You can read it from an environment variable instead") };
-    case "differ": return { title: say(`${mark.count} 份内容不一样`, `${mark.count} copies differ`), note: say("名字一样，各家用的可能不是同一份", "They share a name, so agents may be using different ones") };
-    case "deep": return { title: say("Claude 读不到", "Claude can’t see it"), note: say("它放在分类文件夹里，Claude 只看第一层", "It’s inside a category folder, and Claude only looks at the top level") };
-    case "noabout": return { title: say("没有写说明", "Has no description"), note: say("AI 靠说明决定什么时候用它", "The AI uses the description to decide when to use it") };
-    case "longabout": return { title: say("说明太长", "The description is too long"), note: say("Claude 只看前面 1,536 个字符", "Claude only reads the first 1,536 characters") };
-    case "new": return { title: say("新的", "New"), note: say("上次看的时候还没有", "It wasn’t here last time") };
-    case "changed": return { title: say("改过了", "Changed"), note: say("内容和上次看到的不一样", "It’s different from last time") };
-    default: return { title: say("没了", "Gone"), note: say("上次还在，现在找不到了", "It was here last time") };
+    case "link": return { title: say("快捷方式已失效", "The link is broken"), note: say("指向的文件夹已不存在", "The folder it points to no longer exists") };
+    case "empty": return { title: say("缺少 SKILL.md", "SKILL.md is missing"), note: say("没有这个文件，就不会被识别为技能", "Without this file, it isn’t recognized as a skill") };
+    case "away": return { title: say("位于其他位置，尚未允许 Atlas 读取", "It’s in another location Atlas isn’t allowed to read yet"), note: say("这是一个快捷方式。选择指向的文件夹后，即可查看说明和原文。", "This is a link. To see its description and text, choose the folder it points to.") };
+    case "header": return { title: say("无法识别文件头", "Couldn’t read the header"), note: say("通常仍可使用，但文件头里的设置都会被忽略，包括“禁止自动使用”", "It’s probably still used, but every setting in the header is ignored, including “don’t use automatically”") };
+    case "untyped": return { title: say("有网址，但缺少类型", "It has an address but no type"), note: say("Claude 会跳过这一项。请在这一段中添加 \"type\": \"http\"，也可能是 sse 或 ws。", "Claude skips it. Add \"type\": \"http\" to that section, or sse or ws if that’s what it uses.") };
+    case "tools": return { title: say("无需询问即可运行任何命令", "Can run any command without asking"), note: say("使用这个技能的那一轮对话中，Claude 不会事先询问", "While this skill is in use, Claude won’t ask you first") };
+    case "runs": return { title: say("使用时会先运行命令", "Runs commands as soon as it’s used"), note: say("Claude 会先运行这些命令，再读取内容", "Claude runs these commands before reading the content") };
+    case "hooks": return { title: say("包含钩子", "Includes hooks"), note: say("使用这个技能时，会自动运行钩子里的命令", "The commands in its hooks run automatically while the skill is in use") };
+    case "fetch": return { title: say("包含下载后直接运行的命令", "Has a command that downloads something and runs it"), note: say("请确认下载来源", "Check where it downloads from") };
+    case "hidden": return { title: say("包含不可见字符", "Contains invisible characters"), note: say("可能是复制时带入的。AI 可以读到，你看不到。", "They may have been copied in by accident. The AI can read them, but you can’t see them.") };
+    case "comment": return { title: say("注释中有写给 AI 的内容", "A comment is addressed to the AI"), note: say("注释通常不可见，但 AI 可以读到", "Comments are usually hidden from you, but the AI reads them") };
+    case "literal": return { title: say("密钥直接写在文件里", "A key is written in the file"), note: say("密钥会随文件一起备份和同步。可以改为从环境变量读取。", "The key is backed up and synced along with the file. You can read it from an environment variable instead.") };
+    case "differ": return { title: say(`${mark.count} 个副本内容不一致`, `${mark.count} copies differ`), note: say("名称相同，各助手使用的可能不是同一个副本", "They share a name, so agents may be using different copies") };
+    case "deep": return { title: say("Claude 无法读取", "Claude can’t see it"), note: say("位于分类文件夹中，而 Claude 只读取第一层", "It’s inside a category folder, and Claude only looks at the top level") };
+    case "noabout": return { title: say("没有说明", "Has no description"), note: say("AI 根据说明决定何时使用", "The AI uses the description to decide when to use it") };
+    case "longabout": return { title: say("说明过长", "The description is too long"), note: say("Claude 只读取前 1,536 个字符", "Claude only reads the first 1,536 characters") };
+    case "new": return { title: say("新增", "New"), note: say("上次查看时还没有", "It wasn’t here last time") };
+    case "changed": return { title: say("已更改", "Changed"), note: say("内容与上次查看时不同", "It’s different from last time") };
+    default: return { title: say("已消失", "Gone"), note: say("上次查看时还在，现在找不到了", "It was here last time") };
   }
 }

@@ -37,7 +37,7 @@ final class FinderKeys {
     }
     /// 访达放上剪贴板要一点时间。只看是不是文件，不读是哪些。
     private func look() {
-        if cut.look(board.changeCount, files: board.types?.contains(.fileURL) == true, at: now), let words { hint.show(words.words("剪好了，到要放的文件夹按 ⌘V", "Cut. Press ⌘V in the folder you want"), seconds: 1.4) }
+        if cut.look(board.changeCount, files: board.types?.contains(.fileURL) == true, at: now), let words { hint.show(words.words("已剪切，请到目标文件夹按 ⌘V", "Cut. Press ⌘V in the folder you want"), seconds: 1.4) }
         if cut.waiting { DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in self?.look() } }
     }
     /// 三个字都找得到才照现在的布局，不然照平常的位置。

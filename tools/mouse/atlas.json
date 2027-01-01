@@ -5,12 +5,12 @@
     "en": "Mouse"
   },
   "summary": {
-    "zh": "普通鼠标的侧键、手势、速度随你定，滚轮像触控板一样顺",
-    "en": "Side buttons, gestures and pointer speed your way, and a wheel that glides like a trackpad"
+    "zh": "自定普通鼠标的侧键、手势和速度，滚轮像触控板一样顺滑",
+    "en": "Customize side buttons, gestures and pointer speed, with a wheel that glides like a trackpad"
   },
   "about": {
-    "zh": "普通鼠标也能好用：中键和侧键各做什么，都由你定，可以是后退前进、切换桌面、调音量，也可以是任意一个快捷键，或者别的工具的一条命令，比如锁屏。Mac 上，键更多的鼠标按一下就能加进来。中键还能自动滚动，看长网页不用一直拨滚轮。\n\n每只鼠标的指针速度分开调，也能关掉加速度。鼠标旧了，点一下变成两下，打开“滤掉连点”就好。\n\n滚轮一格一格跳，打开“平滑滚动”就像触控板一样顺。几只鼠标可以各用各的方向。\n\n按键和滚轮分开开关，只用一样也行。哪个应用里不想要，加进去就不管它。触控板不受影响，妙控鼠标也是。",
-    "en": "Get more out of an ordinary mouse. Choose what the middle and side buttons do: go back and forward, switch desktops, change the volume, press any shortcut or run another tool’s command, such as locking the screen. On a Mac, if your mouse has more buttons, press one to add it. The middle button can also scroll long pages for you.\n\nSet the pointer speed for each mouse, and turn acceleration off. If an old mouse turns one click into two, filter the extra one out.\n\nAn ordinary wheel jumps line by line. Smooth scrolling makes it glide like a trackpad, and each mouse can have its own direction.\n\nButtons and wheel switch on separately, so use just one if you like. Leave out any app where you don’t want them. Trackpads and Magic Mouse aren’t affected."
+    "zh": "让普通鼠标更好用：中键和侧键的功能由你决定，可以是后退前进、切换桌面、调节音量，也可以是任意快捷键，或其他工具的命令，例如锁屏。在 Mac 上，如果鼠标有更多按键，按一下即可添加。中键还能自动滚动，浏览长网页时不必一直拨动滚轮。\n\n每只鼠标的指针速度可以分别调节，也可以关闭加速度。旧鼠标点一下变成两下时，打开“过滤连点”即可。\n\n普通滚轮是一格一格跳动的，打开“平滑滚动”后会像触控板一样顺滑。每只鼠标可以使用不同的滚动方向。\n\n按键和滚轮可以分别开关，只用其中一项也可以。不需要这些功能的应用，可以添加为例外。触控板和妙控鼠标不受影响。",
+    "en": "Get more out of an ordinary mouse. Choose what the middle and side buttons do: go back and forward, switch desktops, change the volume, press any shortcut or run another tool’s command, such as locking the screen. On a Mac, if your mouse has more buttons, press one to add it. The middle button can also scroll long pages for you.\n\nSet the pointer speed for each mouse, and turn acceleration off. If an old mouse turns one click into two, turn on Filter extra clicks.\n\nAn ordinary wheel jumps line by line. Smooth scrolling makes it glide like a trackpad, and each mouse can have its own direction.\n\nButtons and the wheel turn on separately, so you can use just one. Add any app where you don’t want them as an exception. Trackpads and Magic Mouse aren’t affected."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -125,7 +125,7 @@
     {
       "id": "toggle",
       "title": {
-        "zh": "打开或关掉鼠标增强",
+        "zh": "打开或关闭鼠标增强",
         "en": "Turn mouse buttons on or off"
       },
       "icon": "assets/toggle.svg",
@@ -143,7 +143,7 @@
     {
       "id": "scroll",
       "title": {
-        "zh": "打开或关掉平滑滚动",
+        "zh": "打开或关闭平滑滚动",
         "en": "Turn smooth scrolling on or off"
       },
       "icon": "assets/scroll.svg",
@@ -166,7 +166,7 @@
       "type": "switch",
       "title": {
         "zh": "鼠标增强",
-        "en": "Mouse buttons"
+        "en": "Mouse enhancements"
       },
       "default": false
     },
@@ -182,8 +182,8 @@
         {
           "value": "none",
           "title": {
-            "zh": "不管它",
-            "en": "Leave alone"
+            "zh": "不更改",
+            "en": "Don’t change"
           }
         },
         {
@@ -217,28 +217,28 @@
         {
           "value": "windows",
           "title": {
-            "zh": "看所有窗口",
+            "zh": "显示所有窗口",
             "en": "Show all windows"
           }
         },
         {
           "value": "app",
           "title": {
-            "zh": "看这个应用的窗口",
-            "en": "Show this app’s windows"
+            "zh": "显示当前应用的窗口",
+            "en": "Show current app’s windows"
           }
         },
         {
           "value": "left",
           "title": {
-            "zh": "左边的桌面",
+            "zh": "左侧桌面",
             "en": "Desktop to the left"
           }
         },
         {
           "value": "right",
           "title": {
-            "zh": "右边的桌面",
+            "zh": "右侧桌面",
             "en": "Desktop to the right"
           }
         },
@@ -266,14 +266,14 @@
         {
           "value": "keys",
           "title": {
-            "zh": "按一个快捷键",
+            "zh": "按快捷键",
             "en": "Press a shortcut"
           }
         },
         {
           "value": "run",
           "title": {
-            "zh": "运行一条命令",
+            "zh": "运行命令",
             "en": "Run a command"
           }
         },
@@ -301,14 +301,14 @@
         {
           "value": "louder",
           "title": {
-            "zh": "大声一点",
+            "zh": "调高音量",
             "en": "Volume up"
           }
         },
         {
           "value": "quieter",
           "title": {
-            "zh": "小声一点",
+            "zh": "调低音量",
             "en": "Volume down"
           }
         },
@@ -325,16 +325,16 @@
       "id": "front",
       "type": "select",
       "title": {
-        "zh": "侧键，靠前的",
-        "en": "Side button, front"
+        "zh": "前侧键",
+        "en": "Front side button"
       },
       "default": "forward",
       "options": [
         {
           "value": "none",
           "title": {
-            "zh": "不管它",
-            "en": "Leave alone"
+            "zh": "不更改",
+            "en": "Don’t change"
           }
         },
         {
@@ -361,28 +361,28 @@
         {
           "value": "windows",
           "title": {
-            "zh": "看所有窗口",
+            "zh": "显示所有窗口",
             "en": "Show all windows"
           }
         },
         {
           "value": "app",
           "title": {
-            "zh": "看这个应用的窗口",
-            "en": "Show this app’s windows"
+            "zh": "显示当前应用的窗口",
+            "en": "Show current app’s windows"
           }
         },
         {
           "value": "left",
           "title": {
-            "zh": "左边的桌面",
+            "zh": "左侧桌面",
             "en": "Desktop to the left"
           }
         },
         {
           "value": "right",
           "title": {
-            "zh": "右边的桌面",
+            "zh": "右侧桌面",
             "en": "Desktop to the right"
           }
         },
@@ -410,14 +410,14 @@
         {
           "value": "keys",
           "title": {
-            "zh": "按一个快捷键",
+            "zh": "按快捷键",
             "en": "Press a shortcut"
           }
         },
         {
           "value": "run",
           "title": {
-            "zh": "运行一条命令",
+            "zh": "运行命令",
             "en": "Run a command"
           }
         },
@@ -445,14 +445,14 @@
         {
           "value": "louder",
           "title": {
-            "zh": "大声一点",
+            "zh": "调高音量",
             "en": "Volume up"
           }
         },
         {
           "value": "quieter",
           "title": {
-            "zh": "小声一点",
+            "zh": "调低音量",
             "en": "Volume down"
           }
         },
@@ -469,16 +469,16 @@
       "id": "rear",
       "type": "select",
       "title": {
-        "zh": "侧键，靠后的",
-        "en": "Side button, rear"
+        "zh": "后侧键",
+        "en": "Rear side button"
       },
       "default": "back",
       "options": [
         {
           "value": "none",
           "title": {
-            "zh": "不管它",
-            "en": "Leave alone"
+            "zh": "不更改",
+            "en": "Don’t change"
           }
         },
         {
@@ -505,28 +505,28 @@
         {
           "value": "windows",
           "title": {
-            "zh": "看所有窗口",
+            "zh": "显示所有窗口",
             "en": "Show all windows"
           }
         },
         {
           "value": "app",
           "title": {
-            "zh": "看这个应用的窗口",
-            "en": "Show this app’s windows"
+            "zh": "显示当前应用的窗口",
+            "en": "Show current app’s windows"
           }
         },
         {
           "value": "left",
           "title": {
-            "zh": "左边的桌面",
+            "zh": "左侧桌面",
             "en": "Desktop to the left"
           }
         },
         {
           "value": "right",
           "title": {
-            "zh": "右边的桌面",
+            "zh": "右侧桌面",
             "en": "Desktop to the right"
           }
         },
@@ -554,14 +554,14 @@
         {
           "value": "keys",
           "title": {
-            "zh": "按一个快捷键",
+            "zh": "按快捷键",
             "en": "Press a shortcut"
           }
         },
         {
           "value": "run",
           "title": {
-            "zh": "运行一条命令",
+            "zh": "运行命令",
             "en": "Run a command"
           }
         },
@@ -589,14 +589,14 @@
         {
           "value": "louder",
           "title": {
-            "zh": "大声一点",
+            "zh": "调高音量",
             "en": "Volume up"
           }
         },
         {
           "value": "quieter",
           "title": {
-            "zh": "小声一点",
+            "zh": "调低音量",
             "en": "Volume down"
           }
         },
@@ -613,7 +613,7 @@
       "id": "linear",
       "type": "switch",
       "title": {
-        "zh": "关掉指针加速度",
+        "zh": "关闭指针加速度",
         "en": "Turn off pointer acceleration"
       },
       "default": false
@@ -622,8 +622,8 @@
       "id": "bounce",
       "type": "select",
       "title": {
-        "zh": "滤掉连点",
-        "en": "Fix accidental double clicks"
+        "zh": "过滤连点",
+        "en": "Filter extra clicks"
       },
       "default": "0",
       "options": [
@@ -637,7 +637,7 @@
         {
           "value": "40",
           "title": {
-            "zh": "轻",
+            "zh": "弱",
             "en": "Light"
           }
         },
@@ -651,7 +651,7 @@
         {
           "value": "100",
           "title": {
-            "zh": "重",
+            "zh": "强",
             "en": "Strong"
           }
         }
@@ -661,8 +661,8 @@
       "id": "skip",
       "type": "apps",
       "title": {
-        "zh": "在这些应用里不管按键",
-        "en": "Leave buttons alone in these apps"
+        "zh": "不更改按键的应用",
+        "en": "Apps where buttons don’t change"
       },
       "default": []
     },
@@ -679,8 +679,8 @@
       "id": "smooth",
       "type": "switch",
       "title": {
-        "zh": "滚得顺滑",
-        "en": "Scroll smoothly"
+        "zh": "顺滑效果",
+        "en": "Smooth motion"
       },
       "default": true
     },
@@ -688,7 +688,7 @@
       "id": "speed",
       "type": "select",
       "title": {
-        "zh": "滚一格走多远",
+        "zh": "每格滚动距离",
         "en": "Distance per notch"
       },
       "default": "60",
@@ -720,24 +720,24 @@
       "id": "wheelSkip",
       "type": "apps",
       "title": {
-        "zh": "在这些应用里不管滚轮",
-        "en": "Leave the wheel alone in these apps"
+        "zh": "不更改滚轮的应用",
+        "en": "Apps where the wheel doesn’t change"
       },
       "default": []
     }
   ],
   "permissions": {
     "input.mouse": {
-      "zh": "听鼠标按键和滚轮，替你按快捷键，改指针速度和加速度。打开哪样才听哪样，左键和右键只在滤连点和自动滚动时听",
-      "en": "Listens to mouse buttons and the wheel, presses shortcuts for you and changes pointer speed and acceleration. Each part listens only while it’s on, and the left and right buttons only for filtering clicks and auto scroll"
+      "zh": "监听鼠标按键和滚轮，代你按快捷键，更改指针速度和加速度。只监听已打开的功能，左键和右键仅在过滤连点和自动滚动时监听。",
+      "en": "Monitors mouse buttons and the wheel, presses shortcuts for you and changes pointer speed and acceleration. Only features you turn on are monitored, and the left and right buttons only for filtering extra clicks and auto scroll."
     },
     "apps.read": {
-      "zh": "列出能选的应用",
+      "zh": "列出可以选择的应用",
       "en": "Lists the apps you can pick"
     },
     "tools.run": {
-      "zh": "按鼠标键时，运行你给它选的那条命令，例如锁屏。没选过就用不到",
-      "en": "Runs the command you pick for a mouse button, such as locking the screen. Not needed until you pick one"
+      "zh": "按下鼠标按键时，运行你选的命令，例如锁屏。没有选择命令时不会用到。",
+      "en": "Runs the command you choose for a mouse button, such as locking the screen. Not used until you choose one."
     }
   }
 }

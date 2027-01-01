@@ -48,12 +48,12 @@ final class Ears {
     }
     @available(macOS 26.0, *)
     private func startNew(_ progress: @escaping (Double) -> Void) async throws {
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { throw Problem("系统听不懂这种语言", "macOS can’t transcribe this language", code: "unsupported:speech.language") }
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { throw Problem("系统不支持转写此语言", "macOS can’t transcribe this language", code: "unsupported:speech.language") }
         let words = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange, .transcriptionConfidence])
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [words]) {
             let watch = Task { while !Task.isCancelled { progress(request.progress.fractionCompleted); try await Task.sleep(for: .milliseconds(300)) } }
             defer { watch.cancel() }
-            do { try await request.downloadAndInstall() } catch { throw Problem("语言包没有下载成：\(error.localizedDescription)", "Couldn’t download the language: \(error.localizedDescription)", code: "failed:speech.download \(error.localizedDescription)") }
+            do { try await request.downloadAndInstall() } catch { throw Problem("语言包下载失败：\(error.localizedDescription)", "Couldn’t download the language: \(error.localizedDescription)", code: "failed:speech.download \(error.localizedDescription)") }
         }
         let analyzer = SpeechAnalyzer(modules: [words])
         if !hints.isEmpty {
@@ -75,8 +75,8 @@ final class Ears {
     }
     private func startOld() async throws {
         let answer = await withCheckedContinuation { next in SFSpeechRecognizer.requestAuthorization { next.resume(returning: $0) } }
-        guard answer == .authorized else { throw Problem("系统没让 Atlas 识别语音。到“系统设置 › 隐私与安全性 › 语音识别”里打开", "macOS isn’t letting Atlas recognize speech. Turn it on in System Settings › Privacy & Security › Speech Recognition", code: "system:speech") }
-        guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.supportsOnDeviceRecognition else { throw Problem("这种语言在这个系统上不能离线识别", "This language can’t be recognized offline on this version of macOS", code: "unsupported:speech.language") }
+        guard answer == .authorized else { throw Problem("Atlas 没有语音识别权限。请在“系统设置 › 隐私与安全性 › 语音识别”中打开", "macOS isn’t letting Atlas recognize speech. Turn it on in System Settings › Privacy & Security › Speech Recognition", code: "system:speech") }
+        guard let ear = SFSpeechRecognizer(locale: Locale(identifier: language)), ear.supportsOnDeviceRecognition else { throw Problem("当前系统不支持离线识别此语言", "This language can’t be recognized offline on this version of macOS", code: "unsupported:speech.language") }
         let (request, done) = (SFSpeechAudioBufferRecognitionRequest(), DispatchSemaphore(value: 0))
         // 声音不离开这台电脑
         (request.requiresOnDeviceRecognition, request.shouldReportPartialResults, request.addsPunctuation, request.contextualStrings) = (true, true, true, hints)
@@ -143,8 +143,8 @@ final class Ears {
 /// 把一个声音或视频文件听完。`seconds` 是只听前面多久。
 func hear(_ url: URL, _ language: String, hints: [String] = [], seconds: Double? = nil, _ step: @escaping (Double) -> Void = { _ in }) async throws -> (lines: [Line], trust: Double) {
     let asset = AVURLAsset(url: url)
-    guard let tracks = try? await asset.loadTracks(withMediaType: .audio), let length = try? await asset.load(.duration).seconds else { throw Problem("打不开这种文件。先转成 MP4、M4A、MP3 或 WAV", "Can’t open this kind of file. Convert it to MP4, M4A, MP3 or WAV first", code: "failed:sound.open") }
-    guard !tracks.isEmpty else { throw Problem("里面没有声音", "There’s no sound in it", code: "failed:sound.none") }
+    guard let tracks = try? await asset.loadTracks(withMediaType: .audio), let length = try? await asset.load(.duration).seconds else { throw Problem("无法打开此类文件。请先转换为 MP4、M4A、MP3 或 WAV", "Can’t open this kind of file. Convert it to MP4, M4A, MP3 or WAV first", code: "failed:sound.open") }
+    guard !tracks.isEmpty else { throw Problem("文件中没有声音", "There’s no audio in the file", code: "failed:sound.none") }
     let whole = min(seconds ?? length, length)
     let kept = Kept()
     let ears = Ears(language, hints: hints) { line, sure in
@@ -159,7 +159,7 @@ func hear(_ url: URL, _ language: String, hints: [String] = [], seconds: Double?
     if let seconds { reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: seconds, preferredTimescale: 600)) }
     let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false])
     reader.add(output)
-    guard reader.startReading() else { throw reader.error ?? Problem("读不了里面的声音", "Couldn’t read the sound", code: "failed:sound.open") }
+    guard reader.startReading() else { throw reader.error ?? Problem("无法读取文件中的声音", "Couldn’t read the audio", code: "failed:sound.open") }
     while let buffer = output.copyNextSampleBuffer() {
         try Task.checkCancellation()
         if let part = pcm(buffer) { ears.feed(part) }

@@ -5,18 +5,19 @@
     "en": "Automations"
   },
   "summary": {
-    "zh": "当什么发生就做什么，到哪换哪套设置，离开自动复原",
-    "en": "When something happens, do something. Switch whole setups by place, time or app"
+    "zh": "满足条件时自动执行操作，按地点、时间或应用切换整套设置，离开后自动恢复",
+    "en": "Run actions when something happens, and switch whole setups by place, time or app"
   },
   "about": {
-    "zh": "两件事，都能交给它：\n\n自动化：当什么发生，就依次做什么。打开或退出应用、挪文件、跑脚本、运行别的工具。日历里的会快开始、开始或结束时也能触发。还能加上条件，例如只在插着电、只在工作日、只在接着某块屏时才做。有十几条现成的，能先试跑，每次运行都有记录，没做的也写明为什么。\n\n场景：到公司接上显示器，自动换一套设置；拔掉回家，自动换回来。按显示器、网络、时间或者开着的应用来判断，能改深色、音量、墙纸，也能打开应用。\n\n只用其中一样也行，没用到的不会在后台跑。",
-    "en": "Two things you can hand over.\n\nAutomations: when something happens, do a few steps in order. Open or quit apps, move files, run scripts or other tools. Calendar events can set them off too, before, at the start or at the end. Add conditions such as only when plugged in, only on weekdays or only with a certain display. Start from a ready-made one, try it first, and check the history later, including why something was skipped.\n\nScenes: plug in at work and your settings change; unplug and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nUse only one if you like. What you don’t use never runs in the background."
+    "zh": "包含两项功能：\n\n自动化：当某件事发生时，依次执行你设置的操作，例如打开或退出应用、移动文件、运行脚本、运行其他工具。日历中的会议即将开始、开始或结束时也可以触发。还可以添加条件，例如仅在接通电源时、仅在工作日、仅在连接某台显示器时执行。提供十几个模板，可以先试运行；每次运行都有记录，未执行时也会说明原因。\n\n场景：到公司连接显示器，自动切换一套设置；断开后自动恢复。可以根据显示器、网络、时间或正在运行的应用判断，更改深色模式、音量和墙纸，也可以打开应用。\n\n可以只使用其中一项，未使用的不会在后台运行。\n\nWindows 上不支持日历触发和快捷指令，脚本使用 PowerShell 运行。",
+    "en": "It has two parts.\n\nAutomations: when something happens, run a few steps in order. Open or quit apps, move files, run scripts or other tools. Calendar events can trigger them too, before they start, at the start or at the end. Add conditions such as only when plugged in, only on weekdays or only with a certain display. Start from one of more than a dozen templates, do a dry run first, and check the history later, including why something was skipped.\n\nScenes: connect a display at work and your settings change; disconnect it and they change back. Scenes go by display, network, time or open app, and can set dark mode, volume and wallpaper or open apps.\n\nYou can use just one of them. What you don’t use never runs in the background.\n\nOn Windows, calendar triggers and Shortcuts aren’t available, and scripts run in PowerShell."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "automation",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "indigo",
   "background": true,
@@ -93,7 +94,7 @@
     {
       "id": "templates",
       "title": {
-        "zh": "现成的自动化",
+        "zh": "自动化模板",
         "en": "Automation templates"
       },
       "icon": "assets/templates.svg",
@@ -125,8 +126,8 @@
     {
       "id": "auto",
       "title": {
-        "zh": "场景回到自动",
-        "en": "Back to automatic scenes"
+        "zh": "恢复自动切换场景",
+        "en": "Switch scenes automatically"
       },
       "icon": "assets/scene-auto.svg",
       "keywords": [
@@ -138,8 +139,8 @@
     {
       "id": "pause",
       "title": {
-        "zh": "全部停用或启用自动化",
-        "en": "Turn all automations off or on"
+        "zh": "暂停或恢复全部自动化",
+        "en": "Pause or resume all automations"
       },
       "icon": "assets/pause.svg",
       "keywords": [
@@ -149,74 +150,103 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "旁边写着当前场景，暂停时有标记。点击切换场景，中键点击暂停或恢复全部自动化",
+      "en": "Shows the current scene, and a mark while paused. Click to switch scenes, or middle-click to pause or resume all automations"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "scenes",
+        "symbol": "checklist"
+      },
+      {
+        "command": "pause",
+        "symbol": "playpause"
+      },
+      "-",
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "log",
+        "symbol": "list.bullet"
+      }
+    ]
+  },
   "permissions": {
     "apps.read": {
-      "zh": "看哪些应用开着、在用哪个，用来判断要不要触发",
-      "en": "Sees which apps are open and in front, to know when to act"
+      "zh": "查看正在运行和正在使用的应用，用于判断是否触发",
+      "en": "Sees which apps are open and in front, to know when to run"
     },
     "apps.open": {
-      "zh": "打开你选的应用",
-      "en": "Opens the apps you pick"
+      "zh": "打开你选择的应用",
+      "en": "Opens the apps you choose"
     },
     "apps.control": {
-      "zh": "退出、隐藏你选的应用",
-      "en": "Quits or hides the apps you pick"
+      "zh": "退出或隐藏你选择的应用",
+      "en": "Quits or hides the apps you choose"
     },
     "system.read": {
-      "zh": "看接没接显示器、电源、耳机，连着哪个网络",
+      "zh": "查看显示器、电源和耳机的连接状态，以及当前网络",
       "en": "Sees displays, power, headphones and which network you’re on"
     },
     "system.switches": {
-      "zh": "换场景时改深色、墙纸这些，离开时改回来",
-      "en": "Changes appearance and wallpaper for a scene, then puts them back"
+      "zh": "切换场景时更改深色模式、墙纸等设置，离开时恢复",
+      "en": "Changes settings such as dark mode and wallpaper for a scene, then restores them"
     },
     "audio.control": {
-      "zh": "换场景时改音量，离开时改回来",
-      "en": "Changes the volume for a scene, then puts it back"
+      "zh": "切换场景时更改音量，离开时恢复",
+      "en": "Changes the volume for a scene, then restores it"
     },
     "clipboard.read": {
-      "zh": "有“复制了文字”的自动化时，看新复制的文字，不保存",
-      "en": "Looks at newly copied text if an automation needs it. Nothing is saved"
+      "zh": "使用“复制文字”触发时，读取新复制的文字，不会保存",
+      "en": "Reads newly copied text if an automation uses it. Nothing is saved"
     },
     "clipboard.write": {
-      "zh": "去掉网址里的追踪参数后放回去",
-      "en": "Puts the link back once tracking is removed"
+      "zh": "移除网址中的跟踪参数后，写回剪贴板",
+      "en": "Puts the link back on the clipboard with tracking removed"
     },
     "calendar.read": {
-      "zh": "有日历的自动化才读，存好时系统会先问你",
-      "en": "Only if an automation uses your calendar. macOS asks you first"
+      "zh": "仅在自动化使用日历时读取，保存时系统会先征求你的同意",
+      "en": "Read only if an automation uses your calendar. macOS asks you when you save it"
     },
     "links.visit": {
-      "zh": "到时候打开你填的网址或文件",
+      "zh": "按设置打开你填写的网址或文件",
       "en": "Opens the links or files you set, when it’s time"
     },
     "shell.script": {
-      "zh": "跑你自己写的脚本",
+      "zh": "运行你编写的脚本",
       "en": "Runs scripts you write"
     },
-    "shell:shortcuts": {
+    "shortcuts.run": {
       "zh": "列出和运行你的快捷指令",
       "en": "Lists and runs your shortcuts"
     },
     "files.write:~/Downloads": {
-      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
-      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
+      "zh": "按你的规则移动文件、解压压缩包。其他文件夹需要你选择后才能访问",
+      "en": "Moves files and extracts archives as you set. Other folders are used only after you choose them"
     },
     "files.write:~/Desktop": {
-      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
-      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
+      "zh": "按你的规则移动文件、解压压缩包。其他文件夹需要你选择后才能访问",
+      "en": "Moves files and extracts archives as you set. Other folders are used only after you choose them"
     },
     "files.write:~/Pictures": {
-      "zh": "按你的规则挪文件、解压缩包。别的文件夹你选了才能用",
-      "en": "Moves and unpacks files as you set. Other folders only once you choose them"
+      "zh": "按你的规则移动文件、解压压缩包。其他文件夹需要你选择后才能访问",
+      "en": "Moves files and extracts archives as you set. Other folders are used only after you choose them"
     },
     "tools.run": {
-      "zh": "运行你选的命令，例如锁屏、保持唤醒",
-      "en": "Runs the commands you pick, such as lock screen or keep awake"
+      "zh": "运行你选择的命令，例如锁定屏幕、保持唤醒",
+      "en": "Runs the commands you choose, such as lock screen or keep awake"
     },
     "notifications": {
-      "zh": "你要的提醒，和没做成时告诉你",
-      "en": "Reminders you set, and tells you when one fails"
+      "zh": "显示你设置的提醒，并在运行失败时通知你",
+      "en": "Shows reminders you set and notifies you when an automation fails"
     }
   },
   "logo": "assets/logo.svg",
@@ -287,38 +317,5 @@
         "accent": "#ef8a62"
       }
     }
-  ],
-  "runs": {
-    "shortcutList": {
-      "program": "shortcuts",
-      "args": [
-        "list"
-      ]
-    },
-    "shortcut": {
-      "program": "shortcuts",
-      "args": [
-        "run",
-        {
-          "name": "name",
-          "like": ".+"
-        }
-      ]
-    },
-    "shortcutWith": {
-      "program": "shortcuts",
-      "args": [
-        "run",
-        {
-          "name": "name",
-          "like": ".+"
-        },
-        "-i",
-        {
-          "name": "file",
-          "like": "/.+"
-        }
-      ]
-    }
-  }
+  ]
 }

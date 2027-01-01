@@ -26,13 +26,13 @@ function Ids() {
       title={(row) => (count() > 1 ? say(`${count()} 个 ${row.name}`, `${count()} × ${row.name}`) : row.value)}
       detail={(row) => `${row.name}，${say(row.zh, row.en)}`}
       selectFirst={searchText() !== ""}
-      placeholder={say("要几个？打数字", "How many? Type a number")}
+      placeholder={say("输入数量", "Enter how many")}
       empty=""
       actions={(row) => [
         { title: say("复制", "Copy"), run: () => copy(row.value) },
-        { title: say("复制大写的", "Copy in uppercase"), shortcut: "shift+enter", run: () => copy(row.value.toUpperCase()) },
+        { title: say("以大写复制", "Copy in uppercase"), shortcut: "shift+enter", run: () => copy(row.value.toUpperCase()) },
       ]}
-      always={[{ title: say("换一批", "Make new ones"), shortcut: "mod+r", run: () => again.update((n) => n + 1) }]}
+      always={[{ title: say("重新生成", "Generate new ones"), shortcut: "mod+r", run: () => again.update((n) => n + 1) }]}
     />
   );
 }
@@ -57,10 +57,10 @@ function Filler() {
       detail={(row) => row.text.slice(0, 24)}
       preview={(row) => <Scroll style={{ flex: 1 }}><Text style={{ padding: 16, fontSize: 13, lineHeight: 21, color: colors().text }}>{row.text.slice(0, 4000)}</Text></Scroll>}
       selectFirst={searchText() !== ""}
-      placeholder={say("要多少字？打数字", "How much? Type a number")}
+      placeholder={say("输入字数", "Enter a length")}
       empty=""
       actions={(row) => [{ title: say("复制", "Copy"), run: () => copyText(row.text) }]}
-      always={[{ title: say("换一批", "Make new ones"), shortcut: "mod+r", run: () => seed.update((n) => n + 1) }]}
+      always={[{ title: say("重新生成", "Generate new ones"), shortcut: "mod+r", run: () => seed.update((n) => n + 1) }]}
     />
   );
 }
@@ -73,8 +73,8 @@ tool({
       <Answers
         find={both}
         text={input.text}
-        placeholder={say("打一段文字，或粘贴编码过的", "Type text, or paste something encoded")}
-        hint={say("能解 Base64、网址、HTML、Unicode、十六进制和 JWT，不用先选是哪种", "Decodes Base64, URLs, HTML, Unicode, hex and JWT without choosing which")}
+        placeholder={say("输入文字，或粘贴编码后的内容", "Type text, or paste encoded text")}
+        hint={say("支持 Base64、网址、HTML、Unicode、十六进制和 JWT，自动识别类型", "Decodes Base64, URLs, HTML, Unicode, hex and JWT, and detects the type for you")}
         empty=""
       />
     ),
@@ -84,9 +84,9 @@ tool({
       <Answers
         find={(text) => times(text, true)}
         text={input.text}
-        placeholder={say("打时间、时间戳或 cron", "Type a time, a timestamp or cron")}
+        placeholder={say("输入时间、时间戳或 cron 表达式", "Enter a time, a timestamp or a cron expression")}
         hint=""
-        empty={say("没找到时间。可以写“明天下午 3 点 纽约”“1700000000”“0 9 * * 1-5”", "No time found. Try “3pm EST tomorrow”, “1700000000” or “0 9 * * 1-5”")}
+        empty={say("未识别到时间。可以输入“明天下午 3 点 纽约”“1700000000”或“0 9 * * 1-5”", "No time found. Try “3pm EST tomorrow”, “1700000000” or “0 9 * * 1-5”")}
       />
     ),
   },

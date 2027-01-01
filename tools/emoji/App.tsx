@@ -49,7 +49,7 @@ function Pick(props: { faces?: boolean }) {
     const counts = mine()();
     if (query().trim()) return search(list, query(), Object.fromEntries(Object.entries(counts).map(([text, use]) => [text, use.count]))).slice(0, 200).map((e) => ({ ...e, group: "", key: e.text }));
     const recent = Object.entries(counts).sort(([, a], [, b]) => b.at - a.at).slice(0, face() ? 6 : RECENT).flatMap(([text]) => list.find((e) => e.text === text) ?? []);
-    return [...recent.map((e) => ({ ...e, group: say("最近用过", "Recently used"), key: `r ${e.text}` })), ...list.map((e) => ({ ...e, key: e.text }))];
+    return [...recent.map((e) => ({ ...e, group: say("最近使用", "Recently used"), key: `r ${e.text}` })), ...list.map((e) => ({ ...e, key: e.text }))];
   });
   const text = (e: Emoji) => (e.tones ? withTone(e.text, setting<string>("tone") ?? "") : e.text);
   const mark = (e: Emoji) => mine().set({ ...mine()(), [e.text]: { count: (mine()()[e.text]?.count ?? 0) + 1, at: Date.now() } });
@@ -63,13 +63,13 @@ function Pick(props: { faces?: boolean }) {
       title={(e) => say(e.zh, e.en)}
       group={(e) => e.group}
       selectFirst={query().trim() !== ""}
-      placeholder={props.faces ? say("找颜文字：开心、掀桌、shrug", "Find kaomoji: happy, table flip, shrug") : say("找表情：开心、猫、fire", "Find emoji: happy, cat, fire")}
-      empty={face() ? say("没有找到这个颜文字", "No kaomoji found") : say("没有找到这个表情", "No emoji found")}
+      placeholder={props.faces ? say("搜索颜文字：开心、掀桌、shrug", "Search kaomoji: happy, table flip, shrug") : say("搜索表情：开心、猫、fire", "Search emoji: happy, cat, fire")}
+      empty={face() ? say("未找到颜文字", "No kaomoji found") : say("未找到表情", "No emoji found")}
       render={(e) => face()
         ? <Text style={{ fontSize: e.text.length > 20 ? 12 : 16, lineHeight: 24, numberOfLines: 1, color: colors().text }}>{e.text}</Text>
         : <Text style={{ fontSize: 28, lineHeight: 36 }}>{text(e)}</Text>}
       actions={(e) => [
-        { title: say(`插入“${e.zh}”`, `Insert ${e.en}`), run: async () => (void mark(e), void (await insert({ text: text(e), restore: true }))) },
+        { title: say(`插入“${e.zh}”`, `Insert “${e.en}”`), run: async () => (void mark(e), void (await insert({ text: text(e), restore: true }))) },
         { title: say("复制", "Copy"), shortcut: "shift+enter", run: async () => (void mark(e), await clipboard.write({ text: text(e) }), toast(say("已复制", "Copied"))) },
       ]}
     />

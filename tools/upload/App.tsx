@@ -21,9 +21,9 @@ async function send(paths: string[]): Promise<void> {
   const has = await hasKey();
   if (!canSend(now(), has)) return openCommand("setup");
   const target = now().kind === "s3" ? bucket(now()) : web(now(), has);
-  if (target.home && !(await allowAddress(target.home))) return toast(say("没有允许连这个地址", "Connecting to this address wasn’t allowed"), true);
+  if (target.home && !(await allowAddress(target.home))) return toast(say("未允许连接此地址", "Connecting to this address wasn’t allowed"), true);
   closePanel();
-  const title = paths.length > 1 ? say(`上传 ${paths.length} 个文件`, `Uploading ${paths.length} files`) : say(`上传 ${nameOf(paths[0]!)}`, `Uploading ${nameOf(paths[0]!)}`);
+  const title = paths.length > 1 ? say(`上传 ${paths.length} 个文件`, `Uploading ${paths.length} ${paths.length === 1 ? "file" : "files"}`) : say(`上传 ${nameOf(paths[0]!)}`, `Uploading ${nameOf(paths[0]!)}`);
   const job = sendAll(target, paths, now().kind === "s3" ? (path) => placeOf(now().path, path) : nameOf, (progress) => { activity.set({ id: "send", title, progress }); paint(title, progress); });
   activity.set({ id: "send", title, progress: 0 });
   try {
@@ -35,8 +35,8 @@ async function send(paths: string[]): Promise<void> {
       await clipboard.write({ text: good.map((d) => written(d.link!, nameOf(d.file))).join("\n") });
     }
     const bad = done.find((d) => d.failed);
-    if (bad) toast(`${good.length ? say(`${good.length} 个传好了。`, `${good.length} uploaded. `) : ""}${nameOf(bad.file)}：${bad.failed}`, true);
-    else toast(say("传好了，链接已复制", "Uploaded. Link copied"));
+    if (bad) toast(`${good.length ? say(`已上传 ${good.length} 个。`, `${good.length} uploaded. `) : ""}${nameOf(bad.file)}${say("：", ": ")}${bad.failed}`, true);
+    else toast(say("已上传，链接已复制", "Uploaded. Link copied."));
   } catch (error) {
     toast((error as Error).message, true);
   } finally {
@@ -53,17 +53,17 @@ function paint(tip = "", progress?: number): void {
 menuBar.onDrop((files) => (files.length ? send(files) : undefined));
 
 function Setup() {
-  setChrome({ search: false, title: say("上传到哪", "Where to upload") });
+  setChrome({ search: false, title: say("上传设置", "Upload settings") });
   const said = signal("");
   const change = (next: Partial<typeof EMPTY>) => void store.set({ ...now(), ...next });
   const field = (key: "end" | "region" | "bucket" | "key" | "base" | "path", label: string, hint = "") => <TextField testID={key} label={label} value={now()[key]} onChange={(v) => change({ [key]: v })} placeholder={hint} />;
   const test = async () => {
-    said.set(say("正在试", "Testing"));
+    said.set(say("正在测试", "Testing"));
     try {
       await keepKeys();
       const has = await hasKey();
       const { home } = now().kind === "s3" ? bucket(now()) : web(now(), has);
-      if (home && !(await allowAddress(home))) throw new Error(say("没有允许连这个地址", "Connecting to this address wasn’t allowed"));
+      if (home && !(await allowAddress(home))) throw new Error(say("未允许连接此地址", "Connecting to this address wasn’t allowed"));
       said.set(await tryOut(now(), has));
     } catch (error) {
       said.set((error as Error).message);
@@ -71,8 +71,8 @@ function Setup() {
   };
   return (
     <Form>
-      <Field label={say("传到哪", "Upload to")}>
-        <Choices label={say("传到哪", "Upload to")} value={now().kind} options={[{ value: "s3", title: say("云存储（R2、OSS、COS、S3）", "Cloud storage (R2, S3, B2)") }, { value: "web", title: say("自己的图床", "An image host") }]} onChange={(kind) => { said.set(""); change({ kind }); }} />
+      <Field label={say("上传到", "Upload to")}>
+        <Choices label={say("上传到", "Upload to")} value={now().kind} options={[{ value: "s3", title: say("云存储（R2、OSS、COS、S3）", "Cloud storage (R2, S3, B2)") }, { value: "web", title: say("图床", "Image host") }]} onChange={(kind) => { said.set(""); change({ kind }); }} />
       </Field>
       <If when={now().kind === "s3"} else={<WebFields change={change} />}>
       {field("end", say("服务地址", "Endpoint"), "https://….r2.cloudflarestorage.com")}
@@ -82,15 +82,15 @@ function Setup() {
       </View>
       {field("key", say("访问编号", "Access key ID"))}
       <KeyField testID="secret" label={say("密钥", "Secret access key")} name={keyOf(now())} home={homeOf(now())} />
-      {field("base", say("别人用什么网址看", "Public address"), "https://img.example.com")}
-      {field("path", say("存成什么名字", "File name"), EMPTY.path)}
-      <Toggle label={say("桶名写在域名里", "Bucket in the host name")} note={say("阿里云 OSS、腾讯云 COS 要打开", "Needed for some providers")} value={now().inHost} onChange={(inHost) => change({ inHost })} />
+      {field("base", say("公开访问网址", "Public address"), "https://img.example.com")}
+      {field("path", say("文件命名", "File name"), EMPTY.path)}
+      <Toggle label={say("存储桶名写在域名里", "Bucket in the host name")} note={say("阿里云 OSS、腾讯云 COS 需要打开", "Required by some providers")} value={now().inHost} onChange={(inHost) => change({ inHost })} />
       </If>
-      <Field label={say("传完复制", "Copy after upload")}>
-        <Choices label={say("传完复制", "Copy after upload")} value={now().copy} options={[{ value: "link", title: say("链接", "Link") }, { value: "markdown", title: "Markdown" }]} onChange={(copy) => change({ copy })} />
+      <Field label={say("上传后复制", "Copy after upload")}>
+        <Choices label={say("上传后复制", "Copy after upload")} value={now().copy} options={[{ value: "link", title: say("链接", "Link") }, { value: "markdown", title: "Markdown" }]} onChange={(copy) => change({ copy })} />
       </Field>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Button title={say("试一试", "Test")} onPress={() => void test()} />
+        <Button title={say("测试", "Test")} onPress={() => void test()} />
         <Text style={{ flex: 1, fontSize: 13, color: colors().text }}>{said()}</Text>
       </View>
     </Form>
@@ -102,31 +102,31 @@ function WebFields(props: { change: (next: Partial<typeof EMPTY>) => void }) {
   const mineNow = () => mine(now());
   const put = (next: Partial<Web>) => props.change({ webs: { ...now().webs, [now().host]: { ...mineNow(), ...next } } });
   const line = (key: "url" | "field" | "name" | "pick", label: string, hint = "", note?: string) => <TextField testID={key} label={label} value={mineNow()[key]} onChange={(v) => put({ [key]: v })} placeholder={hint} note={note} />;
-  const plain = () => /^http:/i.test(filled(now()).url) ? say("http 不加密，同一个网络里的人能看到密钥", "http isn’t encrypted, so others on the network can see the key") : undefined;
+  const plain = () => /^http:/i.test(filled(now()).url) ? say("http 未加密，同一网络中的其他人可能看到密钥", "http isn’t encrypted, so others on the network may see the key") : undefined;
   const auth = () => AUTHS.find((one) => one.id === mineNow().auth)!;
   return (
     <>
-      <Field label={say("哪种图床", "Image host")}>
-        <Choices label={say("哪种图床", "Image host")} value={now().host} options={(Object.keys(HOSTS) as Host[]).map((id) => ({ value: id, title: HOSTS[id].title() }))} onChange={(host) => props.change({ host })} />
+      <Field label={say("图床服务", "Image host")}>
+        <Choices label={say("图床服务", "Image host")} value={now().host} options={(Object.keys(HOSTS) as Host[]).map((id) => ({ value: id, title: HOSTS[id].title() }))} onChange={(host) => props.change({ host })} />
       </Field>
-      <If when={!host().url}>{line("url", say("图床的网址", "Address"), now().host === "own" ? "https://img.example.com/upload" : "https://img.example.com", plain())}</If>
+      <If when={!host().url}>{line("url", say("图床网址", "Address"), now().host === "own" ? "https://img.example.com/upload" : "https://img.example.com", plain())}</If>
       <If when={now().host === "own"}>
         <View style={{ gap: 16 }}>
           <View style={{ flexDirection: "row", gap: 12 }}>
-            <View style={{ flex: 1 }}>{line("field", say("文件那一格叫什么", "File field name"), "file")}</View>
-            <View style={{ flex: 1 }}>{line("pick", say("链接在回答的哪里", "Where the link is"), "data.url", say("空着会自己找", "Leave empty to find it"))}</View>
+            <View style={{ flex: 1 }}>{line("field", say("文件字段名", "File field name"), "file")}</View>
+            <View style={{ flex: 1 }}>{line("pick", say("链接在响应中的位置", "Link path in the response"), "data.url", say("留空则自动查找", "Leave empty to find it automatically"))}</View>
           </View>
           <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
-            <Field label={say("密钥放在哪", "Send the key in")}>
-              <Choices label={say("密钥放在哪", "Send the key in")} value={mineNow().auth} options={AUTHS.map((one) => ({ value: one.id, title: one.title() }))} onChange={(auth) => put({ auth })} />
+            <Field label={say("密钥发送位置", "Send the key in")}>
+              <Choices label={say("密钥发送位置", "Send the key in")} value={mineNow().auth} options={AUTHS.map((one) => ({ value: one.id, title: one.title() }))} onChange={(auth) => put({ auth })} />
             </Field>
-            <If when={auth().usual}><View style={{ flex: 1 }}>{line("name", say("叫什么名字", "Named"), auth().usual)}</View></If>
+            <If when={auth().usual}><View style={{ flex: 1 }}>{line("name", say("字段名", "Field name"), auth().usual)}</View></If>
           </View>
         </View>
       </If>
       <If when={now().host !== "own" || mineNow().auth !== "none"}><KeyField testID="token" label={say("密钥", "Key")} name={keyOf(now())} home={homeOf(now())} tidy={(key) => (filled(now()).auth === "bearer" ? key.replace(/^Bearer\s+/i, "") : key)} note={host().where()} /></If>
       <If when={now().host === "own"}>
-        <TextField testID="more" lines={3} label={say("另外带上", "Also send")} value={mineNow().more} onChange={(more) => put({ more })} placeholder={"Accept: application/json\nalbum_id=3"} note={say("一行一样。“名字: 值”是请求头，“名字=值”是表单里的一格", "One per line. “Name: value” is a header, “name=value” is a form field")} />
+        <TextField testID="more" lines={3} label={say("附加内容", "Extra fields")} value={mineNow().more} onChange={(more) => put({ more })} placeholder={"Accept: application/json\nalbum_id=3"} note={say("每行一项。“名称: 值”表示请求头，“名称=值”表示表单字段。", "One per line. “Name: value” is a header, “name=value” is a form field.")} />
       </If>
     </>
   );
@@ -142,8 +142,8 @@ function Sent() {
       detail={(r) => new Date(r.at).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
       text={(r) => r.link}
       selectFirst={searchText() !== ""}
-      placeholder={say("找传过的", "Find an upload")}
-      empty={say("还没有传过", "Nothing uploaded yet")}
+      placeholder={say("查找上传记录", "Find an upload")}
+      empty={say("还没有上传记录", "No uploads yet")}
       actions={(r) => [{ title: say("复制链接", "Copy link"), run: () => copyText(written(r.link, r.name)) }, { title: say("打开", "Open"), run: () => openLink(r.link) }]}
     />
   );

@@ -49,14 +49,14 @@ function Pages(props: { kind: Kind }) {
         <If when={failed().length}>
           <Text style={{ paddingHorizontal: 24, paddingVertical: 8, fontSize: 12, lineHeight: 17, color: colors().sub }}>
             {locked()
-              ? say("没读 Safari 的：要在系统设置的“完全磁盘访问权限”里允许 Atlas。按 ⌘K 可以直接打开那一页", "Safari isn’t included. Allow Atlas under Full Disk Access in System Settings. Press ⌘K to open that page")
-              : say(`没读到：${failed().map((one) => `${one.browser}（${why(one.why)}）`).join("、")}`, `Couldn’t read: ${failed().map((one) => `${one.browser} (${why(one.why)})`).join(", ")}`)}
+              ? say("未包含 Safari。请在系统设置的“完全磁盘访问权限”中允许 Atlas，按 ⌘K 可直接打开。", "Safari isn’t included. Allow Atlas under Full Disk Access in System Settings. Press ⌘K to open it.")
+              : say(`无法读取：${failed().map((one) => `${one.browser}（${why(one.why)}）`).join("、")}`, `Couldn’t read: ${failed().map((one) => `${one.browser} (${why(one.why)})`).join(", ")}`)}
           </Text>
         </If>
       }
-      placeholder={props.kind === "history" ? say("找看过的网页", "Find a page you visited") : say("找书签：名字、网址、拼音", "Find a bookmark")}
-      status={found() && !problem() ? say(`${found()!.total} 条`, `${found()!.total} pages`) : ""}
-      empty={found() === null ? "" : problem() || say("没有找到", "Nothing found")}
+      placeholder={props.kind === "history" ? say("搜索浏览历史", "Search browsing history") : say("按名称、网址或拼音搜索书签", "Search bookmarks")}
+      status={found() && !problem() ? say(`${found()!.total} 条`, `${found()!.total} ${found()!.total === 1 ? "page" : "pages"}`) : ""}
+      empty={found() === null ? "" : problem() || say("未找到结果", "Nothing found")}
       text={(page) => page.url}
       actions={(page) => [
         { title: say("打开", "Open"), run: () => browser.open(page.url, isWeb(page.url) ? undefined : page.browser) },

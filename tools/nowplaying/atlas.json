@@ -5,15 +5,15 @@
     "en": "Now playing"
   },
   "summary": {
-    "zh": "看封面和进度，暂停、换歌、拖进度，写明是哪个应用在放",
-    "en": "Cover, position and controls for whatever is playing, and which app it comes from"
+    "zh": "查看封面和进度，控制播放，并显示正在播放的应用",
+    "en": "See the cover and progress, control playback and check which app is playing"
   },
   "about": {
-    "zh": "看封面和进度，暂停、换歌、拖进度，不用切回播放器。\n\n写明现在是哪个应用在放，网页里的也算。\n\nMac 上装了“刘海岛”，还能让在放的歌出现在刘海旁边，在那里暂停和换歌。默认关着。",
-    "en": "See the cover and progress, pause, skip or drag to another point without going back to the player.\n\nIt tells you which app is playing.\n\nOn a Mac with Notch island installed, the current song can appear beside the notch, where you can pause and skip. It’s off until you turn it on."
+    "zh": "查看封面和进度，暂停、切换歌曲或调整进度，无需返回播放器。\n\n显示正在播放的应用，网页中的音频和视频也包括在内。\n\n图标可以添加到菜单栏，在旁边显示歌名，滚动即可切换歌曲。\n\n在 Mac 上安装“刘海岛”后，还可以在刘海旁显示当前歌曲，并在那里暂停和切换。此功能默认关闭。",
+    "en": "See the cover and progress, pause, skip or jump to another point without going back to the player.\n\nIt tells you which app is playing, including audio and video on web pages.\n\nAdd the icon to the menu bar to see the title beside it, and scroll to change tracks.\n\nOn a Mac with Notch island installed, the current song can also appear beside the notch, where you can pause and skip. This is off by default."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "audio",
   "platforms": [
     "macos",
@@ -87,28 +87,93 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "显示正在播放的歌名（Windows 上仅显示图标）。点击查看封面和进度，中键播放或暂停，滚动三格切换歌曲",
+      "en": "Shows the title of what’s playing (icon only on Windows). Click for the cover and progress, middle-click to play or pause, scroll three notches to change tracks"
+    },
+    "hears": [
+      "scroll",
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "playpause"
+      },
+      {
+        "command": "next",
+        "symbol": "forward"
+      },
+      {
+        "command": "previous",
+        "symbol": "backward"
+      },
+      "-",
+      {
+        "command": "show",
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "settings": [
     {
       "id": "island",
       "type": "switch",
       "title": {
-        "zh": "放歌时显示在刘海岛",
+        "zh": "在刘海岛中显示歌曲",
         "en": "Show the song in Notch island"
       },
       "note": {
-        "zh": "要先装“刘海岛”。能看封面、暂停和换歌，暂停 10 秒后收起；有别的事时让开",
-        "en": "Needs Notch island. Shows the cover with pause and skip, hides 10 seconds after you pause, and makes way for anything else"
+        "zh": "需要先安装“刘海岛”。可以查看封面、暂停和切换歌曲；暂停 10 秒后隐藏，有其他活动时自动让位",
+        "en": "Needs Notch island. Shows the cover with pause and skip controls. Hides 10 seconds after you pause, and makes way for other activities"
       },
       "default": false,
       "platforms": [
         "macos"
       ]
+    },
+    {
+      "id": "beside",
+      "type": "select",
+      "title": {
+        "zh": "菜单栏图标旁显示",
+        "en": "Show next to the menu bar icon"
+      },
+      "default": "title",
+      "platforms": [
+        "macos"
+      ],
+      "options": [
+        {
+          "value": "title",
+          "title": {
+            "zh": "歌名",
+            "en": "Title"
+          }
+        },
+        {
+          "value": "both",
+          "title": {
+            "zh": "歌名和歌手",
+            "en": "Title and artist"
+          }
+        },
+        {
+          "value": "none",
+          "title": {
+            "zh": "仅图标",
+            "en": "Icon only"
+          }
+        }
+      ]
     }
   ],
   "permissions": {
     "media.control": {
-      "zh": "看现在在放什么，发出播放、暂停、换歌的指令",
-      "en": "Sees what is playing and sends play, pause and skip"
+      "zh": "读取当前播放的内容，并控制播放、暂停和切换歌曲",
+      "en": "Reads what’s playing and controls play, pause and skip"
     },
     "apps.open": {
       "zh": "打开正在播放的应用",

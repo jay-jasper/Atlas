@@ -93,7 +93,7 @@ test("各个去处：没留的贴完就删，滚动接着用同一块，翻译�
 
   const words = await start({ capture: { text: 12, astray: false } });
   await words.command("text");
-  expect([words.of("toast")[0].text, words.written().length]).toEqual(["已复制 12 个字", 0]);
+  expect([words.of("toast")[0].text, words.written().length]).toEqual(["已复制 12 个字符", 0]);
 
   const away = await start({ capture: { ...DONE, to: "l" } }, {}, ["atlas.translate/shot-file"]);
   await away.command("area");
@@ -129,7 +129,7 @@ test("画了一半就关掉的，留一张小图能接着画；小图不收就�
   const { written, options, command } = await start({ capture: { ...DONE, to: "draft", kept: false } }, { hold: "0", then: "copy", tools: "31", front: "c" });
   await command("area");
   expect(options()[0]).toMatchObject({ quick: true, tools: "31", front: "c" });
-  expect(written()[0]).toMatchObject({ add: DONE.file, kept: false, said: "没画完，点一下接着画", seconds: 0 });
+  expect(written()[0]).toMatchObject({ add: DONE.file, kept: false, said: "标注未完成，点击继续", seconds: 0 });
 });
 test("贴图上点标注：画完再贴住就换掉原来那张；认字直接认", async () => {
   const { app, written, options, command } = await start({ capture: { ...DONE, to: "p" } });
@@ -148,9 +148,9 @@ test("滚完去标注：长图接着打开；接了一半退出的留小图；�
   expect(JSON.parse(marked.of("run").find((one: any) => one.name === "scroll").args[0])).toMatchObject({ app: "编的应用", plain: true });
   expect(marked.options()[0]).toMatchObject({ app: true, plain: true });
   expect(marked.options()[1]).toMatchObject({ mode: "edit", file: "/图/长截图.png" });
-  const half = await start({ capture: { ...DONE, to: "w", file: "" }, scroll: { ...DONE, to: "draft", kept: false, said: "长图先留在这里" } });
+  const half = await start({ capture: { ...DONE, to: "w", file: "" }, scroll: { ...DONE, to: "draft", kept: false, said: "长图已暂存在这里" } });
   await half.command("scroll");
-  expect(half.written()[0]).toMatchObject({ kept: false, said: "长图先留在这里" });
+  expect(half.written()[0]).toMatchObject({ kept: false, said: "长图已暂存在这里" });
 });
 test("拼图：先看效果，换先后再画，存的和看到的一样", async () => {
   expect([swapped(["a", "b", "c"], 0, 1), swapped(["a", "b", "c"], 2, -1), swapped(["a", "b"], 0, -1)]).toEqual([["b", "a", "c"], ["a", "c", "b"], ["a", "b"]]);
@@ -159,17 +159,17 @@ test("拼图：先看效果，换先后再画，存的和看到的一样", async
   const asked = (what: string) => of("run").filter((one: any) => one.name === "wall" && one.args[0] === what).map((one: any) => JSON.parse(one.input));
   expect(asked("collage").at(-1)).toMatchObject({ files: ["/图/a.png", "/图/b.png"], across: true, gap: 12, around: false });
   await app.press("role:radio[竖排]");
-  await app.press("role:button[往后挪] >> nth=0");
+  await app.press("role:button[后移] >> nth=0");
   await app.wait(300);
   expect(asked("collage").at(-1)).toMatchObject({ files: ["/图/b.png", "/图/a.png"], across: false });
   await app.press("role:button[保存]");
   await app.wait(200);
   expect(asked("collage-save").at(-1)).toMatchObject({ files: ["/图/b.png", "/图/a.png"], across: false });
-  await app.press("role:button[接着标注]");
+  await app.press("role:button[标注]");
   await app.wait(200);
   expect(of("run").filter((one: any) => one.name === "capture" && one.args[0] === "edit").map((one: any) => JSON.parse(one.args[1]).file)).toEqual(["/图/拼图.png"]);
-  await app.press("role:button[不要这张] >> nth=0");
-  await app.waitFor("至少要两张图");
+  await app.press("role:button[移除这张图片] >> nth=0");
+  await app.waitFor("请至少选择两张图片");
 });
 test("墙上按着 ⌘ 选几张，先点的排前面；有录像就不能拼", async () => {
   const one = (n: number, video = false) => ({ path: `/图/截图 2026-12-29 10.00.0${n}.${video ? "mp4" : "png"}`, at: Date.now() - n * 1000, size: 1, video, ours: true, width: 800, height: 600 });
@@ -190,29 +190,29 @@ test("墙上按着 ⌘ 选几张，先点的排前面；有录像就不能拼", 
 test("没有录屏权限先说明，点了才让系统问", async () => {
   const { app, of } = await start({ capture: { need: "screen" }, "capture access": false, "capture ask": false });
   await app.host.send("run", { command: "area", input: null });
-  await app.waitFor("先让 Atlas 看见屏幕");
+  await app.waitFor("允许 Atlas 录制屏幕");
   expect(of("run").some((one: any) => one.args[0] === "ask")).toBe(false);
   await app.press("role:button[允许录屏]");
   await app.wait(200);
   expect(of("run").some((one: any) => one.args[0] === "ask")).toBe(true);
 });
-test("设置：拖小图换角，点按钮去掉", async () => {
+test("设置：拖小图换角，点击钮去掉", async () => {
   const { app, of } = await start({ "wall list": [] });
   await app.host.send("configure", null as never);
   await app.waitFor("role:checkbox[荧光笔]");
   await app.press("role:checkbox[荧光笔]");
   expect(of("set").at(-1)).toEqual({ id: "tools", value: "317896" });
-  await app.press("role:checkbox[认字]");
+  await app.press("role:checkbox[识别文字]");
   expect(of("set").at(-1)).toEqual({ id: "front", value: "pst" });
-  await app.press("role:radio[截完以后]");
+  await app.press("role:radio[截图后]");
   await app.waitFor("id:card");
   const { width, height } = app.layout("id:screen")!;
   await app.touch([{ id: 1, actions: [{ type: "down", target: "id:card", position: { x: 5, y: 5 } }, { type: "move", position: { x: 5 - width * 0.7, y: 5 - height * 0.7 } }, { type: "up" }] }]);
   expect(of("set").at(-1)).toEqual({ id: "corner", value: "tl" });
   await app.press("role:checkbox[标注]");
   expect(of("set").at(-1)).toEqual({ id: "buttons", value: "pscud" });
-  await app.press("role:radio[存成文件]");
-  await app.waitFor("role:button[换文件夹]");
-  await app.press("role:button[回到墙上]");
-  await app.waitFor("墙还空着");
+  await app.press("role:radio[文件]");
+  await app.waitFor("role:button[选择文件夹…]");
+  await app.press("role:button[返回截图墙]");
+  await app.waitFor("还没有截图");
 });

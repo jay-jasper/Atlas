@@ -7,9 +7,9 @@ import { broken, fault, measure, recent, speed, stopMeasure, watchLink } from ".
 
 const said = () => {
   const now = recent().at(-1);
-  if (broken()) return { symbol: "exclamationmark.triangle", title: say("量不了网络", "Can’t check the network"), note: broken(), bad: true };
+  if (broken()) return { symbol: "exclamationmark.triangle", title: say("无法检测网络", "Can’t check the network"), note: broken(), bad: true };
   const what = fault();
-  return now && what ? wordsOf(what, now) : { symbol: "wifi", title: say("正在看网络…", "Checking the network…"), note: say("量一下信号、路由器和外网", "Measuring signal, router and internet"), bad: false };
+  return now && what ? wordsOf(what, now) : { symbol: "wifi", title: say("正在检查网络…", "Checking the network…"), note: say("正在检测信号、路由器和互联网", "Checking signal, router and internet"), bad: false };
 };
 const facts = () => { const now = recent().at(-1); return now && !broken() ? factsOf(now) : []; };
 
@@ -29,11 +29,11 @@ export function Health() {
   const found = () => (speed().step === "done" ? speed().found : undefined);
   const note = () => {
     const now = speed();
-    if (now.step === "busy") return say("正在测，最多 15 秒。离开这一页就停", "Testing, 15 seconds at most. Leaving this page stops it");
+    if (now.step === "busy") return say("正在测速，最多 15 秒。离开此页会停止。", "Testing, up to 15 seconds. Leaving this page stops the test.");
     if (now.step === "failed") return now.why ?? "";
-    if (now.found) return `${enough(now.found)}${now.found.used ? say(`。这次用了 ${sizeText(now.found.used)}`, `. This used ${sizeText(now.found.used)}`) : ""}`;
-    const cost = say("连苹果的服务器，最多 15 秒。网越快用得越多：百兆约 200 MB，千兆可能到 2 GB", "Uses Apple’s servers, 15 seconds at most. Faster lines use more: about 200 MB at 100 Mbps, up to 2 GB at 1 Gbps");
-    return costly() ? say(`现在用的是手机热点，会花流量。${cost}`, `You’re on a phone hotspot, so this uses mobile data. ${cost}`) : cost;
+    if (now.found) return `${enough(now.found)}${now.found.used ? say(`。本次使用了 ${sizeText(now.found.used)}。`, `. This test used ${sizeText(now.found.used)}`) : ""}`;
+    const cost = say("使用苹果的服务器，最多 15 秒。网速越快，消耗的流量越多：100 Mbps 约 200 MB，1 Gbps 可能达到 2 GB。", "Uses Apple’s servers, up to 15 seconds. Faster connections use more data: about 200 MB at 100 Mbps, up to 2 GB at 1 Gbps.");
+    return costly() ? say(`当前使用手机热点，会消耗流量。${cost}`, `You’re on a phone hotspot, so this uses mobile data. ${cost}`) : cost;
   };
   return (
     <Sheet>
@@ -65,8 +65,8 @@ export function Health() {
           )}
         </If>
         <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{note()}</Text>
-        <If when={speed().step === "busy"} else={<Act title={speed().step === "none" ? say("测一下", "Run test") : say("再测一次", "Test again")} symbol="speedometer" disabled={offline()} onPress={() => perform(measure)} />}>
-          <Act title={say("停下", "Stop")} symbol="stop.fill" onPress={stopMeasure} />
+        <If when={speed().step === "busy"} else={<Act title={speed().step === "none" ? say("开始测速", "Run test") : say("重新测速", "Test again")} symbol="speedometer" disabled={offline()} onPress={() => perform(measure)} />}>
+          <Act title={say("停止", "Stop")} symbol="stop.fill" onPress={stopMeasure} />
         </If>
       </View>
     </Sheet>

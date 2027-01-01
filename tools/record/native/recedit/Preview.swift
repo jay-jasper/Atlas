@@ -14,7 +14,7 @@ private final class Painter: NSObject, AVVideoCompositing {
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
     func renderContextChanged(_: AVVideoCompositionRenderContext) {}
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
-        guard let order = request.videoCompositionInstruction as? Order, let frame = request.sourceFrame(byTrackID: order.trackID), let made = request.renderContext.newPixelBuffer() else { return request.finish(with: Problem("读不到画面", "Couldn’t read the video")) }
+        guard let order = request.videoCompositionInstruction as? Order, let frame = request.sourceFrame(byTrackID: order.trackID), let made = request.renderContext.newPixelBuffer() else { return request.finish(with: Problem("无法读取画面", "Couldn’t read the video")) }
         let film = order.film
         let size = request.renderContext.size
         let whole = film.dressed(CIImage(cvPixelBuffer: frame), film.cuts.source(request.compositionTime.seconds), face: order.faceID.flatMap(request.sourceFrame(byTrackID:)).map { CIImage(cvPixelBuffer: $0) })
@@ -107,7 +107,7 @@ final class Preview {
         timer.schedule(deadline: .now(), repeating: 1.0 / 30, leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in
             guard let self, self.player === player else { return }
-            if item.status == .failed { stop(); return speak(["problem": item.error.map(explain) ?? say("放不出来", "Couldn’t play it")]) }
+            if item.status == .failed { stop(); return speak(["problem": item.error.map(explain) ?? say("无法播放", "Couldn’t play the video")]) }
             let now = output.itemTime(forHostTime: CACurrentMediaTime())
             guard sent - seen < 2, output.hasNewPixelBuffer(forItemTime: now) else { return }
             var shown = CMTime.zero
@@ -138,7 +138,7 @@ func strip(_ url: URL, wide: Int) throws -> [String: Any] {
     let length = asset.duration.seconds
     let size = track.naturalSize.applying(track.preferredTransform)
     let tall = 84
-    guard let c = CGContext(data: nil, width: wide, height: tall, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let c = CGContext(data: nil, width: wide, height: tall, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("无法绘制画面", "Couldn’t draw the picture") }
     let maker = AVAssetImageGenerator(asset: asset)
     let loose = CMTime(seconds: max(0.5, length / 80), preferredTimescale: 600)
     (maker.appliesPreferredTrackTransform, maker.maximumSize, maker.requestedTimeToleranceBefore, maker.requestedTimeToleranceAfter) = (true, CGSize(width: 320, height: tall * 2), loose, loose)
@@ -166,7 +166,7 @@ func strip(_ url: URL, wide: Int) throws -> [String: Any] {
             c.fill(CGRect(x: CGFloat(x), y: 17 - peak * 14, width: 2, height: max(1, peak * 28)))
         }
     }
-    guard let image = c.makeImage(), let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let image = c.makeImage(), let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { throw Problem("无法绘制画面", "Couldn’t draw the picture") }
     return ["image": "data:image/jpeg;base64," + jpeg.base64EncodedString(), "still": stillParts(try readJSON(traceFile(url)), loud: loud, length: length)]
 }
 /// 每十分之一秒最响有多响，0 到 1。
@@ -179,7 +179,7 @@ func loudness(_ asset: AVAsset, length: Double) throws -> [Float] {
     let rate = 8000.0
     let mix = AVAssetReaderAudioMixOutput(audioTracks: voices, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false])
     reader.add(mix)
-    guard reader.startReading() else { throw reader.error ?? Problem("读不到声音", "Couldn’t read the audio") }
+    guard reader.startReading() else { throw reader.error ?? Problem("无法读取声音", "Couldn’t read the audio") }
     while let buffer = mix.copyNextSampleBuffer() {
         guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
         let start = CMSampleBufferGetPresentationTimeStamp(buffer).seconds

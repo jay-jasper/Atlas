@@ -134,5 +134,5 @@ func removeApp(_ job: Job) throws -> Any {
     return try Removing.remove(app, job.data["paths"] as? [String] ?? [], allowed: allowed, journal: Removing.journal(job), why: job.words("Atlas 要卸载应用", "Atlas wants to uninstall an app"), stopped: { job.stopped }) { job.say($0) }
 }
 func putAppBack(_ job: Job) throws -> Any {
-    try Removing.putBack(job.text("id"), journal: Removing.journal(job), why: job.words("Atlas 要把卸载的放回去", "Atlas wants to put back what was uninstalled"))
+    try Removing.putBack(job.text("id"), journal: Removing.journal(job), why: job.words("Atlas 要恢复已卸载的应用", "Atlas wants to put back what was uninstalled"))
 }

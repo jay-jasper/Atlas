@@ -6,6 +6,8 @@ export interface Clock {
   /** 从什么时候开始预告、开始休息。 */
   warned?: number;
   resting?: number;
+  /** 该歇了，但是在开会、录屏、专注，先等着。 */
+  held?: boolean;
 }
 export interface Rules {
   on: boolean;
@@ -30,6 +32,7 @@ export async function tick(clock: Clock, rules: Rules, now: number, idle: number
   if (step > 60 || idle > Math.max(rules.length, 120)) {
     clock.worked = 0;
     clock.warned = undefined;
+    clock.held = false;
     return undefined;
   }
   if (idle < 60) clock.worked += step;
@@ -38,10 +41,12 @@ export async function tick(clock: Clock, rules: Rules, now: number, idle: number
   if (rules.focusing || (await busy())) {
     clock.warned = undefined;
     clock.worked = rules.every - 60;
+    clock.held = true;
     return undefined;
   }
   // 问的时候用户按了推迟
   if (clock.warned === undefined && clock.worked < rules.every) return undefined;
+  clock.held = false;
   clock.warned ??= now;
   return now - clock.warned >= WARN ? "rest" : undefined;
 }

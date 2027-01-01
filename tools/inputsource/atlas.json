@@ -5,11 +5,11 @@
     "en": "Input source switcher"
   },
   "summary": {
-    "zh": "切到终端自动变英文，切到微信自动变中文",
-    "en": "English in Terminal, your language in chats, without thinking"
+    "zh": "按应用自动切换输入法，例如终端用英文、微信用中文",
+    "en": "Switches input sources by app, such as English in Terminal and Chinese in chats"
   },
   "about": {
-    "zh": "切到终端自动变英文，切到微信自动变中文，不用每次先看一眼输入法。\n\n每个应用用哪种，由你定。换错了，能查最近 24 小时是怎么换的。",
+    "zh": "切换到终端时自动使用英文，切换到微信时自动使用中文，无需每次确认输入法。\n\n每个应用使用哪种输入法由你决定。如果切换有误，可以查看最近 24 小时的切换记录。",
     "en": "Switch to English in the terminal and Chinese in your chat app without checking the input source each time.\n\nYou decide what each app uses. If something switched unexpectedly, look back over the last 24 hours."
   },
   "version": "1.0.0",
@@ -59,15 +59,15 @@
   ],
   "permissions": {
     "input.sources": {
-      "zh": "换输入法",
+      "zh": "切换输入法",
       "en": "Changes the input source"
     },
     "apps.read": {
-      "zh": "看你在用哪个应用，也用来列出能选的应用",
+      "zh": "获取你正在使用的应用，并列出可选择的应用",
       "en": "Sees which app you’re using, and lists the apps you can pick"
     },
     "overlay": {
-      "zh": "切换时在鼠标旁边提示",
+      "zh": "切换时在鼠标旁显示提示",
       "en": "Shows a hint near the pointer when it changes"
     }
   }

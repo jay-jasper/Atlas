@@ -39,28 +39,28 @@ export function plan(kept: Kept, next: Record<string, string>, now: Record<strin
 function because(c: Condition, state: State, at: Date, app: (id: string) => string): string | undefined {
   const wanted = c.on ?? true;
   switch (c.kind) {
-    case "front": return state.front && c.apps?.includes(state.front) ? say(`正在用 ${app(state.front)}`, `${app(state.front)} is in front`) : undefined;
+    case "front": return state.front && c.apps?.includes(state.front) ? say(`正在使用 ${app(state.front)}`, `${app(state.front)} is in front`) : undefined;
     case "running": {
       const one = c.apps?.find((id) => state.running?.includes(id));
-      return one ? say(`${app(one)} 开着`, `${app(one)} is running`) : undefined;
+      return one ? say(`${app(one)} 正在运行`, `${app(one)} is running`) : undefined;
     }
     case "display": {
       if (!state.displays) return undefined;
       const on = state.displays.some((one) => !one.inside);
-      return on !== wanted ? undefined : on ? say("接着外接显示器", "an external display is connected") : say("没接外接显示器", "no external display is connected");
+      return on !== wanted ? undefined : on ? say("已连接外接显示器", "an external display is connected") : say("未连接外接显示器", "no external display is connected");
     }
     case "power":
       if (state.plugged == null || state.plugged !== wanted) return undefined;
-      return state.plugged ? say("插着电源", "power is plugged in") : say("用着电池", "running on battery");
-    case "network": return state.network && state.network === c.network ? say(`连着 ${c.networkName ?? ""}`, `on ${c.networkName ?? "this network"}`) : undefined;
-    case "time": return c.from && c.to && inTime(c as Only, at) ? say(`现在在 ${c.from} 到 ${c.to} 之间`, `it’s between ${c.from} and ${c.to}`) : undefined;
+      return state.plugged ? say("已接通电源", "power is plugged in") : say("正在使用电池", "running on battery");
+    case "network": return state.network && state.network === c.network ? say(`已连接 ${c.networkName ?? ""}`, `on ${c.networkName ?? "this network"}`) : undefined;
+    case "time": return c.from && c.to && inTime(c as Only, at) ? say(`当前时间在 ${c.from} 到 ${c.to} 之间`, `it’s between ${c.from} and ${c.to}`) : undefined;
   }
 }
 /** 该用哪个，为什么。`manual` 空的是自动，`none` 是不用场景，别的是用户挑的那个。 */
 export function pick(all: Scene[], manual: string, state: State, at: Date, app: (id: string) => string): { scene: Scene; why: string[] } | undefined {
   if (manual === "none") return undefined;
   const chosen = all.find((scene) => scene.id === manual);
-  if (chosen) return { scene: chosen, why: [say("你自己选的", "you chose it")] };
+  if (chosen) return { scene: chosen, why: [say("你手动选择了此场景", "you chose it")] };
   for (const scene of all) {
     if (!scene.on || !scene.conditions.length) continue;
     const reasons = scene.conditions.map((c) => because(c, state, at, app));

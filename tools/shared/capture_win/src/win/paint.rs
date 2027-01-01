@@ -496,7 +496,7 @@ pub fn sheet(w: usize, h: usize, k: f64, onto: Option<Pixels>, mut draw: impl Fn
                 rt.EndDraw(None, None)?;
                 bitmap.CopyPixels(std::ptr::null(), (w * 4) as u32, part)
             }
-        }).map_err(|e| Problem(format!("{}{}", say("画不出来：", "Couldn’t draw it: "), e.message())))?;
+        }).map_err(|e| Problem(format!("{}{}", say("无法生成图片：", "Couldn’t create the image: "), e.message())))?;
     }
     Ok(out)
 }
@@ -505,7 +505,7 @@ pub fn render(image: &Pixels, k: f64, crop: Rect, marks: &[Mark]) -> Result<Pixe
     let place = rect(0.0, 0.0, image.w as f64 / k, image.h as f64 / k);
     let ground = hidden(image, place, marks);
     let part = crop.times(k).round();
-    let base = ground.crop(part).ok_or_else(|| Problem::new("框的地方不在图里", "The selection is outside the image"))?;
+    let base = ground.crop(part).ok_or_else(|| Problem::new("选区不在图片范围内", "The selection is outside the image"))?;
     if marks.iter().all(|m| m.kind == Kind::Mosaic) { return Ok(base) }
     let at = part.cut(image.all());
     sheet(base.w, base.h, k, Some(base), |on| on.moved(pt(-at.x / k, -at.y / k), 1.0, |on| on.marks(marks, &ground, place)))

@@ -5,12 +5,12 @@
     "en": "Agent skills"
   },
   "summary": {
-    "zh": "Claude Code、Codex 和 Grok Build 各装了哪些技能和 MCP，一张表对着看",
-    "en": "See which skills and MCP servers Claude Code, Codex and Grok Build each have, side by side"
+    "zh": "在一张表里对比 Claude Code、Codex 和 Grok Build 各自安装的技能和 MCP",
+    "en": "Compare the skills and MCP servers in Claude Code, Codex and Grok Build in one table"
   },
   "about": {
-    "zh": "一个技能装在哪几家、是不是几家共用、开着还是停用，一张表就看清。点一行，看它的说明、放在哪、能做什么和原文。\n\n放了几份的、内容不一样的、快捷方式断了的、能不问就运行命令的，会挑出来请你看一眼。上次看过以后新来的、改过的、没了的也会标出来。这些只是提醒，不代表别的都没问题。\n\nMCP 也在这里：叫什么、哪家的、开没开。密钥只告诉你有没有写在文件里，不显示，也不保存。\n\n这个工具只读。它不改任何设置，不运行技能和 MCP，也不联网。项目和放在别处的配置文件夹由你自己选。",
-    "en": "One table shows which agents have a skill, whether they share it, and whether it’s on. Click a row for its description, where it lives, what it can do and the original text.\n\nSkills with several copies, copies that differ, broken links and skills that can run commands without asking are picked out for you to look at. So is anything new, changed or gone since last time. These are pointers, not a promise that everything else is fine.\n\nMCP servers are here too: their names, whose they are and whether they’re on. For keys, you only see whether one is written in the file. They are never shown or saved.\n\nThis tool only reads. It changes no settings, runs no skills or MCP servers, and stays off the network. You choose which projects and other config folders to include."
+    "zh": "在一张表里查看每个技能安装在哪些助手中、是否共用、已启用还是已停用。点击一行，可以查看说明、位置、功能和原文。\n\n有多个副本、内容不一致、快捷方式失效，或无需询问即可运行命令的技能会单独列出，供你查看。自上次查看后新增、更改或消失的技能也会标出。这些只是提醒，不代表其他技能都没有问题。\n\nMCP 也在这里：名称、所属助手和是否启用。对于密钥，只提示是否写在文件里，不显示，也不保存。\n\n此工具只读取内容，不更改任何设置，不运行技能和 MCP，也不联网。要查看哪些项目和其他位置的配置文件夹，由你选择。",
+    "en": "One table shows which agents have a skill, whether they share it, and whether it’s on. Click a row for its description, where it lives, what it can do and the original text.\n\nSkills with several copies, copies that differ, broken links and skills that can run commands without asking are listed for you to review. Anything new, changed or gone since last time is marked too. These are only reminders, not a promise that everything else is fine.\n\nMCP servers are here too: their names, which agent they belong to and whether they’re on. For keys, you only see whether one is written in the file. They are never shown or saved.\n\nThis tool only reads. It changes no settings, runs no skills or MCP servers, and stays off the network. You choose which projects and other config folders to include."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -130,8 +130,8 @@
     {
       "id": "find",
       "title": {
-        "zh": "找一个技能",
-        "en": "Find an agent skill"
+        "zh": "查找技能",
+        "en": "Find agent skill"
       },
       "mode": "view",
       "icon": "assets/find.svg",
@@ -149,36 +149,36 @@
   ],
   "permissions": {
     "files.read:~/.claude": {
-      "zh": "看 Claude Code 的技能和 MCP 设置，不改动。密钥由 Atlas 先盖住，这个工具看不到",
-      "en": "Reads Claude Code skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them"
+      "zh": "读取 Claude Code 的技能和 MCP 设置，不做更改。密钥会先由 Atlas 遮盖，此工具无法看到。",
+      "en": "Reads Claude Code skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them."
     },
     "files.read:~/.claude.json": {
-      "zh": "看 Claude Code 里加了哪些 MCP。密钥由 Atlas 先盖住，这个工具看不到",
-      "en": "Reads which MCP servers Claude Code has. Atlas covers any keys first, so this tool never sees them"
+      "zh": "读取 Claude Code 中添加的 MCP。密钥会先由 Atlas 遮盖，此工具无法看到。",
+      "en": "Reads which MCP servers Claude Code has. Atlas covers any keys first, so this tool never sees them."
     },
     "files.read:~/.codex": {
-      "zh": "看 Codex 的技能和 MCP 设置，不改动。密钥由 Atlas 先盖住，这个工具看不到",
-      "en": "Reads Codex skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them"
+      "zh": "读取 Codex 的技能和 MCP 设置，不做更改。密钥会先由 Atlas 遮盖，此工具无法看到。",
+      "en": "Reads Codex skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them."
     },
     "files.read:~/.cursor": {
-      "zh": "看 Grok Build 的技能和 MCP 设置，不改动。密钥由 Atlas 先盖住，这个工具看不到",
-      "en": "Reads Grok Build skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them"
+      "zh": "读取 Grok Build 的技能和 MCP 设置，不做更改。密钥会先由 Atlas 遮盖，此工具无法看到。",
+      "en": "Reads Grok Build skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them."
     },
     "files.read:~/.grok": {
-      "zh": "看 终端里的 Grok Build 的技能和 MCP 设置，不改动。密钥由 Atlas 先盖住，这个工具看不到",
-      "en": "Reads terminal Grok Build skills and MCP settings without changing them. Atlas covers any keys first, so this tool never sees them"
+      "zh": "读取终端里的 Grok Build 的技能和 MCP 设置，不做更改。密钥会先由 Atlas 遮盖，此工具无法看到。",
+      "en": "Reads skills and MCP settings for Grok Build in the terminal without changing them. Atlas covers any keys first, so this tool never sees them."
     },
     "files.read:~/.agents": {
-      "zh": "看几家共用的技能",
+      "zh": "读取多个助手共用的技能",
       "en": "Reads the skills agents share"
     },
     "files.read:/etc/codex/skills": {
-      "zh": "看管理员给 Codex 放的技能",
+      "zh": "读取管理员为 Codex 添加的技能",
       "en": "Reads the Codex skills your administrator added"
     },
     "clipboard.write": {
-      "zh": "复制技能的位置，和停用它的写法",
-      "en": "Copies where a skill is, and the lines that turn it off"
+      "zh": "复制技能的位置和停用技能的配置",
+      "en": "Copies a skill’s location and the lines that turn it off"
     }
   }
 }

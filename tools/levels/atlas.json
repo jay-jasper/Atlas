@@ -5,11 +5,11 @@
     "en": "Level meter"
   },
   "summary": {
-    "zh": "声音有多响，会不会破音",
+    "zh": "查看声音有多响、会不会破音",
     "en": "See how loud it is and whether it will clip"
   },
   "about": {
-    "zh": "录音、开会之前看一眼：声音够不够大，会不会破音。\n\n麦克风和电脑自己的声音都能看。只算响度，不录下来。",
+    "zh": "录音或开会前先查看一下：声音够不够大，会不会破音。\n\n可以测量麦克风，也可以测量电脑播放的声音。只计算响度，不录音。",
     "en": "Check your level before a recording or a call: loud enough, but not distorting.\n\nIt measures the microphone or the computer’s own sound, and records nothing."
   },
   "version": "1.0.0",
@@ -44,12 +44,12 @@
   ],
   "permissions": {
     "audio.system": {
-      "zh": "听电脑的声音来算响度，不录下来",
-      "en": "Listens to system audio to measure it. Nothing is recorded"
+      "zh": "读取电脑的声音以计算响度，不录音",
+      "en": "Listens to system audio to measure its level. Nothing is recorded."
     },
     "microphone": {
-      "zh": "选了麦克风时听它来算响度，不录下来",
-      "en": "Listens to the microphone you pick to measure it. Nothing is recorded"
+      "zh": "选择麦克风时，读取麦克风的声音以计算响度，不录音",
+      "en": "When you choose a microphone, listens to it to measure its level. Nothing is recorded."
     }
   }
 }

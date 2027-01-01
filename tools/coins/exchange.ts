@@ -48,5 +48,5 @@ export const timesNow = (code: Money) => timesOf(code, table());
 export const rateDay = () => dayText(table()?.date ?? "", Date.now());
 /** 用的哪天的汇率。没在换算是 `null`。 */
 export const rateLine = (): string | null => shown().code === "USD" ? null
-  : say(`按欧洲央行 ${rateDay()}的参考汇率换算，不是交易所的价`, `Converted at the ECB reference rate for ${rateDay()}, not an exchange price`);
+  : say(`按欧洲央行 ${rateDay()}的参考汇率换算，并非交易所价格`, `Converted at the ECB reference rate for ${rateDay()}, not an exchange price`);
 export const rateTrouble = () => rateTroubleOf(want(), waiting(), table(), Date.now());

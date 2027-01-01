@@ -28,7 +28,7 @@ export const rows = computed(() => {
   const now = listing();
   return now?.programs ? merge(now.programs, now.apps ?? [], icons()) : null;
 });
-export const pressure = (level: number) => (level >= 4 ? say("很紧", "Critical") : level >= 2 ? say("有点紧", "Under pressure") : say("正常", "Normal"));
+export const pressure = (level: number) => (level >= 4 ? say("严重不足", "Critical") : level >= 2 ? say("偏高", "Under pressure") : say("正常", "Normal"));
 
 export const limits = (): Limits => ({ cpu: Number(setting("cpu") ?? 0), memory: setting("memory") === true, heat: Number(setting("heat") ?? 0), free: Number(setting("free") ?? 0), battery: Number(setting("batteryHeat") ?? 0) });
 /** 读得到的才放。 */
@@ -89,7 +89,7 @@ const FAST: StatKind[] = ["cpu", "memory", "disk", "network", "space"];
 /** 排着队换，改得再快也不会多出来。 */
 function tune(next: string): Promise<unknown> {
   const { every, slow, list } = JSON.parse(next) as ReturnType<typeof planOf>;
-  const fell = (code: string) => { for (const one of Object.values(ears)) one.how = ""; problem.set(why(code) || say("它自己退出了", "it quit")); };
+  const fell = (code: string) => { for (const one of Object.values(ears)) one.how = ""; problem.set(why(code) || say("程序意外退出", "it quit unexpectedly")); };
   return (turn = turn.then(async () => {
     await swap("stats", JSON.stringify([every, slow]), () => system.stats([...FAST, ...(Object.keys(slow) as Slow[])], { every, slower: slow }, (now) => void take(sampleOf(now)), fell));
     await swap("list", list ? String(list) : "", () => system.stats(["programs"], { every: list }, ({ programs }) => hear(programs), fell));
@@ -113,7 +113,7 @@ function card(s: Timed): void {
   widget.set({
     rows: [
       { id: "cpu", title: say("处理器", "CPU"), note: percent(s.cpu) },
-      { id: "memory", title: say("内存", "Memory"), note: `${sizeText(s.memory.used, 1024)}，${pressure(s.memory.pressure)}` },
+      { id: "memory", title: say("内存", "Memory"), note: `${sizeText(s.memory.used, 1024)}${say("，", ", ")}${pressure(s.memory.pressure)}` },
       { id: "network", title: say("网络", "Network"), note: `↓ ${speedText(s.down)}  ↑ ${speedText(s.up)}` },
       ...(s.gpu === null ? [] : [{ id: "gpu", title: say("显卡", "GPU"), note: percent(s.gpu) }]),
       ...(s.battery?.level === undefined ? [] : [{ id: "battery", title: say("电池", "Battery"), note: `${percent(s.battery.level)}${say("，", ", ")}${state(s.battery)}` }]),
@@ -172,15 +172,15 @@ function warn(s: Timed): void {
   const long = (id: string, first = 5) => Math.max(1, Number(setting(id) ?? first));
   const tell = (id: string, title: string, body = "", command = "processes") => void notify({ id, title, ...(body ? { body } : {}), command });
   const who = (cause: Cause) => blamed(spot.open(cause));
-  if (alarms.cpu(now.cpu, long("minutes"), s.at)) tell("cpu", say(`处理器已经 ${long("minutes")} 分钟高过 ${set.cpu}%`, `CPU has been above ${set.cpu}% for ${long("minutes")} minutes`), who("cpu"));
-  if (alarms.memory(now.memory, long("memoryMinutes"), s.at)) tell("memory", say("内存很紧，关掉几个应用会快些", "Memory is running out. Quitting a few apps will help"), who("memory"));
-  if (alarms.heat(now.heat, long("heatMinutes"), s.at)) tell("heat", say(`处理器已经 ${long("heatMinutes")} 分钟高过 ${set.heat}°`, `The CPU has been above ${set.heat}° for ${long("heatMinutes")} minutes`), who("heat"));
-  if (alarms.battery(now.battery, long("batteryMinutes", 10), s.at, (s.battery?.heat ?? 0) < set.battery - 1)) tell("battery", say(`电池已经 ${long("batteryMinutes", 10)} 分钟高过 ${set.battery}°`, `The battery has been above ${set.battery}° for ${long("batteryMinutes", 10)} minutes`), say("一直这么热会老得快。先别充电，挪到凉快的地方", "Staying this hot ages it faster. Stop charging and move it somewhere cooler"), "power");
+  if (alarms.cpu(now.cpu, long("minutes"), s.at)) tell("cpu", say(`处理器已持续 ${long("minutes")} 分钟高于 ${set.cpu}%`, `CPU has been above ${set.cpu}% for ${long("minutes")} minutes`), who("cpu"));
+  if (alarms.memory(now.memory, long("memoryMinutes"), s.at)) tell("memory", say("内存严重不足，关闭几个应用可以加快速度", "Memory is running out. Quitting a few apps will help."), who("memory"));
+  if (alarms.heat(now.heat, long("heatMinutes"), s.at)) tell("heat", say(`处理器已持续 ${long("heatMinutes")} 分钟高于 ${set.heat}°`, `The CPU has been above ${set.heat}° for ${long("heatMinutes")} minutes`), who("heat"));
+  if (alarms.battery(now.battery, long("batteryMinutes", 10), s.at, (s.battery?.heat ?? 0) < set.battery - 1)) tell("battery", say(`电池已持续 ${long("batteryMinutes", 10)} 分钟高于 ${set.battery}°`, `The battery has been above ${set.battery}° for ${long("batteryMinutes", 10)} minutes`), say("持续高温会加速电池老化。请停止充电，并将电脑移到阴凉处。", "Staying this hot ages the battery faster. Stop charging and move your Mac somewhere cooler."), "power");
   if (!diskReady || !s.size) return;
   const old = untracked(disk);
   const next = diskTell(old, s.free, set.free * 1e9, s.at);
   if (JSON.stringify(next.told) !== JSON.stringify(old)) void disk.set(next.told).catch((error: unknown) => console.warn(String(error)));
-  if (next.tell) tell("free", next.tell === "less" ? say(`磁盘还在变少，只剩 ${sizeText(s.free)} 了`, `Disk space is still shrinking, ${sizeText(s.free)} left`) : say(`磁盘只剩 ${sizeText(s.free)} 了`, `Only ${sizeText(s.free)} of disk space left`), who("disk"), "desk");
+  if (next.tell) tell("free", next.tell === "less" ? say(`磁盘空间持续减少，仅剩 ${sizeText(s.free)}`, `Disk space is still shrinking, ${sizeText(s.free)} left`) : say(`磁盘空间仅剩 ${sizeText(s.free)}`, `Only ${sizeText(s.free)} of disk space left`), who("disk"), "desk");
 }
 
 /** 满电能装多少，每天记一次，曲线从装上那天开始。 */

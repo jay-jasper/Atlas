@@ -5,15 +5,15 @@
     "en": "Local transfer"
   },
   "summary": {
-    "zh": "同一个网络里传文件、文件夹、文字，手机和别的电脑装 LocalSend 就能互传",
+    "zh": "在同一网络内传输文件、文件夹和文字，可与安装了 LocalSend 的手机和电脑互传",
     "en": "Send files, folders and text on your network. Works with LocalSend on phones and other computers"
   },
   "about": {
-    "zh": "同一个网络里，把文件、文件夹、文字直接传给另一台设备，不经过别人的服务器。\n\n手机和别的电脑装 LocalSend 就能互传。要不要接收由你决定，收到的存在“下载”。",
-    "en": "Send files, folders and text straight to another device on the same network, with no server in between.\n\nPhones and other computers can join in with LocalSend. You decide whether to accept, and what you receive goes to Downloads."
+    "zh": "在同一个网络内，把文件、文件夹和文字直接传到另一台设备，不经过其他服务器。\n\n手机和其他电脑安装 LocalSend 即可互传。是否接收由你决定，收到的文件保存在“下载”文件夹。",
+    "en": "Send files, folders and text straight to another device on the same network, with no server in between.\n\nPhones and other computers can join in with LocalSend. You decide whether to accept, and files you receive are saved to Downloads."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -50,8 +50,8 @@
     {
       "id": "send",
       "title": {
-        "zh": "把选中的发到别的设备",
-        "en": "Send the selection to a device"
+        "zh": "将所选内容发送到其他设备",
+        "en": "Send the selection to another device"
       },
       "icon": "assets/send.svg",
       "keywords": [
@@ -64,7 +64,7 @@
     {
       "id": "answer",
       "title": {
-        "zh": "要不要接收",
+        "zh": "接收或拒绝",
         "en": "Accept or decline"
       },
       "mode": "view",
@@ -74,7 +74,7 @@
     {
       "id": "got",
       "title": {
-        "zh": "收到过的文件",
+        "zh": "收到的文件",
         "en": "Received files"
       },
       "mode": "view",
@@ -91,7 +91,7 @@
       "id": "receive",
       "type": "switch",
       "title": {
-        "zh": "打开 Atlas 就能收",
+        "zh": "Atlas 打开时允许接收",
         "en": "Receive whenever Atlas is open"
       },
       "default": true
@@ -100,28 +100,50 @@
       "id": "alias",
       "type": "text",
       "title": {
-        "zh": "别人看到的名字，空着就用电脑名",
-        "en": "Name others see. Leave empty for your computer name"
+        "zh": "其他人看到的名称，留空则使用电脑名称",
+        "en": "Name others see, or your computer name if left empty"
       },
       "default": ""
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "点击选择设备。有人向你发送时图标变为橙色，点击即可查看；传输时显示进度，完成后打勾。在 Mac 上，把文件拖到图标上即可发送",
+      "en": "Click to choose a device. The icon turns orange when someone wants to send you something, so click it to see what. It shows progress during a transfer and a checkmark when it’s done. On a Mac, drop files on the icon to send them"
+    },
+    "hears": [
+      "drop"
+    ],
+    "menu": [
+      {
+        "command": "list"
+      },
+      {
+        "command": "send"
+      },
+      "-",
+      {
+        "command": "got"
+      }
+    ]
+  },
   "permissions": {
     "program": {
-      "zh": "在局域网里找设备、收发文件，存到“下载”",
+      "zh": "在局域网内查找设备、收发文件，并保存到“下载”",
       "en": "Finds devices on your network, sends and receives files, and saves to Downloads"
     },
     "notifications": {
-      "zh": "有人发东西给你、传完了时告诉你",
-      "en": "Tells you when someone sends something and when it’s done"
+      "zh": "有人向你发送内容或传输完成时通知你",
+      "en": "Notifies you when someone sends you files or text, and when a transfer finishes"
     },
     "selection.read": {
-      "zh": "发你选中的文件或文字",
+      "zh": "发送你选中的文件或文字",
       "en": "Sends the files or text you selected"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制收到的文字",
+      "en": "Copies the text you receive"
     }
   }
 }

@@ -50,31 +50,31 @@ test("先给要看一眼的；点开看原因和原文；知道了就不再列",
   await it.waitFor("SKILL.md 第 4 行");
   await it.waitFor("原文在这里");
   expect(asked.at(-1)).toBe("/u/.claude/skills/deploy/SKILL.md");
-  await it.press("label:知道了");
+  await it.press("label:标为已查看");
   await it.wait(100);
-  expect(it.count("role:radio[看一眼 1]")).toBe(1);
+  expect(it.count("role:radio[待查看 1]")).toBe(1);
   expect(saved.get("quiet")).toContain("tools");
 });
 test("Codex 那处照实说文档没写；MCP 只说密钥写在哪", async () => {
   const { it } = await start("desk", FULL);
   await it.press("role:radio[技能 2]");
-  expect(it.count("role:button[notes，notes 的说明，Codex：可能会读，官方文档没写]")).toBe(1);
+  expect(it.count("role:button[notes，notes 的说明，Codex：可能会读取，官方文档未说明]")).toBe(1);
   await it.press("role:radio[MCP 1]");
   await it.press(row("github"));
   await it.wait(50);
-  await it.waitFor("密钥直接写在请求头里，内容不显示");
+  await it.waitFor("密钥直接写在请求头中，内容不显示");
 });
 test("一家都没装、没读成，都有话说", async () => {
   const none = await start("desk", { skills: {}, files: {} });
-  await none.it.waitFor("没找到编程助手");
+  await none.it.waitFor("没有找到编程助手");
   const failed = await start("desk", null);
-  await failed.it.waitFor("没读成");
-  expect(failed.it.count("label:再试一次")).toBe(1);
+  await failed.it.waitFor("读取失败");
+  expect(failed.it.count("label:重试")).toBe(1);
 });
 test("设置里加了项目，就带着它再读一次", async () => {
   const { it, asked } = await start("settings", FULL);
   expect(asked).not.toContain("/w/shop/.mcp.json");
-  await it.press("label:加一个项目");
+  await it.press("label:添加项目…");
   await it.wait(200);
   expect(asked).toContain("/w/shop/.mcp.json");
 });
@@ -82,7 +82,7 @@ test("连到别处的技能：说清楚，给个按钮去选；不当成坏的",
   const { it } = await start("desk", { skills: {}, files: {}, away: { "/u/.claude/skills/far": "/dev/far" } });
   await it.press(row("far"));
   await it.wait(100);
-  await it.waitFor("放在别处，还没让 Atlas 看");
-  expect(it.count("label:选文件夹")).toBe(1);
+  await it.waitFor("位于其他位置，尚未允许 Atlas 读取");
+  expect(it.count("label:选择文件夹")).toBe(1);
   expect(it.count("role:button[/坏了/]")).toBe(0);
 });

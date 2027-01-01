@@ -24,22 +24,22 @@
       "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
       "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
       "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
-      "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, checks them off and adds new ones.",
+      "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, completes them and adds new ones.",
       "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
-      "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
+      "NSLocationWhenInUseUsageDescription": "macOS needs location access to provide the Wi-Fi name, which is used to switch scenes."
     },
     "infoPlistStrings": {
       "zh-Hans": {
-        "NSAppleEventsUsageDescription": "工具要替你控制别的应用，例如清空废纸篓、读正在播放的歌。",
-        "NSMicrophoneUsageDescription": "录音、录屏、语音输入和提词器跟读时用麦克风。",
-        "NSCameraUsageDescription": "手镜和录屏里的画中画用摄像头。",
-        "NSAudioCaptureUsageDescription": "录音、字幕和调整单个应用的音量时读取电脑的声音。",
-        "NSSpeechRecognitionUsageDescription": "把说的话变成文字，在本机做。",
-        "NSBluetoothAlwaysUsageDescription": "读蓝牙设备的电量。",
-        "NSCalendarsFullAccessUsageDescription": "显示下一场日程，新建日程。",
-        "NSRemindersFullAccessUsageDescription": "在待办里列出提醒事项、打勾，也能往里加。",
-        "NSLocalNetworkUsageDescription": "在局域网里收发文件。",
-        "NSLocationWhenInUseUsageDescription": "macOS 要有定位权限才给出 Wi-Fi 的名字，用来切换场景。"
+        "NSAppleEventsUsageDescription": "工具需要为你控制其他应用，例如清空废纸篓、读取正在播放的内容。",
+        "NSMicrophoneUsageDescription": "录音、录屏、语音输入和提词器跟读时需要使用麦克风。",
+        "NSCameraUsageDescription": "手镜和录屏中的画中画需要使用摄像头。",
+        "NSAudioCaptureUsageDescription": "用于录制系统声音、生成字幕和调整单个应用的音量。",
+        "NSSpeechRecognitionUsageDescription": "在这台 Mac 上将语音转换为文字。",
+        "NSBluetoothAlwaysUsageDescription": "用于读取蓝牙设备的电量。",
+        "NSCalendarsFullAccessUsageDescription": "用于显示下一场日程和新建日程。",
+        "NSRemindersFullAccessUsageDescription": "用于在待办中显示、完成和添加提醒事项。",
+        "NSLocalNetworkUsageDescription": "用于在局域网中收发文件。",
+        "NSLocationWhenInUseUsageDescription": "macOS 需要定位权限才能提供 Wi-Fi 名称，用于切换场景。"
       },
       "en": {
         "NSAppleEventsUsageDescription": "Tools control other apps for you, such as emptying the Trash or reading what’s playing.",
@@ -49,9 +49,9 @@
         "NSSpeechRecognitionUsageDescription": "Turns speech into text on this Mac.",
         "NSBluetoothAlwaysUsageDescription": "Reads the battery level of Bluetooth devices.",
         "NSCalendarsFullAccessUsageDescription": "Shows your next event and creates events.",
-        "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, checks them off and adds new ones.",
+        "NSRemindersFullAccessUsageDescription": "Shows your reminders in the to-do list, completes them and adds new ones.",
         "NSLocalNetworkUsageDescription": "Sends and receives files on your local network.",
-        "NSLocationWhenInUseUsageDescription": "macOS needs this to share the Wi-Fi name, used to switch scenes."
+        "NSLocationWhenInUseUsageDescription": "macOS needs location access to provide the Wi-Fi name, which is used to switch scenes."
       }
     }
   },

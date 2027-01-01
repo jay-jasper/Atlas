@@ -37,7 +37,7 @@ func nightShift() -> Bool? {
 }
 func turn(_ object: NSObject?, _ name: String, _ on: Bool) throws {
     let set = NSSelectorFromString(name)
-    guard let object, object.responds(to: set), let method = class_getInstanceMethod(type(of: object), set) else { throw Problem("这台电脑没有这个开关", "This Mac doesn’t have that switch") }
+    guard let object, object.responds(to: set), let method = class_getInstanceMethod(type(of: object), set) else { throw Problem("这台 Mac 不支持此开关", "This Mac doesn’t have this switch") }
     typealias Set = @convention(c) (NSObject, Selector, Bool) -> Bool
     _ = unsafeBitCast(method_getImplementation(method), to: Set.self)(object, set, on)
 }
@@ -65,9 +65,9 @@ func muted(input: Bool) -> Bool? {
     return value != 0
 }
 func mute(input: Bool, _ on: Bool) throws {
-    guard let id = device(input: input) else { throw Problem("没有找到设备", "No device found") }
+    guard let id = device(input: input) else { throw Problem("未找到设备", "No device found") }
     var (address, value) = (muteAddress(input), UInt32(on ? 1 : 0))
-    guard AudioObjectSetPropertyData(id, &address, 0, nil, 4, &value) == noErr else { throw Problem("这个设备不能静音", "This device can’t be muted") }
+    guard AudioObjectSetPropertyData(id, &address, 0, nil, 4, &value) == noErr else { throw Problem("此设备不支持静音", "This device can’t be muted") }
 }
 
 // MARK: 写在系统偏好里的
@@ -77,7 +77,7 @@ func preference(_ domain: String, _ key: String, _ fallback: Bool) -> Bool {
 }
 func keep(_ domain: String, _ key: String, _ on: Bool, restart: String? = nil) throws {
     CFPreferencesSetAppValue(key as CFString, on as CFBoolean, domain as CFString)
-    guard CFPreferencesAppSynchronize(domain as CFString) else { throw Problem("写不进系统设置", "Couldn’t change the system setting") }
+    guard CFPreferencesAppSynchronize(domain as CFString) else { throw Problem("无法更改系统设置", "Couldn’t change the system setting") }
     if let restart { try run("/usr/bin/killall", [restart]) }
 }
 let anyApp = kCFPreferencesAnyApplication as String
@@ -86,7 +86,7 @@ let switches: [Switch] = [
     Switch(id: "dark", zh: "深色模式", en: "Dark mode",
            read: { function("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", "SLSGetAppearanceThemeLegacy", (@convention(c) () -> Bool).self)?() },
            set: { on in
-               guard let set = function("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", "SLSSetAppearanceThemeLegacy", (@convention(c) (Bool) -> Void).self) else { throw Problem("换不了", "Couldn’t switch") }
+               guard let set = function("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", "SLSSetAppearanceThemeLegacy", (@convention(c) (Bool) -> Void).self) else { throw Problem("无法切换", "Couldn’t switch") }
                set(on)
            }),
     Switch(id: "mic", zh: "静音麦克风", en: "Mute microphone", read: { muted(input: true) }, set: { try mute(input: true, $0) }),
@@ -104,13 +104,13 @@ let switches: [Switch] = [
     Switch(id: "stage", zh: "台前调度", en: "Stage Manager", read: { preference("com.apple.WindowManager", "GloballyEnabled", false) }, set: { try keep("com.apple.WindowManager", "GloballyEnabled", $0) }),
 ]
 func one(_ id: String?) throws -> Switch {
-    guard let found = switches.first(where: { $0.id == id }) else { throw Problem("没有这个开关", "No such switch") }
+    guard let found = switches.first(where: { $0.id == id }) else { throw Problem("开关不存在", "No such switch") }
     return found
 }
 /// 改完再读一遍，返回真实的状态。
 @discardableResult func change(_ found: Switch, to wanted: Bool) throws -> Bool {
     try found.set(wanted)
     for _ in 0..<20 where found.read() != wanted { usleep(50_000) }
-    guard let after = found.read(), after == wanted else { throw Problem("“\(found.zh)”没有变", "\(found.en) didn’t change") }
+    guard let after = found.read(), after == wanted else { throw Problem("“\(found.zh)”未能更改", "Couldn’t change “\(found.en)”") }
     return after
 }

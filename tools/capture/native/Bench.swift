@@ -67,7 +67,7 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
     /// 右边现在写着的编号，变了才重新排，正在打的字不会断。
     private var listed: [Mark] = []
     private var numbers: [Int] = []
-    static let ratios: [(Double, String)] = [(0, say("跟着图", "As is")), (16.0 / 9, "16:9"), (4.0 / 3, "4:3"), (1, "1:1"), (3.0 / 4, "3:4"), (9.0 / 16, "9:16")]
+    static let ratios: [(Double, String)] = [(0, say("跟随图片", "Same as image")), (16.0 / 9, "16:9"), (4.0 / 3, "4:3"), (1, "1:1"), (3.0 / 4, "3:4"), (9.0 / 16, "9:16")]
 
     /// `dressed` 是一打开就垫上背景。
     init(_ picture: CGImage, scale: CGFloat, title: String, marks: [Mark] = [], style: Style? = nil, dressed: Bool = false, room: CGSize = mouseScreen.visibleFrame.size) {
@@ -171,12 +171,12 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         let give = NSButton(title: say("复制给编程助手", "Copy for a coding agent"), image: NSImage(systemSymbolName: "terminal", accessibilityDescription: nil)!, target: self, action: #selector(give))
         (give.bezelStyle, give.imagePosition, give.refusesFirstResponder, give.controlSize) = (.push, .imageLeading, true, .large)
         give.widthAnchor.constraint(equalToConstant: 228).isActive = true
-        let tip = NSTextField(wrappingLabelWithString: say("复制的是文字：图存在哪、每个编号在图上的位置和你写的话。贴进 Claude Code、Codex 就能用", "Copies text: where the image is saved, where each number sits, and what you wrote. Paste it into Claude Code or Codex"))
+        let tip = NSTextField(wrappingLabelWithString: say("复制的是文字，包括图片的保存位置、每个编号在图中的位置和你写的说明。可粘贴到 Claude Code 或 Codex 中使用。", "Copies text: where the image is saved, where each number sits, and what you wrote. Paste it into Claude Code or Codex."))
         (tip.font, tip.textColor, tip.preferredMaxLayoutWidth) = (.systemFont(ofSize: 11), .secondaryLabelColor, 228)
         let gap = NSBox()
         gap.boxType = .separator
         gap.widthAnchor.constraint(equalToConstant: 228).isActive = true
-        for view in [gap, title(say("编号写的是什么", "What each number says")), rows, give, tip] as [NSView] { notes.addArrangedSubview(view) }
+        for view in [gap, title(say("编号说明", "Number notes")), rows, give, tip] as [NSView] { notes.addArrangedSubview(view) }
         notes.isHidden = true
         side.setCustomSpacing(22, after: looks)
         side.addArrangedSubview(notes)
@@ -207,7 +207,7 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         pair(name, Slide(last[keyPath: key], low, high) { [weak self] value in self?.change { $0[keyPath: key] = value } })
     }
     private func palette() -> NSView {
-        let all: [(String?, String)] = [(nil, say("不加", "None")), ("auto", say("从图里取色", "From the picture")), ("#FFFFFF", say("白", "White")), ("#1E1F22", say("深灰", "Dark gray")), ("none", say("透明", "Transparent")), ("#8EC5FC,#5B7FDB", say("天空", "Sky")), ("#F6D365,#F08A5D", say("落日", "Sunset")), ("#A8E6CF,#3A9188", say("湖水", "Lake")), ("#D9C2F0,#7A5BB5", say("薰衣草", "Lavender"))]
+        let all: [(String?, String)] = [(nil, say("无", "None")), ("auto", say("从图片取色", "From the image")), ("#FFFFFF", say("白", "White")), ("#1E1F22", say("深灰", "Dark gray")), ("none", say("透明", "Transparent")), ("#8EC5FC,#5B7FDB", say("天空", "Sky")), ("#F6D365,#F08A5D", say("落日", "Sunset")), ("#A8E6CF,#3A9188", say("湖水", "Lake")), ("#D9C2F0,#7A5BB5", say("薰衣草", "Lavender"))]
         swatches = all.map { back, name in
             let made = Push { [weak self] in self?.pick(back) }
             (made.isBordered, made.refusesFirstResponder, made.toolTip, made.imagePosition) = (false, true, name, .imageOnly)
@@ -241,7 +241,7 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         for one in swatches {
             let on = one.back == style?.back
             one.button.image = swatch(one.back, on: on)
-            one.button.setAccessibilityValue(on ? say("已选", "Selected") : "")
+            one.button.setAccessibilityValue(on ? say("已选择", "Selected") : "")
         }
     }
     func pick(_ back: String?) {
@@ -274,7 +274,7 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             (badge.font, badge.alignment, badge.textColor) = (.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .center, .secondaryLabelColor)
             badge.widthAnchor.constraint(equalToConstant: 20).isActive = true
             let field = NSTextField(string: mark.text)
-            (field.placeholderString, field.tag, field.delegate, field.bezelStyle, field.lineBreakMode) = (say("要改什么", "What should change"), n, self, .roundedBezel, .byTruncatingTail)
+            (field.placeholderString, field.tag, field.delegate, field.bezelStyle, field.lineBreakMode) = (say("输入修改说明", "What should change"), n, self, .roundedBezel, .byTruncatingTail)
             field.setAccessibilityLabel(say("编号 \(mark.number) 的说明", "Note for number \(mark.number)"))
             field.widthAnchor.constraint(equalToConstant: 200).isActive = true
             let row = NSStackView(views: [badge, field])
@@ -303,13 +303,13 @@ final class Bench: NSObject, NSWindowDelegate, NSTextFieldDelegate {
             let words = mark.text.trimmingCharacters(in: .whitespacesAndNewlines)
             return "\(mark.number). (x \(x), y \(y))\(words.isEmpty ? "" : " " + words)"
         }
-        return ([say("看这张截图：", "Look at this screenshot: ") + file, say("图上标了编号，位置是像素，左上角是 0,0：", "It has numbered marks. Positions are pixels from the top left:")] + lines).joined(separator: "\n")
+        return ([say("请看这张截图：", "Look at this screenshot: ") + file, say("图中标有编号，位置以像素为单位，左上角为 0,0：", "It has numbered marks. Positions are in pixels from the top left (0,0):")] + lines).joined(separator: "\n")
     }
 
     /// 没有菜单，输入框里的 ⌘C、⌘V 就不灵。
     private func commands() -> NSMenu {
         let (bar, app, edit) = (NSMenu(), NSMenu(), NSMenu(title: say("编辑", "Edit")))
-        app.addItem(withTitle: say("关掉", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: say("关闭", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         app.addItem(withTitle: say("退出", "Quit"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "q")
         for (name, action, key) in [(say("撤销", "Undo"), Selector(("undo:")), "z"), (say("剪切", "Cut"), #selector(NSText.cut(_:)), "x"), (say("复制", "Copy"), #selector(NSText.copy(_:)), "c"), (say("粘贴", "Paste"), #selector(NSText.paste(_:)), "v"), (say("全选", "Select All"), #selector(NSText.selectAll(_:)), "a")] { edit.addItem(withTitle: name, action: action, keyEquivalent: key) }
         for menu in [app, edit] { let item = NSMenuItem(); item.submenu = menu; bar.addItem(item) }

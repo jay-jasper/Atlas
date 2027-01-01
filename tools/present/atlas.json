@@ -5,18 +5,19 @@
     "en": "Presenting"
   },
   "summary": {
-    "zh": "讲给别人看时用得上的：屏幕不黑、按键显示、光标高亮、在屏幕上画",
-    "en": "Everything for showing your screen: stay awake, show keys, highlight the pointer and draw"
+    "zh": "向他人演示时使用：屏幕常亮、按键显示、光标高亮、在屏幕上绘制",
+    "en": "Everything for showing your screen: keep it on, show keys, highlight the pointer and draw"
   },
   "about": {
-    "zh": "演示前按一下“演示模式”：屏幕不会变黑，桌面图标藏起来，也可以打开勿扰。结束时再按一下，全部恢复原样。\n\n讲的时候还有几样能单独用：把按的快捷键显示在屏幕上，给光标加一圈光，用聚光灯把别处压暗，直接在屏幕上画，或者定住屏幕放大了讲。每样一条命令，都能设快捷键。\n\n也能选好几样，进演示模式时一起打开。只用其中一样，不会动桌面图标和勿扰。输密码时不显示按键，按过什么也不保存。",
-    "en": "Turn on presentation mode before you start: the screen stays on, desktop icons disappear, and Do Not Disturb can come on too. Turn it off and everything goes back to how it was.\n\nThe rest work on their own as well. Show the shortcuts you press, put a ring around your pointer, dim everything but a spotlight, draw right on the screen, or freeze it and zoom in. Each is one command and can have its own shortcut.\n\nYou can also pick a few to come on with presentation mode. Using just one never touches your desktop icons or Focus. Keys are hidden while you type a password, and nothing is saved."
+    "zh": "演示前打开“演示模式”：屏幕保持常亮，桌面图标隐藏，也可以打开勿扰。结束时再关闭，全部恢复原样。\n\n演示时还有几项功能可以单独使用：在屏幕上显示按下的快捷键，给光标加一圈光，用聚光灯压暗其他区域，直接在屏幕上绘制，或者冻结屏幕并放大讲解。每项功能都有一条命令，可以设置快捷键。\n\n也可以选择几项，进入演示模式时一起打开。单独使用某一项，不会影响桌面图标和勿扰。输入密码时不显示按键，按键内容也不会保存。\n\nWindows 上不支持勿扰。",
+    "en": "Turn on presentation mode before you start: the screen stays on, desktop icons disappear, and Do Not Disturb can come on too. Turn it off and everything goes back to how it was.\n\nThe rest work on their own as well. Show the shortcuts you press, put a ring around your pointer, dim everything but a spotlight, draw right on the screen, or freeze it and zoom in. Each is one command and can have its own shortcut.\n\nYou can also pick a few to come on with presentation mode. Using just one never touches your desktop icons or Do Not Disturb. Keys are hidden while you type a password, and nothing is saved.\n\nDo Not Disturb isn’t available on Windows."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "recording",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "logo": "assets/logo.svg",
@@ -126,7 +127,7 @@
     {
       "id": "keys",
       "title": {
-        "zh": "打开或关掉按键显示",
+        "zh": "打开或关闭按键显示",
         "en": "Turn key display on or off"
       },
       "icon": "assets/keys.svg",
@@ -143,7 +144,7 @@
     {
       "id": "halo",
       "title": {
-        "zh": "打开或关掉光标高亮",
+        "zh": "打开或关闭光标高亮",
         "en": "Turn pointer highlight on or off"
       },
       "icon": "assets/halo.svg",
@@ -160,7 +161,7 @@
     {
       "id": "spot",
       "title": {
-        "zh": "打开或关掉聚光灯",
+        "zh": "打开或关闭聚光灯",
         "en": "Turn the spotlight on or off"
       },
       "icon": "assets/spot.svg",
@@ -174,7 +175,7 @@
     {
       "id": "draw",
       "title": {
-        "zh": "在屏幕上画",
+        "zh": "在屏幕上绘制",
         "en": "Draw on the screen"
       },
       "icon": "assets/draw.svg",
@@ -192,8 +193,8 @@
     {
       "id": "zoom",
       "title": {
-        "zh": "定住屏幕并放大",
-        "en": "Freeze and zoom"
+        "zh": "冻结屏幕并放大",
+        "en": "Freeze the screen and zoom in"
       },
       "icon": "assets/zoom.svg",
       "keywords": [
@@ -211,7 +212,7 @@
       "id": "awake",
       "type": "switch",
       "title": {
-        "zh": "屏幕不变黑",
+        "zh": "屏幕保持常亮",
         "en": "Keep the screen on"
       },
       "default": true
@@ -220,7 +221,7 @@
       "id": "icons",
       "type": "switch",
       "title": {
-        "zh": "藏起桌面图标",
+        "zh": "隐藏桌面图标",
         "en": "Hide desktop icons"
       },
       "default": true
@@ -232,17 +233,20 @@
         "zh": "打开勿扰",
         "en": "Turn on Do Not Disturb"
       },
+      "platforms": [
+        "macos"
+      ],
       "default": false,
       "note": {
-        "zh": "要先在快捷指令里设一次",
-        "en": "Needs setting up once in Shortcuts"
+        "zh": "需要先在快捷指令中设置一次",
+        "en": "Needs to be set up once in Shortcuts"
       }
     },
     {
       "id": "withKeys",
       "type": "switch",
       "title": {
-        "zh": "进演示模式时打开按键显示",
+        "zh": "进入演示模式时打开按键显示",
         "en": "Show keys in presentation mode"
       },
       "default": false
@@ -251,7 +255,7 @@
       "id": "withHalo",
       "type": "switch",
       "title": {
-        "zh": "进演示模式时打开光标高亮",
+        "zh": "进入演示模式时打开光标高亮",
         "en": "Highlight the pointer in presentation mode"
       },
       "default": false
@@ -260,7 +264,7 @@
       "id": "withSpot",
       "type": "switch",
       "title": {
-        "zh": "进演示模式时打开聚光灯",
+        "zh": "进入演示模式时打开聚光灯",
         "en": "Use the spotlight in presentation mode"
       },
       "default": false
@@ -269,22 +273,22 @@
       "id": "which",
       "type": "select",
       "title": {
-        "zh": "按键显示，显示哪些",
-        "en": "Key display, what to show"
+        "zh": "按键显示的内容",
+        "en": "Keys to display"
       },
       "default": "combo",
       "options": [
         {
           "value": "combo",
           "title": {
-            "zh": "只有快捷键",
+            "zh": "仅快捷键",
             "en": "Shortcuts only"
           }
         },
         {
           "value": "all",
           "title": {
-            "zh": "打的字也显示",
+            "zh": "所有输入",
             "en": "Everything you type"
           }
         }
@@ -294,22 +298,22 @@
       "id": "place",
       "type": "select",
       "title": {
-        "zh": "按键显示，在哪",
-        "en": "Key display, position"
+        "zh": "按键显示的位置",
+        "en": "Key display position"
       },
       "default": "bottom",
       "options": [
         {
           "value": "bottom",
           "title": {
-            "zh": "屏幕下边",
+            "zh": "屏幕底部",
             "en": "Bottom"
           }
         },
         {
           "value": "top",
           "title": {
-            "zh": "屏幕上边",
+            "zh": "屏幕顶部",
             "en": "Top"
           }
         }
@@ -327,28 +331,28 @@
         {
           "value": "yellow",
           "title": {
-            "zh": "黄",
+            "zh": "黄色",
             "en": "Yellow"
           }
         },
         {
           "value": "red",
           "title": {
-            "zh": "红",
+            "zh": "红色",
             "en": "Red"
           }
         },
         {
           "value": "blue",
           "title": {
-            "zh": "蓝",
+            "zh": "蓝色",
             "en": "Blue"
           }
         },
         {
           "value": "white",
           "title": {
-            "zh": "白",
+            "zh": "白色",
             "en": "White"
           }
         }
@@ -390,36 +394,76 @@
       "id": "ripple",
       "type": "switch",
       "title": {
-        "zh": "点击时荡开一圈",
+        "zh": "点击时显示扩散的圆圈",
         "en": "Show a ripple on click"
       },
       "default": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击开始或结束演示模式，演示时图标变为实心。右键点击可打开按键显示、光标高亮、聚光灯和画笔",
+      "en": "Click to start or end presentation mode. The icon is filled while you present. Right-click for key display, pointer highlight, spotlight and drawing"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "play"
+      },
+      "-",
+      {
+        "command": "keys"
+      },
+      {
+        "command": "halo"
+      },
+      {
+        "command": "spot"
+      },
+      "-",
+      {
+        "command": "draw"
+      },
+      {
+        "command": "zoom"
+      },
+      "-",
+      {
+        "command": "setup",
+        "title": {
+          "zh": "打开演示窗口",
+          "en": "Open the Presenting window"
+        },
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "permissions": {
     "system.awake": {
-      "zh": "演示时屏幕不会自己变黑",
+      "zh": "演示时让屏幕保持常亮",
       "en": "Keeps the screen on while you present"
     },
     "system.stage": {
-      "zh": "演示时藏起桌面图标，也能运行你设好的快捷指令打开勿扰；结束就还原",
-      "en": "Hides desktop icons while you present, and can run the shortcuts you set up to turn on Do Not Disturb. Puts everything back when you end"
+      "zh": "演示时隐藏桌面图标，也能运行你设置的快捷指令打开勿扰；结束后恢复原样",
+      "en": "Hides desktop icons while you present, and can run the shortcuts you set up to turn on Do Not Disturb. Puts everything back when you end."
     },
     "input.show": {
-      "zh": "把你按的快捷键画在屏幕上，不保存，输密码时不显示",
-      "en": "Draws the shortcuts you press on screen. Nothing is saved, and keys are hidden while you type a password"
+      "zh": "在屏幕上显示你按下的快捷键，不保存，输入密码时不显示",
+      "en": "Shows the shortcuts you press on screen. Nothing is saved, and keys are hidden while you type a password."
     },
     "overlay": {
-      "zh": "在光标边上画一圈光，把别处压暗",
+      "zh": "在光标周围显示一圈光，并压暗其他区域",
       "en": "Draws a ring around the pointer and dims the rest"
     },
     "overlay.cover": {
-      "zh": "让你直接在屏幕上画，按 Esc 收起",
-      "en": "Lets you draw right on the screen. Press Esc to close"
+      "zh": "让你直接在屏幕上绘制，按 Esc 退出",
+      "en": "Lets you draw right on the screen. Press Esc to exit."
     },
     "screen.capture": {
-      "zh": "放大时先定住屏幕。画面留在 Atlas 里，不保存",
-      "en": "Freezes the screen before zooming in. The picture stays in Atlas and isn’t saved"
+      "zh": "放大前冻结屏幕。画面只留在 Atlas 中，不保存。",
+      "en": "Freezes the screen before zooming in. The picture stays in Atlas and isn’t saved."
     }
   }
 }

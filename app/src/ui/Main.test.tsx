@@ -15,10 +15,10 @@ test("概览：点装着的工具就打开，旁边去管它；没装的点安�
   await app.press("role:button[截图]");
   expect(app.shows("执行 shot/go")).toBe(true);
   expect(app.shows("role:button[翻译]")).toBe(false); // 停用的不摆
-  expect(app.shows("还可以装上")).toBe(true);
+  expect(app.shows("推荐安装")).toBe(true);
   expect(app.shows("安装，录屏")).toBe(true);
   expect(app.shows("安装，翻译")).toBe(false); // 装了，只是停用
-  await app.press("role:button[看看，录屏]");
+  await app.press("role:button[了解更多，录屏]");
   expect(app.shows("录一块或整屏，能暂停，断电也留着前半段")).toBe(true);
   expect(selected(app, "tab")).toEqual(["应用市场"]);
 });
@@ -35,24 +35,24 @@ test("工具：左边挑一个，右边换成它；停用的不给打开", async
   expect(app.shows("执行 clips/list")).toBe(true);
   await app.press("role:option[翻译，已停用]");
   expect(app.shows("role:button[翻译选中的文字]")).toBe(false);
-  await app.type("label:找工具或命令", "取色");
+  await app.type("label:查找工具或命令", "取色");
   expect(app.count("role:option")).toBe(1);
 });
 
 test("侧栏搜索：找得到设置和工具，回车去第一个", async () => {
   const app = await stage();
-  await app.type("label:搜设置和工具", "同步文件夹");
-  await app.type("label:搜设置和工具", "\n");
+  await app.type("label:搜索设置和工具", "同步文件夹");
+  await app.type("label:搜索设置和工具", "\n");
   expect(selected(app, "tab")).toEqual(["同步"]);
-  await app.type("label:搜设置和工具", "计时");
+  await app.type("label:搜索设置和工具", "计时");
   await app.press("role:button[计时器]");
   expect(selected(app, "option")).toEqual(["计时器"]);
 });
 
 test("侧栏搜索认别的叫法：整页的在前", async () => {
   const app = await stage();
-  await app.type("label:搜设置和工具", "热键");
-  await app.type("label:搜设置和工具", "\n");
+  await app.type("label:搜索设置和工具", "热键");
+  await app.type("label:搜索设置和工具", "\n");
   expect(selected(app, "tab")).toEqual(["快捷键"]);
 });
 
@@ -61,19 +61,19 @@ test("快捷键页：常用又没有键的提一下；点了才设，不用的�
   const often = (count: number) => ({ count, last: 1 });
   const usage = JSON.stringify({ "timer/new": often(9), "pick/go": often(6), "clips/new": often(2), "shot/go": often(30), "off/go": often(50) });
   const app = await stage({ "Tools.setHotkey": (...one: unknown[]) => void saved.push(one) }, "macos", { usage });
-  expect(app.shows("这几条常用，配个键更快")).toBe(false); // 概览里不提
+  expect(app.shows("这些命令很常用，设置快捷键更方便")).toBe(false); // 概览里不提
   await app.press("role:tab[快捷键]");
-  expect(app.shows("用过 9 次")).toBe(true);
+  expect(app.shows("已使用 9 次")).toBe(true);
   // 有键的、用得少的、停用的都不提
-  expect([app.count("role:button[用这个键，新计时器]"), app.count("role:button[用这个键，取色]"), app.texts("text:/^用过 /").length]).toEqual([1, 1, 2]);
+  expect([app.count("role:button[使用此快捷键，新计时器]"), app.count("role:button[使用此快捷键，取色]"), app.texts("text:/^已使用 /").length]).toEqual([1, 1, 2]);
   expect(saved).toEqual([]);
-  await app.press("role:button[不用，取色]");
+  await app.press("role:button[不使用，取色]");
   expect(JSON.parse(app.storage().prefs!)).toEqual({ noKeys: ["pick/go"] });
-  await app.press("role:button[用这个键，新计时器]");
+  await app.press("role:button[使用此快捷键，新计时器]");
   expect(saved.length).toBe(1);
   expect((saved[0] as string[])[2]).not.toBe("ctrl+alt+a"); // 截图在用
-  await app.press("role:switch[给常用的命令建议快捷键]");
-  expect(app.shows("这几条常用，配个键更快")).toBe(false);
+  await app.press("role:switch[为常用命令建议快捷键]");
+  expect(app.shows("这些命令很常用，设置快捷键更方便")).toBe(false);
 });
 
 test("市场：按类别看，搜不到时说清楚", async () => {
@@ -82,18 +82,18 @@ test("市场：按类别看，搜不到时说清楚", async () => {
   await app.press("role:radio[AI]");
   expect(app.shows("AI 对话")).toBe(true);
   expect(app.shows("安装，录屏")).toBe(false);
-  await app.type("label:在市场里找", "录屏"); // 搜的是全部类别
+  await app.type("label:搜索应用市场", "录屏"); // 搜的是全部类别
   expect(app.shows("安装，录屏")).toBe(true);
-  await app.type("label:在市场里找", "没有这个"); // 接着打
-  expect(app.shows("市场里没有找到")).toBe(true);
+  await app.type("label:搜索应用市场", "没有这个"); // 接着打
+  expect(app.shows("应用市场中没有找到")).toBe(true);
 });
 
 test("市场：点开一个是它自己的页，后退还在原来那一类", async () => {
   const app = await stage();
   await app.press("role:tab[应用市场]");
   await app.press("role:radio[AI]");
-  await app.press("role:button[看看，AI 对话]");
-  for (const text of ["作者没写你的语言，这是 English 的介绍。", "First.", "Second.", "复制你选的结果"]) expect(app.shows(text)).toBe(true);
+  await app.press("role:button[了解更多，AI 对话]");
+  for (const text of ["作者没有提供你所用语言的介绍，以下为 English", "First.", "Second.", "复制你选的结果"]) expect(app.shows(text)).toBe(true);
   expect(app.shows("role:radio[AI]")).toBe(false);
   await app.press("role:button[后退]");
   expect(app.shows("role:radio[AI]")).toBe(true);
@@ -106,7 +106,7 @@ test("市场：点开一个是它自己的页，后退还在原来那一类", as
 test("一个工具都没有时，每页都说能做什么", async () => {
   const app = await stage();
   await app.host.send("empty", null as never);
-  await app.press("role:button[去市场看看] >> nth=0");
+  await app.press("role:button[前往应用市场] >> nth=0");
   expect(selected(app, "tab")).toEqual(["应用市场"]);
   await app.press("role:tab[工具]");
   expect(app.shows("还没有工具")).toBe(true);
@@ -123,7 +123,7 @@ test("快捷键页：每个工具都在，点开就能设", async () => {
   await app.press("label:取色的快捷键");
   await app.keyboard.press("k"); // 没带修饰键，不收
   expect(saved).toEqual([]);
-  expect(app.shows("要带上 ⌘、⌥ 或 ⌃，不然打字时会碰到")).toBe(true);
+  expect(app.shows("快捷键需要包含 ⌘、⌥ 或 ⌃，以免在输入时误触")).toBe(true);
   await app.keyboard.press("ctrl+alt+k");
   expect(saved).toEqual([["pick", "go", "ctrl+alt+k"]]);
 });
@@ -133,7 +133,7 @@ test("安装页：建议的键先给用户看，被占的先空着，改过的�
   const app = await stage({ "Tools.install": "board", "Tools.setHotkey": (...one: unknown[]) => void saved.push(one), "Tools.market": { time: 0, tools: [] } }, "linux");
   await app.host.send("install", null as never);
   expect(app.shows("支持的语言：简体中文、English、日本語")).toBe(true);
-  expect(app.shows("建议的 Ctrl+Alt+A 已经给了“区域截图”，先空着")).toBe(true); // ctrl+alt+a 截图在用
+  expect(app.shows("建议的 Ctrl+Alt+A 已分配给“区域截图”，因此留空")).toBe(true); // ctrl+alt+a 截图在用
   await app.press("label:打开看板的快捷键");
   await app.keyboard.press("ctrl+alt+k");
   expect(saved).toEqual([]);
@@ -146,14 +146,14 @@ test("装好页：权限就在这里定，另一个小窗不再问；定完能�
   const app = await stage({ "Tools.install": "board", "Tools.market": { time: 0, tools: [] }, "Tools.setHotkey": null, "Tools.send": null, "Tools.grant": (...one: unknown[]) => void granted.push(one) });
   await app.host.send("needy", null as never);
   await app.press("role:button[安装看板]");
-  expect(app.shows("看板装好了")).toBe(true);
+  expect(app.shows("已安装看板")).toBe(true);
   await app.host.send("ask", "clipboard.read" as never);
   expect(app.window("ask").state()).toBeNull(); // 没有再开授权小窗
-  expect(app.count("role:button[允许，读剪贴板]")).toBe(1); // 首页也不再列一遍
-  await app.press("role:button[允许，读剪贴板]");
-  await app.press("role:button[不允许，在别的应用里输入文字]");
+  expect(app.count("role:button[允许，读取剪贴板]")).toBe(1); // 首页也不再列一遍
+  await app.press("role:button[允许，读取剪贴板]");
+  await app.press("role:button[不允许，在其他应用中输入文字]");
   expect(granted).toEqual([["board", "clipboard.read", true], ["board", "text.insert", false]]);
-  for (const text of ["已允许", "没允许"]) expect(app.shows(text)).toBe(true); // 行还在，写着结果
+  for (const text of ["已允许", "未允许"]) expect(app.shows(text)).toBe(true); // 行还在，写着结果
   await app.press("role:button[打开看板] >> nth=1"); // 上面一条是同名的命令
   expect(app.texts("id:log")[0]).toBe("装完");
 });
@@ -164,9 +164,9 @@ test("授权小窗：一个工具要几项就一起列，答完自己关", async
   await app.host.send("ask", "clipboard.read" as never);
   await app.host.send("ask", "text.insert" as never);
   expect(app.window("ask").state()).not.toBeNull();
-  expect(app.shows("“看板”要用 2 项权限")).toBe(true);
+  expect(app.shows("“看板”需要 2 项权限")).toBe(true);
   await app.host.send("ask", "windows.control" as never);
-  expect(app.shows("“看板”要用 3 项权限")).toBe(true);
+  expect(app.shows("“看板”需要 3 项权限")).toBe(true);
 });
 
 test("快捷键页：新的建议本来就摊开，要点了才用", async () => {
@@ -174,9 +174,9 @@ test("快捷键页：新的建议本来就摊开，要点了才用", async () =>
   const app = await stage({ "Tools.setHotkey": (...one: unknown[]) => void saved.push(one) }, "linux");
   await app.press("role:tab[快捷键]");
   await app.host.send("suggest", null as never);
-  await app.press("role:button[启用，打开看板]");
+  await app.press("role:button[使用，打开看板]");
   await app.host.send("suggest", null as never); // 假的列表是空的，设一次就没了
-  await app.press("role:button[不用，回到等我的]");
+  await app.press("role:button[不使用，回到等我的]");
   expect(saved).toEqual([["board", "open", "ctrl+alt+b"], ["board", "go", ""]]);
 });
 
@@ -202,11 +202,11 @@ test("工具页：分栏里当场改快捷键，换一个工具还在同一栏�
 test("快捷键页：能只看设过的，能按名字找", async () => {
   const app = await stage();
   await app.press("role:tab[快捷键]");
-  await app.nativeEvent("id:choice 显示哪些", "change", { value: "set" });
+  await app.nativeEvent("id:choice 显示范围", "change", { value: "set" });
   expect(app.count("label:区域截图的快捷键")).toBe(1);
   expect(app.count("label:取色的快捷键")).toBe(0);
-  await app.nativeEvent("id:choice 显示哪些", "change", { value: "all" });
-  await app.type("label:找命令", "计时");
+  await app.nativeEvent("id:choice 显示范围", "change", { value: "all" });
+  await app.type("label:查找命令", "计时");
   expect(app.count("label:新计时器的快捷键")).toBe(1);
 });
 
@@ -218,14 +218,14 @@ test("去掉快捷键；起别名会记住，也告诉搜索", async () => {
   await app.type("label:区域截图的别名", "jt");
   expect(JSON.parse(app.storage().aliases!)).toEqual({ "shot/go": "jt" });
   expect(names.at(-1)!.find((one) => one.id === "shot/go")!.alias).toBe("jt");
-  await app.press("role:button[去掉区域截图的快捷键]");
+  await app.press("role:button[移除区域截图的快捷键]");
   expect(saved).toEqual([["shot", "go", ""]]);
 });
 
 test("启动器页：默认只有搜索框；换成首页就能挑卡片和命令，都会记住", async () => {
   const app = await stage();
   await app.press("role:tab[启动器]");
-  expect(app.shows("只有搜索框，正在用")).toBe(true);
+  expect(app.shows("仅搜索框，正在使用")).toBe(true);
   expect(app.shows("role:switch[显示剪贴板历史卡片]")).toBe(false);
   await app.press("role:radio[控制台]");
   expect(JSON.parse(app.storage().launcher!).plain).toBe(false);
@@ -233,12 +233,12 @@ test("启动器页：默认只有搜索框；换成首页就能挑卡片和命�
   await app.press("role:switch[显示剪贴板历史卡片]");
   expect(layout().cards).toEqual([]);
   const [first, second] = layout().icons;
-  await app.press("role:button[把剪贴板历史往后挪]");
+  await app.press("role:button[下移剪贴板历史]");
   expect(layout().icons.slice(0, 2)).toEqual([second, first]);
-  await app.press("role:button[拿下剪贴板历史]");
+  await app.press("role:button[移除剪贴板历史]");
   expect(layout().icons).not.toContain(first);
-  await app.type("label:搜命令，放上首页", "清空");
-  await app.press("role:button[放上首页，清空剪贴板历史]");
+  await app.type("label:搜索命令并添加到首页", "清空");
+  await app.press("role:button[添加到首页，清空剪贴板历史]");
   expect(layout().icons.at(-1)).toBe("clips/new");
 });
 
@@ -279,7 +279,7 @@ test("换主题会记住，主界面马上跟着变", async () => {
   await app.press("role:tab[外观]");
   expect(app.count("role:radio")).toBe(28); // 20 套主题，8 种强调色
   await app.press("label:金属彩箔");
-  expect(app.shows("金属彩箔，正在用")).toBe(true);
+  expect(app.shows("金属彩箔，正在使用")).toBe(true);
   expect(app.storage().theme).toBe("foil");
   expect(app.spanStyle("text:通用")?.color).toBe("#f6edd9ff");
 });
@@ -328,7 +328,7 @@ test("同步文件夹：密码不对时说清楚，对了显示上次同步", as
   await app.waitFor("text:输入这个文件夹的同步密码");
   await app.type("label:同步密码", "错的");
   await app.press("role:button[开始同步]");
-  await app.waitFor("role:button[换成这个密码]");
+  await app.waitFor("role:button[使用此密码作为新密码]");
   await app.type("label:同步密码", "对的");
   await app.press("role:button[开始同步]");
   await app.waitFor("role:button[停止同步]");
@@ -339,11 +339,11 @@ test("选中文字后的小图标：默认关；打开才开始看，挑过的�
   const app = await stage({ "Shell.watchPicks": null });
   await app.host.send("speak", null as never);
   await app.press("role:tab[通用]");
-  expect(app.shows("显示哪些")).toBe(false);
+  expect(app.shows("显示范围")).toBe(false);
   expect(app.storage().picks).toBe(undefined);
   await app.press("role:switch[选中文字后显示小图标]");
-  expect(app.shows("还没有能用的，先装翻译或朗读")).toBe(true);
-  await app.press("role:button[挑选]");
+  expect(app.shows("还没有可用的工具，请先安装翻译或朗读")).toBe(true);
+  await app.press("role:button[选择]");
   expect(app.menu()!.map((one) => one.label)).toEqual(["朗读  朗读"]);
   await app.chooseMenuItem("朗读  朗读");
   expect(JSON.parse(app.storage().picks!)).toEqual({ on: true, commands: ["speak/read"] });
@@ -414,10 +414,10 @@ test("红绿灯：鼠标到侧栏最上面才出来，移开收回去", async ()
 
 test("侧栏搜到一项，过去以后“更多”自己打开；改过的能恢复", async () => {
   const app = await stage();
-  await app.type("label:搜设置和工具", "一次几行");
-  await app.press("role:button[一次几行]");
+  await app.type("label:搜索设置和工具", "显示行数");
+  await app.press("role:button[显示行数]");
   expect(selected(app, "tab")).toEqual(["启动器"]);
-  expect(app.shows("怎么显示")).toBe(true);
+  expect(app.shows("显示方式")).toBe(true);
   await app.press("role:switch[预览]");
   expect(JSON.parse(app.storage().prefs!)).toEqual({ preview: false });
   await app.press("role:button[恢复默认，预览]");
@@ -428,8 +428,8 @@ test("搜什么：能关掉一种，也能自己排", async () => {
   const app = await stage();
   await app.press("role:tab[启动器]");
   await app.press("role:switch[文件]");
-  await app.nativeEvent("id:choice 怎么排", "change", { value: "mine" });
-  expect(app.shows("同一种放在一起，按下面的顺序")).toBe(true);
+  await app.nativeEvent("id:choice 排序方式", "change", { value: "mine" });
+  expect(app.shows("同类结果放在一起，按下方的顺序排列")).toBe(true);
   const saved = JSON.parse(app.storage().prefs!);
   expect([saved.order, saved.off]).toEqual(["mine", ["file"]]);
 });
@@ -437,14 +437,14 @@ test("搜什么：能关掉一种，也能自己排", async () => {
 test("自己配一套主题：马上用上，看不清会提醒，能删掉", async () => {
   const app = await stage();
   await app.press("role:tab[外观]");
-  await app.press("role:button[配一套]");
+  await app.press("role:button[新建主题]");
   expect(app.storage().theme).toMatch(/^mine:/);
   await app.press("role:radio[文字]");
-  await app.type("label:颜色编号", "x"); // 没写对的不算
+  await app.type("label:颜色代码", "x"); // 没写对的不算
   const before = JSON.parse(app.storage().prefs!).mine[0];
   expect(before.name).toBe("我的主题");
   await app.press("role:button[删除，我的主题]");
-  await app.press("role:button[真的删除]");
+  await app.press("role:button[确认删除]");
   expect(app.storage().theme).toBe("system");
   expect(JSON.parse(app.storage().prefs!).mine).toBe(undefined);
 });
@@ -453,12 +453,12 @@ test("连着做：加几步，试一次", async () => {
   const app = await stage();
   await app.press("role:tab[连着做]");
   await app.press("role:button[新建]");
-  await app.type("label:搜命令、应用，或贴一个网址", "区域截图");
-  await app.press("role:button[加上，区域截图]");
-  await app.type("label:搜命令、应用，或贴一个网址", "example.com");
-  await app.press("role:button[加上，https://example.com]");
+  await app.type("label:搜索命令和应用，或粘贴网址", "区域截图");
+  await app.press("role:button[添加，区域截图]");
+  await app.type("label:搜索命令和应用，或粘贴网址", "example.com");
+  await app.press("role:button[添加，https://example.com]");
   expect(JSON.parse(app.storage().prefs!).chains[0].steps.map((one: { kind: string }) => one.kind)).toEqual(["command", "open"]);
-  await app.press("role:button[试一次，没起名字]");
+  await app.press("role:button[试运行，未命名]");
   expect(app.texts("id:log")[0]).toContain("执行 chain:");
 });
 
@@ -468,13 +468,13 @@ test("通知、键盘、备份、高级都打得开", async () => {
   await app.press("role:switch[勿扰时段]");
   expect(app.shows("从")).toBe(true);
   await app.press("role:tab[键盘]");
-  expect(app.shows("按 Esc")).toBe(true);
+  expect(app.shows("按 Esc 键时")).toBe(true);
   await app.press("role:tab[备份]");
   await app.press("role:button[全部恢复默认]");
-  expect(app.shows("再按一次，全部恢复")).toBe(true);
+  expect(app.shows("再按一次，全部恢复默认")).toBe(true);
   await app.press("role:tab[高级]");
   await app.waitFor("text:5.0 MB");
-  expect(app.shows("在运行、内存 30 MB、内容 2.0 MB")).toBe(true);
+  expect(app.shows("运行中、内存 30 MB、内容 2.0 MB")).toBe(true);
 });
 
 test("快捷键页给应用配：搜一个加上，起别名，去掉", async () => {
@@ -483,10 +483,10 @@ test("快捷键页给应用配：搜一个加上，起别名，去掉", async ()
   const app = await stage({ "Search.find": [mail], "Search.setCommands": (all: never) => void names.push(all) });
   await app.host.send("page", "shortcuts");
   await app.type("id:others", "mail");
-  await app.press("label:加上，邮件");
+  await app.press("label:添加，邮件");
   await app.type("label:邮件的别名", "yj");
   expect(names.at(-1)!.find((one) => one.id === mail.id)!.alias).toBe("yj");
-  await app.press("label:去掉“邮件”的快捷键和别名");
+  await app.press("label:移除“邮件”的快捷键和别名");
   expect([JSON.parse(app.storage().things!), JSON.parse(app.storage().aliases!)]).toEqual([{}, {}]);
   expect(app.shows("邮件")).toBe(false);
 });
@@ -498,14 +498,14 @@ test("菜单栏图标页：小窗里留哪几样；工具的图标一个一个�
   await app.host.send("bars", null as never);
   await app.host.send("page", "bar");
   await app.press("role:switch[搜索框]");
-  await app.press("label:拿下应用市场");
+  await app.press("label:移除应用市场");
   expect(JSON.parse(app.storage().prefs!).barShows).toEqual(["busy", "quick", "main", "settings", "quit"]);
   await app.press("role:switch[计时器 · 番茄钟]");
   expect(JSON.parse(app.storage().bars!)).toEqual(["timer#pomodoro"]);
   await app.press("label:打开，网盘");
   expect(did).toEqual([{ pid: 9, n: 0, app: "com.a", name: "" }]);
-  expect(app.count("label:配快捷键，没编号的")).toBe(0); // 重开以后认不出，不给配
-  await app.press("label:配快捷键，网盘");
+  expect(app.count("label:设置快捷键，没编号的")).toBe(0); // 重开以后认不出，不给配
+  await app.press("label:设置快捷键，网盘");
   await app.press("label:打开，网盘");
   expect(did[1]).toEqual({ app: "com.a", n: 0, name: "" });
   expect(Object.values(JSON.parse(app.storage().things!) as Record<string, { kind: string }>)[0]!.kind).toBe("tray");
@@ -534,15 +534,15 @@ test("“AI”页：电脑上找到的点一下就能用；没试过拦得住动
   const app = await stage(native);
   await app.press("role:tab[AI]");
   await app.waitFor("role:button[使用，Claude Code]");
-  expect(["装着，还没登录", "没装，或者没打开"].map((text) => app.shows(text))).toEqual([true, true]); // Codex 和本机的模型
+  expect(["已安装，尚未登录", "未安装或未打开"].map((text) => app.shows(text))).toEqual([true, true]); // Codex 和本机的模型
   expect(app.shows("Antigravity")).toBe(false);
   await app.press("role:button[使用，Claude Code]");
   await app.wait(100);
   expect(did).toEqual([["save", { kind: "claude", preset: "claude-code", name: "Claude Code", base: "", how: "plan" }, ""]]);
-  expect(app.shows("已接入")).toBe(true);
-  expect(app.shows("现在默认用")).toBe(true);
-  await app.type("label:问它一句试试", "一加一");
-  await app.press("role:button[问]");
+  expect(app.shows("已连接")).toBe(true);
+  expect(app.shows("当前默认")).toBe(true);
+  await app.type("label:输入一句话试试", "一加一");
+  await app.press("role:button[提问]");
   await app.waitFor("text:答好了 >> nth=0");
   expect(did.at(-1)).toEqual(["ask", "new", "一加一"]);
 });
@@ -553,20 +553,20 @@ test("“AI”页：备用的、每天上限、模型多了能搜；接过的在
   const app = await stage({ ...native, "Ai.models": async () => Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, name: `m${i}` })) });
   await app.press("role:tab[AI]");
   await app.waitFor("role:button[乙家]");
-  await app.nativeEvent("id:choice 用不了时换成", "change", { value: "b" });
-  await app.press("role:switch[发出去前遮住密钥、密码和邮箱]");
+  await app.nativeEvent("id:choice 无法使用时改用", "change", { value: "b" });
+  await app.press("role:switch[发送前隐藏密钥、密码和邮箱]");
   await app.wait(50);
   expect(did.at(-1)).toEqual(["veil", false]);
   await app.press("role:button[乙家]");
-  await app.nativeEvent("id:choice 一天最多问", "change", { value: "50" });
-  await app.press("role:button[快的，m1]");
-  await app.type("label:找模型", "m27");
+  await app.nativeEvent("id:choice 每日提问上限", "change", { value: "50" });
+  await app.press("role:button[快速模型，m1]");
+  await app.type("label:查找模型", "m27");
   await app.press("role:button[m27]");
   await app.wait(50);
   expect(did).toEqual([["spare", "b"], ["veil", false], ["save", { cap: "50" }, null], ["save", { fast: "m27" }, null]]);
-  await app.press("role:radio[接更多]");
+  await app.press("role:radio[连接更多]");
   await app.press("role:button[DeepSeek]");
-  expect(app.shows("现在默认用")).toBe(true);
+  expect(app.shows("当前默认")).toBe(true);
 });
 
 test("“AI”页：密钥先试再存，不对就不存；快的和好的替用户挑好", async () => {
@@ -575,23 +575,23 @@ test("“AI”页：密钥先试再存，不对就不存；快的和好的替用
   await app.press("role:tab[AI]");
   await app.press("role:button[DeepSeek]");
   await app.type("label:密钥", "sk-ant-给错了");
-  await app.press("role:button[接入]");
-  await app.waitFor("text:这看着是 Claude 的密钥，没有发出去。去 Claude 那一格填。");
+  await app.press("role:button[连接]");
+  await app.waitFor("text:这可能是 Claude 的密钥，因此没有发送。请在 Claude 中填写。");
   expect(did).toEqual([]);
   await app.clear("label:密钥");
   await app.type("label:密钥", "错的");
-  await app.press("role:button[接入]");
+  await app.press("role:button[连接]");
   await app.waitFor("text:这把密钥不对");
   expect(did).toEqual([["try", "错的"]]);
   await app.clear("label:密钥");
   await app.type("label:密钥", "对的");
-  await app.press("role:button[接入]");
+  await app.press("role:button[连接]");
   await app.wait(100);
   expect(did.slice(2)).toEqual([["save", { kind: "openai", preset: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com/v1", fast: "big-mini", good: "big" }, "对的"]]);
 });
 
 test("第一次问用 AI：写明发给哪家；还没接的，允许以后带去接", async () => {
-  for (const [links, said, button] of [[[{ id: "a", kind: "openai", name: "甲家", tail: "", week: 0 }], "甲家", "允许"], [[], "还没有接", "允许并去接入"]] as const) {
+  for (const [links, said, button] of [[[{ id: "a", kind: "openai", name: "甲家", tail: "", week: 0 }], "甲家", "允许"], [[], "尚未连接", "允许并连接"]] as const) {
     const granted: unknown[] = [];
     const app = await stage({ ...fakeAi([...links]).native, "Tools.list": [], "Tools.send": null, "Tools.grant": (...one: unknown[]) => void granted.push(one) });
     await app.host.send("askerIn", null as never);
@@ -624,10 +624,10 @@ test("应用市场：这台电脑装不了的不推荐，搜得到，写明原�
   expect(app.shows("role:group[置顶窗口]")).toBe(false);
   expect(app.shows("role:group[新玩意]")).toBe(false);
   expect(app.shows("旧的介绍")).toBe(false); // 市场上的比随应用带的旧
-  await app.type("label:在市场里找", "置顶");
-  expect(app.shows("只支持 Windows")).toBe(true);
+  await app.type("label:搜索应用市场", "置顶");
+  expect(app.shows("仅支持 Windows")).toBe(true);
   expect(app.shows("role:button[安装，置顶窗口]")).toBe(false);
-  await app.press("role:button[看看，置顶窗口]");
+  await app.press("role:button[了解更多，置顶窗口]");
   expect(app.shows("系统，Windows")).toBe(true);
-  expect(app.shows("只支持 Windows")).toBe(true);
+  expect(app.shows("仅支持 Windows")).toBe(true);
 });

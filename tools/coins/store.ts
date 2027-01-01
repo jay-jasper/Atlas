@@ -63,7 +63,7 @@ export function pickBar(id: string): Promise<void> {
 export const has = (coin: Coin) => coins().some((one) => one.id === coin.id || (coin.pair !== undefined && one.pair === coin.pair));
 export async function add(coin: Coin): Promise<void> {
   if (has(coin)) return;
-  if (coins().length >= MOST) return toast(say(`最多放 ${MOST} 个，先删掉几个`, `You can keep up to ${MOST}. Remove a few first`), true);
+  if (coins().length >= MOST) return toast(say(`最多可添加 ${MOST} 个，请先移除几个`, `You can keep up to ${MOST}. Remove a few first`), true);
   await coins.set([...coins(), coin]);
 }
 /** 刚删掉的，能放回原来的位置。只取消了提醒的，币还在。 */

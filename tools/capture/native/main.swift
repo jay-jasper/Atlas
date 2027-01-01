@@ -63,7 +63,7 @@ func cover(_ image: CGImage, _ scale: CGFloat, _ frame: CGRect?) {
         do {
             let made = try put(covered, scale, to)
             if to == "c" { try copyShot(covered, scale: scale, file: made.url) }
-            report(to, made, frame ?? .zero, more: ["said": to == "c" ? say("打码后的图已复制", "Copied the redacted image") : say("打码后的图已存好", "Saved the redacted image")])
+            report(to, made, frame ?? .zero, more: ["said": to == "c" ? say("打码后的图片已复制", "Copied the redacted image") : say("打码后的图片已保存", "Saved the redacted image")])
         } catch { give(up: explain(error)) }
     }
 }
@@ -110,7 +110,7 @@ func finish(_ to: String, _ image: CGImage, _ scale: CGFloat, _ frame: CGRect, _
             let words = bench.brief(made.url.path, seen.offsetBy(dx: -bench.editor.origin.x, dy: -bench.editor.origin.y), CGFloat(bare.width) / seen.width)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(words, forType: .string)
-            report("c", made, frame, more: ["said": say("图和说明已复制", "Copied the image path and notes")])
+            report("c", made, frame, more: ["said": say("图片路径和说明已复制", "Copied the image path and notes")])
         case "t":
             let astray = made.map { isAstray($0.url) } ?? false
             if options["after"] as? String == "show" { try pickText(image, scale, frame, astray: astray) } else { copied(try textOn(image), astray: astray) }
@@ -146,7 +146,7 @@ func area() {
     let strip = modes && options["strip"] as? Bool ?? true
     let hints = dataFolder.appendingPathComponent("hints"), times = (try? String(contentsOf: hints, encoding: .utf8)).flatMap { Int($0) } ?? 0
     if times < 5 {
-        Editor.hint = Editor.quick ? say("松手就复制，按着 ⌥ 松手才标注", "Release to copy. Hold ⌥ to annotate") : strip ? say("拖一块，或点窗口   Tab 吸附更细", "Drag, or click a window   Tab finer") : say("拖一块，或点窗口   Tab 吸附更细   A 整屏   R 上次", "Drag, or click a window   Tab finer   A screen   R last")
+        Editor.hint = Editor.quick ? say("松开即复制，按住 ⌥ 松开可标注", "Release to copy. Hold ⌥ to annotate") : strip ? say("拖动选取，或点击窗口   Tab 精细吸附", "Drag or click a window   Tab: finer snapping") : say("拖动选取，或点击窗口   Tab 精细吸附   A 全屏   R 上次区域", "Drag or click a window   Tab: finer snapping   A: screen   R: last area")
         try? String(times + 1).write(to: hints, atomically: true, encoding: .utf8)
     }
     Editor.grab = { id, then in Task { @MainActor in then(await grab(id, clear: options["clear"] as? Bool ?? true)) } }
@@ -258,23 +258,23 @@ do {
             return (one.shot, CGRect(origin: .zero, size: one.screen.frame.size), CGDisplayBounds(one.screen.id))
         }
     case "again":
-        guard let frame = regions.first else { throw Problem("还没有截过区域", "No area captured yet") }
+        guard let frame = regions.first else { throw Problem("还没有截取过区域", "No area captured yet") }
         direct { all in
-            guard let one = all.first(where: { $0.screen == onScreen(frame) }) else { throw Problem("上次那块屏幕不在了", "That display isn’t connected") }
+            guard let one = all.first(where: { $0.screen == onScreen(frame) }) else { throw Problem("上次使用的屏幕未连接", "The last display isn’t connected") }
             let bounds = CGDisplayBounds(one.screen.id)
             return (one.shot, frame.intersection(bounds).offsetBy(dx: -bounds.minX, dy: -bounds.minY), frame)
         }
     case "edit":
-        guard let file = options["file"] as? String else { throw Problem("没有选图片", "No image chosen") }
+        guard let file = options["file"] as? String else { throw Problem("未选择图片", "No image chosen") }
         try edit(URL(fileURLWithPath: file))
     case "text-file":
         let files = (options["files"] as? [String] ?? []).map { URL(fileURLWithPath: $0) }
-        guard let first = files.first else { throw Problem("没有选图片", "No image chosen") }
+        guard let first = files.first else { throw Problem("未选择图片", "No image chosen") }
         if files.count > 1 { copied(try files.map { try textOn(Picture($0).image()) }.filter { !$0.isEmpty }.joined(separator: "\n\n")) }
         DispatchQueue.main.async { do { try pickText(Picture(first).image(), scaleOf(first), nil) } catch { give(up: explain(error)) } }
         stay()
     case "redact-file":
-        guard let file = (options["files"] as? [String])?.first.map({ URL(fileURLWithPath: $0) }) else { throw Problem("没有选图片", "No image chosen") }
+        guard let file = (options["files"] as? [String])?.first.map({ URL(fileURLWithPath: $0) }) else { throw Problem("未选择图片", "No image chosen") }
         let image = try Picture(file).image()
         DispatchQueue.main.async { cover(image, scaleOf(file), nil) }
         stay()

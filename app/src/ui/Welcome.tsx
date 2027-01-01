@@ -109,7 +109,7 @@ function Art() {
         </View>
       </If>
       <If when={welcomeStep() === "permissions"}>
-        <View style={{ width: 128, height: 128, borderRadius: 64, alignItems: "center", justifyContent: "center", backgroundColor: pageColors().panel, boxShadow: "0 12px 30px rgba(0, 0, 0, 0.16)" }}><Symbol name="hand.raised.fill" size={54} color={accent()} or="✋" /></View>
+        <View style={{ width: 128, height: 128, borderRadius: 64, alignItems: "center", justifyContent: "center", backgroundColor: pageColors().panel, boxShadow: "0 12px 30px rgba(0, 0, 0, 0.16)" }}><Symbol name="hand.raised.fill" size={54} color={accent()} /></View>
       </If>
     </View>
   );
@@ -320,7 +320,7 @@ function Purpose(props: { title: string; note: string; symbol: string; offers: O
         <Text style={{ fontSize: 12, lineHeight: 17, color: c().sub }}>{props.count ? t("welcome.chose", { count: props.count }) : props.note}</Text>
       </View>
       <View accessible={false} style={{ flexDirection: "row", gap: 4 }}><Each of={props.offers.slice(0, 4)} key={(offer) => offer.id}>{(offer) => <Badge size={20} color={offer()} />}</Each></View>
-      <Symbol name="chevron.right" size={10} color={c().sub} or="›" />
+      <Symbol name="chevron.right" size={10} color={c().sub} />
     </View>
   );
 }
@@ -437,6 +437,6 @@ function Try(props: { close: () => void }) {
 }
 const Tick = (props: { on: boolean }) => (
   <View accessible accessibilityLabel={t(props.on ? "welcome.did" : "welcome.todo")} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: props.on ? "#248A3D" : "transparent", boxShadow: props.on ? "none" : `0 0 0 1.5px ${alpha(pageColors().text, 0.25)}` }}>
-    <If when={props.on}><Symbol name="checkmark" size={10} color="#FFFFFF" or="✓" /></If>
+    <If when={props.on}><Symbol name="checkmark" size={10} color="#FFFFFF" /></If>
   </View>
 );

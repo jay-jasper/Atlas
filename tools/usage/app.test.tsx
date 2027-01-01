@@ -57,8 +57,8 @@ test("一处都不让读：说清楚，不一遍遍地问", async () => {
 });
 test("连上：先给看，点了才写；先放脚本再改设置；还原时反过来", async () => {
   const { app, of, order, saved, settings } = await start("claude", { settings: { statusLine: { type: "command", command: "mine 'x'" } } });
-  expect([app.shows("text:+一行"), app.shows("text:备份放在 /假的/backups"), of("files.write").length]).toEqual([true, true, 0]);
-  await app.press("label:就这样改");
+  expect([app.shows("text:+一行"), app.shows("text:备份位置：/假的/backups"), of("files.write").length]).toEqual([true, true, 0]);
+  await app.press("label:应用更改");
   await app.wait(150);
   expect(settings().statusLine.command).toBe(`${RUN} 'mine '\\''x'\\'''`);
   expect(saved.linked).toBe(true);
@@ -71,9 +71,9 @@ test("连上：先给看，点了才写；先放脚本再改设置；还原时�
 test("连着的：读额度，脚本旧了就换", async () => {
   const { app, of } = await start("show", { saved: { linked: true } });
   expect(of("files.write").map((one) => one.path)).toContain("~/.claude/atlas/claude-line.sh");
-  expect(app.shows("text:还剩 15%")).toBe(true);
+  expect(app.shows("text:剩余 15%")).toBe(true);
 });
 test("没装 Claude Code", async () => {
   const { app } = await start("claude");
-  expect(app.shows("text:这台电脑上没装 Claude Code")).toBe(true);
+  expect(app.shows("text:这台 Mac 上未安装 Claude Code")).toBe(true);
 });

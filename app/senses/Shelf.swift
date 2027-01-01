@@ -248,15 +248,15 @@ final class DropShelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDele
         let glass = Glass(frame: frame)
         contentView = glass
         (glass.shelf, grid.shelf, count.shelf) = (self, self, self)
-        (hint.stringValue, foot.stringValue) = (job.words("把文件、图片、文字拖进来", "Drag files, images or text here"), job.words("拖走是复制，按住 ⌘ 拖是移动", "Drag out to copy, ⌘-drag to move"))
+        (hint.stringValue, foot.stringValue) = (job.words("将文件、图片或文字拖到这里", "Drag files, images or text here"), job.words("拖出为复制，按住 ⌘ 拖出为移动", "Drag out to copy, ⌘-drag to move"))
         let button = { (symbol: String, name: String, action: Selector) -> NSButton in
             let b = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: name)!, target: self, action: action)
             (b.isBordered, b.toolTip, b.contentTintColor, b.refusesFirstResponder) = (false, name, .secondaryLabelColor, true)
             return b
         }
-        let top = NSStackView(views: [count, NSView(), button("square.and.arrow.up", job.words("分享", "Share"), #selector(share(_:))), button("trash", job.words("清空架子，原来的文件不动", "Clear the shelf. Your files stay where they are"), #selector(clear)), button("xmark", job.words("收起", "Hide"), #selector(hide))])
+        let top = NSStackView(views: [count, NSView(), button("square.and.arrow.up", job.words("分享", "Share"), #selector(share(_:))), button("trash", job.words("清空暂存架，不影响原文件", "Clear the shelf. Your files stay where they are"), #selector(clear)), button("xmark", job.words("收起", "Hide"), #selector(hide))])
         (top.spacing, count.font, count.textColor) = (10, .systemFont(ofSize: 12, weight: .medium), .secondaryLabelColor)
-        count.toolTip = job.words("按住这里，把全部一起拖走", "Drag from here to take everything")
+        count.toolTip = job.words("按住此处可拖出全部项目", "Drag from here to take everything")
         let layout = NSCollectionViewFlowLayout()
         (layout.itemSize, layout.minimumInteritemSpacing, layout.minimumLineSpacing, layout.sectionInset) = (CGSize(width: 86, height: 100), 4, 4, NSEdgeInsets(top: 0, left: 8, bottom: 8, right: 8))
         (grid.collectionViewLayout, grid.dataSource, grid.delegate, grid.isSelectable, grid.allowsMultipleSelection, grid.backgroundColors) = (layout, self, self, true, true, [.clear])
@@ -272,7 +272,7 @@ final class DropShelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDele
     }
     private func refresh() {
         grid.reloadData()
-        count.stringValue = store.items.isEmpty ? job.words("暂存架", "Shelf") : job.words("全部 \(store.items.count) 件", "All \(store.items.count)")
+        count.stringValue = store.items.isEmpty ? job.words("暂存架", "Shelf") : job.words("全部 \(store.items.count) 项", "All \(store.items.count)")
         hint.isHidden = !store.items.isEmpty
         foot.isHidden = !store.items.contains { $0.path != nil }
     }
@@ -312,7 +312,7 @@ final class DropShelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDele
     private var picked: [Item] { grid.selectionIndexPaths.map(\.item).sorted().compactMap { store.items.indices.contains($0) ? store.items[$0] : nil } }
     private func menu() -> NSMenu {
         let menu = NSMenu()
-        for (title, action) in [(job.words("打开", "Open"), #selector(open)), (job.words("在访达里显示", "Show in Finder"), #selector(show)), (job.words("复制", "Copy"), #selector(copyPicked)), (job.words("从架子上拿掉", "Remove from shelf"), #selector(drop))] { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
+        for (title, action) in [(job.words("打开", "Open"), #selector(open)), (job.words("在访达中显示", "Show in Finder"), #selector(show)), (job.words("复制", "Copy"), #selector(copyPicked)), (job.words("从暂存架移除", "Remove from shelf"), #selector(drop))] { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
         return menu
     }
     @objc private func open() { for one in picked { if let url = one.url ?? one.link.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) } } }
@@ -329,7 +329,7 @@ final class DropShelf: NSPanel, NSCollectionViewDataSource, NSCollectionViewDele
     func collectionView(_: NSCollectionView, numberOfItemsInSection _: Int) -> Int { store.items.count }
     func collectionView(_ view: NSCollectionView, itemForRepresentedObjectAt path: IndexPath) -> NSCollectionViewItem {
         let cell = view.makeItem(withIdentifier: Cell.name, for: path) as! Cell
-        cell.show(store.items[path.item], missing: job.words("找不到了：", "Missing: "))
+        cell.show(store.items[path.item], missing: job.words("找不到：", "Missing: "))
         return cell
     }
     func collectionView(_: NSCollectionView, canDragItemsAt _: Set<IndexPath>, with _: NSEvent) -> Bool { true }

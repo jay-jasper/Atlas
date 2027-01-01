@@ -97,7 +97,7 @@ export function Lanes(props: LanesProps) {
     const thick = () => (on() ? 11 : 6);
     return (
       <View
-        {...pull} role="adjustable" accessibilityLabel={one.side === "from" ? say(`第 ${one.n + 1} 段开头`, `Start of part ${one.n + 1}`) : say(`第 ${one.n + 1} 段结尾`, `End of part ${one.n + 1}`)}
+        {...pull} role="adjustable" accessibilityLabel={one.side === "from" ? say(`第 ${one.n + 1} 段的开头`, `Start of part ${one.n + 1}`) : say(`第 ${one.n + 1} 段的结尾`, `End of part ${one.n + 1}`)}
         accessibilityValue={{ now: part()[one.side], min: 0, max: props.length, text: clock(part()[one.side], true) }}
         style={{ position: "absolute", top: 0, bottom: 0, [one.side === "from" ? "left" : "right"]: 0, width: thick(), alignItems: "center", justifyContent: "center", cursor: "ew-resize", backgroundColor: fade(accent(), on() ? 1 : 0.7) }}
       >
@@ -119,7 +119,7 @@ export function Lanes(props: LanesProps) {
     const ink = () => (on() ? inkOn(accent()) : page().text);
     const Side = (part: { side: "from" | "to" }) => {
       const pull = dragged({ grab, move: (dx) => set(resize(...near(), old, span(dx), props.length, part.side)) });
-      return <View {...pull} accessibilityLabel={part.side === "from" ? say("拖它改从哪开始", "Drag to change where it starts") : say("拖它改到哪结束", "Drag to change where it ends")} style={{ position: "absolute", [part.side === "from" ? "left" : "right"]: 0, top: 0, bottom: 0, width: 8, cursor: "ew-resize", backgroundColor: fade(ink(), 0.25) }} />;
+      return <View {...pull} accessibilityLabel={part.side === "from" ? say("拖动以调整开始时间", "Drag to change where it starts") : say("拖动以调整结束时间", "Drag to change where it ends")} style={{ position: "absolute", [part.side === "from" ? "left" : "right"]: 0, top: 0, bottom: 0, width: 8, cursor: "ew-resize", backgroundColor: fade(ink(), 0.25) }} />;
     };
     return (
       <View style={{ position: "absolute", left: x(me().from), width: Math.max(18, wide()), top: one.top, height: one.tall, borderRadius: Math.min(7, one.tall / 3), overflow: "hidden", backgroundColor: on() ? accent() : fade(accent(), one.symbol ? 0.24 : 0.4) }}>
@@ -149,7 +149,7 @@ export function Lanes(props: LanesProps) {
             </View>
           </View>
           <View {...empty} style={{ position: "absolute", left: 0, right: 0, top: NEAR, height: 34, borderRadius: 8, justifyContent: "center", backgroundColor: page().water }}>
-            <If when={!props.zooms.length}><Text style={{ paddingHorizontal: 12, fontSize: 12, pointerEvents: "none", color: page().sub }}>{say("点一下空白处，放大那一刻", "Click anywhere here to zoom in at that moment")}</Text></If>
+            <If when={!props.zooms.length}><Text style={{ paddingHorizontal: 12, fontSize: 12, pointerEvents: "none", color: page().sub }}>{say("点击空白处，在该时刻添加放大", "Click an empty spot to add a zoom at that moment")}</Text></If>
           </View>
 
           <Each of={props.parts} key="index">
@@ -166,7 +166,7 @@ export function Lanes(props: LanesProps) {
           <Each of={gaps(props.parts, props.length)} key="index">
             {(g) => (
               <View
-                role="button" accessibilityLabel={say(`放回剪掉的 ${clock(g().from, true)} 到 ${clock(g().to, true)}`, `Put back ${clock(g().from, true)} to ${clock(g().to, true)}`)}
+                role="button" accessibilityLabel={say(`恢复剪掉的 ${clock(g().from, true)} 到 ${clock(g().to, true)}`, `Restore the cut from ${clock(g().from, true)} to ${clock(g().to, true)}`)}
                 onPress={() => props.change({ parts: heal(props.parts, g()) })}
                 hoverStyle={{ backgroundColor: page().shore }}
                 style={{ position: "absolute", left: x((g().from + g().to) / 2) - 11, top: FILM + TALL / 2 - 11, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: page().selected }}
@@ -187,10 +187,10 @@ export function Lanes(props: LanesProps) {
             {(z, i) => <Bar kind="zooms" n={i()} all={props.zooms} walls top={NEAR + 3} tall={28} text={`${z().scale}×`} label={say(`放大 ${z().scale} 倍，${clock(z().from, true)} 到 ${clock(z().to, true)}`, `${z().scale}× zoom, ${clock(z().from, true)} to ${clock(z().to, true)}`)} />}
           </Each>
           <Each of={props.masks} key="index">
-            {(m, i) => <Bar kind="masks" n={i()} all={props.masks} top={114 + (rows()[i()] ?? 0) * thin()} tall={thin() - 2} symbol="eye.slash" text={say("遮住", "Covered")} label={say(`遮住一块，${clock(m().from, true)} 到 ${clock(m().to, true)}`, `Covered area, ${clock(m().from, true)} to ${clock(m().to, true)}`)} />}
+            {(m, i) => <Bar kind="masks" n={i()} all={props.masks} top={114 + (rows()[i()] ?? 0) * thin()} tall={thin() - 2} symbol="eye.slash" text={say("遮挡", "Covered")} label={say(`遮挡区域，${clock(m().from, true)} 到 ${clock(m().to, true)}`, `Covered area, ${clock(m().from, true)} to ${clock(m().to, true)}`)} />}
           </Each>
           <Each of={props.hides} key="index">
-            {(h, i) => <Bar kind="hides" n={i()} all={props.hides} walls top={114 + masksTall()} tall={SLIM - 2} symbol="person.crop.circle.badge.xmark" text={say("没有摄像头", "No camera")} label={say(`藏起摄像头，${clock(h().from, true)} 到 ${clock(h().to, true)}`, `Camera hidden, ${clock(h().from, true)} to ${clock(h().to, true)}`)} />}
+            {(h, i) => <Bar kind="hides" n={i()} all={props.hides} walls top={114 + masksTall()} tall={SLIM - 2} symbol="person.crop.circle.badge.xmark" text={say("已隐藏摄像头", "Camera hidden")} label={say(`隐藏摄像头，${clock(h().from, true)} 到 ${clock(h().to, true)}`, `Camera hidden, ${clock(h().from, true)} to ${clock(h().to, true)}`)} />}
           </Each>
           <View style={{ position: "absolute", left: Math.min(x(props.at), Math.max(0, full() - 2)), top: 16, width: 2, height: tall() - 22, borderRadius: 1, pointerEvents: "none", backgroundColor: page().text }} />
         </View>

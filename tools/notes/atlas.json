@@ -5,15 +5,15 @@
     "en": "Quick notes"
   },
   "summary": {
-    "zh": "按快捷键就能写，自动保存，删错了能找回",
-    "en": "Press a key and type. Saves by itself, and deleted notes can be restored"
+    "zh": "按快捷键即可开始写，自动保存，误删可恢复",
+    "en": "Press a shortcut and type. Notes save automatically, and deleted ones can be restored"
   },
   "about": {
-    "zh": "按快捷键就能写，不用先想存在哪里，自动保存。\n\n列表和待办项按回车自动接着往下写，空着再按一次就结束。看排好的样子时，点方框就能打勾。复制出来贴进邮件是排好的，贴进代码编辑器是 Markdown。\n\n全部笔记都能搜。删错了能找回。装了待办清单，还可以把一条笔记和一件事关联起来。",
-    "en": "Press a shortcut and start writing. There’s nothing to name or save.\n\nLists and checkboxes carry on when you press Return, and an empty one ends the list. In the preview, click a box to tick it. Copied notes paste formatted into email and as Markdown into a code editor.\n\nSearch all your notes and get back ones you deleted by mistake. With the to-do list installed, you can link a note to a task."
+    "zh": "按快捷键即可开始写，无需选择保存位置，内容自动保存。\n\n列表和待办项按回车会自动续行，在空项上再按一次即可结束。预览时点击方框可以勾选。复制后粘贴到邮件中会保留格式，粘贴到代码编辑器中则是 Markdown。\n\n所有笔记都可以搜索，误删可恢复。安装“待办”后，还可以将笔记与待办事项关联。",
+    "en": "Press a shortcut and start writing. There’s no location to choose, and everything saves automatically.\n\nLists and checkboxes continue when you press Return, and pressing it on an empty item ends the list. In the preview, click a box to check it. Copied notes keep their formatting in email and paste as Markdown into a code editor.\n\nSearch all your notes, and restore ones you deleted by mistake. With To-do installed, you can link a note to a to-do."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.8",
   "category": "productivity",
   "platforms": [
     "macos",
@@ -61,7 +61,7 @@
     {
       "id": "gone",
       "title": {
-        "zh": "删掉的笔记",
+        "zh": "已删除的笔记",
         "en": "Deleted notes"
       },
       "mode": "view",
@@ -91,8 +91,8 @@
     {
       "id": "pick",
       "title": {
-        "zh": "选一条笔记",
-        "en": "Pick a note"
+        "zh": "选择笔记",
+        "en": "Choose a note"
       },
       "mode": "view",
       "hidden": true,
@@ -102,14 +102,44 @@
       "icon": "assets/list.svg"
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "write",
+    "note": {
+      "zh": "点击新建笔记，中键点击打开最近一条，右键可以打开最近几条",
+      "en": "Click for a new note, middle-click to open the latest one, or right-click for recent notes"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "write",
+        "symbol": "pencil",
+        "title": {
+          "zh": "新笔记",
+          "en": "New note"
+        }
+      },
+      "-",
+      {
+        "command": "list",
+        "symbol": "list.bullet"
+      },
+      {
+        "command": "gone",
+        "symbol": "trash"
+      }
+    ]
+  },
   "permissions": {
     "tools.open": {
-      "zh": "把你选的笔记交回待办清单",
-      "en": "Hands the note you pick back to To-do"
+      "zh": "将你选择的笔记关联到待办",
+      "en": "Links the note you choose in To-do"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you choose"
     }
   }
 }

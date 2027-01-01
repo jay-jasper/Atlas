@@ -34,7 +34,7 @@ pub fn trash(path: &Path) -> Result<Option<PathBuf>> {
     use windows_sys::Win32::UI::Shell::{FO_DELETE, FOF_ALLOWUNDO, FOF_WANTNUKEWARNING};
     // 太大放不进回收站时系统会问，不会悄悄彻底删掉
     if !shell(FO_DELETE, path, None, FOF_ALLOWUNDO | FOF_WANTNUKEWARNING)? {
-        return Err(Problem::new("没能移到回收站，可能正被别的程序用着", "Couldn’t move it to the Recycle Bin. Another program may be using it"));
+        return Err(Problem::new("无法移到回收站，文件可能正被其他程序使用", "Couldn’t move it to the Recycle Bin. Another program may be using it"));
     }
     Ok(None)
 }
@@ -49,7 +49,7 @@ pub fn move_to(from: &Path, to: &Path) -> Result<()> {
         // 文件夹它不会跨磁盘搬，交给资源管理器那套
         || folder && std::io::Error::last_os_error().raw_os_error() == Some(ERROR_NOT_SAME_DEVICE as i32) && shell(windows_sys::Win32::UI::Shell::FO_MOVE, from, Some(to), 0)?);
     if !done {
-        return Err(Problem::new("没能移过去，可能正被别的程序用着", "Couldn’t move it. Another program may be using it"));
+        return Err(Problem::new("无法移动，文件可能正被其他程序使用", "Couldn’t move it. Another program may be using it"));
     }
     Ok(())
 }

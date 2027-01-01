@@ -77,7 +77,7 @@ fn place(home: &Path) -> Result<PathBuf, Trouble> {
 /// 登记成一个浏览器，只写在这个用户自己的地方，不用管理员。
 /// `chinese` 是工具现在的语言，写在命令后面，按住键弹的单子也用它。
 fn register(exe: &Path, chinese: bool) -> std::io::Result<()> {
-    let (name, note) = if chinese { ("Atlas 链接分流", "按你定的规则，把链接交给合适的浏览器") } else { ("Atlas Links", "Opens each link in the browser you chose for it") };
+    let (name, note) = if chinese { ("Atlas 链接分流", "按你设置的规则，用相应的浏览器打开链接") } else { ("Atlas Links", "Opens each link in the browser you chose for it") };
     let (command, icon) = (format!("\"{}\" \"%1\" {}", exe.display(), if chinese { "zh" } else { "en" }), format!("{},0", exe.display()));
     let user = RegKey::predef(HKEY_CURRENT_USER);
     let write = |path: &str, all: &[(&str, &str)]| -> std::io::Result<()> {

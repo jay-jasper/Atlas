@@ -49,7 +49,7 @@ for (const shape of ["caret", "bottom", "side"] as const) {
     await key("down");
     await key("down");
     expect(chosen()).toEqual(["图片 1280 × 800"]);
-    expect(app.shows("能搜到，⌘T 复制")).toBe(true);
+    expect(app.shows("可搜索，按 ⌘T 复制")).toBe(true);
     await key("enter");
     expect(did.length).toBe(1);
     expect(did[0]).toContain('"id":"2"');

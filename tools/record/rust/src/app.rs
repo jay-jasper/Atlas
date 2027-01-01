@@ -166,7 +166,7 @@ impl App {
         // 再录上次的，不用再问
         if self.options["quick"] == true && self.kind != Scope::Window && self.shown().is_some() { return self.go() }
         for screen in &self.screens {
-            let cover = Win::open(App::me(), "Atlas", screen.all, Look { layered: true, top: true, hidden: true, ..Look::default() }).ok_or_else(|| Problem::new("开不了窗口", "Couldn’t open a window"))?;
+            let cover = Win::open(App::me(), "Atlas", screen.all, Look { layered: true, top: true, hidden: true, ..Look::default() }).ok_or_else(|| Problem::new("无法打开窗口", "Couldn’t open a window"))?;
             self.covers.push(cover);
         }
         for n in 0..self.covers.len() { self.draw(n); self.covers[n].show() }
@@ -210,7 +210,7 @@ impl App {
             on.shade(all, &light.map(|l| (l, round)).into_iter().collect::<Vec<_>>(), gray(0.0, 0.42));
             let Some(light) = light else {
                 // 还没挑好时写一句该怎么做
-                if self.shown().is_none() && n == self.home { on.centered(&if kind == Scope::Window { say("点一下要录的窗口", "Click the window to record") } else { say("拖出要录的一块", "Drag over the area to record") }, all, 22.0, true, WHITE) }
+                if self.shown().is_none() && n == self.home { on.centered(&if kind == Scope::Window { say("点击要录制的窗口", "Click the window to record") } else { say("拖动以选择录制区域", "Drag to select the area to record") }, all, 22.0, true, WHITE) }
                 return;
             };
             // 亮着的地方也要接得到鼠标：全透明的会漏过去
@@ -239,16 +239,16 @@ impl App {
         let button = |id, name: String, icon, text: String, color, strong| Piece(id, name, What::Button(icon, text, color, strong));
         let mut all: Vec<Piece> = SCOPES.into_iter().enumerate().map(|(n, s)| button(s.id(), format!("{}  {}", s.name(), n + 1), [ "area", "window", "screen"][n], s.name(), white(if s == self.kind { 1.0 } else { 0.7 }), s == self.kind)).collect();
         let (mic, sound) = (self.mic(), self.options["sound"].as_bool().unwrap_or(true));
-        let name = if mic.is_empty() { say("不录说话", "No voice") } else { self.mics.iter().find(|m| m.0 == mic).map_or_else(|| say("选过的那个没接上", "Not connected"), |m| m.1.clone()) };
+        let name = if mic.is_empty() { say("不录麦克风", "No microphone") } else { self.mics.iter().find(|m| m.0 == mic).map_or_else(|| say("所选设备未连接", "Not connected"), |m| m.1.clone()) };
         let short: String = if name.chars().count() > 14 { name.chars().take(13).chain(['…']).collect() } else { name };
         all.push(Piece("", String::new(), What::Hair));
         all.push(button("mic", say("麦克风", "Microphone"), if mic.is_empty() { "mic-off" } else { "mic" }, short, white(if mic.is_empty() { 0.6 } else { 1.0 }), false));
         if self.ear.is_some() { all.push(Piece("", String::new(), What::Meter((loud(self.ear.as_ref().map_or(0.0, Ear::level)) * 6.0).round() / 6.0))) }
-        all.push(button("sound", if sound { say("录电脑的声音，点一下关掉", "Recording computer audio. Click to turn off") } else { say("不录电脑的声音，点一下打开", "Computer audio is off. Click to turn on") }, if sound { "sound" } else { "sound-off" }, String::new(), white(if sound { 1.0 } else { 0.6 }), false));
+        all.push(button("sound", if sound { say("正在录制电脑的声音，点击以关闭", "Recording computer audio. Click to turn off.") } else { say("未录制电脑的声音，点击以打开", "Computer audio is off. Click to turn on.") }, if sound { "sound" } else { "sound-off" }, String::new(), white(if sound { 1.0 } else { 0.6 }), false));
         all.push(Piece("", String::new(), What::Hair));
         let ready = self.shown().is_some() && (self.kind != Scope::Window || self.picked.is_some());
-        all.push(button("go", say("开始录  Enter", "Record  Enter"), "record", say("开始", "Record"), if ready { RED } else { white(0.5) }, true));
-        all.push(button("leave", say("不录了  Esc", "Cancel  Esc"), "close", String::new(), WHITE, false));
+        all.push(button("go", say("开始录制  Enter", "Record  Enter"), "record", say("开始", "Record"), if ready { RED } else { white(0.5) }, true));
+        all.push(button("leave", say("取消  Esc", "Cancel  Esc"), "close", String::new(), WHITE, false));
         if let Some(tray) = &mut self.tray { tray.set(all) }
     }
     /// 选了麦克风就开着听，看得到有没有声音。打不开就说一声，换回不录。
@@ -258,7 +258,7 @@ impl App {
         if mic.is_empty() { return }
         match Ear::open(Source::Microphone(mic), |_, _| {}) {
             Ok(ear) => self.ear = Some(ear),
-            Err(problem) => { self.options["mic"] = json!(""); tell(&json!({ "problem": format!("{}{}", say("麦克风打不开。到“设置 › 隐私和安全性 › 麦克风”里看看让不让桌面应用用：", "Couldn’t open the microphone. Check Settings › Privacy & security › Microphone: "), problem.0) })) }
+            Err(problem) => { self.options["mic"] = json!(""); tell(&json!({ "problem": format!("{}{}", say("无法打开麦克风。请在“设置 › 隐私和安全性 › 麦克风”里确认已允许桌面应用使用：", "Couldn’t open the microphone. Check that desktop apps are allowed in Settings › Privacy & security › Microphone: "), problem.0) })) }
         }
     }
     fn set_kind(&mut self, kind: Scope) {
@@ -274,7 +274,7 @@ impl App {
             "mic" => {
                 self.mics = microphones();
                 let (Some(tray), all, now) = (&self.tray, self.mics.clone(), self.mic()) else { return };
-                let mut rows = vec![(say("不录说话", "No voice"), now.is_empty(), true), (String::new(), false, true)];
+                let mut rows = vec![(say("不录麦克风", "No microphone"), now.is_empty(), true), (String::new(), false, true)];
                 rows.extend(all.iter().map(|m| (m.1.clone(), m.0 == now, true)));
                 if let Some(n) = tray.win.menu(&rows, tray.above("mic")) {
                     self.options["mic"] = json!(if n < 2 { "" } else { all[n - 2].0.as_str() });
@@ -289,7 +289,7 @@ impl App {
             "stop" => self.stop(),
             "more" => {
                 let Some(tray) = &self.tray else { return };
-                let rows = [(say("重来（这一段进回收站）", "Start over (moves this one to the Recycle Bin)"), false, true), (say("不要这一段（进回收站）", "Discard (moves it to the Recycle Bin)"), false, true)];
+                let rows = [(say("重新录制（这一段移到回收站）", "Start over (moves this one to the Recycle Bin)"), false, true), (say("放弃这一段（移到回收站）", "Discard (moves it to the Recycle Bin)"), false, true)];
                 match tray.win.menu(&rows, tray.above("more")) { Some(0) => self.shelve(After::Again), Some(_) => self.shelve(After::Discard), None => {} }
             }
             _ => {}
@@ -346,7 +346,7 @@ impl App {
         if let Ok(image) = sheet((180.0 * k) as usize, (142.0 * k) as usize, k, None, |on| {
             glass(on, rect(0.0, 0.0, 180.0, 142.0), 14.0);
             on.centered(&left.to_string(), rect(0.0, 6.0, 180.0, 96.0), 72.0, true, WHITE);
-            on.centered(&say("Esc 不录了", "Esc to cancel"), rect(0.0, 102.0, 180.0, 24.0), 13.0, false, white(0.8));
+            on.centered(&say("按 Esc 取消", "Press Esc to cancel"), rect(0.0, 102.0, 180.0, 24.0), 13.0, false, white(0.8));
         }) { win.layer(&image, plan.area.mid().shift(-90.0 * k, -71.0 * k), 1.0) }
     }
     fn counted(&mut self) {
@@ -361,7 +361,7 @@ impl App {
     // 录
 
     fn record(&mut self, plan: Plan2) {
-        let Some(screen) = screen_of(plan.area) else { give_up(&Problem::new("这块屏幕录不了", "This display can’t be recorded")) };
+        let Some(screen) = screen_of(plan.area) else { give_up(&Problem::new("无法录制这个屏幕", "This display can’t be recorded")) };
         let o = &self.options;
         let made = Plan { what: plan.what, area: if plan.what == Kind::Screen { plan.area.cut(screen.all) } else { plan.area }, screen: screen.clone(), fps: o["fps"].as_u64().unwrap_or(60).clamp(10, 60) as u32, drawn: o["drawn"].as_bool().unwrap_or(true), sound: o["sound"].as_bool().unwrap_or(true), mic: self.mic() };
         (self.ending, self.after, self.began) = (false, None, false);
@@ -386,7 +386,7 @@ impl App {
                 if let Some(tray) = &self.tray { tray.win.show(); tray.win.timer(TICK, 100); tray.win.timer(TRACE, 16) }
             }
             Said::Part(old, new) => {
-                self.warned = Some((say("前面的存好了，正录进新文件", "Saved so far. Now recording to a new file"), std::time::Instant::now()));
+                self.warned = Some((say("之前的内容已保存，正在录入新文件", "Earlier video is saved. Now recording to a new file."), std::time::Instant::now()));
                 self.parts.push(old.clone());
                 tell(&json!({ "part": old, "path": new, "paused": self.take.as_ref().is_some_and(Take::paused), "at": 0 }));
             }
@@ -401,7 +401,7 @@ impl App {
         if let (Err(problem), false) = (&done, self.began) { give_up(problem) }
         if let Some(after) = self.after.take() {
             for file in self.parts.drain(..).chain(done.ok()) { for one in [file.clone()].into_iter().chain(partners(&file)).filter(|p| p.exists()) { let _ = tool::files::trash(&one); } }
-            tell(&json!({ "over": true, "said": if after == After::Again { say("刚才那段在回收站里", "The last take is in the Recycle Bin") } else { say("那一段在回收站里", "That recording is in the Recycle Bin") } }));
+            tell(&json!({ "over": true, "said": if after == After::Again { say("刚才的录像已移到回收站", "The last take was moved to the Recycle Bin") } else { say("录像已移到回收站", "The recording was moved to the Recycle Bin") } }));
             let Some(mut plan) = self.plan.take().filter(|_| after == After::Again) else { exit(0) };
             // 窗口挪过了，从现在的地方录
             if let Kind::Window(id) = plan.what { plan.area = win::frame_of(HWND(id as *mut _)) }
@@ -409,18 +409,18 @@ impl App {
             return self.begin(plan);
         }
         if let Some(tray) = self.tray.take() { tray.win.close() }
-        let file = match done { Ok(file) => file, Err(problem) => give_up(&Problem(format!("{}{}", say("录像没有收好：", "Couldn’t finish the recording: "), problem.0))) };
+        let file = match done { Ok(file) => file, Err(problem) => give_up(&Problem(format!("{}{}", say("未能完成录像：", "Couldn’t finish the recording: "), problem.0))) };
         tell(&json!({ "file": file, "because": why }));
         if self.options["after"] == "edit" { exit(0) }
         // 录完了：要留小图的留一张在角上，别的就走
-        let Some(film) = cover(&file) else { tell(&json!({ "said": say("已存好", "Saved") })); exit(0) };
+        let Some(film) = cover(&file) else { tell(&json!({ "said": say("已保存", "Saved") })); exit(0) };
         let seconds = mp4::read(&file).map_or(0.0, |m| m.seconds) as u64;
         let long = format!("{}:{:02}", seconds / 60, seconds % 60);
         let cards = Cards::new(Shelf::default(), |_, shot| tell(&json!({ "edit": shot.file })));
         {
             let mut all = cards.borrow_mut();
             (all.buttons, all.seconds) = ("csad".into(), 8.0);
-            let said = if why.is_empty() { long } else { format!("{}{long}", say("停在 ", "Stopped at ")) };
+            let said = if why.is_empty() { long } else { format!("{}{long}", say("已停止于 ", "Stopped at ")) };
             if all.add(Shot { partners: partners(&file), file, kept: true, frame: vec![], said, film: Some(film) }).is_err() { exit(0) }
         }
         self.cards = Some(cards);
@@ -434,10 +434,10 @@ impl App {
         // 录了五秒，麦克风一点声音都没有过
         let silent = s >= 5 && take.mic.as_ref().is_some_and(|m| m.most() < 0.001);
         let warned = self.warned.as_ref().filter(|w| w.1.elapsed().as_secs() < 12).map(|w| w.0.clone());
-        if let Some(text) = if self.ending { Some(say("正在收好…", "Finishing…")) } else { warned.or_else(|| silent.then(|| say("麦克风没有声音", "The microphone is silent"))) } { all.push(Piece("", String::new(), What::Words(text, if self.ending { WHITE } else { ORANGE }, false))) }
+        if let Some(text) = if self.ending { Some(say("正在完成…", "Finishing…")) } else { warned.or_else(|| silent.then(|| say("麦克风没有声音", "The microphone is silent"))) } { all.push(Piece("", String::new(), What::Words(text, if self.ending { WHITE } else { ORANGE }, false))) }
         if !self.ending {
             all.push(Piece("pause", if paused { say("继续", "Resume") } else { say("暂停", "Pause") }, What::Button(if paused { "play" } else { "pause" }, String::new(), WHITE, false)));
-            all.push(Piece("mark", say("记一个章节", "Add a chapter"), What::Button("flag", String::new(), WHITE, false)));
+            all.push(Piece("mark", say("添加章节", "Add chapter"), What::Button("flag", String::new(), WHITE, false)));
             all.push(Piece("more", say("更多", "More"), What::Button("more", String::new(), WHITE, false)));
             all.push(Piece("stop", say("停止", "Stop"), What::Button("stop", say("停止", "Stop"), RED, false)));
         }
@@ -465,7 +465,7 @@ impl App {
         let n = state.chapters.len() + 1;
         state.chapters.push((at, say(format!("第 {n} 段"), format!("Chapter {n}"))));
         drop(state);
-        tell(&json!({ "said": say("记下了", "Chapter added") }));
+        tell(&json!({ "said": say("已添加章节", "Chapter added") }));
     }
     /// 每秒 60 次记鼠标在哪；换了样子就把图也记下。
     fn trace(&self) {

@@ -25,8 +25,8 @@ export function rules(): KeyRule[] {
   };
   return [
     ...(on() ? swaps().map(({ app, from, to }): KeyRule => ({ id: `${showKeys(from)} ${app}`, when: { keys: from, ...(app ? { apps: { only: [app] } } : {}) }, then: { send: to } })) : []),
-    ...guard("quit", mac ? "mod+q" : "alt+f4", say("按住，退出{app}", "Hold to quit {app}"), say("再按一次，退出{app}", "Press again to quit {app}")),
-    ...guard("close", "mod+w", say("按住，关掉这个窗口", "Hold to close this window"), say("再按一次，关掉这个窗口", "Press again to close this window")),
+    ...guard("quit", mac ? "mod+q" : "alt+f4", say("按住以退出{app}", "Hold to quit {app}"), say("再按一次以退出{app}", "Press again to quit {app}")),
+    ...guard("close", "mod+w", say("按住以关闭此窗口", "Hold to close this window"), say("再按一次以关闭此窗口", "Press again to close this window")),
   ];
 }
 /** 大写锁定、重复的字、访达里的键。都没开就是空的。 */
@@ -50,17 +50,17 @@ async function chord(key: number): Promise<void> {
 /** ⌃⌥⌘⎋：开关也都关掉，不然重开以后又回来了。 */
 function stopped(): void {
   if (halted()) return;
-  toast(say("键盘的改动都停用了，在 Atlas 里可以重新打开", "All keyboard changes are off. Turn them back on in Atlas"));
+  toast(say("键盘功能已全部停用，可在 Atlas 里重新打开", "All keyboard features are off. You can turn them back on in Atlas."));
   void perform(() => halt(() => Promise.all(left().map(([id, off]) => saveSetting(id, off)))));
 }
 const events = (gone: () => void, nameOf: (id: string) => string): InputEvents => ({
   stopped: () => { gone(); stopped(); },
   problem: (text) => toast(text, true),
-  refused: (all) => all.forEach(({ id, by }) => by && toast(say(`${nameOf(id)}被“${by}”先用着，这里没有生效`, `${by} is already using ${nameOf(id)}, so it has no effect here`), true)),
-  end: () => { gone(); toast(say("听键盘的那部分一直出错，先停下了。关掉再打开试试", "The part that listens to the keyboard kept failing and has stopped. Turn it off and on again"), true); },
+  refused: (all) => all.forEach(({ id, by }) => by && toast(say(`${nameOf(id)}已被“${by}”占用，此处未生效`, `${by} is already using ${nameOf(id)}, so it has no effect here`), true)),
+  end: () => { gone(); toast(say("键盘监听多次出错，已停止。请关闭后重新打开。", "Keyboard monitoring failed repeatedly and has stopped. Turn it off and on again."), true); },
 });
 const ruleName = (id: string) => (id === "quit" ? (mac ? "⌘Q" : "Alt+F4") : id === "close" ? (mac ? "⌘W" : "Ctrl+W") : id.split(" ")[0]!);
-const partName = (id: string) => (id === "caps" ? say("大写锁定键", "Caps Lock") : id === "cut" ? say("访达里的 ⌘X、⌘V", "⌘X and ⌘V in Finder") : say("访达里的 F2", "F2 in Finder"));
+const partName = (id: string) => (id === "caps" ? say("大写锁定键", "Caps Lock") : id === "cut" ? say("访达中的 ⌘X、⌘V", "⌘X and ⌘V in Finder") : say("访达中的 F2", "F2 in Finder"));
 
 tool({
   setup: { window: { title: () => say("键盘", "Keyboard"), width: 1060, height: 785, minWidth: 860, minHeight: 540, view: () => <Desk /> } },
@@ -68,7 +68,7 @@ tool({
     async run() {
       const next = !on();
       await saveSetting("on", next);
-      toast(next ? say("按键映射开了", "Key remapping is on") : say("按键映射关了", "Key remapping is off"));
+      toast(next ? say("按键映射已打开", "Key remapping is on") : say("按键映射已关闭", "Key remapping is off"));
     },
   },
   fn: { run: () => setFn() },

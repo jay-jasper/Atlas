@@ -57,6 +57,19 @@ const start = (name: string, data: object, { onOut, ...options }: ShellOptions):
     },
   });
 
+export interface Shortcut {
+  /** 改了名字也不变，存它。 */
+  id: string;
+  name: string;
+}
+/** 用户在“快捷指令”里做好的。只有 Mac。要 `shortcuts.run`。 */
+export const shortcuts = {
+  /** 全部列出来，照“快捷指令”里的顺序。 */
+  list: () => call<Shortcut[]>("shortcuts.list"),
+  /** 跑一个，可以交给它一段字或者几个文件。它给的是字才有 `text`。没有这个了抛 `gone`。 */
+  run: (id: string, options: { text?: string; files?: string[]; /** 最多几秒，不写就一直等。 */ seconds?: number } = {}) => job<{ text: string | null }>("shortcuts.run", { id, ...options }),
+};
+
 export const shell = {
   /** 跑清单 `runs` 里的一条，`values` 是要填的空。要 `shell:命令`。没装这个命令抛 `gone`。 */
   run: (run: string, values: Record<string, string | string[]> = {}, options: ShellOptions = {}) => start("shell.run", { run, values }, options),

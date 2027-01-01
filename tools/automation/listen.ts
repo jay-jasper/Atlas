@@ -87,7 +87,7 @@ export function listening({ rules, fire, onCalendar }: Ears): () => Ear[] {
     const [open, loud] = await Promise.all([apps.running(), audio.apps()]);
     const busy = new Set(loud.filter((app) => app.playing || app.hearing).map((app) => app.id));
     for (const { id, name, front: first } of open) {
-      if (id === "com.apple.finder") continue;
+      if (id === "com.apple.finder" || id === "explorer.exe") continue;
       const at = used.get(id);
       if (first || busy.has(id) || at === undefined) { used.set(id, Date.now()); continue; }
       for (const rule of rules()) {

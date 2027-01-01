@@ -148,7 +148,7 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
       ...(shelves() ?? []).map((group) => ({ label: group.name, checked: all.every((one) => one.group === group.id), onSelect: () => void perform(() => putIn(ids, group.id)) })),
       ...(shelves()?.length ? [{ type: "separator" } as const] : []),
       { label: say("新建分组", "New group"), onSelect: () => naming.set({ ids }) },
-      ...(all.some((one) => one.group) ? [{ label: say("从分组里拿出来", "Take out of its group"), onSelect: () => void perform(() => putIn(ids, "")) }] : []),
+      ...(all.some((one) => one.group) ? [{ label: say("从分组中移除", "Remove from group"), onSelect: () => void perform(() => putIn(ids, "")) }] : []),
     ];
   };
   const ways = {
@@ -171,7 +171,7 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
     if (all.length > 1) return main;
     return [
       ...main.slice(0, -1), ...(hasText(first) ? [toAi(first), toSnippet(first)] : []),
-      ...(text() || narrowed(scope()).length ? [{ title: say("看它前后还复制了什么", "See what was copied around it"), part: "keep" as const, run: () => around(first) }] : []),
+      ...(text() || narrowed(scope()).length ? [{ title: say("查看前后复制的内容", "Show what was copied around it"), part: "keep" as const, run: () => around(first) }] : []),
       main.at(-1)!,
     ];
   };
@@ -204,12 +204,12 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
     if (now.group) return renameGroup(now.group, name);
     const id = await addGroup(name, now.ids);
     if (!now.ids.length) go({ kind: "all", group: id });
-    else toast(say(`放进“${name.trim()}”了`, `Added to “${name.trim()}”`));
+    else toast(say(`已添加到“${name.trim()}”`, `Added to “${name.trim()}”`));
   };
   const dissolve = async (group: Group) => {
     go({ kind: "all" });
     await removeGroup(group.id);
-    toast(say(`去掉了分组“${group.name}”，里面的都还在`, `Removed the group “${group.name}”. Its items are still here`));
+    toast(say(`已移除分组“${group.name}”，其中的内容已保留`, `Removed the group “${group.name}”. Its items are kept`));
   };
 
   const here = { when: "always", scope: "window" } as const;
@@ -279,12 +279,12 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
       <If when={!rules()} else={<Rules sums={sums()} />}>
       <View style={{ flex: 1, flexDirection: "row" }}>
         <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
-          <DeskBar title={heading()} note={sums() && found() ? text() || narrowed(scope()).length ? say(`${found()!.total} 条`, `${found()!.total} items`) : say(`${found()!.total} 条，一共占 ${bytes(sums()!.size)}`, `${found()!.total} items, ${bytes(sums()!.size)} in total`) : ""}>
+          <DeskBar title={heading()} note={sums() && found() ? text() || narrowed(scope()).length ? say(`${found()!.total} 条`, `${found()!.total} items`) : say(`${found()!.total} 条，共 ${bytes(sums()!.size)}`, `${found()!.total} items, ${bytes(sums()!.size)} in total`) : ""}>
             <If when={tight() && chosen().length ? undefined : shelf()}>
               {(group) => (
                 <>
-                  <Act bare symbol="pencil" title={say("给分组改名", "Rename group")} onPress={() => naming.set({ group: group(), ids: [] })} />
-                  <Act bare symbol="folder.badge.minus" title={say("去掉这个分组，条目留下", "Remove this group and keep its items")} onPress={() => perform(() => dissolve(group()))} />
+                  <Act bare symbol="pencil" title={say("重命名分组", "Rename group")} onPress={() => naming.set({ group: group(), ids: [] })} />
+                  <Act bare symbol="folder.badge.minus" title={say("移除分组，保留其中的内容", "Remove group, keep its items")} onPress={() => perform(() => dissolve(group()))} />
                 </>
               )}
             </If>
@@ -298,7 +298,7 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
                 ...WHENS.map((when) => ({ label: WHEN_NAMES[when](), checked: scope().when === when, onSelect: () => scope.update((now) => ({ ...now, when })) })),
               ])}
             />
-            <SearchBox handle={(node) => (box = node)} label={say("搜内容、图里的字、拼音", "Search text, words in images")} width={tight() ? 130 : 200} value={text()} onChange={text.set} />
+            <SearchBox handle={(node) => (box = node)} label={say("搜索内容、图片文字或拼音", "Search text and words in images")} width={tight() ? 130 : 200} value={text()} onChange={text.set} />
           </DeskBar>
           <If when={sums()?.kinds.all}><Filters scope={scope()} set={filter} sums={sums()!} apps={width() > 560} counts={width() > 700} /></If>
           <If when={fresh() && sums()?.kinds.all}><Welcome done={greeted} /></If>
@@ -306,8 +306,8 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
             <If when={found() !== undefined}>
               <Nothing
                 symbol={props.blocked && !sums()?.kinds.all ? "hand.raised" : text() ? "magnifyingglass" : shelf() ? "folder" : SYMBOLS[scope().kind]}
-                title={props.blocked && !sums()?.kinds.all ? say("系统不让读剪贴板，所以什么都没记", "macOS isn’t letting Atlas read the clipboard, so nothing is recorded") : text() ? say(`没有“${text()}”`, `No results for “${text()}”`) : sums()?.kinds.all ? say("这里还没有东西", "Nothing here yet") : say("去别的应用里复制一句话", "Copy a sentence in another app")}
-                note={props.blocked && !sums()?.kinds.all ? say("到系统设置的“隐私与安全性 › 粘贴”里，把 Atlas 改成允许", "In System Settings › Privacy & Security › Paste, set Atlas to Allow") : text() ? undefined : shelf() ? say("把卡片拖到左边的分组上，或者选中后按 ⌘G", "Drag cards onto the group on the left, or select some and press ⌘G") : scope().when ? say("换个时间再看看", "Try another date") : say("再回到这里，就能看见它出现", "Come back here and watch it show up")}
+                title={props.blocked && !sums()?.kinds.all ? say("系统未允许读取剪贴板，因此没有记录", "macOS isn’t letting Atlas read the clipboard, so nothing is recorded") : text() ? say(`没有找到“${text()}”`, `No results for “${text()}”`) : sums()?.kinds.all ? say("暂无内容", "Nothing here yet") : say("在其他应用中复制文字", "Copy some text in another app")}
+                note={props.blocked && !sums()?.kinds.all ? say("请在“系统设置 › 隐私与安全性 › 粘贴”中，将 Atlas 设为允许", "In System Settings › Privacy & Security › Paste, set Atlas to Allow") : text() ? undefined : shelf() ? say("将卡片拖到左侧的分组上，或选中后按 ⌘G", "Drag cards onto the group on the left, or select some and press ⌘G") : scope().when ? say("请选择其他时间", "Try another date") : say("复制后会显示在这里", "It appears here once you copy it")}
               />
             </If>
           }>
@@ -343,20 +343,20 @@ export function Library(props: { /** 一打开就到设置。 */ rules?: boolean
             </List>
           </If>
           <If when={chosen().length > 1}>
-            <Pill text={say(`选了 ${chosen().length} 条`, `${chosen().length} selected`)}>
-                <Each of={[[say("合并粘贴", "Paste together"), 0], [say("一条条粘贴", "Paste one by one"), 1], [say("合并复制", "Copy together"), 2]] as [string, number][]} key="index">
+            <Pill text={say(`已选择 ${chosen().length} 条`, `${chosen().length} selected`)}>
+                <Each of={[[say("合并粘贴", "Paste together"), 0], [say("逐条粘贴", "Paste one by one"), 1], [say("合并复制", "Copy together"), 2]] as [string, number][]} key="index">
                   {(one, i) => <Act title={one()[0]} strong={i() === 0} onPress={() => perform(deeds(chosen())[one()[1]]!.run)} />}
                 </Each>
-                <Act bare title={say("放进分组", "Add to a group")} symbol="folder.badge.plus" onPress={() => ways.group(chosen())} />
+                <Act bare title={say("添加到分组", "Add to group")} symbol="folder.badge.plus" onPress={() => ways.group(chosen())} />
                 <Act bare title={say("删除", "Delete")} symbol="trash" onPress={() => perform(deeds(chosen()).at(-1)!.run)} />
             </Pill>
           </If>
           <If when={undoable() && chosen().length < 2}>
-            <Pill text={say(`删了 ${undoable()} 条`, `Deleted ${undoable()}`)}><Act strong title={say("撤销", "Undo")} onPress={() => perform(undoDeed().run)} /></Pill>
+            <Pill text={say(`已删除 ${undoable()} 条`, `Deleted ${undoable()}`)}><Act strong title={say("撤销", "Undo")} onPress={() => perform(undoDeed().run)} /></Pill>
           </If>
           <If when={looking()}>
             {(item) => (
-              <View role="button" accessibilityLabel={say("关掉大图", "Close the preview")} onPress={() => big.set(false)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, padding: 22, justifyContent: "center", backgroundColor: fade(page().panel, 0.9) }}>
+              <View role="button" accessibilityLabel={say("关闭预览", "Close preview")} onPress={() => big.set(false)} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, padding: 22, justifyContent: "center", backgroundColor: fade(page().panel, 0.9) }}>
                 <Each of={[item()]} key={(one) => one.id}>{(one) => <Large item={one()} />}</Each>
               </View>
             )}
@@ -401,7 +401,7 @@ function Filters(props: { scope: Scope; set: (next: Partial<Scope>) => void; sum
   const everything = () => !narrowed(props.scope).length;
   const from = () => props.sums.sources.find((one) => one.source === props.scope.source);
   return (
-    <View role="group" accessibilityLabel={say("只看哪些", "Filter")} style={{ paddingHorizontal: EDGE, paddingBottom: 8, gap: 6, flexDirection: "row", alignItems: "center" }}>
+    <View role="group" accessibilityLabel={say("筛选", "Filter")} style={{ paddingHorizontal: EDGE, paddingBottom: 8, gap: 6, flexDirection: "row", alignItems: "center" }}>
       <If when={props.scope.kind !== "pinned"}>
         <Each of={KINDS.filter((kind) => props.sums.kinds[kind] || props.scope.kind === kind)}>
           {(kind) => {
@@ -421,15 +421,15 @@ function Filters(props: { scope: Scope; set: (next: Partial<Scope>) => void; sum
       <If when={props.apps} else={
         <Act title={from()?.name ?? say("来源", "Copied from")} symbol="square.grid.2x2" on={props.scope.source !== undefined} onPress={() => Menu.popup([
           { label: say("所有应用", "All apps"), checked: props.scope.source === undefined, onSelect: () => props.set({ source: undefined }) },
-          ...props.sums.sources.map((one) => ({ label: one.name || say("不知道", "Unknown"), checked: props.scope.source === one.source, onSelect: () => props.set({ source: one.source }) })),
+          ...props.sums.sources.map((one) => ({ label: one.name || say("未知", "Unknown"), checked: props.scope.source === one.source, onSelect: () => props.set({ source: one.source }) })),
         ])} />
       }>
         <Each of={props.sums.sources} key={(one) => one.source}>
           {(one) => {
             const on = () => props.scope.source === one().source;
-            const name = () => one().name || say("不知道", "Unknown");
+            const name = () => one().name || say("未知", "Unknown");
             return (
-              <View role="button" tooltip={<Hint>{say(`从${name()}复制的，${one().n} 条`, `${one().n} from ${name()}`)}</Hint>} accessibilityLabel={say(`从${name()}复制的`, `From ${name()}`)} accessibilityState={{ pressed: on() }} onPress={() => props.set({ source: on() ? undefined : one().source })} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 28, minWidth: 28, paddingHorizontal: on() ? 8 : 0, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", opacity: props.scope.source === undefined || on() ? 1 : 0.45, backgroundColor: on() ? page().selected : "transparent" }}>
+              <View role="button" tooltip={<Hint>{say(`来自${name()}，${one().n} 条`, `${one().n} from ${name()}`)}</Hint>} accessibilityLabel={say(`来自${name()}`, `From ${name()}`)} accessibilityState={{ pressed: on() }} onPress={() => props.set({ source: on() ? undefined : one().source })} hoverStyle={{ backgroundColor: page().selected }} style={{ height: 28, minWidth: 28, paddingHorizontal: on() ? 8 : 0, gap: 6, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", opacity: props.scope.source === undefined || on() ? 1 : 0.45, backgroundColor: on() ? page().selected : "transparent" }}>
                 <AppIcon app={one().source} size={20} />
                 <If when={on()}><Text style={{ fontSize: 12, color: page().text }}>{name()}</Text><Symbol name="xmark" size={9} /></If>
               </View>
@@ -471,8 +471,8 @@ function GroupName(props: { value: string; done: (name: string) => void }) {
     <Input
       autoFocus
       autoCorrect={false}
-      accessibilityLabel={say("分组的名字", "Group name")}
-      placeholder={say("分组的名字", "Group name")}
+      accessibilityLabel={say("分组名称", "Group name")}
+      placeholder={say("分组名称", "Group name")}
       value={name()}
       onChange={({ value }) => name.set(value)}
       onSubmit={() => props.done(name())}
@@ -487,9 +487,9 @@ function Welcome(props: { done: () => void }) {
   return (
     <Sheet style={{ marginHorizontal: EDGE, marginBottom: 12, padding: 18, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: 15, fontWeight: 600, color: page().text }}>{say("复制的都记在这里了。以后想怎么打开它？", "Your copies are here. How should it open from now on?")}</Text>
-        <Act title={say("试一下", "Try it")} onPress={() => openCommand("history")} />
-        <Act strong title={say("就这样", "Done")} onPress={props.done} />
+        <Text style={{ flex: 1, fontSize: 15, fontWeight: 600, color: page().text }}>{say("复制的内容会保存在这里。选择以后的打开方式", "What you copy is kept here. Choose how to open it from now on")}</Text>
+        <Act title={say("试用", "Try it")} onPress={() => openCommand("history")} />
+        <Act strong title={say("完成", "Done")} onPress={props.done} />
       </View>
       <Shapes />
     </Sheet>
@@ -594,7 +594,7 @@ function Inspector(props: InspectorProps) {
     kind === "image" ? [say("尺寸", "Dimensions"), `${item().width ?? "?"} × ${item().height ?? "?"}`] : kind === "file" ? [say("文件", "Files"), String(files()?.length || 1)] : [say("字数", "Characters"), String(text()?.length ?? 0)],
     [say("大小", "Size"), bytes(item().size)],
     ...(props.group ? [[say("分组", "Group"), props.group] as [string, string]] : []),
-    ...(stays(item()) ? [[say("留到", "Kept until"), stays(item())] as [string, string]] : []),
+    ...(stays(item()) ? [[say("保留至", "Kept until"), stays(item())] as [string, string]] : []),
   ];
   const save = async () => {
     await rename(item(), name());
@@ -610,8 +610,8 @@ function Inspector(props: InspectorProps) {
           <Input
             ref={(node) => props.handle(node)}
             autoCorrect={false}
-            accessibilityLabel={say("名字", "Name")}
-            placeholder={say("起个名字，就一直留着", "Name it to keep it for good")}
+            accessibilityLabel={say("名称", "Name")}
+            placeholder={say("命名后会一直保留", "Name it to keep it permanently")}
             value={name()}
             onChange={({ value }) => name.set(value)}
             onBlur={() => name() === item().name || void perform(save)}
@@ -622,10 +622,10 @@ function Inspector(props: InspectorProps) {
           <If when={kind === "color"}><View style={{ height: 110, borderRadius: 14, backgroundColor: item().text.trim() }} /></If>
           <If when={!props.editing} else={
             <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("只改这一次粘贴的内容，原来的记录不变", "Changes only what you paste now. The saved item stays as it is")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("仅更改本次粘贴的内容，原记录不变", "Changes only what you paste now. The saved item stays as it is")}</Text>
               <Input testID="edit" autoFocus multiline autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("要粘贴的内容", "Text to paste")} value={draft()} onChange={({ value }) => draft.set(value)} style={{ height: 240, padding: 12, borderRadius: 14, fontSize: 13, lineHeight: 20, color: page().text, backgroundColor: page().water }} />
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <Act strong title={say("粘贴改过的", "Paste the edited text")} onPress={() => { const now = draft(); props.close(); return perform(() => paste({ text: now })); }} />
+                <Act strong title={say("粘贴编辑后的内容", "Paste edited text")} onPress={() => { const now = draft(); props.close(); return perform(() => paste({ text: now })); }} />
                 <Act title={say("取消", "Cancel")} onPress={props.close} />
               </View>
             </View>
@@ -637,7 +637,7 @@ function Inspector(props: InspectorProps) {
           <If when={kind === "link" || (secret() && !props.editing)}>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <If when={kind === "link"}><Act title={say("打开链接", "Open link")} symbol="arrow.up.forward" onPress={() => perform(() => openIt(item()))} /></If>
-              <If when={secret()}><Act title={isOpen(id) ? say("打码显示", "Hide the secret") : say("显示完整内容", "Show the secret")} symbol={isOpen(id) ? "eye.slash" : "eye"} onPress={() => flip(id)} /></If>
+              <If when={secret()}><Act title={isOpen(id) ? say("隐藏内容", "Hide secret") : say("显示完整内容", "Show secret")} symbol={isOpen(id) ? "eye.slash" : "eye"} onPress={() => flip(id)} /></If>
             </View>
           </If>
           <If when={files()?.length}>
@@ -645,8 +645,8 @@ function Inspector(props: InspectorProps) {
               <Each of={files() ?? []} key={(file) => file.path}>
                 {(file) => (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: file().exists ? page().text : page().sub }}>{file().exists ? file().path : say(`${file().path}（原文件已不在）`, `${file().path} (gone)`)}</Text>
-                    <If when={file().exists}><Act bare title={say("在访达里显示", "Show in Finder")} symbol="magnifyingglass" onPress={() => perform(() => reveal(file().path))} /></If>
+                    <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: file().exists ? page().text : page().sub }}>{file().exists ? file().path : say(`${file().path}（原文件已不存在）`, `${file().path} (file is gone)`)}</Text>
+                    <If when={file().exists}><Act bare title={say("在访达中显示", "Show in Finder")} symbol="magnifyingglass" onPress={() => perform(() => reveal(file().path))} /></If>
                   </View>
                 )}
               </Each>
@@ -664,7 +664,7 @@ function Inspector(props: InspectorProps) {
             <If when={item().pinned}>
               <View style={{ marginTop: 4, flexDirection: "row", gap: 10 }}>
                 <Text style={{ width: 76, height: 28, lineHeight: 28, fontSize: 12, color: page().sub }}>{say("快捷键", "Shortcut")}</Text>
-                <View style={{ flex: 1, gap: 4 }}><KeyBox id={keyOf(id)} label={say("按一下就贴这一条", "Shortcut that pastes this item")} save={(keys) => setKey(item(), keys)} /></View>
+                <View style={{ flex: 1, gap: 4 }}><KeyBox id={keyOf(id)} label={say("用于粘贴此条的快捷键", "Shortcut that pastes this item")} save={(keys) => setKey(item(), keys)} /></View>
               </View>
             </If>
           </View>

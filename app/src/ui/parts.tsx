@@ -1,6 +1,7 @@
 // 几个页面都用的小零件。Mac 上是真的系统控件，其他平台先画一个。
 import { accentColor, context, effect, type JSX, keymap, nativeComponent, type NativeComponentRef, platform, signal, Text, View, type ViewRef } from "nsh";
 import { ShortcutInput, Switch } from "nsh/base";
+import { sign } from "../../../sdk/src/signs";
 import { t } from "../text";
 import { isSought } from "../find";
 import { cardColors, isDark, isPlain, skin } from "../state";
@@ -251,9 +252,9 @@ export function Empty(props: { colors: Colors; symbol: string; title: string; no
   );
 }
 
-/** 系统符号，只有 Mac 有。旁边有字的只作装饰；没有字的写上 `or`，别的平台显示它。 */
-export function Symbol(props: { name: string; size: number; color: string; or?: string }) {
-  return <If when={mac} else={<If when={props.or}>{(text) => <Text style={{ fontSize: props.size + 4, color: props.color }}>{text()}</Text>}</If>}><NativeSymbol name={props.name} size={props.size} color={props.color} style={{ pointerEvents: "none" }} /></If>;
+/** 系统符号，写 Mac 的名字；Windows 上换成系统图标字体里意思最近的，对照表在 `sdk/src/signs.json`。 */
+export function Symbol(props: { name: string; size: number; color: string }) {
+  return <If when={mac} else={<If when={sign(props.name)}>{(one) => <Text style={{ fontFamily: one().font, fontSize: props.size + 1, lineHeight: props.size + 3, color: props.color, pointerEvents: "none" }}>{one().text}</Text>}</If>}><NativeSymbol name={props.name} size={props.size} color={props.color} style={{ pointerEvents: "none" }} /></If>;
 }
 
 /** 输入框的样子，正在输入时外面一圈强调色。 */

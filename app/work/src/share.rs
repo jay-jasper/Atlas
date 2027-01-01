@@ -66,7 +66,7 @@ fn addresses() -> Vec<(String, IpAddr)> {
 }
 
 /// 手机给的文件名只留最后一段，去掉不能用的字。
-fn safe_name(name: &str) -> String {
+pub fn safe_name(name: &str) -> String {
     let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last.chars().filter(|c| !c.is_control() && !r#"<>:"|?*"#.contains(*c)).collect();
     let clean = clean.trim().trim_start_matches('.').trim_end_matches(['.', ' ']);

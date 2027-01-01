@@ -29,9 +29,9 @@ test("按首字母找到一条，回车先收起面板再点，名字一起给�
 });
 test("没有权限、应用没反应，写在列表里", async () => {
   const refused = await stage("menus", { "elements.menus": async () => { throw new Error("system:accessibility"); } });
-  expect(refused.app.shows("text:还没有权限。到“系统设置 › 隐私与安全性 › 辅助功能”里允许 Atlas，再打开一次")).toBe(true);
+  expect(refused.app.shows("text:没有权限。请在“系统设置 › 隐私与安全性 › 辅助功能”中允许 Atlas，然后重新打开")).toBe(true);
   const quiet = await stage("menus", { "elements.menus": async () => { throw new Error("failed:quiet 假应用"); } });
-  expect(quiet.app.shows("text:假应用没反应，等它缓过来再试")).toBe(true);
+  expect(quiet.app.shows("text:假应用没有响应，请稍后再试")).toBe(true);
 });
 test("图标先答的先出，没回答的最后说一声，点的是第几个", async () => {
   let finish: (silent: unknown) => void = () => {};

@@ -5,11 +5,11 @@
     "en": "Compare text"
   },
   "summary": {
-    "zh": "两段文字哪里不同，改动的字标出来",
+    "zh": "对比两段文字的差异，标出改动的字",
     "en": "See what changed between two pieces of text"
   },
   "about": {
-    "zh": "贴两段文字，哪里不同一眼看到，改动的字单独标出来。\n\n对合同、配置、改过的稿子都好用。文字不离开这台电脑。",
+    "zh": "粘贴两段文字，即可查看差异，改动的字会单独标出。\n\n适合对比合同、配置文件和修改过的稿件。文字只在本机处理。",
     "en": "Paste two pieces of text and see where they differ, down to the characters that changed.\n\nGood for contracts, settings files and edited drafts. The text stays on your computer."
   },
   "version": "1.0.0",
@@ -38,12 +38,12 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you pick"
     },
     "clipboard.read": {
-      "zh": "按“用剪贴板”时，读现在复制着的文字",
-      "en": "Reads what you last copied when you press Use clipboard"
+      "zh": "点击“使用剪贴板”时，读取当前剪贴板中的文字",
+      "en": "Reads the text on the clipboard when you press Use clipboard"
     }
   }
 }

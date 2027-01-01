@@ -1,4 +1,4 @@
-// 主题的花纹，和首页上慢慢移动的光。只是底，不改位置、不挡点按，旁白也读不到。
+// 主题的花纹，和首页上慢慢移动的光。只是底，不改位置、不挡点击，旁白也读不到。
 import { Canvas, type CanvasRenderingContext2D, createMotion, effect, reduceMotion, View } from "nsh";
 import { pref } from "../prefs";
 import { Skinned } from "../state";

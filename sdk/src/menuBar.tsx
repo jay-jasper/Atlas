@@ -19,7 +19,7 @@ export type BarPart = {
   /** 文字最宽会是什么，例如 `100%`。照它留地方，数字变长时左边别人的图标不动。 */
   wide?: string;
 } & (
-  /** 系统符号的名字。 */
+  /** 系统符号的名字，写 Mac 的；Windows 上换成意思最近的。 */
   | { symbol: string }
   /** 包里的线条图标。 */
   | { icon: string }
@@ -69,6 +69,8 @@ export type BarItem = string | {
   on?: boolean;
   /** 灰的，点不了。 */
   off?: boolean;
+  /** 只在这些系统上有，例如 `["macos"]`。不写就是都有。 */
+  platforms?: ("macos" | "windows")[];
   /** 点了运行这条命令，用户给它设的快捷键会写在右边。 */
   command?: string;
   /** 带给命令的文字，在 `run(input)` 的 `input.text` 里收。 */
@@ -128,6 +130,7 @@ function toggle(which: string, spot: Spot): void {
     open = undefined; // 关掉要等一下才有消息，别的图标的小窗不用等它
     showing.set(null);
     old.window.close();
+    if (old.which === which || !panels.has(which)) post("ui.window", { bar: true, open: false });
     if (old.which === which) return;
   } else if (closed.which === which && Date.now() - closed.at < AGAIN_MS) return;
   show(which, spot);
@@ -154,11 +157,13 @@ function show(which: string, spot: Spot): void {
   const mine = { which, window: ref };
   open = mine;
   showing.set(which);
+  post("ui.window", { bar: true, open: true });
   ref.on("close", () => {
     closed = { which, at: Date.now() };
     if (open !== mine) return;
     open = undefined;
     showing.set(null);
+    post("ui.window", { bar: true, open: false });
   });
   ref.focus();
 }
@@ -183,7 +188,7 @@ function iconOf(which: string) {
     place: (on: boolean) => post("menuBar.place", { which, on }),
     /** 换掉图标里的内容。工具停了会回到只有图标，写了 `keep` 的除外。 */
     set: (content: BarContent) => post("menuBar.set", { ...content, ...(which && { which }) }),
-    /** 换掉右键菜单里自己的那一段。工具停了会回到清单里写的 `menu`。 */
+    /** 换掉右键菜单里自己的那一段。没事停下时留着，点了会再启动你；用户停用、工具出错了才回到清单里写的 `menu`。 */
     menu(items: BarItem[]): void {
       const next = JSON.stringify(items);
       if (next !== menus.get(which)) post("menuBar.menu", { items, ...(which && { which }) });

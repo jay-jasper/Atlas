@@ -47,10 +47,10 @@ export function markdown(m: Meeting, lines: Said[]): string {
     `# ${m.title}`,
     say(`${dayText(m.began)}，${lengthOf(m)}`, `${dayText(m.began)}, ${lengthOf(m)}`),
     ...(m.notes.trim() ? [`## ${say("我的笔记", "My notes")}`, m.notes.trim()] : []),
-    `## ${say("说了什么", "Transcript")}`,
+    `## ${say("会议文字", "Transcript")}`,
     ...turns(lines).map((t) => `**${whoName(t.who)}** ${clock((t.at - m.began) / 1000)}  \n${t.text}`),
   ].join("\n\n") + "\n";
 }
 /** 交给 AI 的话。用户在 AI 对话里看过才发。 */
 export const question = (m: Meeting, lines: Said[]) =>
-  `${say("把下面的会议记录整理成纪要，分三部分：定下来的、谁要在什么时候做什么、还没定的。只写记录里有的，拿不准的标出来。文字是自动听写的，可能有错字。", "Turn this meeting transcript into short minutes with three parts: what was decided, who does what by when, and what’s still open. Use only what’s in the transcript and mark anything unclear. It was transcribed automatically, so expect some wrong words.")}\n\n${markdown(m, lines)}`;
+  `${say("请把下面的会议记录整理成纪要，分三部分：已确定的事项、谁在什么时候之前做什么、尚未确定的事项。只写记录里有的内容，不确定的请标出来。文字由自动听写生成，可能有错字。", "Turn this meeting transcript into short minutes with three parts: what was decided, who does what by when, and what’s still open. Use only what’s in the transcript and mark anything unclear. It was transcribed automatically, so expect some wrong words.")}\n\n${markdown(m, lines)}`;

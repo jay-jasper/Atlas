@@ -21,7 +21,7 @@ export function Glance() {
           {(coin) => {
             const [quote, live] = [() => quoteOf(coin()), () => liveOf(coin())];
             return (
-              <View role="button" accessibilityLabel={`${coin().symbol} ${live() ? show(live()!.price) : say("没有现价", "no current price")}`} onPress={() => go(coin())} hoverStyle={{ backgroundColor: page().selected }} style={{ height: ROW, paddingHorizontal: 10, gap: 10, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
+              <View role="button" accessibilityLabel={`${coin().symbol} ${live() ? show(live()!.price) : say("暂无价格", "no current price")}`} onPress={() => go(coin())} hoverStyle={{ backgroundColor: page().selected }} style={{ height: ROW, paddingHorizontal: 10, gap: 10, borderRadius: 8, flexDirection: "row", alignItems: "center" }}>
                 <Text style={{ width: 62, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{coin().symbol}</Text>
                 <View style={{ flex: 1 }}><Trace points={pathOf(coin(), "small")} faint={!live()} color={hue(quote()?.change)} height={22} label={say("24 小时走势", "24 hours")} /></View>
                 <Text style={{ minWidth: shown().code === "USD" ? 92 : 108, textAlign: "right", fontSize: 13, fontWeight: 600, numberOfLines: 1, fontVariant: ["tabular-nums"], color: live() ? page().text : page().sub }}>{show(quote()?.price)}</Text>
@@ -33,11 +33,11 @@ export function Glance() {
           }}
         </Each>
       </Scroll>
-      <If when={!coins().length}><Text style={{ padding: 16, fontSize: 13, textAlign: "center", color: page().sub }}>{say("还没有自选，去大窗口里加", "Nothing here yet. Add coins in the window")}</Text></If>
+      <If when={!coins().length}><Text style={{ padding: 16, fontSize: 13, textAlign: "center", color: page().sub }}>{say("还没有自选，可在币价窗口中添加", "Your list is empty. Add coins in the window")}</Text></If>
       <If when={coins().length && !rateTrouble() && rateLine()}>{(text) => <Text style={{ paddingHorizontal: 10, fontSize: 11, lineHeight: 15, color: page().sub }}>{text()}</Text>}</If>
       <View style={{ paddingLeft: 10, gap: 8, flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1 }}><If when={paprikaShown()} else={<Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{say("价格来自 Binance", "Prices from Binance")}</Text>}><Powered /></If></View>
-        <Act title={say("打开大窗口", "Open the window")} onPress={() => go()} />
+        <Act title={say("打开币价窗口", "Open window")} onPress={() => go()} />
       </View>
     </View>
   );

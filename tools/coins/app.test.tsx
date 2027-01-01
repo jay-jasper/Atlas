@@ -87,7 +87,7 @@ test("菜单栏：写着价就慢慢问，只留图标就不问；断网两分�
   await go(1000);
   now.offline = true;
   await go(3 * M);
-  expect([text(), did["menuBar.set"]!.at(-1).tip.includes("断网了")]).toEqual(["BTC –", true]);
+  expect([text(), did["menuBar.set"]!.at(-1).tip.includes("网络已断开")]).toEqual(["BTC –", true]);
   now.offline = false;
   await go(6 * M);
   expect(text()).toBe("BTC 48,000");
@@ -104,11 +104,11 @@ test("提醒：只有它在等也会问；响一次就关掉，不再问；睡�
   now.price = 52000;
   await go(8 * 60 * M, true);
   await go(10_000);
-  expect(told().map((one) => [one.title, one.body])).toEqual([["2 个价到了", "BTC $52,000.00"]]);
+  expect(told().map((one) => [one.title, one.body])).toEqual([["2 个到价提醒", "BTC $52,000.00"]]);
   expect(saved("alerts").map((one: { on: boolean }) => one.on)).toEqual([false, false, true]);
   now.price = 39000;
   await go(M);
-  expect([told().length, told()[1]!.title, told()[1]!.body]).toEqual([2, "BTC 跌到 $40,000 了", "现在 $39,000.00"]);
+  expect([told().length, told()[1]!.title, told()[1]!.body]).toEqual([2, "BTC 已跌到 $40,000", "当前价格 $39,000.00"]);
   const before = quotes();
   await go(10 * M);
   expect([told().length, quotes()]).toEqual([2, before]);
@@ -118,7 +118,7 @@ test("Binance 说地区不能用：换 CoinPaprika，不再敲 Binance，写清�
   now.binance = 451;
   await run("board");
   await go(20_000);
-  expect([quotes(), app.shows("48,000.00"), app.shows("text:Powered by CoinPaprika"), app.shows("text:Binance 在你所在的地区用不了，先用 CoinPaprika 的价，约 10 分钟更新一次，提醒也会晚一些")]).toEqual([1, true, true, true]);
+  expect([quotes(), app.shows("48,000.00"), app.shows("text:Powered by CoinPaprika"), app.shows("text:Binance 在你所在的地区不可用，暂用 CoinPaprika 的价格，约 10 分钟更新一次，提醒可能延迟")]).toEqual([1, true, true, true]);
   await app.host.send("look", { chinese: true, bar: true } as never);
   await go(1000);
   expect(did["menuBar.set"]!.at(-1).tip.endsWith("Powered by CoinPaprika")).toBe(true);
@@ -133,9 +133,9 @@ test("刚换来源时，写着的还是 Binance 的价就说是 Binance", async 
   await run("board");
   now.binance = 451;
   await go(30_000);
-  expect(app.shows("text:价格来自 Binance，按 USDT 算，约等于美元")).toBe(true);
+  expect(app.shows("text:价格来自 Binance，以 USDT 计价，约等于美元")).toBe(true);
   await go(3 * M);
-  expect(app.shows("text:价格来自 CoinPaprika，按美元算，约 10 分钟更新一次")).toBe(true);
+  expect(app.shows("text:价格来自 CoinPaprika，以美元计价，约 10 分钟更新一次")).toBe(true);
 });
 test("Binance 让等：等够它说的时间再问", async () => {
   const { now, go, run, quotes } = await shown();
@@ -151,16 +151,16 @@ test("Binance 让等：等够它说的时间再问", async () => {
 test("删掉能放回原来的位置，提醒也回来；搜到同代号的写清楚，加得上", async () => {
   const { app, go, run, saved } = await shown({ alerts: [alert("a", 90000, true, "eth-ethereum")] });
   await run("board", { id: "eth-ethereum" });
-  await app.press("role:button[删掉]");
+  await app.press("role:button[移除]");
   await go(300);
   expect([saved("coins").length, saved("alerts").length]).toEqual([2, 0]);
   await app.press("role:button[撤销]");
   await go(300);
   expect([saved("coins").map((one: { symbol: string }) => one.symbol), saved("alerts").length]).toEqual([["BTC", "ETH", "SOL"], 1]);
-  await app.type("label:加一个币，搜代号或名字", "pepe");
+  await app.type("label:按代号或名称添加币种", "pepe");
   await go(1000);
   expect([app.shows("text:市值第 52，Binance 的 PEPE/USDT"), app.shows("text:市值第 900，价格来自 CoinPaprika，约 10 分钟更新一次")]).toEqual([true, true]);
-  await app.press("role:button[加上] >> nth=0");
+  await app.press("role:button[添加] >> nth=0");
   await go(300);
   expect(saved("coins").at(-1)).toMatchObject({ id: "pepe-pepe", pair: "PEPEUSDT" });
 });
@@ -174,12 +174,12 @@ test("拖动排序；写一个价就设好提醒，方向自己认", async () =>
   await app.type("id:alert", "4.5万");
   await go(100);
   expect(app.shows("text:跌到 $45,000 时提醒")).toBe(true);
-  await app.press("role:button[提醒我]");
+  await app.press("role:button[设置提醒]");
   await go(300);
   expect(saved("alerts")).toMatchObject([{ coin: "btc-bitcoin", price: 45000, above: false, on: true }]);
   await app.press("role:button[取消“跌到 $45,000”]");
   await go(300);
-  expect([saved("alerts"), app.shows("text:取消了 BTC 的提醒")]).toEqual([[], true]);
+  expect([saved("alerts"), app.shows("text:已取消 BTC 的提醒")]).toEqual([[], true]);
   await app.press("role:button[撤销]");
   await go(300);
   expect([saved("alerts").length, saved("coins").length]).toEqual([1, 3]);
@@ -189,25 +189,25 @@ test("显示人民币：没汇率先写美元并说明，到了就换；提醒�
   const { app, now, did, go, run, saved, told } = await shown({ prefs: { bar: [], bare: false, money: "CNY" }, alerts: [alert("a", 50000, true)] }, { bar: true });
   const bar = () => did["menuBar.set"]!.at(-1);
   await run("board", { id: "btc-bitcoin" });
-  expect([app.shows("text:$48,000.00"), app.shows("text:没取到人民币的汇率，先显示美元"), bar().parts[1].text]).toEqual([true, true, "BTC $48,000"]);
+  expect([app.shows("text:$48,000.00"), app.shows("text:无法获取人民币的汇率，暂时显示美元"), bar().parts[1].text]).toEqual([true, true, "BTC $48,000"]);
   // 写到一半汇率才到：还是美元
   await app.type("id:alert", "49000");
   now.rates = TABLE;
   await go(61_000);
   expect([app.shows("text:¥326,400"), app.shows("text:涨到 $49,000 时提醒"), bar().parts[1].text, bar().tip.includes("12 月 29 日")]).toEqual([true, true, "BTC ¥326,400", true]);
-  expect([app.shows("text:按欧洲央行 12 月 29 日的参考汇率换算，不是交易所的价"), app.shows("text:+1.50%")]).toEqual([true, true]);
-  await app.press("role:button[提醒我]");
+  expect([app.shows("text:按欧洲央行 12 月 29 日的参考汇率换算，并非交易所价格"), app.shows("text:+1.50%")]).toEqual([true, true]);
+  await app.press("role:button[设置提醒]");
   await go(300);
   await app.type("id:alert", "33万");
   await go(100);
-  await app.press("role:button[提醒我]");
+  await app.press("role:button[设置提醒]");
   await go(300);
   expect(saved("alerts")).toMatchObject([{ id: "a", price: 50000 }, { price: 49000, money: "USD" }, { price: 330000, money: "CNY", above: true }]);
   await go(M);
   expect(told()).toEqual([]);
   now.price = 48600; // 330,480 元，还不到 50,000 美元
   await go(M);
-  expect(told().map((one) => [one.title, one.body])).toEqual([["BTC 涨到 ¥330,000 了", "现在 ¥330,480，按 12 月 29 日的参考汇率算"]]);
+  expect(told().map((one) => [one.title, one.body])).toEqual([["BTC 已涨到 ¥330,000", "当前价格 ¥330,480，按 12 月 29 日的参考汇率计算"]]);
   expect(saved("alerts").map((one: { on: boolean }) => one.on)).toEqual([true, true, false]);
 });
 test("只用美元不问汇率；有按人民币设的提醒才问，没汇率不响", async () => {
@@ -228,5 +228,5 @@ test("菜单栏小窗打开时没有选中的，也没有焦点", async () => {
   await go(500);
   type Node = NonNullable<ReturnType<typeof app.accessibility>>;
   const flat = (node: Node | null): Node[] => (node ? [node, ...(node.children ?? []).flatMap(flat)] : []);
-  expect([app.shows("role:button[打开大窗口]"), flat(app.accessibility()).filter((n) => n.selected || (n as { focused?: boolean }).focused).length]).toEqual([true, 0]);
+  expect([app.shows("role:button[打开币价窗口]"), flat(app.accessibility()).filter((n) => n.selected || (n as { focused?: boolean }).focused).length]).toEqual([true, 0]);
 });

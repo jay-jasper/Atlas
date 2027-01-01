@@ -18,8 +18,8 @@ function Pages() {
       detail={(row) => (row.anchor ? row.page.name : "")}
       icon={(row) => <Image src={row.page.icon} style={{ width: 24, height: 24 }} />}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("找一项设置：录屏、键盘、登录项", "Find a setting: screen recording, keyboard")}
-      empty={pages() === null ? "" : say("系统设置里没有这一项", "Nothing in System Settings matches")}
+      placeholder={say("查找设置，例如录屏、键盘、登录项", "Find a setting, such as screen recording or keyboard")}
+      empty={pages() === null ? "" : say("系统设置里没有找到这一项", "Nothing in System Settings matches")}
       actions={(row) => [{ title: say("打开", "Open"), run: () => openPage(row) }]}
     />
   );

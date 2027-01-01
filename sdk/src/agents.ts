@@ -1,4 +1,4 @@
-// Claude Code 和 Codex 的会话现在怎样。要 `agents.hooks`，去掉自己加的不用。只有 Mac。
+// Claude Code 和 Codex 的会话现在怎样。要 `agents.hooks`，去掉自己加的不用。
 // 做法是在它们的设置里加几行钩子，加哪几行由 Atlas 定，工具看不到设置里的内容。Atlas 没开时钩子照样正常，不会报错。
 import { call } from "./host";
 import { listen } from "./job";
@@ -20,7 +20,7 @@ export interface AgentNote {
   /** 钩子的名字，例如 `PermissionRequest`、`Stop`；是 `Notification` 时，`kind` 是哪一种。 */
   event: string;
   kind: string;
-  /** 运行钩子的那个进程，会话在它上面几级，用 `processes.list({ near })` 往上找。 */
+  /** 运行钩子的那个进程，会话在它上面几级（Windows 上就是会话自己），用 `processes.list({ near })` 往上找。 */
   pid: number;
   folder: string;
   /** 什么时候，毫秒。 */

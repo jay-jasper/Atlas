@@ -40,12 +40,12 @@ type Side = "0" | "0.5" | "1";
 export function read(unit: Unit, values: string[], sides: [Side, Side]): Omit<Extract<Saved, { frame: unknown }>, "id" | "title"> | Omit<Extract<Saved, { size: unknown }>, "id" | "title"> | string {
   const n = values.map((v) => (v.trim() === "" ? NaN : Number(v.trim().replace(/%$/, ""))));
   const [x, y, w, h] = n as [number, number, number, number];
-  if (!(w > 0 && h > 0)) return say("宽和高要填大于 0 的数", "Width and height must be numbers above 0");
+  if (!(w > 0 && h > 0)) return say("宽和高必须大于 0", "Width and height must be numbers above 0");
   if (unit === "points") {
-    if (w > 20000 || h > 20000) return say("太大了", "That’s too big");
+    if (w > 20000 || h > 20000) return say("数值过大", "The value is too large");
     return { size: [Math.round(w), Math.round(h)], align: [Number(sides[0]), Number(sides[1])] };
   }
-  if (!(x >= 0 && y >= 0 && x + w <= 100 && y + h <= 100)) return say("加起来不能超过 100%", "It can’t go past 100%");
+  if (!(x >= 0 && y >= 0 && x + w <= 100 && y + h <= 100)) return say("总和不能超过 100%", "The total can’t exceed 100%");
   return { frame: [x / 100, y / 100, w / 100, h / 100] };
 }
 
@@ -72,19 +72,19 @@ export function Custom(props: { place: (saved: Saved) => Promise<void> }) {
   const save = async () => {
     const saved = current();
     if (!saved) return;
-    if (!saved.title) return toast(say("先起个名字", "Give it a name first"), true);
+    if (!saved.title) return toast(say("请先输入名称", "Enter a name first"), true);
     const front = await windows.front().catch(() => null);
     const area: Rect = front?.screens[front.screen]?.area ?? [0, 0, 1920, 1080];
-    if (!(await keep(saved, area))) return toast(say("没存成，最多存 100 条", "Couldn’t save. The limit is 100"), true);
+    if (!(await keep(saved, area))) return toast(say("未能保存，最多可保存 100 条", "Couldn’t save. The limit is 100"), true);
     title.set("");
-    toast(say(`已存成命令“${saved.title}”，可以搜到，也能设快捷键`, `Saved “${saved.title}”. You can search for it or give it a shortcut`));
+    toast(say(`已存为命令“${saved.title}”，可以搜索或设置快捷键`, `Saved “${saved.title}”. You can search for it or give it a shortcut`));
   };
   const remove = async (saved: Saved) => {
-    if (!(await forget(saved.id))) toast(say("没删成，再试一次", "Couldn’t delete it. Try again"), true);
+    if (!(await forget(saved.id))) toast(say("未能删除，请重试", "Couldn’t delete it. Try again"), true);
   };
   effect(() => setChrome({
     title: say("自定义位置", "Custom position"), search: false,
-    actions: [{ title: say("放过去", "Place window"), run: go }, { title: say("存成命令", "Save as command"), shortcut: "mod+s", run: save }],
+    actions: [{ title: say("放置窗口", "Place window"), run: go }, { title: say("存为命令", "Save as command"), shortcut: "mod+s", run: save }],
   }));
   const switchTo = (next: Unit) => {
     if (next === unit()) return;
@@ -105,23 +105,23 @@ export function Custom(props: { place: (saved: Saved) => Promise<void> }) {
       </View>
       <If when={unit() === "percent"} else={
         <View style={{ flexDirection: "row", gap: 24 }}>
-          <Field label={say("左右", "Across")}>
-            <Choices label={say("左右", "Across")} value={across()} onChange={(v) => across.set(v)} options={[{ value: "0", title: say("靠左", "Left") }, { value: "0.5", title: say("居中", "Center") }, { value: "1", title: say("靠右", "Right") }]} />
+          <Field label={say("水平位置", "Horizontal")}>
+            <Choices label={say("水平位置", "Horizontal")} value={across()} onChange={(v) => across.set(v)} options={[{ value: "0", title: say("靠左", "Left") }, { value: "0.5", title: say("居中", "Center") }, { value: "1", title: say("靠右", "Right") }]} />
           </Field>
-          <Field label={say("上下", "Down")}>
-            <Choices label={say("上下", "Down")} value={down()} onChange={(v) => down.set(v)} options={[{ value: "0", title: say("靠上", "Top") }, { value: "0.5", title: say("居中", "Center") }, { value: "1", title: say("靠下", "Bottom") }]} />
+          <Field label={say("垂直位置", "Vertical")}>
+            <Choices label={say("垂直位置", "Vertical")} value={down()} onChange={(v) => down.set(v)} options={[{ value: "0", title: say("靠上", "Top") }, { value: "0.5", title: say("居中", "Center") }, { value: "1", title: say("靠下", "Bottom") }]} />
           </Field>
         </View>
       }>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ flex: 1 }}><TextField label={say("离左边（%）", "From the left (%)")} value={x()} onChange={(v) => x.set(v)} testID="x" /></View>
-          <View style={{ flex: 1 }}><TextField label={say("离上边（%）", "From the top (%)")} value={y()} onChange={(v) => y.set(v)} testID="y" /></View>
+          <View style={{ flex: 1 }}><TextField label={say("距左边缘（%）", "From the left (%)")} value={x()} onChange={(v) => x.set(v)} testID="x" /></View>
+          <View style={{ flex: 1 }}><TextField label={say("距上边缘（%）", "From the top (%)")} value={y()} onChange={(v) => y.set(v)} testID="y" /></View>
         </View>
       </If>
-      <TextField label={say("名字", "Name")} note={say("存成命令时用", "Used when you save it as a command")} value={title()} onChange={(v) => title.set(v)} testID="title" />
+      <TextField label={say("名称", "Name")} note={say("存为命令时使用", "Used when you save it as a command")} value={title()} onChange={(v) => title.set(v)} testID="title" />
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Button title={say("放过去", "Place window")} onPress={() => void go()} />
-        <Button title={say("存成命令", "Save as command")} onPress={() => void save()} />
+        <Button title={say("放置窗口", "Place window")} onPress={() => void go()} />
+        <Button title={say("存为命令", "Save as command")} onPress={() => void save()} />
       </View>
       <Each of={all()} key={(s) => s.id}>
         {(saved) => (

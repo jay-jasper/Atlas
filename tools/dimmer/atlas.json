@@ -5,15 +5,15 @@
     "en": "Focus dimmer"
   },
   "summary": {
-    "zh": "只有当前窗口是亮的",
+    "zh": "只让当前窗口保持明亮",
     "en": "Only the window you’re using stays bright"
   },
   "about": {
-    "zh": "只让正在用的窗口亮着，别的都压暗，少分心。\n\n有多暗由你调，也能设成 Atlas 一打开就这样。",
+    "zh": "让正在使用的窗口保持明亮，其他部分都压暗，减少分心。\n\n压暗程度可以调整，也可以设置为 Atlas 打开时自动开启。",
     "en": "Keep the window you’re working in bright and dim everything else.\n\nChoose how dark it gets, or have it start whenever Atlas opens."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "desktop",
   "platforms": [
     "macos",
@@ -40,50 +40,44 @@
   ],
   "settings": [
     {
-      "id": "dark",
-      "type": "select",
+      "id": "depth",
+      "type": "number",
       "title": {
-        "zh": "多暗",
-        "en": "How dark"
+        "zh": "压暗程度（10 到 90）",
+        "en": "Dimming level (10 to 90)"
       },
-      "default": "0.45",
-      "options": [
-        {
-          "value": "0.25",
-          "title": {
-            "zh": "淡",
-            "en": "Light"
-          }
-        },
-        {
-          "value": "0.45",
-          "title": {
-            "zh": "中",
-            "en": "Medium"
-          }
-        },
-        {
-          "value": "0.7",
-          "title": {
-            "zh": "深",
-            "en": "Dark"
-          }
-        }
-      ]
+      "default": 45
     },
     {
       "id": "on",
       "type": "switch",
       "title": {
-        "zh": "Atlas 打开时就压暗",
+        "zh": "Atlas 打开时自动压暗",
         "en": "Dim when Atlas starts"
       },
       "default": false
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击打开或关闭压暗，打开时旁边显示压暗程度。打开后，在图标上滚动可以调整，向上更暗",
+      "en": "Click to turn dimming on or off. A bar next to the icon shows the level. While it’s on, scroll on the icon to adjust it. Scroll up for darker"
+    },
+    "hears": [
+      "scroll"
+    ],
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "power"
+      }
+    ]
+  },
   "permissions": {
     "overlay": {
-      "zh": "在最前面那个窗口后面铺一层暗色",
+      "zh": "在最前面的窗口后面添加一层暗色",
       "en": "Puts a dark layer behind the window in front"
     }
   }

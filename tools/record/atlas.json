@@ -5,12 +5,12 @@
     "en": "Screen recorder"
   },
   "summary": {
-    "zh": "录一块、一个窗口或整屏，录完剪一剪，点过的地方自动放大",
+    "zh": "录制区域、窗口或整个屏幕，录完可剪辑，点击过的位置自动放大",
     "en": "Record an area, a window or the whole screen, then edit it with automatic zooms"
   },
   "about": {
-    "zh": "按快捷键，屏幕上摆出上次框的那块，下面一条能换成窗口或整屏、挑麦克风，看得到麦克风有没有声音。按回车开始，倒计时的时候按 Esc 还能反悔。\n\n只录一个窗口时，它被别的窗口挡住、被挪走都照样录。中途可以暂停、记章节，说错了就重来，不要的那段还找得回来。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n剪辑台里，中间哪段不要就剪掉，没动静的停顿一键收紧，慢的地方快放；点过的地方自动放大，光标画大一点，再换个背景。预览有声音，原来的录像不动，成片存在旁边。\n\n在 Mac 上能带上摄像头，单独存一份，录完还能换地方、换大小、换形状，或者藏起一段。电脑的声音和麦克风各调各的。不想让人看到的地方，遮住一块，模糊或者实色都行。\n\n录过的都在录像库里，随时回去再剪。",
-    "en": "Press the shortcut and the last area you recorded is laid out on screen. A small bar lets you switch to a window or the whole screen and pick a microphone, with a live level so you know it’s working. Press Return to start. During the countdown, Esc still calls it off.\n\nA single window keeps recording even when it’s covered or moved. Pause, add chapters or start over as you go. You can get back takes you discard.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nIn the editor, cut out any part you don’t want, tighten silent pauses in one click and speed up the slow bits. It zooms in where you clicked, enlarges the pointer and changes the backdrop. The preview has sound, the original stays untouched and the finished video is saved next to it.\n\nOn a Mac you can add your camera. It’s saved separately, so you can move it, resize it, change its shape or hide it for a while afterwards. Computer audio and your microphone each have their own volume. Cover anything private with a blur or a solid color.\n\nEverything you’ve recorded is in the library, ready to edit again."
+    "zh": "按快捷键后，屏幕上会显示上次框选的区域，下方的工具条可以切换为窗口或整个屏幕，选择麦克风，并实时显示麦克风音量。按回车开始，倒计时期间可以按 Esc 取消。\n\n录制单个窗口时，窗口被遮挡或移动都不受影响。录制中可以暂停、添加章节，说错了可以重新录制，放弃的片段仍可找回。\n\n录像边录边保存，即使断电或程序退出，之前的内容也不会丢失。\n\n在剪辑台里，可以删除不需要的片段，一键剪掉没有声音的停顿，加快较慢的部分；点击过的位置自动放大，还可以放大光标、更换背景。预览带声音，原录像保持不变，成片保存在旁边。\n\n在 Mac 上可以同时录制摄像头，画面单独保存，录完后仍可调整位置、大小和形状，或隐藏一段。电脑的声音和麦克风的音量分别调节。不想公开的内容可以用模糊或纯色遮挡。\n\n所有录像都在录像库里，随时可以再次剪辑。",
+    "en": "Press the shortcut and the last area you recorded is laid out on screen. A small bar lets you switch to a window or the whole screen and pick a microphone, with a live level so you know it’s working. Press Return to start. During the countdown, press Esc to cancel.\n\nA single window keeps recording even when it’s covered or moved. Pause, add chapters or start over as you go. Discarded takes can be recovered.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nIn the editor, cut out any part you don’t want, tighten silent pauses in one click and speed up the slow bits. It zooms in where you clicked, enlarges the pointer and changes the backdrop. The preview has sound, the original stays untouched and the finished video is saved next to it.\n\nOn a Mac you can add your camera. It’s saved separately, so you can move it, resize it, change its shape or hide it for a while afterwards. Computer audio and your microphone each have their own volume. Cover anything private with a blur or a solid color.\n\nEverything you’ve recorded is in the recording studio, ready to edit again."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -77,8 +77,8 @@
     "icon": "assets/bar.svg",
     "command": "record",
     "note": {
-      "zh": "点一下选录哪里，录着时写着时间，再点一下停",
-      "en": "Click to choose what to record. While recording it shows the time, and a click stops it"
+      "zh": "点击以选择录制范围。录制时显示时长，再次点击即可停止。",
+      "en": "Click to choose what to record. While recording, it shows the elapsed time. Click again to stop."
     },
     "menu": [
       {
@@ -128,7 +128,7 @@
     {
       "id": "area",
       "title": {
-        "zh": "录一块区域",
+        "zh": "录制区域",
         "en": "Record an area"
       },
       "icon": "assets/area.svg",
@@ -143,7 +143,7 @@
     {
       "id": "window",
       "title": {
-        "zh": "录一个窗口",
+        "zh": "录制窗口",
         "en": "Record a window"
       },
       "icon": "assets/window.svg",
@@ -159,7 +159,7 @@
     {
       "id": "screen",
       "title": {
-        "zh": "录整块屏幕",
+        "zh": "录制整个屏幕",
         "en": "Record the whole screen"
       },
       "icon": "assets/screen.svg",
@@ -174,8 +174,8 @@
     {
       "id": "again",
       "title": {
-        "zh": "照上次的再录",
-        "en": "Record the same again"
+        "zh": "按上次的设置录制",
+        "en": "Record with the last settings"
       },
       "icon": "assets/again.svg",
       "keywords": [
@@ -216,7 +216,7 @@
     {
       "id": "mark",
       "title": {
-        "zh": "录屏时记一个章节",
+        "zh": "录屏时添加章节",
         "en": "Add a chapter while recording"
       },
       "icon": "assets/mark.svg",
@@ -230,8 +230,8 @@
     {
       "id": "restart",
       "title": {
-        "zh": "重来，不要刚录的",
-        "en": "Start the recording over"
+        "zh": "放弃当前录像并重新录制",
+        "en": "Discard and start over"
       },
       "icon": "assets/restart.svg",
       "keywords": [
@@ -245,7 +245,7 @@
     {
       "id": "drop",
       "title": {
-        "zh": "不要正在录的这段",
+        "zh": "放弃当前录像",
         "en": "Discard this recording"
       },
       "icon": "assets/drop.svg",
@@ -263,7 +263,7 @@
       "id": "studio",
       "title": {
         "zh": "录像库",
-        "en": "Recording studio"
+        "en": "Recording library"
       },
       "mode": "window",
       "icon": "assets/studio.svg",
@@ -318,15 +318,15 @@
   ],
   "permissions": {
     "program": {
-      "zh": "录屏幕、声音，你选了才录麦克风，在 Mac 上还有摄像头；列出“图片/Atlas”里的录像，把剪好的存在旁边",
-      "en": "Records the screen and sound, plus the microphone if you choose it, and the camera on a Mac. Lists the videos in Pictures/Atlas and saves edited ones next to them"
+      "zh": "录制屏幕和声音，仅在你选择时录制麦克风，在 Mac 上还包括摄像头；列出“图片/Atlas”里的录像，并将剪辑好的视频保存在旁边",
+      "en": "Records the screen and sound, plus the microphone if you choose it, and the camera on a Mac. Lists the videos in Pictures/Atlas and saves edited ones next to them."
     },
     "tools.open": {
-      "zh": "把录像交给视频处理，转 GIF 或者压小",
-      "en": "Hands a recording to Video tools to make a GIF or shrink it"
+      "zh": "将录像发送到“视频处理”，转为 GIF 或压缩",
+      "en": "Sends a recording to Video tools to make a GIF or compress it"
     },
     "selection.read": {
-      "zh": "剪你选中的录像",
+      "zh": "剪辑你选中的录像",
       "en": "Edits the recording you selected"
     }
   }

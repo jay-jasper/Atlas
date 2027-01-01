@@ -115,7 +115,7 @@ impl Drawing {
     }
     fn help(&mut self, seconds: f64) {
         let screen = screen_at(mouse());
-        self.hint.show(words("P 画笔　H 荧光笔　A 箭头　L 直线　R 方框　O 圆　T 文字　N 编号\n1–6 换颜色　+ − 粗细　Ctrl+Z 撤销　Backspace 全清　? 再看一次　Esc 退出", "P Pen   H Highlighter   A Arrow   L Line   R Box   O Ellipse   T Text   N Number\n1–6 Color   + − Width   Ctrl+Z Undo   Backspace Clear   ? Help   Esc Quit"),
+        self.hint.show(words("P 画笔　H 荧光笔　A 箭头　L 直线　R 方框　O 圆　T 文字　N 编号\n1–6 颜色　+ − 粗细　Ctrl+Z 撤销　Backspace 清空　? 帮助　Esc 退出", "P Pen   H Highlighter   A Arrow   L Line   R Box   O Ellipse   T Text   N Number\n1–6 Color   + − Width   Ctrl+Z Undo   Backspace Clear   ? Help   Esc Quit"),
             Some(at(screen.work.middle().x, screen.work.bottom() - 60.0 * screen.scale)), seconds);
     }
     fn draw(&mut self, n: usize, dirty: Option<Area>) {

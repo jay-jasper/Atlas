@@ -20,7 +20,7 @@ export function Prefs() {
   return (
     <Desk>
       <TitleBar style={{ height: 52, paddingLeft: 98, paddingRight: 16, alignItems: "center" }}>
-        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("屏幕标尺的设置", "Screen ruler settings")}</Text>
+        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("屏幕标尺设置", "Screen ruler settings")}</Text>
         <Act title={say("权限和卸载", "Permissions and uninstall")} symbol="arrow.up.forward" onPress={openInAtlas} />
       </TitleBar>
       <Scroll style={{ flex: 1 }}>
@@ -43,8 +43,8 @@ function Units() {
   const End = () => <View style={{ width: 1.5, height: 12, backgroundColor: accent() }} />;
   return (
     <View style={{ gap: 9 }}>
-      <Head>{say("量的时候先用", "Start measuring in")}</Head>
-      <View role="radiogroup" accessibilityLabel={say("量的时候先用", "Start measuring in")} style={{ flexDirection: "row", gap: 12 }}>
+      <Head>{say("默认单位", "Default unit")}</Head>
+      <View role="radiogroup" accessibilityLabel={say("默认单位", "Default unit")} style={{ flexDirection: "row", gap: 12 }}>
         <Each of={kinds} key={(k) => k.id}>
           {(kind) => (
             <Card title={kind().title()} on={now() === kind().id} choose={() => void saveSetting("unit", kind().id)}>
@@ -60,7 +60,7 @@ function Units() {
           )}
         </Each>
       </View>
-      <Note>{say("量的时候按 P 随时换。高分屏上一个点是两个像素。点一下留在屏幕上接着量，按 esc 一下全清掉，双击或回车复制", "Press P while measuring to switch. On a Retina display one point is two pixels. Click to keep a measurement on screen and go on, press Esc to clear them all, double-click or press Return to copy")}</Note>
+      <Note>{say("测量时按 P 可随时切换单位。高分辨率屏幕上一个点等于两个像素。点击可将结果留在屏幕上并继续测量，按 Esc 全部清除，双击或按回车复制。", "Press P while measuring to switch. On a Retina display one point is two pixels. Click to keep a measurement on screen and go on, press Esc to clear them all, double-click or press Return to copy.")}</Note>
     </View>
   );
 }
@@ -68,12 +68,12 @@ function Units() {
 /** 一块屏幕，中间是框，框外压暗，和真的画出来一样。 */
 function Lines() {
   const now = () => setting<string>("lines") ?? "none";
-  const kinds = [{ id: "none", title: () => say("不画", "Nothing") }, { id: "thirds", title: () => say("三分线", "Thirds") }, { id: "center", title: () => say("中线", "Center lines") }, { id: "safe", title: () => say("安全区", "Safe area") }];
+  const kinds = [{ id: "none", title: () => say("无", "None") }, { id: "thirds", title: () => say("三分线", "Thirds") }, { id: "center", title: () => say("中线", "Center lines") }, { id: "safe", title: () => say("安全区", "Safe area") }];
   const cuts: Record<string, `${number}%`[]> = { thirds: ["33.33%", "66.67%"], center: ["50%"] };
   return (
     <View style={{ gap: 9 }}>
-      <Head>{say("参考框里再画", "Inside the frame")}</Head>
-      <View role="radiogroup" accessibilityLabel={say("参考框里再画", "Inside the frame")} style={{ flexDirection: "row", gap: 12 }}>
+      <Head>{say("框内参考线", "Guides inside the frame")}</Head>
+      <View role="radiogroup" accessibilityLabel={say("框内参考线", "Guides inside the frame")} style={{ flexDirection: "row", gap: 12 }}>
         <Each of={kinds} key={(k) => k.id}>
           {(kind) => (
             <Card title={kind().title()} on={now() === kind().id} choose={() => void saveSetting("lines", kind().id)}>
@@ -94,7 +94,7 @@ function Lines() {
           )}
         </Each>
       </View>
-      <Note>{say("运行“显示宽高比参考框”挑比例。正画着的时候在这里换，屏幕上马上跟着变", "Run “Show an aspect ratio frame” to choose a ratio. Change this while a frame is showing and it updates right away")}</Note>
+      <Note>{say("运行“显示宽高比参考框”可选择比例。参考框显示时，在这里更改会立即生效。", "Run “Show an aspect ratio frame” to choose a ratio. Change this while a frame is showing and it updates right away.")}</Note>
     </View>
   );
 }

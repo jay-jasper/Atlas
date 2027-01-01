@@ -55,7 +55,7 @@ func setProxy(_ job: Job) throws -> Any {
         jobs = ["-setwebproxystate", "-setsecurewebproxystate", "-setsocksfirewallproxystate", "-setautoproxystate"].map { [$0, name, "off"] }
     }
     if let skip = (d["skip"] as? [String])?.filter({ !$0.hasPrefix("-") }) { jobs.append(["-setproxybypassdomains", name] + (skip.isEmpty ? ["Empty"] : skip)) }
-    try change(jobs, why: job.words("Atlas 要改代理设置", "Atlas wants to change the proxy settings"))
+    try change(jobs, why: job.words("Atlas 要修改代理设置", "Atlas wants to change the proxy settings"))
     let now = try proxy(name)
     let same = { (key: String, port: Int) -> Bool in
         let p = now[key] as! [String: Any]

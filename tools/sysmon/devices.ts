@@ -47,7 +47,7 @@ export async function ask(): Promise<void> {
     const now = (await system.devices()).map((d) => ({ ...d, at: Date.now() }));
     await seen.set([...now, ...untracked(seen).filter((s) => !now.some((d) => d.name === s.name))]);
     missing.set("");
-    if (!quiet()) for (const d of low(now, Number(setting("deviceLow") ?? 20), told)) void notify({ id: `device ${d.name}`, title: say(`${d.name} 电量低`, `${d.name} is low`), body: levels(d), command: "devices" });
+    if (!quiet()) for (const d of low(now, Number(setting("deviceLow") ?? 20), told)) void notify({ id: `device ${d.name}`, title: say(`${d.name} 电量低`, `${d.name} battery is low`), body: levels(d), command: "devices" });
   } catch (error) {
     missing.set((error as Error).message);
   }

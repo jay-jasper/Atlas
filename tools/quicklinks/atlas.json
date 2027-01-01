@@ -5,15 +5,15 @@
     "en": "Quick links"
   },
   "summary": {
-    "zh": "带参数的网址，一个词就能搜",
-    "en": "Turn any URL into a search command"
+    "zh": "把常用网址变成搜索命令",
+    "en": "Turn web addresses you use often into search commands"
   },
   "about": {
-    "zh": "常查的网站，把搜索词的位置空出来存一次，以后打一个词就直达结果。\n\n文件夹和应用也能存。",
-    "en": "Save a site you search often with a gap for the search term, and jump straight to the results next time.\n\nFolders and apps work too."
+    "zh": "保存常用网站的搜索网址，并标出搜索词的位置，以后输入关键词即可直达结果。\n\n文件夹和应用也可以保存。",
+    "en": "Save the search address of a site you use often and mark where the search term goes. Next time, type a term to go straight to the results.\n\nYou can save folders and apps too."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "launcher",
   "platforms": [
     "macos",
@@ -64,25 +64,46 @@
       "hidden": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "点击列出快捷链接，常用的在前，选一个即可打开",
+      "en": "Click to list your quick links, most used first, and choose one to open it"
+    },
+    "menu": [
+      {
+        "command": "all",
+        "symbol": "list.bullet",
+        "title": {
+          "zh": "查看全部",
+          "en": "Show all"
+        }
+      },
+      {
+        "command": "new",
+        "symbol": "plus"
+      }
+    ]
+  },
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you choose"
     },
     "clipboard.read": {
-      "zh": "填进 {剪贴板}",
-      "en": "Fills in {clipboard}"
+      "zh": "填写链接中的 {剪贴板}",
+      "en": "Fills in {clipboard} in your links"
     },
     "selection.read": {
-      "zh": "填进 {选中内容}",
-      "en": "Fills in {selection}"
+      "zh": "填写链接中的 {选中内容}",
+      "en": "Fills in {selection} in your links"
     },
     "links.visit": {
-      "zh": "打开你存的网址和文件夹",
+      "zh": "打开你保存的网址和文件夹",
       "en": "Opens the links and folders you saved"
     },
     "apps.open": {
-      "zh": "打开你存的应用",
+      "zh": "打开你保存的应用",
       "en": "Opens the apps you saved"
     }
   }

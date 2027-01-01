@@ -27,19 +27,19 @@ pub fn partners(file: &Path) -> Vec<PathBuf> {
 /// 没有这个文件是空的；坏了就说坏了，不当成没有。
 pub fn read_json(file: &Path) -> Result<Value> {
     if !file.exists() { return Ok(json!({})) }
-    serde_json::from_slice(&fs::read(file)?).ok().filter(Value::is_object).ok_or_else(|| Problem::new(format!("数据坏了：{}", name_of(file)), format!("Damaged data: {}", name_of(file))))
+    serde_json::from_slice(&fs::read(file)?).ok().filter(Value::is_object).ok_or_else(|| Problem::new(format!("数据已损坏：{}", name_of(file)), format!("Damaged data: {}", name_of(file))))
 }
 /// 改名，扩展名不变，旁边的几份一起。返回新的位置。
 pub fn rename(file: &Path, name: &str) -> Result<PathBuf> {
     let name = name.trim();
     if name.is_empty() || name.starts_with('.') || name.ends_with('.') || name.chars().any(|c| "\\/:*?\"<>|".contains(c) || c.is_control()) {
-        return Err(Problem::new("名字不能空着，不能用点开头或结尾，也不能有 \\ / : * ? \" < > |", "The name can’t be empty, start or end with a period, or contain \\ / : * ? \" < > |"));
+        return Err(Problem::new("名称不能为空，不能以点开头或结尾，也不能包含 \\ / : * ? \" < > |", "The name can’t be empty, start or end with a period, or contain \\ / : * ? \" < > |"));
     }
     let next = file.with_file_name(format!("{name}.{}", file.extension().unwrap_or_default().to_string_lossy()));
     if next == file { return Ok(next) }
     // 只改大小写时，系统会说“已经有了”，其实就是它自己
     let same = next.to_string_lossy().to_lowercase() == file.to_string_lossy().to_lowercase();
-    if !same && next.exists() { return Err(Problem::new(format!("已经有一段叫“{name}”"), format!("There’s already a recording named “{name}”"))) }
+    if !same && next.exists() { return Err(Problem::new(format!("已有名为“{name}”的录像"), format!("There’s already a recording named “{name}”"))) }
     fs::rename(file, &next)?;
     for (old, new) in partners(file).into_iter().zip(partners(&next)) {
         // 这个名字没有录像，还剩下的就是没主的，不能配给这一段

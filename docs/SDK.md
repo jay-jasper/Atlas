@@ -17,6 +17,9 @@
 | `files.save(name, text)` | 弹窗选个位置存；取消是 `null`。 |  |
 | `files.reveal(path)` | 在访达里显示。都不在了是 `false`。只有用户刚用过这个工具才行。 |  |
 | `files.launch(path, app?)` | 用默认的应用打开，或者用 `app`（应用的编号或位置，`text-editor` 是默认的文字编辑器）。没有 `app` 时不打开程序和脚本。只有用户刚用过这个工具才行。 | **`files.read:文件夹`** |
+| `files.print(path)` | 打开系统的打印窗口，由用户按打印；交给打印机了是 `true`，取消是 `false`。认 PDF、图片、文字，别的抛 `unsupported`。只有 Mac，而且用户刚用过这个工具才行。 | **`files.read:文件夹`** |
+| `files.tags(paths)` | 访达的标签，和 `paths` 一一对应；文件没有了的是 `null`。只有 Mac。 | **`files.read:文件夹`** |
+| `files.setTags(path, tags)` | 整个换成这几个标签，空的是全去掉；返回写进去的。颜色由访达按名字配。要能写这个文件。只有 Mac。 | **`files.write:文件夹`** |
 | `files.read(path, { as, mask }?)` | 文字文件，自动认 UTF-8、UTF-16、GBK。最多 16 MB，再大的用 `lines` 或者 `part`。 读成现成的数据，空文件是 `null`，写坏了抛 `failed`、`detail` 是 `line 3`。 编程助手那些夹着密钥的设置（`~/.claude.json`、`.mcp.json`、`~/.codex/config.toml` 等）只有写了 `mask` 才能读： 认得的几处照样给，密钥换成 `••••••`，不给看的写成 `…`。 | **`files.read:文件夹`** |
 | `files.header(path)` | Markdown 和它开头用 `---` 夹着的那段。`wrong` 是那段写坏了，在第几行；没有那段时 `fields` 是 `null`。 | **`files.read:文件夹`** |
 | `files.readSeen(path)` | 读文字，并给出这一份的 SHA-256：以后要确认“还是用户看过的那一版”就用它。 | **`files.read:文件夹`** |
@@ -50,6 +53,10 @@
 | `files.weigh({ places, sweep }, { start, some })` | 几处地方各多大，量好几处说几处。`places` 一项可以有好几处，一项里面归别项的不重复算；`cache:编号` 是 Atlas 认得的一种缓存。 `sweep` 是一个文件夹里每一样各算各的，编号是 `at.` 加位置。`start` 说有几处、单子的指纹、有没有“完全磁盘访问”。 | **`files.scan`** |
 | `files.space(path?, { system }?)` | 磁盘一共多大、还剩多少（和访达说的一样）。`system` 加上系统单独放的几个卷和有几个本机快照，要多等一会儿。 | **`files.scan`** |
 
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `table.open(from, options?)` | 打开一张表：文件的位置，或者现成的一段文字。读好了才返回，大的要等几秒，`stop()` 是不等了。编码、分隔符自动认，也能在 `options` 里写明。 Excel 文件抛 `failed: table.excel`，要先另存成 CSV。返回的 `view`、`rows`、`find`、`cell`、`text`、`copy`、`export` 见 `TableSheet`，导出要能写那个文件夹。用完要 `close()`。 | **`files.read:文件夹`** |
+
 能自动重建的缓存。有哪几种、在哪由 Atlas 定，工具只说编号。Windows 上还没有。
 
 | 写法 | 做什么 | 要的权限 |
@@ -63,7 +70,7 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `image.cutout(from)` | 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。只有 Mac。 | **`files.read:文件夹`** |
+| `image.cutout(from, options?)` | 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。 Windows 上第一次要下载约 117 MB 的模型：没写 `download` 就抛 `failed`、`detail` 是 `cutout.download`，用户点了下载再带着它来一次，`onProgress` 是下到哪了。 | **`files.read:文件夹`** |
 | `image.info(from)` | 多少像素，已经算上转正；`count` 是动图有几张。 | **`files.read:文件夹`** |
 | `image.colors(from, count?)` | 主要的几种颜色，写成 `oklab(…)`，`part` 是各占多少。 | **`files.read:文件夹`** |
 | `image.write(from, { x, y, width, height, line, text })` | 把图上的字换掉，写在原来的位置。`x`、`y`、`width`、`height` 是占图的比例，`line` 是原来一行占图高的多少。 | **`files.read:文件夹`** |
@@ -80,8 +87,6 @@
 | `vision.makeCode(text, size?)` | 画二维码，边长大约 `size` 个像素。内容太长抛 `limit`。 |  |
 | `vision.showCode(text, size?)` | 同上，给 `<Image src>` 直接显示，不写进硬盘。密钥这类内容用它。 |  |
 
-用户在屏幕上选。都只有刚用过这个工具才行，按 `Esc` 是 `null`。
-
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
 | `screen.pick()` | 框一块。要 `screen.capture`。 | **`screen.capture`** |
@@ -91,6 +96,10 @@
 | `screen.measure({ unit }?)` | 用户在定住的屏幕上量间距、框大小，能连着量几段，按 `P` 换单位。画面不给工具，只给量出来的。 要 `screen.capture`。 | **`screen.capture`** |
 | `screen.guides(options, onEnd?)` | 在指针所在的屏上画一个比例框，框外压暗；鼠标穿得过去，截屏录屏里没有它（Windows 10 2004 以前的录得到）。用 `set` 换样子。要 `overlay`。 | `overlay` |
 | `screen.zoom(onClose?)` | 定住屏幕，用户自己放大、在上面画，按 `Esc` 收起。画面不给工具。`onClose` 没有 `why` 就是用户收起的。要 `screen.capture`。 | **`screen.capture`** |
+| `screen.shot(options?)` | 拍一张，`Held` 由 Atlas 拿着，要留着用 `keep`。Atlas 自己的窗口不拍进去（Windows 上只有录屏标记做得到）。要 `screen.capture`。 | **`screen.capture`** |
+| `screen.scroll({ area }?)` | 滚动截图：用户框一块，再往下滚（也能点“自动滚”），拼成一张长图；不要了是 `null`。顶栏、侧栏这些不跟着滚的只留一份。 已经知道是哪块的写 `area`，就不用再框；长和宽都不到 60 点的抛 `failed: area`。只有用户刚用过这个工具才行。要 `screen.capture`。 | **`screen.capture`** |
+| `screen.record(options, { onState }?)` | 录屏，存成 MP4，长边最多 3840。录的时候那块屏的角上一直有一个标记：哪个工具在录、录了多久、“停止”。工具关不掉也挪不走它，录像里没有它（Windows 10 2004 以前的录得到）。 边录边写进硬盘，断电、Atlas 关了、程序崩了，用 `recover` 找回，最多少最后几秒。录屏单独在一个程序里做，别的工具出错不影响它。 太小的一块抛 `failed: area`，盘快满了抛 `limit: disk`。要 `screen.capture`，录声音另要 `audio.system`、`microphone`。 | **`files.write:文件夹`**、**`screen.capture`** |
+| `screen.recover({ folder })` | 上次没录完的存好，返回存在哪；没有是空的。只找这个工具自己录在这个文件夹里的。工具打开时叫一次，录到一半断了也叫一次。要 `screen.capture`。 | **`files.write:文件夹`**、**`screen.capture`** |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -115,11 +124,11 @@
 | `speech.ready({ language, text })` | 准备得怎么样了，只问，不下载、不弹窗。没写 `language` 就看 `text` 是哪种。`pack` 是识别包，`mic` 是系统许没许麦克风，`ask` 是还没问过。 |  |
 | `speech.fetch(language, options?)` | 下载识别包。 |  |
 | `speech.listen(options)` | 听。给 `from` 是边听边给字，要 `microphone` 或 `audio.system`；给 `file` 是听完一个声音或视频文件，要能读它。 单独在一个程序里做，别的工具出错不影响它。 | **`files.read:文件夹`** |
-| `speech.dictate(look, options)` | 语音输入：按住一个键说，松开就打到光标处，按键和识别都在本机当场做。密码框里不听；说话时换了应用就不打，放进剪贴板。 工具只收到说完的话。要 `microphone` 和 `text.insert`，叫它就停。 |  |
+| `speech.dictate(look, options)` | 语音输入：按住一个键说，松开就打到光标处，按键和识别都在本机当场做。密码框里不听；说话时换了应用就不打，放进剪贴板。 工具只收到说完的话。要 `microphone` 和 `text.insert`，叫它就停。 Windows 上没下载过识别包时不会自己下载，开始说时给 `onTrouble`；先看 `speech.ready`，让用户点了再用 `speech.fetch` 下载。 |  |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `language.translate(texts, options)` | 翻译，和 `texts` 一一对应，没有字的几段照原样。要 macOS 15。`stop()` 停下，已经给的还在。 没成的 `detail`：`translate.unknown` 不知道原文是哪种，`translate.same` 两边一样，`translate.pair` 系统不会翻，`translate.download` 要先下载。 |  |
+| `language.translate(texts, options)` | 翻译，和 `texts` 一一对应，没有字的几段照原样。Mac 上要 macOS 15。`stop()` 停下，已经给的还在。 没成的 `detail`：`translate.unknown` 不知道原文是哪种，`translate.same` 两边一样，`translate.pair` 系统不会翻，`translate.download` 要先下载。 |  |
 | `language.detect(text)` | 是哪种语言，例如 `zh-Hans`、`en`；认不出是 `null`。 |  |
 | `language.sentences(text)` | 切成一句一句，给 `speech.say`。PDF 里断开的行接上，网址念成“链接”，中文里夹着的整句英文用英文的声音。 |  |
 | `language.define(word)` | 系统词典里的释义，一整段没有换行；没有这个词是 `null`。 |  |
@@ -129,6 +138,7 @@
 |---|---|---|
 | `sounds.names()` | 有哪些，例如 `Glass`；Windows 上是另一批，例如 `Windows Notify`。 |  |
 | `sounds.play(name, { quiet }?)` | 响一下。`system` 是用户自己选的那个；`quiet` 是开着专注模式就不响。返回响了没有。Mac 上等响完才答，Windows 上开始响就答。 |  |
+| `sounds.keys(options, onEnd?)` | 打字时有声音，按住不放只响一声。全电脑同时只有一份，后来的工具换掉先来的，先来的 `onEnd` 收到 `failed:replaced`。 系统要给“辅助功能”权限，没给会带用户去开，开了自己接上。文件打不开也从 `onEnd` 说，用 `why` 写成话。 | **`files.read:文件夹`**、**`input.sound`** |
 
 前三样要 `media.control`；处理文件的不用权限，只动工具已经能读的，都在本机做。Windows 上 HEVC 视频要用户装微软商店里的扩展，没装抛 `failed: needsCodec`。
 
@@ -160,6 +170,12 @@
 | `net.speed()` | 测速，最多 15 秒：Mac 用系统自带的，Windows 连苹果的测速服务器。能 `stop()`。快的网会用掉几百兆甚至上 GB，只有用户刚用过这个工具才行。 | `system.read` |
 | `net.onUsage(heard, onEnd?)` | 每个应用用了多少网，五秒说一次。只有 Mac。 | `system.read` |
 | `net.hosts(app)` | 这个应用现在连着哪些地址，`app` 是 `onUsage` 里的名字。 | `system.read` |
+
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `signIn.start(name, options)` | 开始登录，等用户在浏览器里弄完，最多五分钟；`stop()` 不等了。`scope` 是网站说给了哪些权限。只有用户刚用过这个工具才行。 没成的 `detail`：`signIn.refused` 用户没同意，`signIn.late` 等太久，`signIn.port` 端口被占了，`signIn.lost` 网站没给令牌。 以后发请求这样写：`headers: { Authorization: { secret: name, before: "Bearer " } }`。快过期时 Atlas 自己换新；换不了的抛 `denied`、`detail` 是 `signIn`，要重新登录。 | `network:网站` |
+| `signIn.has(name)` | 登录过没有。 |  |
+| `signIn.end(name)` | 退出：把令牌删掉。网站那边的授权要用户自己去取消。 |  |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -197,6 +213,13 @@
 | `shell.showEnv(name)` | 像密钥的，由 Atlas 在自己的小窗里给用户看。工具拿不到。 | **`shell.env`** |
 | `shell.copyEnv(name)` | 由 Atlas 放进剪贴板，剪贴板历史不记。 | **`shell.env`** |
 
+用户在“快捷指令”里做好的。只有 Mac。要 `shortcuts.run`。
+
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `shortcuts.list()` | 全部列出来，照“快捷指令”里的顺序。 | **`shortcuts.run`** |
+| `shortcuts.run(id, { text, files, seconds }?)` | 跑一个，可以交给它一段字或者几个文件。它给的是字才有 `text`。没有这个了抛 `gone`。 | **`files.read:文件夹`**、**`shortcuts.run`** |
+
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
 | `program.run(name, args?, options?)` | 跑一次，等它做完。 | **`program`** |
@@ -216,11 +239,11 @@
 | `apps.installed()` | 自己装了哪些，马上就回来。大小和图标慢，用 `details`。Windows 上的 `path` 不一定是文件，只能再交给这里的函数。 | `apps.read` |
 | `apps.details(paths, { icon, size }, heard)` | 一个个量大小、画图标（`icon` 是边长），好一批说一批。 | `apps.read` |
 | `apps.info(path)` | 一个应用的编号、版本、谁签的名。 | `apps.read` |
-| `apps.updates({ start, found })` | 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`，只有 Mac。 | **`apps.updates`** |
-| `apps.leftovers(app, { list }?)` | 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面三个也是。只有 Mac。 | **`apps.remove`** |
-| `apps.remove(app, paths, heard?)` | 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。 Windows 上是运行它自带的卸载程序，等用户点完；`paths` 只写它自己，放不回去。 | **`apps.remove`** |
-| `apps.putBack(id)` | 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。只有 Mac。 | **`apps.remove`** |
-| `apps.removed()` | 这个工具卸过的，新的在前。只有 Mac。 | `apps.read` |
+| `apps.updates({ start, found })` | 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`。Windows 上问 `winget`，没装抛 `unsupported: winget`；对不上哪个应用的，`path` 写成 `winget:编号`。 | **`apps.updates`** |
+| `apps.leftovers(app, { list }?)` | 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准，只有 Mac 有。Windows 上还找注册表项。要 `apps.remove`，下面两个也是。 | **`apps.remove`** |
+| `apps.remove(app, paths, heard?)` | 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的，只写应用自己不用先找。返回应用是不是没了。 Windows 上，应用自己由它自带的卸载程序卸，等用户点完，放不回去；没卸掉的话别的都不动。 它留下的文件进回收站，注册表项先导出一份再删，这些能放回去。装它的文件夹和快捷方式要和应用一起写；要管理员的动不了。 | **`apps.remove`** |
+| `apps.putBack(id)` | 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。Windows 上只放回应用留下的，应用要重新装。 | **`apps.remove`** |
+| `apps.removed()` | 这个工具卸过、还能放回东西的，新的在前。要 `apps.read`。 | `apps.read` |
 | `apps.verify(path)` | 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。从这里到 `install` 都只有 Mac。 | `apps.read` |
 | `apps.mount(path)` | 打开一个 `.dmg`，不弹窗；已经接着的，给它挂在哪也行。要 `apps.install`，下面两个也是。 | **`apps.install`** |
 | `apps.onImage(heard, onEnd?)` | 用户打开了一个安装包就说一次，以前打开的不说。平时不占什么。 | **`apps.install`** |
@@ -244,8 +267,8 @@
 |---|---|---|
 | `system.about()` | 哪个系统、哪一版、哪种处理器。 |  |
 | `system.guide(what)` | 打开系统设置里的一页，让用户给 Atlas 权限：`disk` 是“完全磁盘访问权限”；`calendar`、`reminders` 是那两页；`shortcut` 是在“快捷指令”里新建一个。只有用户刚用过这个工具才行。 |  |
-| `system.stage({ icons, focus }, onEnd?)` | 演示时藏起桌面图标、打开勿扰。先记下来再改，只还原改过的：工具停了、能力程序崩了、断电了，Atlas 都会还原。 用户本来就藏着图标是 `iconsAlready`；没设好快捷指令是 `focusSetup`，见 `stageReady`。要 `system.stage`，只有 Mac。 | **`system.stage`** |
-| `system.stageReady()` | 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。 | **`system.stage`** |
+| `system.stage({ icons, focus }, onEnd?)` | 演示时藏起桌面图标、打开勿扰。先记下来再改，只还原改过的：工具停了、能力程序崩了、断电了，Atlas 都会还原。 用户本来就藏着图标是 `iconsAlready`；没设好快捷指令是 `focusSetup`，见 `stageReady`。Windows 不让程序开关勿扰，总是 `focusSetup`。要 `system.stage`。 | **`system.stage`** |
+| `system.stageReady()` | 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。Windows 上都是 `false`。 | **`system.stage`** |
 | `system.connected()` | 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`。 | `system.read` |
 | `system.onConnected(heard, onEnd?)` | 上面几样有变化就说一次全部，一开始先说一次。 | `system.read` |
 | `system.onWake(heard, onEnd?)` | 用户回来了：睡醒或者解锁，锁着的等解锁，连着来的只说一次。 |  |
@@ -278,6 +301,13 @@
 | `system.hosts()` | Hosts 现在的内容，和有哪些备份。 | **`system.hosts`** |
 | `system.setHosts({ name, text }, base?)` | 只换工具自己那一段，先备份，再请系统要密码。`base` 不写就保留原文。 | **`system.hosts`** |
 | `system.restoreHosts(name)` | 换回这一份备份，`name` 是 `hosts` 给的。 | **`system.hosts`** |
+
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `displays.list()` | 接着哪几块，各自现在怎样。要去问显示器，慢的要几秒。 | `displays.control` |
+| `displays.set(key, values)` | 调一块屏，真的写进去了才答，返回现在的样子。拖滑块用 `open` 给的 `adjust`。亮度、对比度、音量工具停了也留着，压暗不留。 | `displays.control` |
+| `displays.onChanged(heard, onEnd?)` | 一开始说一遍，接上、拔掉、别处调过时再说。返回停下用的。 | `displays.control` |
+| `displays.open(options?, on?)` | 一直管着：记住的、按键、跟着变，和拖滑块。都不写就只是看着，一样能 `adjust`。 | `displays.control` |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -322,6 +352,12 @@
 | `windows.onHold(done)` | `snap` 里写了 `hold` 才有：按住 `⌃⌥` 0.8 秒没动是 `true`，松开、动了指针、按了别的键是 `false`。 |  |
 | `windows.status()` | `systemSnap` 是 macOS 自己的贴靠开着没有；开着时 Atlas 的不动。 | **`windows.control`** |
 | `windows.openTiling()` | 打开系统设置里管贴靠的那一页。 | **`windows.control`** |
+
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `spaces.list()` | 鼠标所在的那块屏上有哪几个。 | **`windows.control`** |
+| `spaces.go(to)` | 切过去，几乎没有动画，到了才答，返回切完的样子。写 `id`，或者 `left`、`right` 旁边的、`back` 上一个；到头了、已经在那里就不动。 系统要给“辅助功能”权限。切不动会退回系统自己的快捷键，用户把它关了就抛 `failed`。 | **`windows.control`** |
+| `spaces.onChanged(heard, onEnd?)` | 一开始说一遍，切了、多了、少了再说。返回停下用的。 | **`windows.control`** |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -392,7 +428,7 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `ai.ask(question, more?)` | 问一次。`more` 是陆续到的字。叫停以后已经到的还在，不算出错。 | **`ai.ask`** |
+| `ai.ask(question, more?)` | 问一次。`more` 是陆续到的字。叫停以后已经到的还在，不算出错。要固定格式的写 `shape`，例如 `ai.ask<{ title: string }>({ shape, turns })`。 | **`ai.ask`** |
 | `ai.now()` | 现在用的是哪家；一家都没接是 `null`。 | **`ai.ask`** |
 | `ai.links()` | 用户接好的几家。 | **`ai.ask`** |
 | `ai.models(link)` | 这一家有哪些模型。 | **`ai.ask`** |
@@ -412,7 +448,7 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `browser.tab()` | 最前面的浏览器正开着哪一页。最前面的不是浏览器，或者是火狐（它不给问），就是 `null`。第一次问每个浏览器时系统会问用户准不准。要 `browser.tab`，只有 Mac。 | **`browser.tab`** |
+| `browser.tab()` | 最前面的浏览器正开着哪一页。最前面的不是浏览器就是 `null`；Mac 上的火狐不给问，也是。Mac 上第一次问每个浏览器时，系统会问用户准不准。要 `browser.tab`。 | **`browser.tab`** |
 | `browser.bookmarks(words, options?)` | 搜书签：名字、网址、文件夹、拼音，每个词都要对上。空的给最前面一些。要 `browser.bookmarks`。 | **`browser.bookmarks`** |
 | `browser.history(words, options?)` | 搜浏览历史，每个浏览器看最近 5000 条。要 `browser.history`。 | **`browser.history`** |
 | `browser.open(url, name?)` | 用某个浏览器打开，没装就用默认的。`chrome://` 这类只有写了浏览器才行。要 `links.open`，只有用户刚用过这个工具才行。 | `links.open` |
@@ -468,7 +504,7 @@
 | `menuBar.on()` | 用户把它放出来了没有。没放就不用算内容。 |  |
 | `menuBar.place(on)` | 放出来或者收起来。放出来只在用户刚用过这个工具时有效，例如他点了你界面里的开关。 |  |
 | `menuBar.set(content)` | 换掉图标里的内容。工具停了会回到只有图标，写了 `keep` 的除外。 |  |
-| `menuBar.menu(items)` | 换掉右键菜单里自己的那一段。工具停了会回到清单里写的 `menu`。 |  |
+| `menuBar.menu(items)` | 换掉右键菜单里自己的那一段。没事停下时留着，点了会再启动你；用户停用、工具出错了才回到清单里写的 `menu`。 |  |
 | `menuBar.panel(view, { width }?)` | 左键点开的小窗，高度跟着内容走。清单里没写 `command` 的才用。 |  |
 | `menuBar.open()` | 小窗开着没有。开着才需要勤快地更新。 |  |
 | `menuBar.close()` | 收起小窗，例如点了里面的“打开大窗口”。 |  |

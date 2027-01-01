@@ -24,7 +24,7 @@ export const ITEMS: Record<Item, { name: () => string; styles: Style[]; slow?: S
   power: { name: () => say("整机功率", "Power"), styles: ["text"], slow: "power" },
   fan: { name: () => say("风扇", "Fan"), styles: ["text"], slow: "fans" },
   battery: { name: () => say("电量", "Battery"), styles: ["meter", "text"], slow: "battery" },
-  left: { name: () => say("电池还能用多久", "Battery time left"), styles: ["text"], slow: "battery" },
+  left: { name: () => say("电池剩余时间", "Battery time left"), styles: ["text"], slow: "battery" },
   disk: { name: () => say("磁盘读写", "Disk activity"), styles: ["lines"] },
   free: { name: () => say("磁盘剩余", "Free space"), styles: ["text"] },
 };
@@ -50,7 +50,7 @@ const giga = (bytes: number) => {
 const two = (n: number) => String(n).padStart(2, "0");
 /** 几小时几分。 */
 export const time = (m: number) => (m < 60 ? say(`${m} 分钟`, `${m} min`) : say(`${Math.floor(m / 60)} 小时 ${m % 60} 分`, `${Math.floor(m / 60)} h ${m % 60} min`));
-export const state = (b: Battery) => (b.charging ? (b.left ? say(`${time(b.left)}后充满`, `Full in ${time(b.left)}`) : say("正在充电", "Charging")) : b.plugged ? say("插着电，没有在充", "Plugged in, not charging") : b.left ? say(`还能用 ${time(b.left)}`, `${time(b.left)} left`) : say("用电池", "On battery"));
+export const state = (b: Battery) => (b.charging ? (b.left ? say(`${time(b.left)}后充满`, `Full in ${time(b.left)}`) : say("正在充电", "Charging")) : b.plugged ? say("已接通电源，未在充电", "Plugged in, not charging") : b.left ? say(`剩余 ${time(b.left)}`, `${time(b.left)} left`) : say("使用电池", "On battery"));
 /** 量条在屏幕上最多能分出 28 格，差不到一格的不用重画。 */
 const step = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 28) / 28;
 /** 曲线 24 格，一共最近一分钟。 */
@@ -86,9 +86,9 @@ export function culprit(name: string, cpu: number): BarPart {
 }
 /** 右键菜单。网络、电源、蓝牙都在监控台里，不占地方；搜索里仍找得到。 */
 export const menuOf = (quietUntil: string | null): BarItem[] => [
-  { command: "processes", title: say("谁最忙", "What’s busiest"), symbol: "flame" }, { command: "desk", title: say("打开监控台", "Open the monitor desk"), symbol: "macwindow" }, "-",
-  { id: "bar", title: say("菜单栏显示什么…", "What the menu bar shows…"), symbol: "menubar.rectangle" },
-  { id: "quiet", title: quietUntil ? say(`${quietUntil} 以前不提醒`, `No alerts until ${quietUntil}`) : say("一小时内别提醒", "No alerts for an hour"), symbol: quietUntil ? "bell.slash.fill" : "bell.slash", on: quietUntil !== null },
+  { command: "processes", title: say("最忙的应用", "Busiest apps"), symbol: "flame" }, { command: "desk", title: say("打开监控台", "Open the monitor desk"), symbol: "macwindow" }, "-",
+  { id: "bar", title: say("自定菜单栏显示…", "Customize menu bar…"), symbol: "menubar.rectangle" },
+  { id: "quiet", title: quietUntil ? say(`${quietUntil} 前不提醒`, `No alerts until ${quietUntil}`) : say("一小时内不提醒", "No alerts for an hour"), symbol: quietUntil ? "bell.slash.fill" : "bell.slash", on: quietUntil !== null },
 ];
 /** 一样东西现在多少，写成一句。 */
 export function said(item: Item, s: Timed): string {

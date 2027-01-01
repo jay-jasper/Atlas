@@ -78,24 +78,24 @@ mod run {
     fn run(does: &Does, files: &[String]) -> std::result::Result<(), String> {
         let say = |zh: &str, en: &str| if does.zh { zh.to_owned() } else { en.to_owned() };
         match &does.action {
-            Action::Copy { copy: what } => copy(&copied(*what, files)).map_err(|_| say("剪贴板被别的程序占着，再试一次", "Another program is using the clipboard. Try again")),
+            Action::Copy { copy: what } => copy(&copied(*what, files)).map_err(|_| say("剪贴板正被其他程序使用，请重试", "Another program is using the clipboard. Try again")),
             Action::Create { create: end, name } => {
                 let Some(folder) = folders(files, &|file| Path::new(file).is_dir()).into_iter().next() else { return Ok(()) };
-                let made = create(Path::new(&folder), name, end).map_err(|error| if error.kind() == std::io::ErrorKind::PermissionDenied { say("这个文件夹里不能新建文件", "You can’t create files in this folder") } else { error.to_string() })?;
+                let made = create(Path::new(&folder), name, end).map_err(|error| if error.kind() == std::io::ErrorKind::PermissionDenied { say("无法在此文件夹中新建文件", "You can’t create files in this folder") } else { error.to_string() })?;
                 _ = show(&made);
                 Ok(())
             }
             Action::Command { command } => {
                 let link = link(command, files);
                 if link.len() > LONGEST {
-                    return Err(say("选得太多了，一次少选一些", "Too many files. Select fewer and try again"));
+                    return Err(say("选择的文件过多，请减少后重试", "Too many files. Select fewer and try again"));
                 }
                 // 直接运行 Atlas，不经过系统打开网址那一步：那里最多只收两千个字
-                let atlas = atlas().ok_or_else(|| say("找不到 Atlas，先打开它一次", "Atlas can’t be found. Open it once first"))?;
+                let atlas = atlas().ok_or_else(|| say("找不到 Atlas，请先打开一次", "Atlas can’t be found. Open it once first"))?;
                 Command::new(atlas).arg(link).spawn().map(|_| ()).map_err(|error| error.to_string())
             }
             Action::Open { open, folder } => {
-                let there = || say("这个应用打不开，可能已经卸载了", "That app can’t be opened. It may have been uninstalled");
+                let there = || say("无法打开此应用，它可能已被卸载", "That app can’t be opened. It may have been uninstalled");
                 let Some(program) = &does.program else { return activate(open, files).map_err(|_| there()) };
                 if !folder {
                     return Command::new(program).args(files).spawn().map(|_| ()).map_err(|_| there());

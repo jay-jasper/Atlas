@@ -5,15 +5,15 @@
     "en": "Hosts"
   },
   "summary": {
-    "zh": "几套方案随开随关，改之前自动备份",
+    "zh": "随时打开或关闭多套方案，更改前自动备份",
     "en": "Turn sets of host entries on and off, with a backup before each change"
   },
   "about": {
-    "zh": "开发、测试、正式环境各存一套，随开随关，不用手改系统文件。\n\n每次改之前自动备份，能恢复。改的时候，系统会要管理员密码。",
-    "en": "Keep a set of hosts for development, testing and production, and switch them on or off without editing the system file by hand.\n\nA backup is made before every change and you can restore it. macOS asks for an administrator password each time."
+    "zh": "为开发、测试、正式环境各保存一套方案，随时打开或关闭，不用手动修改系统文件。\n\n每次更改前都会自动备份，可以恢复。更改时，系统会要求输入管理员密码。",
+    "en": "Keep a set of hosts for development, testing and production, and switch them on or off without editing the system file by hand.\n\nA backup is made before every change and you can restore it. The system asks for an administrator password each time."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "system",
   "platforms": [
     "macos",
@@ -34,6 +34,20 @@
         "dns",
         "domain",
         "域名"
+      ]
+    },
+    {
+      "id": "toggle",
+      "title": {
+        "zh": "打开或关闭 Hosts 方案",
+        "en": "Turn hosts sets on or off"
+      },
+      "icon": "assets/toggle.svg",
+      "keywords": [
+        "hosts",
+        "toggle",
+        "switch",
+        "开关"
       ]
     },
     {
@@ -66,10 +80,49 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击关闭正在使用的方案，再次点击重新打开，系统会要求输入管理员密码。打开时图标变为实心，旁边显示方案名称。右键点击可选择其他方案",
+      "en": "Click to turn off the sets in use, and click again to turn them back on. The system asks for an administrator password. When a set is on, the icon is filled and shows its name. Right-click to choose other sets"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "power"
+      },
+      {
+        "command": "list",
+        "title": {
+          "zh": "选择方案…",
+          "en": "Choose sets…"
+        },
+        "symbol": "list.bullet"
+      },
+      "-",
+      {
+        "command": "edit",
+        "title": {
+          "zh": "新建方案…",
+          "en": "New set…"
+        },
+        "symbol": "plus"
+      },
+      {
+        "command": "backups",
+        "title": {
+          "zh": "恢复备份…",
+          "en": "Restore a backup…"
+        },
+        "symbol": "clock.arrow.circlepath"
+      }
+    ]
+  },
   "permissions": {
     "system.hosts": {
-      "zh": "改系统的 Hosts 文件，每次系统会要管理员密码",
-      "en": "Changes the system’s hosts file. The system asks for an admin password each time"
+      "zh": "更改系统的 Hosts 文件，系统每次会要求输入管理员密码",
+      "en": "Changes the system’s hosts file. The system asks for an administrator password each time."
     }
   }
 }

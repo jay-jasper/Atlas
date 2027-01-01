@@ -124,11 +124,11 @@ export async function restore(slots: Slot[], ignored: string[], launch: boolean,
     const miss = (why: string) => missed.push({ at, slot, why });
     if (!one) {
       miss(
-        slot.app === "" ? say("没有多的窗口了", "no window left for it")
-        : ignored.includes(slot.app) ? say("在“不管的应用”里", "in “Apps to leave alone”")
-        : unknown.has(slot.app) ? say("没有开着，也没能打开它，可能没安装", "not running and couldn’t be opened. It may not be installed")
-        : waiting.includes(slot.app) ? say("打开了，但等了 15 秒没看到窗口", "opened, but no window showed up in 15 seconds")
-        : say("没开、最小化了，或在别的桌面上", "closed, minimized or on another desktop"),
+        slot.app === "" ? say("没有更多窗口可用", "no window left for it")
+        : ignored.includes(slot.app) ? say("在“忽略的应用”中", "in “Ignored apps”")
+        : unknown.has(slot.app) ? say("未运行且无法打开，可能未安装", "not running and couldn’t be opened. It may not be installed")
+        : waiting.includes(slot.app) ? say("已打开，但 15 秒内未出现窗口", "opened, but no window showed up in 15 seconds")
+        : say("未打开、已最小化，或在其他桌面上", "closed, minimized or on another desktop"),
       );
       continue;
     }
@@ -136,13 +136,13 @@ export async function restore(slots: Slot[], ignored: string[], launch: boolean,
     try {
       const { bounds, target } = await windows.move(one.id, { frame: slot.frame, screen: Math.max(0, screen) });
       const off = Math.hypot(bounds[0] - target[0], bounds[1] - target[1]) > 30;
-      if (off) miss(say("它不让移动", "it refused to move"));
-      else if (screen < 0) miss(say("原来的屏幕没接着，放到了主屏幕", "its display isn’t connected, so it went to the main one"));
+      if (off) miss(say("无法移动", "it can’t be moved"));
+      else if (screen < 0) miss(say("原屏幕未连接，已放到主屏幕", "its display isn’t connected, so it went to the main one"));
       else moved++;
     } catch (error) {
       if (error instanceof AtlasError && error.code !== "failed" && error.detail !== "partial") throw error;
       const detail = error instanceof AtlasError ? error.detail : "";
-      miss(detail.includes("fullscreen") ? say("正在全屏", "it’s full screen") : detail.includes("gone") ? say("放的时候它关了", "it closed meanwhile") : say("它不让移动", "it refused to move"));
+      miss(detail.includes("fullscreen") ? say("处于全屏状态", "it’s full screen") : detail.includes("gone") ? say("恢复期间已关闭", "it was closed in the meantime") : say("无法移动", "it can’t be moved"));
     }
   }
   return { moved, missed };
@@ -154,10 +154,10 @@ export async function restoreLayout(layout: Layout, ignored: string[]): Promise<
 }
 /** 一句话说清楚：放好几个，没放好的是谁、为什么。 */
 export function sayDone({ moved, missed }: Done): string {
-  if (!missed.length) return say(`${moved} 个窗口都放好了`, moved === 1 ? "The window is in place" : `All ${moved} windows are in place`);
+  if (!missed.length) return say(`${moved} 个窗口已全部放置`, moved === 1 ? "The window is in place" : `All ${moved} windows are in place`);
   const some = missed.slice(0, 2).map(({ slot, why }) => `${slot.app ? slot.name : say("任意窗口", "Any window")}${say("：", ": ")}${why}`).join(say("；", "; "));
-  const more = missed.length > 2 ? say(`；还有 ${missed.length - 2} 个，在“布局”页里看`, `; ${missed.length - 2} more, listed under Layouts`) : "";
-  return say(`${moved} 个放好了。`, `${moved} in place. `) + some + more;
+  const more = missed.length > 2 ? say(`；还有 ${missed.length - 2} 个，可在“布局”页面查看`, `; ${missed.length - 2} more, listed under Layouts`) : "";
+  return say(`已放置 ${moved} 个。`, `Placed: ${moved}. `) + some + more;
 }
 
 /** 现在的窗口和屏幕。只有当前桌面上看得到的。 */

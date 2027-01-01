@@ -24,6 +24,6 @@ export function repeatText(t: Pick<Todo, "repeat" | "day"> & { first?: string | 
 }
 /** 例如“明天 15:00，每周二”。 */
 export const whenText = (t: Pick<Todo, "repeat" | "day" | "time"> & { first?: string | null }) =>
-  [t.day ? `${dayText(t.day)}${t.time === null ? "" : ` ${timeText(t.time)}`}` : say("没定日子", "No date"), repeatText(t)].filter(Boolean).join(say("，", ", "));
+  [t.day ? `${dayText(t.day)}${t.time === null ? "" : ` ${timeText(t.time)}`}` : say("未设日期", "No date"), repeatText(t)].filter(Boolean).join(say("，", ", "));
 /** 多长：“45 分钟”“1.5 小时”。 */
 export const lengthText = (minutes: number) => (minutes < 60 ? say(`${minutes} 分钟`, `${minutes} min`) : minutes % 30 ? say(`${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`, `${Math.floor(minutes / 60)} h ${minutes % 60} min`) : say(`${minutes / 60} 小时`, `${minutes / 60} h`));

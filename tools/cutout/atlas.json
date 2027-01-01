@@ -5,18 +5,19 @@
     "en": "Cut out the subject"
   },
   "summary": {
-    "zh": "把主体从背景里抠出来",
+    "zh": "将主体从背景中抠出",
     "en": "Lift the subject off its background"
   },
   "about": {
-    "zh": "把人或东西从背景里抠出来，得到一张透明底的图。\n\n可以选一张图片，也可以直接框屏幕上的一块。在本机做，不上传。",
-    "en": "Lift a person or an object out of its background and get a picture with a transparent background.\n\nUse a picture, or pick an area of the screen. It’s done on your computer, with nothing uploaded."
+    "zh": "将人物或物体从背景中抠出，得到背景透明的图片。\n\n可以选择一张图片，也可以直接选取屏幕上的区域。在本机处理，不会上传。\n\n在 Windows 上，首次使用需要下载抠图模型（约 117 MB），之后可离线使用。",
+    "en": "Lift a person or an object out of its background and get an image with a transparent background.\n\nUse an image, or select an area of the screen. It’s done on your computer, with nothing uploaded.\n\nOn Windows, the first use needs a one-time download of a cutout model (about 117 MB). After that it works offline."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "capture",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "green",
   "commands": [
@@ -38,7 +39,7 @@
     {
       "id": "file",
       "title": {
-        "zh": "抠图片里的主体",
+        "zh": "抠出图片中的主体",
         "en": "Cut out from images"
       },
       "mode": "view",
@@ -58,16 +59,16 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "处理你在访达里选中的图片",
+      "zh": "处理你在访达中选择的图片",
       "en": "Works on the images you selected in Finder"
     },
     "screen.capture": {
-      "zh": "截取你框的那一块来抠图",
+      "zh": "截取你选择的屏幕区域来抠图",
       "en": "Captures the part you select to cut out the subject"
     },
     "clipboard.write": {
-      "zh": "复制抠好的图",
-      "en": "Copies the finished picture"
+      "zh": "复制抠图结果",
+      "en": "Copies the finished image"
     }
   }
 }

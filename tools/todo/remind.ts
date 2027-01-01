@@ -36,7 +36,7 @@ export const connect = () =>
     else items.set([]);
   }, () => {
     listening = undefined;
-    trouble.set(say("提醒事项没有回应，再试一次", "Reminders didn’t answer. Try again"));
+    trouble.set(say("“提醒事项”没有响应，请重试", "Reminders didn’t respond. Try again"));
   }).catch((error: unknown) => { listening = undefined; trouble.set(error instanceof Error ? error.message : String(error)); throw error; }));
 /** 没问过就问，问过没答应的带去系统设置。 */
 export async function allow(): Promise<void> {

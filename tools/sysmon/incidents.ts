@@ -86,18 +86,18 @@ export function merged(cause: Cause, old: Who[], fresh: Who[]): Who[] {
   for (const one of fresh) if (!all.has(one.name) || of(one) > of(all.get(one.name)!)) all.set(one.name, one);
   return [...all.values()].sort((a, b) => of(b) - of(a)).slice(0, 3);
 }
-export const amount = (cause: Cause, one: Who) => (cause === "memory" ? sizeText(one.memory, 1024) : cause === "disk" ? say(`在写 ${speedText(one.write)}`, `writing ${speedText(one.write)}`) : coresText(one.cpu));
+export const amount = (cause: Cause, one: Who) => (cause === "memory" ? sizeText(one.memory, 1024) : cause === "disk" ? say(`写入 ${speedText(one.write)}`, `writing ${speedText(one.write)}`) : coresText(one.cpu));
 /** “Aurora 占了 1.3 个核心”，写在提醒里。没记到就是空的。 */
 export function blamed(one: Incident | undefined): string {
   const first = one?.who[0];
   if (!one || !first) return "";
   const n = amount(one.cause, first);
-  return one.cause === "memory" ? say(`${first.name} 用得最多，${n}`, `${first.name} uses the most, ${n}`) : one.cause === "disk" ? say(`${first.name} ${n}`, `${first.name} is ${n}`) : say(`${first.name} 占了 ${n}`, `${first.name} is using ${n}`);
+  return one.cause === "memory" ? say(`${first.name} 占用最多，${n}`, `${first.name} uses the most, ${n}`) : one.cause === "disk" ? say(`${first.name} ${n}`, `${first.name} is ${n}`) : say(`${first.name} 占了 ${n}`, `${first.name} is using ${n}`);
 }
 export const titleOf = (one: Incident) =>
   ({
-    cpu: say(`处理器到过 ${percent(one.value)}`, `CPU reached ${percent(one.value)}`), memory: say("内存很紧", "Memory ran short"),
-    heat: say(`处理器到过 ${Math.round(one.value)}°`, `CPU reached ${Math.round(one.value)}°`), disk: say(`磁盘只剩 ${sizeText(one.value)}`, `Only ${sizeText(one.value)} of disk left`),
+    cpu: say(`处理器曾达到 ${percent(one.value)}`, `CPU reached ${percent(one.value)}`), memory: say("内存严重不足", "Memory ran short"),
+    heat: say(`处理器曾达到 ${Math.round(one.value)}°`, `CPU reached ${Math.round(one.value)}°`), disk: say(`磁盘空间仅剩 ${sizeText(one.value)}`, `Only ${sizeText(one.value)} of disk left`),
   })[one.cause];
 /** 指着的那一刻正在出的事；几件一起时先说内存。 */
 export const during = (all: Incident[], at: number, slack = 15_000): Incident | null => CAUSES.flatMap((cause) => all.filter((one) => one.cause === cause && at >= one.at - slack && at <= (one.until || Infinity) + slack))[0] ?? null;

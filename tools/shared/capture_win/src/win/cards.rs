@@ -82,7 +82,7 @@ impl Cards {
     }
     fn window(&self, look: Look) -> Result<Win> {
         let me = self.me.upgrade().ok_or_else(|| Problem("gone".into()))?;
-        Win::open(me, "", rect(0.0, 0.0, 1.0, 1.0), Look { layered: true, top: true, shy: true, hidden: true, ..look }).ok_or_else(|| Problem::new("开不了窗口", "Couldn’t open a window"))
+        Win::open(me, "", rect(0.0, 0.0, 1.0, 1.0), Look { layered: true, top: true, shy: true, hidden: true, ..look }).ok_or_else(|| Problem::new("无法打开窗口", "Couldn’t open a window"))
     }
     pub fn add(&mut self, shot: Shot) -> Result<()> {
         let small = match &shot.film { Some(film) => film.within(640), None => pixels::open(&shot.file)?.0.within(640) };
@@ -105,7 +105,7 @@ impl Cards {
         }
         let last: Option<Value> = fs::read(last_file()).ok().and_then(|d| serde_json::from_slice(&d).ok());
         let file = last.as_ref().and_then(|l| l["file"].as_str()).map(PathBuf::from).filter(|f| f.exists());
-        let (Some(last), Some(file)) = (last, file) else { return Err(Problem::new("刚才那张已经不在了", "The last capture is gone")) };
+        let (Some(last), Some(file)) = (last, file) else { return Err(Problem::new("上次的截图已不存在", "The last capture no longer exists")) };
         self.add(Shot { file, kept: last["kept"] == true, frame: last["frame"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect(), said: String::new(), film: None, partners: vec![] })
     }
     fn at(&self, win: Win) -> Option<usize> {
@@ -283,8 +283,8 @@ impl Cards {
         let card = &self.all[n];
         let film = card.shot.film.is_some();
         let mut all: Vec<(char, String)> = "csapu".chars().filter(|k| *k != 'u' || self.buttons.contains('u')).filter_map(|k| known(card, k).map(|b| (k, b.1))).collect();
-        all.push(('v', if film { say("播放", "Play") } else { say("看大图", "View larger") }));
-        all.extend([(' ', String::new()), ('x', say("收起", "Dismiss")), ('*', say("全部收起", "Dismiss all")), ('_', say("整叠收成一条", "Tuck the stack away")), (' ', String::new())]);
+        all.push(('v', if film { say("播放", "Play") } else { say("查看大图", "View larger") }));
+        all.extend([(' ', String::new()), ('x', say("收起", "Dismiss")), ('*', say("全部收起", "Dismiss all")), ('_', say("折叠整组", "Collapse the stack")), (' ', String::new())]);
         all.extend(known(card, 'd').map(|b| ('d', b.1)));
         let picked = win.menu(&all.iter().map(|(_, name)| (name.clone(), false, true)).collect::<Vec<_>>(), at);
         if let Some(n) = picked { self.press(all[n].0, win) }
@@ -317,7 +317,7 @@ impl Cards {
                 let file = self.shelf.keep(&image, scale, None)?;
                 let _ = fs::write(last_file(), json!({ "file": file, "kept": true, "frame": shot.frame }).to_string());
                 (self.all[n].shot.file, self.all[n].shot.kept) = (file, true);
-                self.done(win, say("已存好", "Saved"), false);
+                self.done(win, say("已保存", "Saved"), false);
             }
             'a' | 'p' | 'u' => { self.close(win); (self.ask)(key, &shot) }
             'd' => {
@@ -364,7 +364,7 @@ impl View for Cards {
         if self.strip == Some(me) {
             match e {
                 Event::Up(..) => { self.unfold(); self.arrange() }
-                Event::Right(_) => match me.menu(&[(say("放回来", "Bring back"), false, true), (say("全部收起", "Dismiss all"), false, true)], mouse()) {
+                Event::Right(_) => match me.menu(&[(say("展开", "Expand"), false, true), (say("全部收起", "Dismiss all"), false, true)], mouse()) {
                     Some(0) => { self.unfold(); self.arrange() }
                     Some(_) => { self.unfold(); for win in self.all.iter().map(|c| c.win).collect::<Vec<_>>() { self.close(win) } }
                     None => {}

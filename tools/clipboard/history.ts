@@ -161,9 +161,9 @@ async function share(ids: string[], made?: number): Promise<void> {
 export const lasting = (item: { pinned: number; group?: string; name: string }) => Boolean(item.pinned || item.group || item.name);
 /** 它为什么一直留着，或者留到哪天；没设期限是空的。 */
 export function stays(item: Item): string {
-  if (item.pinned) return say("一直留着，因为置顶了", "Always, because it’s pinned");
-  if (item.group) return say("一直留着，因为在分组里", "Always, because it’s in a group");
-  if (item.name) return say("一直留着，因为起了名字", "Always, because it has a name");
+  if (item.pinned) return say("一直保留（已置顶）", "Always (pinned)");
+  if (item.group) return say("一直保留（已分组）", "Always (in a group)");
+  if (item.name) return say("一直保留（已命名）", "Always (named)");
   const days = Number(setting("keep") ?? 90);
   return days ? dateOf(item.at + days * DAY) : "";
 }

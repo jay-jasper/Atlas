@@ -35,9 +35,9 @@ BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu="-I$(brew --prefix mingw-w64)/too
   cargo check --tests --target x86_64-pc-windows-gnu
 ```
 
-`app/ai` 也照样查一次。
+`app/work`、`app/ai` 也各查一次。
 
-系统部分在 `src/win/`，和 Mac 的 `*_mac.rs`、`windows/ax.rs` 等一一对应。Windows 上没有标题栏两指轻扫、快速查看和二维码识别，全屏用最大化代替，管理员身份运行的窗口动不了。自带 Swift 程序的工具只能在 Mac 上用，清单的 `platforms` 里写着；用 Rust 写的两边都能用，`tools/build.sh` 在哪个系统上跑就编译哪个系统的。
+系统部分在 `src/win/`，和 Mac 的 `*_mac.rs`、`windows/ax.rs` 等一一对应。Windows 上没有标题栏两指轻扫和快速查看，全屏用最大化代替，管理员身份运行的窗口动不了。能力函数在 `app/work/src/win/`。工具支持哪个系统看清单的 `platforms`；自带的程序，Swift 的只有 Mac 能用，用 Rust 写的两边都能用，`tools/build.sh` 在哪个系统上跑就编译哪个系统的。
 
 ## 发新版
 

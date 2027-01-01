@@ -64,7 +64,7 @@ func copy(_ args: [String], plain: Bool) throws -> Bool {
     let files = args.map { URL(fileURLWithPath: $0) }
     if files.count == 1, !isVideo(files[0]) { try copyShot(Picture(files[0]).image(), scale: scaleOf(files[0])) } else {
         NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.writeObjects(files as [NSURL]) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
+        guard NSPasteboard.general.writeObjects(files as [NSURL]) else { throw Problem("无法写入剪贴板", "Couldn’t write to the clipboard") }
     }
     return true
 }
@@ -90,7 +90,7 @@ let jobs: [String: ([String]) throws -> Any] = [
     // 文件在哪，一行一个
     "copy-path": { args in
         NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.setString(args.joined(separator: "\n"), forType: .string) else { throw Problem("没能写进剪贴板", "Couldn’t write to the clipboard") }
+        guard NSPasteboard.general.setString(args.joined(separator: "\n"), forType: .string) else { throw Problem("无法写入剪贴板", "Couldn’t write to the clipboard") }
         return true
     },
     // 存到别处：第一个是文件夹，重名的加编号

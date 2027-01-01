@@ -16,15 +16,15 @@ use windows::Win32::{Foundation::{LPARAM, LRESULT, WPARAM}, UI::WindowsAndMessag
 /// 接不上时说为什么，和怎么办。
 fn explain(why: Why) -> String {
     match why {
-        Why::Fast => say("滚过头了，往回滚一点就能接上", "Scrolled too far. Scroll back a little"),
-        Why::Blank => say("刚才那里是一片空白，对不上。往回滚一点，再慢慢过去", "There was nothing to match on that blank part. Scroll back a little, then go slowly"),
-        Why::Restless => say("画面自己一直在变，对不上。等它停下，或者往回滚一点", "The page keeps changing by itself. Wait for it to settle, or scroll back a little"),
+        Why::Fast => say("滚动幅度过大，请往回滚动一点", "Scrolled too far. Scroll back a little"),
+        Why::Blank => say("空白区域无法拼接。请往回滚动一点，再慢慢滚动。", "There was nothing to match on that blank part. Scroll back a little, then go slowly."),
+        Why::Restless => say("画面一直在变化，无法拼接。请等画面静止，或往回滚动一点。", "The page keeps changing. Wait for it to settle, or scroll back a little."),
     }
 }
 fn ended(end: End) -> String {
     match end {
-        End::Bottom => say("到底了，看看上面对不对，再按“完成”", "Reached the end. Check the preview, then press Done"),
-        End::Stuck => say("这里自动滚不动，自己滚也一样能接", "Couldn’t scroll this for you. Scroll it yourself and it still works"),
+        End::Bottom => say("已到底部。请检查预览，再按“完成”。", "Reached the end. Check the preview, then press Done."),
+        End::Stuck => say("此处无法自动滚动，请手动滚动，仍可拼接", "Couldn’t scroll this automatically. Scroll it yourself and it still works"),
         End::Lost(why) => explain(why),
     }
 }
@@ -85,7 +85,7 @@ struct Session {
 }
 impl Session {
     fn open(area: Rect, options: Value) -> Result<Rc<RefCell<Session>>> {
-        let screen = screen_of(area).ok_or_else(|| Problem::new("上次那块屏幕不在了", "That display isn’t connected"))?;
+        let screen = screen_of(area).ok_or_else(|| Problem::new("上次使用的屏幕未连接", "The last display isn’t connected"))?;
         let area = area.cut(screen.all);
         let (ask, asked) = channel();
         let k = screen.dpi;
@@ -96,11 +96,11 @@ impl Session {
         let place = rect(x, area.y.min(screen.work.bottom() - h - 10.0 * k).max(screen.work.y), w, h);
         // 窗口要拿着这份状态，先占个位置再填
         let session = Rc::new(RefCell::new(Session {
-            area, screen: screen.clone(), options, outline: quiet(), panel: Win(0), looks: None, small: None, words: say("慢慢往下滚，会自己接起来", "Scroll down slowly and it joins up as you go"), auto: None, ended: None, parked: Point::default(), moved: None,
+            area, screen: screen.clone(), options, outline: quiet(), panel: Win(0), looks: None, small: None, words: say("慢慢向下滚动，画面会自动拼接", "Scroll down slowly and the image is joined as you go"), auto: None, ended: None, parked: Point::default(), moved: None,
             notch: (120.0 * k) as i64, rest: Cell::new(0), sent: 0, went: 0, hovered: None, pressing: None, ask, finishing: false,
         }));
         // 不抢键盘：滚轮和按键还是给下面的窗口；Esc、空格、回车临时登记
-        let panel = Win::open(session.clone(), &say("滚动截图", "Scrolling capture"), place, Look { layered: true, top: true, shy: true, hidden: true, ..Look::default() }).ok_or_else(|| Problem::new("开不了窗口", "Couldn’t open a window"))?;
+        let panel = Win::open(session.clone(), &say("滚动截图", "Scrolling capture"), place, Look { layered: true, top: true, shy: true, hidden: true, ..Look::default() }).ok_or_else(|| Problem::new("无法打开窗口", "Couldn’t open a window"))?;
         {
             let mut s = session.borrow_mut();
             s.panel = panel;
@@ -137,7 +137,7 @@ impl Session {
     fn buttons(&self) -> [(String, Rect); 4] {
         let (h, wide) = (self.tall(), (WIDE - 24.0 - 12.0) / 3.0);
         let three = |n: f64| rect(12.0 + n * (wide + 6.0), h - 42.0, wide, 30.0);
-        [(if self.auto.is_some() { say("停下", "Stop") } else { say("自动滚", "Scroll for me") }, rect(12.0, h - 80.0, WIDE - 24.0, 30.0)), (say("取消", "Cancel"), three(0.0)), (say("标注", "Annotate"), three(1.0)), (say("完成", "Done"), three(2.0))]
+        [(if self.auto.is_some() { say("停止", "Stop") } else { say("自动滚动", "Scroll automatically") }, rect(12.0, h - 80.0, WIDE - 24.0, 30.0)), (say("取消", "Cancel"), three(0.0)), (say("标注", "Annotate"), three(1.0)), (say("完成", "Done"), three(2.0))]
     }
     fn draw(&self) {
         self.draw_at(self.panel.frame().at());
@@ -176,10 +176,10 @@ impl Session {
         self.drive(seen);
         let lost = matches!(seen, Match::Lost(_));
         if was != Some(lost) { self.outlined() }
-        self.words = if let Match::Lost(why) = seen { explain(why) } else if let Some(ended) = &self.ended { ended.clone() } else if grown { say(format!("已经 {height} 像素高。滚完按“完成”"), format!("{height} px tall so far. Press Done when finished")) } else { self.words.clone() };
+        self.words = if let Match::Lost(why) = seen { explain(why) } else if let Some(ended) = &self.ended { ended.clone() } else if grown { say(format!("当前高度 {height} 像素。滚动完成后按“完成”。"), format!("{height} px tall so far. Press Done when finished.")) } else { self.words.clone() };
         self.draw();
         // 再长很多应用都打不开了
-        if height > 30000 { self.finish("c", Some(say(format!("太长了，先接到这里，{height} 像素高，已复制"), format!("That’s as long as it gets. Copied {height} px")))) }
+        if height > 30000 { self.finish("c", Some(say(format!("已达到长度上限，已复制高 {height} 像素的长图"), format!("Reached the maximum length. Copied {height} px")))) }
     }
 
     // 自动滚
@@ -202,7 +202,7 @@ impl Session {
         let Some(auto) = &mut self.auto else { return };
         if mouse().far(self.parked) > 6.0 {
             self.moved = Some(Instant::now());
-            return self.rest(Some(say("停下了。自己接着滚，或者再按空格", "Stopped. Keep scrolling yourself, or press Space again")));
+            return self.rest(Some(say("已停止。可继续手动滚动，或再按一次空格键。", "Stopped. Keep scrolling yourself, or press Space again.")));
         }
         match auto.next(seen) {
             Do::Wait => {}
@@ -240,7 +240,7 @@ impl Session {
         let kept = to != "draft" && self.options["keep"].as_bool().unwrap_or(true);
         let file = if kept { shelf.keep(&image, scale, Some(&say("长截图", "Scrolling capture")))? } else { shelf.pass(&image, scale)? };
         if to == "c" { board::image(&image, scale, (!shelf.plain).then_some(&file))? }
-        let said = if to == "draft" { say("长图先留在这里", "Your long capture is here") } else { said.unwrap_or_else(|| say(format!("长图已复制，{tall} 像素高"), format!("Copied an image {tall} px tall"))) };
+        let said = if to == "draft" { say("长图已暂存在这里", "Your long capture is kept here") } else { said.unwrap_or_else(|| say(format!("长图已复制，高 {tall} 像素"), format!("Copied an image {tall} px tall"))) };
         tell(&json!({ "to": to, "file": file, "kept": kept, "astray": kept && shelf.astray(&file), "frame": self.area.list(), "said": said }));
         exit(0)
     }
@@ -257,7 +257,7 @@ impl Session {
 thread_local!(static END: RefCell<Option<(&'static str, Option<String>)>> = const { RefCell::new(None) });
 /// 后面那条线：每 0.12 秒拍一次、接上去；要成品时接好交出去。
 fn watch(area: Rect, screen: isize, asked: Receiver<()>) {
-    let Some(screen) = win::monitors().into_iter().find(|m| m.handle.0 as isize == screen) else { return post(|| give_up(&Problem::new("没有拍到屏幕", "Couldn’t capture the screen"))) };
+    let Some(screen) = win::monitors().into_iter().find(|m| m.handle.0 as isize == screen) else { return post(|| give_up(&Problem::new("无法截取屏幕", "Couldn’t capture the screen"))) };
     let (mut eye, mut joiner) = (Again::new(area, screen), Joiner::default());
     loop {
         let from = Instant::now();

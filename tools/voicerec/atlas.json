@@ -5,15 +5,15 @@
     "en": "Audio recorder"
   },
   "summary": {
-    "zh": "录电脑的声音、单个应用或麦克风，可以分开存；边录边写进硬盘",
-    "en": "Record system audio, one app or a microphone, on separate tracks. Written to disk as it goes"
+    "zh": "录制电脑声音、单个应用或麦克风，可分轨保存，边录边写入磁盘",
+    "en": "Record computer audio, a single app or a microphone, on separate tracks if you like. Written to disk as it goes"
   },
   "about": {
-    "zh": "录电脑里放的声音、单独一个应用的声音，或者麦克风，可以分开存成几份，之后好剪。\n\n边录边写进硬盘，中途出事也不会全丢。存在“音乐/Atlas”。",
-    "en": "Record what your computer is playing, a single app or the microphone, and keep them as separate files for easier editing.\n\nSound is written to disk as you go, so a crash doesn’t cost you everything. Files are saved in Music/Atlas."
+    "zh": "录制电脑播放的声音、单个应用的声音或麦克风，可以分别保存为多个文件，便于后期剪辑。\n\n录音会边录边写入磁盘，意外中断时不会全部丢失。文件保存在“音乐/Atlas”。\n\n图标可以添加到菜单栏，录音时显示时长，点击即可停止并保存。",
+    "en": "Record what your computer is playing, a single app or the microphone, and save them as separate files for easier editing.\n\nAudio is written to disk as you record, so an interruption doesn’t cost you everything. Files are saved in Music/Atlas.\n\nAdd the icon to the menu bar to see how long you’ve been recording, and click it to stop and save."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "audio",
   "platforms": [
     "macos",
@@ -72,32 +72,129 @@
         "暂停",
         "录音"
       ]
+    },
+    {
+      "id": "press",
+      "title": {
+        "zh": "停止录音或选择录制内容",
+        "en": "Stop recording or choose what to record"
+      },
+      "mode": "action",
+      "icon": "assets/toggle.svg",
+      "hidden": true
+    },
+    {
+      "id": "pick",
+      "title": {
+        "zh": "更改录制内容",
+        "en": "Change what to record"
+      },
+      "mode": "action",
+      "icon": "assets/show.svg",
+      "hidden": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "press",
+    "note": {
+      "zh": "录音时变为红色并显示时长（Windows 上仅变为红色），点击停止并保存，中键暂停。未录音时，点击选择录制内容，右键可直接开始",
+      "en": "Turns red and shows the time while recording (red only on Windows). Click to stop and save, middle-click to pause. When idle, click to choose what to record, or right-click to start right away"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "record.circle"
+      },
+      "-",
+      {
+        "title": {
+          "zh": "电脑声音",
+          "en": "Computer audio"
+        },
+        "symbol": "speaker.wave.2",
+        "items": [
+          {
+            "command": "pick",
+            "text": "from all",
+            "title": {
+              "zh": "全部",
+              "en": "Everything"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "from none",
+            "title": {
+              "zh": "不录",
+              "en": "Off"
+            },
+            "symbol": "circle"
+          }
+        ]
+      },
+      {
+        "title": {
+          "zh": "麦克风",
+          "en": "Microphone"
+        },
+        "symbol": "mic",
+        "items": [
+          {
+            "command": "pick",
+            "text": "mic",
+            "title": {
+              "zh": "不录",
+              "en": "Off"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "mic usual",
+            "title": {
+              "zh": "系统默认",
+              "en": "System default"
+            },
+            "symbol": "circle"
+          }
+        ]
+      },
+      "-",
+      {
+        "command": "show",
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "permissions": {
     "microphone": {
-      "zh": "选了录麦克风时才用",
-      "en": "Only when you choose to record the microphone"
+      "zh": "仅在你选择录制麦克风时使用",
+      "en": "Used only when you choose to record the microphone"
     },
     "audio.system": {
-      "zh": "录电脑里的声音，或者你选的那个应用",
-      "en": "Records system audio, or the app you pick"
+      "zh": "录制电脑声音，或你选择的应用的声音",
+      "en": "Records computer audio, or the app you choose"
     },
     "files.write:~/Music/Atlas": {
-      "zh": "把录音存到“音乐/Atlas”",
+      "zh": "将录音保存到“音乐/Atlas”",
       "en": "Saves recordings to Music/Atlas"
     },
     "apps.read": {
-      "zh": "列出正在出声的应用，让你挑一个来录",
-      "en": "Lists the apps that are playing sound so you can pick one"
+      "zh": "列出正在播放声音的应用，供你选择",
+      "en": "Lists the apps that are playing sound so you can choose one"
     },
     "notifications": {
-      "zh": "录音自己停了时告诉你",
-      "en": "Tells you if a recording stops by itself"
+      "zh": "录音意外停止时通知你",
+      "en": "Notifies you if a recording stops unexpectedly"
     },
     "tools.open": {
-      "zh": "把录好的交给去噪、转文字",
-      "en": "Hands recordings to noise removal or transcription"
+      "zh": "将录音发送到去噪或转写工具",
+      "en": "Sends recordings to the noise removal or transcription tool"
     }
   }
 }

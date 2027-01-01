@@ -102,8 +102,8 @@ export function Places(props: PlacesProps) {
         </View>
         <View style={{ position: "absolute", right: 7, bottom: 7, gap: 4, flexDirection: "row", alignItems: "center" }}>
           <If when={tile.own}>
-            <View role="button" accessibilityLabel={say(`改“${name(id)}”`, `Edit ${name(id)}`)} onPress={() => props.draw(tile.own)} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, justifyContent: "center" }}>
-              <Text style={{ fontSize: 11, color: page().sub }}>{say("改", "Edit")}</Text>
+            <View role="button" accessibilityLabel={say(`编辑“${name(id)}”`, `Edit ${name(id)}`)} onPress={() => props.draw(tile.own)} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 20, paddingHorizontal: 7, borderRadius: 6, justifyContent: "center" }}>
+              <Text style={{ fontSize: 11, color: page().sub }}>{say("编辑", "Edit")}</Text>
             </View>
           </If>
           <KeyChip small id={id} title={name(id)} />
@@ -120,9 +120,9 @@ export function Places(props: PlacesProps) {
   const hint = () => {
     const id = aim();
     // 正看着另一块屏时，图上没有它
-    if (!id && behind() && !shown()) return say(`它在屏幕 ${behind()!.screen + 1} 上，点右边一格就搬到这块来`, `It’s on display ${behind()!.screen + 1}. Click a tile to bring it here`);
-    if (!id) return behind() ? say("点右边一格，它马上就过去", "Click a tile and it goes there") : say("键照样能改", "You can still change shortcuts");
-    return keyOf(id)?.problem ?? (shownKey(id) ? say(`平时按 ${shownKey(id)}`, `Press ${shownKey(id)} any time`) : say("还没有快捷键，点格子右下角录一个", "No shortcut yet. Click the corner of the tile to add one"));
+    if (!id && behind() && !shown()) return say(`窗口位于屏幕 ${behind()!.screen + 1}，点击右侧的位置可移到此屏幕`, `It’s on display ${behind()!.screen + 1}. Click a tile to move it here`);
+    if (!id) return behind() ? say("点击右侧的位置，窗口会立即移动", "Click a tile to move the window there") : say("仍可以更改快捷键", "You can still change shortcuts");
+    return keyOf(id)?.problem ?? (shownKey(id) ? say(`快捷键 ${shownKey(id)}`, `Shortcut: ${shownKey(id)}`) : say("还没有快捷键，点击右下角录制", "No shortcut yet. Click the bottom-right corner to record one"));
   };
 
   return (
@@ -152,8 +152,8 @@ export function Places(props: PlacesProps) {
               </If>
               <If when={!behind()}>
                 <View style={{ position: "absolute", left: 0, top: 0, ...size(), padding: 20, gap: 6, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-                  <Text style={{ fontSize: 15, fontWeight: 600, textAlign: "center", color: page().text }}>{say("后面没有别的窗口", "No other window behind this one")}</Text>
-                  <Text style={{ fontSize: 13, textAlign: "center", color: page().sub }}>{say("打开一个应用再回来，就能在这里动它", "Open an app and come back to move it from here")}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: 600, textAlign: "center", color: page().text }}>{say("后面没有其他窗口", "No other window behind this one")}</Text>
+                  <Text style={{ fontSize: 13, textAlign: "center", color: page().sub }}>{say("打开一个应用后返回，即可在这里移动它的窗口", "Open an app, then come back to move its window from here")}</Text>
                 </View>
               </If>
             </>
@@ -161,7 +161,7 @@ export function Places(props: PlacesProps) {
         </Monitor>
         <View style={{ gap: 12 }}>
           <View style={{ gap: 3 }}>
-            <Text testID="aim" style={{ fontSize: 16, fontWeight: 600, numberOfLines: 1, color: page().text }}>{aim() ? name(aim()!) : behind() ? say(`现在动的是“${short(behind()!.name)}”`, `Moving ${short(behind()!.name)}`) : say("现在没有能动的窗口", "No window to move right now")}</Text>
+            <Text testID="aim" style={{ fontSize: 16, fontWeight: 600, numberOfLines: 1, color: page().text }}>{aim() ? name(aim()!) : behind() ? say(`正在移动“${short(behind()!.name)}”`, `Moving ${short(behind()!.name)}`) : say("当前没有可移动的窗口", "No window to move right now")}</Text>
             <Text style={{ fontSize: 13, numberOfLines: 1, fontFamily: shownKey(aim() ?? "") ? "system-ui" : undefined, color: keyOf(aim() ?? "")?.problem ? WRONG() : page().sub }}>{hint()}</Text>
           </View>
           <View role="toolbar" style={{ gap: 14, flexDirection: "row", flexWrap: "wrap" }}>
@@ -183,7 +183,7 @@ export function Places(props: PlacesProps) {
             <If when={troubles().length}>
               <View role="alert" style={{ padding: 10, gap: 5, borderRadius: 10, backgroundColor: fade(WRONG(), 0.1) }}>
                 <Each of={troubles().slice(0, 4)} key={(one) => one.id}>
-                  {(one) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{say(`“${name(one().id) || one().title}”的键用不了：${one().problem}`, `${name(one().id) || one().title}: ${one().problem}`)}</Text>}
+                  {(one) => <Text style={{ fontSize: 12, lineHeight: 17, color: page().text }}>{say(`“${name(one().id) || one().title}”的快捷键不可用：${one().problem}`, `${name(one().id) || one().title}: ${one().problem}`)}</Text>}
                 </Each>
               </View>
             </If>
@@ -191,10 +191,10 @@ export function Places(props: PlacesProps) {
             <View style={{ height: 4 }} />
             <Each of={THIRDS} key={(row) => row[0]!}>{(row) => <Row ids={row()} />}</Each>
             <View style={{ marginHorizontal: -8 }}>
-              <SideHead action={<Act symbol="plus" title={say("画一个新位置", "Draw a new one")} onPress={() => props.draw()} />}>{say("自己的", "Yours")}</SideHead>
+              <SideHead action={<Act symbol="plus" title={say("绘制新位置", "Draw new position")} onPress={() => props.draw()} />}>{say("自定", "Custom")}</SideHead>
             </View>
             <Gone />
-            <If when={allSaved().length} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("上面没有想要的，就自己画一个，也能设快捷键。", "Nothing fits? Draw your own and give it a shortcut.")}</Text>}>
+            <If when={allSaved().length} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("没有需要的位置？可以自行绘制并设置快捷键。", "Nothing fits? Draw your own and give it a shortcut.")}</Text>}>
               <Each of={rowsOf(allSaved())} key="index">
                 {(row) => (
                   <View style={{ gap: 8, flexDirection: "row" }}>
@@ -215,4 +215,4 @@ export function Places(props: PlacesProps) {
   );
 }
 const shareOf = ([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect): Rect => [(x - ax) / aw, (y - ay) / ah, w / aw, h / ah];
-const QUICK: Record<string, () => string> = { restore: () => say("放回去", "Put it back"), center: () => say("居中", "Center"), "next-screen": () => say("去下一块屏幕", "Next display") };
+const QUICK: Record<string, () => string> = { restore: () => say("恢复", "Restore"), center: () => say("居中", "Center"), "next-screen": () => say("移到下一个屏幕", "Next display") };

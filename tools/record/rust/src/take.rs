@@ -66,7 +66,7 @@ impl Take {
         // 麦克风先开好，打不开就只录画面，说一声
         let heard = |n: usize| { let ask = ask.clone(); move |at: f64, samples: Vec<f32>| { let _ = ask.send(Word::Sound(n, at, samples)); } };
         let mic = (!plan.mic.is_empty()).then(|| Ear::open(Source::Microphone(plan.mic.clone()), heard(usize::from(plan.sound))));
-        let mic = match mic { Some(Ok(ear)) => Some(Arc::new(ear)), Some(Err(problem)) => { tell(Said::Note(format!("{}{}", say("麦克风没有录上：", "The microphone isn’t being recorded: "), problem.0))); None } None => None };
+        let mic = match mic { Some(Ok(ear)) => Some(Arc::new(ear)), Some(Err(problem)) => { tell(Said::Note(format!("{}{}", say("未能录制麦克风：", "Couldn’t record the microphone: "), problem.0))); None } None => None };
         let computer = plan.sound.then(|| Ear::open(Source::Computer, heard(0)));
         let (theirs, mine, has_mic) = (state.clone(), ask.clone(), mic.is_some());
         // 显卡和窗口的句柄换一条线照样能用
@@ -75,7 +75,7 @@ impl Take {
         thread::spawn(move || {
             let (what, area, all, work, dpi, name, fps, drawn) = plain;
             let screen = Monitor { handle: HMONITOR(handle as *mut _), all, work, dpi, name };
-            let computer = match computer { Some(Err(problem)) => { tell(Said::Note(format!("{}{}", say("电脑的声音没有录上：", "Computer audio isn’t being recorded: "), problem.0))); None } Some(Ok(ear)) => Some(ear), None => None };
+            let computer = match computer { Some(Err(problem)) => { tell(Said::Note(format!("{}{}", say("未能录制电脑的声音：", "Couldn’t record computer audio: "), problem.0))); None } Some(Ok(ear)) => Some(ear), None => None };
             let mut kinds = vec![];
             if plan.sound { kinds.push("system") }
             if has_mic { kinds.push("mic") }
@@ -150,13 +150,13 @@ impl Film {
         if let Some(left) = free(&folder) {
             // 分开的声音也占地方，往少里估
             let minutes = minutes_left(left, f64::from(made.0) * f64::from(made.1), fps);
-            if minutes < 1 { return Err(Problem::new("磁盘快满了，录不了", "The disk is almost full")) }
+            if minutes < 1 { return Err(Problem::new("磁盘空间不足，无法录制", "Not enough disk space to record")) }
         }
         let file = fresh(&folder.join(format!("{} {}.mp4", say("录屏", "Recording"), stamp())));
         let stage = Stage::new(Card::new().map_err(wrong)?)?;
         let white = hdr(&screen);
         let target = match what { Kind::Screen => What::Screen(screen.handle), Kind::Window(id) => What::Window(HWND(id as *mut _)) };
-        let stream = Stream::open(&stage.card, target, white.is_some(), drawn, 3).map_err(|e| if matches!(what, Kind::Window(_)) { Problem::new("那个窗口录不了，可能已经关了", "That window can’t be recorded. It may be closed") } else { wrong(e) })?;
+        let stream = Stream::open(&stage.card, target, white.is_some(), drawn, 3).map_err(|e| if matches!(what, Kind::Window(_)) { Problem::new("无法录制所选窗口，可能已经关闭", "The selected window can’t be recorded. It may be closed.") } else { wrong(e) })?;
         let (one, two) = (ask.clone(), ask.clone());
         stream.on_frame(move || { let _ = one.send(Word::Frame); }).map_err(wrong)?;
         stream.on_closed(move || { let _ = two.send(Word::Gone); }).map_err(wrong)?;
@@ -186,7 +186,7 @@ impl Film {
                 Ok(Word::Rest) | Err(RecvTimeoutError::Timeout) => self.tick(),
                 Ok(Word::Stop(host, quick)) => return self.finish(host, quick).map(|()| (self.file.clone(), String::new())),
                 // 屏幕拔掉、窗口关了：已经录的照样收好
-                Ok(Word::Gone) => { let why = if matches!(self.what, Kind::Window(_)) { say("窗口关了", "The window was closed") } else { say("屏幕断开了", "The display was disconnected") }; return self.finish(now(), false).map(|()| (self.file.clone(), why)) }
+                Ok(Word::Gone) => { let why = if matches!(self.what, Kind::Window(_)) { say("窗口已关闭", "The window was closed") } else { say("屏幕已断开连接", "The display was disconnected") }; return self.finish(now(), false).map(|()| (self.file.clone(), why)) }
                 Err(RecvTimeoutError::Disconnected) => return self.finish(now(), false).map(|()| (self.file.clone(), String::new())),
             };
             let Err(problem) = done else { continue };
@@ -282,7 +282,7 @@ impl Film {
             self.writer = None;
             self.wavs.clear();
             for one in partners(&self.file).into_iter().chain([self.file.clone()]) { let _ = fs::remove_file(one); }
-            return Err(Problem::new("一帧都没有录到", "Nothing was recorded"));
+            return Err(Problem::new("没有录到任何画面", "Nothing was recorded"));
         }
         let done = self.close(host);
         mark_ours(&self.file);

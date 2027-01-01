@@ -6,7 +6,7 @@ import { chooseLook, lookNow, looksOf } from "../state";
 import type { Action } from "./ActionMenu";
 
 /** 这些键 Atlas 自己用，工具的动作不能占。 */
-const RESERVED = new Set(["enter", "escape", "up", "down", "mod+up", "mod+down", "mod+k", "mod+,", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]);
+const RESERVED = new Set(["enter", "escape", "up", "down", "mod+up", "mod+down", "mod+k", "mod+,", "mod+w", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`)]);
 const always = { when: "always", scope: "window" } as const;
 
 /** 在组件里调用。`tool` 是正开着哪个工具，`typing` 是有没有输入框，`across` 是左右键也归工具。 */

@@ -32,6 +32,13 @@ test("拼音搜索，第一条真的被选中", async () => {
   expect(app.texts("id:log")).toEqual(["关闭"]);
 });
 
+test("⌘W 一次就关掉面板，不先清空文字", async () => {
+  const app = await stage();
+  await app.type("id:search", "zbp");
+  await app.keyboard.press("mod+w");
+  expect(app.texts("id:log")).toEqual(["关闭"]);
+});
+
 test("打同样的字，上次选的那条排到第一；重开还记得", async () => {
   const app = await stage();
   await app.type("id:search", "测试命令");
@@ -78,8 +85,8 @@ test("方向键到头就停，看不见的会滚出来", async () => {
   expect(chosen(app)).toEqual(["测试命令 12"]);
   expect(app.layout("label:测试命令 12")?.clipped).toBe(false);
   for (let i = 0; i < 20; i++) await app.keyboard.press("down");
-  expect(chosen(app)).toEqual(["在应用市场里找"]); // 去处接在后面，组名的高度也算进去了
-  expect(app.layout("role:option[在应用市场里找]")?.clipped).toBe(false);
+  expect(chosen(app)).toEqual(["在应用市场中搜索"]); // 去处接在后面，组名的高度也算进去了
+  expect(app.layout("role:option[在应用市场中搜索]")?.clipped).toBe(false);
   for (let i = 0; i < 20; i++) await app.keyboard.press("up");
   expect(chosen(app)).toEqual(["测试命令 1"]);
 });
@@ -116,7 +123,7 @@ test("在格子里按 Esc 回到搜索框，换一条命令就清空", async () 
 test("没找到时说清楚", async () => {
   const app = await stage();
   await app.type("id:search", "qqqqzzz");
-  expect(app.shows("没搜到“qqqqzzz”，拿它去：")).toBe(true);
+  expect(app.shows("没有找到“qqqqzzz”，可以继续：")).toBe(true);
 });
 
 /** 首页上显示成选中的。 */
@@ -201,7 +208,7 @@ test("停用的工具写明已停用，搜不到", async () => {
   const app = await stage();
   expect(app.shows("label:吸取颜色，已停用")).toBe(true);
   await app.type("id:search", "吸取颜色");
-  expect(app.shows("没搜到“吸取颜色”，拿它去：")).toBe(true);
+  expect(app.shows("没有找到“吸取颜色”，可以继续：")).toBe(true);
 });
 
 const inMenu = (app: App) => flat(app.accessibility()).filter((n) => n.role === "menuitem").map((n) => (n.selected ? `*${n.name}` : n.name));
@@ -212,7 +219,7 @@ test("⌘K 打开时没有选中项，能筛选，Esc 只关菜单", async () =>
   await app.waitFor("text:左半边.txt");
   await app.keyboard.press("down");
   await app.keyboard.press("mod+k");
-  expect(inMenu(app)).toEqual(["打开", "在访达中显示 ⌘↩", "用别的应用打开… ⌘O", "快速查看 ⌘Y", "拿上，再选别的 ⇧↓", "复制文件 ⇧⌘C", "复制路径 ⌥⌘C", "设快捷键", "起别名…", "放上首页", "置顶 ⇧⌘P", "以后别显示", "移到废纸篓"]);
+  expect(inMenu(app)).toEqual(["打开", "在访达中显示 ⌘↩", "打开方式… ⌘O", "快速查看 ⌘Y", "选取并继续选择 ⇧↓", "复制文件 ⇧⌘C", "复制路径 ⌥⌘C", "设置快捷键", "设置别名…", "添加到首页", "置顶 ⇧⌘P", "以后不再显示", "移到废纸篓"]);
   await app.type("id:menu-search", "路径");
   expect(inMenu(app)).toEqual(["*复制路径 ⌥⌘C"]);
   await app.keyboard.press("escape");
@@ -250,17 +257,17 @@ test("图标和卡片能从首页拿下来，图标还能放回去", async () =>
   const app = await stage();
   await app.type("id:search", "测试命令 1");
   await app.keyboard.press("mod+k");
-  await app.press("从首页拿下来");
+  await app.press("从首页移除");
   await app.keyboard.press("escape");
   expect(app.shows("role:button[测试命令 1]")).toBe(false);
   await app.type("id:search", "测试命令 1");
   await app.keyboard.press("mod+k");
-  await app.press("放上首页");
+  await app.press("添加到首页");
   await app.keyboard.press("escape");
   expect(app.shows("role:button[测试命令 1]")).toBe(true);
   await app.keyboard.press("down");
   await app.keyboard.press("mod+k");
-  await app.press("从首页拿下这张卡片");
+  await app.press("从首页移除");
   expect(cards(app)).toEqual(["clips"]);
 });
 
@@ -272,15 +279,15 @@ const editing = async () => {
 
 test("编辑首页：点了不执行；拿下、变宽、加回来；恢复默认", async () => {
   const app = await editing();
-  expect(app.shows("拖动换位置，点减号拿下来")).toBe(true);
+  expect(app.shows("拖动以移动，点减号移除")).toBe(true);
   await app.press("role:button[左半屏]");
   expect(app.texts("id:log")).toEqual([""]);
-  await app.press("拿下窗口管理卡片");
+  await app.press("移除窗口管理卡片");
   expect(cards(app)).toEqual(["clips"]);
-  await app.press("role:button[加上窗口管理卡片]");
+  await app.press("role:button[添加窗口管理卡片]");
   await app.press("role:button[变宽，剪贴板]");
   expect(cards(app)).toEqual(["clips 整行", "windows"]);
-  await app.press("拿下测试命令 1");
+  await app.press("移除测试命令 1");
   expect(saved(app).icons).not.toContain("many/0");
   await app.press("role:button[恢复默认]");
   expect(cards(app)).toEqual(["windows", "clips"]);
@@ -301,7 +308,7 @@ test("编辑时搜到的命令，点了放上首页，不执行；Esc 一步步�
   await app.type("id:search", "左半屏");
   await app.keyboard.press("enter");
   expect(saved(app).icons).toContain("windows/left");
-  expect(app.shows("从首页拿下来")).toBe(true);
+  expect(app.shows("从首页移除")).toBe(true);
   await app.keyboard.press("escape");
   expect(app.shows("role:button[完成]")).toBe(true);
   await app.keyboard.press("escape");
@@ -311,7 +318,7 @@ test("编辑时搜到的命令，点了放上首页，不执行；Esc 一步步�
 
 test("换成图标和列表风格：各摆各的，换回来还是原来的样子", async () => {
   const app = await editing();
-  await app.press("拿下剪贴板卡片");
+  await app.press("移除剪贴板卡片");
   await app.press("role:radio[图标]");
   expect(app.shows("role:group[窗口管理]")).toBe(false);
   expect(saved(app).icons.slice(0, 2)).toEqual(["windows/left", "windows/right"]);
@@ -339,11 +346,11 @@ test("用键盘给卡片换大小和位置", async () => {
   for (const key of ["down", "right", "right"]) await app.keyboard.press(key);
   expect(atHome(app)).toEqual(["第一条"]);
   await app.keyboard.press("mod+k");
-  await app.press("把这张卡片移到最前");
+  await app.press("移到最前");
   await app.keyboard.press("escape");
   expect(cards(app)).toEqual(["clips", "windows"]);
   await app.keyboard.press("mod+k");
-  await app.press("让这张卡片占一整行");
+  await app.press("占满一行");
   expect(cards(app)).toEqual(["clips 整行", "windows"]);
 });
 
@@ -402,7 +409,7 @@ test("没有搜索框的界面显示标题，它转来的 Esc 也管用", async 
 test("第一次用权限时问，答应以后问题消失", async () => {
   const app = await inTool();
   await fromTool(app, "ask", { permission: "clipboard.read" });
-  expect(app.shows("“剪贴板”想读剪贴板")).toBe(true);
+  expect(app.shows("“剪贴板”想读取剪贴板")).toBe(true);
   expect(app.shows("记下你复制的内容")).toBe(true);
 });
 
@@ -411,7 +418,7 @@ test("5 秒没回应就停下来，能重新启动", async () => {
   await app.type("id:search", "剪贴板历史");
   await app.keyboard.press("enter");
   await app.wait(5100);
-  expect(app.shows("剪贴板没有回应，已经停下来了")).toBe(true);
+  expect(app.shows("剪贴板没有响应，已停止运行")).toBe(true);
   await app.press("role:button[重新启动]");
   expect(app.shows("id:tool")).toBe(true);
 });
@@ -431,10 +438,10 @@ test("收起再打开还在工具里，隔太久就回到首页", async () => {
 test("连着崩了两次：说明原因，由用户逐个打开", async () => {
   const app = await stage();
   await app.host.send("paused", ["clips"] as never);
-  expect(app.shows("上两次刚启动就意外退出，这次没有自动运行工具")).toBe(true);
+  expect(app.shows("Atlas 前两次启动后不久便意外退出，因此这次没有自动运行工具")).toBe(true);
   await app.press("role:button[运行剪贴板]");
   expect(app.texts("id:log").join("")).toContain("clips<start null");
-  expect(app.shows("上两次刚启动就意外退出，这次没有自动运行工具")).toBe(false);
+  expect(app.shows("Atlas 前两次启动后不久便意外退出，因此这次没有自动运行工具")).toBe(false);
 });
 
 test("右侧预览只在移动窗口的命令上出现，画在对的位置", async () => {
@@ -496,7 +503,7 @@ test("货币：没有汇率时先不显示答案，也不会一打字就下载",
   const app = await stage({}, { "Search.answer": (text: string) => (text === "1+1" ? { text: "2", value: "2", rates: null } : { text: "", value: "", rates: "" }) });
   await app.type("id:search", "100 美元");
   await app.wait(30);
-  expect(app.shows("回车复制")).toBe(false);
+  expect(app.shows("按回车复制")).toBe(false);
 });
 
 test("默认只有搜索框：没有首页也没有底栏；打字照样搜；按 ↓ 展开，这时没有选中项", async () => {
@@ -539,7 +546,7 @@ test("没搜到时列几个去处；“找文件”带着字过去；命令带�
   await app.keyboard.press("down");
   await app.keyboard.press("enter");
   expect(app.value("id:search")).toBe("没有这个东西");
-  expect(app.shows("没搜到“没有这个东西”，拿它去：")).toBe(false);
+  expect(app.shows("没有找到“没有这个东西”，可以继续：")).toBe(false);
 });
 
 test("系统设置能搜到、能打开；分项最多三处；去处一直列在最后，能关掉", async () => {
@@ -550,12 +557,12 @@ test("系统设置能搜到、能打开；分项最多三处；去处一直列�
   const app = await stage({}, modules);
   await app.type("id:search", "lanya");
   expect(chosen(app)).toEqual(["蓝牙"]);
-  expect(["结果", "网络", "蓝牙分项 3", "蓝牙分项 4", "拿“lanya”去", "查词典", "4 个结果"].map((text) => app.shows(text))).toEqual([true, true, true, false, true, true, true]);
+  expect(["搜索结果", "网络", "蓝牙分项 3", "蓝牙分项 4", "继续处理“lanya”", "查词典", "4 个结果"].map((text) => app.shows(text))).toEqual([true, true, true, false, true, true, true]);
   await app.keyboard.press("enter");
   expect(opened).toEqual([link("BluetoothSettings")]);
   const less = await stage({ prefs: '{"always":false}' }, modules);
   await less.type("id:search", "lanya");
-  expect(less.shows("拿“lanya”去")).toBe(false);
+  expect(less.shows("继续处理“lanya”")).toBe(false);
 });
 
 test("市场里没装的也提出来；底栏写着回车做什么，点“操作”开菜单", async () => {
@@ -563,19 +570,19 @@ test("市场里没装的也提出来；底栏写着回车做什么，点“操�
   await app.type("id:search", "左半屏");
   expect(app.shows("role:button[执行]")).toBe(true);
   expect(app.shows("role:option[蓝牙耳机]")).toBe(true);
-  expect(app.shows("应用市场里有")).toBe(true);
+  expect(app.shows("应用市场中的工具")).toBe(true);
   await app.press("role:button[操作]");
   expect(inMenu(app)[0]).toBe("执行");
   await app.keyboard.press("escape");
   await app.type("id:search", "没有这个东西");
   await app.press("role:button[操作]");
-  expect(inMenu(app)).toEqual(["安装", "在应用市场里找"]);
+  expect(inMenu(app)).toEqual(["安装", "在应用市场中搜索"]);
 });
 
 test("搜得到 Atlas 的设置：开关当场切，别的打开那一页的那一项", async () => {
   const app = await stage();
-  await app.type("id:search", "右侧小字");
-  expect(chosen(app)).toEqual(["右侧小字"]);
+  await app.type("id:search", "右侧说明文字");
+  expect(chosen(app)).toEqual(["右侧说明文字"]);
   await app.keyboard.press("enter");
   expect(JSON.parse(app.storage().prefs!)).toEqual({ side: false });
   expect(app.texts("id:log")).toEqual([""]); // 没关面板
@@ -607,7 +614,7 @@ test("⌘K 里就地起别名、置顶、以后别显示", async () => {
   const app = await stage();
   await app.type("id:search", "左半屏");
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[起别名…]");
+  await app.press("role:menuitem[设置别名…]");
   await app.type("id:quick-alias", "zz");
   await app.keyboard.press("enter");
   expect(JSON.parse(app.storage().aliases!)).toEqual({ "windows/left": "zz" });
@@ -615,7 +622,7 @@ test("⌘K 里就地起别名、置顶、以后别显示", async () => {
   await app.type("id:search", "zz");
   expect(chosen(app)).toEqual(["左半屏"]);
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[以后别显示]");
+  await app.press("role:menuitem[以后不再显示]");
   expect(JSON.parse(app.storage().prefs!).hidden).toEqual([{ id: "windows/left", title: "左半屏" }]);
   await app.keyboard.press("escape");
   await app.type("id:search", "左半屏");
@@ -651,9 +658,9 @@ test("⌘K 里录快捷键：不离开菜单，一打开就在录", async () => 
   const app = await stage();
   await app.type("id:search", "左半屏");
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[设快捷键]");
-  await app.waitFor("text:按下新的键");
-  expect(app.shows("role:menuitem[起别名…]")).toBe(false);
+  await app.press("role:menuitem[设置快捷键]");
+  await app.waitFor("text:请按下快捷键");
+  expect(app.shows("role:menuitem[设置别名…]")).toBe(false);
 });
 
 const apps = { "Search.find": [{ id: "/Applications/Visual Studio Code.app", kind: "app", title: "Visual Studio Code", path: "/Applications/Visual Studio Code.app" }] };
@@ -664,14 +671,14 @@ test("应用能起别名、放上首页，从首页点开；位置里有空格�
   const app = await stage({}, { ...apps, "Shell.open": async (path: string) => opened.push(path) > 0 });
   await app.type("id:search", "vs");
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[起别名…]");
+  await app.press("role:menuitem[设置别名…]");
   await app.type("id:quick-alias", "code");
   await app.keyboard.press("enter");
   const path = "/Applications/Visual Studio Code.app";
   expect(JSON.parse(app.storage().aliases!)).toEqual({ [path]: "code" });
   expect(JSON.parse(app.storage().things!)[path]).toEqual({ id: path, kind: "app", title: "Visual Studio Code", value: path });
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[放上首页]");
+  await app.press("role:menuitem[添加到首页]");
   expect(saved(app).icons).toContain(path);
   await app.keyboard.press("escape");
   await app.press("role:button[Visual Studio Code]");
@@ -687,7 +694,7 @@ test("一个个拿上文件，换了搜的字也还在，一起交给工具", as
   expect(chosen(app)).toEqual(["三.png"]);
   expect(app.shows("2 个文件")).toBe(true);
   await app.keyboard.press("mod+k");
-  expect(app.shows("把这 2 个移到废纸篓")).toBe(false); // 三.png 没拿上，只对它自己
+  expect(app.shows("将这 2 个文件移到废纸篓")).toBe(false); // 三.png 没拿上，只对它自己
   await app.keyboard.press("escape");
   await app.keyboard.press("escape");
   await app.type("id:search", "别的");
@@ -734,8 +741,8 @@ test("移到废纸篓：没移成的说清楚有几个", async () => {
   await app.keyboard.press("shift+down");
   await app.keyboard.press("shift+down");
   await app.keyboard.press("mod+k");
-  await app.press("role:menuitem[把这 2 个移到废纸篓]");
-  expect(app.texts("id:log")[0]).toContain("有 1 个没能移到废纸篓");
+  await app.press("role:menuitem[将这 2 个文件移到废纸篓]");
+  expect(app.texts("id:log")[0]).toContain("1 个项目未能移到废纸篓");
 });
 
 test("算过的留着，能找回；打 +10 接着上一个算", async () => {
@@ -748,9 +755,9 @@ test("算过的留着，能找回；打 +10 接着上一个算", async () => {
   expect(chosen(app)).toEqual(["1,100"]);
   expect(app.shows("1088+12")).toBe(true);
   await app.keyboard.press("escape");
-  await app.type("id:search", "算过的");
+  await app.type("id:search", "计算记录");
   await app.keyboard.press("enter");
-  expect(app.shows("最近算过的")).toBe(true);
+  expect(app.shows("最近的计算结果")).toBe(true);
   await app.press("role:option[1,088]");
   expect(app.clipboard()).toBe("1088");
 });
@@ -760,16 +767,16 @@ test("答案贴到光标处；没有权限就复制", async () => {
   await app.type("id:search", "1+1");
   await app.keyboard.press("mod+enter");
   expect(app.clipboard()).toBe("2");
-  expect(app.texts("id:log")[0]).toContain("没有贴进去，已经复制好了");
+  expect(app.texts("id:log")[0]).toContain("未能粘贴，内容已复制");
 });
 
 test("“算过的”页里也能交给工具；输入框写着在哪里找", async () => {
   const app = await stage({ stage: "takes", launcher: "{}", sums: '[{"asked":"1+1","text":"2","value":"2"}]' });
   const hint = () => flat(app.accessibility()).map((n) => JSON.stringify(n)).join();
-  await app.type("id:search", "算过的");
+  await app.type("id:search", "计算记录");
   await app.keyboard.press("enter");
-  expect(app.shows("最近算过的")).toBe(true);
-  expect(hint()).toContain("在算过的里找");
+  expect(app.shows("最近的计算结果")).toBe(true);
+  expect(hint()).toContain("搜索计算记录");
   await app.keyboard.press("down");
   await app.keyboard.press("mod+t");
   expect(app.shows("念出来")).toBe(true);
@@ -807,11 +814,11 @@ test("应用能卸载：交给“应用管理”打开这个应用的清单；�
   expect(app.texts("id:log")).toEqual(['执行 atlas.apps/desk {"id":"clean","text":"/Applications/Visual Studio Code.app"}']);
   const off = await stage({ stage: "managerOff" }, apps);
   await uninstall(off);
-  expect(off.texts("id:log")[0]).toContain("它现在停用了");
+  expect(off.texts("id:log")[0]).toContain("它目前已停用");
   expect(off.shows("工具详情")).toBe(true);
   const none = await stage({}, { ...apps, "Tools.market": { time: 1, tools: [] }, "Search.offers": [] });
   await uninstall(none);
-  expect(none.texts("id:log")[0]).toContain("卸载要用“应用管理”");
+  expect(none.texts("id:log")[0]).toContain("卸载需要“应用管理”");
   expect(none.value("id:search")).toBe("应用管理");
   const system = await stage({ stage: "manager" }, { "Search.find": [{ id: "/System/Applications/Mail.app", kind: "app", title: "邮件", path: "/System/Applications/Mail.app" }] });
   await system.type("id:search", "mail");
@@ -834,25 +841,25 @@ test("写了“内容:”才按里面的字找，平时不问；写明是内容�
   await app.type("id:search", "内容：违约金 *.pdf");
   await app.waitFor("text:约.pdf");
   expect(asked.slice(1)).toEqual(["里面 违约金 pdf"]);
-  for (const text of ["里面写着“违约金”的文件", "内容里有", "1 个文件里写着“违约金”"]) expect(app.shows(text)).toBe(true);
+  for (const text of ["包含“违约金”的文件", "内容匹配", "1 个文件包含“违约金”"]) expect(app.shows(text)).toBe(true);
   expect(app.shows("名.txt")).toBe(false);
   await app.keyboard.press("escape");
   await app.type("id:search", "内容:违");
-  expect(app.shows("再多打一个字")).toBe(true);
+  expect(app.shows("请再输入一个字")).toBe(true);
   await app.keyboard.press("escape");
   await app.type("id:search", "content:没有的");
-  expect([app.shows("正在文件里面找…"), app.shows("没有文件里写着“没有的”")]).toEqual([true, false]); // 没找完不说没有
-  await app.waitFor("text:没有文件里写着“没有的”");
+  expect([app.shows("正在查找文件内容…"), app.shows("没有文件包含“没有的”")]).toEqual([true, false]); // 没找完不说没有
+  await app.waitFor("text:没有文件包含“没有的”");
 });
 
 test("从去处到“文件”页按里面的字找；换回按名字就不再问", async () => {
   const asked: string[] = [];
   const app = await stage({ prefs: JSON.stringify({ elsewhere: ["inside"] }) }, inner(asked));
   await app.type("id:search", "违约金");
-  await app.press("role:option[找里面写着它的文件]");
+  await app.press("role:option[按内容查找文件]");
   await app.waitFor("text:约.pdf");
   expect(app.value("id:search")).toBe("违约金");
-  await app.nativeEvent("id:choice 按什么找", "change", { value: "name" });
+  await app.nativeEvent("id:choice 查找方式", "change", { value: "name" });
   await app.waitFor("text:名.txt");
   expect(asked.at(-1)).toBe("名字 违约金");
 });
@@ -863,7 +870,7 @@ test("别的系统上不提按里面的字找", async () => {
   await app.type("id:search", "内容:违约金");
   await app.waitFor("text:名.txt");
   expect(asked).toEqual(["名字 内容:违约金"]);
-  expect(app.shows("找里面写着它的文件")).toBe(false);
+  expect(app.shows("按内容查找文件")).toBe(false);
 });
 
 test("设置认别的叫法：打“热键”找到“快捷键”，写着是哪个词", async () => {

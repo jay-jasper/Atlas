@@ -269,11 +269,11 @@ function Commands() {
 /** 摆出来的一样东西：图标、名字、上下挪。`at` 是 -1 的还没摆。 */
 export function Placed(props: { tool?: Tool; icon?: string; /** 自己画的图标，24 见方。 */ picture?: JSX.Element; /** 不是工具的，用一个系统符号。 */ symbol?: string; title: string; note?: string; at: number; last: number; move: (to: number) => void; children?: JSX.Element }) {
   const c = pageColors;
-  const step = (by: number, name: "launcher.up" | "launcher.down", symbol: string, or: string) => {
+  const step = (by: number, name: "launcher.up" | "launcher.down", symbol: string) => {
     const off = () => props.at < 0 || props.at + by < 0 || props.at + by > props.last;
     return (
       <View role="button" accessibilityLabel={t(name, { name: props.title })} disabled={off()} onPress={() => props.move(props.at + by)} hoverStyle={{ backgroundColor: c().selected }} disabledStyle={{ opacity: 0.3 }} style={{ width: 24, height: 24, borderRadius: 7, alignItems: "center", justifyContent: "center" }}>
-        <Symbol name={symbol} size={10} color={c().text} or={or} />
+        <Symbol name={symbol} size={10} color={c().text} />
       </View>
     );
   };
@@ -290,8 +290,8 @@ export function Placed(props: { tool?: Tool; icon?: string; /** 自己画的图�
       </View>
       <If when={props.at >= 0 && props.last > 0}>
         <View style={{ flexDirection: "row" }}>
-          {step(-1, "launcher.up", "chevron.up", "↑")}
-          {step(1, "launcher.down", "chevron.down", "↓")}
+          {step(-1, "launcher.up", "chevron.up")}
+          {step(1, "launcher.down", "chevron.down")}
         </View>
       </If>
       {props.children}

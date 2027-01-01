@@ -94,7 +94,7 @@ pub fn own_folder(folder: &str, shared: &[String]) -> bool {
     deep && !shared.iter().map(|one| plain(one)).any(|one| !one.is_empty() && (one == folder || one.starts_with(&format!("{folder}\\"))))
 }
 /// 去掉名字后面的版本和括号，例如 `7-Zip 24.08 (x64)`。
-fn bare(name: &str) -> String {
+pub fn bare(name: &str) -> String {
     let name = name.split(['(', '（']).next().unwrap_or_default().to_lowercase();
     let version = |word: &str| word.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit()) && word.trim_start_matches('v').chars().all(|c| c.is_ascii_digit() || c == '.');
     let mut words: Vec<&str> = name.split_whitespace().collect();

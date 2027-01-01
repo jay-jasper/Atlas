@@ -31,7 +31,7 @@ export async function setFn(want?: boolean): Promise<void> {
   if (want === now) return fnRound.update((n) => n + 1);
   const on = await input.setFnKeys(!now);
   fnRound.update((n) => n + 1);
-  toast(on ? say("F1、F2 现在是功能键，按住 fn 调亮度", "F1, F2 are function keys now. Hold fn for brightness") : say("F1、F2 现在调亮度和音量，按住 fn 才是功能键", "F1, F2 change brightness and volume now. Hold fn for function keys"));
+  toast(on ? say("F1、F2 等键现在是标准功能键，按住 fn 可调节亮度", "F1, F2, etc. are now standard function keys. Hold fn for brightness.") : say("F1、F2 等键现在用于调节亮度和音量，按住 fn 时是标准功能键", "F1, F2, etc. now control brightness and volume. Hold fn for standard function keys."));
 }
 /** 访达里的键：⌘X 剪切、⌘V 移过去，F2 改名。 */
 export const finder = () => ({ cut: setting("cut") === true, rename: setting("rename") === true });

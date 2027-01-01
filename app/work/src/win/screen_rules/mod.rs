@@ -2,6 +2,7 @@
 //! 对应 Swift 那边的 `HintRules`、`PromptPlace`、`PromptFollow`、`shared/capture/Marks`、`shared/native/Freeze`。
 
 pub mod draw;
+pub mod film;
 pub mod keys;
 pub mod prompt;
 pub mod sheet;

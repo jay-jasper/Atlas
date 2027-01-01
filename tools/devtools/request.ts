@@ -146,13 +146,13 @@ export const write = (request: Request, language: Language) => WRITERS[language]
 /** 换过去以后不一样的地方，照实说。 */
 export function caveats(request: Request, language: Language): string[] {
   const out: string[] = [];
-  if (request.left.length) out.push(say(`这些没带进去：${request.left.join("，")}`, `Left out: ${request.left.join(", ")}`));
+  if (request.left.length) out.push(say(`未包含：${request.left.join("，")}`, `Left out: ${request.left.join(", ")}`));
   if (language === "fetch") {
-    if (header(request, "cookie") !== undefined) out.push(say("浏览器里的 fetch 不让自己写 Cookie，在 Node 里可以", "Browsers don’t let fetch set Cookie. It works in Node"));
-    if (request.insecure) out.push(say("fetch 不能跳过证书检查，-k 没带进去", "fetch can’t skip certificate checks, so -k is left out"));
-    if (request.proxy) out.push(say("fetch 不能指定代理，-x 没带进去", "fetch can’t set a proxy, so -x is left out"));
+    if (header(request, "cookie") !== undefined) out.push(say("浏览器中的 fetch 不允许设置 Cookie，在 Node 中可以", "Browsers don’t let fetch set Cookie, but it works in Node"));
+    if (request.insecure) out.push(say("fetch 无法跳过证书检查，未包含 -k", "fetch can’t skip certificate checks, so -k is left out"));
+    if (request.proxy) out.push(say("fetch 无法指定代理，未包含 -x", "fetch can’t set a proxy, so -x is left out"));
   }
-  if (language === "go" && request.form.some((field) => field.type)) out.push(say("上传文件的类型没带进去，Go 一律写成普通文件", "File types are left out. Go sends every file as plain data"));
-  if (language !== "curl" && /\$\{?[A-Za-z_]\w*/.test(JSON.stringify([request.url, request.params, request.headers, request.user]))) out.push(say("里面有 $TOKEN 这样的变量，要换成真的值", "It has variables such as $TOKEN. Replace them with real values"));
+  if (language === "go" && request.form.some((field) => field.type)) out.push(say("未包含上传文件的类型，Go 一律按普通文件发送", "File types are left out. Go sends every file as plain data"));
+  if (language !== "curl" && /\$\{?[A-Za-z_]\w*/.test(JSON.stringify([request.url, request.params, request.headers, request.user]))) out.push(say("其中包含 $TOKEN 这样的变量，请替换为实际的值", "It has variables such as $TOKEN. Replace them with real values"));
   return out;
 }

@@ -1,5 +1,5 @@
 // 能力测试：清单里写了、用户也答应了的，在真的引擎里逐项做一遍，每项都该做成。只用自己造的文件，不出声、不弹窗。
-import { apps, archive, audio, calendar, files, type Held, image, input, keep, kept, language, net, openIsland, openShelf, overlay, pdf, processes, release, screen, setProblem, shell, speech, system, tool, vision } from "atlas-sdk";
+import { apps, archive, audio, calendar, displays as screens, files, type Held, image, input, keep, kept, language, net, openIsland, openShelf, overlay, pdf, processes, release, screen, setProblem, shell, sounds, spaces, speech, system, table, tool, vision } from "atlas-sdk";
 import { Image, Text } from "nsh";
 import { displays } from "nsh/desktop";
 
@@ -193,6 +193,37 @@ const jobs: Record<string, () => Promise<unknown>> = {
     same((await files.list((await pdf.toImages(book.path)).path)).map((one) => one.name).sort(), ["1.png", "2.png"]);
     await refused(() => image.make(from, [{ do: "mark", image: "~/Other/logo.png" }]));
   },
+  "访达标签写进去、读回来、去掉": async () => {
+    const path = await files.write("~/Work/标签.txt", "x");
+    same(await files.setTags(path, [" 工作 ", "工作", ""]), ["工作"]);
+    same(await files.tags([path, "~/Work/没有.txt"]), [["工作"], null]);
+    await files.setTags(path, []);
+    same(await files.tags([path]), [[]]);
+    await refused(() => files.tags(["~/Other/a"]));
+  },
+  "开一张表，筛、排、导出；别的文件夹不给": async () => {
+    const path = await files.write("~/Work/表.csv", "名字,分数\n甲,9\n乙,10\n丙,8\n");
+    const sheet = await table.open(path);
+    same([sheet.about.rows, sheet.about.columns.map((one) => one.number)], [3, [false, true]]);
+    same(await sheet.view({ filters: [{ column: 1, how: "over", text: "8" }], sort: { column: 1, down: true } }), 2);
+    same((await sheet.rows(0, 2)).map((row) => row[1]), ["乙", "甲"]);
+    await files.makeDir("~/Work/导出");
+    same(/乙[\s\S]*甲/.test(await files.read((await sheet.export({ as: "json", folder: "~/Work/导出" })).path)), true);
+    await refused(() => sheet.export({ as: "csv", folder: "~/Other" }));
+    sheet.close();
+    await refused(() => table.open("~/Other/a"));
+  },
+  "显示器、桌面空间，只看不动": async () => {
+    for (const one of await screens.list()) same([typeof one.key, one.low >= one.bottom], ["string", true]);
+    const { now, spaces: all } = await spaces.list();
+    same(all.some((one) => one.id === now), true);
+  },
+  "按键音：自己的文件能用，别的文件夹不给；先不听键盘": async () => {
+    await shell.script({ text: `/usr/bin/say -v Samantha --file-format=WAVE --data-format=LEI16@22050 -o "$HOME/Work/键.wav" "a"` });
+    const stop = await sounds.keys({ press: { usual: "~/Work/键.wav" }, on: false });
+    stop();
+    await refused(() => sounds.keys({ press: { usual: "~/Other/a" }, on: false }));
+  },
   "打包加密码，再解开": async () => {
     const from = await files.write("~/Work/包.txt", "里面");
     const zip = await archive.pack([from], { password: "a1" });
@@ -207,9 +238,12 @@ const jobs: Record<string, () => Promise<unknown>> = {
   },
   "听一个声音文件，稿子放在它旁边": async () => {
     await shell.script({ text: `/usr/bin/say -v Samantha -o "$HOME/Work/话.aiff" "Search is ten times faster"` }); // 只写文件，不出声
+    same(await files.read(await files.beside("~/Work/话.aiff", "稿子", { end: "txt" })), "稿子");
+    // 新装的系统没有识别包，要先下载几百 MB，GitHub 的机器就是这样
+    const { pack } = await speech.ready({ language: "en-US" });
+    if (pack !== "ready") return console.log(`英语识别包：${pack}，没有试识别`);
     const got = await speech.listen({ file: "~/Work/话.aiff", language: "en-US" });
     same(/faster/i.test(got.lines.flat().map((one) => one[2]).join(" ")), true);
-    same(await files.read(await files.beside("~/Work/话.aiff", "稿子", { end: "txt" })), "稿子");
     await speech.listen({ file: "~/Work/code.txt", language: "en-US" }).then(() => { throw new Error("居然听成了"); }, () => {});
   },
   "把字写回图上": async () => {
@@ -221,6 +255,7 @@ const jobs: Record<string, () => Promise<unknown>> = {
   "最上面一排是什么、接着哪些鼠标，只看不改": async () => same([typeof (await input.fnKeys()), Array.isArray(await input.mice())], ["boolean", true]),
   "指针在哪": async () => same(typeof (await overlay.spot("pointer"))?.x, "number"),
 };
+
 
 tool({ try: { run() {} } }, () => void (async () => {
   const results: Record<string, string> = {};

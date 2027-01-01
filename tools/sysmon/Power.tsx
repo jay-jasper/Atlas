@@ -58,10 +58,10 @@ function Pack(props: { of: Battery; time: Time }) {
   const [into, out] = [() => text(flow(), (n) => watts(Math.max(0, n))), () => text(flow(), (n) => watts(Math.max(0, -n)))];
   keymap.bind("mod+enter", settings, { when: "always", scope: "window" });
   const rows = (): [string, string][] => [
-    [say("状态", "Condition"), own() ? (({ normal: say("正常", "Normal"), service: say("建议维修", "Service recommended") } as Record<string, string>)[own()!.state ?? ""] ?? own()!.state ?? say("读不到", "Unavailable")) : "…"],
-    [say("循环", "Cycles"), b().most ? say(`${b().cycles} 次，设计 ${b().most} 次`, `${b().cycles} of ${b().most}`) : String(b().cycles)],
+    [say("状态", "Condition"), own() ? (({ normal: say("正常", "Normal"), service: say("建议维修", "Service recommended") } as Record<string, string>)[own()!.state ?? ""] ?? own()!.state ?? say("无法获取", "Unavailable")) : "…"],
+    [say("循环次数", "Cycles"), b().most ? say(`${b().cycles} 次，设计寿命 ${b().most} 次`, `${b().cycles} of ${b().most}`) : String(b().cycles)],
     ...(b().heat ? [[say("电池温度", "Battery temperature"), `${b().heat!.toFixed(1)}°`] as [string, string]] : []),
-    [say("充电器", "Adapter"), b().adapter ? `${b().adapter} W` : b().plugged ? say("插着", "Connected") : say("没有插", "Not connected")],
+    [say("充电器", "Adapter"), b().adapter ? `${b().adapter} W` : b().plugged ? say("已连接", "Connected") : say("未连接", "Not connected")],
   ];
   return (
     <View style={{ flexDirection: "row", gap: 14 }}>
@@ -74,9 +74,9 @@ function Pack(props: { of: Battery; time: Time }) {
           </View>
         </View>
         <View style={{ flex: 1, gap: 10 }}>
-          <Pair one={[say("充入", "Charging"), into()]} two={[say("用掉", "Draining"), out()]} />
+          <Pair one={[say("充入", "Charging"), into()]} two={[say("消耗", "Draining"), out()]} />
           <Plot
-            {...plot(true)} least={10} label={say("电池充放电的走势", "Battery charge and drain over time")} format={watts} value={say(`充入 ${into()}，用掉 ${out()}`, `Charging ${into()}, draining ${out()}`)}
+            {...plot(true)} least={10} label={say("电池充放电的走势", "Battery charge and drain over time")} format={watts} value={say(`充入 ${into()}，消耗 ${out()}`, `Charging ${into()}, draining ${out()}`)}
             lines={[{ points: line((s) => (s.battery ? Math.max(0, s.battery.watts) : null)) }, { points: line((s) => (s.battery ? Math.max(0, -s.battery.watts) : null)) }]}
           />
           <View style={{ marginTop: -4, flexDirection: "row", justifyContent: "space-between" }}>
@@ -121,13 +121,13 @@ function Capacity(props: { of: Battery }) {
   const days = resource(() => db.query<{ day: string; full: number }>("SELECT day, full FROM days ORDER BY day DESC LIMIT 730"));
   const all = () => days() ?? [];
   return (
-    <Tile title={say("满电能装", "Full charge")} aside={props.of.first ? say(`新的时候 ${props.of.first} mAh`, `${props.of.first} mAh when new`) : ""}>
+    <Tile title={say("满电容量", "Full charge")} aside={props.of.first ? say(`全新时 ${props.of.first} mAh`, `${props.of.first} mAh when new`) : ""}>
       <Big>{`${props.of.full} mAh`}</Big>
-      <If when={all().length > 1} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("每天记一次，过几天这里会有曲线", "Noted once a day. A chart shows up after a few days")}</Text>}>
+      <If when={all().length > 1} else={<Text style={{ fontSize: 12, lineHeight: 18, color: page().sub }}>{say("每天记录一次，几天后会显示曲线", "Recorded once a day. A chart appears after a few days.")}</Text>}>
         <Spark height={62} color={accent()} values={[...all()].reverse().map((d) => d.full)} most={(props.of.first ?? 0) * 1.05 || undefined} label={say("满电容量的变化", "Full charge over time")} />
-        <Text style={{ fontSize: 11, color: page().sub }}>{say(`从 ${all().at(-1)!.day} 开始记`, `Since ${all().at(-1)!.day}`)}</Text>
+        <Text style={{ fontSize: 11, color: page().sub }}>{say(`自 ${all().at(-1)!.day} 起记录`, `Since ${all().at(-1)!.day}`)}</Text>
       </If>
-      <Text style={{ fontSize: 11, lineHeight: 16, numberOfLines: 2, color: page().sub }}>{say("把充电上限调到 80%，电池老得慢些", "An 80% charge limit slows down aging")}</Text>
+      <Text style={{ fontSize: 11, lineHeight: 16, numberOfLines: 2, color: page().sub }}>{say("将充电上限设为 80%，可以减缓电池老化", "Setting the charge limit to 80% slows battery aging")}</Text>
     </Tile>
   );
 }
@@ -138,16 +138,16 @@ function Devices() {
   return (
     <Sheet>
       <If when={asking()} else={
-        <Nothing symbol="headphones" title={say("耳机、鼠标、键盘还剩多少电", "Battery levels for headphones, mice and keyboards")} note={say(`打开以后每 10 分钟问一次连着的蓝牙设备，低了提醒。${asks("第一次打开时，系统会问能不能用蓝牙。", "")}`, `Once on, it asks your connected Bluetooth devices every 10 minutes and tells you when one is low.${asks("", " macOS asks for Bluetooth access the first time.")}`)}>
-          <Act strong title={say("看设备电量", "Show device batteries")} onPress={() => perform(() => saveSetting("devices", true))} />
+        <Nothing symbol="headphones" title={say("耳机、鼠标和键盘的剩余电量", "Battery levels for headphones, mice and keyboards")} note={say(`打开后，每 10 分钟读取一次已连接蓝牙设备的电量，电量低时提醒。${asks("首次打开时，系统会请求蓝牙权限。", "")}`, `Once on, it checks your connected Bluetooth devices every 10 minutes and alerts you when one is low.${asks("", " macOS asks for Bluetooth access the first time.")}`)}>
+          <Act strong title={say("显示设备电量", "Show device batteries")} onPress={() => perform(() => saveSetting("devices", true))} />
         </Nothing>
       }>
         <View style={{ height: 52, paddingLeft: 16, paddingRight: 12, gap: 10, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: page().shore }}>
           <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("蓝牙设备", "Bluetooth devices")}</Text>
-          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{missing() ? say(`这次没读到：${missing()}`, `Couldn’t read: ${missing()}`) : loading() ? say("正在问各个设备…", "Asking your devices…") : say("用无线接收器连的罗技设备读不到", "Devices on a USB receiver can’t be read")}</Text>
+          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{missing() ? say(`本次未能读取：${missing()}`, `Couldn’t read this time: ${missing()}`) : loading() ? say("正在读取设备电量…", "Checking your devices…") : say("无法读取通过无线接收器连接的罗技设备", "Logitech devices on a USB receiver can’t be read")}</Text>
           <Act title={say("刷新", "Refresh")} symbol="arrow.clockwise" disabled={loading()} onPress={() => void ask()} />
         </View>
-        <If when={devices().length} else={<Text style={{ padding: 24, fontSize: 13, textAlign: "center", color: page().sub }}>{loading() ? say("正在问…", "Asking…") : say("现在没有会报电量的蓝牙设备连着", "No connected Bluetooth device reports a battery")}</Text>}>
+        <If when={devices().length} else={<Text style={{ padding: 24, fontSize: 13, textAlign: "center", color: page().sub }}>{loading() ? say("正在读取…", "Checking…") : say("没有已连接的蓝牙设备提供电量信息", "No connected Bluetooth device reports its battery level")}</Text>}>
           <View role="list" style={{ paddingVertical: 6 }}><Each of={devices()} key={(d) => d.name}>{(d) => <Line of={d()} />}</Each></View>
         </If>
       </If>
@@ -162,7 +162,7 @@ function Line(props: { of: Seen }) {
       <Text style={{ flexShrink: 1, fontSize: 13, numberOfLines: 1, color: stale() ? page().sub : page().text }}>{d().name}</Text>
       <Text style={{ flexShrink: 0, fontSize: 12, color: page().sub }}>{stale() ? say(`${ago(d().at)}的`, ago(d().at)) : d().charging ? say("充电中", "Charging") : ""}</Text>
       <View style={{ flex: 1 }} />
-      <View class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Act title={say("不再显示", "Forget")} onPress={() => perform(async () => { await forget(d().name); toast(say("下次连上会再出现", "It comes back when it connects")); })} /></View>
+      <View class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><Act title={say("移除", "Remove")} onPress={() => perform(async () => { await forget(d().name); toast(say("再次连接时会重新显示", "It reappears the next time it connects")); })} /></View>
       <View style={{ width: 70, height: 5, borderRadius: 2.5, overflow: "hidden", backgroundColor: fade(page().text, 0.08) }}>
         <View style={{ height: 5, width: `${least(d())}%`, borderRadius: 2.5, backgroundColor: stale() ? fade(page().text, 0.3) : accent() }} />
       </View>

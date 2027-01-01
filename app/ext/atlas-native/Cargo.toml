@@ -42,6 +42,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
 nsh-platform-windows = { version = "0.12.0", default-features = false, features = ["js"] }
 # 托盘图标里的 SVG，和界面用同一份画法
 nsh-core = { version = "0.12.0", features = ["svg"] }

@@ -5,25 +5,26 @@
     "en": "Live captions"
   },
   "summary": {
-    "zh": "电脑里放什么，屏幕上就出字幕，能带译文",
-    "en": "Captions for anything your Mac plays, with a translation if you like"
+    "zh": "为电脑播放的声音实时显示字幕，可附带译文",
+    "en": "Live captions for anything your Mac plays, with a translation if you like"
   },
   "about": {
-    "zh": "看外语视频、听会议时，电脑里放什么，屏幕上就出字幕，还能带译文。\n\n在本机听写，不保存，不上传。字幕挡住了东西，可以让鼠标直接穿过去。",
-    "en": "Get captions for whatever is playing on your computer, with a translation if you want one. Useful for videos and meetings in another language.\n\nIt works on your computer and saves nothing. If the captions are in the way, let the pointer click through them."
+    "zh": "观看外语视频或参加会议时，在屏幕上实时显示字幕，还可以附带译文。\n\n语音在本机识别，不保存，也不上传。字幕遮挡内容时，可以让鼠标直接穿过字幕。\n\n在 Windows 上，目前只支持中文和英文。首次使用需要下载语音识别模型（约 150 MB），显示译文还需要下载翻译模型（约 80–120 MB），之后可离线使用。",
+    "en": "See live captions on screen for videos and meetings in another language, with a translation if you want one.\n\nSpeech is recognized on your Mac. Nothing is saved or uploaded. If the captions are in the way, let your clicks pass through them.\n\nOn Windows, only Chinese and English are supported for now. The first use needs a one-time download of a speech recognition model (about 150 MB), and translated captions need a translation model (about 80–120 MB). After that it works offline."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "speech",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "indigo",
   "commands": [
     {
       "id": "toggle",
       "title": {
-        "zh": "打开或关掉实时字幕",
+        "zh": "打开或关闭实时字幕",
         "en": "Turn live captions on or off"
       },
       "icon": "assets/toggle.svg",
@@ -65,24 +66,303 @@
         "language",
         "语言"
       ]
+    },
+    {
+      "id": "pick",
+      "title": {
+        "zh": "更改字幕选项",
+        "en": "Change a caption option"
+      },
+      "mode": "action",
+      "icon": "assets/setup.svg",
+      "hidden": true
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "toggle",
+    "note": {
+      "zh": "点击打开或关闭实时字幕，打开时图标变为实心。右键更改声音来源、语言和文字大小",
+      "en": "Click to turn live captions on or off. The icon is filled while they’re on. Right-click to change the source, languages and text size"
+    },
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "text.quote"
+      },
+      {
+        "command": "through"
+      },
+      "-",
+      {
+        "title": {
+          "zh": "声音来源",
+          "en": "Audio source"
+        },
+        "symbol": "speaker.wave.2",
+        "items": [
+          {
+            "command": "pick",
+            "text": "source system",
+            "title": {
+              "zh": "电脑的所有声音",
+              "en": "All computer audio"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "source mic",
+            "title": {
+              "zh": "麦克风",
+              "en": "Microphone"
+            },
+            "symbol": "circle"
+          }
+        ]
+      },
+      {
+        "title": {
+          "zh": "语音语言",
+          "en": "Spoken language"
+        },
+        "symbol": "mic",
+        "items": [
+          {
+            "command": "pick",
+            "text": "language zh-CN",
+            "title": {
+              "zh": "普通话",
+              "en": "Chinese (Mandarin)"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "language en-US",
+            "title": {
+              "zh": "英语",
+              "en": "English"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "language yue-CN",
+            "title": {
+              "zh": "粤语",
+              "en": "Cantonese"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "language ja-JP",
+            "title": {
+              "zh": "日语",
+              "en": "Japanese"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "language ko-KR",
+            "title": {
+              "zh": "韩语",
+              "en": "Korean"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          }
+        ]
+      },
+      {
+        "title": {
+          "zh": "译文语言",
+          "en": "Translate to"
+        },
+        "symbol": "character.bubble",
+        "items": [
+          {
+            "command": "pick",
+            "text": "to ",
+            "title": {
+              "zh": "不翻译",
+              "en": "Don’t translate"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "to zh-Hans",
+            "title": {
+              "zh": "简体中文",
+              "en": "简体中文"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "to zh-Hant",
+            "title": {
+              "zh": "繁體中文",
+              "en": "繁體中文"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to en",
+            "title": {
+              "zh": "English",
+              "en": "English"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "to ja",
+            "title": {
+              "zh": "日本語",
+              "en": "日本語"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to ko",
+            "title": {
+              "zh": "한국어",
+              "en": "한국어"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to fr",
+            "title": {
+              "zh": "Français",
+              "en": "Français"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to de",
+            "title": {
+              "zh": "Deutsch",
+              "en": "Deutsch"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to es",
+            "title": {
+              "zh": "Español",
+              "en": "Español"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          },
+          {
+            "command": "pick",
+            "text": "to ru",
+            "title": {
+              "zh": "Русский",
+              "en": "Русский"
+            },
+            "symbol": "circle",
+            "platforms": [
+              "macos"
+            ]
+          }
+        ]
+      },
+      {
+        "title": {
+          "zh": "文字大小",
+          "en": "Text size"
+        },
+        "symbol": "textformat.123",
+        "items": [
+          {
+            "command": "pick",
+            "text": "size 17",
+            "title": {
+              "zh": "小",
+              "en": "Small"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "size 22",
+            "title": {
+              "zh": "中",
+              "en": "Medium"
+            },
+            "symbol": "circle"
+          },
+          {
+            "command": "pick",
+            "text": "size 30",
+            "title": {
+              "zh": "大",
+              "en": "Large"
+            },
+            "symbol": "circle"
+          }
+        ]
+      },
+      "-",
+      {
+        "command": "setup",
+        "symbol": "gearshape"
+      }
+    ]
+  },
   "permissions": {
     "overlay": {
       "zh": "在屏幕下方显示字幕",
       "en": "Shows the captions near the bottom of your screen"
     },
     "audio.system": {
-      "zh": "听电脑正在播放的声音，在本机变成字，不保存，不上传",
-      "en": "Listens to what your Mac plays and turns it into text here. Nothing is saved or uploaded"
+      "zh": "在本机识别电脑播放的声音，不保存，也不上传",
+      "en": "Recognizes what your Mac plays, on this Mac. Nothing is saved or uploaded"
     },
     "microphone": {
-      "zh": "你选了听麦克风时才用，同样不保存，不上传",
-      "en": "Only if you choose the microphone. Nothing is saved or uploaded"
+      "zh": "仅在你选择麦克风作为声音来源时使用，不保存，也不上传",
+      "en": "Used only if you choose the microphone as the source. Nothing is saved or uploaded"
     },
     "apps.read": {
-      "zh": "列出正在出声的应用，让你只听其中一个",
-      "en": "Lists the apps that are playing sound so you can pick one"
+      "zh": "列出正在播放声音的应用，供你选择其中一个",
+      "en": "Lists the apps that are playing sound so you can choose one"
     }
   }
 }

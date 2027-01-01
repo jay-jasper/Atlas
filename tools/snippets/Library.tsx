@@ -14,8 +14,8 @@ import { lately } from "./words";
 const SHELVES = ["all", "used", "pinned", "keyword"] as const;
 const SYMBOLS: Record<string, string> = { all: "text.quote", used: "clock", pinned: "pin", keyword: "keyboard", deleted: "trash" };
 const nameOf = (shelf: string) =>
-  ({ all: say("全部", "All"), used: say("最近用过", "Recently used"), pinned: say("置顶", "Pinned"), keyword: say("有缩写的", "With a keyword"), deleted: say("最近删除", "Recently deleted") })[shelf] ?? shelf.slice(1);
-const titleOf = (s: Snippet) => s.name || say("还没写名字", "Untitled");
+  ({ all: say("全部", "All"), used: say("最近用过", "Recently used"), pinned: say("置顶", "Pinned"), keyword: say("有缩写", "With a keyword"), deleted: say("最近删除", "Recently deleted") })[shelf] ?? shelf.slice(1);
+const titleOf = (s: Snippet) => s.name || say("未命名", "Untitled");
 
 /** 底下浮着的一句话，带一件能做的事。 */
 interface Offer {
@@ -97,7 +97,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
     await removeAll(gone.map((s) => s.id));
     const what = gone.length > 1 ? say(`${gone.length} 条`, `${gone.length} snippets`) : say(`“${titleOf(gone[0]!)}”`, `“${titleOf(gone[0]!)}”`);
     offer.set({
-      text: say(`删掉了${what}，${KEPT_DAYS} 天内都能找回`, `Deleted ${what}. Recoverable for ${KEPT_DAYS} days`), title: say("撤销", "Undo"), undo: true,
+      text: say(`已删除${what}，${KEPT_DAYS} 天内可恢复`, `Deleted ${what}. Recoverable for ${KEPT_DAYS} days`), title: say("撤销", "Undo"), undo: true,
       run: async () => { for (const s of gone) await recover(s); },
     });
   };
@@ -130,7 +130,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
   const chosen = () => (shelf() === "settings" ? undefined : marked().length === 1 ? byId(marked()[0]!) : !marked().length && text().trim() ? rows()[0] : undefined);
   const tag = (ids: string[], name: string) => perform(async () => {
     await tagAll(ids, name);
-    toast(say(`加上了标签“${name}”`, `Added the tag “${name}”`));
+    toast(say(`已添加标签“${name}”`, `Added the tag “${name}”`));
   });
   const carried = (id: string) => (marked().includes(id) ? marked() : [id]);
   /** 窗口开久了，Atlas 不让工具弹选文件的窗口，要告诉用户去哪做。 */
@@ -139,7 +139,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
       await run();
     } catch (error) {
       if (!(error instanceof AtlasError) || error.code !== "denied") throw error;
-      toast(say(`现在打不开选文件的窗口，请在 Atlas 里搜“${command}”`, `Can’t open a file dialog right now. Search for “${command}” in Atlas`), true);
+      toast(say(`目前无法打开文件选择窗口，请在 Atlas 中搜索“${command}”`, `Can’t open a file dialog right now. Search for “${command}” in Atlas`), true);
     }
   });
   const load = async () => {
@@ -149,17 +149,17 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
     try {
       all = readFile(file);
     } catch {
-      return toast(say(`看不懂 ${file.name}`, `Couldn’t read ${file.name}`), true);
+      return toast(say(`无法读取 ${file.name}`, `Couldn’t read ${file.name}`), true);
     }
     const fresh = sort(all).filter((x) => x.verdict !== "exists").length;
-    if (!fresh) return toast(all.length ? say("里面的片段都已经有了", "You already have all of these snippets") : say("这个文件里没有片段", "No snippets in this file"));
+    if (!fresh) return toast(all.length ? say("文件中的片段均已存在", "You already have all of these snippets") : say("此文件中没有片段", "No snippets in this file"));
     offer.set({
-      text: say(`${file.name} 里有 ${fresh} 条新的`, `${fresh} new in ${file.name}`) + (all.length > fresh ? say(`，${all.length - fresh} 条已经有了`, `, ${all.length - fresh} already here`) : ""),
+      text: say(`${file.name} 中有 ${fresh} 条新片段`, `${fresh} new in ${file.name}`) + (all.length > fresh ? say(`，${all.length - fresh} 条已存在`, `, ${all.length - fresh} already exist`) : ""),
       title: say("导入", "Import"),
       run: async () => {
         const n = await bring(all);
         go("all");
-        toast(say(`已导入 ${n} 条`, `Imported ${n} snippets`));
+        toast(say(`已导入 ${n} 条`, `Snippets imported: ${n}`));
       },
     });
   };
@@ -211,17 +211,17 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
   const Empty = () => {
     const word = () => text().trim();
     return (
-      <If when={wide()} else={<Text style={{ paddingTop: 48, paddingHorizontal: 24, fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{word() ? say(`没有“${word()}”`, `No results for “${word()}”`) : say("这里还没有片段", "No snippets here")}</Text>}>
+      <If when={wide()} else={<Text style={{ paddingTop: 48, paddingHorizontal: 24, fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{word() ? say(`没有找到“${word()}”`, `No results for “${word()}”`) : say("这里还没有片段", "No snippets here")}</Text>}>
         {word() ? (
-          <Nothing symbol="magnifyingglass" title={say(`没有“${word()}”`, `No results for “${word()}”`)}>
-            <Act strong title={say("用这几个字新建一条", "Make a snippet from this")} onPress={() => perform(() => create(word()))} />
+          <Nothing symbol="magnifyingglass" title={say(`没有找到“${word()}”`, `No results for “${word()}”`)}>
+            <Act strong title={say("用这段文字新建片段", "New snippet from this text")} onPress={() => perform(() => create(word()))} />
           </Nothing>
-        ) : shelf() === "deleted" ? <Nothing symbol="trash" title={say("没有删掉的", "Nothing deleted")} note={say(`删掉的会在这里留 ${KEPT_DAYS} 天`, `Deleted snippets stay here for ${KEPT_DAYS} days`)} />
+        ) : shelf() === "deleted" ? <Nothing symbol="trash" title={say("没有已删除的片段", "No deleted snippets")} note={say(`已删除的片段会在此保留 ${KEPT_DAYS} 天`, `Deleted snippets stay here for ${KEPT_DAYS} days`)} />
           : alive().length ? <Nothing symbol={SYMBOLS[shelf()] ?? "number"} title={say("这里还没有片段", "No snippets here")} />
           : (
-            <Nothing symbol="text.quote" title={say("把常打的字存在这里", "Keep the text you type often")} note={say("地址、签名、常用的回复。给它起个缩写，在哪打都会展开", "Addresses, signatures, replies. Give one a keyword and it expands anywhere you type")}>
+            <Nothing symbol="text.quote" title={say("在这里保存常用文字", "Keep the text you type often")} note={say("例如地址、签名、常用回复。设置缩写后，在任意位置输入都会展开", "Addresses, signatures, replies. Give one a keyword and it expands anywhere you type")}>
               <Act strong title={say("新建片段", "New snippet")} onPress={() => perform(create)} />
-              <Act title={say("从别的软件导入", "Import from another app")} onPress={pickFile} />
+              <Act title={say("从其他软件导入", "Import from another app")} onPress={pickFile} />
             </Nothing>
           )}
       </If>
@@ -254,14 +254,14 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
           </If>
           <View style={{ height: 14 }} />
           <SideItem title={nameOf("deleted")} symbol={SYMBOLS.deleted} count={count("deleted")} on={shelf() === "deleted"} onPress={() => go("deleted")} />
-          <SideItem title={say("打字习惯", "Typing habits")} symbol="slider.horizontal.3" on={shelf() === "settings"} onPress={() => go("settings")} />
+          <SideItem title={say("输入习惯", "Typing habits")} symbol="slider.horizontal.3" on={shelf() === "settings"} onPress={() => go("settings")} />
         </>
       }
       foot={
         <View style={{ paddingHorizontal: 10, paddingVertical: 4, gap: 4 }}>
           <View style={{ minHeight: 24, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("打缩写就展开", "Auto-expand")}</Text>
-            <Toggle bare label={say("打缩写就展开", "Auto-expand")} value={!paused()} onChange={(on) => void perform(() => pause(on ? 0 : undefined))} />
+            <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("自动展开", "Auto-expand")}</Text>
+            <Toggle bare label={say("自动展开", "Auto-expand")} value={!paused()} onChange={(on) => void perform(() => pause(on ? 0 : undefined))} />
           </View>
           <If when={paused()}><Text role="status" style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{pauseNote()}</Text></If>
         </View>
@@ -272,7 +272,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
           <View style={{ flex: 1, flexDirection: "row" }}>
             <View style={{ flexGrow: wide() ? 1 : 0, flexShrink: 0, flexBasis: wide() ? 0 : 272, borderRightWidth: wide() ? 0 : 1, borderColor: page().shore }}>
               <TitleBar style={{ height: BAR, paddingLeft: wide() ? 24 : 14, paddingRight: wide() ? 16 : 10, gap: wide() ? 10 : 6, alignItems: "center" }}>
-                <View style={{ flex: 1 }}><View style={{ maxWidth: 420 }}><SearchBox handle={(node) => (box = node)} label={wide() ? say("找缩写、名字、内容", "Find by keyword, name or text") : say("找片段", "Find snippets")} value={text()} onChange={text.set} onSubmit={enter} /></View></View>
+                <View style={{ flex: 1 }}><View style={{ maxWidth: 420 }}><SearchBox handle={(node) => (box = node)} label={wide() ? say("搜索缩写、名称或内容", "Search by keyword, name or text") : say("搜索片段", "Search snippets")} value={text()} onChange={text.set} onSubmit={enter} /></View></View>
                 <Act strong={wide()} bare={!wide()} symbol={wide() ? "plus" : "square.and.pencil"} title={say("新建", "New")} onPress={() => perform(create)} />
                 <Tune />
               </TitleBar>
@@ -282,7 +282,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
                   {(s) => <Row snippet={s()} wide={wide()} on={marked().includes(s().id)} carried={carried(s().id)} press={(event) => press(s().id, event)} aim={() => open(s().id, "keyword")} />}
                 </List>
                 <If when={wide() && shelf() !== "deleted"}>
-                  <Text style={{ opacity: offer() ? 0 : 1, paddingVertical: 9, paddingHorizontal: 26, fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("↩ 打开，⌘↩ 放进刚才的应用。拖到左边的标签上就加上标签", "↩ to open, ⌘↩ to insert into the app you came from. Drag onto a tag to add it")}</Text>
+                  <Text style={{ opacity: offer() ? 0 : 1, paddingVertical: 9, paddingHorizontal: 26, fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("↩ 打开，⌘↩ 插入到之前的应用。拖到左侧的标签上可添加标签", "↩ to open, ⌘↩ to insert into the app you came from. Drag onto a tag to add it")}</Text>
                 </If>
               </If>
             </View>
@@ -307,7 +307,7 @@ export function Library(props: { /** 一打开就到设置（`settings`），或
             <View role="status" style={{ maxWidth: "100%", height: 44, paddingLeft: 18, paddingRight: 8, gap: 8, borderRadius: 22, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: "0 8px 28px rgba(0, 0, 0, 0.24)" }}>
               <Text style={{ flexShrink: 1, marginRight: 6, fontSize: 13, numberOfLines: 1, color: page().text }}>{now().text}</Text>
               <Act strong title={now().title} onPress={() => perform(take)} />
-              <Act bare symbol="xmark" title={say("关掉", "Dismiss")} onPress={() => offer.set(null)} />
+              <Act bare symbol="xmark" title={say("关闭", "Dismiss")} onPress={() => offer.set(null)} />
             </View>
           </View>
         )}
@@ -324,34 +324,34 @@ function Many(props: { ids: string[]; gone: boolean; drop: (ids: string[]) => Pr
   const add = () => perform(async () => {
     if (!tag().trim()) return;
     await tagAll(props.ids, tag());
-    toast(say(`加上了标签“${tag().trim()}”`, `Added the tag “${tag().trim()}”`));
+    toast(say(`已添加标签“${tag().trim()}”`, `Added the tag “${tag().trim()}”`));
     tag.set("");
   });
   return (
     <View style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR }} />
       <View style={{ paddingHorizontal: 32, paddingTop: 6, gap: 18 }}>
-        <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{say(`选了 ${props.ids.length} 条`, `${props.ids.length} selected`)}</Text>
+        <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{say(`已选择 ${props.ids.length} 条`, `${props.ids.length} selected`)}</Text>
         <View style={{ gap: 6 }}>
           <Each of={all().slice(0, 8)} key={(s) => s.id}>{(s) => <Text style={{ fontSize: 13, numberOfLines: 1, color: page().sub }}>{titleOf(s())}</Text>}</Each>
           <If when={all().length > 8}><Text style={{ fontSize: 13, color: page().sub }}>{say(`还有 ${all().length - 8} 条`, `And ${all().length - 8} more`)}</Text></If>
         </View>
         <If when={!props.gone} else={
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Act strong title={say("找回", "Recover")} onPress={() => perform(async () => {
+            <Act strong title={say("恢复", "Restore")} onPress={() => perform(async () => {
               const list = all();
               props.close();
               for (const s of list) await recover(s);
             })} />
-            <Act title={say("彻底删除", "Delete for good")} onPress={() => {
+            <Act title={say("彻底删除", "Delete permanently")} onPress={() => {
               const ids = props.ids;
-              props.offer({ text: say(`彻底删除这 ${ids.length} 条，找不回来`, `Delete these ${ids.length} for good? This can’t be undone`), title: say("彻底删除", "Delete for good"), run: async () => { props.close(); await erase(...ids); } });
+              props.offer({ text: say(`彻底删除这 ${ids.length} 条？此操作无法撤销`, `Permanently delete these ${ids.length}? This can’t be undone`), title: say("彻底删除", "Delete permanently"), run: async () => { props.close(); await erase(...ids); } });
             }} />
           </View>
         }>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Input testID="tag-all" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("给这几条加标签", "Add a tag to these")} placeholder={say("给这几条加标签", "Add a tag to these")} value={tag()} onChange={({ value }) => tag.set(value)} onSubmit={add} style={{ width: 220, height: 30, paddingHorizontal: 12, borderRadius: 15, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
-            <Act title={say("加上", "Add")} disabled={!tag().trim()} onPress={add} />
+            <Input testID="tag-all" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("为所选片段添加标签", "Add tag to selected snippets")} placeholder={say("为所选片段添加标签", "Add tag to selected snippets")} value={tag()} onChange={({ value }) => tag.set(value)} onSubmit={add} style={{ width: 220, height: 30, paddingHorizontal: 12, borderRadius: 15, fontSize: 13, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }} />
+            <Act title={say("添加", "Add")} disabled={!tag().trim()} onPress={add} />
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Act title={pinned() ? say("取消置顶", "Unpin") : say("置顶", "Pin")} symbol="pin" onPress={() => perform(() => pinAll(props.ids, !pinned()))} />
@@ -370,7 +370,7 @@ function Row(props: { snippet: Snippet; wide: boolean; on: boolean; carried: str
   const pieces = computed(() => glimpse(s()));
   const result = (size: number) => (
     <Text style={{ flex: props.wide ? 3 : undefined, minWidth: 0, fontSize: size, numberOfLines: 1, color: props.wide ? page().text : page().sub }}>
-      <If when={pieces().length} else={say("还没写内容", "No text yet")}><Pieces of={pieces()} /></If>
+      <If when={pieces().length} else={say("暂无内容", "No text yet")}><Pieces of={pieces()} /></If>
     </Text>
   );
   const name = () => (
@@ -404,7 +404,7 @@ function Row(props: { snippet: Snippet; wide: boolean; on: boolean; carried: str
             <View style={{ width: KEY, flexDirection: "row" }}>
               <If when={s().keyword} else={
                 <If when={s().deleted === null}>
-                  <View role="button" accessibilityLabel={say(`给“${titleOf(s())}”加缩写`, `Add a keyword to “${titleOf(s())}”`)} onPress={props.aim} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 24, marginLeft: -8, paddingHorizontal: 8, borderRadius: 7, justifyContent: "center" }}>
+                  <View role="button" accessibilityLabel={say(`为“${titleOf(s())}”添加缩写`, `Add a keyword to “${titleOf(s())}”`)} onPress={props.aim} hoverStyle={{ backgroundColor: page().shore }} style={{ height: 24, marginLeft: -8, paddingHorizontal: 8, borderRadius: 7, justifyContent: "center" }}>
                     <Text style={{ fontSize: 12, color: page().sub }}>{say("＋ 缩写", "+ Keyword")}</Text>
                   </View>
                 </If>
@@ -428,10 +428,10 @@ function Heads(props: { gone: boolean }) {
   const head = (text: string, style: TextStyle) => <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub, ...style }}>{text}</Text>;
   return (
     <View style={{ height: 28, marginHorizontal: 26, gap: 16, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: page().shore }}>
-      {head(say("打这个", "Type this"), { width: KEY })}
-      {head(say("变成这个", "Get this"), { flex: 3, minWidth: 0 })}
-      {head(say("名字", "Name"), { flex: 1, minWidth: 0 })}
-      {head(props.gone ? "" : say("上次用", "Last used"), { width: LATELY, textAlign: "right" })}
+      {head(say("输入", "You type"), { width: KEY })}
+      {head(say("展开为", "You get"), { flex: 3, minWidth: 0 })}
+      {head(say("名称", "Name"), { flex: 1, minWidth: 0 })}
+      {head(props.gone ? "" : say("上次使用", "Last used"), { width: LATELY, textAlign: "right" })}
     </View>
   );
 }
@@ -448,15 +448,15 @@ function Gone(props: { id: string; offer: (offer: Offer) => void; close: () => v
   return (
     <View style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR, paddingLeft: 32, paddingRight: 14, gap: 8, alignItems: "center" }}>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("已经删除", "Deleted")}</Text>
-        <Act title={say("彻底删除", "Delete for good")} onPress={() => props.offer({
-          text: say("彻底删除以后找不回来", "This can’t be undone"), title: say("彻底删除", "Delete for good"),
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("已删除", "Deleted")}</Text>
+        <Act title={say("彻底删除", "Delete permanently")} onPress={() => props.offer({
+          text: say("彻底删除后无法恢复", "This can’t be undone"), title: say("彻底删除", "Delete permanently"),
           run: async () => {
             props.close();
             await erase(props.id);
           },
         })} />
-        <Act strong title={say("找回", "Recover")} onPress={() => perform(async () => {
+        <Act strong title={say("恢复", "Restore")} onPress={() => perform(async () => {
           props.close();
           const gone = s();
           if (gone) await recover(gone);

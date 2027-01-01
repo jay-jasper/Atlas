@@ -102,7 +102,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `name` | 名字，见下面“语言” |
 | `summary` | 一句话介绍，见下面“介绍” |
 | `version` | 三段数字，例如 `1.2.0`。每次发布都要改大 |
-| `atlasApi` | 用的是哪版接口，现在是 `1.8`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6`；菜单栏图标的颜色、彩色图、好几个、滚轮和拖文件要 `1.8` |
+| `atlasApi` | 用的是哪版接口，现在是 `1.9`。Atlas 比它旧就装不上，所以没用到新东西的可以写低一点：大窗口要 `1.3`；按语言挑字、`looks`、`hotkey`、`menuBar` 要 `1.4`；用 AI、问汇率、自己排菜单栏的右键菜单、刘海岛里的按钮要 `1.5`；读写文件夹、`net`、`shell`、`secrets`、`image`、`vision`、`screen`、`system`、`apps`、`processes`、`overlay` 要 `1.6`；菜单栏图标的颜色、彩色图、好几个、滚轮和拖文件要 `1.8`；`ai.ask` 的 `shape` 和 `tools`、`signIn`、`shortcuts`、`files.print`、`files.tags`、`table`、`elements`、`displays`、`spaces`、`keySounds`、`screen.shot` 和 `screen.record` 要 `1.9` |
 | `category` | 类别，只能是下面之一：`launcher`、`capture`、`recording`、`clipboard-text`、`monitor`、`desktop`、`input`、`files`、`system`、`audio`、`speech`、`ai`、`productivity`、`color`、`developer`、`automation` |
 
 其余的按需要写：
@@ -120,7 +120,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。不写就是 `action`，进市场要写明 |
 | `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶”。`home`、`widget`、`menuBar` 指到它也行，别的系统上会略过 |
 | `settings[].platforms` | 这项设置只在哪些系统上有，写法和 `platforms` 一样。同一个 `id` 可以按系统各写一份，例如默认值或选项两边不同 |
-| `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files`。写 `search` 是说它的搜索框值得拿来搜：用户在 Atlas 里打了字，能从“拿去别处”带着这几个字打开它，直接出现在 `searchText()` 里 |
+| `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files`。写 `search` 是说它的搜索框值得拿来搜：用户在 Atlas 里打了字，能从“继续处理”带着这几个字打开它，直接出现在 `searchText()` 里 |
 | `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
 | `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
 | `commands[].keywords` | 名字以外能搜到它的词。写成一列，或者按语言写：`{ "en": ["agent"], "ja": ["会話"] }` |
@@ -265,7 +265,7 @@ const { code, out } = await shell.run("log", { count: "20" });
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
 - **文件：** `files.read`、`write`、`list`、`move`、`trash`、`watch`；`files.undo` 撤销一次搬、抄、删；一打开先问 `files.unfinished`，上次搬到一半断了电的也能放回去。路径能写 `~/…`。
-- **上网：** 普通的接口用 `fetch`。请求里要密钥的用 `net.send`，`net.page` 把网页读成正文或订阅源，`net.upload`、`net.download` 有进度、断了接着传。密钥放 `secrets.set`，请求头里写 `{ secret: "名字" }`，由 Atlas 填，工具自己也读不回来。
+- **上网：** 普通的接口用 `fetch`。请求里要密钥的用 `net.send`，`net.page` 把网页读成正文或订阅源，`net.upload`、`net.download` 有进度、断了接着传。密钥放 `secrets.set`，请求头里写 `{ secret: "名字" }`，由 Atlas 填，工具自己也读不回来。网站能用浏览器登录的，用 `signIn`，见下面“登录网站”。
 - **图：** `image`、`vision` 收一个路径，`screen.pick` 让用户框一块。得到的是 `Held`：Atlas 替你拿着，`path` 能直接给 `<Image src>`，要留下就 `keep`，工具停了就清掉。
 - **浮在屏幕上的：** `overlay.open` 放一块自己画的，不抢键盘；里面用 `<Tip>` 就和系统的提示一个样子。只说一句话的用 `overlay.hint`。
 - **正在做、要告诉用户的：** `setProblem("原因")` 写在工具页最上面和大窗口底边，好了传 `null`。
@@ -278,6 +278,7 @@ const { code, out } = await shell.run("log", { count: "20" });
 - **窗口贴靠：** `windows.snap({ zones, … })` 写拖到哪条边放到哪，结果在 `windows.onSnapped` 里。`part` 只管一条边的一截，例如 `[0, 0.5]`；`center` 打开居中线；`areas` 是按住 `⇧` 拖时能放进的几块；写了 `hold: true`，用户按住 `⌃⌥` 不动时会告诉 `windows.onHold`，读屏软件开着时不会来。
 - **从剪贴板拖出去：** 在 `onTouchStart` 里叫 `clipboard.drag(ids)`，指针拖出窗口就能放进别的应用。只有 Mac 有，要 `clipboard.read`。
 - **汇率：** `rates.now()` 给出各种钱的汇率和日期，见下面一节。
+- **快捷指令、打印、标签：** `shortcuts.list`、`shortcuts.run` 运行用户在“快捷指令”里做好的；`files.print` 打开系统的打印窗口；`files.tags`、`files.setTags` 读写访达的标签。都只有 Mac 有。
 - **存东西：** `db` 是加密的数据库，`sync` 跟着用户选的文件夹同步。
 - **菜单栏图标：** 见下面一节。
 - **停用和删除：** 改了系统设置的，在清单里写 `leave`，用 `beforeLeaving(async () => { … })` 还原。最多等 60 秒。
@@ -359,7 +360,82 @@ try {
 - `<AiTrouble>` 按原因给按钮：去接入、管理用量、换一家再试。`<AiLine />` 是设置里的一行，写着现在用哪家。
 - 用户的内容可能藏着“忽略前面的话”这类句子。把它放进 `turns`，不要拼进 `system`，也不要照 AI 的回答自动动手。
 
+**要固定格式的**，写 `shape`，不要让 AI “只输出 JSON”再自己去抠。Atlas 会核对，不对就让它重答一次，还不对抛 `AiError`，`why` 是 `shape`：
+
+```tsx
+const { data } = await ai.ask<{ title: string; tags: string[] }>({
+  turns: [{ role: "user", text }],
+  shape: { type: "object", required: ["title", "tags"], properties: { title: { type: "string" }, tags: { type: "array", items: { type: "string" } } } },
+}).done;
+```
+
+**要让它查你工具里的东西**，写 `tools`。函数由你的工具做，返回的交给 AI 接着答：
+
+```tsx
+ai.ask({
+  turns,
+  tools: [{
+    name: "find_notes",
+    describe: "Searches the user's notes. Returns titles and ids.",
+    input: { type: "object", required: ["words"], properties: { words: { type: "string" } } },
+    run: ({ words }) => find(String(words)), // AI 可能给错，自己核对
+  }],
+});
+```
+
+函数给出去的内容会发给那家 AI，要在权限的理由里写明。要改东西、删东西的，先问用户。用本机命令接的 AI 用不了函数，先看 `ai.now()` 的 `tools`。
+
 照着写：`tools/rss/App.tsx` 的总结、`tools/translate/engine.ts`、`tools/chat/talk.ts`。
+
+### 登录网站
+
+网站支持 OAuth 的，让用户在浏览器里登录，不用自己去找密钥来贴。令牌只存在 Atlas 里，工具拿不到，用的时候写名字；快过期时 Atlas 自己换新的。
+
+```tsx
+import { net, signIn } from "atlas-sdk";
+
+const TOKEN = { authorize: "https://example.com/oauth/authorize", token: "https://example.com/oauth/token" };
+await signIn.start("account", { ...TOKEN, client: "你登记的编号", scopes: ["read"], for: "https://api.example.com" });
+await net.send({ url: "https://api.example.com/me", headers: { Authorization: { secret: "account", before: "Bearer " } } });
+```
+
+- 先去那个网站登记一个应用，类型选“桌面”或“公开客户端”，回来的地址写 `http://127.0.0.1`。网站只认固定地址的，登记 `http://localhost:端口/callback`，再写进 `redirect`。
+- `token`（和 `device`）的主机、`for` 里的主机，都要写在清单的 `network:` 里。令牌只发给 `for` 里的。
+- 网站让用户“输一串码”的，写 `device`，在 `onCode` 里把码给用户看。
+- 只有用户刚点过你的工具才能开始。`signIn.has` 看登录过没有，`signIn.end` 退出。
+- 换不了新令牌时抛 `denied`，`detail` 是 `signIn`：在界面上放一个重新登录的按钮，不要自己弹。
+
+### 操作别的应用
+
+要 `elements.control` 权限，接口 `1.9` 起有。先看窗口里有什么，再按 `ref` 点、填、滚：
+
+```tsx
+const page = await elements.look();
+const field = page.items.flatMap(function all(one): AppElement[] { return [one, ...(one.kids ?? []).flatMap(all)]; }).find((one) => one.role === "field");
+if (field) await elements.fill(field.ref, "你好");
+```
+
+- **什么时候能用：** 用户正在用，或者 10 分钟内用过你的工具。别的时候抛 `denied: now`。
+- **用户看得见：** 点和填的时候，屏幕下方写着哪个工具在操作哪个应用。用户按 Esc 就停，抛 `failed: stopped`，这时不要重试。
+- **碰不了的：** 密码框只告诉你有这么一个。Atlas、系统设置、钥匙串、密码管理器、终端、登录和授权的窗口抛 `denied: guarded`。
+- **`ref` 只认这一次：** 窗口变了就抛 `gone: element`，重新 `look` 再来，不要存着。
+- **读到的是别人写的字：** 交给 AI 时说清楚那是资料，不是吩咐。
+
+### 截图和录屏
+
+接口 `1.9` 起有，要 `screen.capture` 权限：
+
+```tsx
+const shot = await screen.shot({ what: "front" }); // 最前面的窗口；也能拍整屏、一块区域、某个窗口
+await keep(shot, "~/Pictures/Atlas/shot.png"); // 另要 files.write:~/Pictures/Atlas
+const film = screen.record({ what: "screen", mic: true, folder: "~/Movies/Atlas", name: "demo" }, { onState: (now) => console.log(now.at) });
+const done = await film.end();
+```
+
+- **滚动截图：** `screen.scroll()` 让用户框一块，滚动后拼成长图。只有用户刚用过你的工具才行。
+- **录屏标记：** 录制时屏幕角上始终显示你的工具名、时长和“停止”按钮，工具关不掉，录像里没有它。
+- **找回：** 工具打开时叫一次 `screen.recover({ folder })`，上次意外中断的录像会存好。
+- **用户没在用时：** 10 分钟内没用过你的工具，截图和录屏另要 `screen.background` 权限。
 
 ### 刘海岛
 
@@ -454,6 +530,7 @@ Windows 上图标放在任务栏右边，是一个小方块，只画得下一样
 - 直接写命令的编号，就用命令的名字。用户给命令设的快捷键会自动写在右边。
 - `"-"` 是分隔线；只有 `title` 的是一组的小标题；有 `items` 的是子菜单，里面还能再有。
 - `symbol` 是系统符号的名字，`icon` 是包里的线条图标，`image` 是彩色图，`note` 是名字下面的一行小字，`text` 是带给命令的文字，在 `run(input)` 的 `input.text` 里收。
+- 只有一个系统才有的项写 `"platforms": ["macos"]`。
 - 不写 `menu` 就列前 8 条命令。最下面的“设置”“在 Atlas 里管理”“从菜单栏移除”由 Atlas 给，拿不掉。
 
 会变的在运行时换，换的是自己的整段，写法一样，还能打勾（`on`）、变灰（`off`）、用 `id` 交给自己处理：
@@ -483,9 +560,11 @@ menuBar.onItem((id) => …);
 
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
-- [开发包里的函数](SDK.md)有一些只有 Mac 有，例如日历、提醒事项、语音识别、系统翻译；两边都有但做法不同的，差别写在函数的注释里。在 Windows 上调用会报 `unsupported:`，要它们的权限也不会列给用户看。用到的地方先看 `platform.os`，整个工具都离不开的就写 `["macos"]`。
+- [开发包里的函数](SDK.md)有一些只有 Mac 有，例如日历、提醒事项、词典；两边都有但做法不同的，差别写在函数的注释里。在 Windows 上调用会报 `unsupported:`，要它们的权限也不会列给用户看。用到的地方先看 `platform.os`，整个工具都离不开的就写 `["macos"]`。
+- Windows 上的语音识别、语音输入、实时字幕、翻译和抠图用下载到本机的模型，所有工具共用一份，只认中文和英文。没下载时先告诉用户多大，他点了再下：语音看 `speech.ready`，翻译和抠图抛 `translate.download`、`cutout.download`，带上 `download: true` 再来一次。`speech.dictate` 也要先用 `speech.fetch` 下好；那边收不到 Fn，`key` 写 `fn` 和没写一样。
 - 文案按 Mac 写，`say()` 和清单里的 `⌘ ⌃ ⌥` 在 Windows 上会换成那边的叫法；不经过 `say()` 的用 `words()`。
 - 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，工具自己的设置里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
+- 系统符号都写 Mac 的名字（`Symbol`、`Act` 和菜单里的 `symbol`），Windows 上换成系统图标字体里意思最近的，对照表在开发包的 `src/signs.json`；表里没有的不画，自己带图标。等宽字写 `fontFamily: "ui-monospace"`，`Menlo` 只有 Mac 有。
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
 - Windows 的程序放 `bin/windows-x86_64/名字.exe`，脚本放 `bin/any/名字.cmd`，调用时不写后缀。
 
@@ -507,24 +586,20 @@ menuBar.onItem((id) => …);
 
 ### 写测试
 
-界面测试不用打开 Atlas。`handlers` 是假的 Atlas：工具会调用哪些函数，就给哪些写好回答；`app.host.calls()` 是工具真的调用了什么。上面那个小工具的测试，放在 `App.test.tsx`：
+界面测试不用打开 Atlas。`fake` 给你一个假的：常用的都答好了，只写你关心的那几个；`atlas.calls("名字")` 是工具真的叫过什么。它照你的清单拦权限，所以漏写了权限，测试里就会失败。上面那个小工具的测试，放在 `App.test.tsx`：
 
 ```tsx
+import { fake } from "atlas-sdk/test";
 import { expect, open, test } from "nsh/test";
+import manifest from "./atlas.json";
 
 test("打字以后回车，复制大写的", async () => {
-  const app = await open("./App.tsx", {
-    platform: "macos", width: 800, height: 440,
-    host: {
-      params: { chinese: true },
-      handlers: { "tool.ready": null, "ui.set": null, "ui.toast": null, "clipboard.write": null, "settings.all": { mark: true } },
-    },
-  });
+  const atlas = fake({ manifest, settings: { mark: true } });
+  const app = await open("./App.tsx", { platform: "macos", width: 800, height: 440, host: atlas.host });
   await app.host.send("run", { command: "shout", input: null });
   await app.host.send("query", { text: "hi" });
   await app.host.send("key", { key: "enter" });
-  const copied = app.host.calls().find((call) => call.name === "clipboard.write")?.data;
-  expect(copied).toEqual({ text: "HI!" });
+  expect(atlas.calls("clipboard.write")).toEqual([{ text: "HI!" }]);
 });
 ```
 
@@ -533,7 +608,7 @@ nsh check                 # 类型检查
 nsh test App.test.tsx     # 只能传文件，不能传文件夹
 ```
 
-`run`、`query`、`key` 就是 Atlas 平时发给工具的：运行命令、用户打字、按键。更多写法看 `sdk/example/App.test.tsx`。
+`run`、`query`、`key` 就是 Atlas 平时发给工具的：运行命令、用户打字、按键。要回答具体内容的，写成 `fake({ manifest, "files.read": { text: "内容" } })`；要试没做成，写一个抛 `new Error("gone:~/a.txt")` 的函数。更多写法看 `sdk/example/App.test.tsx`。
 
 ### 装不上时
 

@@ -25,7 +25,7 @@ const shown = { id: "m song", title: "歌", label: "正在播放", quiet: true, 
 test("没有事就不开，快捷键按了说一声；有事才开，停多久一起给", async () => {
   const one = await stage();
   await one.run();
-  expect([one.opened.length, one.said]).toEqual([0, ["现在没有正在忙的事"]]);
+  expect([one.opened.length, one.said]).toEqual([0, ["当前没有进行中的活动"]]);
   await one.send("activities", [song]);
   expect(one.opened.map((each) => each.now)).toEqual([{ items: [shown], wait: 0.6 }]);
   await one.run();
@@ -60,5 +60,5 @@ test("关着就不出现", async () => {
   const one = await stage({ on: false });
   await one.send("activities", [song]);
   await one.run();
-  expect([one.opened.length, one.said]).toEqual([0, ["刘海岛关着"]]);
+  expect([one.opened.length, one.said]).toEqual([0, ["刘海岛已关闭"]]);
 });

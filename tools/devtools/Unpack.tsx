@@ -9,9 +9,9 @@ const way = signal<"parts" | Language>("parts");
 function read(text: string): { request: Request | null; wrong: string } {
   try {
     const request = readCurl(text);
-    return { request, wrong: request ? "" : say("这条 curl 里没有网址", "There’s no URL in this curl command") };
+    return { request, wrong: request ? "" : say("此 curl 命令中没有网址", "There’s no URL in this curl command") };
   } catch {
-    return { request: null, wrong: say("有个引号没配上，可能没复制全", "A quote isn’t closed. It may not have been copied in full") };
+    return { request: null, wrong: say("引号未成对，命令可能没有复制完整", "A quote isn’t closed. It may not have been copied in full") };
   }
 }
 export function Unpack(props: { text: string }) {
@@ -32,25 +32,25 @@ function Shown(props: { request: Request }) {
   const now = () => (open() ? props.request : hide(props.request));
   const code = () => (way() === "parts" ? "" : write(now(), way() as Language));
   const row = (note: string, title: string): Result => ({ note, title: title || say("（空的）", "(empty)"), copy: title });
-  const files = () => now().body.flatMap((part) => ("file" in part ? [row(say("读这个文件", "Read from file"), part.file)] : []));
+  const files = () => now().body.flatMap((part) => ("file" in part ? [row(say("从文件读取", "Read from file"), part.file)] : []));
   const more = (): Result[] => [
-    ...(now().follow ? [row("-L", say("跟着跳转", "Follow redirects"))] : []), ...(now().insecure ? [row("-k", say("不检查证书", "Skip certificate checks"))] : []),
-    ...(now().proxy ? [row(say("代理", "Proxy"), now().proxy!)] : []), ...(now().seconds ? [row(say("最多等", "Timeout"), say(`${now().seconds} 秒`, `${now().seconds} s`))] : []),
-    ...now().left.map((one) => row(say("别的选项", "Other option"), one)),
+    ...(now().follow ? [row("-L", say("跟随重定向", "Follow redirects"))] : []), ...(now().insecure ? [row("-k", say("跳过证书检查", "Skip certificate checks"))] : []),
+    ...(now().proxy ? [row(say("代理", "Proxy"), now().proxy!)] : []), ...(now().seconds ? [row(say("超时", "Timeout"), say(`${now().seconds} 秒`, `${now().seconds} s`))] : []),
+    ...now().left.map((one) => row(say("其他选项", "Other option"), one)),
   ];
   const groups = () => [
     { title: say("请求", "Request"), symbol: "paperplane", rows: [row(say("方法", "Method"), now().method), row(say("网址", "URL"), fullUrl(now())), ...(now().user ? [row(say("用户名", "User name"), now().user![0]), row(say("密码", "Password"), now().user![1])] : [])] },
     { title: say("参数", "Parameters"), symbol: "questionmark.circle", rows: now().params.map(([name, value]) => row(name, value)) },
-    { title: say("头", "Headers"), symbol: "list.bullet", rows: now().headers.map(([name, value]) => row(name, value)) },
+    { title: say("请求头", "Headers"), symbol: "list.bullet", rows: now().headers.map(([name, value]) => row(name, value)) },
     { title: say("表单", "Form"), symbol: "square.and.pencil", rows: now().form.map((field) => row(field.name, field.file ? say(`文件 ${field.value}`, `File ${field.value}`) : field.value)) },
     { title: say("正文", "Body"), symbol: "doc.text", rows: files() },
   ].filter((group) => group.rows.length);
   return (
     <View style={{ flex: 1, gap: 12 }}>
       <View onLayout={({ bounds }) => tight.set(bounds.size.width < 500)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Segments label={say("怎么看", "View as")} value={way()} options={[{ value: "parts", title: say("拆开", "Parts") }, ...LANGUAGES]} onChange={(next) => way.set(next)} />
+        <Segments label={say("显示方式", "View as")} value={way()} options={[{ value: "parts", title: say("分项", "Parts") }, ...LANGUAGES]} onChange={(next) => way.set(next)} />
         <View style={{ flexDirection: "row", gap: tight() ? 5 : 8 }}>
-          <If when={secret}><Act symbol={open() ? "eye" : "eye.slash"} title={open() ? say("带着密钥", "Keys included") : say("密钥已遮住", "Keys hidden")} on={open()} onPress={() => open.set(!open())} /></If>
+          <If when={secret}><Act symbol={open() ? "eye" : "eye.slash"} title={open() ? say("包含密钥", "Keys included") : say("密钥已隐藏", "Keys hidden")} on={open()} onPress={() => open.set(!open())} /></If>
           <If when={code()}><Act strong bare={tight()} symbol="doc.on.doc" title={say("复制", "Copy")} onPress={() => perform(() => copyText(code()))} /></If>
         </View>
       </View>
@@ -66,7 +66,7 @@ function Shown(props: { request: Request }) {
                 </View>
               )}
             </If>
-            <If when={more().length}><Group title={say("还有", "Also")} symbol="ellipsis.circle" rows={more()} /></If>
+            <If when={more().length}><Group title={say("其他", "Also")} symbol="ellipsis.circle" rows={more()} /></If>
           </View>
         }>
           <View style={{ paddingBottom: 8, gap: 10 }}>

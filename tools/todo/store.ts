@@ -69,18 +69,18 @@ const short = (title: string) => (title.length > 24 ? `${title.slice(0, 24)}…`
 export async function add(said: Said, more: Partial<typeof LATER> = {}): Promise<Todo> {
   const now = Date.now();
   const todo: Todo = { ...LATER, ...more, ...said, id: crypto.randomUUID(), first: said.day, note: null, noteTitle: "", done: null, made: now, changed: now, told: null };
-  await act(say(`记下了“${short(todo.title)}”`, `Added “${short(todo.title)}”`), [todo]);
+  await act(say(`已添加“${short(todo.title)}”`, `Added “${short(todo.title)}”`), [todo]);
   return todo;
 }
 export async function toggle(id: string): Promise<void> {
   const todo = byId(id);
   if (!todo) return;
-  if (todo.done === null) return act(say(`做完了“${short(todo.title)}”`, `Done: “${short(todo.title)}”`), finish(todo, Date.now()));
+  if (todo.done === null) return act(say(`已完成“${short(todo.title)}”`, `Completed “${short(todo.title)}”`), finish(todo, Date.now()));
   // 重复的事里做完的一次：退回到那一天，不多出一件
   const [from, day] = id.split("@") as [string, string?];
   // 推迟出来的那一次写着 `first`，它自己回来，不动后面的
   const parent = day && todo.first === null ? byId(from) : undefined;
-  return act(say(`“${short(todo.title)}”又回来了`, `“${short(todo.title)}” is back`), [parent?.done === null ? { ...parent, day: day!, steps: todo.steps } : { ...todo, done: null }], parent?.done === null ? [id] : []);
+  return act(say(`已恢复“${short(todo.title)}”`, `Restored “${short(todo.title)}”`), [parent?.done === null ? { ...parent, day: day!, steps: todo.steps } : { ...todo, done: null }], parent?.done === null ? [id] : []);
 }
 export function change(id: string, next: Partial<Pick<Todo, "title" | "day" | "time" | "repeat" | "note" | "noteTitle" | keyof typeof LATER>>): Promise<void> {
   const todo = byId(id);
@@ -89,11 +89,11 @@ export function change(id: string, next: Partial<Pick<Todo, "title" | "day" | "t
   if (now.repeat) now.day ??= today();
   if (now.day === null) now.time = null;
   if (now.day !== todo.day || now.repeat !== todo.repeat) now.first = now.day;
-  return act(say(`改好了“${short(now.title)}”`, `Changed “${short(now.title)}”`), [now]);
+  return act(say(`已更改“${short(now.title)}”`, `Changed “${short(now.title)}”`), [now]);
 }
 export async function later(id: string, day: string, time: number | null): Promise<void> {
   const todo = byId(id);
-  if (todo) await act(say(`“${short(todo.title)}”推迟了`, `Postponed “${short(todo.title)}”`), postpone(todo, day, time));
+  if (todo) await act(say(`已推迟“${short(todo.title)}”`, `Postponed “${short(todo.title)}”`), postpone(todo, day, time));
 }
 /** 挪到哪天几点、换先后，几件算一步。重复的只挪这一次。 */
 export async function move(ids: string[], to: Drop & { minutes?: number }): Promise<void> {
@@ -107,10 +107,10 @@ export async function move(ids: string[], to: Drop & { minutes?: number }): Prom
     return [...next.slice(0, -1), { ...next.at(-1)!, ...more }];
   });
   if (!moved.length) return;
-  const where = to.day === null ? say("没定日子", "no date") : [dayText(to.day), typeof to.time === "number" ? timeText(to.time) : ""].filter(Boolean).join(" ");
+  const where = to.day === null ? say("未设日期", "no date") : [dayText(to.day), typeof to.time === "number" ? timeText(to.time) : ""].filter(Boolean).join(" ");
   const same = all.every((t) => t.day === to.day && (to.time === undefined || to.time === t.time));
   const name = all.length > 1 ? say(`${all.length} 件`, `${all.length} to-dos`) : say(`“${short(all[0]!.title)}”`, `“${short(all[0]!.title)}”`);
-  await act(same ? say(`${name}换了位置`, `Reordered ${name}`) : say(`${name}挪到${where}了`, `Moved ${name} to ${where}`), moved);
+  await act(same ? say(`已调整${name}的顺序`, `Reordered ${name}`) : say(`已将${name}移到${where}`, `Moved ${name} to ${where}`), moved);
 }
 /** 到点了没空，往后推 10 分钟。 */
 export const putOff = (id: string) => { const at = new Date(Date.now() + 600_000); return later(id, keyOf(at), at.getHours() * 60 + at.getMinutes()); };
@@ -120,7 +120,7 @@ export const tidy = () => move(todos().filter((t) => t.done === null && t.day !=
 export async function collect(all: { title: string; memo: string; source: string; sourceName: string }[]): Promise<void> {
   const now = Date.now();
   const list = all.map((one, i): Todo => ({ ...LATER, ...one, id: crypto.randomUUID(), day: null, time: null, repeat: "", first: null, note: null, noteTitle: "", done: null, made: now + i, changed: now, told: null }));
-  if (list.length) await act(say(list.length > 1 ? `收进来 ${list.length} 件` : `收进来了“${short(list[0]!.title)}”`, list.length > 1 ? `Added ${list.length} items` : `Added “${short(list[0]!.title)}”`), list);
+  if (list.length) await act(say(list.length > 1 ? `已收集 ${list.length} 项` : `已收集“${short(list[0]!.title)}”`, list.length > 1 ? `Added ${list.length} items` : `Added “${short(list[0]!.title)}”`), list);
 }
 
 /** 自己建的清单。名字写在每件事上，跟着同步；空的和先后顺序只在本机。 */
@@ -134,11 +134,11 @@ export async function renameList(from: string, to: string): Promise<void> {
   if (from === to) return;
   const before = lists();
   await order.set([...new Set(before.map((one) => (one === from ? to : one)))].filter(Boolean));
-  await act(to ? say(`清单改叫“${short(to)}”了`, `Renamed the list to “${short(to)}”`) : say(`去掉了清单“${short(from)}”，里面的事还在`, `Removed the list “${short(from)}”. Its to-dos are still here`), todos().filter((t) => t.list === from).map((t) => ({ ...t, list: to })), [], before);
+  await act(to ? say(`已将清单重命名为“${short(to)}”`, `Renamed the list to “${short(to)}”`) : say(`已移除清单“${short(from)}”，其中的待办已保留`, `Removed the list “${short(from)}”. Its to-dos are kept`), todos().filter((t) => t.list === from).map((t) => ({ ...t, list: to })), [], before);
 }
 export async function remove(id: string): Promise<void> {
   const todo = byId(id);
-  if (todo) await act(say(`删掉了“${short(todo.title)}”`, `Deleted “${short(todo.title)}”`), [], [id]);
+  if (todo) await act(say(`已删除“${short(todo.title)}”`, `Deleted “${short(todo.title)}”`), [], [id]);
 }
 /** 清掉做完很久的，不进“撤销”。 */
 export const sweep = (ids: string[]) => (ids.length ? write([], ids) : Promise.resolve());

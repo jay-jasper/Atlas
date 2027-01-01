@@ -5,15 +5,15 @@
     "en": "Color"
   },
   "summary": {
-    "zh": "从屏幕或图片里取颜色，换成任何写法，看放在一起清不清楚",
-    "en": "Pick colors from the screen or an image, write them any way, and check they read well together"
+    "zh": "从屏幕或图片中取色，转换为各种格式，并检查文字是否清晰可读",
+    "en": "Pick colors from the screen or an image, convert them to any format, and check that text is readable"
   },
   "about": {
-    "zh": "点屏幕上任意一处，颜色就复制好了，写成哪种格式可以先设好。取过的都留着，之后还能找回来，也能一组组存成色板。\n\n选一个颜色，马上看到它的全部写法，每一种点一下就复制。再放一个底色，就知道字看不看得清；不够清楚时，会给出最接近的合格颜色。\n\n喜欢的照片、海报，也能取出主要的几种颜色，变成一组色号。取色和读图片只有 Mac 能用，其他的在 Windows 上也能用，都不联网。",
-    "en": "Click anywhere on the screen and the color is copied, in the format you chose. Colors you’ve picked are kept, and you can sort them into palettes.\n\nChoose a color to see every way of writing it, and click one to copy it. Put it on a background to find out whether text is readable. If it isn’t, you get the closest color that is.\n\nAny photo or poster you like can become a set of color codes too. Picking from the screen and reading images work on Mac only. Everything else works on Windows as well, and nothing goes online."
+    "zh": "点击屏幕上任意位置即可复制颜色，格式可以预先设置。取过的颜色都会保留，也可以整理成色板。\n\n选择一个颜色，即可查看它的全部格式，点击任意一种复制。再选择背景色，就能知道文字是否清晰；不够清晰时，会给出最接近的合格颜色。\n\n也可以从照片、海报中提取主要颜色，得到一组色值。全程不联网。",
+    "en": "Click anywhere on the screen to copy its color in the format you chose. Colors you’ve picked are kept, and you can organize them into palettes.\n\nChoose a color to see it in every format, and click one to copy it. Add a background to find out whether text is readable. If it isn’t, you get the closest color that is.\n\nYou can also pull the main colors out of a photo or poster as a set of color codes. Nothing goes online."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "color",
   "platforms": [
     "macos",
@@ -85,12 +85,9 @@
     {
       "id": "pick",
       "title": {
-        "zh": "取一个颜色",
-        "en": "Pick a color"
+        "zh": "屏幕取色",
+        "en": "Pick color from screen"
       },
-      "platforms": [
-        "macos"
-      ],
       "icon": "assets/pick.svg",
       "keywords": [
         "color",
@@ -124,7 +121,7 @@
     {
       "id": "recent",
       "title": {
-        "zh": "取过的颜色",
+        "zh": "最近的颜色",
         "en": "Recent colors"
       },
       "mode": "view",
@@ -139,7 +136,7 @@
     {
       "id": "convert",
       "title": {
-        "zh": "换颜色写法",
+        "zh": "转换颜色格式",
         "en": "Convert a color"
       },
       "mode": "view",
@@ -182,13 +179,10 @@
       "id": "palette",
       "title": {
         "zh": "从图片取色",
-        "en": "Colors from an image"
+        "en": "Pick colors from an image"
       },
       "mode": "view",
       "search": false,
-      "platforms": [
-        "macos"
-      ],
       "icon": "assets/palette.svg",
       "keywords": [
         "palette",
@@ -204,8 +198,8 @@
       "id": "format",
       "type": "select",
       "title": {
-        "zh": "复制成什么写法",
-        "en": "Copy as"
+        "zh": "复制格式",
+        "en": "Copy format"
       },
       "default": "HEX",
       "options": [
@@ -261,22 +255,52 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "pick",
+    "note": {
+      "zh": "点击取色，旁边显示刚取的颜色。中键点击再复制一次",
+      "en": "Click to pick a color, and the last one shows beside the icon. Middle-click to copy it again"
+    },
+    "hears": [
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "pick",
+        "symbol": "plus.circle"
+      },
+      "-",
+      {
+        "command": "recent",
+        "symbol": "clock.arrow.circlepath"
+      },
+      {
+        "command": "palette",
+        "symbol": "photo"
+      },
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you choose"
     },
     "selection.read": {
-      "zh": "选中色号或图片再打开，直接拿来用",
-      "en": "Uses the color code or image you have selected right away"
+      "zh": "打开时直接使用你选中的色值或图片",
+      "en": "Uses the color code or image you’ve selected"
     },
     "screen.capture": {
-      "zh": "截取你框的那一块，取出里面的颜色",
-      "en": "Captures the part you select to find its colors"
+      "zh": "截取你框选的区域，提取其中的颜色",
+      "en": "Captures the area you select to find its colors"
     },
     "clipboard.read": {
-      "zh": "你点“用剪贴板里的图片”时读那张图",
-      "en": "Reads the copied image when you choose to use it"
+      "zh": "你选择“使用剪贴板中的图片”时，读取该图片",
+      "en": "Reads the copied image when you choose “Use the clipboard image”"
     }
   }
 }

@@ -47,7 +47,7 @@ export function Stage(props: { given?: string }) {
         <>
           <View style={{ height: 30, paddingLeft: 10, paddingRight: 2, marginBottom: 4, flexDirection: "row", alignItems: "center" }}>
             <Text role="header" style={{ flex: 1, fontSize: 15, fontWeight: 700, color: page().text }}>{say("稿子", "Scripts")}</Text>
-            <Act bare symbol="square.and.pencil" title={say("新写一份", "New script")} onPress={add} />
+            <Act bare symbol="square.and.pencil" title={say("新建稿子", "New script")} onPress={add} />
           </View>
           <Each of={all()} key={(one) => one.id}>
             {(one) => <View onContextMenu={(event) => menu(one(), event.pagePosition)}><SideItem title={nameOf(one())} count={clock(Math.round(secondsOf(one().text, now().pace)))} on={open() === one().id} onPress={() => show(one().id)} /></View>}
@@ -58,7 +58,7 @@ export function Stage(props: { given?: string }) {
         <If when={gone().at(-1)}>
           {(last) => (
             <View role="status" style={{ minHeight: 40, paddingLeft: 12, paddingRight: 5, gap: 4, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
-              <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`删了“${nameOf(last().script)}”`, `Deleted “${nameOf(last().script)}”`)}</Text>
+              <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`已删除“${nameOf(last().script)}”`, `Deleted “${nameOf(last().script)}”`)}</Text>
               <Act title={say("撤销", "Undo")} onPress={back} />
             </View>
           )}
@@ -69,8 +69,8 @@ export function Stage(props: { given?: string }) {
         <>
           <DeskBar title="" />
           <If when={loaded()}>
-            <Nothing symbol="text.alignleft" title={say("还没有稿子", "No scripts yet")} note={say("写好要说的话，开始以后它贴在摄像头旁边。你念到哪，它滚到哪", "Write what you want to say. It sits right by the camera and keeps pace as you read")}>
-              <Act strong title={say("写一份", "Write one")} onPress={add} />
+            <Nothing symbol="text.alignleft" title={say("还没有稿子", "No scripts yet")} note={say("写下要说的话，开始后会显示在摄像头旁边，并随你的朗读滚动", "Write what you want to say. It sits right by the camera and keeps pace as you read.")}>
+              <Act strong title={say("新建稿子", "New script")} onPress={add} />
             </Nothing>
           </If>
         </>
@@ -96,7 +96,7 @@ function Desktop(props: { id: string; line: number; moved: (line: number) => voi
     <>
       <View style={{ height: 232, backgroundColor: page().water }}>
         <TitleBar style={{ position: "absolute", left: 0, right: 0, top: 0, height: BAR, paddingRight: 16, gap: 4, alignItems: "center", justifyContent: "flex-end" }}>
-          <Act bare symbol="trash" title={say("删掉这份", "Delete this script")} onPress={props.remove} />
+          <Act bare symbol="trash" title={say("删除这份稿子", "Delete script")} onPress={props.remove} />
           <Tune />
         </TitleBar>
         <Preview text={script().text.slice(part()?.from ?? 0)} />
@@ -110,7 +110,7 @@ function Desktop(props: { id: string; line: number; moved: (line: number) => voi
       </View>
       <View style={{ height: 38, paddingHorizontal: 22, gap: 16, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: page().shore }}>
         <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().text }}>{count().chars + count().words ? say(`${count().chars + count().words} ${count().words > count().chars ? "词" : "字"}，${long()}`, `${count().chars + count().words} words, ${long().toLowerCase()}`) : ""}</Text>
-        <Text style={{ flex: 1, fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{say("方括号里的不念，例如 [看镜头]。写 [停] 会等两秒", "Text in brackets isn’t read, like [smile]. [pause] waits two seconds")}</Text>
+        <Text style={{ flex: 1, fontSize: 12, textAlign: "right", numberOfLines: 1, color: page().sub }}>{say("方括号里的内容不用念，例如 [看镜头]。写 [停] 会暂停两秒。", "Text in brackets isn’t read, like [smile]. [pause] waits two seconds.")}</Text>
       </View>
     </>
   );
@@ -132,7 +132,7 @@ function Paper(props: { id: string; parts: ReturnType<typeof partsOf>; moved: (l
       ref={(node) => (editor = node)}
       defaultValue={first}
       accessibilityLabel={say("稿子", "Script")}
-      placeholder={say("把要说的话写在这里，或者粘贴进来。空一行就是新的一段", "Write or paste what you want to say. Leave a blank line to start a new part")}
+      placeholder={say("在这里输入或粘贴要说的话。空一行即为新的一段。", "Write or paste what you want to say. Leave a blank line to start a new part.")}
       lineNumbers={false} folding={false} indentGuides={false} activeLine={false} highlighting={false} autoClose={false} autoIndent={false} completion={false} softWrap
       fontFamily={font()} fontSize={16} lineHeight={28}
       styles={{ content: { color: page().text, padding: 0, paddingBottom: 24 }, caret: { backgroundColor: accent() }, selection: { backgroundColor: fade(accent(), 0.25) }, placeholder: { color: page().sub }, gutter: { width: 0, padding: 0 } }}
@@ -161,7 +161,7 @@ function Paper(props: { id: string; parts: ReturnType<typeof partsOf>; moved: (l
 function Preview(props: { text: string }) {
   const size = () => now().size * SMALL;
   const tall = () => size() * now().gap;
-  const text = () => props.text.slice(0, 260).replace(/\n+/g, "\n").trim() || say("开始以后，稿子就这样贴在摄像头旁边。念过的变淡，正要念的亮着", "This is how your script sits next to the camera. What you’ve read fades, what’s next stays bright");
+  const text = () => props.text.slice(0, 260).replace(/\n+/g, "\n").trim() || say("开始后，稿子会这样显示在摄像头旁边。念过的部分变淡，接下来要念的部分高亮。", "This is how your script appears next to the camera. What you’ve read fades, and what’s next stays bright.");
   /** 前面几个字画成念过的。 */
   const read = () => { const all = text(); const space = all.indexOf(" ", 8); return /\p{Script=Han}/u.test(all.slice(0, 8)) || space < 0 ? 5 : space + 1; };
   return (
@@ -186,21 +186,21 @@ function Deck(props: { script: Script }) {
   return (
     <View style={{ gap: 6, alignItems: "center" }}>
       <View style={{ height: 30, gap: 12, flexDirection: "row", alignItems: "center" }}>
-        <Segments<Mode> label={say("稿子怎么走", "How it scrolls")} value={mode()} options={[{ value: "even", title: say("匀速", "Steady") }, { value: "voice", title: say("出声才走", "While I talk") }, ...(platform.os === "windows" ? [] : [{ value: "follow" as const, title: say("跟读", "Follow me") }])]} onChange={(next) => void perform(() => pick(next))} />
+        <Segments<Mode> label={say("滚动方式", "How it scrolls")} value={mode()} options={[{ value: "even", title: say("匀速", "Steady") }, { value: "voice", title: say("出声时滚动", "While I talk") }, ...(platform.os === "windows" ? [] : [{ value: "follow" as const, title: say("跟读", "Follow me") }])]} onChange={(next) => void perform(() => pick(next))} />
         <If when={mode() !== "follow"}>
           <View role="group" accessibilityLabel={say("语速", "Speed")} style={{ height: 28, paddingHorizontal: 2, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
-            <Act bare symbol="minus" title={say("慢一点", "Slower")} onPress={() => pace(-1)} />
+            <Act bare symbol="minus" title={say("减慢", "Slower")} onPress={() => pace(-1)} />
             <Text style={{ minWidth: 72, fontSize: 12, textAlign: "center", fontVariant: ["tabular-nums"], color: page().text }}>{paceText(now().pace)}</Text>
-            <Act bare symbol="plus" title={say("快一点", "Faster")} onPress={() => pace(1)} />
+            <Act bare symbol="plus" title={say("加快", "Faster")} onPress={() => pace(1)} />
           </View>
         </If>
         <Popover
           open={dress()} onOpenChange={(event) => dress.set(event.open)} placement="bottom" align="center" offset={6} margin={12} popupStyle={popup()}
-          trigger={<Act symbol="textformat.size" title={say("字和样子", "Text and look")} on={dress()} onPress={() => dress.set(!dress())} />}
+          trigger={<Act symbol="textformat.size" title={say("文字和外观", "Text and appearance")} on={dress()} onPress={() => dress.set(!dress())} />}
         >
           <View class={look().font}><Dress /></View>
         </Popover>
-        <If when={strip.on()}><Act title={say("关掉", "Close")} symbol="xmark" onPress={() => perform(strip.stop)} /></If>
+        <If when={strip.on()}><Act title={say("关闭", "Close")} symbol="xmark" onPress={() => perform(strip.stop)} /></If>
         <Act strong symbol="play.fill" title={strip.on() ? say("从头开始", "Start over") : say("开始", "Start")} disabled={!props.script.text.trim()} onPress={() => perform(() => start(props.script))} />
       </View>
       <Hint text={props.script.text} />
@@ -216,13 +216,13 @@ function Hint(props: { text: string }) {
   const ears = resource(() => [mode(), now().language, head(), round()] as const, ([how]) => (how === "even" ? null : earsFor(untracked(() => props.text)).catch(() => null)));
   const state = (): { text: string; act?: { title: string; run: () => unknown } } => {
     const have = ears();
-    if (mode() === "even") return { text: say("一直往上走，快慢在这里调，念的时候也能调", "Keeps moving at this speed. You can change it while you read") };
-    if (have?.mic === "no") return { text: say("没有麦克风权限，会先匀速走。打开以后就能用", "No microphone access, so it will scroll steadily until you turn it on"), act: { title: say("打开设置", "Open Settings"), run: () => (refused() ? openInAtlas() : audio.openSettings()) } };
-    if (mode() === "voice") return { text: say("你出声它就走，停下它也停。只听有没有声音，不认字", "Moves while you talk and waits when you stop. It only listens for sound, not words") };
-    if (loading() !== null) return { text: say(`正在下载识别包，${Math.round(loading()! * 100)}%`, `Downloading speech files, ${Math.round(loading()! * 100)}%`) };
-    if (have?.pack === "none") return { text: say(`这台电脑的系统听不懂${have.name}，会先匀速走`, `This Mac can’t recognize ${have.name}, so it will scroll steadily`) };
-    if (have?.pack === "download") return { text: say(`要先下载“${have.name}”的识别包，系统不会提前说多大`, `Needs the speech files for ${have.name}. macOS doesn’t say how big they are`), act: { title: say("下载", "Download"), run: () => fetchPack(have.language) } };
-    return { text: say("念到哪跟到哪，漏字、念错都没关系。在本机听，声音不离开这台电脑", "Follows along even if you skip or misread. Audio never leaves this Mac") };
+    if (mode() === "even") return { text: say("以固定速度持续滚动，可以在这里调节，朗读时也能调节", "Scrolls steadily at this speed. You can also change it while you read.") };
+    if (have?.mic === "no") return { text: say("没有麦克风权限，暂时匀速滚动。打开权限后即可使用。", "No microphone access, so it scrolls steadily for now. Turn on access to use this."), act: { title: say("打开设置", "Open Settings"), run: () => (refused() ? openInAtlas() : audio.openSettings()) } };
+    if (mode() === "voice") return { text: say("你说话时滚动，停下时暂停。只检测有没有声音，不识别内容。", "Scrolls while you talk and pauses when you stop. It only detects sound, not words.") };
+    if (loading() !== null) return { text: say(`正在下载语音识别文件，${Math.round(loading()! * 100)}%`, `Downloading speech recognition files, ${Math.round(loading()! * 100)}%`) };
+    if (have?.pack === "none") return { text: say(`这台 Mac 的系统无法识别${have.name}，将匀速滚动`, `This Mac can’t recognize ${have.name}, so it will scroll steadily`) };
+    if (have?.pack === "download") return { text: say(`需要先下载“${have.name}”的语音识别文件，系统不会提前显示大小`, `Needs the speech recognition files for ${have.name}. macOS doesn’t show their size in advance`), act: { title: say("下载", "Download"), run: () => fetchPack(have.language) } };
+    return { text: say("随你的朗读滚动，漏字、念错都没关系。在本机识别，声音不会离开这台 Mac。", "Follows your voice, even if you skip or misread words. Speech is recognized on this Mac and audio never leaves it.") };
   };
   return (
     <View style={{ height: 30, gap: 8, flexDirection: "row", alignItems: "center" }}>

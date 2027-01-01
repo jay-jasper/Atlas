@@ -3,5 +3,5 @@ import { say, system, toast } from "atlas-sdk";
 
 export async function flip(id: string): Promise<void> {
   const { name, on } = await system.setSwitch(id);
-  toast(on ? say(`${name}：开`, `${name}: on`) : say(`${name}：关`, `${name}: off`));
+  toast(on ? say(`${name}：已打开`, `${name}: on`) : say(`${name}：已关闭`, `${name}: off`));
 }

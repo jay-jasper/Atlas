@@ -29,7 +29,7 @@ export async function load(): Promise<void> {
     scan.set(found);
     trouble.set("");
   } catch (error) {
-    trouble.set((error as Error).message || say("没读成", "Couldn’t read them"));
+    trouble.set((error as Error).message || say("读取失败", "Couldn’t read the skills"));
   } finally {
     last = Date.now();
     busy.set(false);
@@ -63,7 +63,7 @@ export async function dropFolder(path: string): Promise<void> {
 export async function addExtra(agent: "claude" | "codex"): Promise<void> {
   const [path] = await files.pick({ folders: true, files: false });
   if (!path) return;
-  if (extra().some((one) => one.path === path)) return toast(say("这个文件夹已经加过了", "That folder is already added"));
+  if (extra().some((one) => one.path === path)) return toast(say("这个文件夹已添加", "That folder is already added"));
   await extra.set([...extra(), { agent, path }]);
   await load();
 }

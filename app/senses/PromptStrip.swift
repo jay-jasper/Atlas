@@ -169,11 +169,11 @@ final class Prompt: NSObject {
         root.page.moved = { [weak self] in self?.moved($0, $1, $2) }
         root.hover = { [weak self] on in self?.hovered = on; self?.dress() }
         let back = PromptKey("arrow.uturn.up", words("退回几行", "Go back a few lines")) { [weak self] in self?.back() }
-        let slow = PromptKey("minus", words("慢一点", "Slower")) { [weak self] in self?.faster(1 / 1.1) }
+        let slow = PromptKey("minus", words("减速", "Slower")) { [weak self] in self?.faster(1 / 1.1) }
         let play = PromptKey("pause.fill", words("暂停或继续", "Pause or resume")) { [weak self] in self?.pause() }
-        let fast = PromptKey("plus", words("快一点", "Faster")) { [weak self] in self?.faster(1.1) }
+        let fast = PromptKey("plus", words("加速", "Faster")) { [weak self] in self?.faster(1.1) }
         let follow = PromptKey("waveform", words("跟读", "Follow my voice")) { [weak self] in self?.toggle() }
-        let close = PromptKey("xmark", words("关掉", "Close")) { [weak self] in self?.job?.finish() }
+        let close = PromptKey("xmark", words("关闭", "Close")) { [weak self] in self?.job?.finish() }
         (self.play, self.slow, self.fast, self.follow) = (play, slow, fast, follow)
         root.bar.keys = [back, slow, play, fast, follow, close]
         screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in if self?.window.isVisible == true { self?.put() } }
@@ -384,25 +384,25 @@ final class Prompt: NSObject {
     private func heard(_ state: PromptEar.State) {
         switch state {
         case .starting, .listening: root.notice.isHidden = true
-        case .loading(let part): ask(words("正在下载识别包，\(Int(part * 100))%", "Downloading speech recognition, \(Int(part * 100))%"), [PromptKey("", words("先匀速", "Scroll steadily"), titled: true) { [weak self] in self?.fall() }])
-        case .missing(let name): ask(words("跟读要先下载“\(name)”的识别包。系统不会提前说多大，用 Wi‑Fi 下比较好", "Following needs the speech files for \(name). macOS doesn’t say how big they are, so Wi‑Fi is best"), [
-                PromptKey("", words("先匀速", "Scroll steadily"), titled: true) { [weak self] in self?.fall() },
+        case .loading(let part): ask(words("正在下载识别包，\(Int(part * 100))%", "Downloading speech recognition, \(Int(part * 100))%"), [PromptKey("", words("匀速滚动", "Scroll steadily"), titled: true) { [weak self] in self?.fall() }])
+        case .missing(let name): ask(words("跟读需要先下载“\(name)”的识别包。系统不会提前显示大小，建议使用 Wi‑Fi 下载", "Following needs the speech files for \(name). macOS doesn’t say how big they are, so Wi‑Fi is best"), [
+                PromptKey("", words("匀速滚动", "Scroll steadily"), titled: true) { [weak self] in self?.fall() },
                 PromptKey("", words("下载", "Download"), titled: true, strong: true) { [weak self] in guard let self else { return }; self.ear.start(words: true, language: self.o.language.isEmpty ? spoken(self.script.text) : self.o.language, mic: self.o.mic, hints: self.script.hints, fetch: true) },
             ])
         case .failed(let why, let denied):
             fall()
-            ask(denied ? words("没有麦克风权限，先匀速走", "No microphone access. Scrolling steadily") : reason(why) + words("。现在先匀速走", ". Scrolling steadily for now"), (denied ? [PromptKey("", words("打开设置", "Open Settings"), titled: true, strong: true) { openMicSettings() }] : []) + [PromptKey("xmark", words("知道了", "Dismiss")) { [weak self] in self?.root.notice.isHidden = true }])
+            ask(denied ? words("没有麦克风权限，将匀速滚动", "No microphone access. Scrolling steadily") : reason(why) + words("。目前匀速滚动", ". Scrolling steadily for now"), (denied ? [PromptKey("", words("打开设置", "Open Settings"), titled: true, strong: true) { openMicSettings() }] : []) + [PromptKey("xmark", words("知道了", "Dismiss")) { [weak self] in self?.root.notice.isHidden = true }])
         }
         dress()
     }
     private func reason(_ code: String) -> String {
         let name = languageName(o.language.isEmpty ? spoken(script.text) : o.language, chinese)
-        if code == "unsupported:speech.language" { return words("这台电脑的系统听不懂\(name)", "This Mac can’t recognize \(name)") }
+        if code == "unsupported:speech.language" { return words("这台电脑的系统无法识别\(name)", "This Mac can’t recognize \(name)") }
         if code == "gone:microphone" { return words("没有找到麦克风", "No microphone found") }
-        if code.hasPrefix("failed:microphone ") { return words("“\(code.dropFirst(18))”打不开", "Couldn’t open “\(code.dropFirst(18))”") }
-        if code.hasPrefix("failed:speech.download") { return words("识别包没有下载成", "Couldn’t download the speech files") }
-        if code == "system:speech" { return words("系统没让 Atlas 识别语音", "macOS isn’t letting Atlas recognize speech") }
-        return words("现在听不了", "Can’t listen right now")
+        if code.hasPrefix("failed:microphone ") { return words("无法打开“\(code.dropFirst(18))”", "Couldn’t open “\(code.dropFirst(18))”") }
+        if code.hasPrefix("failed:speech.download") { return words("识别包下载失败", "Couldn’t download the speech files") }
+        if code == "system:speech" { return words("系统不允许 Atlas 识别语音", "macOS isn’t letting Atlas recognize speech") }
+        return words("当前无法聆听", "Can’t listen right now")
     }
     /// 听不了就先匀速走，选的走法不变，下次还是它。
     private func fall() {
@@ -426,8 +426,8 @@ final class Prompt: NSObject {
         root.bar.needsLayout = true
         root.bar.isHidden = !hovered || !root.notice.isHidden
         let left = (script.left[min(Int(at), script.tokens.count)]) / o.pace
-        let time = Int(at) >= script.tokens.count ? words("念完了", "The end") : words("还要 \(Int(left) / 60):\(String(format: "%02d", Int(left) % 60))", "\(Int(left) / 60):\(String(format: "%02d", Int(left) % 60)) left")
-        root.bar.text = mode == "follow" ? (going ? (ear.state == .listening ? words("听着呢，", "Listening, ") : words("准备听，", "Getting ready, ")) : words("没在听，", "Not listening, ")) + time : mode == "voice" ? words("出声才走，", "Moves as you speak, ") + time : time
+        let time = Int(at) >= script.tokens.count ? words("已读完", "The end") : words("剩余 \(Int(left) / 60):\(String(format: "%02d", Int(left) % 60))", "\(Int(left) / 60):\(String(format: "%02d", Int(left) % 60)) left")
+        root.bar.text = mode == "follow" ? (going ? (ear.state == .listening ? words("正在聆听，", "Listening, ") : words("准备聆听，", "Getting ready, ")) : words("未在聆听，", "Not listening, ")) + time : mode == "voice" ? words("随声音滚动，", "Moves as you speak, ") + time : time
     }
 
     /// 自检用：摆成某个样子，不开窗口，不碰麦克风。

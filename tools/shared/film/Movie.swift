@@ -1,6 +1,7 @@
 // 写视频文件：能暂停，分段写盘，断电也留下前半段。还有章节和合并声音。
 import AVFoundation
 import AppKit
+import VideoToolbox
 
 final class Movie {
     let url: URL
@@ -25,16 +26,18 @@ final class Movie {
     private(set) var chapters: [(at: Double, title: String)] = []
     var error: Error? { writer.error }
 
-    init(_ url: URL, size: CGSize, fps: Int, sounds names: [String]) throws {
+    /// `hevc` 压得更小，旧一点的播放器放不了；`quality` 是平常的几倍清楚。
+    init(_ url: URL, size: CGSize, fps: Int, sounds names: [String], hevc: Bool = false, quality: Double = 1) throws {
         self.url = url
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         writer.movieFragmentInterval = CMTime(seconds: 4, preferredTimescale: 600)
         // 清楚又不太大：每个像素每秒约 0.09 位，文字边缘不糊
-        let bits = min(60_000_000, max(3_000_000, Int(size.width * size.height * Double(fps) * 0.09)))
+        let usual = Double(min(60_000_000, max(3_000_000, Int(size.width * size.height * Double(fps) * 0.09))))
+        let bits = Int(usual * quality * (hevc ? 0.6 : 1))
         picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
+            AVVideoCodecKey: hevc ? AVVideoCodecType.hevc : .h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
             AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bits, AVVideoExpectedSourceFrameRateKey: fps, AVVideoMaxKeyFrameIntervalDurationKey: 2, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bits, AVVideoExpectedSourceFrameRateKey: fps, AVVideoMaxKeyFrameIntervalDurationKey: 2, AVVideoProfileLevelKey: hevc ? kVTProfileLevel_HEVC_Main_AutoLevel as String : AVVideoProfileLevelH264HighAutoLevel,
                                               // 一定要关：帧重排要记“先显示后解码”差多少，分段的 mp4 在第一段就定死了，后面隔得更久才来一帧（屏幕停住、电脑忙）就写不下去，报 -16341
                                               AVVideoAllowFrameReorderingKey: false],
         ])
@@ -46,7 +49,7 @@ final class Movie {
             writer.add(input)
             sounds[name] = input
         }
-        guard writer.startWriting() else { throw writer.error ?? Problem("写不了视频", "Couldn’t write the video") }
+        guard writer.startWriting() else { throw writer.error ?? Problem("无法写入视频", "Couldn’t write the video") }
     }
     /// 视频里现在是第几秒。
     func now(_ host: CMTime = CMClockGetTime(CMClockGetHostTimeClock())) -> Double { line.sync { began.map { max(0, ((stopped ?? host) - $0 - skipped).seconds) } ?? 0 } }
@@ -76,7 +79,7 @@ final class Movie {
     /// 看一眼写文件的还好不好。画面和声音都不来的时候，坏了也要知道。
     func check() { line.async { _ = self.fine() } }
     private func fine() -> Bool {
-        if !failed, writer.status == .failed { failed = true; broke(writer.error ?? Problem("写不了视频", "Couldn’t write the video")) }
+        if !failed, writer.status == .failed { failed = true; broke(writer.error ?? Problem("无法写入视频", "Couldn’t write the video")) }
         return !failed
     }
     private func put(_ buffer: CMSampleBuffer, _ input: AVAssetWriterInput) -> Bool { input.append(buffer) || (fine() && false) }
@@ -149,8 +152,8 @@ final class Movie {
     /// 收尾。画面后来没变化时，最后一帧一直留到结束。
     func finish(at host: CMTime = CMClockGetTime(CMClockGetHostTimeClock()), _ done: @escaping (Error?) -> Void) {
         line.async { [self] in
-            guard began != nil else { writer.cancelWriting(); return done(Problem("一帧都没有录到", "Nothing was recorded")) }
-            guard fine(), writer.status == .writing else { return done(writer.error ?? Problem("写不了视频", "Couldn’t write the video")) }
+            guard began != nil else { writer.cancelWriting(); return done(Problem("未录到任何画面", "Nothing was recorded")) }
+            guard fine(), writer.status == .writing else { return done(writer.error ?? Problem("无法写入视频", "Couldn’t write the video")) }
             let end = (stopped ?? host) - skipped
             // 最后一帧在结尾再写一次：只靠结束时间的话，有的播放器会少放停住的那段
             let final = end - CMTime(value: 1, timescale: 60)
@@ -207,14 +210,14 @@ func addChapters(_ url: URL, _ chapters: [(at: Double, title: String)]) throws {
 func mixSounds(_ url: URL, to out: URL) throws {
     let asset = AVURLAsset(url: url)
     let (reader, writer) = (try AVAssetReader(asset: asset), try AVAssetWriter(outputURL: out, fileType: .mp4))
-    guard let track = asset.tracks(withMediaType: .video).first else { throw Problem("里面没有画面", "There’s no video in the file") }
+    guard let track = asset.tracks(withMediaType: .video).first else { throw Problem("文件中没有画面", "There’s no video in the file") }
     let from = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
     let to = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: (track.formatDescriptions.first as! CMFormatDescription))
     let mix = AVAssetReaderAudioMixOutput(audioTracks: asset.tracks(withMediaType: .audio), audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false])
     let voice = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000])
     for output in [from, mix] as [AVAssetReaderOutput] { reader.add(output) }
     for input in [to, voice] { writer.add(input) }
-    guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? Problem("合不了声音", "Couldn’t mix the audio") }
+    guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? Problem("无法混合声音", "Couldn’t mix the audio") }
     writer.startSession(atSourceTime: .zero)
     try pump(reader, writer, [(from, to), (mix, voice)])
 }
@@ -235,5 +238,5 @@ func pump(_ reader: AVAssetReader, _ writer: AVAssetWriter, _ ways: [(AVAssetRea
     let done = DispatchSemaphore(value: 0)
     writer.finishWriting { done.signal() }
     done.wait()
-    if writer.status != .completed { throw writer.error ?? Problem("没有写成", "Couldn’t write the file") }
+    if writer.status != .completed { throw writer.error ?? Problem("无法写入文件", "Couldn’t write the file") }
 }

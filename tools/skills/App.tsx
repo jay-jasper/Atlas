@@ -24,22 +24,22 @@ function Find() {
       title={(row) => row.name}
       loading={!scan() && !trouble()}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("找一个技能", "Find a skill")}
-      empty={trouble() || (scan() ? (searchText().trim() ? say("没有找到", "Nothing found") : say("还没有技能", "No skills yet")) : say("正在读", "Reading"))}
+      placeholder={say("查找技能", "Find a skill")}
+      empty={trouble() || (scan() ? (searchText().trim() ? say("没有找到", "Nothing found") : say("还没有技能", "No skills yet")) : say("正在读取", "Reading…"))}
       actions={(row) => {
         const copy = row.copies[0]!;
         return [
-          { title: say("在访达里显示", "Show in Finder"), run: () => reveal(copy.spots[0]!.path) },
-          { title: say("看它装在哪几家", "See which agents have it"), shortcut: "mod+o", run: () => openCommand("desk", { id: row.id }) },
-          ...(copy.page ? [{ title: say("用默认的应用打开", "Open in your default app"), run: () => openPage(copy) }] : []),
+          { title: say("在访达中显示", "Show in Finder"), run: () => reveal(copy.spots[0]!.path) },
+          { title: say("查看安装在哪些助手中", "See which agents have it"), shortcut: "mod+o", run: () => openCommand("desk", { id: row.id }) },
+          ...(copy.page ? [{ title: say("用默认应用打开", "Open in default app"), run: () => openPage(copy) }] : []),
           { title: say("复制位置", "Copy location"), shortcut: "mod+shift+c", run: () => copyText(copy.spots[0]!.path) },
         ];
       }}
       preview={(row) => (
         <View style={{ padding: 16, gap: 8 }}>
           <Text style={{ fontSize: 15, fontWeight: 600, color: colors().text }}>{row.name}</Text>
-          <If when={where(row)}><Text style={{ fontSize: 13, lineHeight: 19, color: colors().text }}>{say(`${where(row)} 能读到`, `Available in ${where(row)}`)}</Text></If>
-          <Text style={{ fontSize: 13, lineHeight: 19, numberOfLines: 12, color: colors().sub }}>{row.about || say("没有写说明", "Has no description")}</Text>
+          <If when={where(row)}><Text style={{ fontSize: 13, lineHeight: 19, color: colors().text }}>{say(`${where(row)} 可以读取`, `Available in ${where(row)}`)}</Text></If>
+          <Text style={{ fontSize: 13, lineHeight: 19, numberOfLines: 12, color: colors().sub }}>{row.about || say("没有说明", "Has no description")}</Text>
         </View>
       )}
     />

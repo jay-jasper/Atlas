@@ -32,14 +32,14 @@ export function Collage(props: { files: string[] }) {
   return (
     <Desk>
       <DeskBar clear title={say("拼成一张", "Combine")} note={say(`${all().length} 张`, `${all().length} images`)}>
-        <Act disabled={!ready()} title={say("接着标注", "Annotate")} symbol="pencil.tip.crop.circle" onPress={() => perform(async () => edit(await ask<string>("collage-save")))} />
-        <Act disabled={!ready()} title={say("保存", "Save")} symbol="square.and.arrow.down" onPress={() => perform(async () => (await ask("collage-save"), toast(say("已存好，挂在截图墙上", "Saved to your wall")), await load()))} />
+        <Act disabled={!ready()} title={say("标注", "Annotate")} symbol="pencil.tip.crop.circle" onPress={() => perform(async () => edit(await ask<string>("collage-save")))} />
+        <Act disabled={!ready()} title={say("保存", "Save")} symbol="square.and.arrow.down" onPress={() => perform(async () => (await ask("collage-save"), toast(say("已保存到截图墙", "Saved to the capture wall")), await load()))} />
         <Act strong disabled={!ready()} title={say("复制", "Copy")} symbol="doc.on.doc" onPress={() => perform(async () => (await ask("collage-copy"), toast(say("已复制", "Copied"))))} />
       </DeskBar>
       <View style={{ flex: 1, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore }}>
         <View style={{ flex: 1, padding: 26 }}>
-          <If when={all().length > 1} else={<Nothing symbol="rectangle.split.2x1" title={say("至少要两张图", "Choose at least two images")} note={say("回截图墙上按着 ⌘ 多选几张", "Hold ⌘ on the wall to pick more")} />}>
-            <If when={!problem()} else={<Nothing symbol="exclamationmark.triangle" title={say("拼不起来", "Couldn’t combine these")} note={problem()} />}>
+          <If when={all().length > 1} else={<Nothing symbol="rectangle.split.2x1" title={say("请至少选择两张图片", "Choose at least two images")} note={say("返回截图墙，按住 ⌘ 可选择多张", "On the capture wall, hold ⌘ to select more")} />}>
+            <If when={!problem()} else={<Nothing symbol="exclamationmark.triangle" title={say("无法拼合", "Couldn’t combine these images")} note={problem()} />}>
               <If when={image()}>{(src) => <Image src={src()} accessibilityLabel={say("预览", "Preview")} style={{ flex: 1, objectFit: "contain" }} />}</If>
             </If>
           </If>
@@ -47,9 +47,9 @@ export function Collage(props: { files: string[] }) {
         <View style={{ width: 268, borderLeftWidth: 1, borderColor: page().shore }}>
           <Scroll style={{ flex: 1 }}>
             <View style={{ padding: 20, gap: 20 }}>
-              <Part title={say("怎么排", "Layout")}>
+              <Part title={say("排列方式", "Layout")}>
                 <View style={{ flexDirection: "row" }}>
-                  <Segments label={say("怎么排", "Layout")} value={look().across ? "across" : "down"} options={[{ value: "across", title: say("横排", "Side by side") }, { value: "down", title: say("竖排", "Stacked") }]} onChange={(way) => set({ across: way === "across" })} />
+                  <Segments label={say("排列方式", "Layout")} value={look().across ? "across" : "down"} options={[{ value: "across", title: say("横排", "Side by side") }, { value: "down", title: say("竖排", "Stacked") }]} onChange={(way) => set({ across: way === "across" })} />
                 </View>
               </Part>
               <Part title={say("间距", "Spacing")} value={String(look().gap)}>
@@ -62,20 +62,20 @@ export function Collage(props: { files: string[] }) {
                   rangeStyle={{ borderRadius: 2, backgroundColor: accent() }}
                   thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: page().land, boxShadow: `0 0 0 1px ${fade(page().text, 0.2)}, 0 1px 3px rgba(0, 0, 0, 0.2)` }}
                 />
-                <Toggle label={say("四周也留边", "Space around edges")} value={look().around} onChange={(around) => set({ around })} />
+                <Toggle label={say("四周留边", "Add space around edges")} value={look().around} onChange={(around) => set({ around })} />
               </Part>
-              <Part title={say("空的地方", "Background")}><Backs image value={look().back} onChange={(back) => set({ back })} /></Part>
-              <Part title={say("先后", "Order")}>
-                <View role="group" accessibilityLabel={say("先后", "Order")} style={{ gap: 4 }}>
+              <Part title={say("背景", "Background")}><Backs image value={look().back} onChange={(back) => set({ back })} /></Part>
+              <Part title={say("顺序", "Order")}>
+                <View role="group" accessibilityLabel={say("顺序", "Order")} style={{ gap: 4 }}>
                   <Each of={all()} key={(path) => path}>
                     {(path, at) => (
                       <View role="group" accessibilityLabel={nameOf(path())} style={{ height: 46, gap: 4, flexDirection: "row", alignItems: "center" }}>
                         <Text style={{ width: 18, fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{String(at() + 1)}</Text>
                         <Small path={path()} />
                         <View style={{ flex: 1 }} />
-                        <Act bare disabled={at() === 0} title={say("往前挪", "Move earlier")} symbol="chevron.up" onPress={() => all.set(swapped(all(), at(), -1))} />
-                        <Act bare disabled={at() === all().length - 1} title={say("往后挪", "Move later")} symbol="chevron.down" onPress={() => all.set(swapped(all(), at(), 1))} />
-                        <Act bare title={say("不要这张", "Leave this one out")} symbol="xmark" onPress={() => all.set(all().filter((one) => one !== path()))} />
+                        <Act bare disabled={at() === 0} title={say("前移", "Move earlier")} symbol="chevron.up" onPress={() => all.set(swapped(all(), at(), -1))} />
+                        <Act bare disabled={at() === all().length - 1} title={say("后移", "Move later")} symbol="chevron.down" onPress={() => all.set(swapped(all(), at(), 1))} />
+                        <Act bare title={say("移除这张图片", "Remove this image")} symbol="xmark" onPress={() => all.set(all().filter((one) => one !== path()))} />
                       </View>
                     )}
                   </Each>

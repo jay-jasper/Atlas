@@ -5,15 +5,15 @@
     "en": "Capture"
   },
   "summary": {
-    "zh": "截图、标注、认字、打码、贴在屏幕上，都在这一个里",
+    "zh": "截图、标注、识别文字、打码和贴图，一个工具全部完成",
     "en": "Capture, mark up, read text, redact and pin, all in one"
   },
   "about": {
-    "zh": "框一块屏幕，就在原地画箭头、写字，再按一个字母决定去哪里：复制、保存、贴在屏幕上、认出文字、自动打码，或者接着往下滚，拼成一张长图，不想动手就让它自己滚到底。截完角上留一张小图，能直接拖进聊天窗口，点一下还能接着画。画了一半就关掉也不会丢。\n\n要配背景就开编辑窗口。图上标几个编号，每个写一句要改什么，一次复制给编程助手。\n\n截过的图都挂在截图墙上，记得图上写了什么就能搜到，选几张还能拼成一张。标过的图再打开，箭头和字还能挪，长图也能滚着画、拉边裁；打过码的地方揭不开。\n\n认字、找号码都在这台电脑上做，不上传。",
-    "en": "Pick an area, draw arrows and add text right there, then press one letter to decide where it goes: copy, save, pin to screen, read the text, redact, or keep scrolling to get one long picture, by hand or on its own. A small card stays in the corner, ready to drag into a chat or click to keep annotating. Close halfway and your marks are still there.\n\nOpen the edit window to add a background. Number the spots you want changed, write a line for each, and copy it all for a coding agent.\n\nEvery capture hangs on a wall you can search by the words in the picture. Pick a few to combine them into one. Open one you marked up and the arrows still move, and long pictures scroll and crop. What you covered stays covered.\n\nReading text and finding sensitive details happen on your computer. Nothing is uploaded."
+    "zh": "选取屏幕上的一块区域，直接画箭头、添加文字，再按一个字母键选择操作：复制、保存、贴在屏幕上、识别文字、自动打码，或继续向下滚动拼成一张长图，也可以自动滚动到底。截图后屏幕一角会显示缩略图，可以直接拖进聊天窗口，点击可继续标注。标注到一半关闭也不会丢失。\n\n需要添加背景时，可打开编辑窗口。在图上标注编号，为每个编号写明要修改的内容，一次复制给编程助手。\n\n所有截图都显示在截图墙上，可以按图中的文字搜索，也可以选择几张拼成一张。重新打开标注过的图片，箭头和文字仍可移动，长图可以滚动标注、拖动边缘裁剪；打码的部分无法还原。\n\n识别文字和查找敏感信息都在本机完成，不会上传。",
+    "en": "Pick an area, draw arrows and add text right there, then press one letter to decide where it goes: copy, save, pin to screen, read the text, redact, or keep scrolling to get one long image, by hand or automatically. A thumbnail stays in the corner, ready to drag into a chat or click to keep annotating. Close halfway and your marks are kept.\n\nOpen the edit window to add a background. Number the spots you want changed, write a line for each, and copy it all for a coding agent.\n\nEvery capture appears on a wall you can search by the text in the image. Pick a few to combine them into one. Open one you marked up and you can still move the arrows and text. Long images scroll and crop. Redacted areas can’t be recovered.\n\nReading text and finding sensitive details happen on your computer. Nothing is uploaded."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.7",
   "category": "capture",
   "platforms": [
     "macos",
@@ -84,8 +84,8 @@
     "icon": "assets/bar.svg",
     "command": "area",
     "note": {
-      "zh": "点一下就开始截图，右键有别的截法",
-      "en": "Click to start a capture. Right-click for the other ways"
+      "zh": "点击开始截图，右键点击可选择其他截图方式",
+      "en": "Click to start a capture. Right-click for other ways to capture"
     },
     "menu": [
       {
@@ -221,7 +221,7 @@
     {
       "id": "window",
       "title": {
-        "zh": "截一个窗口",
+        "zh": "截取窗口",
         "en": "Capture a window"
       },
       "icon": "assets/window.svg",
@@ -236,8 +236,8 @@
     {
       "id": "again",
       "title": {
-        "zh": "再截上次那块",
-        "en": "Capture the last area again"
+        "zh": "截取上次的区域",
+        "en": "Capture the last area"
       },
       "icon": "assets/again.svg",
       "keywords": [
@@ -249,7 +249,7 @@
     {
       "id": "screen",
       "title": {
-        "zh": "截整块屏幕",
+        "zh": "截取整个屏幕",
         "en": "Capture the whole screen"
       },
       "icon": "assets/screen.svg",
@@ -280,8 +280,8 @@
     {
       "id": "recall",
       "title": {
-        "zh": "找回刚才那张",
-        "en": "Bring back the last capture"
+        "zh": "重新显示上次的截图",
+        "en": "Show the last capture again"
       },
       "icon": "assets/recall.svg",
       "keywords": [
@@ -295,7 +295,7 @@
     {
       "id": "edit",
       "title": {
-        "zh": "编辑一张图片",
+        "zh": "编辑图片",
         "en": "Edit an image"
       },
       "accepts": [
@@ -319,7 +319,7 @@
     {
       "id": "scroll",
       "title": {
-        "zh": "截长图",
+        "zh": "滚动截图",
         "en": "Scrolling capture"
       },
       "icon": "assets/scroll.svg",
@@ -335,7 +335,7 @@
     {
       "id": "text",
       "title": {
-        "zh": "认字",
+        "zh": "识别文字",
         "en": "Read text"
       },
       "icon": "assets/text.svg",
@@ -359,7 +359,7 @@
     {
       "id": "text-file",
       "title": {
-        "zh": "认出图片里的字",
+        "zh": "识别图片中的文字",
         "en": "Read text in an image"
       },
       "icon": "assets/text-file.svg",
@@ -415,7 +415,7 @@
     {
       "id": "pin",
       "title": {
-        "zh": "贴出剪贴板",
+        "zh": "贴出剪贴板内容",
         "en": "Pin the clipboard"
       },
       "icon": "assets/pin.svg",
@@ -435,7 +435,7 @@
     {
       "id": "pin-file",
       "title": {
-        "zh": "贴出一张图片",
+        "zh": "贴出图片",
         "en": "Pin an image"
       },
       "icon": "assets/pin-file.svg",
@@ -450,7 +450,7 @@
     {
       "id": "pin-back",
       "title": {
-        "zh": "找回关掉的贴图",
+        "zh": "重新打开上次关闭的贴图",
         "en": "Reopen the last closed pin"
       },
       "icon": "assets/pin-back.svg",
@@ -465,7 +465,7 @@
     {
       "id": "pin-click",
       "title": {
-        "zh": "让贴图能点",
+        "zh": "恢复贴图的点击",
         "en": "Make pins clickable"
       },
       "icon": "assets/pin-click.svg",
@@ -480,7 +480,7 @@
     {
       "id": "pin-hide",
       "title": {
-        "zh": "收起或放出全部贴图",
+        "zh": "隐藏或显示全部贴图",
         "en": "Hide or show all pins"
       },
       "icon": "assets/pin-hide.svg",
@@ -533,7 +533,7 @@
     {
       "id": "browse",
       "title": {
-        "zh": "找一张截图",
+        "zh": "查找截图",
         "en": "Find a capture"
       },
       "mode": "view",
@@ -552,12 +552,12 @@
       "id": "keep",
       "type": "switch",
       "title": {
-        "zh": "每张都留一份",
+        "zh": "保留每张截图的副本",
         "en": "Keep a copy of every capture"
       },
       "note": {
-        "zh": "存在你选的文件夹里。拿去打码的原图不留",
-        "en": "Saved in the folder you choose. Originals you redact aren’t kept"
+        "zh": "保存在你选择的文件夹中。用于打码的原图不会保留。",
+        "en": "Saved in the folder you choose. Originals you redact aren’t kept."
       },
       "default": true
     },
@@ -565,8 +565,8 @@
       "id": "corner",
       "type": "select",
       "title": {
-        "zh": "小图放在哪个角",
-        "en": "Corner for the card"
+        "zh": "缩略图位置",
+        "en": "Thumbnail position"
       },
       "options": [
         {
@@ -604,8 +604,8 @@
       "id": "hold",
       "type": "select",
       "title": {
-        "zh": "小图多久收起",
-        "en": "Hide the card after"
+        "zh": "缩略图自动隐藏",
+        "en": "Hide the thumbnail after"
       },
       "options": [
         {
@@ -632,7 +632,7 @@
         {
           "value": "0",
           "title": {
-            "zh": "不收",
+            "zh": "从不",
             "en": "Never"
           }
         }
@@ -643,8 +643,8 @@
       "id": "buttons",
       "type": "text",
       "title": {
-        "zh": "小图上的按钮",
-        "en": "Buttons on the card"
+        "zh": "缩略图上的按钮",
+        "en": "Buttons on the thumbnail"
       },
       "default": "aps"
     },
@@ -652,8 +652,8 @@
       "id": "name",
       "type": "text",
       "title": {
-        "zh": "文件名开头",
-        "en": "File name starts with"
+        "zh": "文件名前缀",
+        "en": "File name prefix"
       },
       "default": ""
     },
@@ -661,8 +661,8 @@
       "id": "app",
       "type": "switch",
       "title": {
-        "zh": "文件名带上应用",
-        "en": "Add the app’s name to files"
+        "zh": "文件名包含应用名称",
+        "en": "Include the app’s name in file names"
       },
       "default": false
     },
@@ -670,8 +670,8 @@
       "id": "plain",
       "type": "switch",
       "title": {
-        "zh": "复制时只给图片",
-        "en": "Copy the picture only"
+        "zh": "仅复制图片",
+        "en": "Copy the image only"
       },
       "default": false
     },
@@ -711,7 +711,7 @@
       "id": "folder",
       "type": "text",
       "title": {
-        "zh": "存在哪",
+        "zh": "保存位置",
         "en": "Save to"
       },
       "default": ""
@@ -720,22 +720,22 @@
       "id": "then",
       "type": "select",
       "title": {
-        "zh": "框好以后",
+        "zh": "选取后",
         "en": "After you select"
       },
       "options": [
         {
           "value": "ask",
           "title": {
-            "zh": "先停下，标注完再选去哪",
-            "en": "Stop to annotate, then choose"
+            "zh": "先标注，再选择操作",
+            "en": "Annotate first, then choose an action"
           }
         },
         {
           "value": "copy",
           "title": {
             "zh": "直接复制",
-            "en": "Copy right away"
+            "en": "Copy immediately"
           }
         }
       ],
@@ -745,8 +745,8 @@
       "id": "strip",
       "type": "switch",
       "title": {
-        "zh": "截图时下面放一条别的做法",
-        "en": "Show other ways to capture"
+        "zh": "截图时在底部显示其他截图方式",
+        "en": "Show other ways to capture at the bottom"
       },
       "default": true
     },
@@ -754,8 +754,8 @@
       "id": "tools",
       "type": "text",
       "title": {
-        "zh": "工具条上的标注",
-        "en": "Marks on the toolbar"
+        "zh": "工具条上的标注工具",
+        "en": "Annotation tools on the toolbar"
       },
       "default": "31789"
     },
@@ -763,7 +763,7 @@
       "id": "front",
       "type": "text",
       "title": {
-        "zh": "工具条上的去处",
+        "zh": "工具条上的操作",
         "en": "Actions on the toolbar"
       },
       "default": "ps"
@@ -772,7 +772,7 @@
       "id": "delay",
       "type": "select",
       "title": {
-        "zh": "延时多久",
+        "zh": "延时时长",
         "en": "Delay"
       },
       "options": [
@@ -804,7 +804,7 @@
       "id": "pointer",
       "type": "switch",
       "title": {
-        "zh": "带上鼠标指针",
+        "zh": "包含鼠标指针",
         "en": "Include the pointer"
       },
       "default": false
@@ -813,7 +813,7 @@
       "id": "clear",
       "type": "switch",
       "title": {
-        "zh": "单独截窗口时，四角留透明",
+        "zh": "截取窗口时四角透明",
         "en": "Transparent corners on window captures"
       },
       "default": true
@@ -822,8 +822,8 @@
       "id": "after",
       "type": "select",
       "title": {
-        "zh": "认完以后",
-        "en": "After reading"
+        "zh": "识别文字后",
+        "en": "After reading text"
       },
       "default": "copy",
       "options": [
@@ -831,13 +831,13 @@
           "value": "copy",
           "title": {
             "zh": "复制全部文字",
-            "en": "Copy all the text"
+            "en": "Copy all text"
           }
         },
         {
           "value": "show",
           "title": {
-            "zh": "显示图片，自己选字",
+            "zh": "显示图片，手动选择文字",
             "en": "Show the image so I can select"
           }
         }
@@ -847,7 +847,7 @@
       "id": "faces",
       "type": "switch",
       "title": {
-        "zh": "人脸也遮",
+        "zh": "同时遮盖人脸",
         "en": "Cover faces too"
       },
       "default": true
@@ -856,12 +856,12 @@
       "id": "days",
       "type": "select",
       "title": {
-        "zh": "截图留多久",
+        "zh": "截图保留时间",
         "en": "Keep captures for"
       },
       "note": {
-        "zh": "过期的移走，还能找回来，收藏的一直留着",
-        "en": "Older ones are removed but can be restored. Starred ones stay"
+        "zh": "过期的截图会被移走，仍可找回。收藏的截图始终保留。",
+        "en": "Older captures are removed but can be restored. Starred ones are always kept."
       },
       "default": "30",
       "options": [
@@ -889,7 +889,7 @@
         {
           "value": "never",
           "title": {
-            "zh": "一直留着",
+            "zh": "永久保留",
             "en": "Forever"
           }
         }
@@ -898,15 +898,15 @@
   ],
   "permissions": {
     "program": {
-      "zh": "拍下屏幕，在本机认字、找出要遮的内容，把图贴在屏幕上，读截图文件夹；点了自动滚动时替你滚，按 Tab 时看鼠标下面是哪个按钮",
+      "zh": "截取屏幕，在本机识别文字、查找敏感内容，将图片贴在屏幕上，并读取截图文件夹；使用自动滚动时代你滚动页面，按 Tab 时识别鼠标下方的按钮",
       "en": "Captures the screen, reads text and finds sensitive details on this computer, pins images, and reads your captures folder. Scrolls for you when you ask, and finds the button under the pointer when you press Tab"
     },
     "tools.open": {
-      "zh": "你按翻译、上传或者拿它问 AI 时，把那张图交给装了的那个工具；你按录屏时打开录屏工具",
+      "zh": "选择翻译、上传或询问 AI 时，将该图片发送到对应的已安装工具；选择录屏时打开录屏工具",
       "en": "Hands a capture to the tool you have for it when you press Translate, Upload or Ask AI, and opens Screen recording when you press Record"
     },
     "selection.read": {
-      "zh": "处理你选中的图片",
+      "zh": "处理你选择的图片",
       "en": "Works on the images you selected"
     }
   }

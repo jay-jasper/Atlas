@@ -25,7 +25,7 @@ test("刚装好什么都不做；开了一项只放那一项，关了就去掉",
   await app.press("label:复制文件名");
   await app.wait(50);
   expect(asked[0]).toEqual([{ id: "name", title: "复制文件名", icon: "NSTouchBarTagIconTemplate", action: { copy: "name" } }]);
-  expect(app.shows("text:要先装“扫码快传”")).toBe(true);
+  expect(app.shows("text:需要安装“扫码快传”")).toBe(true);
   await app.press("label:复制文件名");
   await app.wait(50);
   expect(ids()).toEqual(["name", ""]);
@@ -47,9 +47,9 @@ test("换了应用就把菜单改对，开着的留着", async () => {
 test("没装那个终端就说一声；停用以前全部去掉", async () => {
   const { app, did, run } = await start({}, [], ["terminal"]);
   await run();
-  await app.press("label:在终端打开");
+  await app.press("label:在终端中打开");
   await app.wait(50);
-  expect(did).toEqual(["这台电脑上没装这个终端，到设置里换一个"]);
+  expect(did).toEqual(["未安装此终端，请在设置中选择其他终端"]);
   await app.host.send("leave", null);
   await app.wait(50);
   expect(did.at(-1)).toBe("clear");
@@ -57,8 +57,8 @@ test("没装那个终端就说一声；停用以前全部去掉", async () => {
 test("Windows 上默认用 Windows 终端，说清楚菜单在哪", async () => {
   const { app, asked, run } = await start({}, [], [], "windows");
   await run();
-  await app.press("label:在终端打开");
+  await app.press("label:在终端中打开");
   await app.wait(50);
   expect(asked[0]![0].action).toEqual({ open: "wt.exe", folder: true });
-  expect(app.shows("选中文件或文件夹再点右键就有。Windows 11 上先点“显示更多选项”")).toBe(true);
+  expect(app.shows("右键点击文件或文件夹即可看到。在 Windows 11 上需先选择“显示更多选项”。")).toBe(true);
 });

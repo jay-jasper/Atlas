@@ -20,6 +20,8 @@ use crate::{Done, Trouble, Work, backup, place};
 /// 只取编号、文件夹、发生了什么、是哪个进程，和终端自己的联系地址（用来跳回去）；说了什么一个字都不留。
 /// 不改变状态的通知（登录好了、插件说句话）在这里就跳过：文件是整份换掉的，写进去就把原来的状态盖没了。
 /// 写不成也不出声、不报错：它坏了，不能连累用户的会话。
+/// Windows 上是 `win/hook_main.rs` 编出来的小程序，记的一样。
+#[cfg(not(windows))]
 const SCRIPT: &str = r#"#!/bin/sh
 # Atlas：告诉 Atlas 这个 AI 会话在忙、在等你，还是做完了。不记内容，不影响它。
 F="${0%/*}/events"
@@ -163,12 +165,25 @@ struct Group {
 struct Hook {
     r#type: &'static str,
     command: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    args: Option<[&'static str; 1]>,
     timeout: u8,
 }
 /// 脚本不在了（Atlas 的数据删掉了）也不报错，照样算做完。要用 `exec`：脚本靠上一级是谁认会话，中间不能隔着一个马上就没的 shell。
 fn command(hook: &str, who: Who) -> String {
     let hook = tool::quoted(hook);
     format!("[ -x {hook} ] || exit 0; exec {hook} {}", who.name())
+}
+/// Windows 上怎么写，两家不一样。没在真机上跑过。
+/// Claude Code 2.1.139 起能直接启动一个程序（`args`），不经过 shell；更早的用 Git Bash。看不出是哪一版的也用新写法，旧版会当成没带参数，小程序照样认作 Claude。
+/// Codex 看用户用的是哪个 shell，可能是 cmd 也可能是 PowerShell，这一句两个都认。
+fn on_windows(hook: &str, who: Who, version: &str) -> (String, Option<[&'static str; 1]>) {
+    let straight = hook.replace('\\', "/");
+    match who {
+        Who::Codex => (format!("cmd /d /c \"{hook}\" {}", who.name()), None),
+        Who::Claude if version.is_empty() || reached(version, "2.1.139") => (straight, Some([who.name()])),
+        Who::Claude => { let hook = format!("'{}'", straight.replace('\'', "'\\''")); (format!("[ -x {hook} ] || exit 0; exec {hook} {}", who.name()), None) }
+    }
 }
 fn pretty(value: &impl Serialize, tab: &str) -> Result<String, Trouble> {
     let mut out = vec![];
@@ -186,8 +201,12 @@ fn check(text: &str) -> Result<Value, Trouble> {
     };
     if fine { Ok(all) } else { Err(broken()) }
 }
+fn on_windows_ours(command: &str, hook: &str) -> bool {
+    let plain = |text: &str| text.replace("'\\''", "'").replace('\\', "/").to_lowercase();
+    plain(command).contains(&plain(hook))
+}
 fn ours(group: &Value, hook: &str) -> bool {
-    group["hooks"].as_array().into_iter().flatten().filter_map(|one| one["command"].as_str()).any(|command| command.contains(&tool::quoted(hook)))
+    group["hooks"].as_array().into_iter().flatten().filter_map(|one| one["command"].as_str()).any(|command| if cfg!(windows) { on_windows_ours(command, hook) } else { command.contains(&tool::quoted(hook)) })
 }
 /// 现在装着自己的有哪几个。
 fn installed(all: &Value, hook: &str) -> Vec<String> {
@@ -231,7 +250,8 @@ fn change(text: &str, who: Who, hook: &str, on: bool, version: &str) -> Result<S
     for event in who.events(version) {
         // 这两个 Codex 最多给 3 秒
         let timeout = if who == Who::Codex && (event == "SessionEnd" || event == "Interrupt") { 3 } else { 5 };
-        let group = Group { hooks: [Hook { r#type: "command", command: command(hook, who), timeout }] };
+        let (command, args) = if cfg!(windows) { on_windows(hook, who, version) } else { (command(hook, who), None) };
+        let group = Group { hooks: [Hook { r#type: "command", command, args, timeout }] };
         let all = parts(&new, root(&new))?;
         new = match all.get("hooks") {
             None => put(&new, &all, &format!("\"hooks\": {}", pretty(&json!({ event: [group] }), &tab)?), 1, &tab),
@@ -256,7 +276,7 @@ fn change(text: &str, who: Who, hook: &str, on: bool, version: &str) -> Result<S
 
 fn hook_of(data: &Value) -> Result<PathBuf, Trouble> {
     let home = data["home"].as_str().filter(|home| !home.is_empty()).ok_or_else(|| Trouble("failed:home".into()))?;
-    Ok(Path::new(home).join("hook.sh"))
+    Ok(Path::new(home).join(if cfg!(windows) { "hook.exe" } else { "hook.sh" }))
 }
 fn text_of(path: &Path) -> Result<Option<String>, Trouble> {
     match fs::read(path) {
@@ -297,13 +317,39 @@ fn save(path: &Path, text: &str, mode: Option<u32>, same: impl Fn() -> Result<bo
 fn ready(hook: &Path) -> Result<PathBuf, Trouble> {
     let events = hook.with_file_name("events");
     fs::create_dir_all(&events)?;
+    #[cfg(not(windows))]
     if fs::read(hook).ok().as_deref() != Some(SCRIPT.as_bytes()) {
         save(hook, SCRIPT, Some(0o755), || Ok(true))?;
+    }
+    #[cfg(windows)]
+    {
+        let new = fs::read(std::env::current_exe()?.with_file_name("atlas-hook.exe")).map_err(|_| Trouble("failed:atlas-hook is missing".into()))?;
+        if fs::read(hook).ok().as_ref() != Some(&new) {
+            // 正在运行的能改名、不能盖
+            let old = hook.with_extension("old.exe");
+            _ = fs::remove_file(&old);
+            _ = fs::rename(hook, &old);
+            fs::write(hook, new)?;
+        }
     }
     Ok(events)
 }
 
 /// 装的是哪一版：只看安装的位置和它的 package.json，不运行它，不读它的设置。装了几份就取最旧的，有一份看不出来就当都不知道。
+#[cfg(windows)]
+fn version_of(who: Who, home: &Path, _: &[&str]) -> Option<String> {
+    let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    let program = format!("{}.exe", who.name());
+    let alone = [Some(home.join(".local/bin")), var("LOCALAPPDATA").map(|at| at.join("Microsoft/WinGet/Links"))].into_iter().flatten().map(|at| at.join(&program)).filter(|at| at.exists());
+    let newest = || fs::read_dir(home.join(".local/share").join(who.name()).join("versions")).ok()?.flatten().filter_map(|one| version_in(&one.file_name().to_string_lossy())).max_by_key(|one| numbers(one));
+    let alone = alone.map(|at| crate::win::version(&at).and_then(|one| version_in(&one.split('.').take(3).collect::<Vec<_>>().join("."))).or_else(newest));
+    let package = match who { Who::Claude => "@anthropic-ai/claude-code", Who::Codex => "@openai/codex" };
+    let shared = [var("APPDATA").map(|at| at.join("npm")), var("ProgramFiles").map(|at| at.join("nodejs")), var("NVM_SYMLINK")].into_iter().flatten().map(|at| at.join("node_modules").join(package).join("package.json")).filter(|at| at.exists());
+    let shared = shared.map(|at| serde_json::from_slice::<Value>(&fs::read(at).ok()?).ok()?["version"].as_str().map(str::to_owned));
+    let all: Option<Vec<String>> = alone.chain(shared).collect();
+    all?.into_iter().min_by_key(|version| numbers(version))
+}
+#[cfg(not(windows))]
 fn version_of(who: Who, home: &Path, system: &[&str]) -> Option<String> {
     let mut places: Vec<PathBuf> = [".local/bin", ".claude/local", ".bun/bin", ".npm-global/bin", "Library/pnpm", ".volta/bin"].iter().map(|one| home.join(one)).chain(system.iter().map(PathBuf::from)).collect();
     for root in [".nvm/versions/node", ".local/share/mise/installs/node", ".local/share/fnm/node-versions"] {
@@ -499,6 +545,20 @@ mod tests {
         let seconds = |event: &str| codex["hooks"][event][0]["hooks"][0]["timeout"].clone();
         assert_eq!((seconds("Interrupt"), seconds("SessionEnd"), seconds("Stop")), (json!(3), json!(3), json!(5)));
         assert!(codex["hooks"].get("Notification").is_none());
+    }
+
+    #[test]
+    fn windows_lines_need_no_shell_or_suit_both() {
+        let hook = r"C:\Users\a b\hook.exe";
+        assert_eq!(on_windows(hook, Who::Claude, "2.1.335"), ("C:/Users/a b/hook.exe".into(), Some(["claude"])));
+        assert_eq!(on_windows(hook, Who::Claude, "2.1.100"), ("[ -x 'C:/Users/a b/hook.exe' ] || exit 0; exec 'C:/Users/a b/hook.exe' claude".into(), None));
+        assert_eq!(on_windows(hook, Who::Codex, "").0, r#"cmd /d /c "C:\Users\a b\hook.exe" codex"#);
+        for hook in [hook, r"C:\Users\it's\hook.exe"] {
+            for (who, version) in [(Who::Claude, "2.1.335"), (Who::Claude, "2.1.100"), (Who::Codex, "")] {
+                assert!(on_windows_ours(&on_windows(hook, who, version).0, hook));
+            }
+        }
+        assert!(!on_windows_ours("powershell -File other.ps1", hook));
     }
 
     #[test]

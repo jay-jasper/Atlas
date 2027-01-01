@@ -165,10 +165,10 @@ final class DotView: NSView {
     init(_ run: @escaping () -> Void) {
         self.run = run
         super.init(frame: CGRect(x: 0, y: 0, width: 22, height: 22))
-        toolTip = say("点一下，又能拖和点了", "Click to make it clickable again")
+        toolTip = say("点击以恢复拖动和点击", "Click to make it clickable again")
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(say("让这张贴图能点", "Make this pin clickable"))
+        setAccessibilityLabel(say("恢复这张贴图的点击", "Make this pin clickable"))
     }
     required init?(coder: NSCoder) { nil }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
@@ -205,8 +205,8 @@ final class PinView: NSView {
         setAccessibilityRole(.image)
         setAccessibilityLabel(say("贴图", "Pinned image"))
         setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: say("关掉", "Close")) { [weak self] in self?.pin.dismiss(); return true },
-            NSAccessibilityCustomAction(name: say("缩成小块或还原", "Shrink or restore")) { [weak self] in self?.fold(); return true },
+            NSAccessibilityCustomAction(name: say("关闭", "Close")) { [weak self] in self?.pin.dismiss(); return true },
+            NSAccessibilityCustomAction(name: say("缩小或还原", "Shrink or restore")) { [weak self] in self?.fold(); return true },
         ])
     }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
@@ -291,12 +291,12 @@ final class PinView: NSView {
     @objc func store() {
         do {
             try keepShot(try bitmap(Data(contentsOf: file(pin.id))), scale: scaleOf(file(pin.id)))
-            tell(["said": say("已存好", "Saved")])
+            tell(["said": say("已保存", "Saved")])
         } catch { tell(["problem": explain(error)]) }
     }
     @objc func through() {
         pin.pass(true)
-        tell(["said": say("鼠标会穿过它。点角上的小点就恢复", "Clicks now pass through. Click the dot in the corner to undo")])
+        tell(["said": say("点击将穿过贴图。点击角上的圆点可恢复。", "Clicks now pass through. Click the dot in the corner to undo.")])
     }
     @objc func annotate() { tell(["act": "a", "id": pin.id, "file": file(pin.id).path]) }
     @objc func read() { tell(["act": "t", "id": pin.id, "file": file(pin.id).path]) }
@@ -322,7 +322,7 @@ final class PinView: NSView {
     @objc func gone() { pin.dismiss() }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        for (title, action, key, symbol) in [(say("标注", "Annotate"), #selector(annotate), "", "pencil.tip.crop.circle"), (say("认字", "Read text"), #selector(read), "", "text.viewfinder"), (say("复制", "Copy"), #selector(copyImage), "c", "doc.on.doc"), (say("保存", "Save"), #selector(store), "s", "square.and.arrow.down"), (pin.small ? say("还原", "Restore") : say("缩成小块", "Shrink to a small block"), #selector(fold), "", pin.small ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"), (say("原来的大小", "Actual size"), #selector(actual), "", "1.magnifyingglass"), (say("往左转", "Rotate left"), #selector(turnLeft), "", "rotate.left"), (say("往右转", "Rotate right"), #selector(turnRight), "", "rotate.right"), (say("半透明", "Half transparent"), #selector(half), "", "circle.lefthalf.filled"), (say("让鼠标穿过", "Let clicks pass through"), #selector(through), "", "cursorarrow.rays"), (say("关掉", "Close"), #selector(gone), "w", "xmark"), (say("全部关掉", "Close all"), #selector(dismissAll), "", "xmark.square")] {
+        for (title, action, key, symbol) in [(say("标注", "Annotate"), #selector(annotate), "", "pencil.tip.crop.circle"), (say("识别文字", "Read text"), #selector(read), "", "text.viewfinder"), (say("复制", "Copy"), #selector(copyImage), "c", "doc.on.doc"), (say("保存", "Save"), #selector(store), "s", "square.and.arrow.down"), (pin.small ? say("还原", "Restore") : say("缩小为小块", "Shrink to a small tile"), #selector(fold), "", pin.small ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"), (say("实际大小", "Actual size"), #selector(actual), "", "1.magnifyingglass"), (say("向左旋转", "Rotate left"), #selector(turnLeft), "", "rotate.left"), (say("向右旋转", "Rotate right"), #selector(turnRight), "", "rotate.right"), (say("半透明", "Half transparent"), #selector(half), "", "circle.lefthalf.filled"), (say("允许点击穿过", "Let clicks pass through"), #selector(through), "", "cursorarrow.rays"), (say("关闭", "Close"), #selector(gone), "w", "xmark"), (say("全部关闭", "Close all"), #selector(dismissAll), "", "xmark.square")] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = self
             picture(item, symbol)
@@ -370,7 +370,7 @@ func turned(_ image: CGImage, _ way: CGFloat) throws -> CGImage {
     context.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
     context.rotate(by: -way * .pi / 2)
     context.draw(image, in: CGRect(x: -CGFloat(h) / 2, y: -CGFloat(w) / 2, width: CGFloat(h), height: CGFloat(w)))
-    guard let made = context.makeImage() else { throw Problem("画不出来", "Couldn’t draw it") }
+    guard let made = context.makeImage() else { throw Problem("无法生成图片", "Couldn’t create the image") }
     return made
 }
 /// 文字只是一个色号：`#RGB`、`#RRGGBB`、`rgb(1, 2, 3)`。
@@ -413,7 +413,7 @@ func card(_ text: String) -> CGImage? {
 do {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     notes = try load()
-} catch { give(up: say("贴图的清单读不出来：", "Couldn’t read the list of pins: ") + explain(error)) }
+} catch { give(up: say("无法读取贴图列表：", "Couldn’t read the list of pins: ") + explain(error)) }
 listen { message in
     do {
         switch message["do"] as? String {
@@ -428,9 +428,9 @@ listen { message in
             if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first, let picture = try? Picture(url) { try add(picture.image(), scaleOf(url), at: nil) }
             else if let data = board.data(forType: .png) ?? board.data(forType: .tiff) { try add(bitmap(data), NSScreen.main?.backingScaleFactor ?? 2, at: nil) }
             else if let text = board.string(forType: .string), !text.isEmpty, let image = inkCard(text) ?? card(text) { try add(image, 2, at: nil) }
-            else { throw Problem("剪贴板里没有图片或文字", "There’s no image or text on the clipboard") }
+            else { throw Problem("剪贴板中没有图片或文字", "There’s no image or text on the clipboard") }
         case "back":
-            guard let n = notes.indices.filter({ notes[$0].closed != nil }).max(by: { notes[$0].closed! < notes[$1].closed! }) else { throw Problem("没有关掉的贴图", "No closed pins") }
+            guard let n = notes.indices.filter({ notes[$0].closed != nil }).max(by: { notes[$0].closed! < notes[$1].closed! }) else { throw Problem("没有已关闭的贴图", "No closed pins") }
             notes[n].closed = nil
             if notes[n].full != nil { notes[n].fold(at: .zero) } // 找回来的不要是小块
             save()

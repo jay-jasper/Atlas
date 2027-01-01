@@ -72,15 +72,73 @@ fn wait(tool: &str, permissions: Vec<String>, call: &str, data: Value, reply: Re
     }
 }
 
+/// 等着同一个令牌换新的。旧的换过一次就作废，所以一次只许一个去换。
+static RENEWING: Mutex<Vec<(String, String, Vec<Reply>)>> = Mutex::new(Vec::new());
+fn renew(tool: &str, name: String, login: super::safe::Login, then: Reply) {
+    {
+        let mut all = RENEWING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, _, waiting)) = all.iter_mut().find(|(own, which, _)| own == tool && *which == name) {
+            return waiting.push(then);
+        }
+        all.push((tool.to_owned(), name.clone(), vec![then]));
+    }
+    let (own, mut data) = (tool.to_owned(), login.asks());
+    let end: Reply = Box::new(move |done| {
+        let line = format!("{own} files");
+        work(&line, move || {
+            let done = done.and_then(|made| with_store(|store| store.data_dir(&own)).and_then(|folder| super::safe::renewed(&own, &folder, &name, &login, &made)));
+            let waiting = {
+                let mut all = RENEWING.lock().unwrap_or_else(|e| e.into_inner());
+                all.iter().position(|(tool, which, _)| *tool == own && *which == name).map(|at| all.swap_remove(at).2)
+            };
+            waiting.into_iter().flatten().for_each(|one| one(done.clone().map(|()| Value::Null)));
+        });
+    });
+    match works::verdict(tool, "net.renew", &mut data) {
+        Ok(May::Yes(_)) => works::call(tool, "net.renew", data, end),
+        Ok(_) => end(Err("denied:signIn".into())),
+        Err(error) => end(Err(error)),
+    }
+}
+
 /// 动文件的：看路径归哪项权限。一次可能要好几项，都定了再走一遍这里。
 fn on_files(tool: &str, call: &str, mut data: Value, reply: Reply) {
+    // 令牌快过期了，先换好再发
+    if call.starts_with("net.") {
+        match with_store(|store| store.data_dir(tool)).and_then(|folder| super::safe::stale(tool, &folder, &data)) {
+            Ok(None) => {}
+            Ok(Some((name, login))) => {
+                let (own, call) = (tool.to_owned(), call.to_owned());
+                return renew(tool, name, login, Box::new(move |done| match done {
+                    Ok(_) => on_files(&own, &call, data, reply),
+                    Err(error) => reply(Err(error)),
+                }));
+            }
+            Err(error) => return reply(Err(error)),
+        }
+    }
     match works::verdict(tool, call, &mut data) {
         Ok(May::Yes(_)) if call == "files.launch" => if_welcome(tool, reply, move |reply| reply(works::launch(&data))),
         Ok(May::Yes(_)) if call == "files.find" => reply(works::find(&data)),
+        Ok(May::Yes(_)) if call == "net.signIn" => {
+            let own = tool.to_owned();
+            if_welcome(tool, reply, move |reply| {
+                let (mine, asked) = (own.clone(), data.clone());
+                works::call(&own, "net.signIn", data, Box::new(move |done| match done {
+                    // 令牌到这里为止，工具只知道成了
+                    Ok(made) => work(&format!("{mine} secrets"), {
+                        let mine = mine.clone();
+                        move || reply(with_store(|store| store.data_dir(&mine)).and_then(|folder| super::safe::sign_in(&mine, &folder, &asked, &made)))
+                    }),
+                    Err(error) => reply(Err(error)),
+                }));
+            });
+        }
         Ok(May::Yes(_)) if works::LOUD.contains(&call) => {
             let (own, call) = (tool.to_owned(), call.to_owned());
             if_welcome(tool, reply, move |reply| works::call(&own, &call, data, reply));
         }
+        Ok(May::Yes(_)) if works::SEES.contains(&call) => if_watched(tool, call, data, reply),
         Ok(May::Yes(_)) => works::call(tool, call, data, reply),
         Ok(May::Ask(permissions)) => wait(tool, permissions, call, data, reply),
         Ok(May::No(permission)) if permission.is_empty() => reply(Err("denied:files".into())),
@@ -169,6 +227,26 @@ fn on_screen(tool: &str, event: &'static str, data: Value, reply: Reply) {
 fn if_welcome(tool: &str, reply: Reply, f: impl FnOnce(Reply) + Send + 'static) {
     let go = move |welcome| if welcome == Ok(json!(true)) { f(reply) } else { reply(Err("denied:now".into())) };
     on_screen(tool, "welcome", json!({}), Box::new(go));
+}
+
+/// 截屏、录屏：用户正在用、刚用过这个工具就做，不然还要他答应过“不用的时候也能截”。
+fn if_watched(tool: &str, call: &str, data: Value, reply: Reply) {
+    const ALONE: &str = "screen.background";
+    let (own, call) = (tool.to_owned(), call.to_owned());
+    on_screen(tool, "using", json!({}), Box::new(move |using| {
+        if using == Ok(json!(true)) {
+            return works::call(&own, &call, data, reply);
+        }
+        match with_store(|store| store.get(&own).filter(|t| t.enabled).and_then(|t| Some(check(t.manifest.as_ref()?, &t.grants, ALONE)))) {
+            Ok(Some(Verdict::Allowed)) => works::call(&own, &call, data, reply),
+            Ok(Some(Verdict::Ask)) => wait(&own, vec![ALONE.to_owned()], &call, data, reply),
+            Ok(_) => {
+                emit(&own, "refused", json!({ "permission": ALONE }));
+                reply(Err(format!("denied:{ALONE}")));
+            }
+            Err(error) => reply(Err(error)),
+        }
+    }));
 }
 
 /// 等用户在小窗里选的问题：工具、编号、回答。
@@ -298,9 +376,16 @@ fn run(tool: &str, call: &str, data: Value, reply: Reply) {
         return if_welcome(tool, reply, move |reply| reply(Ok(json!(cfg!(target_os = "macos") && !word.is_empty() && crate::apps::open_link(&format!("dict://{word}"))))));
     }
     // 下载翻译的语言包，系统会弹窗问
-    if works::LOUD.contains(&call) || call == "language.translate" && data["download"] == true {
+    if works::LOUD.contains(&call) || (call == "language.translate" || call == "image.cutout") && data["download"] == true {
         let (own, call) = (tool.to_owned(), call.to_owned());
         return if_welcome(tool, reply, move |reply| works::call(&own, &call, data, reply));
+    }
+    if works::SEES.contains(&call) {
+        return if_watched(tool, call, data, reply);
+    }
+    if works::HANDS.contains(&call) {
+        let (own, call) = (tool.to_owned(), call.to_owned());
+        return on_screen(tool, "using", json!({}), Box::new(move |yes| if yes == Ok(json!(true)) { works::call(&own, &call, data, reply) } else { reply(Err("denied:now".into())) }));
     }
     if works::does(call) {
         return works::call(tool, call, data, reply);
@@ -383,7 +468,7 @@ fn secret_env(tool: String, call: &str, data: Value, reply: Reply) {
         Ok(text) if !show => copy(tool, text, reply),
         Ok(text) => {
             let shown = format!("{name}\n{}", text.as_str().unwrap_or_default());
-            let ask = json!({ "text": shown, "options": if chinese { ["复制", "关掉"] } else { ["Copy", "Close"] } });
+            let ask = json!({ "text": shown, "options": if chinese { ["复制", "关闭"] } else { ["Copy", "Close"] } });
             on_screen(&tool.clone(), "question", ask, Box::new(move |choice| if choice == Ok(json!(0)) { copy(tool, text, reply) } else { reply(Ok(json!("shown"))) }));
         }
     }));

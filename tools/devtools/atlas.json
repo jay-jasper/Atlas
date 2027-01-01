@@ -5,11 +5,11 @@
     "en": "Dev tools"
   },
   "summary": {
-    "zh": "编码、哈希、时间戳、UUID，还能把 curl 换成代码，贴进来就认得",
-    "en": "Encoding, hashes, timestamps, UUIDs, and curl turned into code"
+    "zh": "编码、哈希、时间戳、UUID，以及将 curl 转换为代码，粘贴即可自动识别",
+    "en": "Encoding, hashes, timestamps, UUIDs and curl to code. Paste something and it’s recognized"
   },
   "about": {
-    "zh": "不用先想该用哪个小工具。贴进来，它自己认：\n\n一串时间戳，告诉你是哪天；一条 cron，告诉你下几次什么时候跑；Base64、JWT、网址参数，直接解开；任何文字和文件，都算好 MD5 和 SHA，粘贴期望值就说对不对。\n\n贴一条 curl，拆成网址、参数、头和正文，换成 fetch、Python 或 Go 的代码。只拆不发，密码和令牌默认遮住，带不带由你定。\n\n还能生成 UUID、短编号和中英文占位文本，要多少给多少。\n\n都在这台电脑上算，令牌这类内容不用贴到网站上。",
+    "zh": "无需先选择工具，粘贴内容后会自动识别。\n\n时间戳会转换为日期，cron 表达式会显示接下来的运行时间，Base64、JWT 和网址参数会直接解码。任何文字和文件都会计算 MD5 和 SHA，粘贴期望值即可比对。\n\n粘贴 curl 命令，可以查看网址、参数、请求头和正文，并转换为 fetch、Python 或 Go 代码。不会发送请求，密码和令牌默认隐藏，是否包含由你决定。\n\n还可以生成任意数量的 UUID、短编号和中英文占位文本。\n\n所有计算都在本机完成，令牌等内容无需粘贴到网站上。",
     "en": "No need to pick a tool first. Paste something and it works out what it is.\n\nA timestamp becomes a date. A cron line shows its next runs. Base64, JWTs and URL parameters are decoded. Any text or file gets its MD5 and SHA, and pasting the expected value tells you whether they match.\n\nPaste a curl command to see its URL, parameters, headers and body, and turn it into fetch, Python or Go. Nothing is sent, and passwords and tokens stay hidden unless you choose to include them.\n\nIt also makes UUIDs, short IDs and filler text, as many as you need.\n\nEverything happens on your computer, so tokens never go into a website."
   },
   "version": "1.0.0",
@@ -122,8 +122,8 @@
     {
       "id": "curl",
       "title": {
-        "zh": "拆开 curl 命令",
-        "en": "Take apart a curl command"
+        "zh": "解析 curl 命令",
+        "en": "Parse a curl command"
       },
       "accepts": [
         "text"
@@ -214,11 +214,11 @@
       "id": "zones",
       "type": "text",
       "title": {
-        "zh": "还要列出这些时区",
+        "zh": "同时显示以下时区",
         "en": "Also show these time zones"
       },
       "note": {
-        "zh": "用逗号隔开，例如 纽约, 伦敦, 东京",
+        "zh": "用逗号分隔，例如 纽约, 伦敦, 东京",
         "en": "Separate with commas, such as New York, London, Tokyo"
       },
       "default": "纽约, 伦敦, 东京"
@@ -226,12 +226,12 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "选中内容再打开 Atlas 时，直接给出答案",
-      "en": "Answer right away when you open Atlas with something selected"
+      "zh": "选中内容后打开 Atlas 时，直接显示结果",
+      "en": "Show results right away when you open Atlas with something selected"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的结果",
+      "en": "Copies the result you pick"
     }
   }
 }

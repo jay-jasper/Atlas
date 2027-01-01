@@ -29,12 +29,12 @@ export function ImageColors() {
       search: false, title: say("图片取色", "Image colors"), status: found() ? `${found()!.width} × ${found()!.height}` : "",
       actions: [
         ...(found() ? [
-          { title: say("复制全部色号", "Copy all colors"), run: () => copyText(lines(all())) },
-          { title: say("复制成 CSS 变量", "Copy as CSS variables"), run: () => copyText(variables(all())) },
-          { title: say("存成色板", "Save as a palette"), shortcut: "mod+s", run: async () => { await addPalette(name || say("图片的颜色", "Image colors"), all()); openCommand("desk"); } },
+          { title: say("复制全部颜色", "Copy all colors"), run: () => copyText(lines(all())) },
+          { title: say("复制为 CSS 变量", "Copy as CSS variables"), run: () => copyText(variables(all())) },
+          { title: say("存为色板", "Save as palette"), shortcut: "mod+s", run: async () => { await addPalette(name || say("图片颜色", "Image colors"), all()); openCommand("desk"); } },
         ] : []),
-        { title: say("用剪贴板里的图片", "Use the clipboard image"), shortcut: "mod+shift+v", run: () => read("clipboard") },
-        { title: say("从屏幕上框一块", "Capture part of the screen"), shortcut: "mod+shift+4", run: () => read("screen") },
+        { title: say("使用剪贴板中的图片", "Use the clipboard image"), shortcut: "mod+shift+v", run: () => read("clipboard") },
+        { title: say("框选屏幕区域", "Select an area of the screen"), shortcut: "mod+shift+4", run: () => read("screen") },
       ],
     }),
   );
@@ -42,11 +42,11 @@ export function ImageColors() {
     <Scroll style={{ flex: 1 }}>
       <View style={{ padding: 20, gap: 16 }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button title={say("用剪贴板里的图片", "Use the clipboard image")} onPress={() => void read("clipboard")} />
-          <Button title={say("从屏幕上框一块", "Capture part of the screen")} onPress={() => void read("screen")} />
+          <Button title={say("使用剪贴板中的图片", "Use the clipboard image")} onPress={() => void read("clipboard")} />
+          <Button title={say("框选屏幕区域", "Select an area of the screen")} onPress={() => void read("screen")} />
         </View>
         <If when={problem()}><Text style={{ fontSize: 13, color: colors().text }}>{problem()}</Text></If>
-        <If when={found()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{say("在访达里选中一张图片再打开，会直接用它", "Select an image in Finder before opening this to use it right away")}</Text>}>
+        <If when={found()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{say("先在访达中选中图片再打开，可直接使用该图片", "Select an image in Finder before opening this to use it directly")}</Text>}>
           {(now) => (
             <View style={{ gap: 16 }}>
               <Image src={now().image} style={{ alignSelf: "center", width: 200, height: 200, objectFit: "contain" }} />

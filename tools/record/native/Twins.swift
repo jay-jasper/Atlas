@@ -30,7 +30,7 @@ func tone(_ hertz: Double, _ channels: Int, from: Double, count: Int, at host: D
     CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: samples.count * 2, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: samples.count * 2, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
     CMBlockBufferReplaceDataBytes(with: samples, blockBuffer: block!, offsetIntoDestination: 0, dataLength: samples.count * 2)
     CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format.formatDescription, sampleCount: count, presentationTimeStamp: CMTime(seconds: host ?? 100 + from, preferredTimescale: 48000), packetDescriptions: nil, sampleBufferOut: &buffer)
-    guard let buffer else { throw Problem("造不出声音", "Couldn’t make the tone") }
+    guard let buffer else { throw Problem("无法生成声音", "Couldn’t make the tone") }
     return buffer
 }
 /// 屏幕每秒 60 帧，从 0.5 秒起；摄像头每秒 30 帧，早就开着。3 到 5 秒停着，14 秒收尾：一共 11.5 秒。`die` 是录到一半程序没了，`big` 是真屏幕那么大，`join` 接着把摄像头合进去。

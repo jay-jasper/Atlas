@@ -40,7 +40,7 @@ test("英文：哪天几点", () => all([
   ["tea in 30 minutes", "tea", "2026-12-28", "11:00", ""],
   ["remind me to stretch at noon", "stretch", "2026-12-28", "12:00", ""],
 ]));
-test("多久一次", () => all([
+test("重复频率", () => all([
   ["每天 8:00 吃药", "吃药", "2026-12-29", "8:00", "day"],
   ["每晚十点 关灯", "关灯", "2026-12-28", "22:00", "day"],
   ["每个工作日 9点半 站会", "站会", "2026-12-29", "9:30", "workday"],
@@ -192,22 +192,22 @@ test("大窗口：建清单、往里加、拆小步骤、推迟", async () => {
   const { app, table, run } = await shown({}, {}, [make("会", { title: "评审", day, time: 0, repeat: "day" })]);
   await run("desk");
   await app.press("role:button[新建清单]");
-  await app.type("label:清单的名字", "工作");
-  await app.submit("label:清单的名字");
+  await app.type("label:清单名称", "工作");
+  await app.submit("label:清单名称");
   await app.wait(60);
-  await app.type("label:记一件事", "写方案");
-  await app.submit("label:记一件事");
+  await app.type("label:添加待办", "写方案");
+  await app.submit("label:添加待办");
   await app.wait(60);
   const plan = () => [...table.values()].find((t) => t.title === "写方案")!;
   expect(plan().list).toBe("工作");
-  await app.press("role:button[改“写方案”]");
+  await app.press("role:button[编辑“写方案”]");
   await app.press("role:button[步骤]");
-  await app.type("label:加一个小步骤", "- 找数据\n2. 画图");
-  await app.submit("label:加一个小步骤");
+  await app.type("label:添加步骤", "- 找数据\n2. 画图");
+  await app.submit("label:添加步骤");
   await app.wait(60);
   expect(JSON.parse(plan().steps as string)).toEqual([{ title: "找数据", done: false }, { title: "画图", done: false }]);
   await app.press("role:tab[时间轴]");
-  await app.press("role:button[改“评审”]");
+  await app.press("role:button[编辑“评审”]");
   await app.press("role:button[明天 00:00]");
   await app.wait(60);
   expect([...table.values()].filter((t) => t.title === "评审").map((t) => [t.id === "会", t.repeat])).toEqual([[true, "day"], [false, ""]]);
@@ -290,7 +290,7 @@ test("一句话里认得出做多久；每年的当成字；交给日历的一�
 test("菜单栏：量条是做完多少，数是还剩几件，不写标题；到点变红；每一项都有图标", () => {
   const all = [make("旧的", { day: "2026-12-20" }), make("做完", { day: MON, done: noon }), make("交周报", { day: MON, time: 900 }), make("明天的", { day: TUE })];
   const at = (minute: number) => momentOf(MON, minute);
-  expect([barNow(all, MON, at(630)).parts, barNow(all, MON, at(630)).alert, barNow(all, MON, at(630)).tip]).toEqual([[{ meter: 1 / 3 }, { text: "2", wide: "88" }], false, "还剩 2 件，下一件 15:00 交周报"]);
+  expect([barNow(all, MON, at(630)).parts, barNow(all, MON, at(630)).alert, barNow(all, MON, at(630)).tip]).toEqual([[{ ring: 1 / 3 }, { text: "2", wide: "88" }], false, "还剩 2 件，下一件 15:00 交周报"]);
   expect([barNow(all, MON, at(905)).alert, barNow(all, MON, at(965)).alert]).toEqual([true, false]);
   expect(barNow([all[1]!], MON, at(630)).parts).toEqual([{ symbol: "checkmark.circle" }]);
   expect(barNow([], MON, at(630)).parts).toBe(undefined);
@@ -313,9 +313,9 @@ test("全程用键盘：打开时什么都没选，方向键选，空格勾，T�
   expect(chosen(app)).toEqual([]);
   const key = async (name: string) => { await app.keyboard.press(name); await app.wait(60); };
   await key("down");
-  expect(chosen(app)).toEqual(["改“甲”"]);
+  expect(chosen(app)).toEqual(["编辑“甲”"]);
   await key("space");
-  expect([typeof table.get("甲")!.done, app.shows("甲"), chosen(app)]).toEqual(["number", true, ["改“甲”"]]);
+  expect([typeof table.get("甲")!.done, app.shows("甲"), chosen(app)]).toEqual(["number", true, ["编辑“甲”"]]);
   await key("down");
   await key("m");
   expect(table.get("乙")!.day).toBe(real(1));
@@ -331,42 +331,42 @@ test("全程用键盘：打开时什么都没选，方向键选，空格勾，T�
   expect(table.has("乙")).toBe(true);
   await key("up"); await key("up"); await key("up");
   await key("enter");
-  expect(app.shows("role:button[好了]")).toBe(true);
+  expect(app.shows("role:button[完成]")).toBe(true);
   await key("escape");
-  expect(app.shows("role:button[好了]")).toBe(false);
+  expect(app.shows("role:button[完成]")).toBe(false);
   await key("escape");
   expect(chosen(app)).toEqual([]);
   // 正在打字，字母归输入框
-  await app.type("label:记一件事", "tm");
+  await app.type("label:添加待办", "tm");
   expect(table.get("旧")!.day).toBe(real(-3));
 });
 test("打开一件事先只有标题、时候、备注；别的点了才展开，一次一样", async () => {
   const { app, table, run } = await shown({}, {}, [make("甲", { day: real() })]);
   await run("desk");
-  await app.press("role:button[改“甲”]");
-  const parts = () => ["label:什么时候", "label:加一个小步骤", "role:radiogroup[多久一次]", "role:button[45 分钟]"].map((x) => app.count(x));
+  await app.press("role:button[编辑“甲”]");
+  const parts = () => ["label:时间", "label:添加步骤", "role:radiogroup[重复频率]", "role:button[45 分钟]"].map((x) => app.count(x));
   expect(parts()).toEqual([0, 0, 0, 0]);
   await app.press("role:button[重复]");
   expect(parts()).toEqual([0, 0, 1, 0]);
-  await app.press("role:button[多久]");
+  await app.press("role:button[时长]");
   expect(parts()).toEqual([0, 0, 0, 1]);
   await app.press("role:button[45 分钟]");
   await app.press("role:button[今天]");
-  await app.type("label:什么时候", "明天下午三点");
-  await app.submit("label:什么时候");
+  await app.type("label:时间", "明天下午三点");
+  await app.submit("label:时间");
   await app.wait(60);
   expect([table.get("甲")!.minutes, table.get("甲")!.day, table.get("甲")!.time]).toEqual([45, real(1), 900]);
 });
 test("拖：到日子标题改天，到清单归类，上下换先后；一次撤销一步", async () => {
   const { app, table, run } = await shown({}, {}, [make("甲", { day: real(), made: 1000 }), make("乙", { day: real(), made: 2000 }), make("丙", { day: real(1), made: 3000, list: "工作" })]);
   await run("desk");
-  await app.drag("role:button[改“丙”]", "今天");
+  await app.drag("role:button[编辑“丙”]", "今天");
   await app.wait(80);
   expect(table.get("丙")!.day).toBe(real());
-  await app.drag("role:button[改“甲”]", "role:tab[工作]");
+  await app.drag("role:button[编辑“甲”]", "role:tab[工作]");
   await app.wait(80);
   expect(table.get("甲")!.list).toBe("工作");
-  await app.drag("role:button[改“丙”]", { x: 0, y: -100 });
+  await app.drag("role:button[编辑“丙”]", { x: 0, y: -100 });
   await app.wait(80);
   expect(table.get("丙")!.rank as number).toBeLessThan(2000);
   await app.press("role:button[撤销]");
@@ -376,17 +376,17 @@ test("拖：到日子标题改天，到清单归类，上下换先后；一次�
 test("右键：放进日历交一句话，放进清单、要做多久；过期的一次都挪到今天，撤销一次全回来", async () => {
   const { app, did, table, run } = await shown({ "tools.can": ["atlas.calendar/month"], "tools.open": (d: unknown) => { did.push({ name: "tools.open", data: d }); return true; } }, {}, [make("旧一", { day: real(-3) }), make("旧二", { day: real(-1), repeat: "day" }), make("交周报", { day: real(1), time: 900, list: "工作" }), make("旧三", { day: real(-9) })]);
   await run("desk");
-  await app.rightClick("role:button[改“交周报”]");
-  expect(app.menu()!.map((m) => m.label)).toContain("放进清单 > 工作");
-  await app.chooseMenuItem("放进日历");
+  await app.rightClick("role:button[编辑“交周报”]");
+  expect(app.menu()!.map((m) => m.label)).toContain("添加到清单 > 工作");
+  await app.chooseMenuItem("添加到日历");
   await app.wait(60);
   const { text } = did.find((d) => d.name === "tools.open")!.data.input;
   expect([readEvent(text).title, readEvent(text).day, readEvent(text).time]).toEqual(["交周报", real(1), 900]);
-  await app.rightClick("role:button[改“交周报”]");
-  await app.chooseMenuItem("要做多久 > 1.5 小时");
+  await app.rightClick("role:button[编辑“交周报”]");
+  await app.chooseMenuItem("时长 > 1.5 小时");
   await app.wait(60);
   expect(table.get("交周报")!.minutes).toBe(90);
-  await app.press("role:button[都挪到今天]");
+  await app.press("role:button[全部移到今天]");
   await app.wait(60);
   expect(["旧一", "旧三"].map((id) => table.get(id)!.day)).toEqual([real(), real()]);
   await app.press("role:button[撤销]");
@@ -396,13 +396,13 @@ test("右键：放进日历交一句话，放进清单、要做多久；过期�
 test("过期的一件件看：做一件换下一件，看完自己回去", async () => {
   const { app, table, run } = await shown({}, {}, [make("旧一", { day: real(-3) }), make("旧二", { day: real(-2) }), make("旧三", { day: real(-1) })]);
   await run("desk");
-  await app.press("role:button[一件件看]");
+  await app.press("role:button[逐个处理]");
   await app.press("role:button[今天做]");
   await app.wait(60);
   await app.keyboard.press("i");
   await app.wait(60);
   expect([table.get("旧一")!.day, table.get("旧二")!.day, app.shows("role:header[旧三]")]).toEqual([real(), null, true]);
-  await app.press("role:button[先跳过]");
+  await app.press("role:button[跳过]");
   await app.wait(60);
   expect([app.shows("role:header[今天]"), table.get("旧三")!.day]).toEqual([true, real(-1)]);
 });
@@ -416,7 +416,7 @@ test("今天没事先拿出收件箱里的；一件也没有给例子，点了�
   await none.run("desk");
   await none.app.press("role:button[明天下午三点 交周报]");
   await none.app.wait(60);
-  expect([none.table.size, none.app.texts().some((t) => t.includes("按回车记下“交周报”"))]).toEqual([0, true]);
+  expect([none.table.size, none.app.texts().some((t) => t.includes("按回车添加“交周报”"))]).toEqual([0, true]);
 });
 test("右边那一栏默认收着，打开那一刻才听、才问；拖上去就定了几点和多久，不写日历", async () => {
   const at = new Date().setHours(12, 0, 0, 0);
@@ -425,12 +425,12 @@ test("右边那一栏默认收着，打开那一刻才听、才问；拖上去�
   await run("desk");
   const calls = () => did.filter((d) => d.name.startsWith("calendar.")).map((d) => d.name);
   expect(calls()).toEqual([]);
-  await app.press("role:button[打开今天的日程]");
+  await app.press("role:button[显示今天的日程]");
   await app.wait(100);
   expect(calls()).toEqual(["calendar.onChanged", "calendar.allow"]);
   await hear(all, "calendar.onChanged", { allowed: true, asked: true, round: "1" });
   expect(app.shows("评审")).toBe(true);
-  await app.drag("role:button[改“甲”]", "id:day");
+  await app.drag("role:button[编辑“甲”]", "id:day");
   await app.wait(80);
   const one = table.get("甲")!;
   expect([one.day, typeof one.time, (one.time as number) % 15, one.minutes, calls().length]).toEqual([real(), "number", 0, 30, 2]);
@@ -441,8 +441,8 @@ test("菜单栏小窗：打开时没有选中的，写一句没说哪天就是�
   await app.host.send("bar", { icon: { x: 900, y: 0, width: 60, height: 24 }, screen: { x: 0, y: 0, width: 1440, height: 900 } } as never);
   await app.wait(80);
   expect([app.shows("甲"), app.shows("以后"), chosen(app)]).toEqual([true, false, []]);
-  await app.type("label:记一件今天的事", "取快递");
-  await app.submit("label:记一件今天的事");
+  await app.type("label:添加今天的待办", "取快递");
+  await app.submit("label:添加今天的待办");
   await app.wait(60);
   expect([...table.values()].find((t) => t.title === "取快递")!.day).toBe(real());
   await app.press("role:checkbox[甲]");
@@ -456,7 +456,7 @@ test("以前建的表：只补少的几项；重复的拖走只挪这一次", as
   expect(sql.filter((one) => one.startsWith("ALTER"))).toEqual(["ALTER TABLE todos ADD COLUMN minutes REAL", "ALTER TABLE todos ADD COLUMN rank REAL"]);
   const { app, table, run } = await shown({}, {}, [make("周报", { day: real(), repeat: "week" }), make("别的", { day: real(1) })]);
   await run("desk");
-  await app.drag("role:button[改“周报”]", "明天");
+  await app.drag("role:button[编辑“周报”]", "明天");
   await app.wait(80);
   expect([...table.values()].filter((t) => t.title === "周报").map((t) => [t.day, t.repeat]).sort()).toEqual([[real(1), ""], [real(7), "week"]].sort());
 });
@@ -464,7 +464,14 @@ test("在一个清单里，“都挪到今天”只挪这个清单的", async ()
   const { app, table, run } = await shown({}, {}, [make("工作的", { day: real(-2), list: "工作" }), make("家里的", { day: real(-2), list: "家" })]);
   await run("desk");
   await app.press("role:tab[工作]");
-  await app.press("role:button[都挪到今天]");
+  await app.press("role:button[全部移到今天]");
   await app.wait(60);
   expect(["工作的", "家里的"].map((id) => table.get(id)!.day)).toEqual([real(), real(-2)]);
+});
+test("拖文件到菜单栏图标：收进收件箱，记着文件在哪", async () => {
+  const { app, did, table } = await shown({ "menuBar.set": null, "menuBar.menu": null });
+  await app.host.send("barDrop", { files: ["/Users/me/合同.pdf"] } as never);
+  await app.wait(80);
+  expect([...table.values()].map((t) => [t.title, t.day, t.source])).toEqual([["合同.pdf", null, "/Users/me/合同.pdf"]]);
+  expect(did.filter((d) => d.name === "files.remember").map((d) => d.data)).toEqual([{ paths: ["/Users/me/合同.pdf"] }]);
 });

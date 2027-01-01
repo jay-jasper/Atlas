@@ -5,15 +5,15 @@ import { platform, reduceMotion, signal, Text, View } from "nsh";
 export function Soon(props: { seconds: number; later: () => void; skip: () => void; now: () => void }) {
   return (
     <Tip testID="soon">
-      <Text style={{ fontSize: 13, fontVariant: ["tabular-nums"], color: colors().text, marginRight: 4 }}>{say(`${props.seconds} 秒后休息一下`, `Break in ${props.seconds} s`)}</Text>
-      <Button title={say("推迟 5 分钟", "In 5 minutes")} onPress={props.later} />
-      <Button title={say("这次不歇", "Skip")} onPress={props.skip} />
-      <Button title={say("现在就歇", "Break now")} onPress={props.now} />
+      <Text style={{ fontSize: 13, fontVariant: ["tabular-nums"], color: colors().text, marginRight: 4 }}>{say(`${props.seconds} 秒后休息`, `Break in ${props.seconds} s`)}</Text>
+      <Button title={say("推迟 5 分钟", "Postpone by 5 minutes")} onPress={props.later} />
+      <Button title={say("跳过", "Skip")} onPress={props.skip} />
+      <Button title={say("立即休息", "Break now")} onPress={props.now} />
     </Tip>
   );
 }
 
-const TIPS: [string, string][] = [["看看六米以外的地方", "Look at something far away"], ["站起来走两步", "Stand up and walk a little"], ["转转脖子，放松肩膀", "Roll your neck and relax your shoulders"], ["喝口水", "Have some water"], ["闭上眼睛，慢慢呼吸", "Close your eyes and breathe slowly"]];
+const TIPS: [string, string][] = [["看看六米以外的地方", "Look at something 20 feet away"], ["站起来走一走", "Stand up and walk a little"], ["转转脖子，放松肩膀", "Roll your neck and relax your shoulders"], ["喝点水", "Have some water"], ["闭上眼睛，慢慢呼吸", "Close your eyes and breathe slowly"]];
 export const anyTip = () => say(...TIPS[Math.floor(Math.random() * TIPS.length)]!);
 const clock = (n: number) => (n > 90 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}` : String(n));
 

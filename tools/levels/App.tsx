@@ -37,11 +37,11 @@ function Show() {
   };
   untracked(() => void source.ready.then(() => { if (round === 0) void listen(); }));
   cleanup(() => { round = -1; stop?.(); });
-  setChrome({ search: false, title: say("电平表", "Level meter"), actions: [{ title: say("清掉最高值", "Reset peaks"), run: () => most.set([-90, -90]) }] });
+  setChrome({ search: false, title: say("电平表", "Level meter"), actions: [{ title: say("重置最高值", "Reset peaks"), run: () => most.set([-90, -90]) }] });
   const text = (db: number) => (db <= -89 ? "-∞" : db.toFixed(1));
   return (
     <View style={{ flex: 1, padding: 24, gap: 22 }}>
-      <Choices label={say("听哪里", "Source")} value={source()} options={[{ value: "system", title: say("电脑的声音", "System audio") }, { value: "mic", title: say("麦克风", "Microphone") }, ...(mics() ?? []).map((m) => ({ value: `mic:${m.id}`, title: m.name }))]} onChange={(value) => { most.set([-90, -90]); void source.set(value).then(listen); }} />
+      <Choices label={say("声音来源", "Source")} value={source()} options={[{ value: "system", title: say("电脑的声音", "System audio") }, { value: "mic", title: say("麦克风", "Microphone") }, ...(mics() ?? []).map((m) => ({ value: `mic:${m.id}`, title: m.name }))]} onChange={(value) => { most.set([-90, -90]); void source.set(value).then(listen); }} />
       <If when={problem()} else={
         <View style={{ gap: 18 }}>
           <Each of={[0, 1]}>
@@ -56,7 +56,7 @@ function Show() {
               </View>
             )}
           </Each>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: colors().sub }}>{say("条是平均响度，细线是真峰值。右边是出现过的最高值，超过 -1 变红：压缩成 MP3、AAC 以后可能会破音", "Bars show average level and the thin line shows true peak. The number is the highest so far. Above -1 it turns red, since MP3 or AAC may then distort")}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: colors().sub }}>{say("色条表示平均响度，细线表示真峰值。右侧数字是出现过的最高值，超过 -1 时变红，压缩成 MP3、AAC 后可能会破音。", "The bars show the average level and the thin line shows the true peak. The number on the right is the highest so far. Above -1 it turns red, because the sound may distort once compressed to MP3 or AAC.")}</Text>
         </View>
       }>
         <Text style={{ fontSize: 14, lineHeight: 21, color: colors().text }}>{problem()}</Text>

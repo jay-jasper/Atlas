@@ -59,22 +59,22 @@ export function Draw(props: DrawProps) {
   };
   const save = async () => {
     if (!frame() || (old() && !dirty())) return;
-    if (!name().trim()) return toast(say("先起个名字", "Give it a name first"), true);
+    if (!name().trim()) return toast(say("请先输入名称", "Enter a name first"), true);
     const next = saved();
     if (!(await keep(next, props.screen.area))) {
       return toast(
         allSaved().length >= 100
-          ? say("最多存 100 个位置，先删掉几个", "You can keep 100 positions. Delete a few first")
-          : say("没存成，再按一次试试，画好的还在", "Not saved. Try again; your drawing is still here"),
+          ? say("最多可保存 100 个位置，请先删除一些", "You can keep up to 100 positions. Delete some first")
+          : say("未能保存，请重试。绘制的内容仍在", "Couldn’t save. Try again. Your drawing is still here"),
         true,
       );
     }
-    toast(say(`已存好“${next.title}”，点它右下角能录快捷键`, `Saved “${next.title}”. Click its corner to add a shortcut`));
+    toast(say(`已保存“${next.title}”，点击右下角可录制快捷键`, `Saved “${next.title}”. Click its corner to add a shortcut`));
     props.back();
   };
   const remove = async () => {
     const one = old()!;
-    if (!(await dropped(one.id, one.title, () => forget(one.id), () => keep(one, props.screen.area)))) return toast(say("没删成，再按一次试试", "Not deleted. Try again"), true);
+    if (!(await dropped(one.id, one.title, () => forget(one.id), () => keep(one, props.screen.area)))) return toast(say("未能删除，请重试", "Couldn’t delete it. Try again"), true);
     props.back();
   };
   const place = () => {
@@ -106,7 +106,7 @@ export function Draw(props: DrawProps) {
     <View style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR, paddingLeft: 98, paddingRight: 16, gap: 10, alignItems: "center" }}>
         <Act symbol="chevron.left" title={say("返回", "Back")} onPress={props.back} />
-        <Text role="header" style={{ flex: 1, marginLeft: 4, fontSize: 17, fontWeight: 700, numberOfLines: 1, color: page().text }}>{old() ? say(`改“${old()!.title}”`, `Edit ${old()!.title}`) : say("新位置", "New position")}</Text>
+        <Text role="header" style={{ flex: 1, marginLeft: 4, fontSize: 17, fontWeight: 700, numberOfLines: 1, color: page().text }}>{old() ? say(`编辑“${old()!.title}”`, `Edit ${old()!.title}`) : say("新位置", "New position")}</Text>
         <Stepper unit={[say("列", "columns"), say("一列", "one column")]} value={cells()[0]} onChange={(n) => cells.set([n, cells()[1]])} />
         <Stepper unit={[say("行", "rows"), say("一行", "one row")]} value={cells()[1]} onChange={(n) => cells.set([cells()[0], n])} />
       </TitleBar>
@@ -116,14 +116,14 @@ export function Draw(props: DrawProps) {
       <View style={{ height: 84, flexDirection: "row", borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
         <If when={frame()} else={
           <View style={{ flex: 1, paddingHorizontal: 22, gap: 4, justifyContent: "center" }}>
-            <Text style={{ fontSize: 14, fontWeight: 600, color: page().text }}>{say("在屏幕上拖出一块，就是一个新位置", "Drag out an area to make a new position")}</Text>
-            <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("格子不合适就改上面的行和列。方向键挪一格，按住 ⇧ 改大小", "Change the rows and columns above if the grid doesn’t fit. Arrow keys move it, hold ⇧ to resize")}</Text>
+            <Text style={{ fontSize: 14, fontWeight: 600, color: page().text }}>{say("在屏幕上拖选区域，即可创建新位置", "Drag to select an area and create a new position")}</Text>
+            <Text style={{ fontSize: 12, numberOfLines: 1, color: page().sub }}>{say("可在上方调整行数和列数。按方向键移动一格，按住 ⇧ 调整大小", "Adjust the rows and columns above if needed. Use the arrow keys to move it, and hold ⇧ to resize")}</Text>
           </View>
         }>
           {(now) => (
             <>
-              <Box flex caption={old() ? say("名字", "Name") : say("新位置的名字", "New position")}>
-                <NameBox hint={say("起个名字，例如“左边窄条”", "Name it, for example “Narrow left”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
+              <Box flex caption={old() ? say("名称", "Name") : say("新位置的名称", "New position")}>
+                <NameBox hint={say("输入名称，例如“左侧窄条”", "Name, such as “Narrow left”")} value={name()} onChange={name.set} onSubmit={() => void perform(save)} />
               </Box>
               <Box width={176} caption={say("宽和高", "Size")}>
                 <Text style={{ fontSize: 14, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{`${percent(now()[2])} × ${percent(now()[3])}`}</Text>
@@ -133,14 +133,14 @@ export function Draw(props: DrawProps) {
               <View style={{ paddingHorizontal: 16, gap: 8, flexDirection: "row", alignItems: "center" }}>
                 <If when={sure()} else={
                   <>
-                    <If when={props.behind}>{(app) => <Act title={say(`把“${short(app())}”放过来`, `Move ${short(app())} here`)} onPress={() => perform(place)} />}</If>
+                    <If when={props.behind}>{(app) => <Act title={say(`将“${short(app())}”移到这里`, `Move ${short(app())} here`)} onPress={() => perform(place)} />}</If>
                     <If when={old()}><Act title={say("删除", "Delete")} onPress={() => sure.set(true)} /></If>
-                    <If when={!old() || dirty()}><Act strong title={old() ? say("保存修改", "Save changes") : say("存下来", "Save")} onPress={() => perform(save)} /></If>
+                    <If when={!old() || dirty()}><Act strong title={old() ? say("保存修改", "Save changes") : say("保存", "Save")} onPress={() => perform(save)} /></If>
                   </>
                 }>
-                  <Text style={{ maxWidth: 170, fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().text }}>{say("快捷键也会一起删掉", "Its shortcut goes too")}</Text>
-                  <Act title={say("留着", "Keep")} onPress={() => sure.set(false)} />
-                  <Act strong title={say("删掉", "Delete")} onPress={() => perform(remove)} />
+                  <Text style={{ maxWidth: 170, fontSize: 12, lineHeight: 16, numberOfLines: 2, color: page().text }}>{say("快捷键会一并删除", "Its shortcut is deleted too")}</Text>
+                  <Act title={say("保留", "Keep")} onPress={() => sure.set(false)} />
+                  <Act strong title={say("删除", "Delete")} onPress={() => perform(remove)} />
                 </If>
               </View>
             </>
@@ -162,9 +162,9 @@ function Stepper(props: { unit: [many: string, one: string]; value: number; onCh
   };
   return (
     <View role="group" accessibilityLabel={`${props.value} ${props.unit[0]}`} style={{ flexShrink: 0, height: 28, padding: 2, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
-      {button("−", say(`少${props.unit[1]}`, `Remove ${props.unit[1]}`), -1)}
+      {button("−", say(`减少${props.unit[1]}`, `Remove ${props.unit[1]}`), -1)}
       <Text style={{ minWidth: 34, textAlign: "center", fontSize: 12, fontWeight: 500, fontVariant: ["tabular-nums"], color: page().text }}>{`${props.value} ${props.unit[0]}`}</Text>
-      {button("+", say(`多${props.unit[1]}`, `Add ${props.unit[1]}`), 1)}
+      {button("+", say(`增加${props.unit[1]}`, `Add ${props.unit[1]}`), 1)}
     </View>
   );
 }
@@ -306,7 +306,7 @@ function Board(props: { screen: FrontWindow["screens"][number]; cells: Cells; fr
       />
       <View
         testID="board"
-        accessibilityLabel={say(`屏幕图，${props.cells[0]} 列 ${props.cells[1]} 行。用方向键挪，按住 ⇧ 改大小`, `Display, ${props.cells[0]} columns by ${props.cells[1]} rows. Arrow keys move the area, hold ⇧ to resize`)}
+        accessibilityLabel={say(`屏幕示意图，${props.cells[0]} 列 ${props.cells[1]} 行。用方向键移动，按住 ⇧ 调整大小`, `Display, ${props.cells[0]} columns by ${props.cells[1]} rows. Arrow keys move the area, hold ⇧ to resize`)}
         {...pan.panHandlers}
         onMouseMove={(e) => {
           if (!held) over.set(grab(props.frame, [e.position.x, e.position.y], [spots().area[2], spots().area[3]]));
@@ -320,7 +320,7 @@ function Board(props: { screen: FrontWindow["screens"][number]; cells: Cells; fr
               <View
                 testID="area"
                 role="status"
-                accessibilityLabel={say(`离左边 ${percent(now()[0])}，离上边 ${percent(now()[1])}，宽 ${percent(now()[2])}，高 ${percent(now()[3])}`, `${percent(now()[0])} from the left, ${percent(now()[1])} from the top, ${percent(now()[2])} wide, ${percent(now()[3])} tall`)}
+                accessibilityLabel={say(`距左 ${percent(now()[0])}，距上 ${percent(now()[1])}，宽 ${percent(now()[2])}，高 ${percent(now()[3])}`, `${percent(now()[0])} from the left, ${percent(now()[1])} from the top, ${percent(now()[2])} wide, ${percent(now()[3])} tall`)}
                 style={{ position: "absolute", pointerEvents: "none", left: now()[0] * spots().area[2], top: now()[1] * spots().area[3], width: w(), height: h(), alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: accent(), backgroundColor: fade(accent(), 0.2) }}
               >
                 <If when={w() > 90 && h() > 44}>

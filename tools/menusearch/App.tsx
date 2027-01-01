@@ -17,9 +17,9 @@ function Menus() {
       title={(item) => `${item.checked ? "✓ " : ""}${item.titles.at(-1)}`}
       detail={(item) => [item.titles.slice(0, -1).join(" › "), item.keys].filter(Boolean).join("    ")}
       selectFirst={searchText() !== ""}
-      placeholder={found() ? say(`搜 ${found()!.app} 的菜单`, `Search ${found()!.app} menus`) : say("搜菜单", "Search menus")}
-      empty={found.error() ? String((found.error() as Error).message) : found() ? say("没有这样的菜单", "No such menu item") : ""}
-      actions={(item) => (item.on ? [{ title: say("点它", "Click it"), run: async () => { closePanel(); await elements.press(item); } }] : [])}
+      placeholder={found() ? say(`搜索 ${found()!.app} 的菜单`, `Search ${found()!.app} menus`) : say("搜索菜单", "Search menus")}
+      empty={found.error() ? String((found.error() as Error).message) : found() ? say("没有找到菜单项", "No menu items found") : ""}
+      actions={(item) => (item.on ? [{ title: say("点击", "Click"), run: async () => { closePanel(); await elements.press(item); } }] : [])}
     />
   );
 }
@@ -37,7 +37,7 @@ function Icons() {
     last = now().icons;
   }, (error: Error) => {
     if (gone) return;
-    wrong.set(error.message || say("没读出来，再打开一次", "Couldn’t read the icons. Open this again"));
+    wrong.set(error.message || say("无法读取图标，请重新打开", "Couldn’t read the icons. Open this again."));
     now.set({ ...now(), done: true });
   });
   cleanup(() => { gone = true; if (!now().done) reading.stop(); });
@@ -51,8 +51,8 @@ function Icons() {
       icon={(i) => (i.icon ? <Image src={i.icon} style={{ width: 24, height: 24 }} /> : null)}
       selectFirst={searchText() !== ""}
       status={quietLine(now().silent)}
-      placeholder={platform.os === "windows" ? say("找任务栏右边的图标", "Find an icon on the right of the taskbar") : say("找菜单栏图标，被挡住的也在", "Find a menu bar icon, even a hidden one")}
-      empty={wrong() || (now().done ? (platform.os === "windows" ? say("没有找到。收在小箭头里的，点开它再找一次", "Nothing found. For icons behind the arrow, open it and search again") : say("没有找到", "Nothing found")) : "")}
+      placeholder={platform.os === "windows" ? say("查找任务栏右侧的图标", "Find an icon on the right of the taskbar") : say("查找菜单栏图标，包括被遮挡的", "Find a menu bar icon, including hidden ones")}
+      empty={wrong() || (now().done ? (platform.os === "windows" ? say("没有找到。如果图标收在小箭头里，请先展开再查找。", "Nothing found. If the icon is behind the arrow, open the arrow first and search again.") : say("没有找到", "Nothing found")) : "")}
       actions={(i) => [{ title: say("打开", "Open"), run: async () => { closePanel(); await elements.press(i); } }]}
     />
   );

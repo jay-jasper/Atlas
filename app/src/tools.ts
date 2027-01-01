@@ -239,7 +239,7 @@ export function tellSearch(): void {
   const mine = things().filter((one) => one.kind !== "setting" && one.kind !== "place");
   Search.setCommands([
     { id: FILES_PAGE, title: placeTitle(FILES_PAGE), alias: "", names: ["Files", "文件"], keywords: ["最近的文件", "Recent files", ...(LOOKS_INSIDE ? ["文件内容", "File contents"] : [])], tool: "" },
-    { id: SUMS_PAGE, title: placeTitle(SUMS_PAGE), alias: "", names: ["Calculator history", "算过的"], keywords: ["计算器", "Calculator"], tool: "" },
+    { id: SUMS_PAGE, title: placeTitle(SUMS_PAGE), alias: "", names: ["Calculator history", "计算记录"], keywords: ["计算器", "Calculator"], tool: "" },
     ...installed().filter((tool) => tool.enabled).flatMap((tool) =>
       seen(tool).map((c) => ({ id: c.id, title: c.title, alias: "", names: c.names ?? [], keywords: c.keywords, tool: tool.name })),
     ),

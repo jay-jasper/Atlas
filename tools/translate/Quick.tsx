@@ -4,7 +4,7 @@ import { cleanup, effect, type JSX, resource, Scroll, signal, Text, View } from 
 import { Input } from "nsh/base";
 import { Check } from "./Check";
 import { meaning, Meaning, openInDictionary, speak, speaking } from "./dict";
-import { type Answer, type Engine, following, languageOf, nameOf, now, put } from "./engine";
+import { type Answer, doing, type Engine, following, languageOf, nameOf, now, put } from "./engine";
 import { gist, isWord } from "./entry";
 import { type Entry, held, isStarred, keep, star, version } from "./history";
 import { Languages, Margin, Pill, type Ways } from "./Paper";
@@ -19,7 +19,7 @@ function Tap(props: { title: string; symbol: string; word?: string; on?: boolean
   );
 }
 const Speak = (props: { text: string; language: string }) => (
-  <Tap title={speaking() === props.text ? say("别念了", "Stop reading") : say("念出来", "Read aloud")} symbol={speaking() === props.text ? "stop.fill" : "speaker.wave.2"} run={() => speak(props.text, props.language)} />
+  <Tap title={speaking() === props.text ? say("停止朗读", "Stop reading") : say("朗读", "Read aloud")} symbol={speaking() === props.text ? "stop.fill" : "speaker.wave.2"} run={() => speak(props.text, props.language)} />
 );
 /** 小窗最上面那行归 Atlas 画，里面往下让开。 */
 function Room(props: { children: JSX.Element | JSX.Element[] }) {
@@ -30,7 +30,7 @@ function Room(props: { children: JSX.Element | JSX.Element[] }) {
 function Said(props: { answer?: Answer; big: boolean; small: boolean; ways: Ways; stop: () => void; starred: boolean; star: () => unknown; /** 能翻回来核对时，原文和用的哪家。 */ check?: { source: string; engine: Engine } }) {
   const one = () => props.answer;
   const going = () => !one() || one()!.state === "going";
-  const status = () => (one()?.waiting ? say("对方让等一等，马上自己再试", "Asked to wait. Retrying soon") : say("正在翻", "Translating"));
+  const status = () => doing(one());
   const words = () => one()?.text || one()?.old || "";
   return (
     <View style={{ gap: 6 }}>
@@ -47,13 +47,13 @@ function Said(props: { answer?: Answer; big: boolean; small: boolean; ways: Ways
             <View style={{ flexDirection: "row", alignItems: "center", marginLeft: -7 }}>
               <Tap title={say("复制", "Copy")} symbol="doc.on.doc" run={() => copyText(done().text)} />
               <Speak text={done().text} language={done().to} />
-              <Tap title={say("替换选中的内容", "Replace the selection")} symbol="text.insert" word={say("替换", "Replace")} run={() => put(done().text)} />
+              <Tap title={say("替换选中的内容", "Replace selection")} symbol="text.insert" word={say("替换", "Replace")} run={() => put(done().text)} />
               <Tap title={props.starred ? say("取消收藏", "Unstar") : say("收藏", "Star")} symbol={props.starred ? "star.fill" : "star"} on={props.starred} run={props.star} />
             </View>
           )}
         </If>
       }>
-        <If when={words()}><View style={{ flexDirection: "row", alignItems: "center", marginLeft: -7 }}><Tap title={say("停", "Stop")} symbol="stop.fill" run={props.stop} /><Text style={{ fontSize: 12, color: colors().sub }}>{status()}</Text></View></If>
+        <If when={words()}><View style={{ flexDirection: "row", alignItems: "center", marginLeft: -7 }}><Tap title={say("停止", "Stop")} symbol="stop.fill" run={props.stop} /><Text style={{ fontSize: 12, color: colors().sub }}>{status()}</Text></View></If>
       </If>
       <If when={one()?.state === "done" && one()!.from ? props.check : undefined}>{(check) => <Check panel source={check().source} engine={check().engine} answer={one()!} setup={props.ways.setup} />}</If>
     </View>
@@ -103,12 +103,12 @@ export function Quick(props: { text?: string }) {
   effect(() => {
     const one = best();
     setChrome({
-      search: false, title: one ? say(`翻成${languageOf(one.to)}`, `To ${languageOf(one.to)}`) : say("翻译", "Translate"),
+      search: false, title: one ? say(`翻译为${languageOf(one.to)}`, `Translate to ${languageOf(one.to)}`) : say("翻译", "Translate"),
       actions: [
-        ...(one ? [{ title: say("复制译文", "Copy translation"), shortcut: "mod+enter", run: () => copyText(one.text) }, { title: say("替换选中的内容", "Replace the selection"), shortcut: "mod+shift+enter", run: () => put(one.text) }] : []),
+        ...(one ? [{ title: say("复制译文", "Copy translation"), shortcut: "mod+enter", run: () => copyText(one.text) }, { title: say("替换选中的内容", "Replace selection"), shortcut: "mod+shift+enter", run: () => put(one.text) }] : []),
         ...(lead()?.state === "done" ? [{ title: starred(first()) ? say("取消收藏", "Unstar") : say("收藏", "Star"), shortcut: "mod+s", run: () => mark(first()!) }] : []),
-        ...(entry() ? [{ title: say("在词典里打开", "Open in Dictionary"), run: () => openInDictionary(word()) }] : []),
-        ...(first() && made()[first()!]?.state === "going" ? [{ title: say("停下", "Stop"), shortcut: "mod+.", run: () => stop(first()!) }] : []),
+        ...(entry() ? [{ title: say("在词典中打开", "Open in Dictionary"), run: () => openInDictionary(word()) }] : []),
+        ...(first() && made()[first()!]?.state === "going" ? [{ title: say("停止", "Stop"), shortcut: "mod+.", run: () => stop(first()!) }] : []),
         { title: say("翻译设置", "Translation settings"), run: setup },
       ],
     });
@@ -118,14 +118,14 @@ export function Quick(props: { text?: string }) {
       <View style={{ paddingHorizontal: side, paddingTop: 4, paddingBottom: 8, gap: 6 }}>
         <Input
           testID="text" multiline autoFocus autoCorrect={false} autoCapitalize="none"
-          accessibilityLabel={say("原文", "Original")} placeholder={say("写点什么，停下来就翻", "Write something. It translates when you pause")}
+          accessibilityLabel={say("原文", "Original")} placeholder={say("输入文字，停顿后自动翻译", "Type something. It translates when you pause")}
           value={text()} onChange={({ value }) => text.set(value)}
           style={{ minHeight: 24, maxHeight: frame() ? 92 : 132, fontSize: word() ? 20 : 14, fontWeight: word() ? 600 : 400, lineHeight: word() ? 27 : 21, color: colors().text, placeholderColor: colors().sub }}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Pill label={say("原文是", "Translate from")} title={from() ? languageOf(from()) : source() ? say(`认成${languageOf(source())}`, `Detected ${languageOf(source())}`) : say("自动认", "Detect")} open={picking() === "from"} press={() => pick("from")} />
+          <Pill label={say("原文语言", "Translate from")} title={from() ? languageOf(from()) : source() ? say(`识别为${languageOf(source())}`, `Detected ${languageOf(source())}`) : say("自动识别", "Detect")} open={picking() === "from"} press={() => pick("from")} />
           <Symbol name="arrow.right" size={10} color={colors().sub} />
-          <Pill label={say("翻成", "Translate to")} title={to() ? languageOf(to()) : target() ? say(`自动，${languageOf(target())}`, `Auto, ${languageOf(target())}`) : say("自动", "Automatic")} open={picking() === "to"} press={() => pick("to")} />
+          <Pill label={say("翻译为", "Translate to")} title={to() ? languageOf(to()) : target() ? say(`自动，${languageOf(target())}`, `Auto, ${languageOf(target())}`) : say("自动", "Automatic")} open={picking() === "to"} press={() => pick("to")} />
           <View style={{ flex: 1 }} />
           <If when={text().trim()}><Speak text={text().trim()} language={source()} /></If>
         </View>
@@ -135,7 +135,7 @@ export function Quick(props: { text?: string }) {
         {(which) => (
           <View style={{ flex: 1, paddingHorizontal: side - 18 }}>
             <Languages
-              panel label={which() === "from" ? say("原文是", "Translate from") : say("翻成", "Translate to")} auto={which() === "from" ? say("自动认", "Detect") : say("自动", "Automatic")}
+              panel from={which() === "from"} label={which() === "from" ? say("原文语言", "Translate from") : say("翻译为", "Translate to")} auto={which() === "from" ? say("自动识别", "Detect") : say("自动", "Automatic")}
               value={which() === "from" ? from() : to()} choose={(language) => { (which() === "from" ? from : to).set(language); picking.set(null); }}
             />
           </View>
@@ -145,7 +145,7 @@ export function Quick(props: { text?: string }) {
       <View style={picking() ? { display: "none" } : { flex: 1 }}><Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: side, paddingVertical: 12, gap: 14 }}>
           <If when={entry()}>{(found) => <Meaning entry={found()} color={colors().text} sub={colors().sub} />}</If>
-          <If when={text().trim() && first()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{first() ? "" : say("还没有打开哪个引擎，去翻译设置里打开一个", "No engine is on. Turn one on in translation settings")}</Text>}>
+          <If when={text().trim() && first()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{first() ? "" : say("尚未开启任何引擎，请在翻译设置中开启", "No engine is on. Turn one on in translation settings")}</Text>}>
             <View style={{ gap: 4 }}>
               <If when={entry()}><Text style={{ fontSize: 12, color: colors().sub }}>{say("译文", "Translation")}</Text></If>
               <Said big small={Boolean(entry())} answer={made()[first()!]} ways={{ again: (more) => again(first()!, more), setup }} stop={() => stop(first()!)} starred={starred(first())} star={() => mark(first()!)} check={check(first()!)} />
@@ -159,13 +159,13 @@ export function Quick(props: { text?: string }) {
                   return (
                     <View style={{ marginHorizontal: -8, borderRadius: 10, backgroundColor: on() ? colors().land : "transparent" }}>
                       <View
-                        role="button" accessibilityLabel={say(`${nameOf(engine())}翻的`, `From ${nameOf(engine())}`)} accessibilityState={{ expanded: on() }}
+                        role="button" accessibilityLabel={say(`来自${nameOf(engine())}`, `From ${nameOf(engine())}`)} accessibilityState={{ expanded: on() }}
                         onPress={() => opened.update((all) => (on() ? all.filter((one) => one !== engine()) : [...all, engine()]))}
                         hoverStyle={{ backgroundColor: colors().selected }}
                         style={{ height: 32, paddingHorizontal: 8, gap: 8, borderRadius: 10, flexDirection: "row", alignItems: "center" }}
                       >
                         <Text style={{ fontSize: 12, fontWeight: 600, numberOfLines: 1, color: colors().text }}>{nameOf(engine())}</Text>
-                        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: colors().sub }}>{on() ? "" : made()[engine()]?.text.slice(0, 200).replace(/\s+/g, " ") || made()[engine()]?.trouble?.message || (made()[engine()] ? say("正在翻", "Translating") : say("点开就翻", "Open to translate"))}</Text>
+                        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: colors().sub }}>{on() ? "" : made()[engine()]?.text.slice(0, 200).replace(/\s+/g, " ") || made()[engine()]?.trouble?.message || (made()[engine()] ? say("正在翻译", "Translating") : say("点击翻译", "Click to translate"))}</Text>
                         <Symbol name={on() ? "chevron.up" : "chevron.down"} size={10} color={colors().sub} />
                       </View>
                       <If when={on()}>
@@ -199,12 +199,12 @@ export function Word(props: { text?: string }) {
   effect(() => {
     const found = entry();
     setChrome({
-      placeholder: say("打一个词", "Type a word"),
+      placeholder: say("输入单词", "Enter a word"),
       actions: found ? [
         { title: say("复制释义", "Copy definition"), run: () => copyText(found.lines.join("\n")) },
-        { title: say("念出来", "Read aloud"), shortcut: "mod+shift+s", run: () => speak(word(), /\p{Script=Han}/u.test(word()) ? "zh-Hans" : "en") },
+        { title: say("朗读", "Read aloud"), shortcut: "mod+shift+s", run: () => speak(word(), /\p{Script=Han}/u.test(word()) ? "zh-Hans" : "en") },
         { title: say("收藏到翻译台", "Star in the translation desk"), shortcut: "mod+s", run: star },
-        { title: say("在词典里打开", "Open in Dictionary"), shortcut: "mod+enter", run: () => openInDictionary(word()) },
+        { title: say("在词典中打开", "Open in Dictionary"), shortcut: "mod+enter", run: () => openInDictionary(word()) },
       ] : [],
     });
   });
@@ -213,7 +213,7 @@ export function Word(props: { text?: string }) {
     <Room>
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: side, paddingVertical: 10, gap: 8 }}>
-          <If when={entry()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{entry() === null ? say("系统词典里没有这个词", "Not in the macOS dictionaries") : ""}</Text>}>
+          <If when={entry()} else={<Text style={{ fontSize: 13, color: colors().sub }}>{entry() === null ? say("系统词典中没有这个词", "Not in the macOS dictionaries") : ""}</Text>}>
             {(found) => (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

@@ -95,8 +95,8 @@ final class InputLock {
         for (_, big, small) in covers {
             big.stringValue = "\(left)"
             let more = Int((LockClock.hold - held).rounded(.up))
-            small.stringValue = held > 0.2 ? job.words("再按住 \(more) 秒", "Keep holding for \(more) s")
-                : job.words("键盘和触控板都锁住了。按住触控板或鼠标 3 秒解开。\n电源键和触控 ID 锁不住，别按太久", "Keyboard and trackpad are locked. Hold the trackpad or mouse button for 3 seconds to unlock.\nThe power button and Touch ID can’t be locked, so don’t press them for long")
+            small.stringValue = held > 0.2 ? job.words("请继续按住 \(more) 秒", "Keep holding for \(more) s")
+                : job.words("键盘和触控板已锁定。按住触控板或鼠标 3 秒可解锁。\n电源键和触控 ID 无法锁定，请避免长按", "Keyboard and trackpad are locked. Hold the trackpad or mouse button for 3 seconds to unlock.\nThe power button and Touch ID can’t be locked, so don’t press them for long")
         }
     }
     private func cover() {

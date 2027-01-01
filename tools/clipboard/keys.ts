@@ -26,6 +26,6 @@ export async function pasteKept(command: string): Promise<void> {
   if (!command.startsWith(START)) return;
   const item = await byId(command.slice(START.length));
   if (item) return paste({ id: item.id }, item);
-  toast(say("这一条已经删掉了，快捷键也去掉了", "That item is gone, so its shortcut was removed"), true);
+  toast(say("此条内容已删除，快捷键已一并移除", "That item is gone, so its shortcut was removed"), true);
   await commands.delete(command);
 }

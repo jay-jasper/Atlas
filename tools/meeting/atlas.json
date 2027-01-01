@@ -5,18 +5,19 @@
     "en": "Meeting notes"
   },
   "summary": {
-    "zh": "开会时把两边说的话变成字，分清谁说的；不上传，不留录音",
-    "en": "Turns both sides of a meeting into text and keeps track of who spoke. Nothing is uploaded and no audio is kept"
+    "zh": "开会时把双方说的话转成文字，并区分是谁说的；不上传，不保留录音",
+    "en": "Turns both sides of a meeting into text and keeps track of who spoke. Nothing is uploaded and no audio is kept."
   },
   "about": {
-    "zh": "开会时按一下，边说边出字。话筒里是你，电脑里的声音是对方，分开写。右边可以自己记笔记，和文字存在一起。\n\n听写全在这台电脑上，不上传；声音听完就没了，不留录音。只有你按了才会开始，记的时候一直有提示，20 分钟没人说话会自己停。开始前要先征得在场的人同意。\n\n总听错的词写一次，以后每次都改对。\n\n记完可以改名字、搜以前说过的话、存成文件，或者交给“AI 对话”写成纪要，发之前你能先看到内容。\n\n外放时话筒会把对方的话再听一遍，大多能自动去掉；戴耳机最准。对方有好几个人时不分是谁。要 macOS 26 或更新。",
-    "en": "Press once and the words appear as people speak. Your microphone is you and the computer’s sound is everyone else, written separately. Take your own notes alongside and they’re kept together.\n\nIt’s all transcribed on this Mac and nothing is uploaded. Audio is discarded as soon as it’s heard. It starts only when you press the button, always shows that it’s on, and stops by itself after 20 minutes of silence. Get everyone’s consent before you start.\n\nList the words it always gets wrong once and they’re corrected every time.\n\nAfterwards you can rename it, search what was said, save it as a file, or hand it to AI chat to write up. You see the text before it’s sent.\n\nOn speakers, the microphone hears the others a second time. Most of that is removed automatically, but headphones work best. It doesn’t tell the other people apart. Needs macOS 26 or later."
+    "zh": "开会时按一下，文字会随说话实时显示。麦克风里是你，电脑里的声音是对方，分开记录。右侧可以自己写笔记，和会议文字保存在一起。\n\n听写全部在这台 Mac 上完成，不上传；声音听完即丢弃，不保留录音。只有你按下按钮才会开始，记录时始终有提示，20 分钟没有人说话会自动停止。开始前请先征得在场的人同意。\n\n经常听错的词只需添加一次，以后每次都会自动更正。\n\n记录结束后，可以重新命名、搜索以前说过的话、保存为文件，或发送到“AI 对话”整理成纪要，发送前你可以先查看内容。\n\n外放时，麦克风会再次收到对方的声音，大多可以自动去除；戴耳机最准确。对方有多人时不区分是谁。\n\n在 Mac 上需要系统版本 26 或更高。在 Windows 上，目前只能识别中文和英文，首次使用需要下载语音识别模型（约 150 MB），之后可离线使用。",
+    "en": "Press once and the words appear as people speak. Your microphone is you and the computer’s audio is everyone else, written separately. Take your own notes alongside and they’re kept together.\n\nIt’s all transcribed on this Mac and nothing is uploaded. Audio is discarded as soon as it’s heard. It starts only when you press the button, always shows that it’s on, and stops by itself after 20 minutes of silence. Get everyone’s consent before you start.\n\nList the words it always gets wrong once and they’re corrected every time.\n\nAfterwards you can rename it, search what was said, save it as a file, or send it to AI chat to turn into minutes. You can check the text before it’s sent.\n\nOn speakers, the microphone hears the others a second time. Most of that is removed automatically, but headphones work best. It doesn’t tell the other people apart.\n\nOn a Mac, it needs system version 26 or later. On Windows, only Chinese and English are recognized for now, and the first use needs a one-time download of a speech recognition model (about 150 MB). After that it works offline."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.9",
   "category": "speech",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "red",
   "commands": [
@@ -154,15 +155,15 @@
   ],
   "permissions": {
     "microphone": {
-      "zh": "只在你按了开始以后听话筒，在本机变成字，声音不保存、不上传",
-      "en": "Listens to the microphone only after you press Start, and turns it into text on this Mac. Audio is never saved or uploaded"
+      "zh": "仅在你按下“开始记录”后使用麦克风，在这台 Mac 上转成文字，声音不保存、不上传",
+      "en": "Uses the microphone only after you press Start, and turns speech into text on this Mac. Audio is never saved or uploaded."
     },
     "audio.system": {
-      "zh": "只在你按了开始以后听电脑里的声音，那是会上的其他人，声音不保存、不上传",
-      "en": "Listens to computer audio, the other people in the meeting, only after you press Start. Audio is never saved or uploaded"
+      "zh": "仅在你按下“开始记录”后获取电脑里的声音，也就是会上其他人的声音，不保存、不上传",
+      "en": "Listens to computer audio, the other people in the meeting, only after you press Start. Audio is never saved or uploaded."
     },
     "apps.read": {
-      "zh": "列出正在出声的应用，让你只听开会的那个",
+      "zh": "列出正在播放声音的应用，供你只选会议应用",
       "en": "Lists the apps that are playing sound so you can pick the meeting app"
     },
     "clipboard.write": {
@@ -170,12 +171,12 @@
       "en": "Copies the meeting text"
     },
     "notifications": {
-      "zh": "记录自己停了时告诉你",
-      "en": "Tells you if it stops by itself"
+      "zh": "记录自动停止时通知你",
+      "en": "Notifies you if it stops automatically"
     },
     "tools.open": {
-      "zh": "你要写纪要时，把文字交给“AI 对话”",
-      "en": "Hands the text to AI chat when you ask for a write-up"
+      "zh": "你选择整理纪要时，把文字发送到“AI 对话”",
+      "en": "Sends the text to AI chat when you ask for minutes"
     }
   }
 }

@@ -1259,7 +1259,7 @@ export const TABLE: [zh: string, en: string, all: Entry[]][] = [
     ["🖥️", "台式电脑", "desktop computer", "PC 个人电脑 台式 显示器 显示屏 电脑 计算机 computer desktop monitor", 0],
     ["🖨️", "打印机", "printer", "印刷机 喷墨打印 复印 打印 扫描 激光打印 computer", 0],
     ["⌨️", "键盘", "keyboard", "打字 按键 电脑 输入 computer", 0],
-    ["🖱️", "电脑鼠标", "computer mouse", "有线鼠标 激光鼠标 点击 点按 电脑 鼠标 computer mouse", 0],
+    ["🖱️", "电脑鼠标", "computer mouse", "有线鼠标 激光鼠标 点击 点击 电脑 鼠标 computer mouse", 0],
     ["🖲️", "轨迹球", "trackball", "有线鼠标 电脑 追踪球 鼠标 computer", 0],
     ["💽", "电脑光盘", "computer disk", "MD minidisk mini光盘 光盘 电脑 迷你光盘 迷你光碟 迷你唱片 computer disk optical", 0],
     ["💾", "软盘", "floppy disk", "3.5英寸 便携 存储 电脑 磁盘 computer disk floppy", 0],

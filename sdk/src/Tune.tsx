@@ -1,5 +1,5 @@
 // 大窗口右上角的一个按钮：换这个工具自己的样子，去它的设置。`DeskBar` 里自带，自己画顶栏的放一个 `<Tune />`。
-import { platform, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Popover } from "nsh/base";
 import { Act, fade, page, Symbol } from "./Desk";
 import { look, say } from "./host";
@@ -9,7 +9,7 @@ export function Tune() {
   const open = signal(false);
   const Round = (props: { title: string; symbol: string; on?: boolean; onPress?: () => void }) => (
     <View role="button" accessibilityLabel={props.title} accessibilityState={props.on === undefined ? undefined : { expanded: props.on }} onPress={props.onPress} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: props.on ? page().selected : "transparent" }}>
-      <If when={platform.os === "macos"} else={<Text style={{ fontSize: 14, color: page().text }}>⋯</Text>}><Symbol name={props.symbol} size={14} color={page().text} /></If>
+      <Symbol name={props.symbol} size={14} color={page().text} />
     </View>
   );
   return (

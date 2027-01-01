@@ -10,10 +10,10 @@ test("撤销删除：快捷键一起回来", async () => {
     "windows.front": { id: 1, app: "dev.atlas.app", name: "Atlas", bounds: [0, 0, 900, 600], screen: 0, screens: [{ frame: [0, 0, 1440, 900], area: [0, 25, 1440, 875] }] },
   } } } as never);
   await app.host.send("run", { command: "studio", input: null });
-  await app.press("label:改“左窄”");
+  await app.press("label:编辑“左窄”");
   await app.press("label:删除");
-  await app.press("label:删掉");
+  await app.press("label:删除");
   await app.press("label:撤销");
-  await app.waitFor("label:改“左窄”");
+  await app.waitFor("label:编辑“左窄”");
   expect(calls.map(([name, data]) => [name, data.id, data.keys])).toEqual([["delete", "custom-a", undefined], ["save", "custom-a", undefined], ["key", "custom-a", "ctrl+alt+w"]]);
 });

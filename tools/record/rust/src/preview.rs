@@ -69,7 +69,7 @@ impl Preview {
             self.film = Some(Film::open(Path::new(m["file"].as_str().unwrap_or("")), &m["edit"])?);
         }
         let at = m["at"].as_f64().unwrap_or(0.0);
-        let film = self.film.as_mut().ok_or_else(|| Problem::new("放不出来", "Couldn’t play it"))?;
+        let film = self.film.as_mut().ok_or_else(|| Problem::new("无法播放", "Couldn’t play the video"))?;
         if m["play"] != true { tell(&json!({ "image": film.still(at, 1440.0, 85)?, "at": at, "layout": film.layout(at) })); return Ok(()) }
         let from = film.cuts.out(at).min((film.cuts.total - 0.05).max(0.0));
         let (file, loud, cuts) = (film.file.clone(), film.loud.clone(), film.cuts.clone());
@@ -96,7 +96,7 @@ impl Preview {
         }
         if play.sent - play.seen >= 2 { return Ok(()) }
         let t = film.cuts.source(out);
-        let image = film.still(t, 1200.0, 72).map_err(|p| Problem(format!("{}{}", say("放不出来：", "Couldn’t play it: "), p.0)))?;
+        let image = film.still(t, 1200.0, 72).map_err(|p| Problem(format!("{}{}", say("无法播放：", "Couldn’t play the video: "), p.0)))?;
         play.sent += 1;
         tell(&json!({ "image": image, "at": t, "n": play.sent }));
         Ok(())

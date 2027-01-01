@@ -81,7 +81,8 @@ private final class TalkBar {
     let free: String
     init(_ job: Job) {
         self.job = job
-        free = job.words("正在听，再按一下结束", "Listening. Press again to finish")
+        window.title = "Atlas Dictation" // 不录进录屏
+        free = job.words("正在聆听，再按一次结束", "Listening. Press again to finish")
         let glass = NSVisualEffectView(frame: window.frame)
         (glass.material, glass.state, glass.wantsLayer) = (.hudWindow, .active, true)
         glass.layer?.cornerRadius = 22
@@ -90,7 +91,7 @@ private final class TalkBar {
         meter.setAccessibilityLabel(job.words("麦克风音量", "Microphone level"))
         (words.lineBreakMode, words.font) = (.byTruncatingHead, .systemFont(ofSize: 13))
         words.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let mark = NSImageView(image: NSImage(systemSymbolName: "mic.fill", accessibilityDescription: job.words("正在听", "Listening"))!)
+        let mark = NSImageView(image: NSImage(systemSymbolName: "mic.fill", accessibilityDescription: job.words("正在聆听", "Listening"))!)
         mark.contentTintColor = .systemRed
         let stack = NSStackView(views: [mark, meter, words])
         (stack.edgeInsets, stack.spacing) = (NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16), 10)
@@ -101,7 +102,7 @@ private final class TalkBar {
         (window.contentView, window.isMovableByWindowBackground, window.hasShadow) = (glass, true, true)
     }
     func show(at saved: [Double]?, free: Bool) {
-        words.stringValue = free ? self.free : job.words("正在听", "Listening")
+        words.stringValue = free ? self.free : job.words("正在聆听", "Listening")
         let area = mouseScreen.visibleFrame
         var at = CGPoint(x: area.midX - 150, y: area.minY + 40)
         if let saved, saved.count == 2, NSScreen.screens.contains(where: { $0.visibleFrame.contains(CGPoint(x: saved[0] + 20, y: saved[1] + 20)) }) { at = CGPoint(x: saved[0], y: saved[1]) }
@@ -128,7 +129,8 @@ private final class Dictation {
     private var (mic, ears): (Mic?, Ears?)
     private var (sure, maybe) = ("", "")
     private var (busy, cancelled) = (false, false)
-    private(set) var listening = false
+    /// 工具的图标跟着亮、跟着灭。
+    private(set) var listening = false { didSet { if listening != oldValue { job.say(["listening": listening]) } } }
     private var began = Date()
     /// 识别还没准备好时先攒着，头几个字才不会丢。
     private var waiting: [AVAudioPCMBuffer]? = []
@@ -168,7 +170,7 @@ private final class Dictation {
                 if self.free { watch() }
                 Task { @MainActor in
                     do {
-                        try await next.start { part in DispatchQueue.main.async { self.pill.words_(self.job.words("第一次用，正在下载语言包 ", "Downloading the language ") + "\(Int(part * 100))%") } }
+                        try await next.start { part in DispatchQueue.main.async { self.pill.words_(self.job.words("首次使用，正在下载语言包 ", "Downloading the language ") + "\(Int(part * 100))%") } }
                         // 等的时候取消了，后面攒的是下一次的声音
                         guard mine == self.began, !self.cancelled else { return next.cancel() }
                         self.lock.withLock { self.waiting?.forEach { next.feed($0) }; self.waiting = nil }

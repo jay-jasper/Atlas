@@ -61,11 +61,11 @@ func menuItem(_ app: NSRunningApplication, _ path: [Int], _ title: String) -> AX
     return (element?.read(kAXTitleAttribute, String.self) ?? "").trimmingCharacters(in: .whitespaces) == title ? element : nil
 }
 func click(_ app: NSRunningApplication, _ path: [Int], _ title: String) throws {
-    guard let element = menuItem(app, path, title) else { throw Problem("菜单变了，再搜一次", "The menu changed. Search again") }
-    guard element.act(kAXPressAction) else { throw Problem("这一条现在点不了", "This item can’t be clicked right now") }
+    guard let element = menuItem(app, path, title) else { throw Problem("菜单已更改，请重新搜索", "The menu changed. Search again") }
+    guard element.act(kAXPressAction) else { throw Problem("此菜单项当前不可用", "This menu item isn’t available right now") }
 }
 func current() throws -> NSRunningApplication {
     try needAccess()
-    guard let app = NSWorkspace.shared.frontmostApplication else { throw Problem("没有正在用的应用", "No app is in front") }
+    guard let app = NSWorkspace.shared.frontmostApplication else { throw Problem("没有正在使用的应用", "No app is active") }
     return app
 }

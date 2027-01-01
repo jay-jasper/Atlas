@@ -5,15 +5,15 @@
     "en": "Clipboard history"
   },
   "summary": {
-    "zh": "记下你复制过的内容，随时找回来再粘贴",
-    "en": "Remembers what you copied so you can find and paste it again"
+    "zh": "记录你复制过的内容，随时查找并再次粘贴",
+    "en": "Keeps what you’ve copied so you can find and paste it again"
   },
   "about": {
-    "zh": "复制过的文字、图片、文件都留着，打几个字就能找到，回车直接贴进正在用的应用。\n\n三种打开方式：光标旁边的小窗、屏幕底边的横条、侧边的竖条。要连着贴好几段时，先排队再一条条贴。图片里的文字也能搜到，在本机认，不上传。\n\n历史加密存在这台电脑上。能设哪些应用里复制的不记，密码管理器这类可以排除。像密钥的内容会打码显示。\n\n常用的置顶、放进分组，或者起个名字，自动清理不会删它们。",
-    "en": "Keeps the text, pictures and files you copy. Type a few letters to find one, press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a strip along the bottom, or a column at the side. Queue several clips and paste them one after another. Text inside pictures is searchable too, and it’s read on your computer.\n\nHistory is encrypted on this computer, and you can leave out apps such as your password manager. Things that look like secrets are hidden on screen.\n\nPin what you reuse, put it in a group or give it a name, and automatic cleanup leaves it alone."
+    "zh": "保留复制过的文字、图片和文件，输入几个字即可找到，按回车直接粘贴到正在使用的应用。\n\n三种打开方式：光标旁的小窗、屏幕底部的横条、侧边的竖条。需要连续粘贴多段内容时，可以先排队，再逐条粘贴。图片中的文字也可以搜索，在本机识别，不会上传。\n\n历史记录加密保存在这台电脑上。可以排除密码管理器等应用，不记录其中复制的内容。疑似密钥的内容会隐藏显示。\n\n常用内容可以置顶、添加到分组或命名，自动清理时不会删除。",
+    "en": "Keeps the text, images and files you copy. Type a few letters to find one, and press Return to paste it into the app you’re using.\n\nOpen it as a small window by the cursor, a shelf along the bottom, or a strip at the side. To paste several items in a row, queue them first, then paste them one by one. Text inside images is searchable too. It’s recognized on your computer and never uploaded.\n\nHistory is encrypted on this computer, and you can exclude apps such as your password manager. Content that looks like a secret is hidden on screen.\n\nPin items you reuse, add them to a group or name them, and automatic cleanup won’t delete them."
   },
   "version": "1.0.0",
-  "atlasApi": "1.5",
+  "atlasApi": "1.8",
   "category": "clipboard-text",
   "color": "orange",
   "logo": "assets/logo.svg",
@@ -29,9 +29,12 @@
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "点开看最近复制的 5 条，点一条就粘贴",
-      "en": "See your last 5 copies and click one to paste it"
-    }
+      "zh": "点击查看最近复制的 5 条，选一条即可粘贴。中键点击以纯文本粘贴最近一条",
+      "en": "Click to see your last 5 copies and choose one to paste. Middle-click to paste the latest as plain text"
+    },
+    "hears": [
+      "middle"
+    ]
   },
   "looks": [
     {
@@ -146,7 +149,7 @@
     {
       "id": "skip",
       "title": {
-        "zh": "跳过下一次复制",
+        "zh": "不记录下一次复制",
         "en": "Ignore the next copy"
       },
       "icon": "assets/skip.svg"
@@ -208,26 +211,26 @@
       "id": "look",
       "type": "select",
       "title": {
-        "zh": "按快捷键打开成什么样",
-        "en": "How the shortcut opens it"
+        "zh": "快捷键打开方式",
+        "en": "Shortcut opens"
       },
       "note": {
-        "zh": "从 Atlas 搜索面板里打开时，总是在面板里看",
-        "en": "Opened from the Atlas panel, it always shows there"
+        "zh": "从 Atlas 搜索面板打开时，始终在面板中显示",
+        "en": "When opened from the Atlas panel, it always shows there"
       },
       "default": "caret",
       "options": [
         {
           "value": "caret",
           "title": {
-            "zh": "光标旁小窗",
+            "zh": "光标旁的小窗",
             "en": "By the cursor"
           }
         },
         {
           "value": "bottom",
           "title": {
-            "zh": "底边横条",
+            "zh": "底部横条",
             "en": "Bottom shelf"
           }
         },
@@ -251,11 +254,11 @@
       "id": "keep",
       "type": "select",
       "title": {
-        "zh": "保留多久",
+        "zh": "保留时长",
         "en": "Keep for"
       },
       "note": {
-        "zh": "置顶的、分组里的、起了名字的一直留着",
+        "zh": "已置顶、已分组和已命名的内容会一直保留",
         "en": "Pinned, grouped and named items are always kept"
       },
       "default": "90",
@@ -308,12 +311,12 @@
       "id": "limit",
       "type": "number",
       "title": {
-        "zh": "最多占多少",
-        "en": "Use at most"
+        "zh": "占用空间上限",
+        "en": "Storage limit"
       },
       "note": {
-        "zh": "单位是 MB，满了删最旧的。置顶的、分组里的、起了名字的不删",
-        "en": "In MB. The oldest items go first. Pinned, grouped and named ones stay"
+        "zh": "单位为 MB，达到上限后从最旧的开始删除。已置顶、已分组和已命名的内容不会删除",
+        "en": "In MB. When it’s full, the oldest items are deleted first. Pinned, grouped and named items are kept"
       },
       "default": 1024
     },
@@ -321,11 +324,11 @@
       "id": "remote",
       "type": "switch",
       "title": {
-        "zh": "也记从 iPhone 和其他 Mac 传来的",
-        "en": "Also record what comes from your iPhone or other Macs"
+        "zh": "同时记录来自 iPhone 和其他 Mac 的内容",
+        "en": "Also record items from your iPhone and other Macs"
       },
       "note": {
-        "zh": "记的时候会马上下载，大图可能要等",
+        "zh": "记录时会立即下载，大图可能需要等待",
         "en": "It downloads right away, so large images may take a while"
       },
       "default": false
@@ -334,7 +337,7 @@
       "id": "ignore",
       "type": "apps",
       "title": {
-        "zh": "不记这些应用里复制的",
+        "zh": "不记录在以下应用中复制的内容",
         "en": "Don’t record copies from"
       },
       "default": [
@@ -348,12 +351,12 @@
       "id": "secrets",
       "type": "select",
       "title": {
-        "zh": "像密钥的内容",
-        "en": "Things that look like secrets"
+        "zh": "疑似密钥的内容",
+        "en": "Content that looks like a secret"
       },
       "note": {
-        "zh": "私钥、访问令牌这类。打码只是盖住显示，照样能粘贴",
-        "en": "Private keys, access tokens and the like. Hiding only covers them on screen, so you can still paste"
+        "zh": "例如私钥、访问令牌。隐藏仅影响显示，仍可以粘贴",
+        "en": "Such as private keys and access tokens. Hiding affects only what’s shown, so you can still paste them"
       },
       "default": "mask",
       "options": [
@@ -367,7 +370,7 @@
         {
           "value": "skip",
           "title": {
-            "zh": "不记",
+            "zh": "不记录",
             "en": "Don’t record"
           }
         }
@@ -377,11 +380,11 @@
       "id": "ocr",
       "type": "switch",
       "title": {
-        "zh": "认出图片里的文字和二维码",
-        "en": "Read text and QR codes in images"
+        "zh": "识别图片中的文字和二维码",
+        "en": "Recognize text and QR codes in images"
       },
       "note": {
-        "zh": "在本机做，只在没人用电脑时做，之后能用文字搜到图片",
+        "zh": "仅在电脑空闲时于本机识别，完成后可通过文字搜索图片",
         "en": "Done on this computer while it’s idle, so you can find images by their text"
       },
       "default": true
@@ -390,7 +393,7 @@
       "id": "plainAll",
       "type": "switch",
       "title": {
-        "zh": "从历史里粘贴，总是用纯文本",
+        "zh": "从历史粘贴时始终使用纯文本",
         "en": "Always paste from the history as plain text"
       },
       "default": false
@@ -399,7 +402,7 @@
       "id": "plainFrom",
       "type": "apps",
       "title": {
-        "zh": "从这些应用复制的，总是粘贴成纯文本",
+        "zh": "从以下应用复制的内容，始终粘贴为纯文本",
         "en": "Always paste as plain text when copied from"
       },
       "default": []
@@ -408,7 +411,7 @@
       "id": "plainTo",
       "type": "apps",
       "title": {
-        "zh": "粘贴到这些应用时，总是用纯文本",
+        "zh": "粘贴到以下应用时，始终使用纯文本",
         "en": "Always paste as plain text into"
       },
       "default": []
@@ -416,24 +419,24 @@
   ],
   "permissions": {
     "clipboard.read": {
-      "zh": "记下你复制的内容，加密存在这台电脑上",
-      "en": "Record what you copy, encrypted on this computer"
+      "zh": "记录你复制的内容，加密保存在这台电脑上",
+      "en": "Records what you copy, encrypted on this computer"
     },
     "clipboard.write": {
-      "zh": "把选中的一条放回剪贴板",
-      "en": "Put the item you pick back on the clipboard"
+      "zh": "将选中的内容写回剪贴板",
+      "en": "Puts the item you choose back on the clipboard"
     },
     "text.insert": {
-      "zh": "把选中的一条直接粘贴到你正在用的应用",
-      "en": "Paste the item you pick into the app you are using"
+      "zh": "将选中的内容直接粘贴到正在使用的应用",
+      "en": "Pastes the item you choose into the app you’re using"
     },
     "links.open": {
-      "zh": "你点“打开链接”时，用浏览器打开那一条",
+      "zh": "选择“打开链接”时，在浏览器中打开该链接",
       "en": "Opens a copied link in your browser when you choose Open link"
     },
     "tools.open": {
-      "zh": "你点“存成文字片段”或“拿它问 AI”时，把那一条交给那个工具",
-      "en": "Hands the item to Snippets or AI chat when you choose Save as a snippet or Ask AI"
+      "zh": "选择“存为文字片段”或“用 AI 提问”时，将该内容发送到对应工具",
+      "en": "Sends the item to Snippets or AI chat when you choose “Save as snippet” or “Ask AI about this”"
     }
   },
   "sync": {

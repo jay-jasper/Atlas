@@ -15,7 +15,7 @@ export function Prefs() {
   return (
     <Desk>
       <TitleBar style={{ height: 52, paddingLeft: 98, paddingRight: 16, alignItems: "center" }}>
-        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("日历的设置", "Calendar settings")}</Text>
+        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("日历设置", "Calendar settings")}</Text>
         <Act title={say("权限和卸载", "Permissions and uninstall")} symbol="arrow.up.forward" onPress={openInAtlas} />
       </TitleBar>
       <Scroll style={{ flex: 1 }}>
@@ -24,20 +24,20 @@ export function Prefs() {
           <Lead />
           <Cover />
           <Lunar />
-          <SettingGroup title={say("格子里还有什么", "Also in the grid")}>
-            <SettingRow title={say("到期的提醒事项", "Reminders that are due")} note={say("系统“提醒事项”里定了日子的，能直接打勾。到点由它自己提醒", "Ones with a date from Apple Reminders. Tick them off here. Reminders still does the reminding")}><Toggle bare label={say("显示到期的提醒事项", "Show due reminders")} value={wanted()} onChange={(on) => perform(() => turn(on))} /></SettingRow>
-            <If when={wanted() && (trouble() || mayRemind() === false)}><SettingRow title={trouble() || say("还没有允许", "Not allowed yet")} note={say("要你允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={trouble() ? say("再试一次", "Try again") : say("允许", "Allow")} onPress={() => perform(() => allow())} /></SettingRow></If>
-            <SettingRow title={say("周数", "Week numbers")} note={say("一年里的第几周，算法跟系统的“语言与地区”一样", "Counted the way your Language & Region settings do")}><Toggle bare label={say("显示周数", "Show week numbers")} value={setting("weeks") === true} onChange={(on) => void saveSetting("weeks", on)} /></SettingRow>
+          <SettingGroup title={say("日历中显示", "Also show in the calendar")}>
+            <SettingRow title={say("到期的提醒事项", "Reminders that are due")} note={say("显示系统“提醒事项”中设有日期的项目，可直接勾选。仍由“提醒事项”负责提醒", "Items with a date from Apple Reminders. You can check them off here. Reminders still sends the reminders")}><Toggle bare label={say("显示到期的提醒事项", "Show due reminders")} value={wanted()} onChange={(on) => perform(() => turn(on))} /></SettingRow>
+            <If when={wanted() && (trouble() || mayRemind() === false)}><SettingRow title={trouble() || say("尚未允许", "Not allowed yet")} note={say("需要允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={trouble() ? say("重试", "Try again") : say("允许", "Allow")} onPress={() => perform(() => allow())} /></SettingRow></If>
+            <SettingRow title={say("周数", "Week numbers")} note={say("一年中的第几周，按系统“语言与地区”的设置计算", "Counted the way your Language & Region settings do")}><Toggle bare label={say("显示周数", "Show week numbers")} value={setting("weeks") === true} onChange={(on) => void saveSetting("weeks", on)} /></SettingRow>
           </SettingGroup>
           <View style={{ gap: 8 }}>
-            <Head>{say("看哪些日历", "Calendars to show")}</Head>
+            <Head>{say("显示的日历", "Calendars to show")}</Head>
             <Sheet style={{ paddingHorizontal: 8, paddingBottom: 10 }}>
               <If when={allowed() !== false} else={<View style={{ padding: 10, gap: 12, alignItems: "flex-start" }}><Note>{noAccess().text}</Note><Act strong title={noAccess().button} onPress={() => perform(noAccess().run)} /></View>}><CalendarList /></If>
             </Sheet>
-            <Note>{say("没勾的不显示、不提醒，也不进菜单栏", "Unchecked ones don’t show, remind you or appear in the menu bar")}</Note>
+            <Note>{say("未勾选的日历不会显示、提醒，也不会出现在菜单栏中", "Unchecked ones don’t show, remind you or appear in the menu bar")}</Note>
           </View>
           <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
-          <View style={{ gap: 10 }}><Head>{say("样子", "Look")}</Head><Looks width={118} /></View>
+          <View style={{ gap: 10 }}><Head>{say("样式", "Look")}</Head><Looks width={118} /></View>
         </View>
       </Scroll>
     </Desk>
@@ -47,7 +47,7 @@ export function Prefs() {
 /** 菜单栏的示意：字是照真的算法算的，点下面的时刻看那时会写什么。 */
 function Strip() {
   const MIN = 60_000;
-  const MOMENTS = [["far", () => say("平时", "Most of the time"), 200], ["soon", () => say("快开会", "Before a meeting"), 23], ["now", () => say("马上开始", "About to start"), 1], ["on", () => say("正在开", "During it"), -18]] as const;
+  const MOMENTS = [["far", () => say("平时", "Usually"), 200], ["soon", () => say("会议前", "Before a meeting"), 23], ["now", () => say("即将开始", "About to start"), 1], ["on", () => say("进行中", "During it"), -18]] as const;
   type Moment = (typeof MOMENTS)[number][0];
   const moment = signal<Moment>("soon");
   const how = () => setting<Beside>("beside") ?? "next";
@@ -78,17 +78,17 @@ function Strip() {
         </View>
         <View style={{ padding: 14, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say("看看什么时候写什么", "See what it shows when")}</Text>
-            <Segments label={say("预览哪个时刻", "Moment to preview")} value={moment()} options={MOMENTS.map(([value, title]) => ({ value: value as Moment, title: title() }))} onChange={moment.set} />
+            <Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say("预览不同时刻的显示内容", "Preview what it shows at different times")}</Text>
+            <Segments label={say("预览时刻", "Moment to preview")} value={moment()} options={MOMENTS.map(([value, title]) => ({ value: value as Moment, title: title() }))} onChange={moment.set} />
           </View>
           <View style={{ height: 1, backgroundColor: page().shore }} />
           <View style={{ gap: 9 }}>
-            <Text style={{ fontSize: 13, color: page().text }}>{say("图标旁写什么", "Next to the icon")}</Text>
-            <View style={{ flexDirection: "row" }}><Segments<Beside> label={say("图标旁写什么", "Next to the icon")} value={how()} options={[{ value: "next", title: say("一小时内的下一场", "Next, within an hour") }, { value: "always", title: say("什么时候都写下一场", "Always the next") }, { value: "date", title: say("只有日期", "Just the date") }]} onChange={(next) => void saveSetting("beside", next)} /></View>
+            <Text style={{ fontSize: 13, color: page().text }}>{say("图标旁显示", "Next to the icon")}</Text>
+            <View style={{ flexDirection: "row" }}><Segments<Beside> label={say("图标旁显示", "Next to the icon")} value={how()} options={[{ value: "next", title: say("一小时内的下一场", "Next, within an hour") }, { value: "always", title: say("始终显示下一场", "Always the next") }, { value: "date", title: say("仅日期", "Just the date") }]} onChange={(next) => void saveSetting("beside", next)} /></View>
           </View>
-          <SettingRow title={say("不写标题", "Leave out titles")} note={say("只写还有几分钟，共享屏幕时别人看不到是什么会", "Only the minutes, so nobody sees what it is while you share your screen")}><Toggle bare label={say("不写标题", "Leave out titles")} value={setting("plain") === true} onChange={(on) => void saveSetting("plain", on)} /></SettingRow>
+          <SettingRow title={say("不显示标题", "Hide titles")} note={say("仅显示剩余分钟数，共享屏幕时其他人不会看到标题", "Shows only the minutes, which keeps event titles private while you share your screen")}><Toggle bare label={say("不显示标题", "Hide titles")} value={setting("plain") === true} onChange={(on) => void saveSetting("plain", on)} /></SettingRow>
           <If when={!menuBar.on()}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("现在菜单栏里没有放。在 Atlas 的“工具”页打开它的菜单栏图标", "It isn’t in your menu bar now. Turn on its icon on the Tools page in Atlas")}</Text><Act title={say("去打开", "Turn on")} onPress={openInAtlas} /></View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("图标尚未添加到菜单栏，可在 Atlas 的“工具”页面添加", "The icon isn’t in your menu bar. You can add it on the Tools page in Atlas")}</Text><Act title={say("前往添加", "Go to Tools")} onPress={openInAtlas} /></View>
           </If>
         </View>
       </Sheet>
@@ -101,7 +101,7 @@ function Lead() {
   const STOPS = [30, 15, 10, 5, 3, 1, 0];
   const lead = () => Number(setting("lead") ?? 5);
   const stops = () => [...new Set([...STOPS, lead()])].sort((a, b) => b - a);
-  const label = () => say("提前几分钟提醒", "Remind me before it starts");
+  const label = () => say("提前提醒", "Remind me before it starts");
   return (
     <View style={{ gap: 8 }}>
       <Head>{label()}</Head>
@@ -123,7 +123,7 @@ function Lead() {
             }}
           </Each>
         </View>
-        <Note>{say("每一场都提醒，挨着的也不漏。系统的“日历”要是也提醒，会响两次，关掉一边就好", "Every event gets its own reminder. If the Calendar app reminds you too, turn one of them off")}</Note>
+        <Note>{say("每场日程都会单独提醒，包括连续的日程。如果系统“日历”也会提醒，可以关闭其中一个，避免重复", "Every event gets its own reminder, including back-to-back ones. If the Calendar app reminds you too, turn one of them off")}</Note>
       </Sheet>
     </View>
   );
@@ -131,8 +131,8 @@ function Lead() {
 
 /** 整屏提醒：三张小屏幕，画的就是到时候的样子。 */
 function Cover() {
-  const label = () => say("开始前一分钟，盖住整个屏幕", "Cover the whole screen a minute before");
-  const kinds = [["off", () => say("不要", "Never")], ["calls", () => say("有会议链接的", "With a meeting link")], ["all", () => say("所有日程，全天的除外", "All but all-day events")]] as const;
+  const label = () => say("开始前一分钟全屏提醒", "Full-screen reminder a minute before");
+  const kinds = [["off", () => say("从不", "Never")], ["calls", () => say("有会议链接的", "With a meeting link")], ["all", () => say("所有日程，全天的除外", "All but all-day events")]] as const;
   return (
     <View style={{ gap: 10 }}>
       <Head>{label()}</Head>
@@ -157,7 +157,7 @@ function Cover() {
           }}
         </Each>
       </View>
-      <Note>{say("正在开会或录音时不盖，改成普通通知", "While you’re in a call or recording, you get a normal notification instead")}</Note>
+      <Note>{say("正在开会或录音时不会全屏显示，改为普通通知", "While you’re in a call or recording, you get a normal notification instead")}</Note>
     </View>
   );
 }
@@ -172,7 +172,7 @@ function Lunar() {
     <View style={{ gap: 8 }}>
       <Head>{label()}</Head>
       <Sheet style={{ padding: 14, gap: 14 }}>
-        <View accessible accessibilityLabel={china() ? say("格子里标着农历和放假", "Lunar dates and holidays are shown") : say("格子里只有日期", "Only dates are shown")} style={{ flexDirection: "row" }}>
+        <View accessible accessibilityLabel={china() ? say("日历中显示农历和放假安排", "Lunar dates and holidays are shown") : say("日历中仅显示日期", "Only dates are shown")} style={{ flexDirection: "row" }}>
           <Each of={week()} key={(day) => day}>
             {(day) => {
               const info = () => dayInfo(day());
@@ -186,7 +186,7 @@ function Lunar() {
             }}
           </Each>
         </View>
-        <View style={{ flexDirection: "row" }}><Segments label={label()} value={setting<string>("china") ?? "auto"} options={[{ value: "auto", title: say("跟着语言", "Follow language") }, { value: "on", title: say("显示", "Show") }, { value: "off", title: say("不显示", "Hide") }]} onChange={(next) => void saveSetting("china", next)} /></View>
+        <View style={{ flexDirection: "row" }}><Segments label={label()} value={setting<string>("china") ?? "auto"} options={[{ value: "auto", title: say("跟随语言", "Follow language") }, { value: "on", title: say("显示", "Show") }, { value: "off", title: say("不显示", "Hide") }]} onChange={(next) => void saveSetting("china", next)} /></View>
       </Sheet>
     </View>
   );

@@ -33,6 +33,11 @@ const AT_ONCE: usize = 2;
 const MOST_WAITING: usize = 20;
 /// 这么久没人问，就关掉小程序。
 const IDLE: Duration = Duration::from_secs(5 * 60);
+/// 一次最多给 AI 几个工具自己的函数，一个函数的结果最长多少。
+const MOST_TOOLS: usize = 32;
+const LONGEST: usize = 64 * 1024;
+/// 能用函数的接法。本机命令不许动手，也就没有。
+const HANDS: [&str; 4] = ["anthropic", "openai", "chatgpt", "console"];
 /// 用量留多久。
 const KEPT: i64 = 90 * 24 * 3600;
 /// 密钥、模型、地址放在一条里，一家一条。这几样给界面看，密钥不给。
@@ -94,6 +99,9 @@ impl Link {
         let typed = ["anthropic", "openai"].contains(&self.word("kind")) && self.secret.chars().count() > 12;
         out["tail"] = json!(if typed { self.secret.chars().skip(self.secret.chars().count() - 4).collect() } else { String::new() });
         out
+    }
+    fn hands(&self) -> bool {
+        HANDS.contains(&self.word("kind"))
     }
     /// 这一档用哪个模型；只定了一个就都用它，空的是让它自己定。
     fn model(&self, fast: bool) -> &str {
@@ -249,6 +257,10 @@ struct Job {
     link: String,
     text: String,
     veil: Veil,
+    /// 工具自己给的函数叫什么，由它自己做。
+    tools: Vec<String>,
+    /// 用过函数了，不能换一家从头再来：会做两遍。
+    used: bool,
     finish: Finish,
 }
 struct Later {
@@ -352,7 +364,7 @@ impl Helper {
 }
 
 /// 交给小程序一件事。返回编号，取消用。
-fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, finish: Finish) -> Option<String> {
+fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, tools: Vec<String>, finish: Finish) -> Option<String> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
     wanted["id"] = json!(id);
@@ -360,7 +372,7 @@ fn give(mut wanted: Value, tool: &str, ask: &str, link: &str, veil: Veil, finish
     now.used = Some(Instant::now());
     let started = now.start();
     if started.is_ok() && now.write(&wanted) {
-        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), veil, finish });
+        now.jobs.insert(id.clone(), Job { tool: tool.into(), ask: ask.into(), link: link.into(), text: String::new(), veil, tools, used: false, finish });
         return Some(id);
     }
     drop(now);
@@ -384,6 +396,18 @@ fn heard(said: &Value) {
             runner::send(tool, "ai.add".into(), json!({ "id": ask, "text": more }));
         }
         return;
+    }
+    if said["call"].is_object() {
+        let Some(job) = now.jobs.get_mut(id) else { return };
+        job.used = true;
+        let (call, input) = (&said["call"], each_text(&said["call"]["input"], &|text| job.veil.show(text)));
+        if job.tools.iter().any(|name| call["name"] == **name) {
+            let (tool, ask) = (job.tool.clone(), job.ask.clone());
+            drop(now);
+            return runner::send(tool, "ai.call".into(), json!({ "id": ask, "n": call["n"], "name": call["name"], "input": input }));
+        }
+        drop(now);
+        return used(id, &call["n"], Err("no such tool".into()));
     }
     if let Some(secret) = said["secret"].as_str() {
         let link = now.jobs.get(id).map(|job| job.link.clone()).unwrap_or_default();
@@ -411,11 +435,55 @@ fn heard(said: &Value) {
         } else if let Some(text) = value["text"].as_str() {
             value["text"] = json!(job.veil.show(text));
         }
+        if !value["data"].is_null() {
+            value["data"] = each_text(&value["data"], &|text| job.veil.show(text));
+        }
         Ok(value)
     } else {
-        Err(Trouble { why: said["why"].as_str().unwrap_or("other").into(), text: said["failed"].as_str().unwrap_or_default().into(), begun: !job.text.is_empty() })
+        Err(Trouble { why: said["why"].as_str().unwrap_or("other").into(), text: said["failed"].as_str().unwrap_or_default().into(), begun: job.used || !job.text.is_empty() })
     };
     (job.finish)(done);
+}
+/// 最长留多少字节，不切开一个字。
+fn cut(text: &str, most: usize) -> String {
+    if text.len() <= most { text.to_owned() } else { format!("{}\n[cut: too long]", &text[..text.floor_char_boundary(most)]) }
+}
+/// 工具给的函数，写成小程序要的样子。写错了是工具的错，说清楚哪里错。
+fn functions(given: &Value) -> Result<Vec<Value>, String> {
+    let all = given.as_array().map(Vec::as_slice).unwrap_or_default();
+    if all.len() > MOST_TOOLS {
+        return Err(format!("at most {MOST_TOOLS} tools"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    all.iter().map(|one| {
+        let name = one["name"].as_str().unwrap_or_default();
+        if !(1..=64).contains(&name.len()) || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') || !seen.insert(name) {
+            return Err(format!("bad or repeated tool name: {name}"));
+        }
+        let input = match &one["input"] {
+            Value::Null => json!({ "type": "object", "properties": {} }),
+            input if input["type"] == "object" => input.clone(),
+            _ => return Err(format!("{name}: input must be an object schema")),
+        };
+        Ok(json!({ "name": name, "description": one["describe"].as_str().unwrap_or_default(), "inputSchema": input }))
+    }).collect()
+}
+/// 里面的每段字都换一遍。
+fn each_text(value: &Value, change: &dyn Fn(&str) -> String) -> Value {
+    match value {
+        Value::String(text) => json!(change(text)),
+        Value::Array(all) => all.iter().map(|one| each_text(one, change)).collect(),
+        Value::Object(all) => all.iter().map(|(key, one)| (key.clone(), each_text(one, change))).collect::<serde_json::Map<_, _>>().into(),
+        _ => value.clone(),
+    }
+}
+/// 一个函数做完了，交回给 AI。发出去的一样要遮。
+fn used(id: &str, n: &Value, done: Result<Value, String>) {
+    let text = done.map_or_else(|why| format!("Failed: {why}"), |value| value.as_str().map_or_else(|| value.to_string(), str::to_owned));
+    let mut now = helper();
+    let Some(job) = now.jobs.get_mut(id) else { return };
+    let text = if job.veil.on { job.veil.hide(&text) } else { text };
+    now.write(&json!({ "answer": id, "n": n, "text": text }));
 }
 /// 不要了。小程序那边可能还要一会儿才停，先答掉。
 fn cancel(which: impl Fn(&Job) -> bool, waiting: impl Fn(&Later) -> bool) {
@@ -443,7 +511,7 @@ fn turn(tool: &str) {
 /// 等它做完。在工作线程上用。
 fn wait(wanted: Value, link: &str, seconds: u64) -> Result<Value, String> {
     let (to, from) = mpsc::channel();
-    let id = give(wanted, "", "", link, Veil::default(), Box::new(move |done| _ = to.send(done)));
+    let id = give(wanted, "", "", link, Veil::default(), vec![], Box::new(move |done| _ = to.send(done)));
     let done = from.recv_timeout(Duration::from_secs(seconds)).unwrap_or_else(|_| {
         if let Some(id) = id {
             let mut now = helper();
@@ -484,10 +552,19 @@ pub fn call(tool: &str, folder: &Path, name: &str, data: Value, reply: Reply) {
             cancel(|job| job.tool == tool && job.ask == id, |one| one.tool == tool && one.ask == id);
             Ok(Value::Null)
         }
+        "ai.used" => {
+            let ask = data["id"].as_str().unwrap_or_default();
+            let id = helper().jobs.iter().find(|(_, job)| job.tool == tool && job.ask == ask).map(|(id, _)| id.clone());
+            if let Some(id) = id {
+                let text = |name: &str| data[name].as_str().map(|text| cut(text, LONGEST));
+                used(&id, &data["n"], text("failed").map_or_else(|| Ok(json!(text("text").unwrap_or_default())), Err));
+            }
+            Ok(Value::Null)
+        }
         "ai.now" => with(|db| {
             let one = choose(db, tool, None)?;
             let (fixed, background) = picked(db, tool)?;
-            Ok(json!(one.map(|one| json!({ "id": one.id, "name": one.word("name"), "kind": one.word("kind"), "fast": one.model(true), "good": one.model(false), "fixed": fixed.as_ref() == Some(&one.id), "background": background }))))
+            Ok(json!(one.map(|one| json!({ "id": one.id, "name": one.word("name"), "kind": one.word("kind"), "fast": one.model(true), "good": one.model(false), "tools": one.hands(), "fixed": fixed.as_ref() == Some(&one.id), "background": background }))))
         }),
         "ai.links" => with(|db| Ok(links(db)?.iter().map(|one| json!({ "id": one.id, "name": one.word("name"), "kind": one.word("kind") })).collect())),
         "ai.choose" => with(|db| pick(db, tool, data["link"].as_str()).map(|()| Value::Null)),
@@ -515,6 +592,10 @@ fn ask(tool: &str, folder: &Path, data: Value, reply: Reply) {
     if helper().later.iter().filter(|one| one.tool == tool).count() >= MOST_WAITING {
         return refuse(reply, "busy");
     }
+    let own = match functions(&data["tools"]) {
+        Ok(own) => !own.is_empty(),
+        Err(why) => return reply(Err(Trouble::from(why).line())),
+    };
     let named = data["link"].as_str();
     let found = with(|db| {
         let Some(link) = choose(db, tool, named)? else { return Ok(Err("none")) };
@@ -530,6 +611,10 @@ fn ask(tool: &str, folder: &Path, data: Value, reply: Reply) {
         Ok(Err(why)) => return refuse(reply, why),
         Err(error) => return reply(Err(error)),
     };
+    if own && !link.hands() {
+        return refuse(reply, "tools");
+    }
+    let spare = spare.filter(|one| !own || one.hands());
     let ask = data["id"].as_str().unwrap_or_default().to_owned();
     let mine = tool.to_owned();
     let go = move || send(mine, link, spare, data, reply);
@@ -550,6 +635,7 @@ fn veiled(link: &Link, data: &Value) -> (Veil, Value, Value) {
     if near || !with(veils).unwrap_or(true) {
         return (veil, system, turns);
     }
+    veil.on = true;
     let asked = veil.hide(system.as_str().unwrap_or_default());
     for turn in turns.as_array_mut().into_iter().flatten() {
         if let Some(text) = turn["text"].as_str() {
@@ -570,7 +656,11 @@ fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply
     let own = named.is_empty() || named == link.id;
     let model = data["model"].as_str().filter(|one| own && !one.is_empty()).unwrap_or(link.model(data["size"] == "fast")).to_owned();
     let (veil, system, turns) = veiled(&link, &data);
-    let wanted = json!({ "do": "ask", "link": link.given(), "model": model, "system": system, "turns": turns, "keep": data["keep"], "session": data["session"] });
+    let wanted = json!({ "do": "ask", "link": link.given(), "model": model, "system": system, "turns": turns, "keep": data["keep"], "session": data["session"], "shape": data["shape"] });
+    let own = functions(&data["tools"]).unwrap_or_default();
+    let names: Vec<_> = own.iter().filter_map(|one| one["name"].as_str().map(str::to_owned)).collect();
+    let mut wanted = wanted;
+    wanted["tools"] = json!(own);
     let ask = data["id"].as_str().unwrap_or_default().to_owned();
     let (id, from) = (link.id.clone(), tool.clone());
     let finish: Finish = Box::new(move |done| {
@@ -586,12 +676,12 @@ fn send(tool: String, link: Link, spare: Option<Link>, data: Value, reply: Reply
                 send(tool, spare, None, data, reply);
             }
             (done, _) => {
-                reply(done.map(|value| json!({ "text": value["text"].as_str().unwrap_or_default(), "cut": value["cut"], "session": value["session"], "link": id })).map_err(|trouble| trouble.line()));
+                reply(done.map(|value| json!({ "text": value["text"].as_str().unwrap_or_default(), "data": value["data"], "cut": value["cut"], "session": value["session"], "link": id })).map_err(|trouble| trouble.line()));
                 turn(&tool);
             }
         }
     });
-    give(wanted, &from, &ask, &link.id, veil, finish);
+    give(wanted, &from, &ask, &link.id, veil, names, finish);
 }
 
 // ---- 界面来找 ----
@@ -775,6 +865,17 @@ mod tests {
         let all = usage_of(&db, 7).unwrap();
         assert_eq!((&all[0]["count"], &all[0]["failed"], &all[0]["sent"], &all[0]["cost"]), (&json!(2), &json!(1), &json!(11), &json!(0.5)));
         assert_eq!(state_of(&db).unwrap()["week"]["a.b"], 2);
+    }
+
+    #[test]
+    fn checks_the_functions_a_tool_hands_over() {
+        let good = functions(&json!([{ "name": "find_note", "describe": "Find", "input": { "type": "object" } }, { "name": "now" }])).unwrap();
+        assert_eq!((&good[0]["inputSchema"]["type"], &good[1]["inputSchema"]["type"], &good[0]["description"]), (&json!("object"), &json!("object"), &json!("Find")));
+        assert!(functions(&Value::Null).unwrap().is_empty());
+        for bad in [json!([{ "name": "a b" }]), json!([{ "name": "" }]), json!([{ "name": "a" }, { "name": "a" }]), json!([{ "name": "a", "input": { "type": "string" } }]), json!(vec![json!({ "name": "a" }); 33])] {
+            assert!(functions(&bad).is_err(), "{bad}");
+        }
+        assert!(cut(&"字".repeat(10), 10).starts_with("字字字\n") && cut("短", 10) == "短");
     }
 
     #[test]

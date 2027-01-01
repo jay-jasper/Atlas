@@ -18,7 +18,7 @@ final class Chooser: NSPanel {
     init(_ url: URL, _ from: String?, _ rules: Rules) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         (self.url, self.from) = (url, from)
-        (level, title, titlebarAppearsTransparent, isReleasedWhenClosed, hidesOnDeactivate, isMovableByWindowBackground) = (.floating, say("用哪个打开", "Open with"), true, false, false, true)
+        (level, title, titlebarAppearsTransparent, isReleasedWhenClosed, hidesOnDeactivate, isMovableByWindowBackground) = (.floating, say("打开方式", "Open with"), true, false, false, true)
         let words = NSTextField(labelWithString: url.absoluteString)
         (words.lineBreakMode, words.textColor, words.font) = (.byTruncatingMiddle, .secondaryLabelColor, .systemFont(ofSize: 12))
         words.widthAnchor.constraint(equalToConstant: 320).isActive = true
@@ -34,7 +34,7 @@ final class Chooser: NSPanel {
             row.heightAnchor.constraint(equalToConstant: 30).isActive = true
             rows.append(row)
         } }
-        (remember.title, remember.refusesFirstResponder) = (say("以后 \(url.host ?? "") 都用它", "Always for \(url.host ?? "")"), true)
+        (remember.title, remember.refusesFirstResponder) = (say("始终用它打开 \(url.host ?? "")", "Always for \(url.host ?? "")"), true)
         rows.append(remember)
         let all = NSStackView(views: rows)
         (all.orientation, all.alignment, all.spacing, all.edgeInsets) = (.vertical, .leading, 4, NSEdgeInsets(top: 34, left: 16, bottom: 14, right: 16))

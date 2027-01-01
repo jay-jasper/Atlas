@@ -9,9 +9,9 @@ const FEET = 15 * 60;
 const KEYS = (): [string, string][] => {
   const label = (key: string) => keymap.label(key);
   return [
-    ["↑ ↓", say("选一件事", "Select a to-do")], [say("空格", "Space"), say("做完了", "Mark as done")], [say("回车", "Return"), say("打开它", "Open it")], ["T", say("挪到今天", "Move to today")],
-    ["M", say("挪到明天", "Move to tomorrow")], ["D", say("选日子和几点", "Pick a day and time")], [`${label("ctrl+[")} ${label("ctrl+]")}`, say("提前、推后一天", "A day earlier or later")], [`${label("alt+up")} ${label("alt+down")}`, say("换先后，有钟点的早晚一刻", "Reorder, or shift by 15 min")],
-    ["C", say("放进日历", "Add to Calendar")], [label("backspace"), say("删掉", "Delete")], [label("mod+n"), say("写一件新的", "Write a new one")], [label("mod+z"), say("撤销", "Undo")],
+    ["↑ ↓", say("选择待办", "Select a to-do")], [say("空格", "Space"), say("标为完成", "Mark as done")], [say("回车", "Return"), say("打开", "Open")], ["T", say("移到今天", "Move to today")],
+    ["M", say("移到明天", "Move to tomorrow")], ["D", say("设置日期和时间", "Set date and time")], [`${label("ctrl+[")} ${label("ctrl+]")}`, say("提前或推后一天", "A day earlier or later")], [`${label("alt+up")} ${label("alt+down")}`, say("调整顺序；有时间的提前或推后 15 分钟", "Reorder, or shift a timed one by 15 min")],
+    ["C", say("添加到日历", "Add to Calendar")], [label("backspace"), say("删除", "Delete")], [label("mod+n"), say("新建待办", "New to-do")], [label("mod+z"), say("撤销", "Undo")],
   ];
 };
 
@@ -19,9 +19,9 @@ export function Habits() {
   const morning = () => Number(of("morning")) || 0;
   const ahead = () => Number(of("ahead")) || 0;
   const marks = () => [
-    ...(morning() ? [{ at: morning(), rings: true, title: say("今天有 2 件没定几点的", "2 to-dos without a time today"), note: say("买菜、回李老师的邮件", "Buy groceries, reply to Li") }] : []),
-    ...(ahead() ? [{ at: FEET - ahead(), rings: true, title: say("交周报", "Send the report"), note: say(`还有 ${ahead()} 分钟`, `In ${ahead()} min`) }] : []),
-    { at: FEET, rings: !ahead(), title: say("交周报", "Send the report"), note: ahead() ? say("到点了，不再响", "Due. No second reminder") : say("到点提醒", "Reminds you now") },
+    ...(morning() ? [{ at: morning(), rings: true, title: say("今天有 2 件待办未设置时间", "Without a time today: 2"), note: say("买菜、回李老师的邮件", "Buy groceries, reply to Li") }] : []),
+    ...(ahead() ? [{ at: FEET - ahead(), rings: true, title: say("交周报", "Send the report"), note: say(`${ahead()} 分钟后`, `In ${ahead()} min`) }] : []),
+    { at: FEET, rings: !ahead(), title: say("交周报", "Send the report"), note: ahead() ? say("时间到，不再提醒", "Due. No further reminder") : say("准时提醒", "Reminder at this time") },
   ];
   const choice = (id: string, label: string, options: [string, string, string][]) => (
     <Segments label={label} value={of(id)} options={options.map(([value, zh, en]) => ({ value, title: say(zh, en) }))} onChange={(next) => void saveSetting(id, next)} />
@@ -29,7 +29,7 @@ export function Habits() {
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ width: "100%", maxWidth: 680, alignSelf: "center", paddingHorizontal: 28, paddingTop: 10, paddingBottom: 32, gap: 26 }}>
-        <View accessible accessibilityLabel={say(`一天里会提醒的时候：${marks().filter((m) => m.rings).map((m) => pad(m.at)).join("、")}`, `Reminders in a day: ${marks().filter((m) => m.rings).map((m) => pad(m.at)).join(", ")}`)} style={{ paddingVertical: 6 }}>
+        <View accessible accessibilityLabel={say(`一天中的提醒时间：${marks().filter((m) => m.rings).map((m) => pad(m.at)).join("、")}`, `Reminder times: ${marks().filter((m) => m.rings).map((m) => pad(m.at)).join(", ")}`)} style={{ paddingVertical: 6 }}>
           <Each of={marks()} key={(m) => `${m.at} ${m.rings}`}>
             {(mark, i) => (
               <View style={{ height: 62, flexDirection: "row" }}>
@@ -47,23 +47,23 @@ export function Habits() {
           </Each>
         </View>
         <SettingGroup title={say("提醒", "Reminders")}>
-          <SettingRow title={say("写了几点的", "To-dos with a time")} note={say("提前这么久响一次", "Rings once, this long before")}>{choice("ahead", say("提前多久提醒", "Remind me ahead"), [["0", "到点", "On time"], ["5", "5 分钟", "5 min"], ["10", "10 分钟", "10 min"], ["30", "半小时", "30 min"]])}</SettingRow>
-          <SettingRow title={say("没写几点的", "To-dos without a time")} note={say("每天早上一起说一遍，过期的也算", "Listed together each morning, late ones too")}>{choice("morning", say("早上几点说一遍", "Morning summary"), [["off", "不用", "Off"], ["480", "8 点", "8 am"], ["540", "9 点", "9 am"], ["600", "10 点", "10 am"]])}</SettingRow>
+          <SettingRow title={say("有时间的待办", "To-dos with a time")} note={say("提前提醒一次", "One reminder, this long before")}>{choice("ahead", say("提前提醒", "Remind me early"), [["0", "准时", "On time"], ["5", "5 分钟", "5 min"], ["10", "10 分钟", "10 min"], ["30", "30 分钟", "30 min"]])}</SettingRow>
+          <SettingRow title={say("没有时间的待办", "To-dos without a time")} note={say("每天早上汇总提醒，包括已过期的", "Listed together each morning, including overdue ones")}>{choice("morning", say("早间汇总时间", "Morning summary"), [["off", "关闭", "Off"], ["480", "8 点", "8 am"], ["540", "9 点", "9 am"], ["600", "10 点", "10 am"]])}</SettingRow>
         </SettingGroup>
         <If when={mac}>
-          <SettingGroup title={say("收进来的", "Collected items")}>
-            <SettingRow title={say("记下从哪来", "Remember where it came from")} note={of("source") === "page" ? say("第一次从浏览器收东西时，系统会问能不能让 Atlas 控制它。火狐问不到网址，只记应用", "macOS asks to let Atlas control your browser the first time. Firefox can’t share its page, so only the app is kept") : of("source") === "off" ? say("只留内容，点不回去", "Keeps only the content") : say("点一下回到那个应用", "One click takes you back to that app")}>{choice("source", say("记下从哪来", "Remember where it came from"), [["app", "应用", "App"], ["page", "应用和网页", "App and page"], ["off", "不记", "Off"]])}</SettingRow>
+          <SettingGroup title={say("收集的内容", "Collected items")}>
+            <SettingRow title={say("记录来源", "Save the source")} note={of("source") === "page" ? say("首次从浏览器收集内容时，系统会询问是否允许 Atlas 控制浏览器。Firefox 无法提供网址，仅记录应用", "The first time, macOS asks to let Atlas control your browser. Firefox can’t share its page, so only the app is saved") : of("source") === "off" ? say("仅保留内容，无法返回来源", "Keeps only the content, with no link back") : say("点击即可返回来源应用", "Click to go back to that app")}>{choice("source", say("记录来源", "Save the source"), [["app", "应用", "App"], ["page", "应用和网页", "App and page"], ["off", "不记录", "Off"]])}</SettingRow>
           </SettingGroup>
-          <SettingGroup title={say("系统的提醒事项", "Apple Reminders")}>
-            <SettingRow title={say("把没做完的也列在这里", "Show what’s left there")} note={say("和待办排在一起，能打勾。只看不存，也不同步；到点由它自己提醒", "Listed with your to-dos so you can tick them off. Not saved or synced, and Reminders still does the reminding")}><Toggle bare label={say("列出系统的提醒事项", "Show Apple Reminders")} value={wanted()} onChange={(on) => perform(() => turn(on))} /></SettingRow>
-            <If when={wanted() && allowed() === false}><SettingRow title={say("还没有允许", "Not allowed yet")} note={say("要你允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={say("允许", "Allow")} onPress={() => perform(allow)} /></SettingRow></If>
+          <SettingGroup title={say("系统提醒事项", "Apple Reminders")}>
+            <SettingRow title={say("显示未完成的项目", "Show incomplete items")} note={say("与待办一起显示，可以勾选。不会保存或同步，仍由“提醒事项”负责提醒", "Shown with your to-dos so you can check them off. They aren’t saved or synced, and Reminders still sends the reminders")}><Toggle bare label={say("显示系统提醒事项", "Show Apple Reminders")} value={wanted()} onChange={(on) => perform(() => turn(on))} /></SettingRow>
+            <If when={wanted() && allowed() === false}><SettingRow title={say("尚未允许", "Not allowed yet")} note={say("需要允许 Atlas 读写提醒事项", "Allow Atlas to use Reminders")}><Act strong title={say("允许", "Allow")} onPress={() => perform(allow)} /></SettingRow></If>
           </SettingGroup>
         </If>
-        <SettingGroup title={say("做完的", "Finished")}>
-          <SettingRow title={say("留多久", "Keep for")} note={of("keep") === "all" ? say("一直能翻回来看", "You can always look back") : say("到期的每天清一次，找不回来", "Older ones are cleared daily and can’t be recovered")}>{choice("keep", say("做完的留多久", "Keep finished to-dos"), [["all", "一直留着", "Forever"], ["90", "三个月", "3 months"], ["30", "一个月", "1 month"]])}</SettingRow>
+        <SettingGroup title={say("已完成的待办", "Completed")}>
+          <SettingRow title={say("保留时长", "Keep for")} note={of("keep") === "all" ? say("随时可以查看", "You can look back at any time") : say("超过期限的每天清理一次，无法恢复", "Older ones are deleted daily and can’t be recovered")}>{choice("keep", say("保留已完成的待办", "Keep completed to-dos"), [["all", "永久", "Forever"], ["90", "三个月", "3 months"], ["30", "一个月", "1 month"]])}</SettingRow>
         </SettingGroup>
         <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
-        <SettingGroup title={say("在时间轴里用键盘", "Keyboard in the timeline")}>
+        <SettingGroup title={say("时间轴键盘操作", "Timeline keyboard shortcuts")}>
           <View style={{ paddingVertical: 10, flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
             <Each of={KEYS()} key={(k) => k[1]}>{(k) => <View style={{ width: "50%", paddingRight: 12, gap: 10, flexDirection: "row", alignItems: "center" }}><Text style={{ width: 62, fontSize: 12, fontWeight: 600, color: page().text }}>{k()[0]}</Text><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{k()[1]}</Text></View>}</Each>
           </View>

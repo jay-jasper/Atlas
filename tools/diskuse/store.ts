@@ -76,7 +76,7 @@ function finder(what: "twins" | "large") {
           one = undefined;
           flush();
           state.set("stopped");
-          problem.set(why || say("找到一半停了", "It stopped partway"));
+          problem.set(why || say("查找中断", "The search stopped partway"));
         },
       };
       one = what === "twins" ? atlas.same(chosen(), { ...on, found: (group) => { waiting.groups.push(group); soon(); } }) : atlas.large(chosen(), { ...on, found: (row) => { waiting.large.push(row); soon(); } });
@@ -86,7 +86,7 @@ function finder(what: "twins" | "large") {
     async trash() {
       const paths = Object.keys(picked());
       if (moving() || state() === "going" || !paths.length) return;
-      if (!one) throw new Error(say("要重新找一遍才能动", "Search again first"));
+      if (!one) throw new Error(say("请先重新查找", "Search again first"));
       const [mine, before, rows] = [one, count(), files()];
       result.set(null);
       moving.set(true);

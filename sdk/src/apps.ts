@@ -44,6 +44,7 @@ export interface Signer {
 export type Inner = "extension" | "login" | "helper" | "background";
 /** 应用自己（`what` 是 `app`），或者它留下的一项。 */
 export interface Leftover {
+  /** 文件在哪。Windows 上也可能是注册表项 `HKCU\…`、`HKLM\…`：不是文件，不能给 `files` 里的函数。 */
   path: string;
   what: "app" | "data" | "cache" | "logs" | "settings" | "scripts" | "web" | "window" | "login" | "helper";
   /** 一定是它的、多半是它的、还有别的应用在用。 */
@@ -60,19 +61,19 @@ export interface Leftover {
   dear?: "games" | "machines" | "models" | "browser";
   /** 没权限看里面的没有。 */
   size?: number;
-  /** 移走要管理员密码。 */
+  /** 移走要管理员密码。Windows 上，应用自己由卸载程序去要；别的不提权，动不了。 */
   admin: boolean;
 }
 export interface Leftovers {
   items: Leftover[];
-  /** 有没有用上 Homebrew 的公开清单。 */
+  /** 有没有用上 Homebrew 的公开清单。Windows 上没有，一直是 `false`。 */
   list: boolean;
   /** 有 `token` 就是 Homebrew 装的，应用要让它自己卸；只有 `why` 是查不清，也不替用户卸。`command` 给用户自己到终端里运行。 */
   brew?: { token: string; why?: undefined; command: string } | { token?: undefined; why: "room" | "many" | "sameName" | "unreadable"; command: string };
 }
 /** 移走时一项一项说。`asking` 是系统正在问管理员密码；`why` 和 `AtlasError` 的写法一样，用 `why()` 写成话。 */
 export type Removing = { moved: string } | { failed: string; why: string } | { asking: true };
-/** 卸过的一次，废纸篓里还有东西的才在。 */
+/** 卸过的一次，废纸篓里还有东西的才在。Windows 上只有应用留下的，没有应用自己；注册表项算导出的那一份。 */
 export interface Removed {
   id: string;
   name: string;
@@ -92,8 +93,8 @@ export interface AppUpdate {
   /** `unlike` 是编号方式不同，比不出来；`none` 没有地方可查；`failed` 没问成。 */
   state: "newer" | "same" | "unlike" | "none" | "failed";
   found?: string;
-  /** 从哪查到的：App Store、应用自己的更新单、GitHub、它自己的网站、Homebrew 的清单。 */
-  from?: "store" | "feed" | "github" | "site" | "homebrew";
+  /** 从哪查到的：App Store、应用自己的更新单、GitHub、它自己的网站、Homebrew 的清单，Windows 上是 `winget`。 */
+  from?: "store" | "feed" | "github" | "site" | "homebrew" | "winget";
   /** 去哪更新：打开网址、打开应用让它自己更新、或者一条给用户的命令。 */
   go?: { open?: string; launch?: string; copy?: string };
   /** 签名的开发者编号。和上次看时不一样，值得提醒。 */
@@ -188,20 +189,21 @@ export const apps = {
   details: (paths: string[], options: { icon?: number; size?: boolean }, heard: (some: { path: string; size?: number; icon?: string }[]) => void): Job<void> => job("apps.details", { paths, ...options }, { onSay: (some) => heard(some as { path: string }[]) }),
   /** 一个应用的编号、版本、谁签的名。 */
   info: (path: string) => call<AppInfo>("apps.info", { path }),
-  /** 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`，只有 Mac。 */
+  /** 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`。Windows 上问 `winget`，没装抛 `unsupported: winget`；对不上哪个应用的，`path` 写成 `winget:编号`。 */
   updates: (heard: { start?: (what: { count: number; brew: boolean }) => void; found: (some: AppUpdate[]) => void }): Job<void> =>
     job("apps.updates", {}, { onSay: (what) => (Array.isArray(what) ? heard.found(what as AppUpdate[]) : heard.start?.(what as { count: number; brew: boolean })) }),
 
-  /** 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面三个也是。只有 Mac。 */
+  /** 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准，只有 Mac 有。Windows 上还找注册表项。要 `apps.remove`，下面两个也是。 */
   leftovers: (app: string, options: { list?: boolean } = {}): Job<Leftovers> => job("apps.leftovers", { app, ...options }),
   /**
-   * 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。
-   * Windows 上是运行它自带的卸载程序，等用户点完；`paths` 只写它自己，放不回去。
+   * 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的，只写应用自己不用先找。返回应用是不是没了。
+   * Windows 上，应用自己由它自带的卸载程序卸，等用户点完，放不回去；没卸掉的话别的都不动。
+   * 它留下的文件进回收站，注册表项先导出一份再删，这些能放回去。装它的文件夹和快捷方式要和应用一起写；要管理员的动不了。
    */
   remove: (app: string, paths: string[], heard?: (what: Removing) => void): Job<boolean> => job("apps.remove", { app, paths }, { onSay: (what) => heard?.(what as Removing) }),
-  /** 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。只有 Mac。 */
+  /** 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。Windows 上只放回应用留下的，应用要重新装。 */
   putBack: (id: string) => job<{ back: number; lost: number; taken: number; stuck: number }>("apps.putBack", { id }),
-  /** 这个工具卸过的，新的在前。只有 Mac。 */
+  /** 这个工具卸过、还能放回东西的，新的在前。要 `apps.read`。 */
   removed: () => call<Removed[]>("apps.removed"),
 
   /** 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。从这里到 `install` 都只有 Mac。 */

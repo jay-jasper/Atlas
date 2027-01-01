@@ -5,15 +5,15 @@
     "en": "Key sounds"
   },
   "summary": {
-    "zh": "打字时有机械键盘的声音，按下和抬起不一样",
+    "zh": "打字时播放机械键盘的声音，按下和松开各不相同",
     "en": "Mechanical keyboard sounds while you type, different for press and release"
   },
   "about": {
-    "zh": "打字时有机械键盘的声音，按下和抬起不一样。\n\n它只知道有键按下，不记是哪个键，在密码框里不出声。Mac 上要系统的“输入监控”权限。",
-    "en": "Hear a mechanical keyboard as you type, with different sounds for pressing and releasing.\n\nIt doesn’t record which keys you press, and stays silent in password fields. On a Mac it needs the Input Monitoring permission."
+    "zh": "打字时播放机械键盘的声音，按下和松开各不相同。\n\n声音由 Atlas 播放，工具无法得知你按了哪些键。在密码框里不出声。在 Mac 上需要系统的“辅助功能”权限。",
+    "en": "Hear a mechanical keyboard as you type, with different sounds for pressing and releasing.\n\nAtlas plays the sounds, so the tool can’t see which keys you press. It stays silent in password fields. On a Mac it needs the Accessibility permission."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.9",
   "category": "audio",
   "platforms": [
     "macos",
@@ -59,10 +59,36 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "setup",
+    "note": {
+      "zh": "点击打开设置，中键打开或关闭。打开后在图标上滚动可以调节音量，关闭时图标为灰色。右键选择音色和试听",
+      "en": "Click for settings, middle-click to turn key sounds on or off. While they’re on, scroll on the icon to change the volume. The icon is gray while they’re off. Right-click to choose a sound or play a sample"
+    },
+    "hears": [
+      "scroll",
+      "middle"
+    ],
+    "menu": [
+      {
+        "command": "toggle",
+        "symbol": "power"
+      },
+      {
+        "command": "setup",
+        "title": {
+          "zh": "设置",
+          "en": "Settings"
+        },
+        "symbol": "gearshape"
+      }
+    ]
+  },
   "permissions": {
-    "program": {
-      "zh": "知道你按了键就放声音，不记按了什么；Mac 上要系统的“输入监控”",
-      "en": "Plays a sound when you press a key and doesn’t record which. On a Mac, needs Input Monitoring"
+    "input.sound": {
+      "zh": "在你按键时播放声音，工具无法得知按了哪个键；在 Mac 上需要系统的“辅助功能”权限",
+      "en": "Plays a sound when you press a key. The tool can’t see which one. On a Mac, needs Accessibility."
     }
   }
 }

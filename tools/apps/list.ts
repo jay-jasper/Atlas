@@ -13,7 +13,7 @@ export interface Update extends Omit<AppUpdate, "id" | "from"> {
   /** 签名的开发者和上次看时不是同一个。 */
   signer?: boolean;
 }
-/** 没有 `id` 的是用 Homebrew 装的命令行程序，只能更新。 */
+/** 没有 `id` 的是用 Homebrew 装的命令行程序，或者 winget 里对不上哪个应用的，只能更新。 */
 export interface Row extends Omit<App, "id" | "running" | "find">, Partial<Pick<App, "id" | "running" | "find">> {
   update?: Update;
 }
@@ -32,11 +32,13 @@ export const isIgnored = (row: Pick<Row, "id">, quiet: Quiet) => row.id !== unde
 export const isSkipped = (row: Pick<Row, "path" | "update">, quiet: Quiet) => row.update?.found !== undefined && quiet.skipped[row.path] === row.update.found;
 export const hasNewer = (row: Row, quiet: Quiet) => row.update?.state === "newer" && !isIgnored(row, quiet) && !isSkipped(row, quiet);
 
+/** 不在应用列表里，只知道能更新。 */
+export const isLoose = (path: string) => /^(brew|winget):/.test(path);
 /** 每个应用一行，加上能更新的命令行程序。查完以后自己更新过的，那条就不算数了。 */
 export function merge(apps: App[], found: Record<string, Update>): Row[] {
   return [
     ...apps.map((a) => ({ ...a, update: found[a.path]?.version === a.version ? found[a.path] : undefined })),
-    ...Object.values(found).filter((u) => u.path.startsWith("brew:")).map((u) => ({ path: u.path, name: u.name, version: u.version, update: u })),
+    ...Object.values(found).filter((u) => isLoose(u.path)).map((u) => ({ path: u.path, name: u.name, version: u.version, update: u })),
   ];
 }
 export function rows(all: Row[], { which, text, by, down }: Wanted, quiet: Quiet = NOBODY): Row[] {
@@ -68,6 +70,12 @@ export function brewLine(all: Row[]): string {
   const some = (start: string) => all.flatMap(({ update }) => (update?.go?.copy?.startsWith(start) ? [update.go.copy.slice(start.length)] : []));
   const [casks, plain] = [some("brew upgrade --cask "), some("brew upgrade ").filter((name) => !name.startsWith("--cask "))];
   return [casks.length ? `brew upgrade --cask ${casks.join(" ")}` : "", plain.length ? `brew upgrade ${plain.join(" ")}` : ""].filter(Boolean).join(" && ");
+}
+
+/** 一次更新全部 winget 查到的。只有一个就用它自己那条；几个的写法从 winget 1.4 起有，一次最多 128 个。 */
+export function wingetLine(all: Row[]): string {
+  const some = all.flatMap(({ update }) => update?.go?.copy ?? []).filter((line) => line.startsWith("winget upgrade --id "));
+  return some.length < 2 ? (some[0] ?? "") : `winget upgrade ${some.slice(0, 128).map((line) => line.split(" ")[3]).join(" ")} --source winget`;
 }
 
 export function ago(at: number | undefined, now = Date.now()): string {

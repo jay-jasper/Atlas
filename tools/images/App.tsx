@@ -1,6 +1,9 @@
 import { say, tool } from "atlas-sdk";
+import { keepBar } from "../shared/fileBar";
 import { Bench } from "./Bench";
-import { begin } from "./work";
+import { begin, dropped } from "./work";
+
+keepBar(dropped);
 
 // 三条命令进同一个窗口，换活不用重新选图
 tool({

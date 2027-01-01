@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::permissions;
 
 /// Atlas 提供的接口版本：主版本、次版本。
-pub const API: (u32, u32) = (1, 8);
+pub const API: (u32, u32) = (1, 9);
 const MAX_ON_HOME: usize = 3;
 pub const MAX_PICTURES: usize = 6;
 /// 卡片里最多几条命令，几行内容。
@@ -107,9 +107,9 @@ const NAMES: &[(&str, &str)] = &[
     ("The Trash", "The Recycle Bin"), ("Empty Trash", "Empty Recycle Bin"),
     ("这台 Mac", "这台电脑"), ("this Mac", "this PC"),
     ("your Mac", "your PC"), ("Your Mac", "Your PC"),
-    ("登录项", "启动应用"), ("login items", "startup apps"),
+    ("登录项", "启动应用"), ("login items", "startup apps"), ("Login Items", "Startup Apps"),
     ("文本编辑", "记事本"), ("TextEdit", "Notepad"),
-    ("菜单栏图标", "托盘图标"), ("从菜单栏", "从托盘"), ("在菜单栏里", "在托盘里"), ("menu bar icon", "tray icon"), ("Menu bar icon", "Tray icon"), ("from Menu Bar", "from the Tray"), ("in the menu bar", "in the tray"),
+    ("菜单栏图标", "托盘图标"), ("从菜单栏", "从托盘"), ("在菜单栏", "在托盘"), ("menu bar icon", "tray icon"), ("Menu bar icon", "Tray icon"), ("from menu bar", "from the tray"), ("in the menu bar", "in the tray"),
     ("macOS", "Windows"),
 ];
 /// 只有 Mac 能用的不换，不然“要 macOS”会变成“要 Windows”。
@@ -508,6 +508,8 @@ pub struct MenuItem {
     pub on: bool,
     pub off: bool,
     pub items: Vec<Entry>,
+    /// 只在这些系统上有这一项，不写就是都有。
+    pub platforms: Vec<String>,
 }
 
 /// 一层最多几项，最多几层。只防写错了的，正常用不会碰到。
@@ -520,7 +522,8 @@ pub fn menu(all: &[Entry], wanted: &[String]) -> Vec<Value> {
 }
 fn menu_at(all: &[Entry], wanted: &[String], deep: usize) -> Vec<Value> {
     let short = |text: &str, most: usize| text.chars().take(most).collect::<String>();
-    all.iter().take(MENU).map(|one| match one {
+    let here = |one: &&Entry| !matches!(one, Entry::Item(item) if !runs_here(&item.platforms));
+    all.iter().filter(here).take(MENU).map(|one| match one {
         Entry::Name(name) if name == "-" => json!({}),
         Entry::Name(name) => json!({ "command": name }),
         Entry::Item(item) => json!({
@@ -538,6 +541,7 @@ fn menu_fault<'a>(all: &'a [Entry], has: &std::collections::HashSet<String>, dee
     }
     all.iter().find_map(|one| match one {
         Entry::Name(name) => (name != "-" && !has.contains(name)).then_some(name.as_str()),
+        Entry::Item(item) if item.platforms.iter().any(|p| !SYSTEMS.contains(&p.as_str())) => Some("platforms"),
         Entry::Item(item) if !item.command.is_empty() => (!has.contains(&item.command)).then_some(&item.command),
         Entry::Item(item) if item.title.is_empty() => Some("title"),
         Entry::Item(item) if !item.items.is_empty() && deep < 2 => Some("items"),
@@ -885,9 +889,13 @@ pub mod tests {
         for good in [json!([{ "id": "a", "title": "一" }]), json!([{ "title": "一", "items": [{ "title": "二", "items": ["list"] }] }])] {
             assert!(with(good).is_ok());
         }
-        // 没有的命令、没有字的、套得没完的
+        // 别的系统才有的那一项不显示
+        let other = if cfg!(windows) { "macos" } else { "windows" };
+        let split = with(json!(["list", { "title": "一", "id": "a", "platforms": [other] }, { "title": "二", "id": "b", "platforms": [std::env::consts::OS] }])).unwrap();
+        assert_eq!(menu(&split.menu_bar.unwrap().menu, &[]).iter().filter_map(|one| one["id"].as_str()).collect::<Vec<_>>(), ["b"]);
+        // 没有的命令、没有字的、套得没完的、没有的系统
         let deep = (0..DEEP).fold(json!(["list"]), |inner, _| json!([{ "title": "深", "items": inner }]));
-        for bad in [json!(["nope"]), json!([{ "symbol": "x" }]), deep] {
+        for bad in [json!(["nope"]), json!([{ "symbol": "x" }]), json!([{ "title": "一", "platforms": ["linux"] }]), deep] {
             assert_eq!(with(bad).unwrap_err().key, "manifest.menu");
         }
         // 运行时给的不报错，只留放得下的
@@ -978,7 +986,7 @@ pub mod tests {
         assert_eq!(key(with("/category", json!("games"))), "manifest.category");
         assert_eq!(key(with("/permissions", json!({ "keyboard.all": "看按键" }))), "manifest.permission");
         assert_eq!(key(with("/permissions", json!({ "windows.control": " " }))), "manifest.why");
-        assert_eq!(key(with("/atlasApi", json!("1.9"))), "manifest.newer");
+        assert_eq!(key(with("/atlasApi", json!("1.99"))), "manifest.newer");
         assert_eq!(key(with("/atlasApi", json!("2.0"))), "manifest.newer");
         assert_eq!(key(with("/atlasApi", json!("0.9"))), "manifest.api");
         assert_eq!(key(with("/version", json!("1.2"))), "manifest.version");

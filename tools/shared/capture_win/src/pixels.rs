@@ -21,7 +21,7 @@ pub fn ink(hex: &str) -> Option<Ink> {
     Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 fn broken() -> Problem {
-    Problem::new("不是能打开的图片", "Not an image that can be opened")
+    Problem::new("无法打开此图片", "This image can’t be opened")
 }
 
 impl Pixels {

@@ -5,11 +5,11 @@
     "en": "Sound feedback"
   },
   "summary": {
-    "zh": "工具做完或没做成时响一声",
-    "en": "A sound when a tool finishes or fails"
+    "zh": "工具完成或失败时播放提示音",
+    "en": "Play a sound when a tool finishes or fails"
   },
   "about": {
-    "zh": "工具做完了响一声，没做成是另一种声音，不用盯着看。\n\n用的是系统自带的提示音。",
+    "zh": "工具完成时播放提示音，失败时播放另一种声音，无需一直盯着屏幕。\n\n使用系统自带的提示音。",
     "en": "Hear a sound when a tool finishes, and a different one when it fails, so you don’t have to watch.\n\nIt uses the alert sounds that come with your computer."
   },
   "version": "1.0.0",
@@ -44,8 +44,8 @@
   ],
   "permissions": {
     "activity.read": {
-      "zh": "知道别的工具做完没有，不知道是什么事",
-      "en": "Learns whether another tool succeeded or failed, not what it did"
+      "zh": "获知其他工具是否完成，不知道具体内容",
+      "en": "Learns whether another tool finished or failed, not what it did"
     }
   }
 }

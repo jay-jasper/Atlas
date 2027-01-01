@@ -48,7 +48,7 @@ func size(_ url: URL) -> Int { (try? FileManager.default.attributesOfItem(atPath
 func sizeText(_ bytes: Int) -> String { ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) }
 /// 省了多少，压缩类的都这么写。
 func saved(_ old: Int, _ new: Int) -> String {
-    say("\(sizeText(old)) 变成 \(sizeText(new))，小了 \(Int((100 * (1 - Double(new) / Double(max(old, 1)))).rounded()))%", "\(sizeText(old)) to \(sizeText(new)), \(Int((100 * (1 - Double(new) / Double(max(old, 1)))).rounded()))% smaller")
+    say("从 \(sizeText(old)) 缩小到 \(sizeText(new))，减少 \(Int((100 * (1 - Double(new) / Double(max(old, 1)))).rounded()))%", "\(sizeText(old)) to \(sizeText(new)), \(Int((100 * (1 - Double(new) / Double(max(old, 1)))).rounded()))% smaller")
 }
 
 private var stopping: DispatchSourceSignal?

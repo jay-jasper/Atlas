@@ -53,14 +53,14 @@ async function shown(start = items, more: Record<string, unknown> = {}) {
 test("刚打开什么都没选；只看某个应用的、某一类的，能叠着筛", async () => {
   const { app, asked, chosen } = await shown();
   expect(chosen()).toEqual([]);
-  expect(app.shows("4 条，一共占 5 KB")).toBe(true);
-  await app.press("role:button[从Figma复制的]");
+  expect(app.shows("4 条，共 5 KB")).toBe(true);
+  await app.press("role:button[来自Figma]");
   await app.waitUntil(() => app.count("role:option") === 1);
   expect(asked.at(-1)!.params).toContain("b");
   await app.press("role:button[颜色]");
   await app.waitUntil(() => asked.at(-1)!.params.includes("color"));
   expect(asked.at(-1)!.params).toContain("b");
-  await app.press("role:button[从Figma复制的]");
+  await app.press("role:button[来自Figma]");
   await app.waitUntil(() => !asked.at(-1)!.params.includes("b"));
   expect(asked.at(-1)!.params).toContain("color");
 });
@@ -73,7 +73,7 @@ test("⌘ 点多选，照点的先后；全选是从旧到新", async () => {
   await app.press("role:option[第四条]");
   await app.keyboard.up("mod");
   expect(chosen()).toEqual(["第一条", "第四条"]);
-  expect(app.shows("选了 2 条")).toBe(true);
+  expect(app.shows("已选择 2 条")).toBe(true);
   await app.press("role:button[合并复制]");
   expect(did).toEqual(['{"ids":["1","4"]}']);
   await app.keyboard.press("mod+a");
@@ -96,9 +96,9 @@ test("设置：Atlas 叫它打开就到这一页；点了就存，去掉应用�
   await app.press("role:radio[侧边竖条]");
   await app.press("role:radio[1 周]");
   await app.press("role:radio[512 MB]");
-  await app.press("role:button[去掉 密码]");
+  await app.press("role:button[移除 密码]");
   expect(saved()).toEqual([{ id: "look", value: "side" }, { id: "keep", value: "7" }, { id: "limit", value: 512 }, { id: "ignore", value: [] }]);
-  await app.press("role:button[加应用，从这些应用复制的]");
+  await app.press("role:button[添加应用，从以下应用复制的内容]");
   expect(app.host.calls().filter((one) => one.name === "settings.addApps").map((one) => one.data)).toEqual([{ id: "plainFrom" }]);
   await app.press("role:tab[全部]");
   await app.waitFor("role:option[第一条]");
@@ -106,7 +106,7 @@ test("设置：Atlas 叫它打开就到这一页；点了就存，去掉应用�
 
 test("超过 500 条：数字是全部的，翻到底接着读下一批", async () => {
   const { app, asked } = await shown(Array.from({ length: 1200 }, (_, i) => make(String(i + 1), "text", i ? `第 ${i + 1} 条` : "第一条")));
-  await app.waitFor("text:1200 条，一共占 5 KB");
+  await app.waitFor("text:1200 条，共 5 KB");
   const last = () => Number(/LIMIT (\d+)/.exec(asked.at(-1)!.sql)![1]);
   expect(last()).toBe(500);
   await app.wheel("role:listbox", { y: 100_000 });
@@ -136,17 +136,17 @@ test("不准替用户粘贴时，放进剪贴板再说明", async () => {
   await app.keyboard.press("enter");
   await app.waitUntil(() => did.length > 0);
   expect(did.map((one) => one.slice(0, 9))).toEqual(['{"id":"1"']);
-  expect(JSON.stringify(app.host.calls().filter((one) => one.name === "ui.toast"))).toContain("已经复制好了，按 ⌘V");
+  expect(JSON.stringify(app.host.calls().filter((one) => one.name === "ui.toast"))).toContain("内容已复制，请按 ⌘V");
 });
 
 test("右键和小窗能做的一样；放进新分组", async () => {
   const { app, did } = await shown();
   await app.rightClick("role:option[https://nsh.dev/docs]");
   const names = app.menu()!.map((one) => one.label).filter(Boolean);
-  for (const name of ["粘贴", "粘贴为纯文本", "打开链接", "置顶", "放进分组", "编辑后粘贴", "粘贴成 Markdown", "存成文字片段", "删除"]) expect(names).toContain(name);
-  await app.chooseMenuItem("放进分组");
+  for (const name of ["粘贴", "粘贴为纯文本", "打开链接", "置顶", "添加到分组", "编辑后粘贴", "粘贴为 Markdown", "存为文字片段", "删除"]) expect(names).toContain(name);
+  await app.chooseMenuItem("添加到分组");
   await app.chooseMenuItem("新建分组");
-  await app.type("label:分组的名字", "资料");
+  await app.type("label:分组名称", "资料");
   await app.keyboard.press("enter");
   await app.waitFor("role:tab[资料]");
   expect(did).toEqual(['分组 ["2"]']);
@@ -176,11 +176,11 @@ test("删错了能撤销；没撤销，下一次删的时候上一批才真的�
   const { app, did } = await shown();
   await app.press("role:option[第一条]");
   await app.keyboard.press("backspace");
-  await app.waitFor("text:删了 1 条");
+  await app.waitFor("text:已删除 1 条");
   expect([app.count("role:option"), did]).toEqual([3, []]);
   await app.keyboard.press("mod+z");
   await app.waitFor("role:option[第一条]");
-  expect(app.shows("删了 1 条")).toBe(false);
+  expect(app.shows("已删除 1 条")).toBe(false);
   await app.press("role:option[第一条]");
   await app.keyboard.press("backspace");
   await app.waitUntil(() => app.count("role:option") === 3);
@@ -194,9 +194,9 @@ test("空格看大图，再按收起；⌘C 复制选中的", async () => {
   const { app, did } = await shown();
   await app.press("role:option[第四条]");
   await app.keyboard.press("space");
-  await app.waitFor("role:button[关掉大图]");
+  await app.waitFor("role:button[关闭预览]");
   await app.keyboard.press("space");
-  await app.waitUntil(() => app.count("role:button[关掉大图]") === 0);
+  await app.waitUntil(() => app.count("role:button[关闭预览]") === 0);
   await app.keyboard.press("mod+c");
   await app.waitUntil(() => did.length > 0);
   expect(did[0]!.slice(0, 9)).toBe('{"id":"4"');
@@ -220,13 +220,13 @@ test("改短保留时间：会删东西就先说几条，点了才改；不删�
   await app.host.send("configure", null as never);
   await app.waitFor("role:radio[1 周]");
   await app.press("role:radio[1 周]");
-  await app.waitFor("text:这样改会马上删掉 2 条，找不回来");
+  await app.waitFor("text:更改后会立即删除 2 条，无法恢复");
   expect(saved()).toEqual([]);
-  await app.press("role:button[不改了]");
+  await app.press("role:button[取消]");
   await app.press("role:radio[1 年]");
   await app.waitUntil(() => saved().length === 1);
   await app.press("role:radio[1 周]");
-  await app.press("role:button[改，并删掉]");
+  await app.press("role:button[更改并删除]");
   await app.waitUntil(() => saved().length === 2);
   expect(saved()).toEqual([{ id: "keep", value: "365" }, { id: "keep", value: "7" }]);
 });
@@ -245,4 +245,11 @@ test("总是纯文本：文字去掉格式，几条一起也算；图片和文�
   await app.press("role:button[合并粘贴]");
   await app.waitUntil(() => did.length === 3);
   expect(did.map((one) => (JSON.parse(one.slice(3)) as { plain?: boolean }).plain ?? false)).toEqual([true, false, true]);
+});
+test("菜单栏中键：最近一条用纯文本粘贴", async () => {
+  const { app, did } = await shown();
+  await app.host.send("barMiddle", {} as never);
+  await app.waitUntil(() => did.some((one) => one.startsWith("粘贴 ")));
+  const pasted = JSON.parse(did.find((one) => one.startsWith("粘贴 "))!.slice(3));
+  expect([pasted.id, pasted.plain]).toEqual(["1", true]);
 });

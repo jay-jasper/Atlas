@@ -57,7 +57,7 @@ final class Voice: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         guard let device = microphones().first(where: { $0.uniqueID == id }) ?? AVCaptureDevice.default(for: .audio) else { throw Problem("没有找到麦克风", "No microphone found") }
         super.init()
         let (input, output) = (try AVCaptureDeviceInput(device: device), AVCaptureAudioDataOutput())
-        guard session.canAddInput(input), session.canAddOutput(output) else { throw Problem("“\(device.localizedName)”现在用不了", "“\(device.localizedName)” isn’t available right now") }
+        guard session.canAddInput(input), session.canAddOutput(output) else { throw Problem("“\(device.localizedName)”目前不可用", "“\(device.localizedName)” isn’t available right now") }
         session.addInput(input)
         output.setSampleBufferDelegate(self, queue: DispatchQueue(label: "voice"))
         session.addOutput(output)
@@ -130,7 +130,7 @@ final class Aim: NSView {
     private unowned let ready: Ready
     private let place: CGRect
     private var (hold, from, old, moved): (Grip?, CGPoint, CGRect?, Bool) = (nil, .zero, nil, false)
-    private lazy var size = Knob("chevron.down", name: say("换大小", "Change size")) { [unowned self] in self.ready.sizes($0) }
+    private lazy var size = Knob("chevron.down", name: say("更改大小", "Change size")) { [unowned self] in self.ready.sizes($0) }
     init(_ ready: Ready, _ place: CGRect) {
         (self.ready, self.place) = (ready, place)
         super.init(frame: CGRect(origin: .zero, size: place.size))
@@ -196,7 +196,7 @@ final class Aim: NSView {
     /// 还没挑好时写一句该怎么做。
     private func words() {
         guard ready.shown == nil, place == ready.home.frame else { return }
-        let text = NSAttributedString(string: ready.kind == .window ? say("点一下要录的窗口", "Click the window to record") : say("拖出要录的一块", "Drag over the area to record"), attributes: [.font: NSFont.systemFont(ofSize: 22, weight: .semibold), .foregroundColor: NSColor.white])
+        let text = NSAttributedString(string: ready.kind == .window ? say("点击要录制的窗口", "Click the window to record") : say("拖动以选择录制区域", "Drag to select the area to record"), attributes: [.font: NSFont.systemFont(ofSize: 22, weight: .semibold), .foregroundColor: NSColor.white])
         text.draw(at: CGPoint(x: bounds.midX - text.size().width / 2, y: bounds.midY))
     }
     private func at(_ event: NSEvent) -> CGPoint { CGPoint(x: event.locationInWindow.x + place.minX, y: event.locationInWindow.y + place.minY) }
@@ -302,8 +302,8 @@ final class Ready: NSObject {
             options["sound"] = !(options["sound"] as? Bool ?? true)
             refresh()
         }
-        start = Knob("record.circle", say("开始", "Record"), name: say("开始录  ↩", "Record  ↩")) { [weak self] _ in self?.go() }
-        let close = Knob("xmark", name: say("不录了  ⎋", "Cancel  ⎋")) { [weak self] _ in self?.leave() }
+        start = Knob("record.circle", say("开始", "Record"), name: say("开始录制  ↩", "Record  ↩")) { [weak self] _ in self?.go() }
+        let close = Knob("xmark", name: say("取消  ⎋", "Cancel  ⎋")) { [weak self] _ in self?.leave() }
         let (glass, stack) = glassBar(kinds.map(\.1) + [hairline(), mic, meter, camera, sound, hairline(), start, close])
         bar.contentView = glass
         (bar.hasShadow, bar.isMovableByWindowBackground, bar.becomesKeyOnlyIfNeeded) = (true, true, true)
@@ -317,15 +317,15 @@ final class Ready: NSObject {
         guard let stack else { return }
         for (one, knob) in kinds { knob.show(one.symbol, one.name, strong: one == kind, faint: one != kind) }
         let on = { (key: String) in !(self.options[key] as? String ?? "").isEmpty }
-        let name = { (key: String, all: [AVCaptureDevice]) in all.first { $0.uniqueID == self.options[key] as? String }?.localizedName ?? say("选过的那个没接上", "Not connected") }
-        mic.show(on("mic") ? "mic.fill" : "mic.slash", on("mic") ? name("mic", Tool.microphones()) : say("不录说话", "No voice"), faint: !on("mic"))
+        let name = { (key: String, all: [AVCaptureDevice]) in all.first { $0.uniqueID == self.options[key] as? String }?.localizedName ?? say("所选设备未连接", "Not connected") }
+        mic.show(on("mic") ? "mic.fill" : "mic.slash", on("mic") ? name("mic", Tool.microphones()) : say("不录麦克风", "No microphone"), faint: !on("mic"))
         meter.isHidden = !on("mic")
         let bubble = on("camera")
-        camera.show(bubble ? "person.crop.circle.fill" : "person.crop.circle", bubble ? name("camera", Tool.cameras()) : say("不露脸", "No camera"), faint: !bubble)
-        camera.toolTip = bubble ? say("小窗放在哪，录出来就在哪；在外面的会靠到边上。录完还能挪", "The camera appears where the bubble is, kept inside the picture. You can move it later") : say("摄像头", "Camera")
+        camera.show(bubble ? "person.crop.circle.fill" : "person.crop.circle", bubble ? name("camera", Tool.cameras()) : say("不录摄像头", "No camera"), faint: !bubble)
+        camera.toolTip = bubble ? say("摄像头画面会录制在小窗所在的位置，超出范围时会移到边缘。录制后仍可移动。", "The camera is recorded where the bubble is, and moved to the edge if it’s outside the picture. You can still move it afterwards.") : say("摄像头", "Camera")
         let heard = options["sound"] as? Bool ?? true
         sound.show(heard ? "speaker.wave.2.fill" : "speaker.slash", faint: !heard)
-        sound.toolTip = heard ? say("录电脑的声音，点一下关掉", "Recording computer audio. Click to turn off") : say("不录电脑的声音，点一下打开", "Computer audio is off. Click to turn on")
+        sound.toolTip = heard ? say("正在录制电脑的声音，点击以关闭", "Recording computer audio. Click to turn off.") : say("未录制电脑的声音，点击以打开", "Computer audio is off. Click to turn on.")
         start.show("record.circle", say("开始", "Record"), strong: true, faint: target.area.isEmpty)
         start.contentTintColor = .systemRed
         let size = stack.fittingSize
@@ -360,8 +360,8 @@ final class Ready: NSObject {
         } }
         choices(view, [Choice(none, symbols.0, on: now.isEmpty, pick("")), .separator()] + all.map { Choice($0.localizedName, symbols.1, on: $0.uniqueID == now, pick($0.uniqueID)) })
     }
-    private func microphones(_ view: NSView) { devices(view, "mic", Tool.microphones(), none: say("不录说话", "No voice"), symbols: ("mic.slash", "mic")) { [weak self] in self?.listenIn(asked: true) } }
-    private func cameras(_ view: NSView) { devices(view, "camera", Tool.cameras(), none: say("不露脸", "No camera"), symbols: ("person.crop.circle", "web.camera")) { [weak self] in self?.see(asked: true) } }
+    private func microphones(_ view: NSView) { devices(view, "mic", Tool.microphones(), none: say("不录麦克风", "No microphone"), symbols: ("mic.slash", "mic")) { [weak self] in self?.listenIn(asked: true) } }
+    private func cameras(_ view: NSView) { devices(view, "camera", Tool.cameras(), none: say("不录摄像头", "No camera"), symbols: ("person.crop.circle", "web.camera")) { [weak self] in self?.see(asked: true) } }
     /// 常用的大小，按录出来的像素写。
     func sizes(_ view: NSView) {
         guard let box else { return }

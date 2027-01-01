@@ -52,10 +52,10 @@ test("附加条件对上了才做；没对上、没读到都不做，记下为�
   expect(yes.told).toEqual(["a "]);
   const no = await started({ rules: [rule("a", { kind: "wake" }, only)] }, { "system.battery": { plugged: false, percent: 50 } });
   await no.says("system.onWake", true);
-  expect([no.told, no.log().map((one) => [Boolean(one.skip), one.text])]).toEqual([[], [[true, "因为没插电"]]]);
+  expect([no.told, no.log().map((one) => [Boolean(one.skip), one.text])]).toEqual([[], [[true, "因为未接通电源"]]]);
   const lost = await started({ rules: [rule("a", { kind: "wake" }, only)] }, { "system.battery": () => { throw new Error("failed:power"); } });
   await lost.says("system.onWake", true);
-  expect([lost.told, lost.log()[0].text]).toEqual([[], "因为读不到电源的状态"]);
+  expect([lost.told, lost.log()[0].text]).toEqual([[], "因为无法读取电源状态"]);
 });
 test("场景：对上就换，原来的样子先存下；上次没还原的接着还原", async () => {
   const scene = { id: "s", name: "公司", on: true, any: false, conditions: [{ kind: "power" }], set: { dark: "on", volume: "20" }, open: ["m"], close: true };
@@ -68,12 +68,12 @@ test("场景：对上就换，原来的样子先存下；上次没还原的接�
   expect([back.called("system.setSwitch"), back.called("audio.setVolume"), back.called("apps.quit").map((one) => one.id)]).toEqual([[{ id: "dark", on: false }], [], ["m"]]);
 });
 test("大窗口：新建一条到选触发、选动作，用到的名单都读得出来", async () => {
-  const { app } = await started({ rules: [rule("到点提醒", { kind: "time", at: "09:00" })] }, { "shell.run": { code: 0, out: "整理桌面\n", err: "" }, "commands.hotkeyList": [], "ui.window": null });
+  const { app } = await started({ rules: [rule("到点提醒", { kind: "time", at: "09:00" })] }, { "shortcuts.list": [{ id: "one", name: "整理桌面" }], "commands.hotkeyList": [], "ui.window": null });
   await app.host.send("run", { command: "desk", input: null } as never);
   await app.waitFor("到点提醒");
   await app.host.send("run", { command: "new", input: null } as never);
   await app.wait(400);
-  await app.waitFor("到了几点");
+  await app.waitFor("到指定时间");
   await app.host.send("run", { command: "new-scene", input: null } as never);
   await app.wait(400);
 });

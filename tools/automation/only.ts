@@ -48,15 +48,15 @@ export const filled = (c: Only): boolean =>
 export function sayOnly(c: Only, app: (id: string) => string): string {
   const names = (c.apps ?? []).map(app).join(say("、", ", ")) || "…";
   switch (c.kind) {
-    case "power": return c.on === false ? say("只在用电池时", "Only on battery") : say("只在插着电时", "Only when plugged in");
-    case "time": return say(`只在${spaced(sayTime(c))}`, `Only ${sayTime(c)}`);
+    case "power": return c.on === false ? say("仅在使用电池时", "Only on battery") : say("仅在接通电源时", "Only when plugged in");
+    case "time": return say(`仅在${spaced(sayTime(c))}`, `Only ${sayTime(c)}`);
     case "display": {
       const which = c.screen ? c.screenName || "…" : say("外接显示器", "an external display");
-      return c.on === false ? say(`只在没接 ${which} 时`, `Only without ${which}`) : say(`只在接着 ${which} 时`, `Only with ${which}`);
+      return c.on === false ? say(`仅在未连接 ${which} 时`, `Only without ${which}`) : say(`仅在连接 ${which} 时`, `Only with ${which}`);
     }
-    case "network": return say(`只在连着 ${c.networkName || "…"} 时`, `Only on ${c.networkName || "…"}`);
-    case "front": return say(`只在用 ${names} 时`, `Only while using ${names}`);
-    case "running": return say(`只在 ${names} 开着时`, `Only while ${names} is open`);
+    case "network": return say(`仅在连接 ${c.networkName || "…"} 时`, `Only on ${c.networkName || "…"}`);
+    case "front": return say(`仅在使用 ${names} 时`, `Only while using ${names}`);
+    case "running": return say(`仅在 ${names} 运行时`, `Only while ${names} is open`);
   }
 }
 /** 前面是汉字，数字开头的空一格。 */
@@ -70,30 +70,30 @@ export function unmet(all: Only[], state: State | null | undefined, at: Date, ap
   return all.map((c) => why(c, state ?? {}, at, app)).filter(Boolean);
 }
 function why(c: Only, state: State, at: Date, app: (id: string) => string): string {
-  if (!filled(c)) return say("有个附加条件没填完", "a condition isn’t complete");
+  if (!filled(c)) return say("有一个附加条件未填写完整", "a condition isn’t complete");
   const wanted = c.on !== false;
   switch (c.kind) {
     case "power":
-      if (state.plugged == null) return say("读不到电源的状态", "the power state couldn’t be read");
-      return state.plugged === wanted ? "" : wanted ? say("没插电", "the Mac isn’t plugged in") : say("插着电", "the Mac is plugged in");
+      if (state.plugged == null) return say("无法读取电源状态", "the power state couldn’t be read");
+      return state.plugged === wanted ? "" : wanted ? say("未接通电源", "the Mac isn’t plugged in") : say("已接通电源", "the Mac is plugged in");
     case "time": return inTime(c, at) ? "" : say(`当时不在${spaced(sayTime(c))}`, `it wasn’t ${sayTime(c)}`);
     case "display": {
-      if (state.displays == null) return say("读不到接了哪些显示器", "the connected displays couldn’t be read");
-      const which = c.screen ? c.screenName || say("那块显示器", "that display") : say("外接显示器", "an external display");
+      if (state.displays == null) return say("无法读取已连接的显示器", "the connected displays couldn’t be read");
+      const which = c.screen ? c.screenName || say("该显示器", "that display") : say("外接显示器", "an external display");
       if (state.displays.some((d) => (c.screen ? d.id === c.screen : !d.inside)) === wanted) return "";
-      return wanted ? say(`没接 ${which}`, `${which} isn’t connected`) : say(`接着 ${which}`, `${which} is connected`);
+      return wanted ? say(`未连接 ${which}`, `${which} isn’t connected`) : say(`已连接 ${which}`, `${which} is connected`);
     }
     case "network": {
-      const name = c.networkName || say("那个网络", "that network");
-      if (state.network == null) return say("没连网络，或者读不到", "there’s no network, or it couldn’t be read");
-      return state.network === c.network ? "" : say(`没连着 ${name}`, `the Mac isn’t on ${name}`);
+      const name = c.networkName || say("该网络", "that network");
+      if (state.network == null) return say("未连接网络，或无法读取网络", "there’s no network, or it couldn’t be read");
+      return state.network === c.network ? "" : say(`未连接 ${name}`, `the Mac isn’t on ${name}`);
     }
     case "front":
-      if (state.front == null) return say("读不到正在用哪个应用", "the app in front couldn’t be read");
-      return c.apps!.includes(state.front) ? "" : say(`没在用 ${c.apps!.map(app).join("、")}`, `${c.apps!.map(app).join(", ")} isn’t in front`);
+      if (state.front == null) return say("无法读取正在使用的应用", "the app in front couldn’t be read");
+      return c.apps!.includes(state.front) ? "" : say(`未在使用 ${c.apps!.map(app).join("、")}`, `${c.apps!.map(app).join(", ")} isn’t in front`);
     case "running":
-      if (state.running == null) return say("读不到开着哪些应用", "the open apps couldn’t be read");
-      return c.apps!.some((id) => state.running!.includes(id)) ? "" : say(`${c.apps!.map(app).join("、")} 没开着`, `${c.apps!.map(app).join(", ")} isn’t open`);
+      if (state.running == null) return say("无法读取正在运行的应用", "the open apps couldn’t be read");
+      return c.apps!.some((id) => state.running!.includes(id)) ? "" : say(`${c.apps!.map(app).join("、")} 未运行`, `${c.apps!.map(app).join(", ")} isn’t open`);
   }
 }
 

@@ -5,12 +5,12 @@
     "en": "PDF tools"
   },
   "summary": {
-    "zh": "合并、拆分、压缩，不用传给网站",
-    "en": "Merge, split and compress without uploading"
+    "zh": "合并、拆分、压缩 PDF，无需上传到网站",
+    "en": "Merge, split and compress PDFs without uploading them"
   },
   "about": {
-    "zh": "合并几份、拆出几页、压小一点再发，不用传给不认识的网站。\n\n都在这台电脑上做，另外写出处理好的那份。",
-    "en": "Merge several files, split out some pages or make one smaller, without handing it to a website.\n\nIt’s all done on your computer and saved as a new file."
+    "zh": "合并多个文件、提取几页，或压缩后再发送，无需上传到陌生网站。\n\n全部在这台 Mac 上处理，结果另存为新文件。",
+    "en": "Merge several files, extract some pages or compress one before sending it, without uploading anything to a website.\n\nEverything happens on this Mac and the result is saved as a new file."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -46,7 +46,7 @@
   ],
   "permissions": {
     "selection.read": {
-      "zh": "用你在访达里选中的文件",
+      "zh": "使用你在访达中选中的文件",
       "en": "Uses the files you selected in Finder"
     }
   }

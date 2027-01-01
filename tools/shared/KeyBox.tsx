@@ -23,14 +23,14 @@ export function KeyBox(props: KeyBoxProps) {
   }, (error: unknown) => console.warn(String(error)));
   void load();
   const record = async (next: string) => {
-    if (!(await (props.save ? props.save(next) : commands.setHotkey(id, next)).catch(() => false))) toast(say("这个键用不了，要带上 ⌘、⌥ 或 ⌃", "That shortcut won’t work. Include ⌘, ⌥ or ⌃"), true);
+    if (!(await (props.save ? props.save(next) : commands.setHotkey(id, next)).catch(() => false))) toast(say("无法使用此快捷键，需要包含 ⌘、⌥ 或 ⌃", "That shortcut can’t be used. Include ⌘, ⌥ or ⌃"), true);
     setTimeout(() => void load(), 250); // 登记要一点时间
   };
   return (
     <>
       <ShortcutInput
         accessibilityLabel={props.label}
-        placeholder={say("录快捷键", "Record")}
+        placeholder={say("录制快捷键", "Record")}
         value={keys()}
         onChange={({ value }) => void record(value)}
         onFocus={() => focused.set(true)}

@@ -44,6 +44,8 @@ fn real(kind: &str, value: &str) -> bool {
 /// 一次提问里换掉了哪些。
 #[derive(Default)]
 pub struct Veil {
+    /// 用户要遮，中途再发出去的也要遮。
+    pub on: bool,
     pairs: Vec<(String, String)>,
     /// 答到一半，结尾像半个代号的先留着。
     kept: String,

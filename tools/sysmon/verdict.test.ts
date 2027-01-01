@@ -30,8 +30,8 @@ test("说的那个退了，马上换话", () => {
 });
 test("写成人话", () => {
   const at = 7 * 60_000;
-  expect(words({ kind: "hog", row: row("甲", 134), since: 60_000 }, { ...s(), at })).toEqual({ bad: true, title: "甲 在拖慢电脑", note: "占满 1.3 个核心，已经 6 分钟" });
-  expect(words({ kind: "fine", row: row("甲", 6), since: 0 }, { ...s(), at }).note).toBe("最忙的是 甲，占一个核心的 6%");
+  expect(words({ kind: "hog", row: row("甲", 134), since: 60_000 }, { ...s(), at })).toEqual({ bad: true, title: "甲 在拖慢电脑", note: "占用 1.3 个核心，已经 6 分钟" });
+  expect(words({ kind: "fine", row: row("甲", 6), since: 0 }, { ...s(), at }).note).toBe("最忙的是 甲，占用一个核心的 6%");
   expect([lasting(59_000), lasting(65 * 60_000)]).toEqual(["", "，已经 1 小时 5 分"]);
 });
 test("出事：越线十秒才算，降下来半分钟才算过去，记最高的那次", () => {
@@ -47,6 +47,6 @@ test("该怪谁：处理器看占用，内存看大小，磁盘看写得多的�
   const both = merged("cpu", blame("cpu", rows), blame("cpu", [row("甲", 50), row("戊", 90)]));
   expect(both.map((one) => `${one.name}${one.cpu}`)).toEqual(["甲134", "戊90", "乙5"]);
   const one: Incident = { at: 100_000, until: 200_000, cause: "disk", value: 1, who: blame("disk", rows) };
-  expect([blamed(one), blamed({ ...one, who: [] }), blamed(undefined)]).toEqual(["丙 在写 50 MB/s", "", ""]);
+  expect([blamed(one), blamed({ ...one, who: [] }), blamed(undefined)]).toEqual(["丙 写入 50 MB/s", "", ""]);
   expect([during([one], 90_000)?.at, during([one], 50_000), during([one], 216_000)]).toEqual([100_000, null, null]);
 });

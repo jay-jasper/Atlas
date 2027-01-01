@@ -157,9 +157,16 @@ enum Step {
     /// 没做完的这一批已经告诉过工具。
     Told,
 }
+/// 锁着的记录，用完马上解开。只关文件不够：别处正在启动的程序会带走一份，它开起来以前锁一直在，紧接着撤销就会说“正在进行”。
+struct Locked(fs::File);
+impl Drop for Locked {
+    fn drop(&mut self) {
+        _ = self.0.unlock();
+    }
+}
 /// 记在工具自己的数据文件夹里，Atlas 重开以后也能撤销，做到一半断电也行。
 struct Book {
-    file: fs::File,
+    file: Locked,
     id: String,
     count: usize,
 }
@@ -187,13 +194,13 @@ impl Book {
         let file = fs::OpenOptions::new().read(true).append(true).create_new(true).open(shelf.join(&id))?;
         // 正在做的锁着，程序没了锁自己就开：这样分得出正在做的和断掉的
         file.lock()?;
-        Ok(Self { file, id, count: 0 })
+        Ok(Self { file: Locked(file), id, count: 0 })
     }
     fn note(&mut self, step: &Step) -> Result<(), Trouble> {
         let mut line = serde_json::to_vec(step)?;
         line.push(b'\n');
-        self.file.write_all(&line)?;
-        settle(&self.file)?;
+        self.file.0.write_all(&line)?;
+        settle(&self.file.0)?;
         match step {
             Step::Not => self.count -= 1,
             Step::Moved(..) | Step::Made(_) | Step::Trashing(_) => self.count += 1,
@@ -286,15 +293,16 @@ fn unfinished(data: &Value) -> Done {
     all.sort();
     for path in all.iter().rev() {
         // 不用 `append`：Windows 上那样打开的截不短
-        let Ok(mut file) = fs::OpenOptions::new().read(true).write(true).open(path) else { continue };
+        let Ok(file) = fs::OpenOptions::new().read(true).write(true).open(path) else { continue };
         if file.try_lock().is_err() {
             continue;
         }
-        let book = read(&mut file);
+        let mut file = Locked(file);
+        let book = read(&mut file.0);
         if !book.ended && !book.told && !book.steps.is_empty() {
             // 断电留下的半行先去掉，不然接在后面的也读不出来
-            file.set_len(book.whole)?;
-            file.seek(SeekFrom::Start(book.whole))?;
+            file.0.set_len(book.whole)?;
+            file.0.seek(SeekFrom::Start(book.whole))?;
             Book { file, id: String::new(), count: 0 }.note(&Step::Told)?;
             return Ok(json!({ "undo": name_of(path), "count": book.steps.len() }));
         }
@@ -307,9 +315,10 @@ fn undo(data: &Value) -> Done {
     let gone = || Trouble("gone:undo".into());
     let id = data["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit())).ok_or_else(gone)?;
     let path = shelf(data).join(id);
-    let mut file = fs::OpenOptions::new().read(true).write(true).open(&path).map_err(|_| gone())?;
+    let file = fs::OpenOptions::new().read(true).write(true).open(&path).map_err(|_| gone())?;
     file.try_lock().map_err(|_| Trouble("failed:busy".into()))?;
-    let Told { steps, ended, .. } = read(&mut file);
+    let mut file = Locked(file);
+    let Told { steps, ended, .. } = read(&mut file.0);
     if steps.is_empty() {
         return Err(gone());
     }
@@ -328,8 +337,8 @@ fn undo(data: &Value) -> Done {
             Step::Trashing(path) => if !there(&path) { missed.push(path) },
             Step::Not | Step::End | Step::Told => {}
         }
-        file.set_len(at)?;
-        settle(&file)?;
+        file.0.set_len(at)?;
+        settle(&file.0)?;
     }
     drop(file);
     fs::remove_file(path)?;

@@ -10,12 +10,12 @@ let goals: [Goal] = [
     Goal(key: "s", symbol: "square.and.arrow.down", name: say("保存", "Save")),
     Goal(key: "e", symbol: "folder.badge.plus", name: say("另存为…", "Save as…")),
     Goal(key: "p", symbol: "pin", name: say("贴在屏幕上", "Pin to screen")),
-    Goal(key: "t", symbol: "text.viewfinder", name: say("认出文字", "Read text")),
+    Goal(key: "t", symbol: "text.viewfinder", name: say("识别文字", "Read text")),
     Goal(key: "l", symbol: "character.bubble", name: say("翻译", "Translate")),
     Goal(key: "x", symbol: "eye.slash", name: say("自动打码", "Redact")),
-    Goal(key: "b", symbol: "macwindow.on.rectangle", name: say("在窗口里编辑，加背景", "Edit in a window, add a background")),
+    Goal(key: "b", symbol: "macwindow.on.rectangle", name: say("在窗口中编辑、添加背景", "Edit in a window, add a background")),
     Goal(key: "u", symbol: "icloud.and.arrow.up", name: say("上传", "Upload")),
-    Goal(key: "q", symbol: "bubble.left.and.text.bubble.right", name: say("拿它问 AI", "Ask AI about it")),
+    Goal(key: "q", symbol: "bubble.left.and.text.bubble.right", name: say("询问 AI", "Ask AI")),
     Goal(key: "w", symbol: "arrow.up.and.down.text.horizontal", name: say("滚动截图", "Scrolling capture")),
 ]
 let inks: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .black, .white]
@@ -128,7 +128,7 @@ final class Editor: NSView, NSTextViewDelegate {
             let found = try Editor.twins?(ground.image, CGRect(x: box.minX * dots, y: box.minY * dots, width: box.width * dots, height: box.height * dots)) ?? []
             twins = found.map { CGRect(x: $0.minX / dots + ground.place.minX, y: $0.minY / dots + ground.place.minY, width: $0.width / dots, height: $0.height / dots) }
                 .filter { box in chosen?.intersects(box) == true && !marks.contains { $0.kind == one.kind && $0.rect.insetBy(dx: -2, dy: -2).contains(box) } }
-            note(twins.isEmpty ? say("没有认出别的同样的字，发出去前自己再看一遍", "No other matching text found. Check it yourself before you share") : say("还有 \(twins.count) 处，可能有漏的，看一遍。回车遮住，点一下去掉一处，Esc 不遮", "\(twins.count) more. Some may be missed, so check. Return covers them, click one to skip it, Esc to cancel"))
+            note(twins.isEmpty ? say("未识别到其他相同的文字，分享前请自行检查", "No other matching text found. Check it yourself before you share") : say("还有 \(twins.count) 处，可能有遗漏，请检查。回车遮盖，点击可排除一处，Esc 取消", "\(twins.count) more. Some may be missed, so check. Return covers them, click one to skip it, Esc to cancel"))
         } catch { note(explain(error)) }
     }
     /// 选中的，或者刚画的那块遮挡。
@@ -155,7 +155,7 @@ final class Editor: NSView, NSTextViewDelegate {
     var marks: [Mark] = []
     private var undone: [[Mark]] = []
     private var past: [[Mark]] = []
-    private var tool: Kind? { didSet { if let tool { (ink, width) = Editor.pen(tool); plate = Editor.plate }; bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate); note(tool == .mosaic ? say("马赛克只挡一眼，有办法还原。文字、号码要用实心的“遮住”，按 \(Kind.hide.typed)", "A mosaic can be undone. For text and numbers use Cover up, press \(Kind.hide.typed)") : tool == .hide ? say("存好以后揭不开，被它压住的标注也不能再挪", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
+    private var tool: Kind? { didSet { if let tool { (ink, width) = Editor.pen(tool); plate = Editor.plate }; bar?.show(tool ?? picked?.kind, ink, width, using: tool != nil, plate: plate); note(tool == .mosaic ? say("马赛克可能被还原。文字和号码请用实心的“遮盖”，按 \(Kind.hide.typed)", "A mosaic can be undone. For text and numbers, press \(Kind.hide.typed) to use Cover up") : tool == .hide ? say("保存后无法还原，被遮盖的标注也无法再移动", "Permanent once saved, along with any marks underneath") : nil); window?.invalidateCursorRects(for: self) } }
     private var (ink, width): (NSColor, CGFloat) = Editor.pen(nil)
     private var plate = Editor.plate
     private var active: Mark?
@@ -396,7 +396,7 @@ final class Editor: NSView, NSTextViewDelegate {
         finishTyping()
         if !twins.isEmpty {
             if let n = twins.lastIndex(where: { $0.contains(raw) }) { twins.remove(at: n) } else { twins = [] }
-            return note(twins.isEmpty ? nil : say("还有 \(twins.count) 处。回车遮住，Esc 不遮", "\(twins.count) more. Return covers them, Esc to cancel"))
+            return note(twins.isEmpty ? nil : say("还有 \(twins.count) 处。回车遮盖，Esc 取消", "\(twins.count) more. Return covers them, Esc to cancel"))
         }
         // 别的屏幕上正画着，点错地方不能把它清掉
         if let other = Editor.all.first(where: { $0 !== self && $0.dirty }) { return other.focus() }
@@ -649,13 +649,13 @@ final class Editor: NSView, NSTextViewDelegate {
     /// 在“整个窗口”和“窗口里的一块”之间换。
     private func refine() {
         guard Editor.parts != nil else {
-            told = say("吸附按钮和栏目要“辅助功能”权限，在截图的设置里打开", "Snapping to buttons and panes needs Accessibility access. Turn it on in Capture settings")
+            told = say("吸附到按钮和面板需要“辅助功能”权限，请在截图设置中打开", "Snapping to buttons and panes needs Accessibility access. Turn it on in Capture settings")
             needsDisplay = true
             return
         }
         for one in Editor.all.isEmpty ? [self] : Editor.all {
             (one.fine, one.chain, one.level, one.needsDisplay) = (!one.fine, [], 0, true)
-            one.told = one.fine ? say("吸附窗口里的一块   滚轮换大小   Tab 换回窗口", "Snapping inside windows   Scroll for size   Tab for windows") : nil
+            one.told = one.fine ? say("吸附窗口内的区域   滚动调整范围   Tab 切换回窗口", "Snapping inside windows   Scroll for size   Tab for windows") : nil
         }
         probe()
     }
@@ -704,7 +704,7 @@ final class Editor: NSView, NSTextViewDelegate {
             guard let self, self.waiting, self.under?.id == under.id else { return }
             let next = self.after
             (self.waiting, self.after) = (false, nil)
-            guard let image else { return self.note(say("单独拍不到这个窗口，先照屏幕上的样子截", "Couldn’t capture this window by itself, so it’s shown as on screen")) }
+            guard let image else { return self.note(say("无法单独截取这个窗口，将按屏幕显示的内容截取", "Couldn’t capture this window by itself, so it’s captured as shown on screen")) }
             self.alone = image
             self.chosen = under.box
             if let next { self.finish(next) }
@@ -961,7 +961,7 @@ final class Editor: NSView, NSTextViewDelegate {
     private func finish(_ key: String) {
         finishTyping()
         guard let chosen else { return }
-        if key == "w", min(chosen.width, chosen.height) < 60 { return note(say("滚动截图要框大一点", "Select a larger area for a scrolling capture")) }
+        if key == "w", min(chosen.width, chosen.height) < 60 { return note(say("滚动截图需要选取更大的区域", "Select a larger area for a scrolling capture")) }
         if waiting { after = key; return }
         do {
             let (made, scale, frame, layers) = try compose()
@@ -1026,7 +1026,7 @@ final class Sizes: NSVisualEffectView, NSTextFieldDelegate {
             }
             (made.isBordered, made.refusesFirstResponder, made.wantsLayer) = (false, true, true)
             made.attributedTitle = Sizes.words(name)
-            made.setAccessibilityLabel(ratio == nil ? say("不锁比例", "Any proportions") : say("比例 \(name)", "Ratio \(name)"))
+            made.setAccessibilityLabel(ratio == nil ? say("不锁定比例", "Any proportions") : say("比例 \(name)", "Ratio \(name)"))
             made.layer?.cornerRadius = 5
             made.widthAnchor.constraint(equalToConstant: max(made.attributedTitle.size().width, ratio == nil ? Sizes.words(Sizes.closed).size().width : 0) + 12).isActive = true
             made.heightAnchor.constraint(equalToConstant: 22).isActive = true
@@ -1046,7 +1046,7 @@ final class Sizes: NSVisualEffectView, NSTextFieldDelegate {
         if down.currentEditor() == nil { down.stringValue = "\(Int(size.height))" }
         for (one, button) in ways {
             button.layer?.backgroundColor = one == ratio ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
-            button.setAccessibilityValue(one == ratio ? say("已选", "Selected") : "")
+            button.setAccessibilityValue(one == ratio ? say("已选择", "Selected") : "")
             button.isHidden = !wide && one != ratio
             if one == nil { button.attributedTitle = Sizes.words(wide ? Sizes.free : Sizes.closed) }
         }
@@ -1112,10 +1112,10 @@ final class Bar: NSVisualEffectView {
         extraTools = row(kinds.filter { !Bar.tools.contains($0.kind.key) }.map(\.button))
         let places = goals.filter { $0.key != "c" && allow.contains($0.key) && !(whole && $0.key == "w") }
         let goal = { (one: Goal) in icon(one.symbol, one.key.uppercased(), one.name) { send(one.key) } }
-        extraGoals = row(places.filter { !Bar.front.contains($0.key) }.map(goal) + [icon("xmark", "esc", say("关掉", "Close")) { send("close") }])
-        moreTools = icon("ellipsis", "", say("更多标注", "More marks")) { [weak self] in self?.open = self?.open == .tools ? nil : .tools }
-        moreGoals = icon("chevron.down", "", say("更多去处", "More actions")) { [weak self] in self?.open = self?.open == .goals ? nil : .goals }
-        only = icon("macwindow", "O", say("只拍这个窗口，不带挡住它的", "This window only, without what covers it")) { send("o") }
+        extraGoals = row(places.filter { !Bar.front.contains($0.key) }.map(goal) + [icon("xmark", "esc", say("关闭", "Close")) { send("close") }])
+        moreTools = icon("ellipsis", "", say("更多标注工具", "More annotation tools")) { [weak self] in self?.open = self?.open == .tools ? nil : .tools }
+        moreGoals = icon("chevron.down", "", say("更多操作", "More actions")) { [weak self] in self?.open = self?.open == .goals ? nil : .goals }
+        only = icon("macwindow", "O", say("仅截取此窗口，不含遮挡它的内容", "This window only, without what covers it")) { send("o") }
         only.isHidden = true
         moreTools.isHidden = extraTools.arrangedSubviews.isEmpty
 
@@ -1137,8 +1137,8 @@ final class Bar: NSVisualEffectView {
         (thick.font, thick.textColor, thick.alignment, thick.toolTip) = (.monospacedDigitSystemFont(ofSize: 11, weight: .medium), NSColor.white.withAlphaComponent(0.8), .center, say("粗细  [ ]", "Thickness  [ ]"))
         thick.widthAnchor.constraint(equalToConstant: 20).isActive = true
         sizes = row(steps + [thick])
-        backed = icon("a.square.fill", "D", say("文字垫底色", "Fill behind text")) { send("d") }
-        same = icon("text.magnifyingglass", "V", say("图里同样的字也遮", "Cover the same text elsewhere")) { send("v") }
+        backed = icon("a.square.fill", "D", say("文字底色", "Fill behind text")) { send("d") }
+        same = icon("text.magnifyingglass", "V", say("遮盖图中相同的文字", "Cover the same text elsewhere")) { send("v") }
         paints = row([colors, sizes, backed, same])
         paints.spacing = 10
         (words.font, words.textColor, words.isHidden) = (.systemFont(ofSize: 12), .white, true)
@@ -1227,7 +1227,7 @@ extension Kind {
 /// 按钮选中了没有。
 private func mark(_ button: NSButton, _ on: Bool) {
     button.layer?.backgroundColor = on ? NSColor.white.withAlphaComponent(0.24).cgColor : nil
-    button.setAccessibilityValue(on ? say("已选", "Selected") : "")
+    button.setAccessibilityValue(on ? say("已选择", "Selected") : "")
 }
 private func hair() -> NSView {
     let v = NSView()
@@ -1264,8 +1264,8 @@ final class Ways: NSVisualEffectView {
         super.init(frame: .zero)
         glass()
         let groups: [[(String, String, String)]] = [
-            [("a", "display", say("整屏", "Screen")), ("r", "arrow.counterclockwise", say("上次那块", "Last area")), ("d", "timer", say("延时", "Delay"))],
-            [("w", "arrow.up.and.down.text.horizontal", say("长图", "Scrolling")), ("t", "text.viewfinder", say("认字", "Read text")), ("x", "eye.slash", say("打码", "Redact"))],
+            [("a", "display", say("全屏", "Screen")), ("r", "arrow.counterclockwise", say("上次区域", "Last area")), ("d", "timer", say("延时", "Delay"))],
+            [("w", "arrow.up.and.down.text.horizontal", say("长图", "Scrolling")), ("t", "text.viewfinder", say("识别文字", "Read text")), ("x", "eye.slash", say("打码", "Redact"))],
             [("v", "record.circle", say("录屏", "Record"))],
         ]
         var views: [NSView] = []

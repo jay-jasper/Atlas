@@ -1,6 +1,8 @@
-import { type Action, ai, AiError, type AiJob, AiTrouble, allowAddress, ask, AtlasError, colors, look, copyText, db, type FeedPost, files as dialogs, type Job, List, net, openCommand, openLink, type Page, say, schedule, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
+import { type Action, ai, AiError, type AiJob, AiTrouble, allowAddress, ask, AtlasError, colors, look, copyText, db, type FeedPost, files as dialogs, type Job, List, menuBar, net, openCommand, openLink, type Page, say, schedule, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
 import { cleanup, effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { TextView } from "nsh/base";
+import { barNow, type Unread } from "./bar";
+import { Glance, type Line } from "./Glance";
 import { feedsIn } from "./opml";
 
 interface Feed {
@@ -27,7 +29,7 @@ interface Entry {
 interface Loaded { url: string; title: string; site: string; etag: string; modified: string; entries: FeedPost[] }
 const loaded = ({ url, etag, modified }: Page, { title, site, posts }: { title: string; site: string; posts: FeedPost[] }): Loaded => ({ url, etag, modified, title, site, entries: posts });
 /** 图片不下载，只留说明。 */
-const picture = () => say("图：", "Image: ");
+const picture = () => say("图片：", "Image: ");
 const ready = db.run([
   { sql: "CREATE TABLE IF NOT EXISTS feeds (url TEXT PRIMARY KEY, title TEXT NOT NULL, site TEXT NOT NULL, etag TEXT NOT NULL, modified TEXT NOT NULL, failed TEXT)" },
   { sql: "CREATE TABLE IF NOT EXISTS entries (id TEXT NOT NULL, feed TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL, body TEXT NOT NULL, full TEXT, at INTEGER NOT NULL, seen INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0, star INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (feed, id))" },
@@ -56,7 +58,7 @@ const AT_ONCE = 8;
 async function load(f: Feed): Promise<void> {
   try {
     const got = await net.page(f.url, { as: "feed", etag: f.etag, modified: f.modified, picture: picture() });
-    if (!got.same && !got.feed) throw new Error(say("内容不是订阅源了", "This is no longer a feed"));
+    if (!got.same && !got.feed) throw new Error(say("该地址已不是订阅源", "This is no longer a feed"));
     if (got.feed) await put(loaded(got, got.feed), f.url);
     else await db.run([{ sql: "UPDATE feeds SET failed = NULL WHERE url = ?", params: [f.url] }]);
   } catch (error) {
@@ -78,10 +80,20 @@ async function refresh(): Promise<void> {
   round.update((n) => n + 1);
   await show();
 }
+/** 菜单栏的小窗列几篇。 */
+const IN_BAR = 8;
+const lines = signal<Line[]>([]);
+/** 还没读出来是 `null`。 */
+const unread = signal<Unread | null>(null);
+const paint = () => { if (unread() && menuBar.on()) void menuBar.set(barNow(unread()!)); };
 async function show(): Promise<void> {
-  const fresh = await rows<Entry>("SELECT e.*, f.title AS source FROM entries e JOIN feeds f ON f.url = e.feed WHERE read = 0 ORDER BY at DESC LIMIT 5");
+  const fresh = await rows<Entry>(`SELECT e.*, f.title AS source FROM entries e JOIN feeds f ON f.url = e.feed WHERE read = 0 ORDER BY at DESC LIMIT ${IN_BAR}`);
   const [count] = await rows<{ n: number }>("SELECT COUNT(*) AS n FROM entries WHERE read = 0");
-  widget.set({ rows: fresh.map((e) => ({ id: key(e), title: e.title, note: e.source })), note: count?.n ? String(count.n) : "", empty: say("都看完了", "All caught up") });
+  const all = await feeds();
+  lines.set(fresh.map((e) => ({ id: key(e), title: e.title, source: e.source })));
+  unread.set({ count: count?.n ?? 0, failed: all.filter((f) => f.failed).length, feeds: all.length });
+  paint();
+  widget.set({ rows: fresh.slice(0, 5).map((e) => ({ id: key(e), title: e.title, note: e.source })), note: count?.n ? String(count.n) : "", empty: say("没有未读文章", "No unread articles") });
 }
 const key = (e: Pick<Entry, "feed" | "id">) => JSON.stringify([e.feed, e.id]);
 const mark = (e: Entry, column: "read" | "star", on: boolean) => change([{ sql: `UPDATE entries SET ${column} = ? WHERE feed = ? AND id = ?`, params: [on ? 1 : 0, e.feed, e.id] }]);
@@ -112,7 +124,7 @@ async function subscribe(typed: string): Promise<boolean> {
   let doing: Job<unknown> | undefined;
   let got: Loaded;
   try {
-    got = await working(say("正在找订阅源", "Looking for a feed"), find(typed, (job) => (doing = job)), () => doing?.stop());
+    got = await working(say("正在查找订阅源", "Looking for a feed"), find(typed, (job) => (doing = job)), () => doing?.stop());
   } catch (error) {
     // 用户自己停的不用说
     if (!(error instanceof AtlasError && (error.detail === "stopped" || error.detail === "network.any"))) toast((error as Error).message, true);
@@ -120,14 +132,14 @@ async function subscribe(typed: string): Promise<boolean> {
   }
   const have = (await feeds()).some((f) => f.url === got.url);
   if (have) {
-    toast(say("已经订阅了", "Already subscribed"));
+    toast(say("已订阅过", "Already subscribed"));
     return true;
   }
   await put(got, got.url, true);
   round.update((n) => n + 1);
   await show();
   setSearchText("");
-  toast(say(`订阅了“${got.title}”`, `Subscribed to ${got.title}`));
+  toast(say(`已订阅“${got.title}”`, `Subscribed to “${got.title}”`));
   return true;
 }
 async function bring(): Promise<void> {
@@ -136,7 +148,7 @@ async function bring(): Promise<void> {
   const all = feedsIn(file.text);
   if (!all) return toast(say("这不是 OPML 文件", "This isn’t an OPML file"), true);
   await change(all.map((f) => ({ sql: "INSERT OR IGNORE INTO feeds (url, title, site, etag, modified) VALUES (?, ?, '', '', '')", params: [f.url, f.title || f.url] })));
-  toast(say(`导入了 ${all.length} 个源，正在更新`, `Imported ${all.length} feeds. Updating`));
+  toast(say(`已导入 ${all.length} 个订阅，正在更新`, `Feeds imported: ${all.length}. Updating`));
   void refresh();
 }
 async function carry(): Promise<void> {
@@ -152,10 +164,10 @@ function Entries(props: { only?: "star"; feed?: string }) {
     return await rows<Entry>(`SELECT e.*, f.title AS source FROM entries e LEFT JOIN feeds f ON f.url = e.feed WHERE ${where.join(" AND ")} ORDER BY at DESC LIMIT 300`, [...(props.feed ? [props.feed] : []), ...(typed && !looksLikeLink(typed) ? [like, like] : [])]);
   });
   const actions = (e: Entry): Action[] => [
-    { title: say("看正文", "Read"), run: () => openCommand("read", { id: key(e) }) },
-    { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: async () => { await mark(e, "read", true); await out(e.link); } },
-    { title: e.star ? say("不收藏了", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: () => mark(e, "star", !e.star) },
-    { title: e.read ? say("标成没读", "Mark unread") : say("标成读过", "Mark read"), shortcut: "mod+u", run: () => mark(e, "read", !e.read) },
+    { title: say("阅读正文", "Read"), run: () => openCommand("read", { id: key(e) }) },
+    { title: say("在浏览器中打开", "Open in browser"), shortcut: "mod+enter", run: async () => { await mark(e, "read", true); await out(e.link); } },
+    { title: e.star ? say("取消收藏", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: () => mark(e, "star", !e.star) },
+    { title: e.read ? say("标为未读", "Mark as unread") : say("标为已读", "Mark as read"), shortcut: "mod+u", run: () => mark(e, "read", !e.read) },
   ];
   return (
     <List
@@ -163,18 +175,18 @@ function Entries(props: { only?: "star"; feed?: string }) {
       loading={(found.loading() && !found()) || (loading() && !(found() ?? []).length)}
       id={key}
       title={(e) => e.title}
-      detail={(e) => `${e.source ?? ""}  ${new Date(Number(e.at)).toLocaleDateString()}${e.star ? say("  收藏", "  Starred") : ""}`}
+      detail={(e) => `${e.source ?? ""}  ${new Date(Number(e.at)).toLocaleDateString()}${e.star ? say("  已收藏", "  Starred") : ""}`}
       preview={(e) => <Scroll style={{ flex: 1 }}><Text style={{ padding: 16, fontSize: 13, lineHeight: 20, color: colors().text }}>{(e.full ?? e.body).slice(0, 1500)}</Text></Scroll>}
       selectFirst={searchText() !== "" && !looksLikeLink(searchText())}
-      placeholder={say("搜文章，或者贴网址来订阅", "Search, or paste an address to subscribe")}
+      placeholder={say("搜索文章，或粘贴网址订阅", "Search, or paste an address to subscribe")}
       status={loading() ? say("正在更新", "Updating") : ""}
-      empty={found.error() ? (found.error() as Error).message : looksLikeLink(searchText()) ? say("按 ⌘N 订阅这个网址", "Press ⌘N to subscribe to this address") : searchText() ? say("没有找到", "Nothing found") : props.only ? say("还没有收藏", "Nothing starred yet") : say("都看完了。贴一个网址来订阅", "All caught up. Paste an address to subscribe")}
+      empty={found.error() ? (found.error() as Error).message : looksLikeLink(searchText()) ? say("按 ⌘N 订阅这个网址", "Press ⌘N to subscribe to this address") : searchText() ? say("没有找到", "Nothing found") : props.only ? say("还没有收藏的文章", "No starred articles yet") : say("没有未读文章，粘贴网址可添加订阅", "No unread articles. Paste an address to subscribe")}
       actions={actions}
       always={[
         ...(looksLikeLink(searchText()) ? [{ title: say("订阅这个网址", "Subscribe to this address"), shortcut: "mod+n", run: () => subscribe(searchText()) }] : []),
         { title: say("更新", "Refresh"), shortcut: "mod+r", run: refresh },
-        ...(props.only ? [] : [{ title: say("全部标成读过", "Mark all read"), run: () => change([props.feed ? { sql: "UPDATE entries SET read = 1 WHERE feed = ?", params: [props.feed] } : { sql: "UPDATE entries SET read = 1", params: [] }]) }]),
-        { title: say("收藏的", "Starred"), run: () => openCommand("stars") },
+        ...(props.only ? [] : [{ title: say("全部标为已读", "Mark all as read"), run: () => change([props.feed ? { sql: "UPDATE entries SET read = 1 WHERE feed = ?", params: [props.feed] } : { sql: "UPDATE entries SET read = 1", params: [] }]) }]),
+        { title: say("已收藏", "Starred"), run: () => openCommand("stars") },
         { title: say("管理订阅", "Manage feeds"), run: () => openCommand("feeds") },
       ]}
     />
@@ -188,16 +200,16 @@ function Feeds() {
       loading={found.loading() && !found()}
       id={(f) => f.url}
       title={(f) => f.title}
-      detail={(f) => (f.failed ? say(`更新失败：${f.failed}`, `Failed: ${f.failed}`) : f.url.replace(/^https?:\/\//, ""))}
+      detail={(f) => (f.failed ? say(`更新失败：${f.failed}`, `Couldn’t update: ${f.failed}`) : f.url.replace(/^https?:\/\//, ""))}
       selectFirst={searchText() !== ""}
-      placeholder={say("找订阅，或者贴网址来订阅", "Find a feed, or paste an address")}
-      empty={searchText() ? say("没有找到。是网址的话按 ⌘N 订阅", "Nothing found. If it’s an address, press ⌘N to subscribe") : say("还没有订阅。贴一个网址，按 ⌘N", "No feeds yet. Paste an address and press ⌘N")}
+      placeholder={say("搜索订阅，或粘贴网址添加", "Search feeds, or paste an address to subscribe")}
+      empty={searchText() ? say("没有找到。如果输入的是网址，按 ⌘N 订阅", "Nothing found. If it’s an address, press ⌘N to subscribe") : say("还没有订阅。粘贴网址后按 ⌘N 添加", "No feeds yet. Paste an address and press ⌘N")}
       actions={(f) => [
-        { title: say("看它的文章", "See its articles"), run: () => openCommand("one", { id: f.url }) },
-        { title: say("复制源的网址", "Copy feed address"), shortcut: "mod+shift+c", run: () => copyText(f.url) },
-        { title: say("退订", "Unsubscribe"), shortcut: "mod+backspace", run: async () => { if ((await ask(say(`退订“${f.title}”？收藏的文章会留着`, `Unsubscribe from “${f.title}”? Starred articles stay`), [say("退订", "Unsubscribe"), say("取消", "Cancel")])) === 0) await change([{ sql: "DELETE FROM entries WHERE feed = ? AND star = 0", params: [f.url] }, { sql: "DELETE FROM feeds WHERE url = ?", params: [f.url] }]); } },
+        { title: say("查看文章", "Show articles"), run: () => openCommand("one", { id: f.url }) },
+        { title: say("复制订阅源地址", "Copy feed address"), shortcut: "mod+shift+c", run: () => copyText(f.url) },
+        { title: say("退订", "Unsubscribe"), shortcut: "mod+backspace", run: async () => { if ((await ask(say(`退订“${f.title}”？收藏的文章会保留`, `Unsubscribe from “${f.title}”? Starred articles are kept`), [say("退订", "Unsubscribe"), say("取消", "Cancel")])) === 0) await change([{ sql: "DELETE FROM entries WHERE feed = ? AND star = 0", params: [f.url] }, { sql: "DELETE FROM feeds WHERE url = ?", params: [f.url] }]); } },
       ]}
-      always={[...(looksLikeLink(searchText()) ? [{ title: say("订阅这个网址", "Subscribe to this address"), shortcut: "mod+n", run: () => subscribe(searchText()) }] : []), { title: say("导入 OPML", "Import OPML"), run: bring }, { title: say("导出 OPML", "Export OPML"), run: carry }]}
+      always={[...(looksLikeLink(searchText()) ? [{ title: say("订阅这个网址", "Subscribe to this address"), shortcut: "mod+n", run: () => subscribe(searchText()) }] : []), { title: say("导入 OPML…", "Import OPML…"), run: bring }, { title: say("导出 OPML…", "Export OPML…"), run: carry }]}
     />
   );
 }
@@ -211,7 +223,7 @@ function Read(props: { id: string }) {
     busy.set(true);
     try {
       const text = (await net.page(e.link, { as: "article", picture: picture() })).article;
-      if (!text) throw new Error(say("没找到正文，可能要登录或者靠脚本才显示", "Couldn’t find the article. It may need a sign-in or scripts"));
+      if (!text) throw new Error(say("未找到正文，页面可能需要登录或运行脚本才能显示", "Couldn’t find the article. The page may need a sign-in or scripts"));
       await db.run([{ sql: "UPDATE entries SET full = ? WHERE feed = ? AND id = ?", params: [text, feed, id] }]);
       entry.set({ ...e, full: text });
     } catch (error) { toast((error as Error).message, true); }
@@ -251,12 +263,12 @@ function Read(props: { id: string }) {
   }));
   effect(() => {
     const e = entry();
-    setChrome({ search: false, title: e?.title ?? "", status: busy() ? say("正在取全文", "Getting the full article") : job() ? say("正在总结", "Summarizing") : e?.source ?? "", actions: e ? [
-      { title: say("在浏览器里打开", "Open in browser"), run: () => out(e.link) },
-      { title: e.star ? say("不收藏了", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: async () => { await mark(e, "star", !e.star); entry.set({ ...e, star: e.star ? 0 : 1 }); } },
-      ...(e.full === null ? [{ title: say("从原网页取全文", "Get the full article"), shortcut: "mod+f", run: full }] : []),
-      job() ? { title: say("不总结了", "Stop"), shortcut: "mod+.", run: () => job()?.stop() } : { title: gist() ? say("重新总结", "Summarize again") : say("让 AI 总结", "Summarize with AI"), shortcut: "mod+shift+s", run: () => sum() },
-      ...(gist() && !job() ? [{ title: say("复制总结", "Copy the summary"), run: () => copyText(gist()) }] : []),
+    setChrome({ search: false, title: e?.title ?? "", status: busy() ? say("正在获取全文", "Getting the full article") : job() ? say("正在总结", "Summarizing") : e?.source ?? "", actions: e ? [
+      { title: say("在浏览器中打开", "Open in browser"), run: () => out(e.link) },
+      { title: e.star ? say("取消收藏", "Unstar") : say("收藏", "Star"), shortcut: "mod+d", run: async () => { await mark(e, "star", !e.star); entry.set({ ...e, star: e.star ? 0 : 1 }); } },
+      ...(e.full === null ? [{ title: say("从原网页获取全文", "Get full article"), shortcut: "mod+f", run: full }] : []),
+      job() ? { title: say("停止总结", "Stop summarizing"), shortcut: "mod+.", run: () => job()?.stop() } : { title: gist() ? say("重新总结", "Summarize again") : say("用 AI 总结", "Summarize with AI"), shortcut: "mod+shift+s", run: () => sum() },
+      ...(gist() && !job() ? [{ title: say("复制总结", "Copy summary"), run: () => copyText(gist()) }] : []),
       { title: say("复制网址", "Copy link"), shortcut: "mod+shift+c", run: () => copyText(e.link) },
     ] : [] });
   });
@@ -268,15 +280,15 @@ function Read(props: { id: string }) {
             <Text role="header" style={{ fontSize: 24, lineHeight: 32, fontWeight: 700, color: colors().text }}>{e().title}</Text>
             <Text style={{ fontSize: 12, color: colors().sub }}>{`${e().source ?? ""}  ${new Date(Number(e().at)).toLocaleString()}`}</Text>
             <If when={gist() || trouble() || job()}>
-              <View role="group" accessibilityLabel={say("AI 的总结", "AI summary")} style={{ padding: 16, gap: 8, borderRadius: 12, backgroundColor: colors().land }}>
-                <Text style={{ fontSize: 12, fontWeight: 600, color: colors().sub }}>{say("AI 的总结，可能有错", "AI summary. It can be wrong")}</Text>
-                <If when={gist()} else={<If when={job()}><Text style={{ fontSize: 14, color: colors().sub }}>{say("在读", "Reading")}</Text></If>}>
+              <View role="group" accessibilityLabel={say("AI 总结", "AI summary")} style={{ padding: 16, gap: 8, borderRadius: 12, backgroundColor: colors().land }}>
+                <Text style={{ fontSize: 12, fontWeight: 600, color: colors().sub }}>{say("AI 总结，可能有误", "AI summary. It may contain mistakes")}</Text>
+                <If when={gist()} else={<If when={job()}><Text style={{ fontSize: 14, color: colors().sub }}>{say("正在阅读", "Reading")}</Text></If>}>
                   <TextView markdown={gist()} options={{ html: false, streaming: job() !== null }} selectable onLinkPress={({ url }) => void out(url)} styles={{ root: { fontSize: 14, lineHeight: 23, color: colors().text }, link: { color: colors().text, textDecorationLine: "underline" } }} />
                 </If>
                 <If when={trouble()}>{(why) => <AiTrouble panel error={why()} again={sum} />}</If>
               </View>
             </If>
-            <TextView markdown={e().full ?? e().body} options={{ html: false }} selectable onLinkPress={({ url }) => void out(url)} styles={{ root: { fontSize: 16, lineHeight: 27, color: colors().text }, link: { color: colors().text, textDecorationLine: "underline" }, codeBlock: { backgroundColor: colors().land, borderRadius: 8, padding: 12, fontSize: 13 }, code: { fontFamily: "Menlo", fontSize: 14 } }} />
+            <TextView markdown={e().full ?? e().body} options={{ html: false }} selectable onLinkPress={({ url }) => void out(url)} styles={{ root: { fontSize: 16, lineHeight: 27, color: colors().text }, link: { color: colors().text, textDecorationLine: "underline" }, codeBlock: { backgroundColor: colors().land, borderRadius: 8, padding: 12, fontSize: 13 }, code: { fontFamily: "Menlo, ui-monospace", fontSize: 14 } }} />
           </View>
         )}
       </If>
@@ -284,6 +296,8 @@ function Read(props: { id: string }) {
   );
 }
 widget.onPick((id) => openCommand("read", { id }));
+menuBar.panel(() => <Glance lines={lines()} now={unread()} loading={loading()} refresh={refresh} />, { width: 340 });
+menuBar.onItem(() => refresh());
 tool({
   list: { view: () => <Entries /> },
   stars: { view: () => <Entries only="star" /> },
@@ -293,6 +307,7 @@ tool({
   add: { run: async (input) => { if (input.text) { if (await subscribe(input.text)) await openCommand("list"); } else await openCommand("feeds"); } },
 }, () => {
   void show();
+  effect(() => { if (menuBar.on()) untracked(paint); });
   schedule.on("refresh", refresh);
   effect(() => schedule.every("refresh", { minutes: Math.max(5, Number(setting("every") ?? 30)) }));
 });

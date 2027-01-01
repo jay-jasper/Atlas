@@ -57,12 +57,19 @@ test("打字、方向键、动作都转给工具；Esc 先清空文字再收起"
   expect(app.count("id:tool-search")).toBe(0);
 });
 
+test("⌘W 一次就收起", async () => {
+  const { app } = await stage("bottom");
+  await app.type("id:tool-search", "ab");
+  await app.keyboard.press("mod+w");
+  expect(app.count("id:tool-search")).toBe(0);
+});
+
 test("侧边的能一直开着：做完了不收起，快捷键才收起；别的样式做完就收起", async () => {
   const { app, tool } = await stage("side");
-  await app.press("role:switch[一直开着]");
+  await app.press("role:switch[保持打开]");
   await tool("close", null);
   expect(app.count("id:tool-search")).toBe(1);
-  await app.press("role:switch[一直开着]");
+  await app.press("role:switch[保持打开]");
   await tool("close", null);
   expect(app.count("id:tool-search")).toBe(0);
 });

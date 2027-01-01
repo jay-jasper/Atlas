@@ -5,11 +5,11 @@
     "en": "Teleprompter"
   },
   "summary": {
-    "zh": "稿子贴着摄像头，看着念也像看着镜头",
+    "zh": "稿子显示在摄像头旁边，照着念也像看着镜头",
     "en": "Your script sits by the camera, so you look at the lens as you read"
   },
   "about": {
-    "zh": "稿子贴着摄像头，看着稿子也像看着镜头。\n\nMac 上能打开跟读：你念到哪它滚到哪，念过的变淡，停下它也停。漏一句、临场加几句、重念上一句都没关系。在本机听，声音不离开这台电脑。\n\n不想用麦克风，就按你定的速度匀速滚；也可以只听有没有声音，出声才走。\n\n写稿就在提词器的窗口里，能看到要讲多久，点一段从那里开始。提词窗能拖、能改大小，点稿子里哪个字就跳到哪。字号、行距、对齐、深浅都能调，用带反光玻璃的提词镜时还能左右反过来。\n\nAtlas 录屏时录不进去，别的录屏软件可能会录到。",
+    "zh": "稿子显示在摄像头旁边，看着稿子也像看着镜头。\n\n在 Mac 上可以打开跟读：稿子随你的朗读滚动，念过的部分变淡，你停下时也会停下。漏一句、临场加几句或重念上一句都没关系。语音在本机识别，声音不会离开这台 Mac。\n\n不想用麦克风时，可以按设定的速度匀速滚动；也可以只检测有没有声音，出声时才滚动。\n\n在提词器的窗口里写稿，可以看到预计时长，点击任意一段即可从那里开始。提词窗可以拖动和调整大小，点击稿子里的任意一个字即可跳到那里。字号、行距、对齐和背景深浅都可以调节，使用反光玻璃提词镜时还可以左右镜像。\n\n使用 Atlas 录屏时不会录到提词窗，其他录屏软件可能会录到。",
     "en": "Your script sits right by the camera, so you look at the lens while you read.\n\nOn a Mac, turn on Follow me and it keeps pace with your voice. What you’ve read fades, and when you stop, it stops. Skip a line, add a few words or repeat a sentence and it still finds its place. Speech is recognized on your Mac and the audio never leaves it.\n\nPrefer no microphone? It scrolls steadily at the speed you choose. Or let it move only while you’re talking.\n\nWrite in the teleprompter’s own window, see how long it will take and start from any part. Drag or resize the prompter, and click any word to jump there. Change the text size, line spacing, alignment and background, or mirror it for a teleprompter glass.\n\nIt doesn’t show in Atlas recordings, though other recorders may pick it up."
   },
   "version": "1.0.0",
@@ -109,7 +109,7 @@
     {
       "id": "again",
       "title": {
-        "zh": "开始上次那份提词稿",
+        "zh": "开始上次的提词稿",
         "en": "Start the last script"
       },
       "icon": "assets/again.svg",
@@ -139,8 +139,8 @@
     {
       "id": "edit",
       "title": {
-        "zh": "新写一份提词稿",
-        "en": "Write a new script"
+        "zh": "新建提词稿",
+        "en": "New script"
       },
       "icon": "assets/edit.svg",
       "keywords": [
@@ -152,7 +152,7 @@
     {
       "id": "pause",
       "title": {
-        "zh": "提词暂停或继续",
+        "zh": "暂停或继续提词",
         "en": "Pause or resume the teleprompter"
       },
       "icon": "assets/pause.svg",
@@ -164,7 +164,7 @@
     {
       "id": "follow",
       "title": {
-        "zh": "提词跟读，开或关",
+        "zh": "打开或关闭提词跟读",
         "en": "Turn Follow me on or off"
       },
       "icon": "assets/follow.svg",
@@ -183,7 +183,7 @@
     {
       "id": "faster",
       "title": {
-        "zh": "提词快一点",
+        "zh": "加快提词",
         "en": "Speed up the teleprompter"
       },
       "icon": "assets/faster.svg",
@@ -195,7 +195,7 @@
     {
       "id": "slower",
       "title": {
-        "zh": "提词慢一点",
+        "zh": "减慢提词",
         "en": "Slow down the teleprompter"
       },
       "icon": "assets/slower.svg",
@@ -207,7 +207,7 @@
     {
       "id": "back",
       "title": {
-        "zh": "提词退回几行",
+        "zh": "提词后退几行",
         "en": "Go back a few lines"
       },
       "icon": "assets/back.svg",
@@ -219,7 +219,7 @@
     {
       "id": "close",
       "title": {
-        "zh": "关掉提词器",
+        "zh": "关闭提词器",
         "en": "Close the teleprompter"
       },
       "icon": "assets/close.svg",
@@ -231,12 +231,12 @@
   ],
   "permissions": {
     "overlay": {
-      "zh": "在摄像头旁边放一小块字。Atlas 录屏时录不进去，别的录屏软件可能会录到",
-      "en": "Shows a small text window by the camera. Atlas leaves it out of recordings, other recorders may not"
+      "zh": "在摄像头旁边显示一个小文字窗口。使用 Atlas 录屏时不会录到，其他录屏软件可能会录到。",
+      "en": "Shows a small text window by the camera. Atlas recordings leave it out, but other recorders may pick it up."
     },
     "microphone": {
-      "zh": "只有你选了跟读或出声才走，才听你念；在本机听，不录下来，声音不离开这台电脑。Mac 的系统比 26 旧时，跟读还会多问一次“语音识别”",
-      "en": "Only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. On a Mac older than version 26, Follow me also asks for Speech Recognition"
+      "zh": "仅在你选择“出声时滚动”或“跟读”（仅 Mac）后，用麦克风听你朗读。声音在本机处理，不录音，也不离开这台电脑。在 Mac 上，系统版本低于 26 时，跟读还需要“语音识别”权限。",
+      "en": "Hears you read, only if you choose While I talk or Follow me (Mac only). Audio stays on this computer and isn’t saved. On a Mac with a system version before 26, Follow me also needs Speech Recognition."
     }
   },
   "logo": "assets/logo.svg"

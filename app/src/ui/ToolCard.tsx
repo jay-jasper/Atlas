@@ -308,7 +308,7 @@ export function UpdateLine(props: { offer: Offer }) {
     }
   };
   return (
-    <Line colors={colors()} title={t("market.newVersion", { version: props.offer.version })} note={failed() || (props.offer.extra.length ? t("market.extra", { names: props.offer.extra.map(permissionName).join("、") }) : undefined)}>
+    <Line colors={colors()} title={t("market.newVersion", { version: props.offer.version })} note={failed() || (props.offer.extra.length ? t("market.extra", { names: props.offer.extra.map(permissionName).join(t("guide.and")) }) : undefined)}>
       <Button colors={colors()} title={t(isBusy(props.offer.id) ? "market.loading" : "market.update")} onPress={() => void (isBusy(props.offer.id) || go())} />
     </Line>
   );

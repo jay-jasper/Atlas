@@ -5,12 +5,12 @@
     "en": "Cable check"
   },
   "summary": {
-    "zh": "用大白话说这根线能跑多快、能充多少瓦",
-    "en": "Plain answers on how fast a cable is and how much it can charge"
+    "zh": "查看线缆的最高速度和充电功率",
+    "en": "See how fast a cable is and how many watts it can charge at"
   },
   "about": {
-    "zh": "接口长得一样，线却差很多。插上一根，它用大白话告诉你能跑多快、能充多少瓦。\n\n信息来自接口和充电器自己报的，报得少的线，能说的也少。",
-    "en": "Cables that look the same can be very different. Plug one in and read, in plain words, how fast it is and how many watts it carries.\n\nThe details come from the port and the charger, so a cable that reports little will show little."
+    "zh": "外观相同的线缆，性能可能相差很大。插上线缆，即可查看它的最高速度和充电功率。\n\n信息由端口和充电器提供，有些线缆提供的信息较少，能显示的内容也会较少。",
+    "en": "Cables that look the same can be very different. Plug one in to see how fast it is and how many watts it carries.\n\nThe details come from the port and the charger, so a cable that reports little will show little."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -23,8 +23,8 @@
     {
       "id": "show",
       "title": {
-        "zh": "看看插着的线",
-        "en": "Check the cables plugged in"
+        "zh": "检查已连接的线缆",
+        "en": "Check connected cables"
       },
       "mode": "view",
       "search": false,
@@ -43,7 +43,7 @@
   ],
   "permissions": {
     "system.read": {
-      "zh": "读接口和充电器报的信息",
+      "zh": "读取端口和充电器提供的信息",
       "en": "Reads what the ports and charger report"
     }
   }

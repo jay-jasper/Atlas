@@ -19,7 +19,10 @@ pub fn show(mtm: MainThreadMarker, title: &str, on: bool, seconds: f64) {
     SHOWN.set(on);
     let Some(window) = NSApplication::sharedApplication(mtm).windows().iter().find(|w| w.title().to_string() == title && w.standardWindowButton(NSWindowButton::CloseButton).is_some()) else { return };
     if on {
-        buttons(&window).for_each(|button| button.setHidden(false));
+        for button in buttons(&window).filter(|button| button.isHidden()) {
+            button.setAlphaValue(0.0);
+            button.setHidden(false);
+        }
     }
     let fading = window.clone();
     let change = RcBlock::new(move |context: std::ptr::NonNull<NSAnimationContext>| {
@@ -33,10 +36,14 @@ pub fn show(mtm: MainThreadMarker, title: &str, on: bool, seconds: f64) {
             }
         }
     });
-    // 透明了仍然接得到点击，会挡住下面的搜索框，所以要真的藏起来
+    // 透明了仍然接得到点击，会挡住下面的搜索框，所以要真的藏起来。藏好再变回不透明：
+    // 按钮是全透明的，系统就不肯最小化和关闭窗口，⌘M、⌘W 都没反应
     let done = RcBlock::new(move || {
         if !SHOWN.get() {
-            buttons(&window).for_each(|button| button.setHidden(true));
+            for button in buttons(&window) {
+                button.setHidden(true);
+                button.setAlphaValue(1.0);
+            }
         }
     });
     NSAnimationContext::runAnimationGroup_completionHandler(&change, Some(&done));

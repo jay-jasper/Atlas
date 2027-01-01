@@ -536,10 +536,18 @@ fn open(data: &Value, work: &Work) -> Done {
     pointer::give_back(&note);
     end
 }
-/// 上次没来得及还原的，Atlas 一打开就来还原。没还原成的才写在答里，这里没有。
+/// 上次没来得及还原的，Atlas 一打开就来还原。答没还原成的。
 fn recover(data: &Value, _: &Work) -> Done {
-    pointer::recover(Path::new(data["folder"].as_str().ok_or_else(|| Trouble("failed:folder".into()))?));
-    Ok(json!([]))
+    let folder = Path::new(data["folder"].as_str().ok_or_else(|| Trouble("failed:folder".into()))?);
+    pointer::recover(folder);
+    dims(folder);
+    Ok(json!(super::staging::recover(folder)))
+}
+/// 显示器压暗时断了剩下的记号。压暗的黑窗口跟着程序一起没，屏幕自己就恢复了，见 `displays.rs`，所以删掉就行。
+fn dims(folder: &Path) {
+    for file in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|file| file.extension().is_some_and(|end| end == "dim")) {
+        _ = std::fs::remove_file(file);
+    }
 }
 pub const JOBS: &[Job] = &[stays("input.mouse", open), once("input.mice", mice), once("system.recover", recover)];
 
@@ -547,6 +555,16 @@ pub const JOBS: &[Job] = &[stays("input.mouse", open), once("input.mice", mice),
 mod tests {
     use super::*;
 
+    #[test]
+    fn marks_left_by_dimming_are_cleared() {
+        let (_kept, base) = crate::tests::scratch("dims");
+        for name in ["a.dim", "a.caps"] {
+            std::fs::write(base.join(name), "").unwrap();
+        }
+        dims(&base);
+        assert!(!base.join("a.dim").exists() && base.join("a.caps").exists());
+        dims(&base.join("none"));
+    }
     #[test]
     fn lists_the_mice_that_are_there() {
         // CI 上可能一只都没有

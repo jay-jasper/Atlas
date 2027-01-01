@@ -165,10 +165,13 @@ export function choose(question: Question, choice: number | null): void {
 /** 用户上次运行或装好它是什么时候。工具只有在这之后不久，或者它自己的大窗口正用着，才能主动打扰。 */
 const invited = new Map<string, { at: number; for: number }>();
 export const invite = (tool: string, minutes: number) => void invited.set(tool, { at: Date.now(), for: minutes * 60_000 });
+/** 点图标开着的小窗，和什么时候开的。点了别处它就收起，所以开着就是用户正看着；说得太久的不算。 */
+const glances = new Map<string, number>();
+const glancing = (tool: string) => Date.now() - (glances.get(tool) ?? 0) < USING_MS;
 const welcome = (tool: string) => {
   const last = invited.get(tool);
   if (last !== undefined && Date.now() - last.at < last.for) return true;
-  if (desks().includes(tool) && Shell.inFront()) return true;
+  if (glancing(tool) || (desks().includes(tool) && Shell.inFront())) return true;
   return screen.showing()?.startsWith(`${tool}/`) ?? false; // 用户正看着它
 };
 
@@ -197,7 +200,7 @@ const onEscape = {
     screen.notify(t("tool.escapedNote", { tool: toolOf(id)?.name ?? id }));
   },
 };
-/** `resting`：只是暂时没事，定好的时间和卡片里的内容都留着。 */
+/** `resting`：只是暂时没事，定好的时间、卡片里的内容、右键菜单都留着，点了会再启动它。 */
 export function stopTool(id: string, resting = false): void {
   clearTimeout(waiting.get(id));
   waiting.delete(id);
@@ -209,13 +212,14 @@ export function stopTool(id: string, resting = false): void {
     unplan(id);
     troubles.update((all) => without(all, id));
     widgets.update((all) => without(all, id));
+    dropMenu(id);
   }
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
   desks.update((all) => all.filter((one) => one !== id));
+  glances.delete(id);
   setFloats(id, { open: 0, covers: 0 }, onEscape);
   onDock(id, false);
-  dropMenu(id);
   forgetNotices(id);
   forgetActivities(id);
   listeners.delete(id);
@@ -544,7 +548,13 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
     }
     case "window": {
       // 它自己的大窗口开着，引擎就不能停
-      const open = (data as { open?: boolean } | null)?.open === true;
+      const { open = false, bar } = (data ?? {}) as { open?: boolean; bar?: boolean };
+      if (bar) {
+        // 用户刚点过图标才认，工具不能自己说开着
+        if (!open) glances.delete(tool);
+        else if (welcome(tool)) glances.set(tool, Date.now());
+        return;
+      }
       desks.update((all) => (open ? [...new Set([...all, tool])] : all.filter((id) => id !== tool)));
       lastUsed.set(tool, Date.now());
       return onDock(tool, open);
@@ -801,7 +811,7 @@ export function relearn(): void {
   for (const tool of tools()) if (startsItself(tool) && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) outdated.add(tool.id);
   setTimeout(renew, 1000); // 等新的语言先交给 Rust
 }
-const inUse = (id: string) => asking().some((a) => a.tool === id) || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || floats(id) > 0 || Tools.hasProgram(id);
+const inUse = (id: string) => asking().some((a) => a.tool === id) || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || glancing(id) || desks().includes(id) || floats(id) > 0 || Tools.hasProgram(id);
 export function renew(): void {
   for (const id of outdated) {
     const tool = toolOf(id);

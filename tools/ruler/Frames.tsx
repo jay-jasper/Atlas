@@ -22,7 +22,7 @@ export function Frames() {
   /** 自己写的，例如 `1200x630`、`5:4`。 */
   const own = () => {
     const found = /^\s*(\d+(?:\.\d+)?)\s*[:x×/]\s*(\d+(?:\.\d+)?)\s*$/i.exec(searchText());
-    return found && Number(found[2]) > 0 && Number(found[1]) > 0 ? ([searchText().trim(), "自己写的", "Custom", Number(found[1]) / Number(found[2])] as (typeof RATIOS)[number]) : null;
+    return found && Number(found[2]) > 0 && Number(found[1]) > 0 ? ([searchText().trim(), "自定", "Custom", Number(found[1]) / Number(found[2])] as (typeof RATIOS)[number]) : null;
   };
   const rows = () => (own() && !RATIOS.some((r) => r[0] === own()![0]) ? [own()!] : RATIOS.filter((r) => r.slice(0, 3).join(" ").toLowerCase().includes(searchText().trim().toLowerCase())));
   return (
@@ -32,12 +32,12 @@ export function Frames() {
       title={(r) => r[0]}
       detail={(r) => (on() === r[0] ? say("正在显示", "Showing") : say(r[1], r[2]))}
       selectFirst={searchText() !== ""}
-      placeholder={say("选比例，或者写 1200x630", "Pick a ratio or type 1200x630")}
-      empty={say("写成 5:4 或 1200x630", "Write it like 5:4 or 1200x630")}
+      placeholder={say("选择比例，或输入 1200x630", "Pick a ratio or type 1200x630")}
+      empty={say("请输入 5:4 或 1200x630 这样的格式", "Type it like 5:4 or 1200x630")}
       actions={(r) => [on() === r[0]
-        ? { title: say("收起", "Hide"), run: () => show("") }
-        : { title: say("画在屏幕上", "Show on screen"), run: async () => { closePanel(); if (!RATIOS.includes(r)) RATIOS.push(r); await show(r[0]); } }]}
-      always={on() ? [{ title: say("收起参考线", "Hide the guide"), shortcut: "mod+backspace", run: () => show("") }] : []}
+        ? { title: say("隐藏", "Hide"), run: () => show("") }
+        : { title: say("显示在屏幕上", "Show on screen"), run: async () => { closePanel(); if (!RATIOS.includes(r)) RATIOS.push(r); await show(r[0]); } }]}
+      always={on() ? [{ title: say("隐藏参考框", "Hide the frame"), shortcut: "mod+backspace", run: () => show("") }] : []}
     />
   );
 }

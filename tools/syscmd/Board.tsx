@@ -27,11 +27,11 @@ const KEYS: { id: Deed | "quit" | "disks"; symbol: string; title: () => string }
     { id: "hide-others", symbol: "square.on.square.dashed", title: () => say("隐藏其他", "Hide others") },
     { id: "quit", symbol: "xmark.app.fill", title: () => say("退出应用", "Quit apps") },
     { id: "disks", symbol: "eject.fill", title: () => say("推出磁盘", "Eject disks") },
-    { id: "empty-trash", symbol: "trash.fill", title: () => say("清废纸篓", "Empty Trash") },
+    { id: "empty-trash", symbol: "trash.fill", title: () => say("清空废纸篓", "Empty Trash") },
   ],
   [
     { id: "log-out", symbol: "rectangle.portrait.and.arrow.right", title: () => say("退出登录", "Log out") },
-    { id: "restart", symbol: "arrow.clockwise", title: () => say("重启", "Restart") },
+    { id: "restart", symbol: "arrow.clockwise", title: () => say("重新启动", "Restart") },
     { id: "shut-down", symbol: "power", title: () => say("关机", "Shut down") },
   ],
 ];
@@ -70,9 +70,9 @@ function Panel() {
       <View style={{ flex: 1 }}>
         <TitleBar style={{ height: BAR, paddingLeft: 98, gap: 10, alignItems: "center" }}>
           <Text role="header" style={{ fontSize: 17, fontWeight: 700, color: page().text }}>{say("快捷开关", "Quick toggles")}</Text>
-          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{all() ? say(`${lit()} 个开着`, `${lit()} on`) : ""}</Text>
+          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{all() ? say(`${lit()} 个已打开`, `${lit()} on`) : ""}</Text>
         </TitleBar>
-        <If when={all()} else={<If when={problem()}>{(why) => <Nothing symbol="switch.2" title={say("读不到开关的状态", "Couldn’t read the switches")} note={why()}><Act title={say("再试一次", "Try again")} onPress={load} /></Nothing>}</If>}>
+        <If when={all()} else={<If when={problem()}>{(why) => <Nothing symbol="switch.2" title={say("无法读取开关状态", "Couldn’t read the switches")} note={why()}><Act title={say("重试", "Try again")} onPress={load} /></Nothing>}</If>}>
           <Scroll style={{ flex: 1 }}>
             <View onLayout={({ bounds }) => wide.set(bounds.size.width - 42)} style={{ paddingLeft: 22, paddingRight: 20, paddingTop: 4, paddingBottom: 20, gap: 18 }}>
               <Each of={groups()} key={(g) => g.title}>
@@ -153,10 +153,10 @@ function Finder() {
     <View style={{ width: 292, backgroundColor: page().water, borderLeftWidth: 1, borderColor: page().shore }}>
       <DeskBar title={say("系统设置", "System Settings")} />
       <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-        <SearchBox handle={(node) => (box = node)} label={say("找哪一项：录屏、登录项", "Find: keyboard, login items")} value={text()} onChange={text.set} onSubmit={() => rows()[0] && text().trim() && void perform(() => openPage(rows()[0]!))} />
+        <SearchBox handle={(node) => (box = node)} label={say("查找，例如录屏、登录项", "Find, such as keyboard or login items")} value={text()} onChange={text.set} onSubmit={() => rows()[0] && text().trim() && void perform(() => openPage(rows()[0]!))} />
       </View>
       <If when={rows().length} else={
-        <Text style={{ paddingHorizontal: 22, paddingTop: 8, fontSize: 13, lineHeight: 19, color: page().sub }}>{problem() || (pages() ? say("系统设置里没有这一项，换个词试试", "Nothing matches. Try another word") : "")}</Text>
+        <Text style={{ paddingHorizontal: 22, paddingTop: 8, fontSize: 13, lineHeight: 19, color: page().sub }}>{problem() || (pages() ? say("系统设置里没有找到这一项，请换个词再试", "Nothing matches. Try another word.") : "")}</Text>
       }>
         <List each={rows()} keyExtractor={(row) => row.key} estimatedItemSize={40} style={{ flex: 1 }}>
           {(row) => (
@@ -180,27 +180,27 @@ function Prefs(props: { back: () => void }) {
   return (
     <View style={{ flex: 1 }}>
       <TitleBar style={{ height: BAR, paddingLeft: 98, paddingRight: 16, gap: 10, alignItems: "center" }}>
-        <Act bare symbol="chevron.left" title={say("回到开关", "Back to the switches")} onPress={props.back} />
-        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("系统命令的设置", "System commands settings")}</Text>
+        <Act bare symbol="chevron.left" title={say("返回开关", "Back to the switches")} onPress={props.back} />
+        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("系统命令设置", "System commands settings")}</Text>
         <Act title={say("权限和卸载", "Permissions and uninstall")} symbol="arrow.up.forward" onPress={openInAtlas} />
       </TitleBar>
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: 28, gap: 24 }}>
           <Looks width={118} />
-          <SettingGroup title={say("全部退出时，留着这些", "Keep these when quitting all")}>
+          <SettingGroup title={say("全部退出时保留的应用", "Apps to keep when quitting all")}>
             <View style={{ paddingVertical: 11, gap: 9 }}>
-              <AppsSetting id="keep" label={say("全部退出时，留着这些", "Keep these when quitting all")} />
-              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("自己挑着退的不受影响", "You can still quit them one by one")}</Text>
+              <AppsSetting id="keep" label={say("全部退出时保留的应用", "Apps to keep when quitting all")} />
+              <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("单独退出应用时不受影响", "You can still quit them one by one")}</Text>
             </View>
           </SettingGroup>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("常用的几条各配一个键，在哪个应用里按都管用。关机、重启、清空废纸篓按了也会先问你", "Give the ones you use a shortcut that works in any app. Shutting down, restarting and emptying the Trash still ask first")}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("为常用命令设置快捷键，在任何应用里都可使用。关机、重新启动和清空废纸篓前仍会先询问你。", "Give the ones you use a shortcut that works in any app. Shutting down, restarting and emptying the Trash still ask first.")}</Text>
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 20 }}>
             <View style={{ flex: 1, gap: 24 }}>
               <SettingGroup title={say("开关", "Switches")}><Shortcuts only={["toggles", "dark", "mic", "desktop"]} /></SettingGroup>
-              <SettingGroup title={say("离开一会儿", "Stepping away")}><Shortcuts only={["lock", "sleep", "display-off", "screensaver"]} /></SettingGroup>
+              <SettingGroup title={say("暂时离开", "Stepping away")}><Shortcuts only={["lock", "sleep", "display-off", "screensaver"]} /></SettingGroup>
             </View>
             <View style={{ flex: 1, gap: 24 }}>
-              <SettingGroup title={say("收拾", "Tidying up")}><Shortcuts only={["quit", "quit-all", "hide-others", "disks", "eject", "empty-trash"]} /></SettingGroup>
+              <SettingGroup title={say("整理", "Tidy up")}><Shortcuts only={["quit", "quit-all", "hide-others", "disks", "eject", "empty-trash"]} /></SettingGroup>
               <SettingGroup title={say("系统", "System")}><Shortcuts only={["pages", "log-out", "restart", "shut-down"]} /></SettingGroup>
             </View>
           </View>

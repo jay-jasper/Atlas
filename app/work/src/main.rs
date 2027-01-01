@@ -16,6 +16,9 @@ mod hosts;
 mod net;
 mod json;
 mod masked;
+/// 下载到本机的模型：认字、抠图、翻译。Mac 用系统自带的，所以只给 Windows；测试在哪都跑。
+#[cfg(any(windows, test))]
+mod models;
 mod menus;
 #[cfg(target_os = "macos")]
 mod messages;
@@ -28,6 +31,7 @@ mod scan;
 mod shaped;
 mod share;
 mod shell;
+mod table;
 mod taken;
 mod watch;
 #[cfg(windows)]
@@ -55,14 +59,26 @@ mod keys_rules;
 #[allow(dead_code)]
 mod screen_rules;
 #[cfg(all(test, not(windows)))]
+#[path = "win/dictate_rules.rs"]
+mod dictate_rules;
+#[cfg(all(test, not(windows)))]
 #[path = "win/links_rules.rs"]
 mod links_rules;
+#[cfg(test)]
+#[path = "win/hook_rules.rs"]
+mod hook_rules;
 #[cfg(all(test, not(windows)))]
 #[path = "win/apps_rules.rs"]
 mod apps_rules;
 #[cfg(all(test, not(windows)))]
 #[path = "win/monitor_rules.rs"]
 mod monitor_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/leftovers_rules.rs"]
+mod leftovers_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/updates_rules.rs"]
+mod updates_rules;
 #[cfg(all(test, not(windows)))]
 #[path = "win/vision_rules.rs"]
 mod vision_rules;
@@ -81,6 +97,20 @@ mod image_rules;
 #[cfg(all(test, not(windows)))]
 #[path = "win/camera_rules.rs"]
 mod camera_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/displays_rules.rs"]
+mod displays_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/displays_desk_rules.rs"]
+#[allow(dead_code)]
+mod displays_desk_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/keysounds_rules.rs"]
+#[allow(dead_code)]
+mod keysounds_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/reading_rules.rs"]
+mod reading_rules;
 #[cfg(all(test, not(windows)))]
 #[path = "win/system_rules.rs"]
 mod system_rules;
@@ -175,6 +205,8 @@ fn run(name: &str, data: Value, work: &Work) -> Done {
         "files.watch" => watch::watch(data, work),
         "shell.run" => shell::run(&data, work),
         "shell.script" => shell::script(&data, work),
+        "shortcuts.list" => shell::shortcuts(work),
+        "shortcuts.run" => shell::run_shortcut(&data, work),
         "shell.has" => Ok(json!(shell::find(data["program"].as_str().unwrap_or_default()))),
         "shell.env" => env::read(&data, work),
         "shell.setEnv" => env::set(&data, work),
@@ -191,6 +223,8 @@ fn run(name: &str, data: Value, work: &Work) -> Done {
         "files.json" => json::look(&data),
         "files.setJson" => json::set(&data, work),
         "net.send" => net::send(&data, work),
+        "net.signIn" => net::sign_in(&data, work),
+        "net.renew" => net::renew(&data, work),
         "net.page" => net::page(&data, work),
         "net.upload" => net::upload(&data, work),
         "net.download" => net::download(&data, work),
@@ -210,6 +244,8 @@ fn run(name: &str, data: Value, work: &Work) -> Done {
         "system.restoreHosts" => hosts::restore(&data),
         "share.open" => share::open(&data, work),
         "share.offer" => share::offer(&data),
+        "table.open" => table::open(&data, work),
+        "table.ask" => table::ask(&data, work),
         "held.release" => held::release(&data),
         "held.keep" => held::keep(&data),
         "held.store" => held::store(&data),
@@ -235,20 +271,27 @@ fn start(mut line: Value) {
     let Some(id) = line["id"].as_u64() else { return };
     let work = Work { id, stopped: Arc::default(), told: Arc::default() };
     GOING.lock().unwrap().insert(id, work.clone());
-    let (name, data) = (line["do"].as_str().unwrap_or_default().to_owned(), line["data"].take());
+    let (name, mut data) = (line["do"].as_str().unwrap_or_default().to_owned(), line["data"].take());
     // 给用户看的字按工具的语言写
+    if matches!(name.as_str(), "table.open" | "net.signIn") && data.is_object() {
+        data["language"] = line["language"].clone();
+    }
     #[cfg(windows)]
     let (mine, data) = {
         let (mut data, job) = (data, win::find(&name));
         if job.is_some() && (data.is_object() || data.is_null()) {
+            // 要听哪种语言，别被界面的语言盖掉
+            data["hears"] = data["language"].take();
             data["language"] = line["language"].take();
+            // 看到的东西只认是哪个工具读的
+            data["tool"] = line["tool"].take();
         }
         (job.is_some_and(|job| job.stays), data)
     };
     #[cfg(not(windows))]
     let mine = false;
     thread::spawn(move || {
-        let waits = mine || name == "files.watch" || name == "agents.onSessions" || name == "messages.onCode" || name == "share.open" || name.starts_with("shell.") || name.starts_with("net.") || scan::waits(&name);
+        let waits = mine || name == "files.watch" || name == "agents.onSessions" || name == "messages.onCode" || name == "share.open" || name.starts_with("table.") || name.starts_with("shell.") || name.starts_with("shortcuts.") || name.starts_with("net.") || scan::waits(&name);
         if !waits {
             let mut room = ROOM.1.wait_while(ROOM.0.lock().unwrap(), |room| *room == 0).unwrap();
             *room -= 1;

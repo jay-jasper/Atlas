@@ -10,7 +10,7 @@ export async function dropped(id: string, title: string, remove: () => Promise<b
   const keys = keyOf(id)?.keys ?? "";
   if (!(await remove())) return false;
   const back = async () => {
-    if (!(await again())) return toast(say("没拿回来，再按一次试试", "Couldn’t bring it back. Try again"), true);
+    if (!(await again())) return toast(say("未能恢复，请重试", "Couldn’t restore it. Try again"), true);
     gone.set(null);
     // 键可能已经给了别的命令，那就留空，格子上看得到
     if (keys) await commands.setHotkey(id, keys).catch(() => false);
@@ -26,7 +26,7 @@ export function Gone(props: { layouts?: boolean }) {
     <If when={gone()?.id.startsWith("layout-") === (props.layouts === true) ? gone() : null}>
       {(one) => (
         <View role="status" style={{ paddingLeft: 12, paddingRight: 6, paddingVertical: 6, gap: 8, borderRadius: 10, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
-          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`删了“${one().title}”`, `Deleted ${one().title}`)}</Text>
+          <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`已删除“${one().title}”`, `Deleted “${one().title}”`)}</Text>
           <Act strong title={say("撤销", "Undo")} onPress={() => perform(one().back)} />
         </View>
       )}

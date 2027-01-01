@@ -235,9 +235,9 @@ impl Ruler {
     /// 底下一条说明，鼠标过来就让到上面去。
     fn help(&self, pen: &Pen, y: f64) {
         let level = format!("{} {}", words("灵敏", "sensitivity"), 60 - self.slack);
-        let mut keys = vec![(words("点", "Click"), words("留下这一段", "keep it")), (words("拖", "Drag"), words("量一块", "an area")), (words("滚轮", "Scroll"), &level), ("P", words("换单位", "units"))];
+        let mut keys = vec![(words("点", "Click"), words("保留此段", "keep it")), (words("拖", "Drag"), words("测量区域", "an area")), (words("滚轮", "Scroll"), &level), ("P", words("切换单位", "units"))];
         keys.extend(if self.kept.is_empty() { vec![("Enter", words("复制", "copy")), ("Esc", words("退出", "quit"))] } else {
-            vec![("Backspace", words("去掉上一段", "remove last")), ("Esc", words("全清掉", "clear all")), (words("双击或 Enter", "Double-click or Enter"), words("复制并收起", "copy and close"))]
+            vec![("Backspace", words("移除上一段", "remove last")), ("Esc", words("全部清除", "clear all")), (words("双击或 Enter", "Double-click or Enter"), words("复制并收起", "copy and close"))]
         });
         let sizes: Vec<_> = keys.iter().map(|(key, what)| (pen.ink.measure(key, 12.0, 600).0, pen.ink.measure(what, 12.0, 400).0)).collect();
         let wide: f64 = sizes.iter().map(|(a, b)| a + 7.0 + b).sum::<f64>() + 22.0 * (keys.len() - 1) as f64;
@@ -395,7 +395,7 @@ impl Look for Frame {
         let Some(r) = self.area(n) else {
             pen.fill(pen.room, black(0.25));
             if let Some((x, y)) = mouse {
-                pen.note(words("拖一下框一块，Esc 不要了", "Drag to select an area. Esc cancels"), at(x as f64 / s, y as f64 / s), None);
+                pen.note(words("拖动以选择区域，按 Esc 取消", "Drag to select an area. Esc cancels"), at(x as f64 / s, y as f64 / s), None);
             }
             return;
         };

@@ -4,8 +4,8 @@ import { say } from "atlas-sdk";
 export type Auth = "bearer" | "header" | "form" | "query" | "none";
 /** 密钥怎么交给图床；`usual` 是没起名字时叫什么，空的不用起。 */
 export const AUTHS: { id: Auth; usual: string; title: () => string }[] = [
-  { id: "bearer", usual: "", title: () => "Bearer" }, { id: "header", usual: "Authorization", title: () => say("请求头", "Header") }, { id: "form", usual: "key", title: () => say("表单里", "Form field") },
-  { id: "query", usual: "key", title: () => say("网址后面", "Address") }, { id: "none", usual: "", title: () => say("不用密钥", "No key") },
+  { id: "bearer", usual: "", title: () => "Bearer" }, { id: "header", usual: "Authorization", title: () => say("请求头", "Header") }, { id: "form", usual: "key", title: () => say("表单字段", "Form field") },
+  { id: "query", usual: "key", title: () => say("网址参数", "URL parameter") }, { id: "none", usual: "", title: () => say("无需密钥", "No key needed") },
 ];
 
 /** 一个图床的几格。 */
@@ -35,12 +35,12 @@ interface Known {
 }
 /** 照各家的接口文档填的。 */
 export const HOSTS = {
-  lsky: { title: () => say("兰空图床", "Lsky Pro"), path: "/api/v1/upload", where: () => say("在图床的“设置 › 接口 Token”里拿", "Find it in the host’s settings, under API Token"), set: { field: "file", auth: "bearer", more: "Accept: application/json", pick: "data.links.url" } },
-  chevereto: { title: () => "Chevereto", path: "/api/1/upload", where: () => say("在图床的“设置 › API”里拿", "Find it in the host’s Settings › API"), set: { field: "source", auth: "header", name: "X-API-Key", pick: "image.url" } },
+  lsky: { title: () => say("兰空图床", "Lsky Pro"), path: "/api/v1/upload", where: () => say("在图床的“设置 › 接口 Token”里获取", "Find it in the host’s settings, under API Token"), set: { field: "file", auth: "bearer", more: "Accept: application/json", pick: "data.links.url" } },
+  chevereto: { title: () => "Chevereto", path: "/api/1/upload", where: () => say("在图床的“设置 › API”里获取", "Find it in the host’s Settings › API"), set: { field: "source", auth: "header", name: "X-API-Key", pick: "image.url" } },
   // 传过同一张时，链接在 images 里
-  smms: { title: () => "SM.MS", url: "https://sm.ms/api/v2/upload", where: () => say("登录 sm.ms，在“API Token”里拿", "Sign in to sm.ms and open API Token"), set: { field: "smfile", auth: "header", name: "Authorization", pick: "data.url, images" } },
-  imgbb: { title: () => "ImgBB", url: "https://api.imgbb.com/1/upload", where: () => say("登录后在 api.imgbb.com 里拿", "Sign in and get it at api.imgbb.com"), set: { field: "image", auth: "query", name: "key", pick: "data.url" } },
-  own: { title: () => say("别的，自己填", "Other"), where: () => undefined, set: {} },
+  smms: { title: () => "SM.MS", url: "https://sm.ms/api/v2/upload", where: () => say("登录 sm.ms，在“API Token”里获取", "Sign in to sm.ms and open API Token"), set: { field: "smfile", auth: "header", name: "Authorization", pick: "data.url, images" } },
+  imgbb: { title: () => "ImgBB", url: "https://api.imgbb.com/1/upload", where: () => say("登录后在 api.imgbb.com 获取", "Sign in and get it at api.imgbb.com"), set: { field: "image", auth: "query", name: "key", pick: "data.url" } },
+  own: { title: () => say("其他（自定）", "Other (custom)"), where: () => undefined, set: {} },
 } satisfies Record<string, Known> as Record<"lsky" | "chevereto" | "smms" | "imgbb" | "own", Known>;
 export type Host = keyof typeof HOSTS;
 

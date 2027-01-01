@@ -5,11 +5,11 @@
     "en": "SMS codes"
   },
   "summary": {
-    "zh": "iPhone 收到的短信验证码，按一下就填好",
-    "en": "Fill in the code your iPhone just received"
+    "zh": "一键填入 iPhone 收到的短信验证码",
+    "en": "Fill in the SMS code your iPhone received with one keystroke"
   },
   "about": {
-    "zh": "登录时要短信验证码，不用再看手机、记数字、敲一遍。运行“填入最新的短信验证码”，它就填到光标那里。\n\n也能让它一收到就复制好，这个默认关。\n\n短信只在这台电脑上读，工具只拿得到验证码、号码和时间，看不到原文，什么都不上传。要先在 iPhone 的“设置 › App › 信息 › 短信转发”里打开这台 Mac，再在系统设置里给 Atlas“完全磁盘访问权限”。",
+    "zh": "登录需要短信验证码时，不必再查看手机、记住数字再输入。运行“填入最新的短信验证码”，验证码会直接填入光标处。\n\n也可以在收到验证码时自动复制，此功能默认关闭。\n\n短信只在这台 Mac 上读取，工具只能获得验证码、号码和时间，看不到原文，也不上传任何内容。使用前，请先在 iPhone 的“设置 › App › 信息 › 短信转发”里打开这台 Mac，再在系统设置里为 Atlas 打开“完全磁盘访问权限”。",
     "en": "When a site texts you a code, you don’t have to pick up the phone and type it. Run “Fill in the latest SMS code” and it goes in at the cursor.\n\nIt can also copy each code as it arrives. That’s off by default.\n\nMessages are read only on this Mac. The tool gets only the code, the sender and the time, never the message itself, and nothing is uploaded. First turn on this Mac under Settings › Apps › Messages › Text Message Forwarding on your iPhone, then give Atlas Full Disk Access in System Settings."
   },
   "version": "1.0.0",
@@ -61,31 +61,31 @@
       "type": "switch",
       "default": false,
       "title": {
-        "zh": "一收到就复制好",
+        "zh": "收到后自动复制",
         "en": "Copy codes as they arrive"
       },
       "note": {
-        "zh": "复制的不进剪贴板历史，会发一条通知告诉你",
+        "zh": "复制的验证码不进入剪贴板历史，并会发送通知提醒你",
         "en": "Copied codes stay out of clipboard history, and a notification tells you"
       }
     }
   ],
   "permissions": {
     "messages.codes": {
-      "zh": "从“信息”最近的短信里找验证码。只拿到验证码、号码和时间，看不到短信原文",
-      "en": "Finds codes in your recent messages. It gets only the code, the sender and the time, never the message itself"
+      "zh": "从“信息”最近的短信中查找验证码。只获得验证码、号码和时间，看不到短信原文。",
+      "en": "Finds codes in your recent messages. It gets only the code, the sender and the time, never the message itself."
     },
     "text.insert": {
-      "zh": "把验证码填到光标那里",
-      "en": "Put the code in at the cursor"
+      "zh": "将验证码填入光标处",
+      "en": "Inserts the code at the cursor"
     },
     "clipboard.write": {
       "zh": "复制验证码",
-      "en": "Copy the code"
+      "en": "Copies the code"
     },
     "notifications": {
-      "zh": "验证码复制好了时告诉你",
-      "en": "Tell you when a code has been copied"
+      "zh": "验证码已复制时通知你",
+      "en": "Notifies you when a code has been copied"
     }
   }
 }

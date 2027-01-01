@@ -14,12 +14,12 @@ tool({
       const text = found.sizes.map(({ width, height }) => `${written(width)} × ${written(height)}`).join("\n");
       await clipboard.write({ text });
       const count = found.sizes.length;
-      toast(count > 1 ? say(`已复制 ${count} 段，一行一段`, `Copied ${count} measurements, one per line`) : say(`已复制 ${text}`, `Copied ${text}`));
+      toast(count > 1 ? say(`已复制 ${count} 段，一行一段`, `Copied ${count} ${count === 1 ? "measurement" : "measurements"}, one per line`) : say(`已复制 ${text}`, `Copied ${text}`));
     },
   },
   frame: { view: () => <Frames /> },
   "frame-off": { run: () => show("") },
-  settings: { window: { title: () => say("屏幕标尺的设置", "Screen ruler settings"), width: 600, height: 680, minWidth: 500, minHeight: 440, view: () => <Prefs /> } },
+  settings: { window: { title: () => say("屏幕标尺设置", "Screen ruler settings"), width: 600, height: 680, minWidth: 500, minHeight: 440, view: () => <Prefs /> } },
 }, () => {
   // 框正画着时换了里面的线，马上照着画
   effect(() => {

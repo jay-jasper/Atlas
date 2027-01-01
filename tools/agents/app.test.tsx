@@ -30,7 +30,7 @@ test("没有会话就不听别的；做完了说一声，点一下就过去", as
   expect(did).toEqual(["agents.onSessions"]);
   await note("UserPromptSubmit", 1000);
   await note("Stop", 2000);
-  expect(did).toContain("Claude Code 做完了");
+  expect(did).toContain("Claude Code 已完成");
   expect(did).toContain("apps.onChange");
   await app.host.send("run", { command: "go", input: null });
   await app.wait(100);
@@ -41,7 +41,7 @@ test("正看着的不提醒；进程没了就收走，也不再听", async () =>
   await note("UserPromptSubmit", 1000);
   world.front = "tab";
   await note("Stop", 2000);
-  expect(did).not.toContain("Claude Code 做完了");
+  expect(did).not.toContain("Claude Code 已完成");
   world.procs = [];
   await say("apps.onChange", { what: "front", app: {} });
   expect(did).toContain("forget s");
@@ -63,11 +63,11 @@ test("连接、停用以前去掉", async () => {
   const { app, did } = await start();
   await app.host.send("run", { command: "setup", input: null });
   await app.wait(100);
-  expect(app.shows("text:这台电脑上没装")).toBe(true);
+  expect(app.shows("text:未安装")).toBe(true);
   await app.press("label:连接");
   await app.wait(100);
   expect(did).toContain("connect claude");
-  await app.waitFor("已连上");
+  await app.waitFor("已连接");
   await app.host.send("leave", null);
   await app.wait(100);
   expect(did).toContain("disconnect all");

@@ -40,30 +40,30 @@ function Clean(props: { given?: string[] }) {
       }}
       given={props.given}
       onFiles={(files) => { if (files[0] !== first()) { stop(); first.set(files[0]); } }}
-      title={say("去掉噪声", "Remove noise")}
+      title={say("去除噪声", "Remove noise")}
       types={["mp3", "m4a", "wav", "aac", "aiff", "caf", "flac", "mp4", "mov", "m4v"]}
-      hint={say("把录音或视频拖进来，留下人声", "Drop audio or video here to keep only the voice")}
-      go={(n) => (n > 1 ? say(`处理 ${n} 个`, `Clean ${n}`) : say("去掉噪声", "Remove noise"))}
+      hint={say("将录音或视频拖到这里，仅保留人声", "Drop audio or video here to keep only the voice")}
+      go={(n) => (n > 1 ? say(`处理 ${n} 个`, `Clean ${n}`) : say("去除噪声", "Remove noise"))}
     >
-      <Field label={say(`去掉多少：${options().amount}%`, `Amount: ${options().amount}%`)}>
-        <Slide value={options().amount / 100} step={0.05} label={say("去掉多少", "Amount")} onChange={(v) => change({ amount: Math.round(v * 100) })} />
+      <Field label={say(`强度：${options().amount}%`, `Amount: ${options().amount}%`)}>
+        <Slide value={options().amount / 100} step={0.05} label={say("强度", "Amount")} onChange={(v) => change({ amount: Math.round(v * 100) })} />
       </Field>
-      <Toggle label={say("没人说话时静音", "Silence the gaps")} note={say("说话之间的底噪也没有了，听起来会比较干", "Removes hiss between words. Can sound dry")} value={options().gate} onChange={(gate) => change({ gate })} />
+      <Toggle label={say("无人说话时静音", "Silence gaps in speech")} note={say("去除说话间隙的底噪，听感可能偏干", "Removes hiss between words. Can sound dry")} value={options().gate} onChange={(gate) => change({ gate })} />
       <If when={first()}>
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
             <If when={typeof trying() === "number"} else={<Button title={trying() === "wait" ? say("正在准备", "Preparing") : say("试听 12 秒", "Try 12 seconds")} onPress={() => void (trying() === "off" && listen())} />}>
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Button title={trying() === 1 ? say("换成原来的", "Hear the original") : say("换成去噪的", "Hear it cleaned")} onPress={() => which(trying() === 1 ? 0 : 1)} />
-                <Button title={say("停", "Stop")} onPress={stop} />
+                <Button title={trying() === 1 ? say("播放原声", "Play original") : say("播放去噪后", "Play cleaned")} onPress={() => which(trying() === 1 ? 0 : 1)} />
+                <Button title={say("停止", "Stop")} onPress={stop} />
               </View>
             </If>
-            <Text accessibilityLiveRegion="polite" style={small}>{trying() === 0 ? say("正在放原来的", "Playing the original") : trying() === 1 ? say("正在放去噪的", "Playing the cleaned version") : ""}</Text>
+            <Text accessibilityLiveRegion="polite" style={small}>{trying() === 0 ? say("正在播放原声", "Playing the original") : trying() === 1 ? say("正在播放去噪后的声音", "Playing the cleaned version") : ""}</Text>
           </View>
           <If when={problem()}><Text style={small}>{problem()}</Text></If>
         </View>
       </If>
-      <Text style={small}>{say("原文件不动，新文件放在旁边。视频的画面一点不变", "The original stays as it is and the new file goes next to it. Video picture is untouched")}</Text>
+      <Text style={small}>{say("原文件保持不变，新文件保存在同一文件夹。视频画面不受影响。", "The original stays as it is, and the new file is saved next to it. The video image isn’t changed.")}</Text>
     </Files>
   );
 }

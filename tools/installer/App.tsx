@@ -12,7 +12,7 @@ async function keep({ path, name, version, by, old }: InstalledNow): Promise<voi
   await history.ready;
   await history.set([{ path, name, version, by, old, at: Date.now() }, ...history().filter((one) => one.path !== path)].slice(0, 50));
 }
-const made = (one: InstalledNow) => (one.old ? say(`${one.name} 更新到 ${one.version} 了`, `${one.name} is now ${one.version}`) : say(`${one.name} 装好了`, `${one.name} is installed`));
+const made = (one: InstalledNow) => (one.old ? say(`${one.name} 已更新到 ${one.version}`, `${one.name} was updated to ${one.version}`) : say(`${one.name} 已安装`, `${one.name} is installed`));
 const wishes = () => ({ bin: setting("bin") === true, open: setting("open") === true });
 
 async function install(given: string[]): Promise<void> {
@@ -22,7 +22,7 @@ async function install(given: string[]): Promise<void> {
   for (const path of chosen) {
     const name = path.split("/").at(-1)!;
     try {
-      const done = await working(say(`正在装 ${name}`, `Installing ${name}`), fromFile(path, wishes()));
+      const done = await working(say(`正在安装 ${name}`, `Installing ${name}`), fromFile(path, wishes()));
       await keep(done);
       toast(made(done));
     } catch (error) {
@@ -33,13 +33,13 @@ async function install(given: string[]): Promise<void> {
 /** 用户双击打开了一个安装包。 */
 async function opened(image: ImageInside): Promise<void> {
   const name = appName(image.apps[0]!);
-  activity.set({ id: "install", title: say(`正在装 ${name}`, `Installing ${name}`), since: Date.now() });
+  activity.set({ id: "install", title: say(`正在安装 ${name}`, `Installing ${name}`), since: Date.now() });
   try {
     const done = await fromOpened(image, wishes()).finally(() => activity.end("install"));
     await keep(done);
     await notify({ id: "install", title: made(done), body: done.by ? say(`开发者：${done.by}`, `Developer: ${done.by}`) : undefined, command: "list" });
   } catch (error) {
-    await notify({ id: "install", title: say("安装包要你看一下", "This disk image needs you"), body: whyNot(error) });
+    await notify({ id: "install", title: say("安装包需要你处理", "This disk image needs your attention"), body: whyNot(error) });
   }
 }
 function Recent() {
@@ -49,13 +49,13 @@ function Recent() {
       items={history().filter((one) => `${one.name} ${one.by}`.toLowerCase().includes(searchText().trim().toLowerCase()))}
       id={(one) => one.path}
       title={(one) => one.name}
-      detail={(one) => [one.old ? say(`${one.old} 换成 ${one.version}`, `${one.old} to ${one.version}`) : one.version, one.by, when(one.at)].filter(Boolean).join("  ")}
+      detail={(one) => [one.old ? say(`${one.old} 更新到 ${one.version}`, `${one.old} to ${one.version}`) : one.version, one.by, when(one.at)].filter(Boolean).join("  ")}
       selectFirst={searchText().trim() !== ""}
-      placeholder={say("找装过的应用", "Find an app you installed")}
-      empty={searchText().trim() ? say("没有找到", "Nothing found") : say("还没有装过。双击一个 .dmg 安装包试试", "Nothing installed yet. Double-click a .dmg to try it")}
+      placeholder={say("搜索已安装的应用", "Search installed apps")}
+      empty={searchText().trim() ? say("未找到应用", "No apps found") : say("还没有安装记录。双击 .dmg 安装包即可开始", "Nothing installed yet. Double-click a .dmg to get started")}
       actions={(one) => [
         { title: say("打开", "Open"), run: () => apps.open(one.path) },
-        { title: say("在访达里显示", "Show in Finder"), shortcut: "mod+enter", run: () => files.reveal(one.path) },
+        { title: say("在访达中显示", "Show in Finder"), shortcut: "mod+enter", run: () => files.reveal(one.path) },
       ]}
     />
   );
@@ -73,7 +73,7 @@ function hear(): void {
   // 能力程序连着崩了两次就听不到了：写在工具卡上，过一分钟再试
   const lost = (reason: string) => {
     if (over) return;
-    setProblem(say(`现在看不到你打开的安装包：${reason}`, `Can’t see the disk images you open: ${reason}`));
+    setProblem(say(`无法检测你打开的安装包：${reason}`, `Can’t detect the disk images you open: ${reason}`));
     setTimeout(() => { if (hearing === mine) hear(); }, 60_000);
   };
   apps.onImage((image) => {

@@ -86,7 +86,7 @@ export const cleanedPart = () => cleaning() ?? 0;
 export const stopClean = () => clearing?.stop();
 export interface Cleaned { freed: number; done: number; skipped: string[] }
 export async function clean(): Promise<Cleaned> {
-  if (busy()) throw new Error(say("还在移，等它好了再来", "Still moving. Try again when it’s done"));
+  if (busy()) throw new Error(say("正在移动，请完成后再试", "Still moving. Try again when it’s done"));
   cleaning.set(0);
   try {
     const now = caches.clear(chosen().map((r) => r.id), { onProgress: (at) => { if (busy()) cleaning.set(at); } });
@@ -96,11 +96,11 @@ export async function clean(): Promise<Cleaned> {
     return {
       freed, done, skipped: left.map(({ id, by, count, away }) => {
         const name = names.get(id) ?? id;
-        return by ? say(`${name}：${by} 开着`, `${name}: ${by} is open`) : away ? say(`${name}：文件夹被换到了别的地方，没有动`, `${name}: its folder points somewhere else, so it was left alone`) : say(`${name}：${count} 项系统不让动`, `${name}: macOS protected ${count} items`);
+        return by ? say(`${name}：${by} 正在运行`, `${name}: ${by} is open`) : away ? say(`${name}：文件夹已指向其他位置，未移动`, `${name}: its folder points somewhere else, so it was left alone`) : say(`${name}：${count} 项受系统保护，未移动`, `${name}: macOS protected ${count} ${count === 1 ? "item" : "items"}`);
       }),
     };
   } catch (error) {
-    if (error instanceof AtlasError && error.detail === "stopped") throw new Error(say("停下了，已经移走的在废纸篓里", "Stopped. What was already moved is in the Trash"));
+    if (error instanceof AtlasError && error.detail === "stopped") throw new Error(say("已停止，已移动的项目在废纸篓中", "Stopped. What was already moved is in the Trash"));
     throw error;
   } finally {
     clearing = undefined;

@@ -5,12 +5,12 @@
     "en": "Coin prices"
   },
   "summary": {
-    "zh": "看自选的币现在多少钱、涨了还是跌了，到了你定的价就提醒一次",
-    "en": "See what your coins are worth and which way they’re moving, and get one alert at the price you set"
+    "zh": "查看自选币种的价格和涨跌，到达设定价格时提醒一次",
+    "en": "See the price and change of the coins you follow, and get one alert at the price you set"
   },
   "about": {
-    "zh": "把关心的币排成一张表：现在多少钱、24 小时涨了还是跌了、这一天怎么走的。点一个就地展开，看 24 小时、7 天、30 天的走势，还有最高、最低和成交额。\n\n写一个价，涨到或跌到那里时发一条系统通知，响一次就自动关掉。\n\n在 Mac 上可以放进菜单栏，图标旁写一到三个币的价格或涨跌，也能只留图标。没人在看、菜单栏没写价、也没有提醒时，它不联网。\n\n价格来自 Binance 的公开行情，按 USDT 算，当成美元，两者差得很少。默认显示美元，也能换成人民币、港元、欧元等，用的是欧洲央行的参考汇率，会写明是哪天的，不是交易所的人民币价。到价提醒一直按你设的时候那种货币算。\n\nBinance 在你那里用不了时换成 CoinPaprika，约 10 分钟更新一次，会写清楚。不用注册，也不能买卖。",
-    "en": "Keep the coins you care about in one list, with the price now, the change over 24 hours and how the day went. Click one to open it in place for 24-hour, 7-day and 30-day charts, the high, the low and the volume.\n\nType a price and get one notification when it’s reached. The alert then turns itself off.\n\nOn a Mac you can put it in the menu bar with the price or change of one to three coins next to the icon, or just the icon. With nothing open, no prices in the menu bar and no alerts, it stays off the network.\n\nPrices are Binance’s public market data in USDT, treated as US dollars, which is very close. They’re shown in US dollars, or in yuan, euros and other currencies at the European Central Bank’s reference rate, with its date. That isn’t an exchange’s own price in that currency. Alerts keep the currency you set them in.\n\nIf Binance isn’t available where you are, it switches to CoinPaprika, updated about every 10 minutes, and says so. No account needed, and no trading."
+    "zh": "将关注的币种列在一张表中，查看当前价格、24 小时涨跌和当日走势。点击可就地展开，查看 24 小时、7 天、30 天的走势，以及最高价、最低价和成交额。\n\n设置一个价格，到价时会发送一条系统通知，提醒一次后自动关闭。\n\n在 Mac 上可以添加到菜单栏，图标旁显示一到三个币种的价格或涨跌，也可以仅显示图标。未打开窗口、菜单栏未显示价格且没有提醒时，不会联网。\n\n价格来自 Binance 的公开行情，以 USDT 计价并按美元计算，两者相差很小。默认显示美元，也可以换算为人民币、港元、欧元等，采用欧洲央行的参考汇率并注明日期，并非交易所的本地货币价格。到价提醒始终按设置时的货币计算。\n\n如果 Binance 在你所在的地区不可用，会切换到 CoinPaprika，约 10 分钟更新一次，并注明来源。无需注册，不支持买卖。",
+    "en": "Keep the coins you care about in one list, with the price now, the change over 24 hours and how the day went. Click one to open it in place for 24-hour, 7-day and 30-day charts, the high, the low and the volume.\n\nSet a price and get one notification when it’s reached. The alert then turns itself off.\n\nOn a Mac you can put it in the menu bar with the price or change of one to three coins next to the icon, or just the icon. With nothing open, no prices in the menu bar and no alerts, it stays off the network.\n\nPrices are Binance’s public market data in USDT, treated as US dollars, which is very close. They’re shown in US dollars, or in yuan, euros and other currencies at the European Central Bank’s reference rate, with its date. That isn’t an exchange’s own price in that currency. Alerts keep the currency you set them in.\n\nIf Binance isn’t available where you are, it switches to CoinPaprika, updated about every 10 minutes, and says so. No account needed, and no trading."
   },
   "version": "1.0.0",
   "atlasApi": "1.8",
@@ -118,7 +118,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "看自选币价",
+        "zh": "查看自选币价",
         "en": "Check my coins"
       },
       "mode": "view",
@@ -139,35 +139,35 @@
   ],
   "permissions": {
     "network:data-api.binance.vision": {
-      "zh": "取公开的币价和走势，不带你的任何信息",
+      "zh": "获取公开的币价和走势，不发送你的任何信息",
       "en": "Gets public prices and charts. Nothing about you is sent"
     },
     "network:api.coinpaprika.com": {
-      "zh": "取币的名单，Binance 用不了时也从这里取价",
+      "zh": "获取币种列表，Binance 不可用时也从这里获取价格",
       "en": "Gets the list of coins, and prices when Binance isn’t available"
     },
     "rates.read": {
-      "zh": "把美元价换成你选的货币",
+      "zh": "将美元价格换算为你选择的货币",
       "en": "Converts dollar prices to the currency you pick"
     },
     "notifications": {
-      "zh": "到了你定的价时告诉你",
+      "zh": "到达设定价格时通知你",
       "en": "Tells you when a price you set is reached"
     },
     "clipboard.write": {
-      "zh": "复制你点的那个价格",
+      "zh": "复制你选择的价格",
       "en": "Copies the price you pick"
     },
     "links.open": {
-      "zh": "你点 CoinPaprika 的名字时，用浏览器打开它的网站",
+      "zh": "点击 CoinPaprika 名称时，在浏览器中打开其网站",
       "en": "Opens CoinPaprika’s website when you click its name"
     }
   },
   "menuBar": {
     "icon": "assets/bar.svg",
     "note": {
-      "zh": "图标旁写一到三个币的价格或涨跌，也能只留图标。点开看自选和走势",
-      "en": "Shows the price or change of one to three coins next to the icon, or just the icon. Click it for your list"
+      "zh": "图标旁显示一到三个币种的价格或涨跌，也可以仅显示图标。点击可查看自选和走势。",
+      "en": "Shows the price or change of one to three coins next to the icon, or just the icon. Click it for your list and charts."
     },
     "menu": [
       {

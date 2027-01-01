@@ -3,8 +3,6 @@
 
 #[cfg(feature = "files")]
 pub mod files;
-#[cfg(all(windows, feature = "keys"))]
-pub mod keys;
 #[cfg(feature = "net")]
 pub mod net;
 #[cfg(feature = "pictures")]
@@ -40,10 +38,10 @@ impl From<io::Error> for Problem {
     fn from(error: io::Error) -> Self {
         use io::ErrorKind::*;
         match error.kind() {
-            NotFound => Self::new("找不到这个文件，可能已经移走了", "This file is no longer there"),
-            PermissionDenied => Self::new("没有权限动这个文件", "You don’t have permission to use this file"),
+            NotFound => Self::new("找不到此文件，可能已被移动或删除", "This file is no longer there"),
+            PermissionDenied => Self::new("没有访问此文件的权限", "You don’t have permission to use this file"),
             IsADirectory => Self::new("这是文件夹，不是文件", "This is a folder, not a file"),
-            StorageFull => Self::new("磁盘满了", "The disk is full"),
+            StorageFull => Self::new("磁盘已满", "The disk is full"),
             ReadOnlyFilesystem => Self::new("这个磁盘是只读的", "This disk is read-only"),
             _ => Self(error.to_string()),
         }
@@ -123,7 +121,7 @@ pub fn quoted(text: &str) -> String {
 }
 /// 用管理员身份运行一段脚本：Mac 上是 sh，Windows 上是 PowerShell。系统会弹窗问用户，`why` 写在 Mac 的弹窗里。
 pub fn as_admin(script: &str, why: &str) -> Result<()> {
-    let canceled = || Problem::new("已取消，什么都没改", "Canceled. Nothing was changed");
+    let canceled = || Problem::new("已取消，未作任何更改", "Canceled. Nothing was changed");
     #[cfg(not(windows))]
     {
         let quote = |text: &str| format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""));
@@ -146,7 +144,7 @@ pub fn as_admin(script: &str, why: &str) -> Result<()> {
         match command.args(["-NoProfile", "-EncodedCommand", &code(&outer)]).stdin(Stdio::null()).status()?.code() {
             Some(0) => {}
             Some(1223) => return Err(canceled()),
-            _ => return Err(Problem::new("管理员身份的那一步没做成", "The administrator step failed")),
+            _ => return Err(Problem::new("需要管理员权限的步骤失败", "The administrator step failed")),
         }
     }
     Ok(())

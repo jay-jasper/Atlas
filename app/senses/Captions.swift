@@ -60,7 +60,7 @@ final class Captions {
         (self.job, self.from, self.language) = (job, from, language)
         ears = Ears(language) { [weak self] in self?.heard($0, $1) }
     }
-    private var listening: String { job.words("正在听", "Listening") }
+    private var listening: String { job.words("正在聆听", "Listening") }
     private func take(_ now: [String: Any]) {
         if let next = now["to"] as? String { to = next; if next.isEmpty { queue = [] } }
         if let next = now["size"] as? Double { size = min(max(next, 12), 60) }
@@ -100,16 +100,16 @@ final class Captions {
     }
     private func trouble(_ code: String) -> String {
         switch code {
-        case "unsupported:translate.old": return job.words("系统自带的翻译要 macOS 15 以上", "The built-in translator needs macOS 15 or later")
-        case "unsupported:translate.pair": return job.words("系统不会翻这两种语言", "macOS can’t translate between these languages")
-        case "failed:translate.canceled": return job.words("语言包没有下载", "The languages weren’t downloaded")
-        default: return job.words("这一句没翻成", "Couldn’t translate that line")
+        case "unsupported:translate.old": return job.words("系统自带的翻译需要 macOS 15 或更高版本", "The built-in translator needs macOS 15 or later")
+        case "unsupported:translate.pair": return job.words("系统不支持这两种语言互译", "macOS can’t translate between these languages")
+        case "failed:translate.canceled": return job.words("语言包未下载", "The languages weren’t downloaded")
+        default: return job.words("这一句翻译失败", "Couldn’t translate that line")
         }
     }
     private func start() {
         Task { @MainActor in
             do {
-                try await ears.start { [job, strip] part in DispatchQueue.main.async { if !job.stopped { strip.show(job.words("第一次用，正在下载语言包 ", "Downloading the language ") + "\(Int(part * 100))%") } } }
+                try await ears.start { [job, strip] part in DispatchQueue.main.async { if !job.stopped { strip.show(job.words("首次使用，正在下载语言包 ", "Downloading the language ") + "\(Int(part * 100))%") } } }
                 guard !job.stopped else { return ears.cancel() }
                 strip.show(listening)
                 if from == "mic" {
@@ -131,7 +131,7 @@ final class Captions {
                     guard let self else { return }
                     if loudness(buffer) > -120 { quiet = Date() } else if Date().timeIntervalSince(quiet) > 8 {
                         quiet = .distantFuture
-                        DispatchQueue.main.async { if !self.job.stopped { self.strip.show(self.job.words("没有听到声音。如果正在播放，看看系统设置里的“录屏与系统录音”权限", "No sound yet. If something is playing, check Screen & System Audio Recording in System Settings")) } }
+                        DispatchQueue.main.async { if !self.job.stopped { self.strip.show(self.job.words("没有检测到声音。如果正在播放，请检查系统设置中的“录屏与系统录音”权限", "No sound yet. If something is playing, check Screen & System Audio Recording in System Settings")) } }
                     }
                     if let own = copied(buffer) { ears.feed(own) }
                 }

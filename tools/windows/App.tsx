@@ -23,30 +23,30 @@ const keep = (id: number, memory: Memory) => {
 
 const REASONS: Record<string, [string, string]> = {
   "window:none": ["没有找到正在用的窗口", "No window to move"],
-  "window:gone": ["窗口已经关了", "The window is gone"],
-  "window:fullscreen": ["窗口正在全屏，先退出全屏", "The window is full screen. Leave full screen first"],
-  "window:neighbour": ["那一边还有一块屏幕，窗口收不进去", "There is another display on that side, so the window can’t be tucked away"],
-  "window:fixed": ["这个窗口不让移动", "This window can’t be moved"],
+  "window:gone": ["窗口已关闭", "The window is closed"],
+  "window:fullscreen": ["窗口处于全屏状态，请先退出全屏", "The window is full screen. Exit full screen first"],
+  "window:neighbour": ["该侧连接着另一台显示器，无法收起窗口", "There is another display on that side, so the window can’t be tucked away"],
+  "window:fixed": ["此窗口无法移动", "This window can’t be moved"],
 };
 
 function explain(error: unknown): string | null {
   if (!(error instanceof AtlasError)) return String(error);
   const reason = Object.entries(REASONS).find(([key]) => error.detail.includes(key))?.[1];
   if (reason) return say(...reason);
-  if (error.code === "system" && error.detail === "partial") return say("系统没有允许 Atlas 移动这个应用的窗口", "macOS doesn’t let Atlas move this app’s windows");
+  if (error.code === "system" && error.detail === "partial") return say("系统未允许 Atlas 移动此应用的窗口", "macOS doesn’t let Atlas move this app’s windows");
   return error.code === "failed" ? error.detail : null; // 缺权限时 Atlas 自己会说明
 }
 
 /** 没放准就说一声；放准了是 `true`。 */
 function report(front: FrontWindow, moved: Moved): boolean {
   const short = shortfall(moved);
-  if (short === "stuck") toast(say(`${front.name}的窗口没有动`, `${front.name}’s window didn’t move`), true);
+  if (short === "stuck") toast(say(`${front.name}的窗口未移动`, `${front.name}’s window didn’t move`), true);
   else if (short) {
     const size = Math.round(moved.bounds[short === "width" ? 2 : 3]);
     toast(
       short === "width"
-        ? say(`${front.name}最窄 ${size}，放不下，已尽量靠边`, `${front.name} can’t be narrower than ${size}, so it was placed as close as possible`)
-        : say(`${front.name}最矮 ${size}，放不下，已尽量靠边`, `${front.name} can’t be shorter than ${size}, so it was placed as close as possible`),
+        ? say(`${front.name}的最小宽度为 ${size}，无法放入，已尽量靠边放置`, `${front.name} can’t be narrower than ${size}, so it was placed as close as possible`)
+        : say(`${front.name}的最小高度为 ${size}，无法放入，已尽量靠边放置`, `${front.name} can’t be shorter than ${size}, so it was placed as close as possible`),
     );
   }
   return !short;
@@ -56,8 +56,8 @@ function report(front: FrontWindow, moved: Moved): boolean {
 async function withFront(run: (front: FrontWindow) => Promise<unknown>, find: () => Promise<FrontWindow | null> = windows.front): Promise<void> {
   try {
     const front = await find();
-    if (!front) return toast(say("后面没有别的窗口了", "There is no other window behind this one"), true);
-    if (ignored().includes(front.app)) return toast(say(`${front.name}在“不管的应用”里`, `${front.name} is in “Apps to leave alone”`));
+    if (!front) return toast(say("后面没有其他窗口", "There is no other window behind this one"), true);
+    if (ignored().includes(front.app)) return toast(say(`${front.name}在“忽略的应用”中`, `${front.name} is in “Ignored apps”`));
     await run(front);
   } catch (error) {
     const reason = explain(error);
@@ -88,7 +88,7 @@ async function restoreAll(front: FrontWindow): Promise<boolean> {
     }
   }
   together = new Set();
-  if (stuck.length) toast(say(`这些没回到原位：${[...new Set(stuck)].join("、")}`, `Not put back exactly: ${[...new Set(stuck)].join(", ")}`));
+  if (stuck.length) toast(say(`以下窗口未能恢复到原位：${[...new Set(stuck)].join("、")}`, `Couldn’t restore exactly: ${[...new Set(stuck)].join(", ")}`));
   return true;
 }
 
@@ -162,7 +162,7 @@ const arrange = (sideBySide: boolean, find?: () => Promise<FrontWindow | null>) 
       failed.push(window.name);
     }
   }
-  if (failed.length) toast(say(`这些没放准：${[...new Set(failed)].join("、")}`, `Not placed exactly: ${[...new Set(failed)].join(", ")}`));
+  if (failed.length) toast(say(`以下窗口未能准确放置：${[...new Set(failed)].join("、")}`, `Couldn’t place exactly: ${[...new Set(failed)].join(", ")}`));
 }, find);
 
 const minimizeAll = () => withFront(async (front) => {
@@ -177,14 +177,14 @@ async function importRectangle(): Promise<void> {
   const file = await files.open(["json"]);
   if (!file) return;
   const found = fromRectangle(file.text);
-  if (!found || !Object.keys(found.keys).length) return toast(say(`${file.name} 不是 Rectangle 导出的设置`, `${file.name} isn’t a Rectangle settings file`), true);
+  if (!found || !Object.keys(found.keys).length) return toast(say(`${file.name} 不是 Rectangle 导出的设置文件`, `${file.name} isn’t a Rectangle settings file`), true);
   if (!(await own.setHotkeys(found.keys))) return;
   const count = Object.keys(found.keys).length;
   const names = found.skipped.slice(0, 4).join("、") + (found.skipped.length > 4 ? "…" : "");
-  const rest = names ? say(`，Atlas 没有的：${names}`, `. Not in Atlas: ${names.replaceAll("、", ", ")}`) : "";
+  const rest = names ? say(`，Atlas 不支持：${names}`, `. Not supported in Atlas: ${names.replaceAll("、", ", ")}`) : "";
   if (found.gap) await saveSetting("gap", Math.min(40, Math.round(found.gap)));
-  const gap = found.gap ? say(`。间距也换成了 ${Math.min(40, Math.round(found.gap))}`, `. The gap is now ${Math.min(40, Math.round(found.gap))} too`) : "";
-  toast(say(`已换成 ${count} 个快捷键${rest}${gap}`, `Imported ${count} shortcuts${rest}${gap}`));
+  const gap = found.gap ? say(`。间距已设为 ${Math.min(40, Math.round(found.gap))}`, `. The gap is now ${Math.min(40, Math.round(found.gap))}`) : "";
+  toast(say(`已导入 ${count} 个快捷键${rest}${gap}`, `Shortcuts imported: ${count}${rest}${gap}`));
 }
 
 /** 用鼠标贴到半屏以后，问另一半放什么。已经有窗口在那了就不问。 */
@@ -220,18 +220,18 @@ async function tell(run: () => Promise<unknown>): Promise<void> {
 const useLayout = (id: string) => tell(async () => {
   await layoutsReady();
   const layout = layoutById(id);
-  if (!layout) return toast(say("这个布局已经删掉了", "This layout was deleted"), true);
-  const done = await working(say(`正在放“${layout.title}”`, `Placing “${layout.title}”`), restoreLayout(layout, ignored()));
+  if (!layout) return toast(say("此布局已删除", "This layout was deleted"), true);
+  const done = await working(say(`正在恢复“${layout.title}”`, `Restoring “${layout.title}”`), restoreLayout(layout, ignored()));
   toast(sayDone(done), !done.moved);
 });
 /** 不打开大窗口，直接记下现在的窗口；名字先用应用的名字。 */
 const saveLayout = () => tell(async () => {
   await layoutsReady();
   const { slots } = await current(ignored());
-  if (!slots.length) return toast(say("现在没有打开的窗口", "No windows are open"), true);
+  if (!slots.length) return toast(say("当前没有打开的窗口", "No windows are open"), true);
   const title = nameFor(slots);
-  if (!(await keepLayout({ id: newId(), title, windows: slots }))) return toast(say("没存成。位置和布局加起来最多 100 个", "Not saved. You can keep 100 positions and layouts in total"), true);
-  toast(say(`存好了 ${slots.length} 个窗口，叫“${title}”，在“布局”页里能改名、设快捷键`, `Saved ${slots.length} windows as “${title}”. Rename it or add a shortcut under Layouts`));
+  if (!(await keepLayout({ id: newId(), title, windows: slots }))) return toast(say("未能保存。位置和布局最多共 100 个", "Couldn’t save. You can keep up to 100 positions and layouts in total"), true);
+  toast(say(`已将 ${slots.length} 个窗口保存为“${title}”，可在“布局”页面重命名或设置快捷键`, `Saved as “${title}”. Windows: ${slots.length}. Rename it or set a shortcut under Layouts`));
 });
 /** 用户自己做的命令：存的位置，或者整套布局。 */
 const useOwn = (id: string) => (id.startsWith("layout-") ? useLayout(id) : useSaved(id));
@@ -244,7 +244,7 @@ const under = async () => {
 async function leaveAlone(app: { id: string; name: string }): Promise<void> {
   const on = !ignored().includes(app.id);
   await saveSetting("ignore", on ? [...ignored(), app.id] : ignored().filter((id) => id !== app.id));
-  toast(on ? say(`以后不动${app.name}的窗口`, `Atlas will leave ${app.name} alone`) : say(`又可以动${app.name}的窗口了`, `Atlas can move ${app.name} again`));
+  toast(on ? say(`将不再移动${app.name}的窗口`, `Atlas will ignore ${app.name}`) : say(`已允许移动${app.name}的窗口`, `Atlas can move ${app.name} again`));
 }
 menuBar.panel(() => (
   <Glance
@@ -315,7 +315,7 @@ tool({
 }, () => {
   effect(() => {
     if (setting("displays") !== true) return;
-    cleanup(followDisplays(ignored, (moved) => toast(say(`显示器变了，${moved} 个窗口回到原来的位置`, `Displays changed. ${moved} windows are back in place`))));
+    cleanup(followDisplays(ignored, (moved) => toast(say(`显示器已更改，${moved} 个窗口已恢复到原来的位置`, `Displays changed. Windows restored: ${moved}`))));
   });
   void loadSaved();
   effect(() => {

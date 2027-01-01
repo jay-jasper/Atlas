@@ -50,7 +50,7 @@ final class Drawing {
     func say(_ text: String, seconds: Double = 1) { hint.show(text, seconds: seconds) }
     func help(_ seconds: Double) {
         let area = mouseScreen.visibleFrame
-        hint.show(words("P 画笔　H 荧光笔　A 箭头　L 直线　R 方框　O 圆　T 文字　N 编号\n1–6 换颜色　+ − 粗细　⌘Z 撤销　⌫ 全清　? 再看一次　Esc 退出", "P Pen   H Highlighter   A Arrow   L Line   R Box   O Ellipse   T Text   N Number\n1–6 Color   + − Width   ⌘Z Undo   ⌫ Clear   ? Help   Esc Quit"),
+        hint.show(words("P 画笔　H 荧光笔　A 箭头　L 直线　R 方框　O 圆　T 文字　N 编号\n1–6 颜色　+ − 粗细　⌘Z 撤销　⌫ 清空　? 帮助　Esc 退出", "P Pen   H Highlighter   A Arrow   L Line   R Box   O Ellipse   T Text   N Number\n1–6 Color   + − Width   ⌘Z Undo   ⌫ Clear   ? Help   Esc Quit"),
                   center: NSPoint(x: area.midX, y: area.minY + 60), seconds: seconds)
     }
 }

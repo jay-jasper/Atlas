@@ -1,6 +1,7 @@
 // 演示：演示模式管这台电脑（不黑屏、藏图标、勿扰），另外几样画在屏幕上给人看，每样都能单独用。
 import { beforeLeaving, openWindow, say, tool, widget } from "atlas-sdk";
 import { type Aid, draw, flip, follow, restore, toggle } from "./aids";
+import { keepBar } from "./bar";
 import { Stage } from "./Stage";
 
 widget.onPick((id) => (id === "stop" ? toggle() : flip(id as Aid)));
@@ -13,4 +14,4 @@ tool({
   spot: { run: () => flip("spot") },
   draw: { run: () => draw("draw") },
   zoom: { run: () => draw("zoom") },
-}, follow, undefined, () => openWindow("setup", { id: "shortcuts" }));
+}, () => { follow(); keepBar(); }, undefined, () => openWindow("setup", { id: "shortcuts" }));

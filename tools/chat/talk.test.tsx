@@ -26,7 +26,7 @@ async function shown() {
         const one = data as Asked;
         asked.push(one);
         if (one.link !== "b" && one.turns.at(-1)!.text.includes("坏")) throw new Error("ai:limit:甲家的用量到上限了");
-        for (const text of ["答", "好了"]) void app.host.send("ai.add", { id: one.id, text });
+        for (const text of ["答", "完成"]) void app.host.send("ai.add", { id: one.id, text });
         await new Promise((done) => setTimeout(done, 60));
         return { text: "答好了", cut: false, session: `会话${asked.length}`, link: one.link ?? "a" };
       },
@@ -57,7 +57,7 @@ test("别处带来的文字不自己发；到上限不自己换，点了才换�
   await app.waitFor("text:甲家的用量到上限了");
   await app.wait(200);
   expect(asked.map((one) => [one.link, one.turns[0]!.images])).toEqual([[null, ["/工具/kept/a.png"]]]);
-  await app.press("role:button[用 乙家 再试]");
+  await app.press("role:button[用 乙家 重试]");
   await app.wait(400);
   expect(asked.slice(1).map((one) => [one.link, one.session])).toEqual([["b", ""]]);
   expect(tables.chats!.map((c) => [c.link, c.name])).toEqual([["b", "乙家"]]);

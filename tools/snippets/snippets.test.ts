@@ -92,7 +92,7 @@ test("片段库左边一格里有哪些", () => {
 });
 
 test("能选几样的：先后照选项；没写 options 就当普通一行", () => {
-  expect(argumentsOf('{argument name="水果" options="苹果, 梨, 桃" type="many"}{argument name="一行" type="many"}').map((a) => [a.type, a.options.length])).toEqual([["many", 3], ["line", 0]]);
+  expect(argumentsOf('{argument name="水果" options="苹果, 梨, 桃" type="many"}{argument name="单行" type="many"}').map((a) => [a.type, a.options.length])).toEqual([["many", 3], ["line", 0]]);
 });
 
 test("跟着打的大小写变：标记、网址和没认出来的变量不动", () => {
@@ -128,7 +128,7 @@ test("输入框里写名字，存的是代码", () => {
   const { names, text } = shown(body);
   expect(text).toBe("⟦称呼⟧，⟦明天⟧ 前回复⟦光标⟧。⟦日期⟧⟦日期 2⟧ {selection} {return}");
   expect(toBody(text, names)).toBe(body);
-  expect(shown('{time offset="+2h"}{date offset="-3M"}{snippet name="签名"}{argument}').text).toBe("⟦2 小时后的时间⟧⟦3 个月前的日期⟧⟦片段 签名⟧⟦要填的⟧");
+  expect(shown('{time offset="+2h"}{date offset="-3M"}{snippet name="签名"}{argument}').text).toBe("⟦2 小时后的时间⟧⟦3 个月前的日期⟧⟦片段 签名⟧⟦填写字段⟧");
   // 内容里本来就有这种括号，不碰
   expect(shown("⟦日期⟧{date}").text).toBe("⟦日期⟧{date}");
   expect(edit("⟦日期⟧{date}", "⟦日期⟧{date}!", new Map()).body).toBe("⟦日期⟧{date}!");
@@ -157,8 +157,8 @@ test("改字时小块要么整个在，要么整个不在", () => {
 });
 
 test("认出别的软件的写法：链接、勾选框和代码里的方括号不算", () => {
-  expect(blanks("[名字]，{{ name }} 好 [看板](https://a.com) - [x] a[index] [1] ![图片] {date}")).toEqual(["[名字]", "{{ name }}"]);
-  expect(adopt("[名字]，{{ name }}{date}[x](a)")).toBe('{argument name="名字"}，{argument name="name"}{date}[x](a)');
+  expect(blanks("[名称]，{{ name }} 好 [看板](https://a.com) - [x] a[index] [1] ![图片] {date}")).toEqual(["[名称]", "{{ name }}"]);
+  expect(adopt("[名称]，{{ name }}{date}[x](a)")).toBe('{argument name="名称"}，{argument name="name"}{date}[x](a)');
 });
 
 test("列表里的一行：换行变空格，带格式的去掉记号，变量是一小块", () => {

@@ -37,7 +37,7 @@ struct Item {
     checked: bool,
 }
 /// 要读哪个窗口：给了 `pid` 就是它最前面的那个，不给就是用户正在用的，Atlas 自己的跳过。
-fn target(data: &Value) -> Result<HWND, Trouble> {
+pub fn target(data: &Value) -> Result<HWND, Trouble> {
     line::aware();
     let gone = || Trouble("gone:app".into());
     let pid = match &data["pid"] {

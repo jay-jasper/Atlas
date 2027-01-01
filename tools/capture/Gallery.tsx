@@ -41,12 +41,12 @@ interface Deed {
 /** 主窗口里也能截，和命令是一回事。 */
 const WAYS: (readonly [title: () => string, run: () => unknown])[] = [
   [() => say("截图", "Capture an area"), () => shoot("area")],
-  [() => say("截一个窗口", "Capture a window"), () => shoot("window")],
-  [() => say("截整块屏幕", "Capture the whole screen"), () => shoot("screen")],
+  [() => say("截取窗口", "Capture a window"), () => shoot("window")],
+  [() => say("截取整个屏幕", "Capture the whole screen"), () => shoot("screen")],
   [() => say("延时截图", "Capture after a delay"), () => shoot("timer")],
   [() => say("滚动截图", "Scrolling capture"), () => shoot("area", { goal: "w" })],
-  [() => say("认出屏幕上的字", "Read text on screen"), () => shoot("area", { goal: "t" })],
-  [() => say("打码屏幕上的一块", "Redact part of the screen"), () => shoot("area", { goal: "x" })],
+  [() => say("识别屏幕上的文字", "Read text on screen"), () => shoot("area", { goal: "t" })],
+  [() => say("为屏幕区域打码", "Redact part of the screen"), () => shoot("area", { goal: "x" })],
 ];
 const SETTINGS = "settings";
 /** 比这窄就不放调大小的滑块，按 ⌘+、⌘- 也能调。 */
@@ -143,12 +143,12 @@ export function Gallery(props: { settings?: boolean }) {
     const [folder] = await files.pick({ folders: true, files: false });
     if (!folder) return;
     await ask("export", folder, ...all.map((s) => s.path));
-    toast(say(`已存到“${nameOf(folder)}”`, `Saved to “${nameOf(folder)}”`));
+    toast(say(`已保存到“${nameOf(folder)}”`, `Saved to “${nameOf(folder)}”`));
   };
   const drop = async (all: Shot[]) => {
     const { action } = await AlertDialog.show({
-      title: all.length === 1 ? say("把这张移到废纸篓？", "Move this item to the Trash?") : say(`把这 ${all.length} 张移到废纸篓？`, `Move ${all.length} items to the Trash?`),
-      description: say("移走以后还能放回来", "You can put them back afterwards"),
+      title: all.length === 1 ? say("将这张图片移到废纸篓？", "Move this item to the Trash?") : say(`将这 ${all.length} 张图片移到废纸篓？`, `Move ${all.length} items to the Trash?`),
+      description: all.length === 1 ? say("之后可以放回原处", "You can put it back afterwards") : say("之后可以放回原处", "You can put them back afterwards"),
       closeOnEscape: true,
       actions: [{ id: "keep", label: say("取消", "Cancel"), role: "cancel" }, { id: "trash", label: say("移到废纸篓", "Move to Trash"), role: "destructive" }],
     });
@@ -159,7 +159,7 @@ export function Gallery(props: { settings?: boolean }) {
     const left = await trash(all.map((s) => s.path));
     viewing.set(next ?? null);
     picked.set(next ? [next] : []);
-    if (left) toast(say(`有 ${left} 张没能移走`, `Couldn’t move ${left} items`), true);
+    if (left) toast(say(`${left} 张图片未能移到废纸篓`, `Couldn’t move ${left} ${left === 1 ? "item" : "items"} to the Trash`), true);
   };
   /** 能对这几张做的事。前几件直接放在外面，其余在菜单里。 */
   const deeds = (all: Shot[]): Deed[] => {
@@ -172,17 +172,17 @@ export function Gallery(props: { settings?: boolean }) {
       ...own("edit", say("编辑", "Edit"), "pencil.tip.crop.circle", () => edit(path)),
       // 先点的排前面
       ...(all.length > 1 && all.length <= MOST && all.every((s) => !s.video) ? [{ id: "combine", title: say("拼成一张", "Combine"), symbol: "rectangle.split.2x1", run: () => combine(picked().filter((p) => all.some((s) => s.path === p))) }] : []),
-      { id: "save", title: say("存到别处", "Save to…"), symbol: "folder", key: "mod+s", run: () => save(all) },
-      { id: "star", title: all.every((s) => stars().includes(s.path)) ? say("取消收藏", "Unstar") : say("收藏，不会被清掉", "Star, never clean up"), symbol: all.every((s) => stars().includes(s.path)) ? "star.fill" : "star", key: "mod+d", run: () => toggleStar(all.map((s) => s.path)) },
+      { id: "save", title: say("保存到…", "Save to…"), symbol: "folder", key: "mod+s", run: () => save(all) },
+      { id: "star", title: all.every((s) => stars().includes(s.path)) ? say("取消收藏", "Unstar") : say("收藏（不会自动清理）", "Star (never cleaned up)"), symbol: all.every((s) => stars().includes(s.path)) ? "star.fill" : "star", key: "mod+d", run: () => toggleStar(all.map((s) => s.path)) },
       ...own("pin", say("贴在屏幕上", "Pin to screen"), "pin", () => pin(path)),
-      ...own("text", say("认出文字", "Read text"), "text.viewfinder", () => readText([path])),
+      ...own("text", say("识别文字", "Read text"), "text.viewfinder", () => readText([path])),
       ...own("redact", say("自动打码", "Redact"), "eye.slash", () => redact(path)),
       ...(one ? other("l", say("翻译", "Translate"), "character.bubble") : []),
-      ...other("q", say("拿去问 AI", "Ask AI"), "bubble.left.and.text.bubble.right"),
+      ...other("q", say("询问 AI", "Ask AI"), "bubble.left.and.text.bubble.right"),
       ...other("u", say("上传", "Upload"), "icloud.and.arrow.up"),
       ...(all.length === 1 ? [{ id: "open", title: say("用默认应用打开", "Open in default app"), symbol: "arrow.up.forward.app", key: "mod+o", run: () => ask("open", all[0]!.path) }] : []),
-      { id: "reveal", title: say("在访达里显示", "Show in Finder"), symbol: "magnifyingglass", key: "mod+shift+f", run: () => ask("reveal", ...all.map((s) => s.path)) },
-      { id: "path", title: say("复制文件位置", "Copy file path"), symbol: "link", run: async () => { await ask("copy-path", ...all.map((s) => s.path)); toast(say("已复制", "Copied")); } },
+      { id: "reveal", title: say("在访达中显示", "Show in Finder"), symbol: "magnifyingglass", key: "mod+shift+f", run: () => ask("reveal", ...all.map((s) => s.path)) },
+      { id: "path", title: say("复制文件路径", "Copy file path"), symbol: "link", run: async () => { await ask("copy-path", ...all.map((s) => s.path)); toast(say("已复制", "Copied")); } },
       { id: "trash", title: say("移到废纸篓", "Move to Trash"), symbol: "trash", key: "mod+backspace", run: () => drop(all) },
     ];
   };
@@ -224,15 +224,15 @@ export function Gallery(props: { settings?: boolean }) {
 
   const note = () => {
     if (!shots() || place() === "all" && !text()) return "";
-    const count = say(`${found().length} 张`, `${found().length} items`);
-    return text() && unread() ? say(`${count}，还有 ${unread()} 张没认完字`, `${count}, still reading text in ${unread()}`) : count;
+    const count = say(`${found().length} 张`, `${found().length} ${found().length === 1 ? "item" : "items"}`);
+    return text() && unread() ? say(`${count}，${unread()} 张正在识别文字`, `${count}, reading text in ${unread()}`) : count;
   };
   return (
     <View style={{ flex: 1 }}>
       <Desk>
         <If when={place() !== SETTINGS} else={<Setup back={() => go("all")} />}>
           <TitleBar style={{ height: BAR, paddingLeft: 98, paddingRight: 16, gap: 10, alignItems: "center" }}>
-            <View style={{ flex: 1, minWidth: 120, maxWidth: 250 }}><SearchBox handle={(node) => (box = node)} label={say("搜图里的字、应用、日期", "Search text, apps, dates")} value={text()} onChange={(v) => { text.set(v); picked.set([]); }} /></View>
+            <View style={{ flex: 1, minWidth: 120, maxWidth: 250 }}><SearchBox handle={(node) => (box = node)} label={say("搜索图中文字、应用、日期", "Search text, apps, dates")} value={text()} onChange={(v) => { text.set(v); picked.set([]); }} /></View>
             <View role="tablist" style={{ gap: 2, flexDirection: "row" }}>
               <Each of={kinds}>{(kind) => <Chip title={KINDS[kind()].title()} on={place() === kind()} onPress={() => go(kind())} />}</Each>
               <Chip more title={narrowed() || say("来源", "Source")} on={narrowed() !== ""} onPress={narrow} />
@@ -242,7 +242,7 @@ export function Gallery(props: { settings?: boolean }) {
             <Tune />
             <View style={{ gap: 2, flexDirection: "row" }}>
               <Act strong title={say("截图", "Capture")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} />
-              <Act bare title={say("别的截法", "Other ways to capture")} symbol="chevron.down" onPress={() => void Menu.popup(WAYS.map(([name, run]) => ({ label: name(), onSelect: () => void perform(run) })))} />
+              <Act bare title={say("其他截图方式", "Other ways to capture")} symbol="chevron.down" onPress={() => void Menu.popup(WAYS.map(([name, run]) => ({ label: name(), onSelect: () => void perform(run) })))} />
             </View>
           </TitleBar>
           <View style={{ flex: 1 }} onLayout={({ bounds }) => width.set(bounds.size.width)}>
@@ -251,13 +251,13 @@ export function Gallery(props: { settings?: boolean }) {
                 <If when={failed()} else={
                   <Nothing
                     symbol={text() ? "text.magnifyingglass" : "photo.on.rectangle.angled"}
-                    title={text() ? say("没有哪张图上有这些字", "No image has that text") : all().length ? say("这里还没有图", "Nothing here yet") : say("墙还空着", "The wall is still empty")}
-                    note={text() ? (unread() ? say(`还有 ${unread()} 张没认完字，等一会儿再看`, `Still reading text in ${unread()} images. Check back soon`) : undefined) : all().length ? undefined : say("截一张图，它就会挂在这里。放进“图片/Atlas”文件夹的图也算", "Take a screenshot and it hangs here. Images you put in Pictures/Atlas count too")}
+                    title={text() ? say("没有图片包含这些文字", "No images contain that text") : all().length ? say("这里还没有图片", "No images here yet") : say("还没有截图", "No captures yet")}
+                    note={text() ? (unread() ? say(`${unread()} 张图片仍在识别文字，请稍后再试`, `Still reading text in ${unread()} ${unread() === 1 ? "image" : "images"}. Check back soon`) : undefined) : all().length ? undefined : say("截图会显示在这里，放入“图片/Atlas”文件夹的图片也会显示", "Your captures appear here, along with any images you put in Pictures/Atlas")}
                   >
-                    <If when={!text() && !all().length}><Act strong title={say("框一张", "Capture an area")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} /></If>
+                    <If when={!text() && !all().length}><Act strong title={say("截取区域", "Capture an area")} symbol="camera.viewfinder" onPress={() => perform(() => shoot("area"))} /></If>
                   </Nothing>
                 }>
-                  {(why) => <Nothing symbol="exclamationmark.triangle" title={say("截图文件夹读不出来", "Couldn’t read the captures folder")} note={why()}><Act title={say("再试一次", "Try again")} onPress={refresh} /></Nothing>}
+                  {(why) => <Nothing symbol="exclamationmark.triangle" title={say("无法读取截图文件夹", "Couldn’t read the captures folder")} note={why()}><Act title={say("重试", "Try again")} onPress={refresh} /></Nothing>}
                 </If>
               </If>
             }>
@@ -301,11 +301,11 @@ export function Gallery(props: { settings?: boolean }) {
                   <If when={chosen().length} else={
                     <>
                       <Text style={{ fontSize: 13, color: page().text }}>{say("已移到废纸篓", "Moved to the Trash")}</Text>
-                      <Act strong title={say("放回来", "Put back")} symbol="arrow.uturn.backward" onPress={() => perform(putBack)} />
+                      <Act strong title={say("放回原处", "Put back")} symbol="arrow.uturn.backward" onPress={() => perform(putBack)} />
                       <Act bare title={say("知道了", "Dismiss")} symbol="xmark" onPress={() => trashed.set([])} />
                     </>
                   }>
-                    <Text style={{ marginRight: 6, fontSize: 13, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{chosen().length === 1 ? shapeOf(chosen()[0]!) || when(chosen()[0]!.at) : say(`选了 ${chosen().length} 张`, `${chosen().length} selected`)}</Text>
+                    <Text style={{ marginRight: 6, fontSize: 13, fontWeight: 600, fontVariant: ["tabular-nums"], color: page().text }}>{chosen().length === 1 ? shapeOf(chosen()[0]!) || when(chosen()[0]!.at) : say(`已选择 ${chosen().length} 张`, `${chosen().length} selected`)}</Text>
                     <Deeds />
                   </If>
                 </View>
@@ -318,7 +318,7 @@ export function Gallery(props: { settings?: boolean }) {
         {(shot) => (
           <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: page().panel }}>
             <TitleBar style={{ height: BAR, paddingLeft: 88, paddingRight: 16, gap: 8, alignItems: "center" }}>
-              <Act bare title={say("回到墙上", "Back to the wall")} symbol="chevron.left" onPress={() => viewing.set(null)} />
+              <Act bare title={say("返回截图墙", "Back to the capture wall")} symbol="chevron.left" onPress={() => viewing.set(null)} />
               <View style={{ flex: 1, gap: 1 }}>
                 <Text style={{ fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{nameOf(shot().path)}</Text>
                 <Text style={{ fontSize: 11, numberOfLines: 1, fontVariant: ["tabular-nums"], color: page().sub }}>{say(`第 ${found().indexOf(shot()) + 1} 张，共 ${found().length} 张   ${[shapeOf(shot()), sizeText(shot().size)].filter(Boolean).join("   ")}`, `${found().indexOf(shot()) + 1} of ${found().length}   ${[shapeOf(shot()), sizeText(shot().size)].filter(Boolean).join("   ")}`)}</Text>
@@ -361,7 +361,7 @@ function Zoom() {
     <View style={{ gap: 7, flexDirection: "row", alignItems: "center" }}>
       <Symbol name="photo" size={10} />
       <Slider
-        accessibilityLabel={say("图的大小", "Image size")}
+        accessibilityLabel={say("图片大小", "Image size")}
         min={110} max={340} step={10} value={height()}
         onChange={({ value }) => void height.set(value as number)}
         style={{ width: 92 }}
@@ -422,7 +422,7 @@ function Large(props: { shot: Shot; play: () => void }) {
   };
   return (
     <View style={{ flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }} onLayout={({ bounds }) => room.set(bounds.size)}>
-      <If when={large() || small()} else={<If when={large() === "" || large.error()}><Nothing symbol="photo" title={say("这张读不出来", "Couldn’t read this one")} /></If>}>
+      <If when={large() || small()} else={<If when={large() === "" || large.error()}><Nothing symbol="photo" title={say("无法读取这张图片", "Couldn’t read this image")} /></If>}>
         {(src) => <Image src={src()} accessibilityLabel={nameOf(props.shot.path)} style={{ ...fit(), borderRadius: 6, objectFit: "contain" }} />}
       </If>
       <If when={props.shot.video}>

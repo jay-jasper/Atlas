@@ -334,8 +334,8 @@ impl Look<'_> {
     fn mark(&self, one: &Pane) -> Option<(char, &'static str)> {
         match one.spot {
             Spot::Minimized => Some(('\u{E921}', self.say("已最小化", "Minimized"))),
-            Spot::Away => Some(('\u{E7C4}', self.say("在别的桌面", "On another desktop"))),
-            Spot::Here => (!self.screen.meets(one.frame)).then(|| ('\u{E7F4}', self.say("在另一块屏幕", "On another display"))),
+            Spot::Away => Some(('\u{E7C4}', self.say("在其他桌面", "On another desktop"))),
+            Spot::Here => (!self.screen.meets(one.frame)).then(|| ('\u{E7F4}', self.say("在另一个屏幕", "On another display"))),
         }
     }
     fn icon(&self, one: &Pane, at: Frame, faint: f32) {
@@ -530,7 +530,7 @@ impl Desk {
 }
 /// 切不过去时说一声，几秒后自己走。
 fn refuse(sheet: &Sheet, name: &str, chinese: bool) -> Option<()> {
-    let text = if chinese { format!("系统没让 Atlas 切到 {name}") } else { format!("Windows didn’t let Atlas switch to {name}") };
+    let text = if chinese { format!("系统不允许 Atlas 切换到 {name}") } else { format!("Windows didn’t let Atlas switch to {name}") };
     let screen = front::screen_here()?;
     let (w, h, s) = ((wide(&text, 14.0, MEDIUM) + 40.0).min(460.0), 46.0, screen.scale);
     sheet.show(screen.area.x + (screen.area.w - w * s) / 2.0, screen.area.y + (screen.area.h - h * s) / 2.0, w, h, s, |paper| {
@@ -649,7 +649,7 @@ mod tests {
         use super::super::keys_rules::place;
         let (to, from) = mpsc::channel();
         let mut eaten = HashSet::new();
-        let press = |code: u16, mods: u8, down: bool| KeyEvent { key: place(code).unwrap(), down, hand: true, mods, at: 1.0 };
+        let press = |code: u16, mods: u8, down: bool| KeyEvent { key: place(code).unwrap(), down, hand: true, ghost: false, mods, at: 1.0 };
         assert!(!heard(&press(48, 0, true), &mut eaten, &to), "单按 Tab");
         assert!(!heard(&press(48, ALT | WIN, true), &mut eaten, &to));
         assert!(!heard(&press(0, ALT, true), &mut eaten, &to) && !heard(&press(0, ALT, false), &mut eaten, &to));

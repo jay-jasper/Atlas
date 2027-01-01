@@ -20,7 +20,7 @@ test("锁到解开才说一声；锁着时再运行不会又锁一次", async ()
   expect([of("lock"), of("toast")]).toEqual([[{ seconds: 30 }], []]);
   unlock(null);
   await wait();
-  expect([of("toast"), of("lock").length]).toEqual([["键盘解开了"], 1]);
+  expect([of("toast"), of("lock").length]).toEqual([["键盘已解锁"], 1]);
   await run();
   expect(of("lock").length).toBe(2);
 });
@@ -30,5 +30,5 @@ test("没锁上的各说各的；没权限由 Atlas 说", async () => {
     await run();
     return of("toast");
   };
-  expect([await why("failed:restarted"), await why("denied:files"), await why("system:accessibility"), await why("denied:input.lock")]).toEqual([["没有锁上"], ["可以锁了，再运行一次"], [], []]);
+  expect([await why("failed:restarted"), await why("denied:files"), await why("system:accessibility"), await why("denied:input.lock")]).toEqual([["未能锁定"], ["准备就绪，请再运行一次以锁定"], [], []]);
 });

@@ -46,7 +46,7 @@ test("一步就到的还是一步：锁屏、深色直接做，不读别的", as
   const lock = await start("lock");
   expect(lock.ran).toEqual(["system.lock"]);
   const dark = await start("dark");
-  expect([dark.ran, dark.said]).toEqual([["system.setSwitch dark"], ["深色模式：开"]]);
+  expect([dark.ran, dark.said]).toEqual([["system.setSwitch dark"], ["深色模式：已打开"]]);
 });
 test("找不回来的先问，不点头就不做", async () => {
   for (const [command, looked, does] of [["empty-trash", "system.trashCount", "system.emptyTrash"], ["quit-all", "apps.running true", "apps.quit 1/a 2/b 3/c"]] as const) {
@@ -78,7 +78,7 @@ test("找系统设置：没打字只有大页，打了字小项也找，名字�
 test("全部退出时，定了要留的不退；全是要留的就不问", async () => {
   expect((await start("quit-all", 0, { keep: ["b"] })).ran).toEqual(["apps.running true", "apps.quit 1/a 3/c"]);
   const all = await start("quit-all", 0, { keep: ["a", "b", "c"] });
-  expect([all.ran, all.said]).toEqual([["apps.running true"], ["开着的都是你要留的"]]);
+  expect([all.ran, all.said]).toEqual([["apps.running true"], ["已打开的应用都在保留列表中"]]);
 });
 test("挑着退：点一行只是勾上，说了退才退勾上的那几个", async () => {
   const { app, ran } = await start("quit");
@@ -86,9 +86,9 @@ test("挑着退：点一行只是勾上，说了退才退勾上的那几个", as
   await app.press("role:option[甲]");
   await app.press("role:option[丙]");
   await app.press("role:option[乙]");
-  await app.press("role:checkbox[勾上 乙]");
+  await app.press("role:checkbox[选择 乙]");
   expect(ran).toEqual(["apps.running true"]);
-  await app.host.send("act", { title: "退出勾上的 1 个" });
+  await app.host.send("act", { title: "退出所选的 1 个" });
   await app.wait(50);
   expect(ran[1]).toBe("apps.quit 3/c");
 });
@@ -96,11 +96,11 @@ test("只推一块；推不出来说是谁占着，能请它退出再推", async
   const { app, ran, said } = await start("disks");
   await app.press("role:option[照片]");
   await app.wait(50);
-  expect([ran[0], said.at(-1)]).toEqual(["system.eject /Volumes/照片", "已推出“照片”，可以拔了"]);
+  expect([ran[0], said.at(-1)]).toEqual(["system.eject /Volumes/照片", "已推出“照片”，可以拔出了"]);
   await app.press("role:option[备份]");
   await app.wait(50);
-  expect(app.shows("text:“备份”推不出来，“预览”正在用它")).toBe(true);
-  await app.host.send("act", { title: "退出“预览”再推一次" });
+  expect(app.shows("text:无法推出“备份”，“预览”正在使用")).toBe(true);
+  await app.host.send("act", { title: "退出“预览”后重试" });
   await app.wait(50);
   expect(ran.slice(-2)).toEqual(["apps.quit 7/b", "system.eject /Volumes/备份"]);
 });
@@ -110,7 +110,7 @@ test("推磁盘时插上、拔掉的马上跟上；等太久的说清楚", async
   expect(app.shows("role:option[新的]")).toBe(true);
   await volumes([]);
   expect(app.shows("role:option[照片]")).toBe(false);
-  expect(whyStuck({ name: "备份", why: "", late: true, by: [] })).toBe("“备份”等了一分钟还没推出来");
+  expect(whyStuck({ name: "备份", why: "", late: true, by: [] })).toBe("等待一分钟后，“备份”仍未推出");
 });
 test("打开系统设置的一页", async () => {
   const { app, ran } = await start("pages");

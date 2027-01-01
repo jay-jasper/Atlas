@@ -67,8 +67,8 @@ export function Small(props: { at: number; today: number; shown: number[]; pick:
     <>
       <View style={{ height: 30, paddingLeft: 8, flexDirection: "row", alignItems: "center" }}>
         <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, color: page().text }}>{text(month(), { year: "numeric", month: "long" })}</Text>
-        <Act bare title={say("小月历往前翻", "Earlier month")} symbol="chevron.left" onPress={() => turn(-1)} />
-        <Act bare title={say("小月历往后翻", "Later month")} symbol="chevron.right" onPress={() => turn(1)} />
+        <Act bare title={say("小月历上个月", "Earlier month")} symbol="chevron.left" onPress={() => turn(-1)} />
+        <Act bare title={say("小月历下个月", "Later month")} symbol="chevron.right" onPress={() => turn(1)} />
       </View>
       <View style={{ paddingLeft: numbered() ? WEEKS : 0, flexDirection: "row" }}><Each of={weeks()[0]!}>{(day) => <Text style={{ flex: 1, textAlign: "center", fontSize: 10, lineHeight: 18, color: page().sub }}>{text(day(), { weekday: "narrow" })}</Text>}</Each></View>
       <Each of={weeks()} key={(week) => week[0]!}>
@@ -125,7 +125,7 @@ function Tick(props: { event: Event; size: number }) {
 }
 const ring = (on: boolean) => (on ? `0 0 0 2px ${accent()}` : "none");
 const held = (grab: Grab | undefined, e: Event) => same(grab?.now, e);
-const nameOf = (e: Event) => `${e.title}${e.late ? say(`，晚了 ${e.late} 天`, `, ${e.late} days late`) : ""}`;
+const nameOf = (e: Event) => `${e.title}${e.late ? say(`，已过期 ${e.late} 天`, `, ${e.late} d overdue`) : ""}`;
 /** 一条横的：全天的，或者跨了几天的。`home` 是从第几列起。 */
 function Long(props: { event: Event; days: (dx: number, dy: number) => number; home: number; /** 翻了页留下的，看不见。 */ ghost?: boolean; hands?: Hands }) {
   const e = () => props.event;
@@ -237,7 +237,7 @@ export function Week(props: { events: Event[]; column: number; days: number[]; t
                     {...pull.handlers}
                     testID={`column ${index()}`}
                     role="button"
-                    accessibilityLabel={say(`${longDay(day())}，点空白新建日程`, `${longDay(day())}. Click an empty spot to add an event`)}
+                    accessibilityLabel={say(`${longDay(day())}，点击空白处新建日程`, `${longDay(day())}. Click an empty spot to add an event`)}
                     onPress={(press) => { if (pull.clicked()) props.hands?.add(spot(press.position.y), false, press.pagePosition); }}
                     onContextMenu={(menu) => props.hands?.blank(spot(menu.position.y), false, menu.pagePosition)}
                     style={{ flex: 1, borderLeftWidth: 1, borderColor: line(), backgroundColor: [0, 6].includes(new Date(day()).getDay()) ? fade(page().text, 0.022) : "transparent" }}
@@ -265,7 +265,7 @@ export function Week(props: { events: Event[]; column: number; days: number[]; t
           </View>
         </View>
       </Scroll>
-      <If when={props.empty && !props.preview}><View style={{ position: "absolute", left: GUTTER, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}><Text style={{ fontSize: 14, color: page().sub }}>{say("按住拖一段，就能排一件事", "Drag out a stretch of time to plan something")}</Text></View></If>
+      <If when={props.empty && !props.preview}><View style={{ position: "absolute", left: GUTTER, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" }}><Text style={{ fontSize: 14, color: page().sub }}>{say("拖选一段时间即可新建日程", "Drag to select a time and add an event")}</Text></View></If>
       <If when={props.hands && view().height > 0}>
         <Each of={[true, false]}>
           {(up) => (
@@ -288,11 +288,11 @@ export function Week(props: { events: Event[]; column: number; days: number[]; t
 }
 /** 看不见的写在边上，点了滚过去。都已经过去的只留一个淡淡的数，不抢眼。 */
 function Beyond(props: { up: boolean; fresh: boolean; n: number; wide: boolean; go: () => void }) {
-  const label = () => (props.up ? say(`上面还有 ${props.n} 件`, `${props.n} more above`) : say(`下面还有 ${props.n} 件`, `${props.n} more below`));
+  const label = () => (props.up ? say(`上方还有 ${props.n} 项`, `${props.n} more above`) : say(`下方还有 ${props.n} 项`, `${props.n} more below`));
   return (
     <View role="button" accessibilityLabel={label()} onPress={props.go} hoverStyle={{ backgroundColor: page().selected }} style={{ height: props.fresh ? 22 : 18, paddingHorizontal: props.fresh ? 9 : 7, gap: 4, borderRadius: 11, flexDirection: "row", alignItems: "center", backgroundColor: page().water, boxShadow: !props.fresh ? `0 0 0 1px ${fade(page().text, 0.08)}` : `0 0 0 1px ${fade(page().text, 0.1)}, 0 2px 8px rgba(0, 0, 0, 0.14)` }}>
       <Symbol name={props.up ? "chevron.up" : "chevron.down"} size={props.fresh ? 9 : 8} color={props.fresh ? accent() : page().sub} />
-      <Text style={{ fontSize: props.fresh ? 11 : 10, fontWeight: props.fresh ? 600 : 400, numberOfLines: 1, color: props.fresh ? page().text : page().sub }}>{props.wide && props.fresh ? label() : say(`${props.n} 件`, String(props.n))}</Text>
+      <Text style={{ fontSize: props.fresh ? 11 : 10, fontWeight: props.fresh ? 600 : 400, numberOfLines: 1, color: props.fresh ? page().text : page().sub }}>{props.wide && props.fresh ? label() : say(`${props.n} 项`, String(props.n))}</Text>
     </View>
   );
 }
@@ -347,9 +347,9 @@ export function Month(props: { column: number; weeks: number[][]; month: string;
                       const cell = () => cells()[i()]!;
                       const rest = () => [...cell().own, ...cell().above].filter((x) => x.lane >= room()).length;
                       return (
-                        <View role="button" accessibilityLabel={say(`${longDay(day())}，点空白新建日程`, `${longDay(day())}. Click to add an event`)} onPress={(press) => props.hands.add(day(), true, press.pagePosition)} onContextMenu={(menu) => props.hands.blank(day(), true, menu.pagePosition)} style={{ flex: 1, borderLeftWidth: i() ? 1 : 0, borderColor: page().shore, backgroundColor: props.preview && covers(props.preview, day()) ? fade(accent(), 0.16) : [0, 6].includes(new Date(day()).getDay()) ? fade(page().text, 0.022) : "transparent" }}>
+                        <View role="button" accessibilityLabel={say(`${longDay(day())}，点击空白处新建日程`, `${longDay(day())}. Click to add an event`)} onPress={(press) => props.hands.add(day(), true, press.pagePosition)} onContextMenu={(menu) => props.hands.blank(day(), true, menu.pagePosition)} style={{ flex: 1, borderLeftWidth: i() ? 1 : 0, borderColor: page().shore, backgroundColor: props.preview && covers(props.preview, day()) ? fade(accent(), 0.16) : [0, 6].includes(new Date(day()).getDay()) ? fade(page().text, 0.022) : "transparent" }}>
                           <View style={{ height: 34, paddingLeft: 5, paddingRight: 6, gap: 4, flexDirection: "row", alignItems: "center" }}>
-                            <View role="button" accessibilityLabel={say(`看${longDay(day())}`, `Show ${longDay(day())}`)} onPress={() => props.day(day())} hoverStyle={{ opacity: 0.6 }}><Figure day={day()} today={day() === props.today} size={15} faint={monthKey(day()) !== props.month} /></View>
+                            <View role="button" accessibilityLabel={say(`查看${longDay(day())}`, `Show ${longDay(day())}`)} onPress={() => props.day(day())} hoverStyle={{ opacity: 0.6 }}><Figure day={day()} today={day() === props.today} size={15} faint={monthKey(day()) !== props.month} /></View>
                             <Moon day={day()} />
                           </View>
                           <Each of={cell().own.filter((x) => x.lane < room())} key={(x) => `${x.item.id} ${x.item.start}`}>
@@ -357,7 +357,7 @@ export function Month(props: { column: number; weeks: number[][]; month: string;
                               <Dot event={x().item} top={36 + x().lane * LANE} clock={props.column >= 100} over={x().item.done === undefined && x().item.end < props.now} days={across} hands={props.hands} />
                             )}
                           </Each>
-                          <If when={rest()}>{(n) => <View role="button" accessibilityLabel={say(`还有 ${n()} 件，看这一天`, `${n()} more, show the day`)} onPress={() => props.day(day())} hoverStyle={{ backgroundColor: page().selected }} style={{ position: "absolute", left: 2, right: 2, top: 36 + room() * LANE, height: LANE - 3, paddingHorizontal: 7, borderRadius: 5, justifyContent: "center" }}><Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 1, color: page().sub }}>{say(`还有 ${n()} 件`, `${n()} more`)}</Text></View>}</If>
+                          <If when={rest()}>{(n) => <View role="button" accessibilityLabel={say(`还有 ${n()} 项，查看这一天`, `${n()} more, show the day`)} onPress={() => props.day(day())} hoverStyle={{ backgroundColor: page().selected }} style={{ position: "absolute", left: 2, right: 2, top: 36 + room() * LANE, height: LANE - 3, paddingHorizontal: 7, borderRadius: 5, justifyContent: "center" }}><Text style={{ fontSize: 11, lineHeight: 15, numberOfLines: 1, color: page().sub }}>{say(`还有 ${n()} 项`, `${n()} more`)}</Text></View>}</If>
                         </View>
                       );
                     }}

@@ -46,31 +46,31 @@ export function FixTable(props: { fixes: Fix[]; onChange: (next: Fix[]) => unkno
             <View style={{ paddingVertical: 4, borderRadius: 12, backgroundColor: page().water }}>
               <Each of={props.fixes} key={(one) => one.from}>
                 {(one) => (
-                  <View role="group" accessibilityLabel={say(`听成“${one().from}”，改成“${one().to}”`, `Heard “${one().from}”, changed to “${one().to}”`)} style={{ minHeight: 32, paddingLeft: 12, paddingRight: 5, gap: 10, flexDirection: "row", alignItems: "center" }}>
+                  <View role="group" accessibilityLabel={say(`将“${one().from}”改为“${one().to}”`, `Heard “${one().from}”, changed to “${one().to}”`)} style={{ minHeight: 32, paddingLeft: 12, paddingRight: 5, gap: 10, flexDirection: "row", alignItems: "center" }}>
                     <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().sub }}>{one().from}</Text>
                     <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, numberOfLines: 1, color: page().text }}>{one().to}</Text>
-                    <View role="button" accessibilityLabel={say(`去掉 ${one().from}`, `Remove ${one().from}`)} onPress={() => take(one())} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="xmark" size={8} color={page().sub} /></View>
+                    <View role="button" accessibilityLabel={say(`移除 ${one().from}`, `Remove ${one().from}`)} onPress={() => take(one())} hoverStyle={{ backgroundColor: page().shore }} style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" }}><Symbol name="xmark" size={8} color={page().sub} /></View>
                   </View>
                 )}
               </Each>
             </View>
           </If>
           <View style={{ gap: 6, flexDirection: "row", alignItems: "center" }}>
-            <Input ref={(node: InputRef) => (left = node)} testID="heard" autoCorrect={false} autoCapitalize="none" submitBehavior="submit" accessibilityLabel={say("听成了什么", "Heard as")} placeholder={say("听成了", "Heard as")} value={from()} onChange={({ value }) => from.set(value)} onSubmit={() => (full() ? add() : right?.focus())} style={{ flex: 1, minWidth: 0, ...box() }} />
-            <Input ref={(node: InputRef) => (right = node)} testID="meant" autoCorrect={false} autoCapitalize="none" submitBehavior="submit" accessibilityLabel={say("改成什么", "Change to")} placeholder={say("改成", "Change to")} value={to()} onChange={({ value }) => to.set(value)} onSubmit={add} style={{ flex: 1, minWidth: 0, ...box() }} />
-            <Act title={say("加上", "Add")} disabled={!full()} onPress={add} />
-            <Act bare symbol="square.and.pencil" title={say("一次改整张", "Edit as text")} onPress={() => { bad.set([]); whole.set(tableText(props.fixes)); }} />
+            <Input ref={(node: InputRef) => (left = node)} testID="heard" autoCorrect={false} autoCapitalize="none" submitBehavior="submit" accessibilityLabel={say("识别成的词", "Heard as")} placeholder={say("识别成", "Heard as")} value={from()} onChange={({ value }) => from.set(value)} onSubmit={() => (full() ? add() : right?.focus())} style={{ flex: 1, minWidth: 0, ...box() }} />
+            <Input ref={(node: InputRef) => (right = node)} testID="meant" autoCorrect={false} autoCapitalize="none" submitBehavior="submit" accessibilityLabel={say("改为的词", "Change to")} placeholder={say("改为", "Change to")} value={to()} onChange={({ value }) => to.set(value)} onSubmit={add} style={{ flex: 1, minWidth: 0, ...box() }} />
+            <Act title={say("添加", "Add")} disabled={!full()} onPress={add} />
+            <Act bare symbol="square.and.pencil" title={say("以文本编辑", "Edit as text")} onPress={() => { bad.set([]); whole.set(tableText(props.fixes)); }} />
           </View>
-          <If when={single()}><Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("只有一个字，别的词里的这个字也会改掉", "A single character is also changed inside other words")}</Text></If>
+          <If when={single()}><Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say("单个字在其他词中出现时也会被替换", "A single character is also changed inside other words")}</Text></If>
         </>
       }>
         <Input
-          multiline testID="table" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("整张词表", "The whole table")} placeholder={say("科瑟 = Cursor\n周雨安 = 周予安", "cursed = Cursor\ncloud code = Claude Code")} value={whole() ?? ""} onChange={({ value }) => whole.set(value)}
+          multiline testID="table" autoCorrect={false} autoCapitalize="none" accessibilityLabel={say("整个词表", "The whole table")} placeholder={say("科瑟 = Cursor\n周雨安 = 周予安", "cursed = Cursor\ncloud code = Claude Code")} value={whole() ?? ""} onChange={({ value }) => whole.set(value)}
           style={{ height: 132, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, fontSize: 13, lineHeight: 20, color: page().text, placeholderColor: page().sub, backgroundColor: page().selected }}
         />
         <View style={{ gap: 10, flexDirection: "row", alignItems: "center" }}>
-          <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 12, lineHeight: 17, color: bad().length ? accent() : page().sub }}>{bad().length ? say(`这行少了一半：${bad()[0]}`, `This line is missing a half: ${bad()[0]}`) : say("一行一个。复制下来，能贴到语音输入、转写和会议记录里", "One per line. Copy it to use in Dictation, Transcribe and Meeting notes")}</Text>
-          <Act title={say("好了", "Done")} onPress={done} />
+          <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 12, lineHeight: 17, color: bad().length ? accent() : page().sub }}>{bad().length ? say(`这一行不完整：${bad()[0]}`, `This line is incomplete: ${bad()[0]}`) : say("每行一条。可以复制到语音输入、转写和会议记录中使用。", "One per line. You can copy it to Dictation, Transcribe and Meeting notes.")}</Text>
+          <Act title={say("完成", "Done")} onPress={done} />
         </View>
       </If>
     </View>

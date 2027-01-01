@@ -42,7 +42,7 @@ function leaves(model: Model): string {
   const at = Date.parse(model.until.replace(/(\.\d{3})\d+/, "$1"));
   if (Number.isNaN(at)) return "";
   const minutes = Math.round((at - Date.now()) / 60_000);
-  return minutes > 60 * 24 * 365 ? say("一直留着", "stays loaded") : say(`${Math.max(minutes, 0)} 分钟后自己卸载`, `unloads in ${Math.max(minutes, 0)} min`);
+  return minutes > 60 * 24 * 365 ? say("不会自动卸载", "stays loaded") : say(`${Math.max(minutes, 0)} 分钟后自动卸载`, `unloads in ${Math.max(minutes, 0)} min`);
 }
 function Models() {
   const found = signal<{ models: Model[]; open: string[] } | null>(null);
@@ -52,7 +52,7 @@ function Models() {
   cleanup(() => clearInterval(timer));
   const unload = async (model: Model) => {
     if (model.from === "Ollama") {
-      if (!(await ask(`${OLLAMA}/api/generate`, { model: model.id, keep_alive: 0 }))) throw new Error(say("Ollama 没有答应卸载", "Ollama refused to unload it"));
+      if (!(await ask(`${OLLAMA}/api/generate`, { model: model.id, keep_alive: 0 }))) throw new Error(say("Ollama 未能卸载这个模型", "Ollama couldn’t unload the model"));
     } else {
       const { code, out, err } = await shell.run("unload", { model: model.id }, { seconds: 30 });
       if (code !== 0) throw new Error((err || out).trim());
@@ -67,11 +67,11 @@ function Models() {
       loading={found() === null}
       id={(m) => `${m.from} ${m.id}`}
       title={(m) => m.id}
-      detail={(m) => [m.size ? sizeText(m.size, 1024) : say("它没说占多少内存", "memory not reported"), m.size && m.gpu < m.size ? say(`显存里 ${Math.round((100 * m.gpu) / m.size)}%`, `${Math.round((100 * m.gpu) / m.size)}% on GPU`) : "", leaves(m)].filter(Boolean).join("，")}
+      detail={(m) => [m.size ? sizeText(m.size, 1024) : say("未提供内存占用", "memory not reported"), m.size && m.gpu < m.size ? say(`${Math.round((100 * m.gpu) / m.size)}% 在显存中`, `${Math.round((100 * m.gpu) / m.size)}% on GPU`) : "", leaves(m)].filter(Boolean).join(say("，", ", "))}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一个模型", "Find a model")}
-      status={all().length ? say(`一共占 ${sizeText(all().reduce((sum, m) => sum + m.size, 0), 1024)}`, `${sizeText(all().reduce((sum, m) => sum + m.size, 0), 1024)} in total`) : ""}
-      empty={found() === null ? "" : found()!.open.length ? say(`${found()!.open.join("、")} 开着，没有加载模型`, `${found()!.open.join(" and ")} is running with no model loaded`) : say("没有找到开着的 Ollama 或 LM Studio", "Ollama or LM Studio isn’t running")}
+      placeholder={say("搜索模型", "Search models")}
+      status={all().length ? say(`共占用 ${sizeText(all().reduce((sum, m) => sum + m.size, 0), 1024)}`, `${sizeText(all().reduce((sum, m) => sum + m.size, 0), 1024)} in total`) : ""}
+      empty={found() === null ? "" : found()!.open.length ? say(`${found()!.open.join("、")} 正在运行，未加载模型`, `${found()!.open.join(" and ")} ${found()!.open.length > 1 ? "are" : "is"} running with no model loaded`) : say("Ollama 和 LM Studio 都没有运行", "Neither Ollama nor LM Studio is running")}
       actions={(m) => (m.can ? [{ title: say("卸载", "Unload"), run: () => unload(m) }] : [])}
       always={all().filter((m) => m.can).length > 1 ? [{ title: say("全部卸载", "Unload all"), run: async () => { for (const m of all().filter((x) => x.can)) await unload(m); } }] : []}
     />

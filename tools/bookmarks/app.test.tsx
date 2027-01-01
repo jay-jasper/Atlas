@@ -34,5 +34,5 @@ test("打字就去搜，只要搜到的；图标只要一次；慢的旧结果�
 test("Safari 没权限：说清楚，别的照样给", async () => {
   const { app } = await start("history", () => all([page(1, { at: 1 })], { failed: [{ browser: "Safari", why: "system:disk" }] }));
   expect(app.shows("text:假书签 1")).toBe(true);
-  await app.waitFor("没读 Safari 的：要在系统设置的“完全磁盘访问权限”里允许 Atlas。按 ⌘K 可以直接打开那一页");
+  await app.waitFor("未包含 Safari。请在系统设置的“完全磁盘访问权限”中允许 Atlas，按 ⌘K 可直接打开。");
 });

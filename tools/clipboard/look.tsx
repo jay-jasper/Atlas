@@ -70,7 +70,7 @@ export function Preview(props: { item: Item }) {
   const files = resource(() => (item.kind === "file" ? clipboard.files(item.id) : []));
   const facts = () => {
     const length = text()?.length ?? 0;
-    const size = hasText(item) ? say(`${length} 个字`, `${length} characters`) : bytes(item.size);
+    const size = hasText(item) ? say(`${length} 个字符`, `${length} characters`) : bytes(item.size);
     return [item.pinned ? say("置顶", "Pinned") : "", item.sourceName, ago(item.at), size].filter(Boolean).join("，");
   };
   return (
@@ -84,7 +84,7 @@ export function Preview(props: { item: Item }) {
           {(file) => (
             <View style={{ paddingVertical: 4 }}>
               <Text style={{ fontSize: 13, color: colors().text }}>{file().path}</Text>
-              <If when={!file().exists}><Text style={{ fontSize: 12, color: colors().sub }}>{say("原文件已不在", "The file is gone")}</Text></If>
+              <If when={!file().exists}><Text style={{ fontSize: 12, color: colors().sub }}>{say("原文件已不存在", "The file is gone")}</Text></If>
             </View>
           )}
         </Each>

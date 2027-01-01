@@ -5,11 +5,11 @@
     "en": "Shortcut cheat sheet"
   },
   "summary": {
-    "zh": "按住 Command 或 Ctrl，看当前应用的全部快捷键",
+    "zh": "按住 Command 或 Ctrl，查看当前应用的全部快捷键",
     "en": "Hold Command or Ctrl to see every shortcut in the current app"
   },
   "about": {
-    "zh": "按住 Command（Windows 上是 Ctrl）等一下，当前应用的全部快捷键就列出来，最后一组是系统自己的。看到了点一下也能执行；太多放不下时，滚一下看后面的。再按住别的修饰键，只亮用得上的那些。\n\n怕误触，可以改成连按两下并按住才出来。按住多久可以调，也可以关掉。\n\n在 Atlas 里还能搜快捷键，拼音和首字母都行，也能查出哪些重复了。\n\nWindows 上，自己画菜单的应用（例如浏览器）列不全。",
+    "zh": "按住 Command（Windows 上为 Ctrl）片刻，即可列出当前应用的全部快捷键，最后一组为系统快捷键。点击即可执行，内容较多时可以滚动查看。同时按住其他修饰键，会仅高亮匹配的快捷键。\n\n为避免误触，可以改为连按两次并按住时显示。按住时长可以调整，也可以关闭。\n\n还可以在 Atlas 中搜索快捷键，支持拼音和首字母，并查找重复的快捷键。\n\n在 Windows 上，自行绘制菜单的应用（例如浏览器）可能无法完整列出。",
     "en": "Hold Command (Ctrl on Windows) for a moment to see every shortcut in the current app, with the system’s own at the end. Click one to run it, or scroll when there are too many to fit. Hold another modifier as well to light up only the ones that match.\n\nIf it appears when you don’t want it, switch to pressing twice and holding. You can change how long to hold, or turn it off.\n\nYou can also search shortcuts in Atlas and find the ones that clash.\n\nOn Windows, apps that draw their own menus, such as browsers, are only partly covered."
   },
   "version": "1.0.0",
@@ -25,7 +25,7 @@
     {
       "id": "list",
       "title": {
-        "zh": "这个应用的快捷键",
+        "zh": "当前应用的快捷键",
         "en": "Shortcuts in this app"
       },
       "mode": "view",
@@ -60,8 +60,8 @@
       "id": "way",
       "type": "select",
       "title": {
-        "zh": "怎么叫出来",
-        "en": "How to bring it up"
+        "zh": "显示方式",
+        "en": "How to show it"
       },
       "options": [
         {
@@ -74,7 +74,7 @@
         {
           "value": "double",
           "title": {
-            "zh": "连按两下 ⌘ 并按住",
+            "zh": "连按两次 ⌘ 并按住",
             "en": "Press ⌘ twice and hold"
           }
         }
@@ -88,12 +88,12 @@
       "id": "hold",
       "type": "number",
       "title": {
-        "zh": "按住 ⌘ 几秒后出现，0 是不出现",
-        "en": "Seconds to hold ⌘ before it appears. 0 turns it off"
+        "zh": "按住 ⌘ 多少秒后显示（0 为关闭）",
+        "en": "Seconds to hold ⌘ before it appears (0 turns it off)"
       },
       "default": 1,
       "note": {
-        "zh": "连按两下的不用等这么久，按住就出来",
+        "zh": "连按两次时无需等待，按住即可显示",
         "en": "Pressing twice doesn’t wait this long"
       },
       "platforms": [
@@ -104,8 +104,8 @@
       "id": "way",
       "type": "select",
       "title": {
-        "zh": "怎么叫出来",
-        "en": "How to bring it up"
+        "zh": "显示方式",
+        "en": "How to show it"
       },
       "options": [
         {
@@ -118,7 +118,7 @@
         {
           "value": "double",
           "title": {
-            "zh": "连按两下 Ctrl 并按住",
+            "zh": "连按两次 Ctrl 并按住",
             "en": "Press Ctrl twice and hold"
           }
         }
@@ -132,12 +132,12 @@
       "id": "hold",
       "type": "number",
       "title": {
-        "zh": "按住 Ctrl 几秒后出现，0 是不出现",
-        "en": "Seconds to hold Ctrl before it appears. 0 turns it off"
+        "zh": "按住 Ctrl 多少秒后显示（0 为关闭）",
+        "en": "Seconds to hold Ctrl before it appears (0 turns it off)"
       },
       "default": 1,
       "note": {
-        "zh": "连按两下的不用等这么久，按住就出来",
+        "zh": "连按两次时无需等待，按住即可显示",
         "en": "Pressing twice doesn’t wait this long"
       },
       "platforms": [
@@ -147,15 +147,15 @@
   ],
   "permissions": {
     "overlay.shortcuts": {
-      "zh": "按住 Command 或 Ctrl 时列出当前应用和系统的快捷键，点一下就执行",
+      "zh": "按住 Command 或 Ctrl 时，列出当前应用和系统的快捷键，点击即可执行",
       "en": "Lists shortcuts for the current app and the system while you hold Command or Ctrl, and runs the one you click"
     },
     "elements.read": {
-      "zh": "读当前应用的菜单和系统设置里的快捷键，给你搜、查重复的",
+      "zh": "读取当前应用的菜单和系统设置中的快捷键，用于搜索和查找重复项",
       "en": "Reads the current app’s menus and your system shortcuts so you can search them and find conflicts"
     },
     "elements.press": {
-      "zh": "在 Atlas 里搜到以后，替你点你选的那一条",
+      "zh": "在 Atlas 中搜索后，执行你选择的快捷键",
       "en": "Runs the shortcut you pick after searching in Atlas"
     }
   }

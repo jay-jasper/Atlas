@@ -14,12 +14,12 @@ test("curl：看到的就是复制走的，换一条重新遮上", async () => {
   expect(app.shows("text:Bearer ••••••")).toBe(true);
   await app.press("role:radio[Python]");
   await app.press("role:button[复制]");
-  await app.press("role:button[密钥已遮住]");
+  await app.press("role:button[密钥已隐藏]");
   await app.press("role:button[复制]");
   await app.wait(100);
   expect(copied.map((text) => text.includes("abc123"))).toEqual([false, true]);
   await run("curl https://b.com -H 'X-Token: zzz999'");
-  expect(app.shows("role:button[密钥已遮住]")).toBe(true);
+  expect(app.shows("role:button[密钥已隐藏]")).toBe(true);
   await run("curl https://b.com");
-  expect([app.shows("role:button[密钥已遮住]"), app.shows("role:button[带着密钥]")]).toEqual([false, false]);
+  expect([app.shows("role:button[密钥已隐藏]"), app.shows("role:button[包含密钥]")]).toEqual([false, false]);
 });

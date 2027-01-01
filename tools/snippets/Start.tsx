@@ -26,32 +26,32 @@ export function Start(props: { /** 选文件导入。 */ load: () => unknown; do
       <TitleBar style={{ height: BAR, paddingRight: 14, alignItems: "center", justifyContent: "flex-end" }}><Act title={say("跳过", "Skip")} onPress={props.done} /></TitleBar>
       <Scroll style={{ flex: 1 }}>
         <View style={{ maxWidth: 560, paddingHorizontal: 32, paddingTop: 10, paddingBottom: 32, gap: 30 }}>
-          <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{say("打几个字，换成一整段", "Type a few letters, get the whole thing")}</Text>
-          <Step n={1} done={ready().length > 0} title={say("先放几条常用的", "Start with a few you’ll use")}>
+          <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{say("输入几个字，展开为整段文字", "Type a few letters, get the full text")}</Text>
+          <Step n={1} done={ready().length > 0} title={say("先添加几条常用片段", "Start with a few you’ll use")}>
             <Each of={[0, 1, 2]}>
               {(i) => (
                 <View style={{ minHeight: 30, flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Text style={{ width: 52, fontSize: 13, fontFamily: "ui-monospace", color: accent() }}>{samples()[i()]!.keyword}</Text>
-                  {i() === 0 ? <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("今天的日期，每次都是当天的", "Today’s date, always up to date")}</Text>
-                    : i() === 1 ? field(say("你的邮箱", "Your email"), say("你的邮箱，可以不填", "Your email, optional"), mail, mail.set)
-                    : field(say("你的地址", "Your address"), say("你的地址，可以不填", "Your address, optional"), home, home.set)}
+                  {i() === 0 ? <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("今天的日期，始终为当天", "Today’s date, always up to date")}</Text>
+                    : i() === 1 ? field(say("你的邮箱", "Your email"), say("你的邮箱（选填）", "Your email (optional)"), mail, mail.set)
+                    : field(say("你的地址", "Your address"), say("你的地址（选填）", "Your address (optional)"), home, home.set)}
                 </View>
               )}
             </Each>
-            <View style={{ flexDirection: "row" }}><Act strong={!ready().length} title={say("放进片段库", "Add them")} onPress={() => perform(put)} /></View>
+            <View style={{ flexDirection: "row" }}><Act strong={!ready().length} title={say("添加到片段库", "Add to library")} onPress={() => perform(put)} /></View>
           </Step>
-          <Step n={2} done={tried()} title={say("在这里打一次", "Try it here")}>
+          <Step n={2} done={tried()} title={say("在此试用", "Try it here")}>
             <TryBox
-              label={ready().length ? say(`打 ${ready().at(-1)!.keyword} 试试`, `Type ${ready().at(-1)!.keyword}`) : say("放好上面几条，再来这里打它的缩写", "Add the snippets above, then type a keyword here")}
+              label={ready().length ? say(`输入 ${ready().at(-1)!.keyword} 试用`, `Type ${ready().at(-1)!.keyword}`) : say("添加上方的片段后，在此输入缩写试用", "Add the snippets above, then type a keyword here")}
               all={() => ready().map((s) => ({ keyword: s.keyword, draft: draftOf(s) }))}
               done={() => tried.set(true)}
             />
           </Step>
-          <Step n={3} done={false} title={say("以前用别的软件？", "Coming from another app?")}>
-            <Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("Raycast、Espanso、Alfred、TextExpander 导出的文件，和系统“文本替换”里拖出来的，都能搬过来", "Bring in files from Raycast, Espanso, Alfred or TextExpander, or drag them out of Text Replacements")}</Text>
-            <View style={{ flexDirection: "row" }}><Act title={say("选文件", "Choose a file")} onPress={props.load} /></View>
+          <Step n={3} done={false} title={say("之前使用过其他软件？", "Coming from another app?")}>
+            <Text style={{ fontSize: 13, lineHeight: 19, color: page().sub }}>{say("可以导入 Raycast、Espanso、Alfred、TextExpander 导出的文件，以及从系统“文本替换”中拖出的文件", "Import files from Raycast, Espanso, Alfred or TextExpander, or files dragged out of Text Replacements")}</Text>
+            <View style={{ flexDirection: "row" }}><Act title={say("选择文件…", "Choose file…")} onPress={props.load} /></View>
           </Step>
-          <View style={{ flexDirection: "row" }}><Act strong={tried()} title={say("开始用", "Start using it")} onPress={props.done} /></View>
+          <View style={{ flexDirection: "row" }}><Act strong={tried()} title={say("开始使用", "Get started")} onPress={props.done} /></View>
         </View>
       </Scroll>
     </View>

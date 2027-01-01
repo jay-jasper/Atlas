@@ -17,6 +17,7 @@ use windows::{
 use super::{desk::*, ears::{Ears, Heard, OURS, Secret}, ink::*};
 use crate::{
     Done, Trouble, Work,
+    win::menus_rules::findable,
     win::screen_rules::{Area, At, area, keys::CTRL, sheet::*},
 };
 
@@ -50,9 +51,9 @@ fn system() -> Vec<Line<Run>> {
         ("快捷菜单", "Quick Link menu", "Win+X", Press(&[VK_LWIN, VK_X])),
         ("剪贴板历史", "Clipboard history", "Win+V", Press(&[VK_LWIN, VK_V])),
         ("表情和符号", "Emoji and symbols", "Win+.", Press(&[VK_LWIN, VK_OEM_PERIOD])),
-        ("截一块", "Capture an area", "Win+Shift+S", Press(&[VK_LWIN, VK_SHIFT, VK_S])),
-        ("截整个屏幕，存成文件", "Save a screenshot", "Win+PrtSc", Press(&[VK_LWIN, VK_SNAPSHOT])),
-        ("投影到别的屏幕", "Project to a screen", "Win+P", Press(&[VK_LWIN, VK_P])),
+        ("截取区域", "Capture an area", "Win+Shift+S", Press(&[VK_LWIN, VK_SHIFT, VK_S])),
+        ("截取整个屏幕并保存", "Save a screenshot", "Win+PrtSc", Press(&[VK_LWIN, VK_SNAPSHOT])),
+        ("投影到其他屏幕", "Project to a screen", "Win+P", Press(&[VK_LWIN, VK_P])),
         ("下一个输入法", "Next input method", "Win+Space", Press(&[VK_LWIN, VK_SPACE])),
         ("任务管理器", "Task Manager", "Ctrl+Shift+Esc", Press(&[VK_CONTROL, VK_SHIFT, VK_ESCAPE])),
         ("关闭窗口", "Close window", "Alt+F4", Press(&[VK_MENU, VK_F4])),
@@ -172,7 +173,7 @@ impl Board {
         let none = app.is_empty();
         self.groups = grouped(app.into_iter().chain(system()).collect(), &pins, words("常用", "Pinned"));
         if none {
-            self.groups.insert(0, (words("这个应用没有列出快捷键", "This app doesn’t list its own").into(), vec![]));
+            self.groups.insert(0, (words("此应用没有列出快捷键", "This app doesn’t list its own").into(), vec![]));
         }
         let screen = screen_at(mouse());
         let s = screen.scale;
@@ -222,13 +223,26 @@ impl Board {
                 let (left, right) = self.plan.hidden(self.first);
                 let foot = area(PAD + 8.0, pen.room.h - PAD - 14.0, pen.room.w - PAD * 2.0 - 16.0, 20.0);
                 if left > 0 {
-                    pen.text(&if chinese() { format!("左边还有 {left} 条") } else { format!("{left} more on the left") }, small, 500, white(0.65), foot, Side::Left);
+                    pen.text(&if chinese() { format!("左侧还有 {left} 条") } else { format!("{left} more on the left") }, small, 500, white(0.65), foot, Side::Left);
                 }
-                let more = if chinese() { format!("右边还有 {right} 条，滚一下看") } else { format!("{right} more on the right. Scroll to see them") };
-                pen.text(if right > 0 { &more } else { words("到头了", "That’s all") }, small, 500, white(0.65), foot, Side::Right);
+                let more = if chinese() { format!("右侧还有 {right} 条，滚动查看") } else { format!("{right} more on the right. Scroll to see them") };
+                pen.text(if right > 0 { &more } else { words("已显示全部", "That’s all") }, small, 500, white(0.65), foot, Side::Right);
             }
         });
     }
+}
+
+/// 系统自己的快捷键，给工具列出来。编号就是第几个。
+pub fn shortcuts(data: &Value, _: &Work) -> Done {
+    let _stage = Stage::open(data);
+    Ok(system().iter().enumerate().map(|(n, one)| json!({ "id": n, "titles": [one.group, one.title], "find": [findable(&one.group), findable(&one.title)], "keys": one.keys, "on": one.on })).collect())
+}
+pub fn press_shortcut(data: &Value, _: &Work) -> Done {
+    let one = data["id"].as_u64().and_then(|n| system().into_iter().nth(n as usize)).ok_or_else(|| Trouble("gone:shortcut".into()))?;
+    // 等搜索面板收起来，焦点回到原来的应用
+    std::thread::sleep(Duration::from_millis(150));
+    act(&one.run, HWND::default());
+    Ok(json!(true))
 }
 
 pub fn open(data: &Value, work: &Work) -> Done {

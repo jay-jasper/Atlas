@@ -8,6 +8,7 @@ async function start(kept: Record<string, unknown> = {}, platform = "macos") {
     "db.run": async (steps: any[]) => steps.map(({ sql, params }) => { if (sql.startsWith("INSERT")) kept[params[0]] = JSON.parse(params[1]); return sql.startsWith("SELECT") && params[0] in kept ? [{ value: JSON.stringify(kept[params[0]]) }] : []; }),
     "audio.apps": [{ id: "a.music", name: "音乐", playing: true }, { id: "a.call", name: "会议", playing: false }], "speech.languages": [{ id: "en-US", name: "英语" }, { id: "ja-JP", name: "日语" }],
     "overlay.captions": async (data: any) => (opened.push(data), null),
+    "speech.ready": { language: "zh-CN", name: "中文", pack: "ready", mic: "yes" }, "language.translate": ["你好"],
     "job.tell": async (data: any) => (set.push(data), true), "job.stop": async ({ id }: any) => void stopped.push(id),
   } } } as never);
   const run = async (command: string) => { await app.host.send("run", { command, input: null } as never); await app.wait(60); };
@@ -19,7 +20,7 @@ test("开、关；换大小当场换，换语言才重新听", async () => {
   await run("toggle");
   expect(opened.map(({ from, language, now }) => ({ from, language, now }))).toEqual([{ from: "system", language: "en-US", now: { to: "zh-Hans", size: 22, through: false } }]);
   await run("setup");
-  await app.waitFor("听什么");
+  await app.waitFor("声音来源");
   expect(app.texts().some((one) => one.includes("会议"))).toBe(false);
   await app.press("role:radio[大]");
   await app.waitUntil(() => set.length === 1);
@@ -39,5 +40,5 @@ test("穿透能开能关；听不下去了说清楚", async () => {
   expect(set.map((one) => one.data.through)).toEqual([true, false]);
   await app.host.send("job", { id: opened[0].job, what: { ended: "gone:audio.app" } } as never);
   await app.waitUntil(() => toasts.length === 4);
-  expect([toasts[0], toasts[3]]).toEqual(["字幕没有开着", "这个应用现在没有声音。先让它播放，再试一次"]);
+  expect([toasts[0], toasts[3]]).toEqual(["实时字幕未打开", "此应用当前没有声音，请开始播放后重试"]);
 });

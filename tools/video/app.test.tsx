@@ -23,9 +23,9 @@ test("压视频一次一个；MP4 另起名字，没变小的说一声", async (
   });
   await app.waitFor("role:button[压缩]");
   await app.press("role:button[压缩]");
-  await app.waitFor("4 MB 变成 1 MB，小了 75%");
-  expect(app.shows("已经够小，没有动")).toBe(true);
-  expect([most, ...of("media.convert").map((data) => data.add)]).toEqual([1, " 小", undefined]);
+  await app.waitFor("从 4 MB 缩小到 1 MB，减少 75%");
+  expect(app.shows("已经够小，未处理")).toBe(true);
+  expect([most, ...of("media.convert").map((data) => data.add)]).toEqual([1, " 已压缩", undefined]);
 });
 test("转动图：估大小，按剪的那段和裁的那块做", async () => {
   const { app, of } = await start("gif", ["/影/甲.mov"], {
@@ -34,7 +34,7 @@ test("转动图：估大小，按剪的那段和裁的那块做", async () => {
     "media.convert": () => ({ path: "/影/甲.gif", size: 480_000, width: 640 }),
   });
   await app.waitFor("约 500 KB，72 帧");
-  await app.press("role:button[做成 GIF]");
+  await app.press("role:button[转换为 GIF]");
   await app.waitFor("480 KB，640 px");
   expect(of("media.convert")[0]).toMatchObject({ as: "gif", from: 0, to: 6, fps: 12, width: 640, speed: 1, beside: "/影/甲.mov" });
 });

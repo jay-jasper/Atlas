@@ -16,12 +16,12 @@ test("试听能来回换，停了就放掉", async () => {
   expect(of("compare")[0]).toMatchObject({ path: "/音/甲.m4a", amount: 100, gate: false });
   const id = of("compare")[0]!.job;
   await app.host.send("job", { id, what: { say: { ready: true } } } as never);
-  await app.press("role:button[换成原来的]");
+  await app.press("role:button[播放原声]");
   expect(of("tell")[0]).toMatchObject({ id, data: { which: 0 } });
-  await app.waitFor("正在放原来的");
-  await app.press("role:button[停]");
+  await app.waitFor("正在播放原声");
+  await app.press("role:button[停止]");
   expect(of("stop")).toEqual([{ id }]);
-  await app.press("role:button[去掉噪声]");
+  await app.press("role:button[去除噪声]");
   await app.waitUntil(() => of("clean").length === 1);
   expect(of("clean")[0]).toMatchObject({ beside: "/音/甲.m4a", add: "（去噪）" });
 });

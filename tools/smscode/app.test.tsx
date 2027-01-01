@@ -30,7 +30,7 @@ test("填入最新的；没有就说一声；没权限就带去开", async () =>
   await shut.run("paste");
   expect(shut.of("system.guide")).toEqual([{ what: "disk" }]);
   await shut.run("list");
-  expect(shut.app.shows("text:要在系统设置的“完全磁盘访问权限”里允许 Atlas，才读得到短信")).toBe(true);
+  expect(shut.app.shows("text:请在系统设置的“完全磁盘访问权限”中允许 Atlas，才能读取短信")).toBe(true);
 });
 test("默认不听；打开以后一来就复制好，标成敏感的；关掉就停", async () => {
   const off = await start({ auto: false });
@@ -51,7 +51,7 @@ test("默认不听；打开以后一来就复制好，标成敏感的；关掉�
 test("听不下去了写在工具卡上，关掉再开重新听", async () => {
   const { app, of, say } = await start({ auto: true });
   await say({ ended: "failed:restarted" });
-  expect(of("tool.problem").at(-1).text).toContain("关掉再打开");
+  expect(of("tool.problem").at(-1).text).toContain("关闭后重新打开");
   await app.host.send("settings", { auto: false });
   await app.host.send("settings", { auto: true });
   await app.wait(50);

@@ -27,22 +27,22 @@ async function start(command: string, input: object | null = null) {
 
 test("像密钥的只看得到名字；复制和看原文都由 Atlas 做", async () => {
   const { app, of, act } = await start("vars");
-  expect([app.shows("text:EDITOR=vim"), app.shows("text:FAKE_TOKEN=••••••••"), app.shows("text:OLD（已去掉）")]).toEqual([true, true, true]);
+  expect([app.shows("text:EDITOR=vim"), app.shows("text:FAKE_TOKEN=••••••••"), app.shows("text:OLD（已移除）")]).toEqual([true, true, true]);
   await app.host.send("query", { text: "token" });
   await app.wait(80);
   await act("复制值");
-  await act("看原文");
+  await act("显示值");
   expect([of("shell.copyEnv"), of("shell.showEnv"), of("clipboard.write")]).toEqual([[{ name: "FAKE_TOKEN" }], [{ name: "FAKE_TOKEN" }], []]);
-  await act("改");
+  await act("编辑");
   expect(of("ui.open").at(-1)).toEqual({ command: "edit", input: { id: "FAKE_TOKEN" } });
 });
 test("改盖住了的：空着不能存，写了新的才存", async () => {
   const { app, of, act } = await start("edit", { id: "FAKE_TOKEN" });
-  expect(app.shows("text:新的值，照原样存。原来的不显示")).toBe(true);
+  expect(app.shows("text:新值（按原样保存，当前值不显示）")).toBe(true);
   expect(of("ui.set").at(-1).actions).toEqual([]);
   await app.type("id:value", "新的");
   await app.wait(50);
-  await act("存好");
+  await act("保存");
   expect(of("shell.setEnv")).toEqual([{ change: { set: { name: "FAKE_TOKEN", value: "新的" } } }]);
 });
 test("PATH：去掉一个文件夹", async () => {
@@ -50,6 +50,6 @@ test("PATH：去掉一个文件夹", async () => {
   expect(app.shows("text:文件夹不存在")).toBe(true);
   await app.host.send("query", { text: "bin" });
   await app.wait(80);
-  await act("去掉");
+  await act("移除");
   expect(of("shell.setEnv")).toEqual([{ change: { drop: "/假的/bin" } }]);
 });

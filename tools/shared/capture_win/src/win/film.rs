@@ -84,6 +84,10 @@ pub struct Writer {
 }
 impl Writer {
     pub fn new(path: &Path, want: &Want, card: &Card) -> Result<Writer> {
+        Writer::coded(path, want, card, false)
+    }
+    /// `hevc` 压得更小；有的电脑没有这种编码，那就抛错。
+    pub fn coded(path: &Path, want: &Want, card: &Card, hevc: bool) -> Result<Writer> {
         ready();
         let make = |hardware: u32| -> Did<Writer> {
             let (w, h) = want.size;
@@ -96,9 +100,9 @@ impl Writer {
                 how.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, &manager)?;
                 how.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, if want.pieces { &MFTranscodeContainerType_FMPEG4 } else { &MFTranscodeContainerType_MPEG4 })?;
                 let sink = MFCreateSinkWriterFromURL(&HSTRING::from(path), &how)?;
-                let out = picture(&MFVideoFormat_H264, w, h, want.fps)?;
+                let out = picture(if hevc { &MFVideoFormat_HEVC } else { &MFVideoFormat_H264 }, w, h, want.fps)?;
                 out.SetUINT32(&MF_MT_AVG_BITRATE, want.bits)?;
-                out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)?;
+                out.SetUINT32(&MF_MT_MPEG2_PROFILE, if hevc { eAVEncH265VProfile_Main_420_8.0 } else { eAVEncH264VProfile_High.0 } as u32)?;
                 out.SetUINT32(&MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709.0 as u32)?;
                 out.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32)?;
                 out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32)?;
@@ -131,7 +135,7 @@ impl Writer {
             }
         };
         // 显卡的编码器有的收不了这么大、这么小的，换软件的再试
-        make(1).or_else(|_| { let _ = fs::remove_file(path); make(0) }).map_err(|e| Problem(format!("{}{}", say("写不了视频：", "Couldn’t write the video: "), e.message())))
+        make(1).or_else(|_| { let _ = fs::remove_file(path); make(0) }).map_err(|e| Problem(format!("{}{}", say("无法写入视频：", "Couldn’t write the video: "), e.message())))
     }
     /// 写一张：`draw` 往给的贴图里画。编码器太慢、一张空的都没有时跳过，返回 `false`。
     pub fn frame(&self, at: f64, draw: impl FnOnce(&ID3D11Texture2D) -> Result<()>) -> Result<bool> {
@@ -208,7 +212,7 @@ impl Stage {
         let mut made = None;
         // SAFETY: 写进自己的变量
         unsafe { self.card.device.CreateTexture2D(&about, None, Some(&mut made)) }.map_err(wrong)?;
-        made.ok_or_else(|| Problem::new("内存不够", "Not enough memory"))
+        made.ok_or_else(|| Problem::new("内存不足", "Not enough memory"))
     }
     pub fn copy(&self, from: &ID3D11Texture2D, to: &ID3D11Texture2D) {
         // SAFETY: 两张一样大
@@ -325,7 +329,7 @@ impl Eyes {
             let inside = if native.GetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, bytes, None).is_ok() { crate::geo::rect(f64::from(area.OffsetX.value), f64::from(area.OffsetY.value), f64::from(area.Area.cx), f64::from(area.Area.cy)) } else { crate::geo::rect(0.0, 0.0, f64::from(w), f64::from(h)) };
             Ok((from, w, h, inside, (rate >> 32) as f64 / (rate as u32).max(1) as f64))
         };
-        let (from, w, h, inside, fps) = go().map_err(|e: windows::core::Error| Problem(format!("{}{}", say("这个文件里读不到画面：", "Couldn’t read video from this file: "), e.message())))?;
+        let (from, w, h, inside, fps) = go().map_err(|e: windows::core::Error| Problem(format!("{}{}", say("无法读取此文件中的画面：", "Couldn’t read video from this file: "), e.message())))?;
         let seconds = mp4::read(path).map_or(0.0, |m| m.seconds);
         // SAFETY: 只问一句
         let seconds = if seconds > 0.0 { seconds } else { unsafe { from.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION) }.ok().and_then(|v| u64::try_from(&v).ok()).map_or(0.0, |v| v as f64 / TICK) };
@@ -369,7 +373,7 @@ impl Eyes {
             Ok(())
         };
         go().map_err(wrong)?;
-        self.held.as_ref().map(|h| &h.1).ok_or_else(|| Problem::new("读不到画面", "Couldn’t read the video"))
+        self.held.as_ref().map(|h| &h.1).ok_or_else(|| Problem::new("无法读取画面", "Couldn’t read the video"))
     }
 }
 /// 录像里的声音，换成 48000 两个声道。
@@ -469,7 +473,7 @@ pub fn mend(path: &Path, chapters: &[(f64, String)]) -> Result<()> {
         if !chapters.is_empty() { mp4::add_chapters(&made, chapters)?; }
         // 长短对得上才换，换错了就把好的弄没了
         let (old, new) = (mp4::read(path), mp4::read(&made));
-        if !matches!((&old, &new), (Some(a), Some(b)) if b.seconds > a.seconds - 0.5 && b.width == a.width) { return Err(Problem::new("录像没有收好", "Couldn’t finish the recording")) }
+        if !matches!((&old, &new), (Some(a), Some(b)) if b.seconds > a.seconds - 0.5 && b.width == a.width) { return Err(Problem::new("未能完成录像的保存", "Couldn’t finish saving the recording")) }
         if crate::shots::is_ours(path) { crate::shots::mark_ours(&made) }
         Ok(fs::rename(&made, path)?)
     });

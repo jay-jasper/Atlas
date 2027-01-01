@@ -30,6 +30,9 @@ mod hooks;
 #[cfg(windows)]
 #[path = "win/images.rs"]
 mod images;
+#[cfg(all(test, not(windows)))]
+#[path = "win/imports_rules.rs"]
+mod imports_rules;
 mod guard;
 mod helper;
 mod money;

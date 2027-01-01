@@ -58,7 +58,7 @@ async function open(): Promise<void> {
     if (Object.keys(now.icons).length) void icons.set({ ...icons(), ...now.icons });
     // 刚开始听的那一句只有图标
     if (now.seconds) void take(now);
-  }, (code) => { using.set(null); stopped.set(why(code) || say("记录停了", "Recording stopped")); });
+  }, (code) => { using.set(null); stopped.set(why(code) || say("记录已停止", "Recording stopped")); });
   timer = setInterval(() => void write(), 60_000);
 }
 async function close(): Promise<void> {

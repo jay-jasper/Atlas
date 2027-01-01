@@ -113,7 +113,7 @@ export function talk(id: string | undefined, moved: () => void) {
       turns.set([...history, { ...reply }]);
     };
     try {
-      job = ai.ask({ system: options().system, link: now.link || null, model: now.model, keep: true, session: now.session, turns: history.map(({ role, text, images: files }) => ({ role, text: text || (files.length ? say("看这张图", "Look at this image") : ""), images: files })) }, (add) => { show({ text: reply.text + add }); moved(); });
+      job = ai.ask({ system: options().system, link: now.link || null, model: now.model, keep: true, session: now.session, turns: history.map(({ role, text, images: files }) => ({ role, text: text || (files.length ? say("请看这张图片", "Look at this image") : ""), images: files })) }, (add) => { show({ text: reply.text + add }); moved(); });
       const done = await job.done;
       if (done.text !== reply.text) show({ text: done.text }); // 陆续到的可能比结果晚，以结果为准
       if (done.link && done.link !== now.link) {
@@ -124,7 +124,7 @@ export function talk(id: string | undefined, moved: () => void) {
       now.session = done.stopped ? "" : (done.session ?? "");
       chat.set({ ...now });
       await keepChat(now);
-      if (done.cut) show({ failed: { why: "long", message: say("太长，说到一半停了", "Cut off because it got too long"), link: now.link } });
+      if (done.cut) show({ failed: { why: "long", message: say("回答过长，已中断", "Cut off because the answer got too long"), link: now.link } });
     } catch (error) {
       const { why, link } = error instanceof AiError ? error : { why: "other", link: undefined };
       show({ failed: { why, message: (error as Error).message, link: link ?? (now.link || undefined) } });
@@ -147,7 +147,7 @@ export function talk(id: string | undefined, moved: () => void) {
     stop: () => job?.stop(),
     async send(text: string, files: string[], title = text): Promise<void> {
       const images = await keepImages(files);
-      const now = chat() ?? { id: newId(), title: (title || say("一张图", "An image")).replace(/\s+/g, " ").slice(0, 60), link: mine ? (using()?.id ?? "") : "", name: using()?.name ?? "", model: model(), session: "", at: 0 };
+      const now = chat() ?? { id: newId(), title: (title || say("图片", "Image")).replace(/\s+/g, " ").slice(0, 60), link: mine ? (using()?.id ?? "") : "", name: using()?.name ?? "", model: model(), session: "", at: 0 };
       const user: Row = { id: newId(), role: "user", text, images };
       const before = turns().filter((t) => t.failed === undefined);
       turns.set([...before, user]);

@@ -94,7 +94,7 @@ impl Ear {
         match told.recv() {
             Ok(Ok(())) => Ok(Ear { stop, level, most, hand: Some(hand) }),
             Ok(Err(e)) => Err(Problem(e.message())),
-            Err(_) => Err(Problem::new("声音打不开", "Couldn’t open the audio device")),
+            Err(_) => Err(Problem::new("无法打开音频设备", "Couldn’t open the audio device")),
         }
     }
     pub fn level(&self) -> f32 {

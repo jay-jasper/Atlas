@@ -20,6 +20,33 @@ struct Kept {
     /// 存的时候写的是 `https://`：就不在没加密的连接上填。
     tls: bool,
     value: String,
+    /// 还能给这几家：登录得来的令牌，同一个网站常有好几台主机。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    also: Vec<String>,
+    /// 登录得来的，快过期时拿它换新的。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    login: Option<Login>,
+}
+#[derive(Serialize, Deserialize, Clone)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
+pub struct Login {
+    /// 换令牌的网址。
+    url: String,
+    client: String,
+    #[serde(default)]
+    client_secret: String,
+    refresh: String,
+    /// 到什么时候，秒；0 是不过期。
+    until: u64,
+}
+impl Login {
+    /// 交给 `atlas-work` 的 `net.renew`。
+    pub fn asks(&self) -> Value {
+        json!({ "url": self.url, "client": self.client, "clientSecret": self.client_secret, "refresh": self.refresh })
+    }
+}
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |at| at.as_secs())
 }
 type All = BTreeMap<String, Kept>;
 
@@ -56,7 +83,7 @@ pub fn call(tool: &str, folder: &Path, call: &str, data: &Value) -> Result<Value
             if value.is_empty() || value.len() > LONGEST || (all.len() >= MOST && !all.contains_key(name)) {
                 return Err("limit:secret".into());
             }
-            all.insert(name.into(), Kept { host, tls: home.trim().starts_with("https://"), value: value.into() });
+            all.insert(name.into(), Kept { host, tls: home.trim().starts_with("https://"), value: value.into(), also: vec![], login: None });
             save(tool, folder, &all)?;
             Ok(Value::Null)
         }
@@ -81,6 +108,54 @@ pub fn call(tool: &str, folder: &Path, call: &str, data: &Value) -> Result<Value
     }
 }
 
+/// 登录好了，令牌存下来。`data` 是工具开始登录时给的，`made` 是 `atlas-work` 换回来的。工具只知道给了哪些权限。
+pub fn sign_in(tool: &str, folder: &Path, data: &Value, made: &Value) -> Result<Value, String> {
+    let word = |from: &Value, name: &str| from[name].as_str().unwrap_or_default().to_owned();
+    let (name, access) = (word(data, "name"), word(made, "access"));
+    let homes: Vec<&str> = data["for"].as_str().into_iter().chain(data["for"].as_array().into_iter().flatten().filter_map(Value::as_str)).collect();
+    let hosts = homes.iter().map(|home| host_of(home).ok_or_else(|| "failed:address".to_owned())).collect::<Result<Vec<_>, _>>()?;
+    let (host, also) = hosts.split_first().ok_or("failed:address")?;
+    if name.is_empty() || name.len() > 100 || access.is_empty() || access.len() > LONGEST {
+        return Err("failed:secret".into());
+    }
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = load(tool, folder)?;
+    if all.len() >= MOST && !all.contains_key(&name) {
+        return Err("limit:secret".into());
+    }
+    let login = Login { url: word(data, "url"), client: word(data, "client"), client_secret: word(data, "clientSecret"), refresh: word(made, "refresh"), until: made["seconds"].as_u64().map_or(0, |seconds| now() + seconds) };
+    all.insert(name, Kept { host: host.clone(), tls: homes.iter().all(|home| !home.trim().starts_with("http://")), value: access, also: also.to_vec(), login: Some(login) });
+    save(tool, folder, &all)?;
+    Ok(json!({ "scope": made["scope"] }))
+}
+/// 请求里要填的令牌，哪一个快过期了。没有能拿来换的，就照旧发出去，让对方说。
+pub fn stale(tool: &str, folder: &Path, data: &Value) -> Result<Option<(String, Login)>, String> {
+    let fields = ["headers", "query", "form"].into_iter().filter_map(|part| data[part].as_object()).flat_map(|all| all.values()).chain([&data["sign"]]);
+    let names: Vec<&str> = fields.filter_map(|one| one["secret"].as_str()).collect();
+    if names.is_empty() {
+        return Ok(None);
+    }
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let all = load(tool, folder)?;
+    Ok(names.into_iter().find_map(|name| {
+        let login = all.get(name)?.login.as_ref()?;
+        (login.until > 0 && login.until < now() + 90 && !login.refresh.is_empty()).then(|| (name.to_owned(), login.clone()))
+    }))
+}
+/// 换来了新的。对方没给新的换新凭据，就留着旧的；等的时候用户重新登录过，就不盖掉。
+pub fn renewed(tool: &str, folder: &Path, name: &str, old: &Login, made: &Value) -> Result<(), String> {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = load(tool, folder)?;
+    let Some(kept) = all.get_mut(name) else { return Ok(()) };
+    let Some(login) = kept.login.as_mut().filter(|one| one.refresh == old.refresh) else { return Ok(()) };
+    kept.value = made["access"].as_str().unwrap_or_default().into();
+    if let Some(fresh) = made["refresh"].as_str().filter(|one| !one.is_empty()) {
+        login.refresh = fresh.into();
+    }
+    login.until = made["seconds"].as_u64().map_or(0, |seconds| now() + seconds);
+    save(tool, folder, &all)
+}
+
 /// 把请求里的 `{secret: 名字, before?: 前面的字}` 换成真的。填了密钥的请求头和网址参数单放一处：跳转到别处时 `atlas-work` 不带。
 /// `host` 是要去的主机，已经和网址对过。
 pub fn fill(tool: &str, folder: &Path, host: &str, data: &mut Value) -> Result<(), String> {
@@ -99,7 +174,7 @@ pub fn fill(tool: &str, folder: &Path, host: &str, data: &mut Value) -> Result<(
     // 签名里看不出密钥，所以桶名写在域名前面的也算这一家
     let get = |from: &Value, signs: bool| {
         let kept = all.get(from["secret"].as_str().unwrap_or_default()).ok_or("gone:secret")?;
-        let same = kept.host == host || signs && host.strip_suffix(&kept.host).is_some_and(|rest| rest.ends_with('.'));
+        let same = kept.host == host || kept.also.iter().any(|one| one == host) || signs && host.strip_suffix(&kept.host).is_some_and(|rest| rest.ends_with('.'));
         if same && (safe || !kept.tls) { Ok(&kept.value) } else { Err("denied:secret") }
     };
     let mut hidden = vec![];
@@ -161,6 +236,24 @@ mod tests {
         let sign = json!({ "sign": { "kind": "s3", "key": "k", "secret": "t" } });
         assert_eq!(try_out("bucket.api.test", "https://bucket.api.test/", sign.clone()).unwrap()["sign"]["secret"], "tok-123456");
         assert!(try_out("evilapi.test", "https://evilapi.test/", sign).is_err());
+        // 登录得来的：几台主机都能给，快过期的先换
+        let given = json!({ "name": "g", "url": "https://login.test/token", "client": "c", "for": ["https://api.g.test", "up.g.test"] });
+        assert_eq!(sign_in("a.b", &folder, &given, &json!({ "access": "acc-1", "refresh": "re-1", "seconds": 30, "scope": "r" })), Ok(json!({ "scope": "r" })));
+        let uses = json!({ "headers": { "Authorization": { "secret": "g" } } });
+        for (host, good) in [("api.g.test", true), ("up.g.test", true), ("login.test", false)] {
+            assert_eq!(try_out(host, &format!("https://{host}/"), uses.clone()).is_ok(), good, "{host}");
+        }
+        let (name, login) = stale("a.b", &folder, &uses).unwrap().unwrap();
+        assert_eq!((name.as_str(), login.asks()["refresh"].as_str()), ("g", Some("re-1")));
+        renewed("a.b", &folder, "g", &login, &json!({ "access": "acc-2", "seconds": 3600 })).unwrap();
+        assert_eq!(stale("a.b", &folder, &uses), Ok(None));
+        assert_eq!(try_out("api.g.test", "https://api.g.test/", uses.clone()).unwrap()["hidden"], json!(["acc-2"]));
+        // 又登录过一次，迟到的换新不能盖掉它
+        sign_in("a.b", &folder, &given, &json!({ "access": "acc-3", "refresh": "re-3" })).unwrap();
+        renewed("a.b", &folder, "g", &login, &json!({ "access": "旧的" })).unwrap();
+        assert_eq!(try_out("api.g.test", "https://api.g.test/", uses.clone()).unwrap()["hidden"], json!(["acc-3"]));
+        assert!(ask("secrets.get", json!({ "name": "g" })).is_err() && stale("a.b", &folder, &headers) == Ok(None));
+        ask("secrets.remove", json!({ "name": "g" })).unwrap();
         // 没有密钥的，工具也不能冒充填过
         assert_eq!(try_out("x.test", "https://x.test/", json!({})).unwrap()["private"], Value::Null);
 

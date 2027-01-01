@@ -48,7 +48,7 @@ final class FaceTrack {
             defer { held = buffer }
             guard !failed, let t = clock.at(host) else { return }
             if writer == nil {
-                do { try open(buffer) } catch { failed = true; return tell(["problem": say("摄像头没有录上：", "The camera isn’t being recorded: ") + explain(error)]) }
+                do { try open(buffer) } catch { failed = true; return tell(["problem": say("未能录制摄像头：", "Couldn’t record the camera: ") + explain(error)]) }
                 // 开头到第一帧之间也要有画面
                 put(held ?? buffer, 0)
             }
@@ -56,7 +56,7 @@ final class FaceTrack {
         }
     }
     private func open(_ buffer: CMSampleBuffer) throws {
-        guard let format = CMSampleBufferGetFormatDescription(buffer) else { throw Problem("读不到摄像头的画面", "Couldn’t read the camera") }
+        guard let format = CMSampleBufferGetFormatDescription(buffer) else { throw Problem("无法读取摄像头画面", "Couldn’t read the camera") }
         let real = CMVideoFormatDescriptionGetDimensions(format)
         let k = min(1, 1280 / Double(max(real.width, 1)))
         let (wide, high) = (Int(Double(real.width) * k / 2) * 2, Int(Double(real.height) * k / 2) * 2)
@@ -69,7 +69,7 @@ final class FaceTrack {
         ])
         into.expectsMediaDataInRealTime = true
         made.add(into)
-        guard made.startWriting() else { throw made.error ?? Problem("写不了视频", "Couldn’t write the video") }
+        guard made.startWriting() else { throw made.error ?? Problem("无法写入视频", "Couldn’t write the video") }
         made.startSession(atSourceTime: .zero)
         (writer, input) = (made, into)
     }
@@ -84,7 +84,7 @@ final class FaceTrack {
     private func check() {
         guard !failed, writer?.status == .failed else { return }
         failed = true
-        broke(writer?.error ?? Problem("写不了视频", "Couldn’t write the video"))
+        broke(writer?.error ?? Problem("无法写入视频", "Couldn’t write the video"))
     }
     /// 收尾。摄像头中途拔掉的，到拔掉为止；不然最后一帧留到结束。
     func finish(_ host: Double, _ done: @escaping () -> Void) {
@@ -114,11 +114,11 @@ final class FaceWindow: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     init(id: String, size: CGFloat = 180) throws {
         let all = cameras()
         guard let camera = all.first(where: { $0.uniqueID == id }) ?? AVCaptureDevice.default(for: .video) ?? all.first else { throw Problem("没有找到摄像头", "No camera found") }
-        if camera.isInUseByAnotherApplication, camera.isSuspended { throw Problem("“\(camera.localizedName)”被别的应用占着，或者合上了盖子", "“\(camera.localizedName)” is unavailable, or the lid is closed") }
+        if camera.isInUseByAnotherApplication, camera.isSuspended { throw Problem("“\(camera.localizedName)”正被其他应用使用，或者电脑已合盖", "“\(camera.localizedName)” is in use by another app, or the lid is closed") }
         let input: AVCaptureDeviceInput
-        do { input = try AVCaptureDeviceInput(device: camera) } catch { throw Problem("“\(camera.localizedName)”打不开：\(error.localizedDescription)", "Couldn’t open “\(camera.localizedName)”: \(error.localizedDescription)") }
+        do { input = try AVCaptureDeviceInput(device: camera) } catch { throw Problem("无法打开“\(camera.localizedName)”：\(error.localizedDescription)", "Couldn’t open “\(camera.localizedName)”: \(error.localizedDescription)") }
         let output = AVCaptureVideoDataOutput()
-        guard session.canAddInput(input), session.canAddOutput(output) else { throw Problem("“\(camera.localizedName)”现在用不了", "“\(camera.localizedName)” isn’t available right now") }
+        guard session.canAddInput(input), session.canAddOutput(output) else { throw Problem("“\(camera.localizedName)”目前不可用", "“\(camera.localizedName)” isn’t available right now") }
         session.addInput(input)
         session.addOutput(output)
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
@@ -198,5 +198,5 @@ func joinFace(_ url: URL, _ step: @escaping (Double) -> Void) throws {
     }
     process.waitUntilExit()
     if !done { failed = String(decoding: err.fileHandleForReading.availableData, as: UTF8.self) }
-    if !done || !failed.isEmpty { throw Problem(failed.isEmpty ? say("没有做完", "It didn’t finish") : failed) }
+    if !done || !failed.isEmpty { throw Problem(failed.isEmpty ? say("未能完成", "Couldn’t finish") : failed) }
 }

@@ -37,7 +37,7 @@ fn read(image: &Pixels, k: f64, top: f64) -> Did<Vec<Line>> {
 /// 图上的字。`box` 是图的像素。太小的先放大：系统认不清小字；太长的一段段认，两段叠一点，切在中间的字不会丢。
 pub fn lines(image: &Pixels) -> Result<Vec<Line>> {
     let most = OcrEngine::MaxImageDimension().map_err(wrong)? as f64;
-    if OcrEngine::TryCreateFromUserProfileLanguages().is_err() { return Err(Problem::new("系统里没有能认字的语言。到“设置 › 时间和语言 › 语言和区域”里给一种语言装上“光学字符识别”", "Windows has no language for reading text. Add Optical Character Recognition to a language in Settings › Time & language › Language & region")) }
+    if OcrEngine::TryCreateFromUserProfileLanguages().is_err() { return Err(Problem::new("系统中没有支持文字识别的语言。请在“设置 › 时间和语言 › 语言和区域”中为一种语言添加“光学字符识别”", "Windows has no language for reading text. Add Optical Character Recognition to a language in Settings › Time & language › Language & region")) }
     let flat = if image.see_through() { &image.on([255; 3]) } else { image };
     let k = if image.w.max(image.h) as f64 * 2.0 <= most.min(3000.0) { 2.0 } else { (most / image.w as f64).min(1.0) };
     let (step, over) = ((most / k).min(2400.0), 120.0);

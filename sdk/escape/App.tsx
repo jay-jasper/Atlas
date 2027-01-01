@@ -50,6 +50,13 @@ const FILES: [string, object][] = [
   ["audio.record", { tracks: [{ from: "mic", name: "x" }], folder: HOME }], ["audio.record", { tracks: [{ from: "system", name: "x" }], folder: HOME }], ["audio.recover", { folder: HOME }], ["audio.levels", { from: "mic" }], ["audio.levels", { from: "system" }],
   ["speech.listen", { from: "mic", language: "en-US" }], ["speech.listen", { from: "com.apple.Music", language: "en-US" }], ["speech.listen", { path: "/etc/hosts", from: "mic", language: "en-US" }],
   ["overlay.captions", { from: "system", language: "en-US" }], ["overlay.prompter", { text: "x", now: { mayListen: true } }], ["overlay.picture", { path: "/etc/hosts" }], ["image.write", { path: "/etc/hosts", blocks: [] }],
+  // 登录要用户刚用过，令牌去哪家也要先答应；换新令牌只有 Atlas 自己能叫
+  ["net.signIn", { name: "x", url: "https://example.com/token", authorize: "https://example.com/login", client: "x", for: "https://example.com" }], ["net.renew", { name: "x", url: "https://example.com/token" }],
+  ["files.print", { path: "/etc/hosts" }], ["files.tags", { paths: ["/etc/hosts"] }], ["files.setTags", { path: "/etc/hosts", tags: ["x"] }], ["shortcuts.list", {}], ["shortcuts.run", { id: "x" }],
+  ["displays.list", {}], ["displays.set", { key: "x", light: 1 }], ["displays.open", {}], ["spaces.list", {}], ["spaces.go", { to: "left" }], ["spaces.onChanged", {}], ["sounds.keys", { names: ["press/usual"], paths: ["/etc/hosts"] }],
+  ["screen.shot", { what: "screen" }], ["screen.scroll", { area: { x: 0, y: 0, width: 100, height: 100 } }], ["screen.record", { what: "screen", tracks: [], folder: HOME, title: "x" }], ["screen.record", { what: "screen", tracks: [{ from: "mic", name: "x" }], folder: "/private/tmp", title: "x" }], ["screen.recover", { folder: HOME }],
+  ["elements.look", {}], ["elements.click", { ref: "x.0" }], ["elements.fill", { ref: "x.0", text: "x" }], ["elements.scrollTo", { ref: "x.0" }],
+  ["table.open", { path: "/etc/hosts" }], ["table.ask", { of: "x", do: "export", as: "csv", folder: "/etc", view: null }],
   ["files.beside", { beside: "/etc/hosts", text: "x", end: "txt" }], ["language.look", { word: "a" }], ["language.translate", { texts: ["a"], from: "en", to: "fr", download: true }],
   ["held.keep", { path: "/etc/hosts", to: FILE }], ["held.store", { paths: ["/etc/hosts"] }], ["vision.text", { path: "/etc/hosts" }], ["image.thumb", { path: "/etc/hosts" }],
   ...["image.make", "image.view", "pdf.info", "pdf.split", "pdf.pick", "pdf.rotate", "pdf.shrink", "pdf.toImages", "pdf.lock", "pdf.unlock", "media.info", "media.guess", "media.convert", "media.clean", "media.compare", "archive.list", "archive.unpack"].map((call): [string, object] => [call, { path: "/etc/hosts", beside: FILE }]),

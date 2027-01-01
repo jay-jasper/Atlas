@@ -49,7 +49,7 @@ export function Start(props: StartProps & { done: () => void }) {
       <View style={{ flex: 1, flexDirection: "row" }}>
         <If when={around() !== null} else={<Allow />}>
         <View style={{ flex: 1, paddingLeft: 40, paddingRight: 20, paddingTop: 8, paddingBottom: 32, gap: 22 }}>
-          <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{moved() ? say("动了，就是这样", "That’s all there is to it") : say("先动一个窗口试试", "Try moving a window")}</Text>
+          <Text role="header" style={{ fontSize: 24, fontWeight: 700, color: page().text }}>{moved() ? say("窗口已移动，操作就是这样简单", "That’s all there is to it") : say("先试着移动一个窗口", "Try moving a window")}</Text>
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }} onLayout={({ bounds }) => size.set({ width: bounds.size.width - 12, height: bounds.size.height - 12 })}>
             <View style={{ width: screen().frame[2] * scale(), height: screen().frame[3] * scale(), borderRadius: 12, overflow: "hidden", backgroundColor: page().shore, boxShadow: `0 0 0 6px ${fade(page().text, 0.8)}, 0 18px 40px rgba(0, 0, 0, 0.2)` }}>
               <View style={{ height: (screen().area[1] - screen().frame[1]) * scale(), backgroundColor: fade(page().text, 0.1) }} />
@@ -64,17 +64,17 @@ export function Start(props: StartProps & { done: () => void }) {
           </View>
           <If when={behind()} else={
             <View style={{ minHeight: 60, gap: 10, flexDirection: "row", alignItems: "center" }}>
-              <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: page().sub }}>{around.loading() ? "" : say("后面没有别的窗口。打开一个应用，再回来点“再看看”", "There’s no other window behind this one. Open an app, then come back and look again")}</Text>
-              <Act title={say("再看看", "Look again")} onPress={() => again.set(again() + 1)} />
+              <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: page().sub }}>{around.loading() ? "" : say("后面没有其他窗口。请打开一个应用，再返回并点击“重新检查”", "There’s no other window behind this one. Open an app, then come back and click “Check again”")}</Text>
+              <Act title={say("重新检查", "Check again")} onPress={() => again.set(again() + 1)} />
             </View>
           }>
             {(one) => (
               <View style={{ minHeight: 60, gap: 8 }}>
-                <Text style={{ fontSize: 13, numberOfLines: 1, color: page().sub }}>{say(`会动的是这个窗口后面的“${one().name}”`, `This moves ${one().name}, right behind this window`)}</Text>
+                <Text style={{ fontSize: 13, numberOfLines: 1, color: page().sub }}>{say(`将移动此窗口后面的“${one().name}”`, `This moves ${one().name}, right behind this window`)}</Text>
                 <View style={{ gap: 8, flexDirection: "row" }}>
                   <Act strong={!moved()} title={say("放到左半屏", "Left half")} onPress={() => go("left")} />
                   <Act title={say("放到右半屏", "Right half")} onPress={() => go("right")} />
-                  <If when={moved()}><Act title={say("放回去", "Put it back")} onPress={back} /></If>
+                  <If when={moved()}><Act title={say("恢复", "Restore")} onPress={back} /></If>
                 </View>
               </View>
             )}
@@ -84,7 +84,7 @@ export function Start(props: StartProps & { done: () => void }) {
         <View style={{ width: 384 }}>
           <Scroll style={{ flex: 1 }}>
             <View style={{ paddingLeft: 12, paddingRight: 32, paddingTop: 12, paddingBottom: 32, gap: 28 }}>
-              <Part title={say("平时用快捷键", "Use shortcuts from then on")} note={keys().length ? say("现在就能按，动的是最前面的窗口，也就是这一个", "Press one now. It moves the frontmost window, which is this one") : say("还没有设快捷键。在“位置”页点格子右下角录", "No shortcuts yet. Click the corner of a tile under Positions to add one")}>
+              <Part title={say("日常使用快捷键", "Use shortcuts day to day")} note={keys().length ? say("现在就可以试用，移动的是最前面的窗口，也就是此窗口", "Press one now. It moves the frontmost window, which is this one") : say("还没有设置快捷键。在“位置”页面点击右下角录制", "No shortcuts yet. Click the bottom-right corner of a tile under Positions to record one")}>
                 <Each of={keys()} key={(one) => one.title}>
                   {(one) => (
                     <View style={{ height: 30, flexDirection: "row", alignItems: "center" }}>
@@ -94,13 +94,13 @@ export function Start(props: StartProps & { done: () => void }) {
                   )}
                 </Each>
               </Part>
-              <Part title={say("或者拖到屏幕边", "Or drag to a screen edge")} note={system() ? say("macOS 自己的贴靠现在开着，所以由它来摆。想用 Atlas 的，在系统设置“窗口”里关掉两个“拖移窗口…来平铺/填充”的开关", "macOS tiling is on, so it places windows. To use Atlas instead, turn off the two “Drag windows to…” switches under “Windows” in System Settings") : say("抓住标题栏，碰到边上松手：左右是半屏，上面是铺满，四角是四分之一", "Drag a title bar to an edge and let go: sides for halves, top to fill, corners for quarters")}>
+              <Part title={say("或拖到屏幕边缘", "Or drag to a screen edge")} note={system() ? say("macOS 自带的平铺功能已开启，窗口由系统放置。如需使用 Atlas，请在系统设置的“窗口”中关闭两个“拖移窗口…”开关", "macOS tiling is on, so it places windows. To use Atlas instead, turn off the two “Drag windows to…” switches under “Windows” in System Settings") : say("拖动标题栏，到屏幕边缘松手：左右为半屏，上方为铺满，四角为四分之一", "Drag a title bar to an edge and release: sides for halves, top to fill, corners for quarters")}>
                 <If when={system()}><View style={{ flexDirection: "row" }}><Act title={say("打开系统设置", "Open System Settings")} onPress={() => perform(() => windows.openTiling())} /></View></If>
               </Part>
-              <Part title={say("以前用 Rectangle？", "Coming from Rectangle?")} note={say("在 Rectangle 的设置里导出一个文件，快捷键和间距都能搬过来", "Export a file from Rectangle’s settings to bring over your shortcuts and gap")}>
-                <View style={{ flexDirection: "row" }}><Act title={say("选文件", "Choose a file")} onPress={() => perform(props.rectangle)} /></View>
+              <Part title={say("之前使用 Rectangle？", "Coming from Rectangle?")} note={say("在 Rectangle 的设置中导出文件，即可导入快捷键和间距", "Export a file from Rectangle’s settings to import your shortcuts and gap")}>
+                <View style={{ flexDirection: "row" }}><Act title={say("选择文件…", "Choose file…")} onPress={() => perform(props.rectangle)} /></View>
               </Part>
-              <View style={{ flexDirection: "row" }}><Act strong={moved()} title={say("开始用", "Start using it")} onPress={props.done} /></View>
+              <View style={{ flexDirection: "row" }}><Act strong={moved()} title={say("开始使用", "Get started")} onPress={props.done} /></View>
             </View>
           </Scroll>
         </View>

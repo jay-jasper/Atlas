@@ -5,18 +5,19 @@
     "en": "Dictation"
   },
   "summary": {
-    "zh": "按住说话，松开就是打好的字，不联网",
-    "en": "Hold to talk, let go and it’s typed. Works offline"
+    "zh": "按住按键说话，松开即可输入文字，无需联网",
+    "en": "Hold a key and speak, then release to type. Works offline"
   },
   "about": {
-    "zh": "按住说话，松开，字就打在光标那里，在哪个应用里都行。要说得长，把那个键连按两下就不用一直按着，再按一下结束。\n\n在本机听写，声音不离开这台电脑。说过的话能翻回来再用。总听错的词写一次，以后每次都改对。\n\n想要更通顺，可以打开“说完用 AI 整理”，用你在 Atlas 里接好的 AI 去掉口头语、补好标点。它要是动了数字或者改得不像原话，就照你说的打。等的时候换了应用也不会打错地方，字会放进剪贴板。",
-    "en": "Hold to talk, let go, and the words appear at the cursor in whatever app you’re using. For longer dictation, press the key twice to go hands-free and once more to finish.\n\nSpeech is recognized on your computer and the audio never leaves it. You can look back at what you said before. List the words it always gets wrong and they’re corrected every time.\n\nFor cleaner text, turn on Tidy up with AI. It uses the AI you connected in Atlas to remove filler words and fix punctuation. If it changes a number or strays from what you said, your own words are typed instead. If you switch apps while it works, the text is copied rather than typed in the wrong place."
+    "zh": "按住按键说话，松开后文字会输入到光标处，适用于任何应用。需要长时间说话时，连按两下即可松手，再按一下结束。\n\n语音在本机识别，音频不会离开这台 Mac。可以查看和复制以前的听写内容。经常识别错误的词只需添加一次，之后会自动更正。\n\n如果希望文字更通顺，可以打开“说完用 AI 整理”，使用你在 Atlas 中连接的 AI 服务去除口头语并补全标点。如果 AI 更改了数字或偏离原意，则按原话输入。整理期间切换到其他应用时，文字会复制到剪贴板，不会输入到错误的位置。\n\n在 Windows 上，目前只支持中文和英文。首次使用需要下载语音识别模型（约 150 MB），之后可离线使用。",
+    "en": "Hold a key and speak, then release it, and the words appear at the cursor in whatever app you’re using. For longer dictation, press the key twice to go hands-free and once more to finish.\n\nSpeech is recognized on your Mac and the audio never leaves it. You can look back at earlier dictation and copy it. Add the words it often gets wrong once, and they’re corrected every time.\n\nFor cleaner text, turn on Tidy up with AI. It uses the AI service you connected in Atlas to remove filler words and fix punctuation. If the AI changes a number or strays from what you said, your own words are typed instead. If you switch apps while it works, the text is copied to the clipboard rather than typed in the wrong place.\n\nOn Windows, only Chinese and English are supported for now. The first time, a speech recognition model (about 150 MB) needs to be downloaded. After that it works offline."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "speech",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "background": true,
@@ -60,7 +61,7 @@
     {
       "id": "history",
       "title": {
-        "zh": "说过的话",
+        "zh": "听写记录",
         "en": "Dictation history"
       },
       "mode": "view",
@@ -72,22 +73,45 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "command": "talk",
+    "note": {
+      "zh": "点击开始说话，再次点击结束并输入文字。右键更改语言和麦克风，或复制最近的听写",
+      "en": "Click to start speaking, and click again to finish and type. Right-click to change the language or microphone, or to copy recent dictation"
+    },
+    "menu": [
+      {
+        "command": "talk",
+        "symbol": "mic"
+      },
+      "-",
+      {
+        "command": "history",
+        "symbol": "clock.arrow.circlepath"
+      },
+      {
+        "command": "desk",
+        "symbol": "macwindow"
+      }
+    ]
+  },
   "permissions": {
     "microphone": {
-      "zh": "你按住键或按了命令以后才听，声音不离开这台电脑",
-      "en": "Listens only while you hold the key or start it. Audio stays on this Mac"
+      "zh": "仅在你按住按键或运行命令后使用，音频不会离开这台 Mac",
+      "en": "Used only while you hold the key or after you start it. Audio never leaves this Mac"
     },
     "text.insert": {
-      "zh": "把说的字打到光标处。留意你选的那个键有没有按下，不看别的",
-      "en": "Types your words at the cursor. Watches for the one key you pick, nothing else"
+      "zh": "将听写的文字输入到光标处。仅检测你选择的按键是否按下，不记录其他按键",
+      "en": "Types your words at the cursor. Checks only whether the key you chose is pressed, and nothing else you type"
     },
     "clipboard.write": {
-      "zh": "复制你选的结果",
-      "en": "Copy the result you pick"
+      "zh": "复制你选择的听写内容",
+      "en": "Copies the dictation you choose"
     },
     "ai.ask": {
-      "zh": "你打开“说完用 AI 整理”以后，把说的字交给它改通顺",
-      "en": "If you turn on AI cleanup, sends it the words you said to tidy up"
+      "zh": "打开“说完用 AI 整理”后，将听写的文字发送到 AI 服务进行整理",
+      "en": "If you turn on Tidy up with AI, sends your dictated words to the AI service to clean up"
     }
   },
   "logo": "assets/logo.svg",

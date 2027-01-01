@@ -10,15 +10,15 @@ import { words } from "./verdict";
 /** 说的那个能不能动：系统的、Atlas 自己的不给按钮。 */
 export const target = (): Row | undefined => { const now = verdict(); return now && now.kind !== "fine" && now.row?.mine ? now.row : undefined; };
 /** 停了多久，写成“2 分钟前的”。刚停的不写。 */
-export const stale = (s: Timed, now = Date.now()) => { const m = Math.floor((now - s.at) / 60_000); return m < 1 ? say("刚才的", "Just now") : m < 60 ? say(`${m} 分钟前的`, `${m} min ago`) : say(`${Math.floor(m / 60)} 小时前的`, `${Math.floor(m / 60)} h ago`); };
+export const stale = (s: Timed, now = Date.now()) => { const m = Math.floor((now - s.at) / 60_000); return m < 1 ? say("刚才", "Just now") : m < 60 ? say(`${m} 分钟前`, `${m} min ago`) : say(`${Math.floor(m / 60)} 小时前`, `${Math.floor(m / 60)} h ago`); };
 
 export function Headline(props: { ending: Endings; small?: boolean }) {
   const now = latest;
   const said = () => {
     const s = now();
-    if (problem()) return { title: say("取数的程序停了", "The helper stopped"), note: s ? say(`下面是${stale(s)}`, `Showing readings from ${stale(s).toLowerCase()}`) : problem(), bad: true };
+    if (problem()) return { title: say("监控程序已停止", "Monitoring stopped"), note: s ? say(`数据时间：${stale(s)}`, `Showing readings from ${stale(s).toLowerCase()}`) : problem(), bad: true };
     const v = verdict();
-    return s && v ? words(v, s) : { title: say("正在看…", "Looking…"), note: "", bad: false };
+    return s && v ? words(v, s) : { title: say("正在检查…", "Checking…"), note: "", bad: false };
   };
   const mark = () => (problem() ? "exclamationmark.triangle.fill" : ({ memory: "memorychip", hog: "flame.fill", busy: "flame", heat: "thermometer.high", disk: "internaldrive", fine: "checkmark" } as const)[verdict()?.kind ?? "fine"]);
   const size = () => (props.small ? 30 : 44);
@@ -31,11 +31,11 @@ export function Headline(props: { ending: Endings; small?: boolean }) {
         <Text role="header" style={{ fontSize: props.small ? 14 : 23, lineHeight: props.small ? 19 : 29, fontWeight: 700, numberOfLines: props.small ? 2 : 1, color: page().text }}>{said().title}</Text>
         <Text style={{ fontSize: props.small ? 12 : 13, lineHeight: props.small ? 16 : 18, numberOfLines: props.small ? 2 : 1, fontVariant: ["tabular-nums"], color: page().sub }}>{said().note}</Text>
       </View>
-      <If when={problem()}><Act strong title={say("重新开始", "Restart")} onPress={() => perform(restart)} /></If>
+      <If when={problem()}><Act strong title={say("重新启动", "Restart")} onPress={() => perform(restart)} /></If>
       <If when={!problem() && !props.ending.now() ? target() : undefined}>
         {(row) => (
           <View style={{ gap: 8, flexDirection: "row" }}>
-            <If when={!props.small && verdict()?.kind !== "memory" && !isSlow(row().id)}><Act title={say("让它慢点", "Slow it down")} onPress={() => perform(() => slowDown(row()))} /></If>
+            <If when={!props.small && verdict()?.kind !== "memory" && !isSlow(row().id)}><Act title={say("放慢", "Slow down")} onPress={() => perform(() => slowDown(row()))} /></If>
             <Act strong title={say("结束", "End")} onPress={() => props.ending.ask(row())} />
           </View>
         )}
@@ -52,7 +52,7 @@ export function Slowed() {
           {(one) => (
             <View style={{ height: 30, paddingLeft: 12, paddingRight: 4, gap: 8, borderRadius: 15, flexDirection: "row", alignItems: "center", backgroundColor: fade(page().text, 0.08) }}>
               <Symbol name="tortoise" size={12} />
-              <Text style={{ maxWidth: 200, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`${one().name} 放慢了`, `${one().name} is slowed down`)}</Text>
+              <Text style={{ maxWidth: 200, fontSize: 12, numberOfLines: 1, color: page().text }}>{say(`已放慢 ${one().name}`, `${one().name} is slowed down`)}</Text>
               <View role="button" accessibilityLabel={say(`恢复 ${one().name}`, `Restore ${one().name}`)} onPress={() => perform(() => speedUp(one().id))} hoverStyle={{ opacity: 0.8 }} style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, justifyContent: "center", backgroundColor: fade(page().text, 0.12) }}>
                 <Text style={{ fontSize: 12, fontWeight: 500, color: page().text }}>{say("恢复", "Restore")}</Text>
               </View>

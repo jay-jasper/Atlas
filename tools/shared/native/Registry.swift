@@ -37,7 +37,7 @@ struct Entry {
 func asAdmin(_ shell: String, why: String) throws -> String {
     let quote = { (s: String) in "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
     let done = try run("/usr/bin/osascript", ["-e", "do shell script \(quote(shell)) with prompt \(quote(why)) with administrator privileges"])
-    guard done.code == 0 else { throw done.err.contains("-128") ? Problem("已取消，什么都没改", "Canceled. Nothing was changed") : Problem(done.err.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    guard done.code == 0 else { throw done.err.contains("-128") ? Problem("已取消，未作任何更改", "Canceled. Nothing was changed") : Problem(done.err.trimmingCharacters(in: .whitespacesAndNewlines)) }
     return done.out
 }
 /// 放进命令里不会被拆开、也不会被当成命令。

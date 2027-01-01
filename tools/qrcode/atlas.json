@@ -5,12 +5,12 @@
     "en": "QR code"
   },
   "summary": {
-    "zh": "网址变二维码，屏幕上的二维码读成字",
+    "zh": "将网址转为二维码，识别屏幕上的二维码",
     "en": "Turn links into QR codes and read codes on screen"
   },
   "about": {
-    "zh": "把网址或文字变成二维码，给手机扫。\n\n反过来，屏幕上的二维码框一下就读成字，不用再掏手机。",
-    "en": "Turn a link or text into a QR code for your phone.\n\nOr go the other way: pick a code on your screen and read what it says without reaching for a phone."
+    "zh": "将网址或文字转为二维码，供手机扫描。\n\n也可以反过来：框选屏幕上的二维码，直接读出内容，无需拿出手机。",
+    "en": "Turn a link or text into a QR code to scan with your phone.\n\nIt works the other way too: select a code on your screen to read what it says, without reaching for your phone."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -25,7 +25,7 @@
       "id": "make",
       "title": {
         "zh": "生成二维码",
-        "en": "Make a QR code"
+        "en": "Create a QR code"
       },
       "mode": "view",
       "accepts": [
@@ -41,7 +41,7 @@
     {
       "id": "scan",
       "title": {
-        "zh": "读屏幕上的二维码",
+        "zh": "识别屏幕上的二维码",
         "en": "Read a QR code on screen"
       },
       "icon": "assets/scan.svg",
@@ -56,20 +56,20 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的结果",
+      "zh": "复制你选择的结果",
       "en": "Copy the result you pick"
     },
     "screen.capture": {
-      "zh": "截取你框的那一块，在本机认二维码",
-      "en": "Captures the part you select and reads the code on this computer"
+      "zh": "截取你框选的区域，在本机识别二维码",
+      "en": "Captures the area you select and reads the code on this Mac"
     },
     "files.write:~/Downloads": {
-      "zh": "把二维码图片存到下载文件夹",
-      "en": "Saves the QR code to your Downloads folder"
+      "zh": "将二维码图片保存到“下载”文件夹",
+      "en": "Saves the QR code image to your Downloads folder"
     },
     "links.open": {
-      "zh": "打开二维码里的网址，要你自己点",
-      "en": "Opens the link in a code when you choose to"
+      "zh": "打开二维码里的网址，仅在你点击时",
+      "en": "Opens the link in a code, only when you click it"
     }
   }
 }

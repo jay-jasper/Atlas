@@ -167,12 +167,12 @@ pub fn ejects(drive: Drive, bus: i32, system: bool) -> Option<How> {
 /// 系统为什么不让推出，`PNP_VETO_TYPE`。
 pub fn veto(kind: i32, zh: bool) -> &'static str {
     let (cn, en) = match kind {
-        2 | 5 | 6 => ("里面还有文件开着", "Files on it are still open"),
-        3 => ("有应用不让推出", "An app refused"),
-        4 => ("有后台服务不让推出", "A background service refused"),
-        7 | 1 | 11 => ("驱动不让推出", "Its driver refused"),
-        12 => ("要管理员才能推出", "Only an administrator can eject it"),
-        _ => ("系统没有说原因", "No reason was given"),
+        2 | 5 | 6 => ("其中有文件正在使用", "Files on it are still open"),
+        3 => ("有应用阻止推出", "An app refused"),
+        4 => ("有后台服务阻止推出", "A background service refused"),
+        7 | 1 | 11 => ("驱动程序阻止推出", "Its driver refused"),
+        12 => ("需要管理员才能推出", "Only an administrator can eject it"),
+        _ => ("系统未说明原因", "No reason was given"),
     };
     if zh { cn } else { en }
 }

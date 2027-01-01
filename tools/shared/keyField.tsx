@@ -41,7 +41,7 @@ export function KeyField(props: KeyFieldProps) {
       label={props.label}
       value={typed()}
       secret
-      placeholder={has() ? say("存好了。要换就在这里填新的", "Saved. Type here to replace it") : ""}
+      placeholder={has() ? say("已保存。如需更换，请在此输入新的内容。", "Saved. Type here to replace it.") : ""}
       note={props.note}
       onChange={(value) => {
         typed.set(value);

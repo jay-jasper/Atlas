@@ -36,3 +36,8 @@ test("Codex 的后台服务：按文件夹找终端里的那个，分不清就�
   expect(find(proc(60, 1, "codex", { folder: "/y" }))).toEqual([50, true]);
   expect(find()).toEqual(["a"]);
 });
+test("Windows 上钩子已经找好了会话，不再看终端", () => {
+  const procs = [proc(40, 1, "codex.exe", { tty: null }), proc(30, 1, "node.exe", { tty: null }), proc(60, 30, "powershell.exe", { at: 5000, tty: null })];
+  const { all, gone } = sessionsOf([note({ who: "codex", pid: 40 }), note({ id: "b", pid: 30, event: "PermissionRequest" }), note({ id: "c", pid: 99 })], procs, 20_000, true);
+  expect([all.map((one) => [one.pid, one.lost, one.state]), gone]).toEqual([[[40, false, "done"], [30, false, "working"]], ["c"]]);
+});

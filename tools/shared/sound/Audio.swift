@@ -65,7 +65,7 @@ final class SoundTap {
     init(only: [AudioObjectID]?, mute: Bool = false, output: String? = nil, _ got: @escaping (AVAudioPCMBuffer, UnsafeMutableAudioBufferListPointer, UnsafePointer<AudioTimeStamp>) -> Void) throws {
         let wanted = only.map { CATapDescription(stereoMixdownOfProcesses: $0) } ?? CATapDescription(stereoGlobalTapButExcludeProcesses: [Property(audioSystem, kAudioHardwarePropertyTranslatePIDToProcessObject).own].compactMap { $0 })
         (wanted.isPrivate, wanted.muteBehavior) = (true, mute ? .mutedWhenTapped : .unmuted)
-        let failed = { (code: OSStatus) in Problem("系统没让 Atlas 听这个声音（\(code)）。到“系统设置 › 隐私与安全性 › 录屏与系统录音”里看看", "macOS didn’t let Atlas hear this (\(code)). Check System Settings › Privacy & Security › Screen & System Audio Recording", code: "system:audio") }
+        let failed = { (code: OSStatus) in Problem("Atlas 没有录制此声音的权限（\(code)）。请检查“系统设置 › 隐私与安全性 › 录屏与系统录音”", "macOS didn’t let Atlas record this audio (\(code)). Check System Settings › Privacy & Security › Screen & System Audio Recording", code: "system:audio") }
         var code = AudioHardwareCreateProcessTap(wanted, &tap)
         guard code == noErr else { throw failed(code) }
         guard var shape = Property(tap, kAudioTapPropertyFormat).read(AudioStreamBasicDescription()), let format = AVAudioFormat(streamDescription: &shape) else { AudioHardwareDestroyProcessTap(tap); throw failed(-1) }

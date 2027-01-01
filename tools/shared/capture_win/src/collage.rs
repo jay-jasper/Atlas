@@ -43,11 +43,11 @@ pub fn places(sizes: &[Size], across: bool, gap: f64, around: bool) -> (Size, Ve
 }
 /// `longest` 是长边最多多少，预览用小的。再长很多应用打不开，存的也不超过三万。
 pub fn collage(want: &Collage, longest: f64) -> Result<(Pixels, f64)> {
-    if want.files.len() < 2 { return Err(Problem::new("至少要两张图", "Choose at least two images")) }
+    if want.files.len() < 2 { return Err(Problem::new("请至少选择两张图片", "Choose at least two images")) }
     let mut scale = 1.0f64;
     let mut sizes = vec![];
     for file in &want.files {
-        let bad = || Problem::new(format!("“{}”读不出来", name_of(file)), format!("Couldn’t read “{}”", name_of(file)));
+        let bad = || Problem::new(format!("无法读取“{}”", name_of(file)), format!("Couldn’t read “{}”", name_of(file)));
         let (w, h) = match pixels::shape(file) { Some(s) => s, None => { let (image, _) = pixels::open(file).map_err(|_| bad())?; (image.w as u32, image.h as u32) } };
         if w == 0 || h == 0 { return Err(bad()) }
         scale = scale.max(pixels::scale_of(&std::fs::read(file)?));
@@ -56,7 +56,7 @@ pub fn collage(want: &Collage, longest: f64) -> Result<(Pixels, f64)> {
     let (all, places) = places(&sizes, want.across, (want.gap * scale).round(), want.around);
     let by = (longest / all.w.max(all.h)).min(1.0);
     let all = size((all.w * by).round().max(1.0), (all.h * by).round().max(1.0));
-    if all.w * all.h > 400e6 { return Err(Problem::new("拼出来太大了，少选几张", "The result is too large. Choose fewer images")) }
+    if all.w * all.h > 400e6 { return Err(Problem::new("拼合后的图片过大，请减少图片数量", "The result is too large. Choose fewer images")) }
     let mut out = None;
     for (file, place) in want.files.iter().zip(places) {
         let image = pixels::open(file)?.0;

@@ -19,7 +19,7 @@ export function NameBox(props: { hint: string; value: string; onChange: (value: 
   return (
     <Input
       autoCorrect={false}
-      accessibilityLabel={say("名字", "Name")}
+      accessibilityLabel={say("名称", "Name")}
       placeholder={props.hint}
       maxLength={100}
       value={props.value}
@@ -39,7 +39,7 @@ export function KeyChip(props: { id: string; title: string; /** 小图下面用�
   return (
     <ShortcutInput
       accessibilityLabel={say(`${props.title}的快捷键`, `Shortcut for ${props.title}`)}
-      placeholder={say("录键", "Add")}
+      placeholder={say("录制", "Record")}
       value={keyOf(props.id)?.keys ?? ""}
       onChange={({ value }) => void record(props.id, value)}
       onFocus={() => focused.set(true)}
@@ -96,16 +96,16 @@ const ask = () => perform(() => windows.front());
 /** Atlas 还不能动窗口。`slim` 是别的页最上面一条。 */
 export function Allow(props: { slim?: boolean }) {
   const steps = () => [
-    say("点下面的“去允许”，系统设置会打开", "Click Allow below. System Settings opens"),
-    say("在“隐私与安全性”的“辅助功能”里，打开 Atlas 旁边的开关", "Under Privacy & Security, choose Accessibility and turn on Atlas"),
-    say("回到这里，马上就能用", "Come back here. It works right away"),
+    say("点击下方的“前往允许”，打开系统设置", "Click “Allow” below to open System Settings"),
+    say("在“隐私与安全性”的“辅助功能”中，打开 Atlas 旁边的开关", "Under Privacy & Security, choose Accessibility and turn on Atlas"),
+    say("返回这里，即可使用", "Come back here, and it’s ready to use"),
   ];
   return (
     <If when={!props.slim} else={
       <View role="alert" style={{ paddingHorizontal: 22, paddingVertical: 9, gap: 10, flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: page().shore, backgroundColor: page().water }}>
         <Symbol name="lock.fill" size={12} color={accent()} />
-        <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("Atlas 还不能动窗口。这里可以先改好，允许以后就生效", "Atlas can’t move windows yet. Changes here take effect once you allow it")}</Text>
-        <Act strong title={say("去允许", "Allow")} onPress={ask} />
+        <Text style={{ flex: 1, fontSize: 13, color: page().text }}>{say("Atlas 尚无法移动窗口。你可以先更改设置，允许后即可生效", "Atlas can’t move windows yet. Changes here take effect once you allow it")}</Text>
+        <Act strong title={say("前往允许", "Allow")} onPress={ask} />
       </View>
     }>
       <View style={{ flex: 1, padding: 32, gap: 10, alignItems: "center", justifyContent: "center" }}>
@@ -113,8 +113,8 @@ export function Allow(props: { slim?: boolean }) {
           <View style={{ position: "absolute", left: 6, top: 12, width: 58, bottom: 6, borderRadius: 5, backgroundColor: fade(accent(), 0.3) }} />
           <View style={{ position: "absolute", left: 46, top: 24, width: 62, height: 44, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: page().water, boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)" }}><Symbol name="lock.fill" size={18} color={accent()} /></View>
         </View>
-        <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: page().text }}>{say("先让 Atlas 能动窗口", "Let Atlas move windows first")}</Text>
-        <Text style={{ maxWidth: 420, fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{platform.os === "macos" ? say("macOS 要你亲自点头，Atlas 才动得了别的应用的窗口。没允许以前，快捷键和拖到屏幕边都不起作用。", "macOS asks for your permission before Atlas can move other apps’ windows. Until then, shortcuts and screen edges do nothing.") : say("系统还没有允许 Atlas 动别的应用的窗口。", "The system hasn’t let Atlas move other apps’ windows yet.")}</Text>
+        <Text role="header" style={{ fontSize: 22, fontWeight: 700, color: page().text }}>{say("先允许 Atlas 移动窗口", "First, allow Atlas to move windows")}</Text>
+        <Text style={{ maxWidth: 420, fontSize: 13, lineHeight: 20, textAlign: "center", color: page().sub }}>{platform.os === "macos" ? say("macOS 需要你授权后，Atlas 才能移动其他应用的窗口。授权前，快捷键和屏幕边缘都无法使用。", "macOS needs your permission before Atlas can move other apps’ windows. Until then, shortcuts and screen edges don’t work.") : say("系统尚未允许 Atlas 移动其他应用的窗口。", "The system hasn’t let Atlas move other apps’ windows yet.")}</Text>
         <If when={platform.os === "macos"}>
           <View style={{ marginTop: 10, marginBottom: 14, gap: 12 }}>
             <Each of={steps()} key="index">
@@ -127,7 +127,7 @@ export function Allow(props: { slim?: boolean }) {
             </Each>
           </View>
         </If>
-        <Act strong title={say("去允许", "Allow")} onPress={ask} />
+        <Act strong title={say("前往允许", "Allow")} onPress={ask} />
       </View>
     </If>
   );

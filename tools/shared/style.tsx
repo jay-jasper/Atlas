@@ -11,7 +11,7 @@ export interface Style {
   balance: boolean;
 }
 export const PLAIN: Style = { pad: 0.08, radius: 0.015, shadow: 0.5, back: "auto", ratio: 0, balance: true };
-const BACKS: [string, string, string][] = [["auto", "从画面里取色", "From the picture"], ["#FFFFFF", "白", "White"], ["#1E1F22", "深灰", "Dark gray"], ["#8EC5FC,#5B7FDB", "天空", "Sky"], ["#F6D365,#F08A5D", "落日", "Sunset"], ["#A8E6CF,#3A9188", "湖水", "Lake"], ["#D9C2F0,#7A5BB5", "薰衣草", "Lavender"]];
+const BACKS: [string, string, string][] = [["auto", "从图片取色", "From the image"], ["#FFFFFF", "白", "White"], ["#1E1F22", "深灰", "Dark gray"], ["#8EC5FC,#5B7FDB", "天空", "Sky"], ["#F6D365,#F08A5D", "落日", "Sunset"], ["#A8E6CF,#3A9188", "湖水", "Lake"], ["#D9C2F0,#7A5BB5", "薰衣草", "Lavender"]];
 const SYMBOLS: Record<string, string> = { auto: "eyedropper", none: "slash.circle" };
 /** 背景：一排色样，图片还能不要背景。 */
 export function Backs(props: { value: string; onChange: (back: string) => void; image?: boolean }) {
@@ -48,10 +48,10 @@ export function StyleOptions(props: { value: Style; onChange: (next: Partial<Sty
       <View style={{ width: "100%" }}><Field label={say("背景", "Background")}>
         <Backs value={props.value.back} image={props.image} onChange={(back) => props.onChange({ back })} />
       </Field></View>
-      {pick(say("留白", "Padding"), "pad", [[0, say("没有", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]])}
+      {pick(say("留白", "Padding"), "pad", [[0, say("无", "None")], [0.04, say("窄", "Narrow")], [0.08, say("中", "Medium")], [0.15, say("宽", "Wide")]])}
       {pick(say("圆角", "Corners"), "radius", [[0, say("直角", "Square")], [0.015, say("小", "Small")], [0.035, say("大", "Large")]])}
-      {pick(say("阴影", "Shadow"), "shadow", [[0, say("没有", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]])}
-      {pick(say("比例", "Ratio"), "ratio", [[0, say("跟着图", "As is")], [16 / 9, "16:9"], [4 / 3, "4:3"], [1, "1:1"], [3 / 4, "3:4"], [9 / 16, "9:16"]])}
+      {pick(say("阴影", "Shadow"), "shadow", [[0, say("无", "None")], [0.5, say("柔和", "Soft")], [1, say("明显", "Strong")]])}
+      {pick(say("比例", "Ratio"), "ratio", [[0, say("跟随图片", "Same as image")], [16 / 9, "16:9"], [4 / 3, "4:3"], [1, "1:1"], [3 / 4, "3:4"], [9 / 16, "9:16"]])}
       <If when={props.image}><Toggle label={say("内容自动居中", "Center the content")} value={props.value.balance} onChange={(balance) => props.onChange({ balance })} /></If>
     </View>
   );

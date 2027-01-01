@@ -25,7 +25,7 @@ test("专注：写目标、菜单栏先说它、告诉别的工具是哪一段�
   const { run, last, bar } = await shown();
   expect(bar()).toEqual([{ icon: "assets/bar.svg" }]);
   await run("new", { time: "3 分钟 泡面" });
-  expect(bar()[0]).toEqual({ icon: "assets/bar.svg" });
+  expect([Object.keys(bar()[0]!), bar()[1]!.text]).toEqual([["ring"], "3:00"]);
   await run("focus", { goal: "写周报" });
   expect([Object.keys(bar()[0]!), bar()[1]!.text]).toEqual([["meter"], "25:00"]);
   const said = last("activity.set");
@@ -34,7 +34,7 @@ test("专注：写目标、菜单栏先说它、告诉别的工具是哪一段�
   await run("focus");
   expect([bar()[0], "until" in last("activity.set")]).toEqual([{ symbol: "pause" }, false]);
   await run("focus-stop");
-  expect([last("session"), last("activity.set"), bar()[0]]).toEqual([undefined, { id: "clock", title: "" }, { icon: "assets/bar.svg" }]); // 不到一分钟的不记
+  expect([last("session"), last("activity.set"), Object.keys(bar()[0]!)]).toEqual([undefined, { id: "clock", title: "" }, ["ring"]]); // 不到一分钟的不记
 });
 test("大窗口：写目标按回车就开始，跳到休息；窗口里也能开计时器", async () => {
   const { app, run, last } = await shown();
@@ -43,7 +43,7 @@ test("大窗口：写目标按回车就开始，跳到休息；窗口里也能�
   await app.submit("label:这次要做什么");
   await app.wait(40);
   expect([last("activity.set").note, app.shows("role:button[暂停]")]).toEqual(["看书", true]);
-  await app.press("role:button[下一段]");
+  await app.press("role:button[跳过]");
   await app.wait(40);
   expect([last("activity.set").title, "note" in last("activity.set"), app.shows("05:00") || app.shows("5:00")]).toEqual(["休息", false, true]);
   await app.type("id:say", "10 分钟 煮蛋");
@@ -70,4 +70,24 @@ test("计时到了：刘海岛里一直留着，按“知道了”才走，按�
   expect(["waiting" in last("activity.set"), last("activity.set").until > Date.now(), did["notify.close"]!.length]).toEqual([false, true, 1]);
   await press(up.id, "done");
   expect(last("activity.set")).toEqual({ id: up.id, title: "" });
+});
+test("中键：停下图标旁的那个，再点接着走，不去停另一个；专注也一样；到了的就收掉", async () => {
+  const { app, run, last, bar } = await shown();
+  const middle = async () => { await app.host.send("barMiddle", {} as never); await app.wait(60); };
+  const notes = () => last("widget.set").rows.map((r: { title: string; note: string }) => `${r.title} ${r.note}`);
+  await middle(); // 什么都没有，不出错
+  await run("new", { time: "3 分钟 泡面" });
+  await run("new", { time: "9 分钟 煮蛋" });
+  await middle();
+  expect(notes()).toEqual(["泡面 已暂停", "煮蛋 9 分钟"]);
+  await middle();
+  expect(notes()).toEqual(["泡面 3 分钟", "煮蛋 9 分钟"]);
+  await run("focus");
+  await middle();
+  expect(bar()[0]).toEqual({ symbol: "pause" });
+  await run("focus-stop");
+  await run("new", { time: "1 秒 茶" });
+  await app.waitUntil(() => last("menuBar.set").alert === true, { timeout: 4000 });
+  await middle();
+  expect(notes()).toEqual(["泡面 3 分钟", "煮蛋 9 分钟"]);
 });

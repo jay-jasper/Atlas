@@ -119,7 +119,7 @@ export const system = {
   guide: (what: "disk" | "calendar" | "reminders" | "shortcut") => call<boolean>("system.guide", { what }),
   /**
    * 演示时藏起桌面图标、打开勿扰。先记下来再改，只还原改过的：工具停了、能力程序崩了、断电了，Atlas 都会还原。
-   * 用户本来就藏着图标是 `iconsAlready`；没设好快捷指令是 `focusSetup`，见 `stageReady`。要 `system.stage`，只有 Mac。
+   * 用户本来就藏着图标是 `iconsAlready`；没设好快捷指令是 `focusSetup`，见 `stageReady`。Windows 不让程序开关勿扰，总是 `focusSetup`。要 `system.stage`。
    */
   async stage(what: { icons?: boolean; focus?: boolean }, onEnd?: (why: string) => void): Promise<Stage> {
     let on = false;
@@ -131,7 +131,7 @@ export const system = {
     });
     return { ...changed, restore: () => call<("icons" | "focus")[]>("system.unstage").finally(() => stop?.()) };
   },
-  /** 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。 */
+  /** 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。Windows 上都是 `false`。 */
   stageReady: () => call<{ on: boolean; off: boolean }>("system.stageReady"),
   /** 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`。 */
   connected: () => call<Connected>("system.connected"),

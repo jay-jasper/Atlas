@@ -5,15 +5,15 @@
     "en": "OBS remote"
   },
   "summary": {
-    "zh": "不切过去就能换场景、开录、开播",
-    "en": "Switch scenes, record and stream without leaving your app"
+    "zh": "无需切换到 OBS，即可更换场景、录制和直播",
+    "en": "Switch scenes, record and stream without leaving the app you’re in"
   },
   "about": {
-    "zh": "直播、录制时不切到 OBS，就能换场景、开始或停止录制、开播。\n\n连的是你填的那台电脑，可以是另一台。",
-    "en": "Change scenes and start or stop recording and streaming without switching to OBS.\n\nIt connects to the computer you enter, which can be a different one."
+    "zh": "直播或录制时，无需切换到 OBS，即可更换场景、开始或停止录制和直播。\n\n可以连接这台电脑上的 OBS，也可以连接另一台电脑。\n\n图标可以添加到菜单栏，点击查看录制和直播状态，右键切换场景。",
+    "en": "Change scenes and start or stop recording and streaming without switching to OBS.\n\nIt can connect to OBS on this computer or on another one.\n\nAdd the icon to the menu bar: click it to see whether you’re recording or streaming, and right-click to switch scenes."
   },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.8",
   "category": "recording",
   "platforms": [
     "macos",
@@ -40,7 +40,7 @@
     {
       "id": "record",
       "title": {
-        "zh": "OBS 开始或停止录制",
+        "zh": "开始或停止 OBS 录制",
         "en": "Start or stop OBS recording"
       },
       "icon": "assets/record.svg",
@@ -53,7 +53,7 @@
     {
       "id": "stream",
       "title": {
-        "zh": "OBS 开始或停止直播",
+        "zh": "开始或停止 OBS 直播",
         "en": "Start or stop OBS streaming"
       },
       "icon": "assets/stream.svg",
@@ -82,14 +82,40 @@
       ]
     }
   ],
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "点击查看录制和直播状态并切换场景。连接期间显示录制或直播时间（Windows 上仅显示图标），5 分钟未使用后断开",
+      "en": "Click to see recording and streaming status and switch scenes. While connected it shows the time (icon only on Windows), and it disconnects after about 5 minutes without use"
+    },
+    "menu": [
+      {
+        "command": "record",
+        "symbol": "record.circle"
+      },
+      {
+        "command": "stream",
+        "icon": "assets/stream.svg"
+      },
+      "-",
+      {
+        "command": "open",
+        "symbol": "macwindow"
+      },
+      {
+        "command": "setup",
+        "symbol": "gearshape"
+      }
+    ]
+  },
   "permissions": {
     "network:127.0.0.1": {
-      "zh": "连这台电脑上的 OBS",
+      "zh": "连接这台电脑上的 OBS",
       "en": "Connects to OBS on this computer"
     },
     "network.custom": {
-      "zh": "OBS 在另一台电脑上时，连你填的那台，先问你",
-      "en": "Connects to OBS on another computer you enter, after asking you"
+      "zh": "OBS 在另一台电脑上时，连接你填写的地址，连接前会先询问你",
+      "en": "Connects to the address you enter when OBS is on another computer, after asking you"
     }
   }
 }

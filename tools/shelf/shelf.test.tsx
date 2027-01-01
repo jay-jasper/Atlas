@@ -36,14 +36,14 @@ test("交来的文件和文字放上去，什么都没选就说一声", async ()
   await one.run("add", { text: "一句话" });
   expect(one.of("shelf.add")).toEqual([{ paths: ["/tmp/a"], text: "" }, { paths: [], text: "一句话" }]);
   await one.run("add");
-  expect([one.of("shelf.add").length, one.of("ui.toast").at(-1)]).toEqual([2, { text: "先选中文件或文字", failed: true }]);
+  expect([one.of("shelf.add").length, one.of("ui.toast").at(-1)]).toEqual([2, { text: "请先选中文件或文字", failed: true }]);
   await one.run("clear");
   expect(one.of("shelf.clear").length).toBe(1);
 });
 test("读不出上次的内容要说；断了以后用到再开", async () => {
   const one = await stage();
   await one.says({ say: { problem: "failed:shelf" } });
-  expect(one.of("tool.problem").at(-1).text).toContain("读不出来");
+  expect(one.of("tool.problem").at(-1).text).toContain("无法读取");
   await one.says({ ended: "failed:restarted" });
   await one.run("show");
   expect([one.of("shelf.open").length, one.of("shelf.toggle").length, one.of("tool.problem").at(-1)]).toEqual([2, 1, { text: null }]);

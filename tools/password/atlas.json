@@ -5,12 +5,12 @@
     "en": "Password generator"
   },
   "summary": {
-    "zh": "强密码和好记的口令，不进剪贴板历史",
-    "en": "Strong passwords and easy passphrases, kept out of clipboard history"
+    "zh": "生成强密码和好记的口令，不进入剪贴板历史",
+    "en": "Generate strong passwords and memorable passphrases, kept out of clipboard history"
   },
   "about": {
-    "zh": "生成强密码，或者几个词连起来的好记口令。多长、带不带符号，由你定，还能去掉 0 和 O 这种容易看错的。\n\n复制以后不会进剪贴板历史。",
-    "en": "Generate a strong password, or a passphrase that’s easier to remember. Choose the length and symbols, and leave out look-alikes such as 0 and O.\n\nCopied passwords stay out of your clipboard history."
+    "zh": "生成强密码，或由几个单词组成的好记口令。长度和是否包含符号由你决定，还可以排除 0 和 O 这类容易混淆的字符。\n\n复制的密码不会进入剪贴板历史。",
+    "en": "Generate a strong password, or a passphrase that’s easier to remember. Choose the length and symbols, and exclude look-alikes such as 0 and O.\n\nCopied passwords stay out of your clipboard history."
   },
   "version": "1.0.0",
   "atlasApi": "1.2",
@@ -37,7 +37,7 @@
       "id": "length",
       "type": "number",
       "title": {
-        "zh": "多长",
+        "zh": "长度",
         "en": "Length"
       },
       "default": 20
@@ -46,7 +46,7 @@
       "id": "symbols",
       "type": "switch",
       "title": {
-        "zh": "带符号",
+        "zh": "包含符号",
         "en": "Include symbols"
       },
       "default": true
@@ -55,8 +55,8 @@
       "id": "clear",
       "type": "switch",
       "title": {
-        "zh": "去掉容易看错的字符",
-        "en": "Leave out look-alike characters"
+        "zh": "排除容易混淆的字符",
+        "en": "Exclude look-alike characters"
       },
       "note": {
         "zh": "例如 0 和 O、1 和 l",
@@ -67,7 +67,7 @@
   ],
   "permissions": {
     "clipboard.write": {
-      "zh": "复制你选的密码，标成敏感内容",
+      "zh": "复制你选择的密码，并标记为敏感内容",
       "en": "Copy the password you pick, marked as sensitive"
     }
   }

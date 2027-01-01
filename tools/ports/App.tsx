@@ -4,18 +4,18 @@ import { endProcess } from "../shared/end";
 import { matches, portsIn, short, sorted } from "./ports";
 
 const list = () => processes.ports();
-const nameOf = (one: Listening) => (one.app && one.app !== one.name ? `${one.name || one.command.split(" ")[0]}（${one.app}）` : one.name || one.command.split(" ")[0]!);
+const nameOf = (one: Listening) => (one.app && one.app !== one.name ? say(`${one.name || one.command.split(" ")[0]}（${one.app}）`, `${one.name || one.command.split(" ")[0]} (${one.app})`) : one.name || one.command.split(" ")[0]!);
 const portText = (one: Listening) => one.ports.map((port) => `:${port}`).join(" ");
 
 async function end(one: Listening): Promise<void> {
   const done = await endProcess(nameOf(one), one);
-  if (done !== null) toast(done ? say(`${portText(one)} 空出来了`, `${portText(one)} is free`) : say("还是没能结束它", "It’s still running"), !done);
+  if (done !== null) toast(done ? say(`${portText(one)} 已释放`, `${portText(one)} is free`) : say("未能结束进程", "Couldn’t end the process"), !done);
 }
 
 function Detail(props: { one: Listening }) {
   const rows = () => [
     [say("命令", "Command"), props.one.command], [say("文件夹", "Folder"), short(props.one.folder)], [say("进程号", "Process ID"), String(props.one.pid)], [say("用户", "User"), props.one.user],
-    [say("谁能连", "Who can connect"), props.one.everyone ? say("局域网里的其他设备也能", "Other devices on your network too") : say("只有这台电脑", "Only this Mac")],
+    [say("可连接的设备", "Who can connect"), props.one.everyone ? say("局域网内的其他设备也可以", "Other devices on your network too") : say("仅这台 Mac", "Only this Mac")],
   ].filter(([, value]) => value);
   return (
     <View style={{ padding: 16, gap: 12 }}>
@@ -49,8 +49,8 @@ function Ports(props: { text?: string }) {
       preview={(one) => <Detail one={one} />}
       selectFirst={searchText() !== ""}
       placeholder={say("端口、应用或文件夹", "Port, app or folder")}
-      status={all() ? say(`${all()!.length} 个程序在监听`, `${all()!.length} programs listening`) : ""}
-      empty={all() === null ? "" : /^\s*:?\d+\s*$/.test(searchText()) ? say("这个端口没有人用", "Nothing is using this port") : say("没有找到", "Nothing found")}
+      status={all() ? say(`${all()!.length} 个程序在监听`, `${all()!.length} ${all()!.length === 1 ? "program" : "programs"} listening`) : ""}
+      empty={all() === null ? "" : /^\s*:?\d+\s*$/.test(searchText()) ? say("没有程序使用这个端口", "Nothing is using this port") : say("没有找到", "Nothing found")}
       actions={(one) => [
         { title: say("结束进程", "End process"), run: () => end(one).finally(load) },
         { title: say("在浏览器里打开", "Open in browser"), shortcut: "mod+enter", run: () => openLink(`http://localhost:${one.ports[0]}`) },
@@ -67,7 +67,7 @@ results(async (text) => {
   const all = await list();
   return wanted.slice(0, 3).flatMap((port) => {
     const one = all.find((o) => o.ports.includes(port));
-    return one ? [{ title: `:${port}  ${nameOf(one)}`, note: say("占着这个端口", "using this port"), run: () => openCommand("list", { text: `:${port}` }) }] : [];
+    return one ? [{ title: `:${port}  ${nameOf(one)}`, note: say("正在占用此端口", "using this port"), run: () => openCommand("list", { text: `:${port}` }) }] : [];
   });
 });
 tool({ list: { view: (input) => <Ports text={input.text} /> } });

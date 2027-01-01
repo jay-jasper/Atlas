@@ -16,7 +16,10 @@ use crate::helper::{Helper, Wanted, place};
 
 static WORK: LazyLock<Helper> = LazyLock::new(|| Helper::new(work, heard));
 fn work() -> Result<Command, String> {
-    Ok(Command::new(place("atlas-work", "work").ok_or("failed:atlas-work is missing")?))
+    let mut command = Command::new(place("atlas-work", "work").ok_or("failed:atlas-work is missing")?);
+    // 不然 macOS 会替它留着放掉的大块内存，看完大表格也不还
+    command.env("MallocLargeCache", "0");
+    Ok(command)
 }
 
 /// 苹果自带的能力，用 Swift 写。Windows 上做得到的那些在 `app/work/src/win/`，见 `ON_WINDOWS`。
@@ -73,6 +76,9 @@ const APART: &[(&str, &str)] = &[
     ("audio.setDevice", "sound"),
     ("audio.muteMics", "sound"),
     ("audio.mixer", "sound"),
+    // 录屏断了最可惜，找回时要知道那份是不是还在录
+    ("screen.record", "film"),
+    ("screen.recover", "film"),
     ("speech.listen", "listen"),
     // 按键不能等别的活
     ("speech.dictate", "dictate"),
@@ -87,6 +93,8 @@ const APART: &[(&str, &str)] = &[
     ("windows.close", "switcher"),
     ("windows.dock", "dock"),
     ("overlay.shortcuts", "shortcuts"),
+    // 打印窗口开着时占住整个程序
+    ("files.print", "print"),
     // 每个键、每一下鼠标都要等它放行，别的活再忙也不能拖慢它
     ("input.rules", "keys"),
     ("input.keyboard", "keys"),
@@ -139,6 +147,8 @@ const RUST: &[(&str, Kind)] = &[
     ("files.inside", Once),
     ("files.large", Stays),
     ("files.enough", Once),
+    ("table.open", Stays),
+    ("table.ask", Once),
     ("files.tidy", Once),
     ("files.weigh", Once),
     ("files.space", Once),
@@ -155,8 +165,21 @@ const RUST: &[(&str, Kind)] = &[
     ("shell.setEnv", Once),
     ("shell.showEnv", Once),
     ("shell.copyEnv", Once),
+    ("shortcuts.list", Once),
 ];
+/// Rust 做的，但也只有 Mac 有。
+const ONLY_MAC: &[&str] = &["shortcuts.list", "shortcuts.run"];
 const SWIFT: &[(&str, Kind)] = &[
+    ("displays.list", Once),
+    ("displays.set", Once),
+    ("displays.open", Stays),
+    ("spaces.list", Once),
+    ("spaces.go", Once),
+    ("spaces.onChanged", Stays),
+    ("sounds.keys", Stays),
+    ("files.print", Once),
+    ("files.tags", Once),
+    ("files.setTags", Once),
     ("apps.running", Once),
     ("apps.onChange", Stays),
     ("apps.quit", Once),
@@ -203,6 +226,11 @@ const SWIFT: &[(&str, Kind)] = &[
     ("elements.press", Once),
     ("elements.shortcuts", Once),
     ("elements.pressShortcut", Once),
+    // 读到的编号记在程序里，不能放进 `APART`
+    ("elements.look", Once),
+    ("elements.click", Once),
+    ("elements.fill", Once),
+    ("elements.scrollTo", Once),
     ("windows.switcher", Stays),
     ("windows.dock", Stays),
     ("windows.all", Once),
@@ -210,6 +238,10 @@ const SWIFT: &[(&str, Kind)] = &[
     ("windows.close", Once),
     ("overlay.shortcuts", Stays),
     ("screen.access", Once),
+    ("screen.shot", Once),
+    ("screen.scroll", Once),
+    ("screen.record", Once),
+    ("screen.recover", Once),
     ("screen.allow", Once),
     ("input.sources", Once),
     ("input.use", Once),
@@ -357,7 +389,7 @@ const ON_WINDOWS: &[&str] = &[
     "camera.list", "camera.show",
     "system.devices", "system.stats", "system.kinds", "system.batteryHealth",
     "image.info", "image.thumb", "image.colors", "image.write", "image.view", "image.make",
-    "apps.installed", "apps.details", "apps.info", "apps.remove", "apps.running", "apps.onChange", "apps.quit", "apps.hide", "apps.hideOthers", "apps.all", "apps.inTerminal", "apps.focusTerminal",
+    "apps.installed", "apps.details", "apps.info", "apps.remove", "apps.updates", "apps.leftovers", "apps.removed", "apps.putBack", "apps.running", "apps.onChange", "apps.quit", "apps.hide", "apps.hideOthers", "apps.all", "apps.inTerminal", "apps.focusTerminal",
     "language.detect", "language.sentences",
     "links.look", "links.save", "links.handle", "links.release",
     "media.info", "media.guess", "media.convert", "media.onNow", "media.press",
@@ -369,17 +401,23 @@ const ON_WINDOWS: &[&str] = &[
     "screen.zoom", "screen.guides", "screen.measure", "screen.pickColor",
     "vision.text",
     "input.rules", "input.keyboard", "input.lock", "input.mouse", "input.mice", "input.sources", "input.use", "input.onSource",
-    "elements.menus", "elements.trays", "elements.press",
-    "screen.access", "screen.allow",
+    "elements.menus", "elements.trays", "elements.press", "elements.shortcuts", "elements.pressShortcut", "elements.look", "elements.click", "elements.fill", "elements.scrollTo",
+    "browser.tab", "system.stage", "system.unstage", "system.stageReady",
+    "screen.access", "screen.allow", "screen.shot", "screen.scroll", "screen.record", "screen.recover",
     "windows.all", "windows.go", "windows.close", "windows.switcher",
     "media.clean", "media.compare",
     "shelf.open", "shelf.add", "shelf.toggle", "shelf.clear",
     "audio.mics", "audio.allowMic", "audio.volume", "audio.setVolume", "audio.setDevice", "audio.muteMics", "audio.onDevices", "audio.levels", "audio.apps", "audio.mixer", "audio.record", "audio.recover",
     "sounds.names", "sounds.play",
-    "speech.say",
+    "displays.list", "displays.set", "displays.open", "sounds.keys",
+    "speech.say", "speech.languages", "speech.ready", "speech.fetch", "speech.listen", "speech.dictate", "overlay.captions", "image.cutout", "language.translate",
 ];
 /// 会盖住屏幕、弹到用户面前的：只有用户刚用过这个工具才做。
-pub const LOUD: &[&str] = &["calendar.allow", "reminders.allow", "net.speed", "shelf.toggle", "shelf.add", "island.toggle", "system.logOut", "system.restart", "system.shutDown", "system.emptyTrash", "system.openPage", "links.handle", "screen.pick", "screen.pickColor", "screen.measure", "screen.zoom", "screen.allow", "overlay.draw", "input.lock", "camera.show"];
+pub const LOUD: &[&str] = &["calendar.allow", "reminders.allow", "net.speed", "screen.scroll", "shelf.toggle", "shelf.add", "island.toggle", "system.logOut", "system.restart", "system.shutDown", "system.emptyTrash", "system.openPage", "links.handle", "screen.pick", "screen.pickColor", "screen.measure", "screen.zoom", "screen.allow", "overlay.draw", "input.lock", "camera.show", "files.print"];
+/// 看和动别的应用窗口里的东西：用户正在用、刚用过这个工具才做。
+pub const HANDS: &[&str] = &["elements.look", "elements.click", "elements.fill", "elements.scrollTo"];
+/// 用户没在用这个工具时，截屏、录屏另要 `screen.background`。
+pub const SEES: &[&str] = &["screen.shot", "screen.record"];
 /// 哪个程序做，做一次还是一直听。
 fn who(call: &str) -> Option<(&'static Helper, Kind)> {
     let find = |all: &[(&str, Kind)]| all.iter().find(|(name, _)| *name == call).map(|(_, kind)| *kind);
@@ -392,7 +430,7 @@ fn who(call: &str) -> Option<(&'static Helper, Kind)> {
 /// 只有 Mac 有的函数：归 `atlas-senses`，Rust 那边没有。
 pub fn only_mac(call: &str) -> bool {
     let has = |all: &[(&str, Kind)]| all.iter().any(|(name, _)| *name == call);
-    has(SWIFT) && !has(RUST) && !ON_WINDOWS.contains(&call)
+    ONLY_MAC.contains(&call) || has(SWIFT) && !has(RUST) && !ON_WINDOWS.contains(&call)
 }
 /// 交给能力程序，但不动用户指定的路径。
 pub fn does(call: &str) -> bool {
@@ -433,12 +471,20 @@ const TOUCHES: &[(&str, &[(&str, Touch)])] = &[
     ("files.find", &[("path", Touch::Read)]),
     ("files.write", &[("path", Touch::Write)]),
     ("files.makeDir", &[("path", Touch::Write)]),
+    ("files.print", &[("path", Touch::Read)]),
+    ("files.tags", &[("paths", Touch::Read)]),
+    ("files.setTags", &[("path", Touch::Write)]),
     ("files.trash", &[("paths", Touch::WriteAll)]),
     ("files.copy", &[("from", Touch::ReadAll), ("to", Touch::Write)]),
     ("files.move", &[("from", Touch::WriteAll), ("to", Touch::Write)]),
+    ("sounds.keys", &[("paths", Touch::Read)]),
+    ("table.open", &[("path", Touch::Read)]),
+    // 只有导出才写
+    ("table.ask", &[("folder", Touch::Write)]),
     // 脚本文件；直接给文字的没有
     ("shell.script", &[("file", Touch::Read)]),
     ("shell.run", &[]),
+    ("shortcuts.run", &[("files", Touch::Read)]),
     ("shell.has", &[]),
     // 撤销的是它自己做过的，做的时候已经问过
     ("files.undo", &[]),
@@ -479,6 +525,8 @@ const TOUCHES: &[(&str, &[(&str, Touch)])] = &[
     ("files.beside", &[("beside", Touch::Beside)]),
     // 听哪里要哪项权限，看 `hears`
     ("audio.record", &[("folder", Touch::Write)]),
+    ("screen.record", &[("folder", Touch::Write)]),
+    ("screen.recover", &[("folder", Touch::Write)]),
     ("audio.recover", &[("folder", Touch::Write)]),
     ("audio.levels", &[]),
     // 键盘的和鼠标的各要一项，也看 `hears`
@@ -494,6 +542,9 @@ const TOUCHES: &[(&str, &[(&str, Touch)])] = &[
     ("shelf.add", &[("paths", Touch::Read)]),
     // 去哪个网址要哪项权限，看 `net.rs`
     ("net.send", &[]),
+    ("net.signIn", &[]),
+    // 换新令牌时由 `calls.rs` 自己问，工具叫不到
+    ("net.renew", &[]),
     ("net.page", &[]),
     ("net.upload", &[("path", Touch::Read)]),
     ("net.download", &[("path", Touch::Write)]),
@@ -559,8 +610,11 @@ fn hears(call: &str, data: &Value) -> Result<Vec<&'static str>, String> {
     };
     let mut all = match call {
         "audio.record" => data["tracks"].as_array().filter(|all| !all.is_empty()).ok_or("failed:from")?.iter().map(from).collect::<Result<Vec<_>, _>>()?,
+        "screen.record" => ["screen.capture"].into_iter().map(Ok).chain(data["tracks"].as_array().into_iter().flatten().map(from)).collect::<Result<Vec<_>, _>>()?,
+        "screen.recover" => vec!["screen.capture"],
         "speech.listen" if data["path"].is_string() => vec![],
         "speech.dictate" => vec!["microphone", "text.insert"],
+        "sounds.keys" => vec!["input.sound"],
         "input.rules" => {
             let (buttons, keys): (Vec<_>, Vec<_>) = data["rules"].as_array().into_iter().flatten().partition(|rule| !rule["when"]["button"].is_null());
             let keys = (!keys.is_empty() || buttons.is_empty()).then_some("input.keyboard");
@@ -715,16 +769,35 @@ pub fn drop_held(tool: &str) {
 }
 
 /// Atlas 自己放数据的地方。`nsh_core::data_dir()` 只有主线程问得到，这里在工作线程上。
-fn atlas() -> Result<PathBuf, String> {
+pub(super) fn atlas() -> Result<PathBuf, String> {
     let own = with_store(|store| store.home())?;
     Ok(own.canonicalize().unwrap_or(own))
+}
+
+/// 工具包里自带的写 `assets/…`，换成它真正在哪。返回包里放这些的文件夹，里面的都能读；没用到就是空的。
+fn packed(folder: &Path, paths: &mut Value) -> Option<PathBuf> {
+    let assets = folder.join("assets").canonicalize().ok()?;
+    let mut used = false;
+    for one in paths.as_array_mut().into_iter().flatten() {
+        let Some(name) = one.as_str().and_then(|path| path.strip_prefix("assets/")) else { continue };
+        // 跟着替身、`..` 跑到外面的不换，后面按普通路径拒绝
+        if let Some(path) = assets.join(name).canonicalize().ok().filter(|path| path.starts_with(&assets)) {
+            *one = json!(path);
+            used = true;
+        }
+    }
+    used.then_some(assets)
 }
 
 /// 查权限，顺便把允许的文件夹写进 `data`，交给能力程序时再比一次。
 pub fn verdict(tool: &str, call: &str, data: &mut Value) -> Result<May, String> {
     let own = atlas()?;
     let held = held(tool)?;
-    let mine = [held, kept(tool)?];
+    let mut mine = vec![held, kept(tool)?];
+    if call == "sounds.keys" {
+        let folder = with_store(|store| store.get(tool).map(|tool| tool.folder.clone()))?.ok_or("off")?;
+        mine.extend(packed(&folder, &mut data["paths"]));
+    }
     let (held_too, all): (Vec<_>, Vec<_>) = touched(call, data).into_iter().partition(|(path, touch)| !matches!(touch, Touch::Beside | Touch::Write | Touch::WriteAll | Touch::MaskedWrite) && scopes::real(path).is_some_and(|path| mine.iter().any(|folder| path.starts_with(folder))));
     let handed = HANDED.lock().unwrap_or_else(|e| e.into_inner()).get(tool).cloned().unwrap_or_default();
     let answer = with_store(|store| {
@@ -876,6 +949,9 @@ fn may_tidy(data: &Value, own: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Windows 上要用下载到本机的模型的，所有工具共用一份。
+const MODELS: &[&str] = &["speech.languages", "speech.ready", "speech.fetch", "speech.listen", "speech.dictate", "overlay.captions", "image.cutout", "language.translate"];
+
 /// 已经允许了，去做。
 pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
     data["home"] = match with_store(|store| store.data_dir(tool)) {
@@ -891,6 +967,13 @@ pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
         Ok(folder) => json!(folder),
         Err(error) => return reply(Err(error)),
     };
+    // Mac 用系统自带的，不看这一项
+    if MODELS.contains(&call) {
+        data["models"] = match atlas() {
+            Ok(own) => json!(own.join("models")),
+            Err(error) => return reply(Err(error)),
+        };
+    }
     if call.starts_with("held.") {
         data["kept"] = kept(tool).map_or(Value::Null, |folder| json!(folder));
     }
@@ -900,7 +983,7 @@ pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
             Err(error) => return reply(Err(error)),
         };
     }
-    if let Some(end) = [("input.keyboard", "caps"), ("input.mouse", "pointer")].iter().find(|(name, _)| *name == call).map(|(_, end)| end) {
+    if let Some(end) = [("input.keyboard", "caps"), ("input.mouse", "pointer"), ("displays.open", "dim")].iter().find(|(name, _)| *name == call).map(|(_, end)| end) {
         data["note"] = match atlas() {
             Ok(own) => json!(own.join(CHANGED).join(format!("{tool}.{end}"))),
             Err(error) => return reply(Err(error)),
@@ -922,11 +1005,16 @@ pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
         let apps: serde_json::Map<_, _> = data["items"].as_array().into_iter().flatten().filter_map(|item| item["action"]["open"].as_str()).filter_map(|app| Some((app.to_owned(), json!(crate::apps::place_of(app)?)))).collect();
         data["apps"] = json!(apps);
     }
+    // 提示条、录屏标记上写是谁，工具说的不算
+    if HANDS.contains(&call) || call == "screen.record" {
+        let language = [runner::language(tool)];
+        data["name"] = json!(with_store(|store| store.get(tool).and_then(|tool| Some(tool.manifest.as_ref()?.name.pick(&language).to_owned()))).ok().flatten().unwrap_or_else(|| tool.to_owned()));
+    }
     let own = data["job"].as_str().unwrap_or_default().to_owned();
     let language = runner::language(tool);
     // 系统要密码的窗口里写的，不由工具说
     if call.ends_with("Hosts") {
-        data["why"] = json!(if language.starts_with("zh") { "Atlas 要改 Hosts 文件" } else { "Atlas wants to change the hosts file" });
+        data["why"] = json!(if language.starts_with("zh") { "Atlas 要修改 Hosts 文件" } else { "Atlas wants to change the hosts file" });
     }
     let Some((helper, kind)) = who(call) else { return reply(Err(format!("unknown:{call}"))) };
     let helper = apart(tool, call).unwrap_or(helper);
@@ -943,7 +1031,7 @@ pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
         })
     } else { reply };
     // 系统还没让 Atlas 控制别的应用：带用户去开
-    let reply: Reply = if call.starts_with("elements.") || call.starts_with("windows.") || call == "input.lock" {
+    let reply: Reply = if call.starts_with("elements.") || call.starts_with("windows.") || call == "input.lock" || call == "spaces.go" {
         let tool = tool.to_owned();
         Box::new(move |done| {
             if done.as_ref().is_err_and(|error| error == "system:accessibility") {
@@ -1023,10 +1111,26 @@ mod tests {
     }
 
     #[test]
+    fn only_what_is_inside_the_package_counts_as_packed() {
+        let folder = std::env::temp_dir().join(format!("atlas-packed-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("assets/s")).unwrap();
+        std::fs::write(folder.join("assets/s/a.mp3"), "a").unwrap();
+        std::fs::write(folder.join("atlas.json"), "{}").unwrap();
+        let assets = folder.join("assets").canonicalize().unwrap();
+        let mut paths = json!(["assets/s/a.mp3", "assets/../atlas.json", "assets/none.mp3", "/etc/hosts"]);
+        assert_eq!(packed(&folder, &mut paths), Some(assets.clone()));
+        assert_eq!(paths, json!([assets.join("s/a.mp3"), "assets/../atlas.json", "assets/none.mp3", "/etc/hosts"]));
+        assert_eq!(packed(&folder, &mut json!(["/etc/hosts"])), None, "没用到就不给");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn listening_needs_what_it_listens_to() {
         let ask = |call: &str, data: Value| hears(call, &data);
         assert_eq!(ask("audio.record", json!({ "tracks": [{ "from": "mic" }, { "from": "com.apple.Music" }] })), Ok(vec!["microphone", "audio.system"]));
         assert_eq!(ask("speech.listen", json!({ "from": "system" })), Ok(vec!["audio.system"]));
+        assert_eq!(ask("screen.record", json!({ "tracks": [] })), Ok(vec!["screen.capture"]), "不录声音也要能看屏幕");
+        assert_eq!(ask("screen.record", json!({ "tracks": [{ "from": "mic" }, { "from": "system" }] })), Ok(vec!["screen.capture", "microphone", "audio.system"]));
         assert_eq!(ask("speech.dictate", json!({})), Ok(vec!["microphone", "text.insert"]), "又听又打字，两样都要");
         assert_eq!(ask("speech.listen", json!({ "path": "/a", "from": "mic" })), Ok(vec![]), "写了文件就只听文件");
         assert_eq!(ask("overlay.captions", json!({ "from": "mic" })), Ok(vec!["microphone", "overlay"]));

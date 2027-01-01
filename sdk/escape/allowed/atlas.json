@@ -3,10 +3,12 @@
   "name": { "zh": "能力测试", "en": "Ability test" },
   "summary": { "zh": "写明要用、用户也答应的，逐项真的做一遍", "en": "Really does everything it was allowed to" },
   "version": "1.0.0",
-  "atlasApi": "1.6",
+  "atlasApi": "1.7",
   "category": "developer",
   "background": true,
   "permissions": {
+    "windows.control": "x",
+    "displays.control": "x", "input.sound": "x",
     "files.write:~/Work": { "zh": "测试", "en": "Test" },
     "shell:git": { "zh": "测试", "en": "Test" },
     "shell.script": { "zh": "测试", "en": "Test" },

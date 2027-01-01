@@ -29,8 +29,8 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "processes.read" | "system.awake" | "system.read" | "input.sources" | "audio.control" | "schedule" => Some(Level::Normal),
-        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" | "shell.script" | "agents.hooks" | "menus.finder" | "apps.terminal" | "apps.control" | "apps.updates" | "apps.remove" | "apps.install" | "processes.end" | "system.hosts" | "system.proxy" | "calendar.read" | "calendar.write" | "reminders.read" | "reminders.write" | "browser.tab" | "system.power" | "system.disks" | "system.switches" | "system.trash" | "media.control" | "network.any" | "network.share" | "files.scan" | "files.tidy" | "caches.clear" | "browser.bookmarks" | "browser.history" | "messages.codes" | "shell.env" | "links.handle" | "links.visit" | "elements.read" | "elements.press" | "windows.switcher" | "windows.dock" | "overlay.shortcuts" | "screen.capture" | "input.show" | "input.keyboard" | "input.mouse" | "input.lock" | "camera" | "system.stage" | "microphone" | "audio.system" | "audio.mix" => Some(Level::Sensitive),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "displays.control" | "processes.read" | "system.awake" | "system.read" | "input.sources" | "audio.control" | "schedule" => Some(Level::Normal),
+        "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" | "shell.script" | "shortcuts.run" | "input.sound" | "agents.hooks" | "menus.finder" | "apps.terminal" | "apps.control" | "apps.updates" | "apps.remove" | "apps.install" | "processes.end" | "system.hosts" | "system.proxy" | "calendar.read" | "calendar.write" | "reminders.read" | "reminders.write" | "browser.tab" | "system.power" | "system.disks" | "system.switches" | "system.trash" | "media.control" | "network.any" | "network.share" | "files.scan" | "files.tidy" | "caches.clear" | "browser.bookmarks" | "browser.history" | "messages.codes" | "shell.env" | "links.handle" | "links.visit" | "elements.read" | "elements.press" | "elements.control" | "windows.switcher" | "windows.dock" | "overlay.shortcuts" | "screen.capture" | "screen.background" | "input.show" | "input.keyboard" | "input.mouse" | "input.lock" | "camera" | "system.stage" | "microphone" | "audio.system" | "audio.mix" => Some(Level::Sensitive),
         _ if let Some(folder) = name.strip_prefix("files.read:").or_else(|| name.strip_prefix("files.write:")) => super::scopes::folder(folder).map(|_| Level::Sensitive),
         _ if let Some(program) = name.strip_prefix("shell:") => super::runs::may_run(program).then_some(Level::Sensitive),
         _ => name.strip_prefix("network:").filter(|host| is_host(host)).map(|_| Level::Normal),
@@ -55,9 +55,9 @@ fn is_host(host: &str) -> bool {
     host.contains('.') && host.split('.').all(label)
 }
 
-/// 能交给浏览器、邮件和 App Store 的网址。别的开头会打开任意应用，不收。
+/// 能交给浏览器、邮件、App Store 和微软商店的网址。别的开头会打开任意应用，不收。
 pub fn is_link(link: &str) -> bool {
-    let rest = ["https://", "http://", "mailto:", "macappstore://"].iter().find_map(|start| link.strip_prefix(start));
+    let rest = ["https://", "http://", "mailto:", "macappstore://", "ms-windows-store://"].iter().find_map(|start| link.strip_prefix(start));
     rest.is_some_and(|rest| !rest.is_empty() && link.len() <= 8000 && !link.contains(|c: char| c.is_whitespace() || c.is_control()))
 }
 
@@ -93,6 +93,18 @@ pub const CALLS: &[(&str, &str)] = &[
     ("files.pick", ""),
     ("files.save", ""),
     ("files.reveal", ""),
+    ("files.print", ""),
+    ("files.tags", ""),
+    ("files.setTags", ""),
+    ("table.open", ""),
+    ("displays.list", "displays.control"),
+    ("displays.set", "displays.control"),
+    ("displays.open", "displays.control"),
+    ("spaces.list", "windows.control"),
+    ("spaces.go", "windows.control"),
+    ("spaces.onChanged", "windows.control"),
+    ("sounds.keys", "input.sound"),
+    ("table.ask", ""),
     // 下面这些按文件夹给权限，`works.rs` 每次看路径
     ("files.read", ""),
     ("files.lines", ""),
@@ -137,6 +149,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("shell.run", ""),
     ("shell.has", ""),
     ("shell.script", "shell.script"),
+    ("shortcuts.list", "shortcuts.run"),
+    ("shortcuts.run", "shortcuts.run"),
     // 网址里能夹带数据，所以要写进清单
     ("apps.running", "apps.read"),
     ("apps.onChange", "apps.read"),
@@ -199,6 +213,10 @@ pub const CALLS: &[(&str, &str)] = &[
     // 系统自己的快捷键有哪些、现在是哪几个键；替用户按其中一个
     ("elements.shortcuts", "elements.read"),
     ("elements.pressShortcut", "elements.press"),
+    ("elements.look", "elements.control"),
+    ("elements.click", "elements.control"),
+    ("elements.fill", "elements.control"),
+    ("elements.scrollTo", "elements.control"),
     ("system.about", ""),
     ("system.awake", "system.awake"),
     ("system.lock", "system.power"),
@@ -271,6 +289,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("files.remember", ""),
     // 看去哪个网址，见 `net.rs`
     ("net.send", ""),
+    // 要能去换令牌的那一家
+    ("net.signIn", ""),
     ("net.page", ""),
     ("net.upload", ""),
     ("net.download", ""),
@@ -355,6 +375,11 @@ pub const CALLS: &[(&str, &str)] = &[
     ("screen.zoom", "screen.capture"),
     // 只说系统让不让 Atlas 录屏；去问用户，只有刚用过这个工具才行
     ("screen.access", ""),
+    // 用户没在用这个工具时另要 `screen.background`，见 `works.rs` 的 `SEES`。录和找回要的写在 `hears`
+    ("screen.shot", "screen.capture"),
+    ("screen.scroll", "screen.capture"),
+    ("screen.record", "screen.capture"),
+    ("screen.recover", "screen.capture"),
     ("screen.allow", ""),
     ("screen.guides", "overlay"),
     ("overlay.pointer", "overlay"),
@@ -423,6 +448,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("program.stop", "program"),
     ("ai.ask", "ai.ask"),
     ("ai.stop", "ai.ask"),
+    ("ai.used", "ai.ask"),
     ("ai.now", "ai.ask"),
     ("ai.links", "ai.ask"),
     ("ai.models", "ai.ask"),
@@ -509,6 +535,8 @@ pub fn only_mac(name: &str) -> bool {
     match name {
         // `audio.system` 在函数表里没有，看参数才知道要它；上网、窗口能盖多高也看后两项，不只管那几个函数
         "audio.system" | "network.any" | "overlay.cover" => false,
+        // 这两个程序没有 Windows 版
+        "shell:brew" | "shell:shortcuts" => true,
         _ => {
             let mut calls = CALLS.iter().filter(|(_, permission)| *permission == name).peekable();
             calls.peek().is_some() && calls.all(|(call, _)| super::works::only_mac(call))
@@ -640,7 +668,7 @@ mod tests {
 
     #[test]
     fn permissions_only_a_mac_can_use() {
-        for name in ["calendar.read", "reminders.write", "windows.dock"] {
+        for name in ["calendar.read", "reminders.write", "windows.dock", "shell:brew", "shell:shortcuts", "shortcuts.run"] {
             assert!(only_mac(name), "{name}");
         }
         for name in ["clipboard.read", "camera", "microphone", "audio.system", "media.control", "system.read", "links.handle", "windows.control", "notifications", "network.any", "overlay.cover", "shell:git", "network:a.com", "files.read:~/Downloads", "program", "selection.read"] {

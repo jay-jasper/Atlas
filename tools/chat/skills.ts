@@ -12,8 +12,8 @@ export const builtIn = (): Skill[] => [
   { id: "fix", title: say("改错别字和语病", "Fix spelling and grammar"), prompt: "Fix spelling, grammar and punctuation. Change nothing else: keep the wording, tone and language." },
   { id: "polish", title: say("润色", "Improve writing"), prompt: "Make this read clearly and naturally. Keep the meaning, the language and roughly the same length." },
   { id: "shorten", title: say("精简", "Make it shorter"), prompt: "Cut this to about half the length. Keep every fact and the language." },
-  { id: "polite", title: say("换成客气的语气", "Make it polite"), prompt: "Rewrite this in a polite, professional tone. Keep the meaning and the language." },
-  { id: "casual", title: say("换成随意的语气", "Make it casual"), prompt: "Rewrite this in a relaxed, friendly tone. Keep the meaning and the language." },
+  { id: "polite", title: say("改为礼貌的语气", "Make it polite"), prompt: "Rewrite this in a polite, professional tone. Keep the meaning and the language." },
+  { id: "casual", title: say("改为随意的语气", "Make it casual"), prompt: "Rewrite this in a relaxed, friendly tone. Keep the meaning and the language." },
   { id: "translate", title: say("翻译并替换", "Translate and replace"), prompt: "If this is mostly Chinese, translate it into natural English. Otherwise translate it into natural Simplified Chinese." },
 ];
 export const all = () => [...builtIn(), ...mine()];

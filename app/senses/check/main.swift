@@ -28,10 +28,17 @@ do {
     checkIsland()
     checkShelf()
     checkElements()
+    checkReading()
     checkSwitcher(base + "/switcher")
     checkHints()
-    if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "draw" { try drawIsland(URL(fileURLWithPath: CommandLine.arguments[3]), "zh"); try drawSwitcher(URL(fileURLWithPath: CommandLine.arguments[3])); try drawHints(URL(fileURLWithPath: CommandLine.arguments[3])) }
+    checkLight()
+    try checkDisplays(base + "/displays")
+    checkSpaces()
+    try checkKeySounds(base + "/keys")
+    try checkScreen(base + "/screen")
+    if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "draw" { try drawIsland(URL(fileURLWithPath: CommandLine.arguments[3]), "zh"); try drawSwitcher(URL(fileURLWithPath: CommandLine.arguments[3])); try drawHints(URL(fileURLWithPath: CommandLine.arguments[3])); try drawScreenMark(URL(fileURLWithPath: CommandLine.arguments[3])) }
     checkSettingsLinks()
+    try checkPapers(base + "/papers")
     try checkRemoving(base + "/apps")
     try checkInstalling(base + "/install")
     try checkMaking(base + "/files")

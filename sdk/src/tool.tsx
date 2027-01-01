@@ -2,7 +2,7 @@
 import { effect, host, keymap, mount, type JSX, type Signal, signal, untracked, View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { frame } from "./frame";
-import { AtlasError, call, colors, loadSettings, look, post, say } from "./host";
+import { AtlasError, call, colors, look, post, say, settingsReady } from "./host";
 import { openSettings, setOpener, SettingsPage } from "./Settings";
 
 /** 一件能做的事。第一件是按回车做的。 */
@@ -165,7 +165,7 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
   known = commands;
   setOpener(own ?? (() => openDesk("settings", { title: () => say("设置", "Settings"), width: 580, height: 640, minWidth: 480, minHeight: 420, view: () => <SettingsPage /> }, {})));
   const loaded = signal(false);
-  const settings = loadSettings().catch((error: unknown) => console.warn(String(error))).then(() => loaded.set(true));
+  const settings = settingsReady().then(() => loaded.set(true));
   const showing = signal<{ id: string; input: Input; n: number } | null>(null);
   let n = 0;
 
@@ -212,7 +212,7 @@ export function tool(commands: Record<string, Command>, start?: () => void, cust
     });
     void call("tool.ready");
     // 焦点在工具里时，这几个键仍归 Atlas
-    for (const key of ["escape", "mod+k", "mod+,"]) {
+    for (const key of ["escape", "mod+k", "mod+,", "mod+w"]) {
       keymap.bind(key, () => post("ui.key", { key }), { when: "always", scope: "app" });
     }
     // 焦点在工具里时，动作的快捷键由这里收；`⌘回车` 做第一件

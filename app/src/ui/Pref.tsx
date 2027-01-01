@@ -85,7 +85,7 @@ export function More(props: { has: readonly Findable[]; children?: JSX.Element }
         onPress={() => open.set(!shown())}
         style={{ height: 28, gap: 7, flexDirection: "row", alignItems: "center", alignSelf: "flex-start" }}
       >
-        <Symbol name={shown() ? "chevron.down" : "chevron.right"} size={10} color={pageColors().sub} or={shown() ? "⌄" : "›"} />
+        <Symbol name={shown() ? "chevron.down" : "chevron.right"} size={10} color={pageColors().sub} />
         <Heading colors={pageColors()}>{t("pref.more")}</Heading>
       </View>
       <If when={shown()}>{props.children}</If>

@@ -151,7 +151,7 @@ final class Redactor: NSObject {
     }
     private func title() {
         let count = found.count { $0.on }
-        viewer.window.title = count == 0 ? say("没有找到要遮的。拖一下，自己遮", "Nothing sensitive found. Drag to cover something yourself") : say("遮住 \(count) 处，发出去前再看一遍。点一下取消，拖一下加一处", "\(count) covered. Check it before you share. Click to uncover, drag to add")
+        viewer.window.title = count == 0 ? say("未找到敏感内容。拖动可手动遮盖", "Nothing sensitive found. Drag to cover something yourself") : say("已遮盖 \(count) 处，分享前请检查。点击可取消，拖动可添加", "\(count) covered. Check before you share. Click to uncover, drag to add")
         viewer.picture.needsDisplay = true
     }
     @objc func copyIt() { finish("c") }
@@ -160,7 +160,7 @@ final class Redactor: NSObject {
 }
 private var redactor: Redactor?
 func redact(_ image: CGImage, _ scale: CGFloat, _ at: CGRect?, faces: Bool, _ done: @escaping (CGImage, String) -> Void) {
-    do { redactor = Redactor(image, try find(image, faces: faces), scale, at, done) } catch { give(up: say("没能检查这张图：", "Couldn’t check this image: ") + explain(error)) }
+    do { redactor = Redactor(image, try find(image, faces: faces), scale, at, done) } catch { give(up: say("无法检查这张图片：", "Couldn’t check this image: ") + explain(error)) }
 }
 /// 盖好的放哪。复制的不进库，和以前一样。
 func put(_ covered: CGImage, _ scale: CGFloat, _ to: String) throws -> (url: URL, kept: Bool) {

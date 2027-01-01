@@ -5,11 +5,11 @@
     "en": "Keyboard"
   },
   "summary": {
-    "zh": "大写锁定变成能用的键，快捷键换成顺手的，不再误按退出",
+    "zh": "让大写锁定键派上用场，自定快捷键，避免误按退出",
     "en": "Make Caps Lock useful, swap shortcuts, and stop quitting apps by accident"
   },
   "about": {
-    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用，或者运行别的工具的一条命令，比如锁屏。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\nMac 上写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n想关窗口却按成了退出，整个应用就没了。打开防误按（Mac 上管 Command+Q 和 Command+W，Windows 上管 Alt+F4 和 Ctrl+W），要长按或者按两次才生效，可以只管你选的应用。键盘旧了，按一下出两个字，也能滤掉。\n\n用惯了 Windows 的 Mac 用户，还可以在访达里用 Command+X 剪切、Command+V 移动和 F2 改名，移错了能撤销。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
+    "zh": "大写锁定键平时很少用到。打开按键映射后，单独按一下可以切换输入法，按住再按一个字母可以打开你选的应用，或运行其他工具的命令，例如锁屏。不顺手的快捷键也可以换成其他组合，并可只在某个应用里生效。\n\n在 Mac 上写代码需要 F1、F2，平时又要调节亮度和音量，用一条命令即可切换，不必打开系统设置。如果只用这一项，按键映射可以一直关闭。\n\n想关闭窗口却误按了退出，整个应用就会关闭。打开防误按（Mac 上针对 Command+Q 和 Command+W，Windows 上针对 Alt+F4 和 Ctrl+W）后，需要长按或按两次才会生效，也可以只用于你选的应用。旧键盘按一下输入两个字时，也能过滤重复的字。\n\n习惯 Windows 的 Mac 用户，还可以在访达中用 Command+X 剪切、Command+V 移动、F2 重新命名，移错了可以撤销。\n\n无需安装驱动。出现问题时按 ⌃⌥⌘⎋，立即全部停用。",
     "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick or runs another tool’s command, such as locking the screen. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nOn a Mac, use F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nHit quit instead of close and the whole app is gone. Turn on the guard (Command+Q and Command+W on a Mac, Alt+F4 and Ctrl+W on Windows) and it takes a hold or a second press, everywhere or only in the apps you pick. If an old keyboard types letters twice, filter those out too.\n\nOn a Mac but used to Windows? Turn on Command+X to cut, Command+V to move and F2 to rename in Finder. Moves can be undone.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
   },
   "version": "1.0.0",
@@ -127,7 +127,7 @@
     {
       "id": "toggle",
       "title": {
-        "zh": "打开或关掉按键映射",
+        "zh": "打开或关闭按键映射",
         "en": "Turn key remapping on or off"
       },
       "icon": "assets/toggle.svg",
@@ -146,8 +146,8 @@
     {
       "id": "fn",
       "title": {
-        "zh": "切换 F1、F2 键的作用",
-        "en": "Switch what F1, F2 keys do"
+        "zh": "切换 F1、F2 等键的功能",
+        "en": "Switch what the F1, F2, etc. keys do"
       },
       "icon": "assets/fn.svg",
       "keywords": [
@@ -180,7 +180,7 @@
       "id": "caps",
       "type": "switch",
       "title": {
-        "zh": "改大写锁定键",
+        "zh": "更改大写锁定键",
         "en": "Change Caps Lock"
       },
       "default": true
@@ -204,7 +204,7 @@
         {
           "value": "source",
           "title": {
-            "zh": "换输入法",
+            "zh": "切换输入法",
             "en": "Next input source"
           }
         },
@@ -218,8 +218,8 @@
         {
           "value": "none",
           "title": {
-            "zh": "什么都不做",
-            "en": "Nothing"
+            "zh": "无操作",
+            "en": "No action"
           }
         }
       ]
@@ -317,8 +317,8 @@
       "id": "keepIn",
       "type": "select",
       "title": {
-        "zh": "在哪些应用里防误按",
-        "en": "Where to guard"
+        "zh": "防误按适用于",
+        "en": "Guard applies to"
       },
       "default": "all",
       "options": [
@@ -332,15 +332,15 @@
         {
           "value": "only",
           "title": {
-            "zh": "只在这些",
-            "en": "Only these"
+            "zh": "仅限所选",
+            "en": "Only selected"
           }
         },
         {
           "value": "except",
           "title": {
-            "zh": "除了这些",
-            "en": "All but these"
+            "zh": "所选除外",
+            "en": "Except selected"
           }
         }
       ]
@@ -349,7 +349,7 @@
       "id": "keepApps",
       "type": "apps",
       "title": {
-        "zh": "防误按的应用名单",
+        "zh": "防误按的应用列表",
         "en": "Apps for the guard"
       },
       "default": []
@@ -358,7 +358,7 @@
       "id": "echo",
       "type": "select",
       "title": {
-        "zh": "滤掉重复的字",
+        "zh": "过滤重复的字",
         "en": "Filter repeated letters"
       },
       "default": "0",
@@ -373,7 +373,7 @@
         {
           "value": "30",
           "title": {
-            "zh": "轻",
+            "zh": "弱",
             "en": "Light"
           }
         },
@@ -387,7 +387,7 @@
         {
           "value": "80",
           "title": {
-            "zh": "重",
+            "zh": "强",
             "en": "Strong"
           }
         }
@@ -397,12 +397,12 @@
       "id": "cut",
       "type": "switch",
       "title": {
-        "zh": "访达里 ⌘X 剪切文件，⌘V 移过去",
-        "en": "⌘X to cut files in Finder, ⌘V to move them"
+        "zh": "在访达中用 ⌘X 剪切、⌘V 移动文件",
+        "en": "Use ⌘X to cut and ⌘V to move files in Finder"
       },
       "note": {
-        "zh": "由访达来移，移错了按 ⌘Z 放回去。打开时要允许 Atlas 控制这台电脑",
-        "en": "Finder does the moving, so ⌘Z puts them back. Needs permission to control this Mac"
+        "zh": "文件由访达移动，移错了可按 ⌘Z 撤销。打开时需要允许 Atlas 控制这台 Mac。",
+        "en": "Finder moves the files, so you can undo with ⌘Z. Needs permission to control this Mac."
       },
       "default": false,
       "platforms": [
@@ -413,12 +413,12 @@
       "id": "rename",
       "type": "switch",
       "title": {
-        "zh": "访达里按 F2 改名",
-        "en": "F2 to rename in Finder"
+        "zh": "在访达中按 F2 重新命名",
+        "en": "Press F2 to rename in Finder"
       },
       "note": {
-        "zh": "笔记本上要连 fn 一起按。打开时要允许 Atlas 控制这台电脑",
-        "en": "On a laptop, hold fn as well. Needs permission to control this Mac"
+        "zh": "在笔记本电脑上需要同时按住 fn。打开时需要允许 Atlas 控制这台 Mac。",
+        "en": "On a laptop, hold fn as well. Needs permission to control this Mac."
       },
       "default": false,
       "platforms": [
@@ -428,20 +428,20 @@
   ],
   "permissions": {
     "input.keyboard": {
-      "zh": "改大写锁定键，换快捷键，拦下误按的退出和关窗口，滤掉重复的字，Mac 上还能切换系统的功能键设置。Mac 上打开了访达里的键，才在访达最前时管剪切、移动和改名。这几样都关着时不听键盘。工具只知道你配过的键按了没有",
-      "en": "Changes Caps Lock, swaps shortcuts, holds back accidental quits and closes, filters repeated letters and, on a Mac, switches the system’s function key setting. If you turn on the Finder keys on a Mac, it also handles cut, move and rename while Finder is in front. It doesn’t listen while all of these are off, and only learns when a key you set up is pressed"
+      "zh": "更改大写锁定键，替换快捷键，拦截误按的退出和关闭窗口，过滤重复的字；在 Mac 上还能切换系统的功能键设置。在 Mac 上打开访达按键后，仅当访达在最前面时处理剪切、移动和重新命名。这些功能全部关闭时不监听键盘。工具只知道你设置过的键是否被按下。",
+      "en": "Changes Caps Lock, swaps shortcuts, holds back accidental quits and closes, filters repeated letters and, on a Mac, switches the system’s function key setting. If you turn on the Finder keys on a Mac, it also handles cut, move and rename while Finder is in front. It doesn’t listen while all of these are off, and only learns when a key you set up is pressed."
     },
     "apps.read": {
-      "zh": "列出能选的应用",
+      "zh": "列出可以选择的应用",
       "en": "Lists the apps you can pick"
     },
     "apps.open": {
-      "zh": "按住大写锁定再按字母时，打开你给它选的应用",
-      "en": "Opens the app you pick for Caps Lock with a letter"
+      "zh": "按住大写锁定再按字母时，打开你选的应用",
+      "en": "Opens the app you choose when you hold Caps Lock and press a letter"
     },
     "tools.run": {
-      "zh": "按住大写锁定再按字母时，运行你给它选的那条命令，例如锁屏。没选过就用不到",
-      "en": "Runs the command you pick for Caps Lock with a letter, such as locking the screen. Not needed until you pick one"
+      "zh": "按住大写锁定再按字母时，运行你选的命令，例如锁屏。没有选择命令时不会用到。",
+      "en": "Runs the command you choose when you hold Caps Lock and press a letter, such as locking the screen. Not used until you choose one."
     }
   }
 }

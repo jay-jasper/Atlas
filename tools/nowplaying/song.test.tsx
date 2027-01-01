@@ -12,7 +12,7 @@ test("写封面、谁唱的、放到哪；没封面用应用的图标，倍速�
   const one = card({ title: "歌", artist: "人", rate: 1, at: 83, when: 1000, thumb: "data:image/png;base64,a", from: { icon: "data:image/png;base64,b" } });
   expect([one.quiet, one.note, one.since, one.image, one.buttons!.map((b) => b.id)]).toEqual([true, "人", 917_000, "data:image/png;base64,a", ["previous", "toggle", "next"]]);
   const slow = card({ title: "歌", artist: null, rate: 0, at: 83, when: 1000, thumb: "", from: { icon: "data:image/png;base64,b" } });
-  expect([slow.note, "since" in slow, slow.image, slow.buttons![1]!.symbol]).toEqual(["暂停了", false, "data:image/png;base64,b", "play.fill"]);
+  expect([slow.note, "since" in slow, slow.image, slow.buttons![1]!.symbol]).toEqual(["已暂停", false, "data:image/png;base64,b", "play.fill"]);
 });
 
 const stage = async (island: boolean) => {

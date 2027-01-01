@@ -1,5 +1,6 @@
 // 会话在忙、在等、做完了还是出错了：看钩子送来的事件，和它的进程还在不在。只算，不碰界面和别的应用。
 import type { AgentNote, Process } from "atlas-sdk";
+import { platform } from "nsh";
 import type { Session, State } from "./flow";
 
 export function stateOf(event: string, kind: string): State | "gone" {
@@ -17,7 +18,7 @@ export function stateOf(event: string, kind: string): State | "gone" {
   }
 }
 /** 批准以后跑很久的命令，官方没有“已批准”的钩子。看它有没有新开的 shell：钩子也是 shell，但几秒就完，所以要活过 8 秒才算。 */
-export const running = (children: Pick<Process, "name" | "at">[], since: number, now: number) => children.some((one) => ["sh", "bash", "zsh", "fish"].includes(one.name) && one.at > since && now - one.at > 8000);
+export const running = (children: Pick<Process, "name" | "at">[], since: number, now: number) => children.some((one) => ["sh", "bash", "zsh", "fish", "powershell", "pwsh", "cmd"].includes(one.name.replace(/\.exe$/i, "")) && one.at > since && now - one.at > 8000);
 /** 在忙却十分钟没消息：命令还在跑就是在忙，不然不猜。 */
 export const settle = (state: State, quiet: number, busy: boolean): State => (state === "waiting" && busy ? "working" : state === "working" && quiet > 600_000 && !busy ? "unsure" : state);
 /** 电脑要不要先别睡。`battery` 是用电池时还剩百分之几，插着电是 `null`。 */
@@ -33,7 +34,7 @@ export interface Live extends Session {
   lost: boolean;
 }
 /** `gone` 是结束了、或者进程没了的。 */
-export function sessionsOf(notes: AgentNote[], procs: Process[], now: number): { all: Live[]; gone: string[] } {
+export function sessionsOf(notes: AgentNote[], procs: Process[], now: number, windows = platform.os === "windows"): { all: Live[]; gone: string[] } {
   const by = new Map(procs.map((one) => [one.pid, one]));
   const above = (pid: number) => {
     const all: Process[] = [];
@@ -41,7 +42,7 @@ export function sessionsOf(notes: AgentNote[], procs: Process[], now: number): {
     return all;
   };
   /** 钩子是会话的 shell 叫起来的，往上找到名字对得上的那个。 */
-  const real = ({ pid, who }: AgentNote) => above(pid).slice(0, 6).find((one) => one.name.includes(who) || one.path.includes(who) || one.name === "node")?.pid ?? (by.has(pid) ? pid : 0);
+  const real = ({ pid, who }: AgentNote) => above(pid).slice(0, 6).find((one) => one.name.includes(who) || one.path.includes(who) || /^node(\.exe)?$/i.test(one.name))?.pid ?? (by.has(pid) ? pid : 0);
   // Codex 0.157 起，几个会话的钩子都在一个后台服务里跑，那个服务不是会话自己。按文件夹找终端里的那个 `codex`
   const codexes = procs.filter((one) => one.name.includes("codex") && one.tty);
   const all: Live[] = [];
@@ -49,7 +50,8 @@ export function sessionsOf(notes: AgentNote[], procs: Process[], now: number): {
   for (const note of notes) {
     const state = stateOf(note.event, note.kind);
     let [pid, lost] = [real(note), false];
-    if (note.who === "codex" && pid && !by.get(pid)?.tty && !above(pid).some((one) => one.path.includes(".app/Contents/"))) {
+    // Windows 不知道谁在终端里，钩子自己已经找好了
+    if (note.who === "codex" && pid && !windows && !by.get(pid)?.tty && !above(pid).some((one) => one.path.includes(".app/Contents/"))) {
       const here = codexes.filter((one) => one.folder === note.folder);
       if (here.length === 1) pid = here[0]!.pid;
       // 终端里一个 codex 都没有了，会话肯定也没了；还有就不敢说

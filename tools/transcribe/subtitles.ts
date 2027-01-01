@@ -21,7 +21,7 @@ function seconds(text: string): number | null {
   if (!(last < 60) || !whole.every((one) => /^\d+$/.test(one))) return null;
   return whole.reduce((sum, one) => sum * 60 + Number(one), 0) * 60 + last;
 }
-const nothing = () => new Error(say("里面没有字幕", "There are no subtitles in it"));
+const nothing = () => new Error(say("文件中没有字幕", "There are no subtitles in the file"));
 
 export function parse(raw: string): Subtitle {
   // 几个文件拼起来的，中间也会有 BOM
@@ -150,5 +150,5 @@ export function shifted(doc: Subtitle, shift: number, speed: number): Subtitle {
 export function badNote({ bad }: Subtitle): string {
   if (!bad.length) return "";
   const some = bad.slice(0, 8);
-  return say(`第 ${some.join("、")} 条${bad.length > 8 ? `等 ${bad.length} 条` : ""}看不懂，跳过了`, `Skipped ${bad.length} that couldn’t be read: ${some.map((n) => `#${n}`).join(", ")}`);
+  return say(`第 ${some.join("、")} 条${bad.length > 8 ? `等 ${bad.length} 条` : ""}无法识别，已跳过`, `Skipped ${bad.length} ${bad.length === 1 ? "line" : "lines"} that couldn’t be read: ${some.map((n) => `#${n}`).join(", ")}`);
 }

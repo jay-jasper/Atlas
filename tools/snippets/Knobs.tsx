@@ -60,21 +60,21 @@ function Blank(props: KnobProps) {
   const picks = () => kind() === "options" || kind() === "many";
   return (
     <>
-      <Line label={say("要填的", "Ask for")}>
-        <Short testID="knob-name" label={say("要填的叫什么", "Name of the blank")} hint={say("例如 称呼", "Such as Name")} value={args().name ?? ""} onChange={(name) => props.change({ name })} />
+      <Line label={say("需要填写", "Ask for")}>
+        <Short testID="knob-name" label={say("字段名称", "Field name")} hint={say("例如“称呼”", "Such as “Name”")} value={args().name ?? ""} onChange={(name) => props.change({ name })} />
       </Line>
-      <Line label={say("怎么填", "How")}>
+      <Line label={say("填写方式", "Type")}>
         <Segments
-          label={say("怎么填", "How")} value={kind()}
-          options={[{ value: "line", title: say("一行", "Line") }, { value: "lines", title: say("几行", "Lines") }, { value: "date", title: say("日期", "Date") }, { value: "options", title: say("选一样", "One of") }, { value: "many", title: say("选几样", "Any of") }]}
+          label={say("填写方式", "Type")} value={kind()}
+          options={[{ value: "line", title: say("单行", "Line") }, { value: "lines", title: say("多行", "Lines") }, { value: "date", title: say("日期", "Date") }, { value: "options", title: say("单选", "One of") }, { value: "many", title: say("多选", "Any of") }]}
           onChange={(next) => props.change({ type: TYPES[next], options: next === "options" || next === "many" ? (args().options ?? say("甲, 乙", "A, B")) : undefined })}
         />
       </Line>
       <If when={picks()}>
-        <Line label={say("有哪些", "Choices")}><Short testID="knob-options" label={say("有哪些能选", "Choices")} hint={say("用逗号分开", "Separate with commas")} value={args().options ?? ""} onChange={(options) => props.change({ options })} /></Line>
+        <Line label={say("选项", "Choices")}><Short testID="knob-options" label={say("选项", "Choices")} hint={say("用逗号分隔", "Separate with commas")} value={args().options ?? ""} onChange={(options) => props.change({ options })} /></Line>
       </If>
-      <Line label={say("先填好", "Default")}>
-        <Short testID="knob-default" label={say("先填好什么", "Default")} hint={say("空着就每次都问", "Leave empty to always ask")} value={args().default ?? ""} onChange={(value) => props.change({ default: value || undefined })} />
+      <Line label={say("默认值", "Default")}>
+        <Short testID="knob-default" label={say("默认值", "Default")} hint={say("留空则每次询问", "Leave empty to always ask")} value={args().default ?? ""} onChange={(value) => props.change({ default: value || undefined })} />
       </Line>
     </>
   );
@@ -88,11 +88,11 @@ function When(props: KnobProps) {
   const formats = () => (time() ? [look().chinese ? "HH:mm" : "h:mm a", "HH:mm:ss"] : [look().chinese ? "yyyy年M月d日" : "MMM d, yyyy", "yyyy-MM-dd", look().chinese ? "M月d日" : "MMM d", "EEEE"]);
   return (
     <>
-      <Line label={time() ? say("几点", "When") : say("哪天", "Day")}>
-        <Segments label={say("什么时候", "When")} value={props.holder.args.offset ?? ""} options={offsets().map(([value, title]) => ({ value: value!, title: title! }))} onChange={(offset) => props.change({ offset: offset || undefined })} />
+      <Line label={time() ? say("时间", "When") : say("日期", "Day")}>
+        <Segments label={say("时间", "When")} value={props.holder.args.offset ?? ""} options={offsets().map(([value, title]) => ({ value: value!, title: title! }))} onChange={(offset) => props.change({ offset: offset || undefined })} />
       </Line>
-      <Line label={say("写成", "Written")}>
-        <Segments label={say("怎么写", "Format")} value={props.holder.args.format ?? formats()[0]!} options={formats().map((value) => ({ value, title: format(new Date(), value, look().chinese) }))} onChange={(next) => props.change({ format: next === formats()[0] ? undefined : next })} />
+      <Line label={say("格式", "Format")}>
+        <Segments label={say("格式", "Format")} value={props.holder.args.format ?? formats()[0]!} options={formats().map((value) => ({ value, title: format(new Date(), value, look().chinese) }))} onChange={(next) => props.change({ format: next === formats()[0] ? undefined : next })} />
       </Line>
     </>
   );
@@ -104,10 +104,10 @@ function Other(props: KnobProps & { id?: string }) {
   const list = () => alive().filter((s) => s.id !== props.id && s.name && !s.name.includes('"') && s.name.toLowerCase().includes(text().trim().toLowerCase())).slice(0, SHOWN);
   return (
     <>
-      <Line label={say("放哪个", "Which")}><Short testID="knob-snippet" label={say("找片段", "Find a snippet")} hint={say("打名字来找", "Type a name")} value={text()} onChange={text.set} /></Line>
+      <Line label={say("片段", "Snippet")}><Short testID="knob-snippet" label={say("搜索片段", "Search snippets")} hint={say("输入名称搜索", "Type a name to search")} value={text()} onChange={text.set} /></Line>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={list()} key={(s) => s.id}>{(s) => <Act title={s().name} on={props.holder.args.name === s().name} onPress={() => props.change({ name: s().name })} />}</Each>
-        <If when={!list().length}><Text style={{ fontSize: 12, color: fade(page().text, 0.7) }}>{say("没有叫这个的片段", "No snippet with that name")}</Text></If>
+        <If when={!list().length}><Text style={{ fontSize: 12, color: fade(page().text, 0.7) }}>{say("没有使用此名称的片段", "No snippet with that name")}</Text></If>
       </View>
     </>
   );

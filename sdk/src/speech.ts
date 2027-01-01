@@ -1,4 +1,4 @@
-// 念文字，把声音变成字。都在这台电脑上做，不联网。`say` 两边都有，听的几样只有 Mac。
+// 念文字，把声音变成字。都在这台电脑上做，不联网。Windows 上听的几样用下载到本机的模型，只认中文和英文。
 import type { HearFrom } from "./audio";
 import { setProblem, why } from "./host";
 import type { From } from "./held";
@@ -19,7 +19,7 @@ export interface ListenOptions extends JobOptions {
   from: HearFrom;
   /** 哪个麦克风，见 `audio.mics`。 */
   mic?: string;
-  /** 例如 `zh-CN`，见 `speech.languages`。没装的会先下载，`onProgress` 是下到哪了。 */
+  /** 例如 `zh-CN`，见 `speech.languages`。没装的会先下载，`onProgress` 是下到哪了；Windows 上约 150 MB，先看 `speech.ready`，让用户点了再来。 */
   language: string;
   /** 会出现的人名、术语，听得更准。 */
   words?: string[];
@@ -56,7 +56,7 @@ export interface HearFile extends JobOptions {
 }
 
 export interface DictateLook {
-  /** 按住哪个键说话。连按两下是不用一直按着，再按一下结束。空的是只用 `toggle`。 */
+  /** 按住哪个键说话。连按两下是不用一直按着，再按一下结束。空的是只用 `toggle`。Windows 上依次是右 Alt、右 Windows 键、右 Ctrl；`fn` 系统收不到，和空的一样。 */
   key: "right-option" | "right-command" | "right-control" | "fn" | "";
   language: string;
   mic: string;
@@ -70,13 +70,15 @@ export interface DictateLook {
   tidy: boolean;
 }
 export interface DictateEvents {
+  /** 开始听、不听了，按 Esc 取消的也会说。给图标用。 */
+  onListen?: (on: boolean) => void;
   /** 听完了，还没打。写了 `fix` 或 `tidy` 才有，改好用 `put` 送回去。 */
   onHeard?: (text: string) => void;
   /** 打好了。`typed` 是 `false` 时只放进了剪贴板；`moved` 是用户离开了哪个应用，所以没打。 */
   onDone: (done: { text: string; typed: boolean; moved?: string }) => void;
   onPlace?: (place: [number, number]) => void;
   onTrouble?: (why: string) => void;
-  /** 系统让不让听按键（“辅助功能”）。没让时会带用户去开，开了就接着；那之前 `toggle` 照样能说。 */
+  /** 系统让不让听按键（“辅助功能”，Windows 上总是让）。没让时会带用户去开，开了就接着；那之前 `toggle` 照样能说。 */
   onAccess?: (allowed: boolean) => void;
   onEnd?: (why: string) => void;
 }
@@ -130,9 +132,11 @@ export const speech = {
   /**
    * 语音输入：按住一个键说，松开就打到光标处，按键和识别都在本机当场做。密码框里不听；说话时换了应用就不打，放进剪贴板。
    * 工具只收到说完的话。要 `microphone` 和 `text.insert`，叫它就停。
+   * Windows 上没下载过识别包时不会自己下载，开始说时给 `onTrouble`；先看 `speech.ready`，让用户点了再用 `speech.fetch` 下载。
    */
-  dictate: async (look: DictateLook, { onHeard, onDone, onPlace, onTrouble, onAccess, onEnd }: DictateEvents): Promise<Dictating> => {
-    const open = await listen<{ heard?: string; text?: string; typed?: boolean; moved?: string; place?: [number, number]; problem?: string; access?: boolean }>("speech.dictate", { now: look }, (now) => {
+  dictate: async (look: DictateLook, { onListen, onHeard, onDone, onPlace, onTrouble, onAccess, onEnd }: DictateEvents): Promise<Dictating> => {
+    const open = await listen<{ listening?: boolean; heard?: string; text?: string; typed?: boolean; moved?: string; place?: [number, number]; problem?: string; access?: boolean }>("speech.dictate", { now: look }, (now) => {
+      if (now.listening !== undefined) onListen?.(now.listening);
       if (now.heard) onHeard?.(now.heard);
       if (now.text) onDone({ text: now.text, typed: now.typed ?? false, moved: now.moved });
       if (now.place) onPlace?.(now.place);

@@ -77,8 +77,8 @@ export function byName(a: string, b: string): number {
 export function fresh(title: string, windows: boolean): { file: string; text: string } {
   const one = title.replace(/\n/g, " ");
   const [top, end, show, sign] = windows ? ["", "ps1", "$env:ATLAS_SELECTION", "$env:"] : ["#!/bin/zsh\n", "sh", 'echo "$ATLAS_SELECTION"', "$"];
-  const about = say(`选中的文字从标准输入来，也在 ${sign}ATLAS_SELECTION 里；选中的文件在 ${sign}ATLAS_FILES 里，一行一个`, `Selected text arrives on standard input and in ${sign}ATLAS_SELECTION. Selected files are in ${sign}ATLAS_FILES, one per line`);
-  const more = say("把上面的 show 改成 replace，输出就会替换选中的文字；改成 copy 就复制", "Change show above to replace to swap the selected text with the output, or to copy");
+  const about = say(`选中的文字从标准输入传入，也保存在 ${sign}ATLAS_SELECTION 中；选中的文件保存在 ${sign}ATLAS_FILES 中，每行一个`, `Selected text arrives on standard input and in ${sign}ATLAS_SELECTION. Selected files are in ${sign}ATLAS_FILES, one per line`);
+  const more = say("将上面的 show 改为 replace，输出会替换选中的文字；改为 copy，则复制输出", "Change “show” above to “replace” to replace the selected text with the output, or to “copy” to copy it");
   // Windows 自带的 PowerShell 没有 BOM 就当成本地编码，中文会乱
   const mark = windows ? "\ufeff" : "";
   return { file: `${one.replace(/[/:\\*?"<>|]/g, "-")}.${end}`, text: `${mark}${top}# @raycast.title ${one}\n# @raycast.mode fullOutput\n# @atlas.output show\n\n# ${about}\n# ${more}\n${show}\n` };

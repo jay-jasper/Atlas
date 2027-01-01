@@ -119,12 +119,12 @@ async function ring(): Promise<void> {
   const line = (one: Alert) => {
     const [coin, code] = [byId.get(one.coin)!, moneyOf(one)];
     const price = moneyText(liveOf(coin)?.price, { code, sign: signOf(code), times: timesNow(code) ?? 1 });
-    return { title: `${coin.symbol} ${sayAlert(one)}`, price, both: `${coin.symbol} ${price}`, day: code === "USD" ? "" : say(`，按 ${rateDay()}的参考汇率算`, ` at the reference rate for ${rateDay()}`) };
+    return { title: `${coin.symbol} ${sayAlert(one)}`, price, both: `${coin.symbol} ${price}`, day: code === "USD" ? "" : say(`，按 ${rateDay()}的参考汇率计算`, ` at the reference rate for ${rateDay()}`) };
   };
   const first = line(hit[0]!);
   await notify(hit.length === 1
-    ? { id: "price", title: say(`${first.title} 了`, first.title.replace("Rises", "rose").replace("Falls", "fell")), body: say(`现在 ${first.price}${first.day}`, `Now ${first.price}${first.day}`), command: "board", input: { id: hit[0]!.coin } }
-    : { id: "price", title: say(`${hit.length} 个价到了`, `${hit.length} price alerts`), body: [...new Set(hit.map((one) => line(one).both))].join(say("，", ", ")), command: "board" });
+    ? { id: "price", title: say(`${first.title.replace(" 涨到", " 已涨到").replace(" 跌到", " 已跌到")}`, first.title.replace("Rises", "rose").replace("Falls", "fell")), body: say(`当前价格 ${first.price}${first.day}`, `Now ${first.price}${first.day}`), command: "board", input: { id: hit[0]!.coin } }
+    : { id: "price", title: say(`${hit.length} 个到价提醒`, `${hit.length} price alerts`), body: [...new Set(hit.map((one) => line(one).both))].join(say("，", ", ")), command: "board" });
 }
 
 /** 走势：按币和看多久记着，旧了再问。 */
@@ -191,16 +191,16 @@ export const paprikaShown = () => sources().includes("paprika");
 export function trouble(): { text: string; stale: boolean } | null {
   const [b, p] = [health.binance(), health.paprika()];
   if (!coins().length || (!b.why && !p.why)) return null;
-  if (!b.why) return coins().some((one) => !pairOf(one) && !liveOf(one)) ? { text: say("CoinPaprika 暂时连不上，有几个币没有现价", "CoinPaprika can’t be reached, so some coins have no current price"), stale: false } : null;
-  const why = b.why === "region" ? say("Binance 在你所在的地区用不了", "Binance isn’t available in your region")
-    : b.why === "denied" ? say("没有允许连 Binance", "Connecting to Binance isn’t allowed")
-      : b.why === "limit" ? say("Binance 让我们过一会儿再问", "Binance asked us to slow down") : say("连不上 Binance", "Can’t reach Binance");
-  if (coins().some((one) => liveOf(one)?.from === "paprika" && pairOf(one))) return { text: say(`${why}，先用 CoinPaprika 的价，约 10 分钟更新一次，提醒也会晚一些`, `${why}. Using CoinPaprika, updated about every 10 minutes, so alerts may be late`), stale: false };
+  if (!b.why) return coins().some((one) => !pairOf(one) && !liveOf(one)) ? { text: say("暂时无法连接 CoinPaprika，部分币种没有价格", "CoinPaprika can’t be reached, so some coins have no current price"), stale: false } : null;
+  const why = b.why === "region" ? say("Binance 在你所在的地区不可用", "Binance isn’t available in your region")
+    : b.why === "denied" ? say("未允许连接 Binance", "Connecting to Binance isn’t allowed")
+      : b.why === "limit" ? say("Binance 限制了请求频率", "Binance is limiting requests") : say("无法连接 Binance", "Can’t reach Binance");
+  if (coins().some((one) => liveOf(one)?.from === "paprika" && pairOf(one))) return { text: say(`${why}，暂用 CoinPaprika 的价格，约 10 分钟更新一次，提醒可能延迟`, `${why}. Using CoinPaprika, updated about every 10 minutes, so alerts may be late`), stale: false };
   if (coins().every((one) => liveOf(one))) return null; // 刚断一次，价还是新的
-  if (b.why === "offline" && p.why !== "limit") return { text: quoted() ? say("断网了，下面是断网以前的价", "You’re offline. These are the last prices before that") : say("断网了，连上以后会自动更新", "You’re offline. Prices will load once you’re back"), stale: true };
+  if (b.why === "offline" && p.why !== "limit") return { text: quoted() ? say("网络已断开，显示的是断开前的价格", "You’re offline. These are the last known prices") : say("网络已断开，恢复后会自动更新", "You’re offline. Prices will load once you’re back online"), stale: true };
   // 刚决定换，还没问到
-  if (away(b, now()) && !p.why && !asked().length) return { text: say(`${why}，正在换成 CoinPaprika`, `${why}. Switching to CoinPaprika`), stale: true };
-  return { text: say(`${why}，${p.why ? "CoinPaprika 也没有回应，" : ""}正在再试`, `${why}${p.why ? ", and CoinPaprika isn’t responding either" : ""}. Trying again`), stale: true };
+  if (away(b, now()) && !p.why && !asked().length) return { text: say(`${why}，正在切换到 CoinPaprika`, `${why}. Switching to CoinPaprika`), stale: true };
+  return { text: say(`${why}，${p.why ? "CoinPaprika 也没有回应，" : ""}正在重试`, `${why}${p.why ? ", and CoinPaprika isn’t responding either" : ""}. Trying again`), stale: true };
 }
 
 const log = (error: unknown) => console.error(error);

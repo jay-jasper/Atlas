@@ -36,7 +36,7 @@ async function heard(now: InputSource): Promise<void> {
   const by = who.heard(now.id, Date.now());
   if (by === "fight") {
     const names = (await apps.running({ all: true })).map((one) => one.name).filter((name) => RIVALS.includes(name));
-    return toast(names.length ? say(`${names.join("、")} 一直在把输入法换回去，先停 5 分钟`, `${names.join(", ")} keeps changing the input source back. Pausing for 5 minutes`) : say("有别的程序一直在把输入法换回去，先停 5 分钟", "Another app keeps changing the input source back. Pausing for 5 minutes"), true);
+    return toast(names.length ? say(`${names.join("、")} 不断将输入法切换回去，自动切换将暂停 5 分钟`, `${names.join(", ")} ${names.length > 1 ? "keep" : "keeps"} changing the input source back. Pausing for 5 minutes`) : say("其他应用不断将输入法切换回去，自动切换将暂停 5 分钟", "Another app keeps changing the input source back. Pausing for 5 minutes"), true);
   }
   if (by === "ours") return;
   // 用户自己换的，记住这个应用用哪个
@@ -77,13 +77,13 @@ function Setup() {
   };
   return (
     <Form>
-      <Toggle label={say("开着", "On")} value={options().on} onChange={(on) => change({ on })} />
-      <Toggle label={say("记住每个应用上次用的", "Remember the last one used in each app")} value={options().remember} onChange={(remember) => change({ remember })} />
-      <Toggle label={say("切换时在鼠标旁边提示", "Show a hint near the pointer when it changes")} value={options().hint} onChange={(hint) => change({ hint })} />
-      <Field label={say("没有规则的应用用哪个", "For apps with no rule")}>
-        <Choices label={say("没有规则的应用用哪个", "For apps with no rule")} value={options().other} options={[{ value: "", title: say("不管", "Leave alone") }, ...choices()]} onChange={(other) => void change({ other })} />
+      <Toggle label={say("自动切换输入法", "Switch input sources automatically")} value={options().on} onChange={(on) => change({ on })} />
+      <Toggle label={say("记住每个应用上次使用的输入法", "Remember the last input source used in each app")} value={options().remember} onChange={(remember) => change({ remember })} />
+      <Toggle label={say("切换时在鼠标旁显示提示", "Show a hint near the pointer when it changes")} value={options().hint} onChange={(hint) => change({ hint })} />
+      <Field label={say("没有规则的应用", "Apps without a rule")}>
+        <Choices label={say("没有规则的应用", "Apps without a rule")} value={options().other} options={[{ value: "", title: say("不切换", "Don’t switch") }, ...choices()]} onChange={(other) => void change({ other })} />
       </Field>
-      <Field label={say("固定用哪个", "Always use")}>
+      <Field label={say("始终使用", "Always use")}>
         <View style={{ gap: 6 }}>
           <Each of={rules()}>
             {(app) => (
@@ -91,15 +91,15 @@ function Setup() {
                 <If when={appList().find((a) => a.id === app())?.icon}>{(icon) => <Image src={icon()} style={{ width: 20, height: 20 }} />}</If>
                 <Text style={{ flex: 1, fontSize: 13, color: colors().text }}>{appName(app())}</Text>
                 <Choices label={appName(app())} value={options().rules[app()] ?? ""} options={choices()} onChange={(source) => set(app(), source)} />
-                <Button title={say("去掉", "Remove")} onPress={() => set(app(), null)} />
+                <Button title={say("移除", "Remove")} onPress={() => set(app(), null)} />
               </View>
             )}
           </Each>
-          <If when={adding()} else={<Button title={say("加一个应用", "Add an app")} onPress={() => adding.set(true)} />}>
+          <If when={adding()} else={<Button title={say("添加应用", "Add app")} onPress={() => adding.set(true)} />}>
             <Choices
-              label={say("加一个应用", "Add an app")}
+              label={say("添加应用", "Add app")}
               value=""
-              options={[{ value: "", title: say("选一个应用", "Choose an app") }, ...appList().filter((a) => !rules().includes(a.id)).map((a) => ({ value: a.id, title: a.name }))]}
+              options={[{ value: "", title: say("选择应用", "Choose an app") }, ...appList().filter((a) => !rules().includes(a.id)).map((a) => ({ value: a.id, title: a.name }))]}
               onChange={(app) => {
                 adding.set(false);
                 if (app && sources()?.length) set(app, sources()![0]!.id);
@@ -119,10 +119,10 @@ function Log() {
       loading={rows() === undefined}
       id={(r) => String(r.at)}
       title={(r) => r.name}
-      detail={(r) => `${r.ok ? r.source : say(`没换成 ${r.source}`, `couldn’t switch to ${r.source}`)}    ${new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
+      detail={(r) => `${r.ok ? r.source : say(`未能切换到 ${r.source}`, `couldn’t switch to ${r.source}`)}    ${new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
       selectFirst={false}
-      placeholder={say("找一次切换", "Find a switch")}
-      empty={say("最近 24 小时没有切换过", "No switches in the last 24 hours")}
+      placeholder={say("搜索切换记录", "Search switches")}
+      empty={say("最近 24 小时没有切换记录", "No switches in the last 24 hours")}
       actions={() => []}
     />
   );

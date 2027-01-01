@@ -59,7 +59,7 @@ export function Apps(props: { label: string; add: string; ids: string[]; onChang
           {(id) => (
             <View style={{ height: 28, paddingLeft: 11, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
               <Text style={{ fontSize: 12, color: page().text }}>{app(id())}</Text>
-              <Act bare symbol="xmark" title={say(`去掉 ${app(id())}`, `Remove ${app(id())}`)} onPress={() => props.onChange(props.ids.filter((x) => x !== id()))} />
+              <Act bare symbol="xmark" title={say(`移除 ${app(id())}`, `Remove ${app(id())}`)} onPress={() => props.onChange(props.ids.filter((x) => x !== id()))} />
             </View>
           )}
         </Each>
@@ -69,12 +69,12 @@ export function Apps(props: { label: string; add: string; ids: string[]; onChang
 }
 /** 记下现在连着的网络。名字自己起，系统的名字要定位权限。 */
 export function Network(props: { name: string; known: boolean; onName: (name: string) => void; onPick: (network: string) => void }): JSX.Element {
-  const pick = () => system.connected().then(({ network }) => (network ? props.onPick(network) : toast(say("现在没连网络", "Not connected to a network"), true)), (error: Error) => toast(error.message, true));
+  const pick = () => system.connected().then(({ network }) => (network ? props.onPick(network) : toast(say("当前未连接网络", "Not connected to a network"), true)), (error: Error) => toast(error.message, true));
   return (
     <View style={{ gap: 8 }}>
-      <Write testID="network" label={say("给它起个名字", "Name it")} value={props.name} placeholder={say("家里", "Home")} onChange={props.onName} />
-      <View style={{ flexDirection: "row" }}><Act symbol={props.known ? "checkmark" : "wifi"} title={props.known ? say("记好了，换成现在这个", "Saved. Use the current one instead") : say("就是现在这个", "Use this one")} onPress={pick} /></View>
-      <Small>{say("靠网络的指纹认，只存在这台电脑上，不用定位权限", "Recognized by a fingerprint kept on this Mac. No location access needed")}</Small>
+      <Write testID="network" label={say("网络名称", "Name it")} value={props.name} placeholder={say("家", "Home")} onChange={props.onName} />
+      <View style={{ flexDirection: "row" }}><Act symbol={props.known ? "checkmark" : "wifi"} title={props.known ? say("已保存，改用当前网络", "Saved. Use current network instead") : say("使用当前网络", "Use current network")} onPress={pick} /></View>
+      <Small>{say("通过网络特征识别，仅保存在这台电脑上，无需定位权限", "Recognized by a network fingerprint stored only on this Mac. No location access needed")}</Small>
     </View>
   );
 }

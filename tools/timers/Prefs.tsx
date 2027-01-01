@@ -10,7 +10,7 @@ export function Prefs() {
   return (
     <Desk>
       <TitleBar style={{ height: 52, paddingLeft: 98, paddingRight: 16, alignItems: "center" }}>
-        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("计时的设置", "Timers settings")}</Text>
+        <Text role="header" style={{ flex: 1, fontSize: 17, fontWeight: 700, color: page().text }}>{say("计时设置", "Timers settings")}</Text>
         <Act title={say("权限和卸载", "Permissions and uninstall")} symbol="arrow.up.forward" onPress={openInAtlas} />
       </TitleBar>
       <Scroll style={{ flex: 1 }}>
@@ -18,7 +18,7 @@ export function Prefs() {
           <Round />
           <If when={platform.os === "macos"}><Bar /></If>
           <SettingGroup title={say("快捷键", "Shortcuts")}><Shortcuts /></SettingGroup>
-          <View style={{ gap: 10 }}><Head>{say("样子", "Look")}</Head><Looks width={118} /></View>
+          <View style={{ gap: 10 }}><Head>{say("样式", "Look")}</Head><Looks width={118} /></View>
         </View>
       </Scroll>
     </Desk>
@@ -37,9 +37,9 @@ function Steps(props: { label: string; id: string; value: number; unit: string; 
   const up = () => (Math.floor(props.value / by()) + 1) * by();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      {button("−", say("少一点", "Less"), down, () => props.value <= props.least)}
+      {button("−", say("减少", "Decrease"), down, () => props.value <= props.least)}
       <Text style={{ minWidth: 66, textAlign: "center", fontSize: 13, fontVariant: ["tabular-nums"], color: page().text }}>{`${props.value} ${props.unit}`}</Text>
-      {button("+", say("多一点", "More"), up, () => props.value >= props.most)}
+      {button("+", say("增加", "Increase"), up, () => props.value >= props.most)}
     </View>
   );
 }
@@ -54,18 +54,18 @@ function Round() {
     <View style={{ gap: 8 }}>
       <Head>{say("专注", "Focus")}</Head>
       <Sheet style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, gap: 8 }}>
-        <View accessible accessibilityLabel={say(`一轮 ${lengths().every} 个，一共 ${min(all())} 分钟`, `A round of ${lengths().every} takes ${min(all())} minutes`)} style={{ height: 34, gap: 3, flexDirection: "row" }}>
+        <View accessible accessibilityLabel={say(`每轮 ${lengths().every} 次，共 ${min(all())} 分钟`, `A round of ${lengths().every} takes ${min(all())} minutes`)} style={{ height: 34, gap: 3, flexDirection: "row" }}>
           <Each of={parts()} key="index">
             {(p) => <View style={{ flexGrow: p().ms, flexBasis: 0, minWidth: 3, borderRadius: 7, backgroundColor: p().work ? accent() : fade(accent(), 0.25) }} />}
           </Each>
         </View>
-        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say(`实的是专注，淡的是休息。做完一轮要 ${Math.floor(min(all()) / 60)} 小时 ${min(all()) % 60} 分`, `Solid is focus, faint is rest. A full round takes ${Math.floor(min(all()) / 60)} h ${min(all()) % 60} min`)}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: page().sub }}>{say(`深色为专注，浅色为休息。完成一轮需要 ${Math.floor(min(all()) / 60)} 小时 ${min(all()) % 60} 分钟`, `Solid is focus, faint is break. A full round takes ${Math.floor(min(all()) / 60)} h ${min(all()) % 60} min`)}</Text>
         <View>
           <SettingRow title={say("专注", "Focus")}><Steps label={say("专注", "Focus")} id="work" value={min(lengths().work)} unit={unit()} by={5} least={5} most={180} /></SettingRow>
           <SettingRow title={say("休息", "Break")}><Steps label={say("休息", "Break")} id="short" value={min(lengths().short)} unit={unit()} least={1} most={60} /></SettingRow>
           <SettingRow title={say("长休息", "Long break")}><Steps label={say("长休息", "Long break")} id="long" value={min(lengths().long)} unit={unit()} by={5} least={5} most={120} /></SettingRow>
-          <SettingRow title={say("几个以后长休息", "Long break after")}><Steps label={say("几个以后长休息", "Long break after")} id="every" value={lengths().every} unit={say("个", "")} least={1} most={8} /></SettingRow>
-          <SettingRow title={say("到点自动开始下一段", "Start the next one automatically")} note={say("关掉就停在下一段开头，等你点开始", "Off waits for you to press start")}><Toggle bare label={say("到点自动开始下一段", "Start the next one automatically")} value={setting("auto") !== false} onChange={(next) => void saveSetting("auto", next)} /></SettingRow>
+          <SettingRow title={say("长休息前专注", "Long break after")}><Steps label={say("长休息前专注", "Long break after")} id="every" value={lengths().every} unit={say("次", "")} least={1} most={8} /></SettingRow>
+          <SettingRow title={say("时间到后自动开始下一段", "Start the next one automatically")} note={say("关闭后，会在下一段开始前等待你点击“开始”", "When off, the next one waits until you click Start")}><Toggle bare label={say("时间到后自动开始下一段", "Start the next one automatically")} value={setting("auto") !== false} onChange={(next) => void saveSetting("auto", next)} /></SettingRow>
         </View>
       </Sheet>
     </View>
@@ -78,12 +78,12 @@ function Bar() {
   const now = () => setting("seconds") !== false;
   return (
     <View style={{ gap: 8 }}>
-      <Head>{say("菜单栏里写到", "In the menu bar")}</Head>
-      <View role="radiogroup" accessibilityLabel={say("菜单栏里写到", "In the menu bar")} style={{ flexDirection: "row", gap: 12 }}>
+      <Head>{say("菜单栏显示", "In the menu bar")}</Head>
+      <View role="radiogroup" accessibilityLabel={say("菜单栏显示", "In the menu bar")} style={{ flexDirection: "row", gap: 12 }}>
         <Each of={kinds} key={(k) => k.text}>
           {(kind) => {
             const mine = () => now() === kind().on;
-            const title = () => (kind().on ? say("秒", "Seconds") : say("分钟，不会一直跳", "Minutes, so it doesn’t keep ticking"));
+            const title = () => (kind().on ? say("秒", "Seconds") : say("仅分钟", "Minutes only"));
             return (
               <View role="radio" accessibilityLabel={title()} accessibilityState={{ checked: mine() }} onPress={() => void saveSetting("seconds", kind().on)} style={{ flex: 1, gap: 7 }}>
                 <View style={{ height: 54, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: page().water, boxShadow: mine() ? `0 0 0 2px ${accent()}` : `0 0 0 1px ${fade(page().text, 0.1)}` }}>
@@ -99,7 +99,7 @@ function Bar() {
         </Each>
       </View>
       <If when={!menuBar.on()}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("现在菜单栏里没有放。在 Atlas 的“工具”页打开它的菜单栏图标", "It isn’t in your menu bar now. Turn on its icon on the Tools page in Atlas")}</Text><Act title={say("去打开", "Turn on")} onPress={openInAtlas} /></View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: page().sub }}>{say("图标尚未添加到菜单栏，可在 Atlas 的“工具”页面添加", "The icon isn’t in your menu bar. You can add it on the Tools page in Atlas")}</Text><Act title={say("前往添加", "Go to Tools")} onPress={openInAtlas} /></View>
       </If>
     </View>
   );

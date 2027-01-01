@@ -24,7 +24,7 @@ function plainName({ name, args }: Pick<Holder, "name" | "args">): string {
   const what = {
     date: () => say("日期", "Date"), time: () => say("时间", "Time"), datetime: () => say("日期和时间", "Date and time"), day: () => say("星期几", "Weekday"),
     clipboard: () => say("剪贴板", "Clipboard"), cursor: () => say("光标", "Cursor"), uuid: () => say("随机编号", "Random ID"),
-    argument: () => args.name || say("要填的", "Blank"), snippet: () => (args.name ? say(`片段 ${args.name}`, `Snippet ${args.name}`) : say("另一个片段", "Another snippet")),
+    argument: () => args.name || say("填写字段", "Field"), snippet: () => (args.name ? say(`片段 ${args.name}`, `Snippet ${args.name}`) : say("另一个片段", "Another snippet")),
   }[name]!();
   return (offset ? say(`${whenOf(offset)}的${what}`, `${what} ${whenOf(offset)}`) : what).replace(/[⟦⟧\n]/g, " ");
 }

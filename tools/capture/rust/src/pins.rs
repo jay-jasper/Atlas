@@ -30,7 +30,7 @@ pub fn main() {
     if env::args().nth(1).as_deref() != Some("stay") { tool::once(&[("count", |_| Ok(json!(load()?.iter().filter(|n| n.closed.is_none()).count())))]) }
     win::start();
     ui::run(|| {
-        let notes = fs::create_dir_all(folder()).map_err(Problem::from).and_then(|()| load()).unwrap_or_else(|p| give_up(&Problem(format!("{}{}", say("贴图的清单读不出来：", "Couldn’t read the list of pins: "), p.0))));
+        let notes = fs::create_dir_all(folder()).map_err(Problem::from).and_then(|()| load()).unwrap_or_else(|p| give_up(&Problem(format!("{}{}", say("无法读取贴图列表：", "Couldn’t read the list of pins: "), p.0))));
         let all = Rc::new(RefCell::new(Pins { notes, pins: vec![], shelf: Shelf::default(), changed: 0 }));
         PINS.with_borrow_mut(|p| *p = Some(all.clone()));
         for id in all.borrow().notes.iter().filter(|n| n.closed.is_none()).map(|n| n.id.clone()).collect::<Vec<_>>() { all.borrow_mut().show(&id) }
@@ -98,7 +98,7 @@ impl Pins {
                 if m["temporary"] == true { self.shelf.drop_pass(path) }
             }
             "clipboard" => {
-                let nothing = || Problem::new("剪贴板里没有图片或文字", "There’s no image or text on the clipboard");
+                let nothing = || Problem::new("剪贴板中没有图片或文字", "There’s no image or text on the clipboard");
                 let (image, scale) = match board::held() {
                     board::Held::File(path) => pixels::open(&path).map_err(|_| nothing())?,
                     board::Held::Image(image) => (image, here().map_or(1.0, |s| s.dpi)),
@@ -108,7 +108,7 @@ impl Pins {
                 self.add(image, scale, None, None)?;
             }
             "back" => {
-                let last = self.notes.iter_mut().filter(|n| n.closed.is_some()).max_by_key(|n| n.closed).ok_or_else(|| Problem::new("没有关掉的贴图", "No closed pins"))?;
+                let last = self.notes.iter_mut().filter(|n| n.closed.is_some()).max_by_key(|n| n.closed).ok_or_else(|| Problem::new("没有已关闭的贴图", "No closed pins"))?;
                 last.closed = None;
                 if last.full.is_some() { last.fold(pt(0.0, 0.0), 0.0) } // 找回来的不要是小块
                 let id = last.id.clone();
@@ -221,7 +221,7 @@ impl Pins {
         if let Some(dot) = pin.dot.take() { dot.close() }
         if on && let Some(all) = PINS.with_borrow(Clone::clone) {
             pin.aimed = false;
-            pin.dot = Win::open(all, &say("让这张贴图能点", "Make this pin clickable"), rect(0.0, 0.0, 1.0, 1.0), Look { layered: true, top: true, shy: true, ..Look::default() });
+            pin.dot = Win::open(all, &say("恢复这张贴图的点击", "Make this pin clickable"), rect(0.0, 0.0, 1.0, 1.0), Look { layered: true, top: true, shy: true, ..Look::default() });
             self.draw(n);
             if let Some(dot) = self.pins[n].dot { dot.show() }
         }
@@ -249,13 +249,13 @@ impl Pins {
             "annotate" => tell(&json!({ "act": "a", "id": id, "file": place })),
             "read" => tell(&json!({ "act": "t", "id": id, "file": place })),
             "copy" => { board::image(&self.pins[n].image, pixels::scale_of(&fs::read(&place)?), None)?; tell(&json!({ "said": say("已复制", "Copied") })) }
-            "store" => { self.shelf = Shelf::default(); self.shelf.keep(&self.pins[n].image, pixels::scale_of(&fs::read(&place)?), None)?; tell(&json!({ "said": say("已存好", "Saved") })) }
+            "store" => { self.shelf = Shelf::default(); self.shelf.keep(&self.pins[n].image, pixels::scale_of(&fs::read(&place)?), None)?; tell(&json!({ "said": say("已保存", "Saved") })) }
             "fold" => self.change(n, |note, _| note.fold(middle, block)),
             "actual" => self.change(n, |note, full| note.zoom(full.0 / note.frame().w, middle, full)),
             "left" => self.turn(n, false)?,
             "right" => self.turn(n, true)?,
             "half" => self.change(n, |note, _| note.alpha = if note.alpha < 0.9 { 1.0 } else { 0.5 }),
-            "through" => { self.pass(n, true); tell(&json!({ "said": say("鼠标会穿过它。点角上的小点就恢复", "Clicks now pass through. Click the dot in the corner to undo") })) }
+            "through" => { self.pass(n, true); tell(&json!({ "said": say("点击将穿过贴图。点击角上的圆点可恢复。", "Clicks now pass through. Click the dot in the corner to undo.") })) }
             "close" => self.dismiss(n),
             "all" => while !self.pins.is_empty() { self.dismiss(0) },
             _ => {}
@@ -265,8 +265,8 @@ impl Pins {
     fn menu(&mut self, n: usize) -> Option<&'static str> {
         let small = self.note(n).is_some_and(|at| self.notes[at].full.is_some());
         let all: Vec<(&'static str, String)> = [
-            ("annotate", say("标注", "Annotate")), ("read", say("认字", "Read text")), ("copy", say("复制", "Copy")), ("store", say("保存", "Save")), ("fold", if small { say("还原", "Restore") } else { say("缩成小块", "Shrink to a small block") }), ("actual", say("原来的大小", "Actual size")),
-            ("left", say("往左转", "Rotate left")), ("right", say("往右转", "Rotate right")), ("half", say("半透明", "Half transparent")), ("through", say("让鼠标穿过", "Let clicks pass through")), ("close", say("关掉", "Close")), ("all", say("全部关掉", "Close all")),
+            ("annotate", say("标注", "Annotate")), ("read", say("识别文字", "Read text")), ("copy", say("复制", "Copy")), ("store", say("保存", "Save")), ("fold", if small { say("还原", "Restore") } else { say("缩小为小块", "Shrink to a small tile") }), ("actual", say("实际大小", "Actual size")),
+            ("left", say("向左旋转", "Rotate left")), ("right", say("向右旋转", "Rotate right")), ("half", say("半透明", "Half transparent")), ("through", say("允许点击穿过", "Let clicks pass through")), ("close", say("关闭", "Close")), ("all", say("全部关闭", "Close all")),
         ].into_iter().filter(|(what, _)| !small || !["actual", "left", "right"].contains(what)).collect();
         let picked = self.pins[n].win.menu(&all.iter().map(|(_, name)| (name.clone(), false, true)).collect::<Vec<_>>(), mouse())?;
         Some(all[picked].0)

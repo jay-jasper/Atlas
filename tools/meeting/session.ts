@@ -2,6 +2,7 @@
 import { activity, AtlasError, db, type Hearing, notify, openWindow, say, speech, toast } from "atlas-sdk";
 import { signal } from "nsh";
 import { type Fix, fixed } from "../shared/fixes";
+import { gate, hearing as ears, lacking, SPEECH, WINDOWS } from "../shared/models";
 import { saved } from "../shared/saved";
 import { sifter } from "./echo";
 import type { Meeting, Said, Who } from "./text";
@@ -59,15 +60,23 @@ const hearing = new Map<Who, Hearing>();
 const QUIET = 20 * 60_000;
 /** 听着听着程序断了，接着听几次。 */
 const TRIES = 3;
-const show = (one: Live) => activity.set({ id: "meeting", title: one.paused ? say("会议记录暂停了", "Meeting notes paused") : say("正在记会议", "Taking meeting notes"), since: one.paused ? undefined : one.began, command: "desk" });
+const show = (one: Live) => activity.set({ id: "meeting", title: one.paused ? say("会议记录已暂停", "Meeting notes paused") : say("正在记录会议", "Taking meeting notes"), since: one.paused ? undefined : one.began, command: "desk" });
 
+/** Windows 上听写的模型，没下载过的在开始页问。 */
+export const model = gate();
 /** 只有用户点了才会到这里。没说过会征得同意的，先打开窗口。 */
 export async function start(): Promise<void> {
   if (live()) return;
+  if (model.now()) return void openWindow("desk");
   const o = await options.ready;
   if (!o.agreed) return void openWindow("desk");
-  if (o.app === "none" && o.mic === "none") throw new Error(say("先选要听谁的", "Choose who to listen to first"));
+  if (o.app === "none" && o.mic === "none") throw new Error(say("请先选择要记录谁的声音", "First choose whose voice to record"));
   await Promise.all([tables, fixes.ready]);
+  if (WINDOWS && (await lacking([[SPEECH, ears]])).length) {
+    // 从快捷键来的没有界面，打开窗口问
+    openWindow("desk");
+    if (!(await model.run(SPEECH, ears).catch((error: Error) => { if ((error as AtlasError).detail === "stopped") return false; throw error; })) || live()) return;
+  }
   const began = Date.now();
   const id = String(began);
   const time = new Date(began).toLocaleTimeString(say("zh-CN", "en-US"), { hour: "2-digit", minute: "2-digit" });
@@ -76,7 +85,7 @@ export async function start(): Promise<void> {
   /** 一条一条来，收尾时等前面的都存好。 */
   let saving: Promise<unknown> = db.run([{ sql: "INSERT INTO meetings (id, title, began) VALUES (?, ?, ?)", params: [id, say(`${time} 的会议`, `Meeting at ${time}`), began] }]);
   const keep = (sql: string, params: (string | number)[]) => {
-    saving = saving.then(() => db.run([{ sql, params }])).then(tick, (error: Error) => toast(say(`有一句没存上：${error.message}`, `A line wasn’t saved: ${error.message}`), true));
+    saving = saving.then(() => db.run([{ sql, params }])).then(tick, (error: Error) => toast(say(`有一句未能保存：${error.message}`, `Couldn’t save one line: ${error.message}`), true));
   };
   tick();
   const finish = async (why: string) => {
@@ -87,7 +96,7 @@ export async function start(): Promise<void> {
     // 什么都没听到也没写，不留空的
     if (now && !now.lines.length && !now.meeting.notes.trim()) {
       await drop(id);
-      if (!why) toast(say("没有听到说话，这次没有留下", "Nothing was said, so nothing was kept"));
+      if (!why) toast(say("没有检测到语音，未保存这次记录", "No speech was detected, so nothing was saved"));
     } else await db.run([{ sql: "UPDATE meetings SET ended = ? WHERE id = ?", params: [Date.now(), id] }]);
     live.set(null);
     tick();
@@ -137,7 +146,7 @@ export async function start(): Promise<void> {
   let why = "";
   const quiet = setInterval(() => {
     if (!live()?.on || live()?.paused || Date.now() - last < QUIET) return;
-    void notify({ id: "meeting", title: say("会议记录停了：20 分钟没有人说话", "Meeting notes stopped: nobody has spoken for 20 minutes"), body: say("前面的已经存好", "Everything so far is saved"), command: "desk" });
+    void notify({ id: "meeting", title: say("会议记录已停止：20 分钟没有人说话", "Meeting notes stopped: nobody has spoken for 20 minutes"), body: say("之前的内容已保存", "Everything so far is saved"), command: "desk" });
     void stop();
   }, 30_000);
   void Promise.all(sides.map(([who, from]) => listen(who, from).catch((error: Error) => {

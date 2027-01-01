@@ -55,13 +55,13 @@ pub fn trash(file: &Path) -> Result<PathBuf> {
         job.DeleteItem(&item, &hear).map_err(wrong)?;
         job.PerformOperations().map_err(wrong)?;
     }
-    if file.exists() { return Err(Problem::new("没能移到回收站，可能正被别的程序用着", "Couldn’t move it to the Recycle Bin. Another program may be using it")) }
+    if file.exists() { return Err(Problem::new("无法移到回收站，文件可能正被其他程序使用", "Couldn’t move it to the Recycle Bin. Another program may be using it")) }
     Ok(place.take().unwrap_or_default())
 }
 /// 放回原处。那里已经有了就不盖掉。
 pub fn back(from: &Path, to: &Path) -> Result<()> {
-    if !from.exists() { return Err(Problem::new("回收站里已经没有它了", "It’s no longer in the Recycle Bin")) }
-    if to.exists() { return Err(Problem::new("原来的地方已经有同名的文件", "There’s already a file with that name")) }
+    if !from.exists() { return Err(Problem::new("文件已不在回收站中", "The file is no longer in the Recycle Bin")) }
+    if to.exists() { return Err(Problem::new("原位置已有同名文件", "There’s already a file with that name in the original place")) }
     fs::rename(from, to)?;
     // 回收站给每个文件另记了一条：`$R…` 是文件，`$I…` 是记录
     if let Some(rest) = from.file_name().and_then(|n| n.to_str()?.strip_prefix("$R").map(str::to_owned)) { let _ = fs::remove_file(from.with_file_name(format!("$I{rest}"))); }

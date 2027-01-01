@@ -31,7 +31,7 @@ export function Timing() {
           <Scroll style={{ flex: 1 }}>
             <View style={{ paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
               <Say many={6} handle={(node) => (box = node)} />
-              <If when={timers().length} else={<Text style={{ paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, lineHeight: 19, color: page().sub }}>{say("没有在走的。写上多久和名字，按回车就开始，能同时开几个", "Nothing running. Type how long and a name, then Return. You can run several at once")}</Text>}>
+              <If when={timers().length} else={<Text style={{ paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, lineHeight: 19, color: page().sub }}>{say("没有正在运行的计时器。输入时长和名称，按回车开始，可同时运行多个", "No timers running. Type a duration and a name, then press Return. You can run several at once")}</Text>}>
                 <View style={{ paddingHorizontal: 12 }}><Each of={[...timers()].sort((a, b) => Number(b.rang ?? false) - Number(a.rang ?? false))} key={(t) => t.id}>{(t) => <Going timer={t()} />}</Each></View>
               </If>
               <Laps />
@@ -51,13 +51,13 @@ function Stage() {
   const start = () => perform(async () => { await toggleFocus(goal()); typed.set(null); });
   const c = () => clock();
   const going = () => c() !== null && c()!.end !== null;
-  const state = () => (!c() ? say(`${long(lengths().work)}，然后歇 ${long(lengths().short)}`, `${long(lengths().work)}, then a ${long(lengths().short)} break`) : `${phaseName(c()!.phase)}${going() ? "" : say("，停着", ", paused")}`);
+  const state = () => (!c() ? say(`${long(lengths().work)}，然后休息 ${long(lengths().short)}`, `${long(lengths().work)}, then a ${long(lengths().short)} break`) : `${phaseName(c()!.phase)}${going() ? "" : say("，已暂停", ", paused")}`);
   return (
     <View style={{ paddingTop: 10, gap: 14, alignItems: "center" }}>
       <Input
         autoCorrect={false}
         accessibilityLabel={say("这次要做什么", "What are you working on")}
-        placeholder={say("这次要做什么，可以不写", "What are you working on? Optional")}
+        placeholder={say("这次要做什么（选填）", "What are you working on? (optional)")}
         value={goal()}
         onChange={({ value }) => typed.set(value)}
         onBlur={() => void keep()}
@@ -70,11 +70,11 @@ function Stage() {
       </View>
       <View style={{ width: "100%", maxWidth: 320 }}><Course height={6} /></View>
       <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }}>
-        <Act strong symbol={going() ? "pause.fill" : "play.fill"} title={!c() ? say("开始专注", "Start focusing") : going() ? say("暂停", "Pause") : say("接着走", "Resume")} onPress={() => perform(() => (c() ? toggleFocus() : start()))} />
+        <Act strong symbol={going() ? "pause.fill" : "play.fill"} title={!c() ? say("开始专注", "Start focus") : going() ? say("暂停", "Pause") : say("继续", "Resume")} onPress={() => perform(() => (c() ? toggleFocus() : start()))} />
         <If when={c()}>
           <Act title={say("延长 5 分钟", "Add 5 minutes")} onPress={() => perform(moreFocus)} />
-          <Act title={say("下一段", "Skip")} onPress={() => perform(skipFocus)} />
-          <Act title={say("不做了", "Stop")} onPress={() => perform(stopFocus)} />
+          <Act title={say("跳过", "Skip")} onPress={() => perform(skipFocus)} />
+          <Act title={say("停止", "Stop")} onPress={() => perform(stopFocus)} />
         </If>
       </View>
     </View>
@@ -99,10 +99,10 @@ function Week() {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ height: 28, flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Title>{back() === 0 ? say("这周", "This week") : back() === 1 ? say("上周", "Last week") : say(`${date(start())}那周`, `Week of ${date(start())}`)}</Title>
-        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{total() ? say(`专注 ${long(Math.round(total() / 60_000) * 60_000)}`, `${long(Math.round(total() / 60_000) * 60_000)} focused`) : say("还没有专注过", "No focus time")}</Text>
-        <Act bare symbol="chevron.left" title={say("前一周", "Previous week")} disabled={back() >= WEEKS} onPress={() => turn(1)} />
-        <Act bare symbol="chevron.right" title={say("后一周", "Next week")} disabled={back() === 0} onPress={() => turn(-1)} />
+        <Title>{back() === 0 ? say("这周", "This week") : back() === 1 ? say("上周", "Last week") : say(`${date(start())} 当周`, `Week of ${date(start())}`)}</Title>
+        <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: page().sub }}>{total() ? say(`专注 ${long(Math.round(total() / 60_000) * 60_000)}`, `${long(Math.round(total() / 60_000) * 60_000)} focused`) : say("没有专注记录", "No focus time")}</Text>
+        <Act bare symbol="chevron.left" title={say("上一周", "Previous week")} disabled={back() >= WEEKS} onPress={() => turn(1)} />
+        <Act bare symbol="chevron.right" title={say("下一周", "Next week")} disabled={back() === 0} onPress={() => turn(-1)} />
       </View>
       <Sheet style={{ padding: 14, gap: 12 }}>
         <View style={{ flexDirection: "row" }}>
@@ -126,12 +126,12 @@ function Week() {
             <Each of={done().slice(0, 6)} key={(g) => g.goal}>
               {(g) => (
                 <View style={{ minHeight: 20, gap: 10, flexDirection: "row", alignItems: "center" }}>
-                  <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: g().goal ? page().text : page().sub }}>{g().goal || say("没写做什么", "No name")}</Text>
+                  <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: g().goal ? page().text : page().sub }}>{g().goal || say("未填写内容", "No name")}</Text>
                   <Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().sub }}>{long(Math.round(g().spent / 60_000) * 60_000)}</Text>
                 </View>
               )}
             </Each>
-            <If when={done().length > 6}><Text style={{ fontSize: 12, color: page().sub }}>{say(`还有 ${done().length - 6} 件`, `${done().length - 6} more`)}</Text></If>
+            <If when={done().length > 6}><Text style={{ fontSize: 12, color: page().sub }}>{say(`还有 ${done().length - 6} 项`, `${done().length - 6} more`)}</Text></If>
           </View>
         </If>
       </Sheet>
@@ -149,7 +149,7 @@ function Laps() {
   const laps = () => watch().laps.map((at, i, all) => ({ n: i + 1, took: at - (all[i - 1] ?? 0) })).reverse();
   return (
     <View style={{ gap: 6 }}>
-      <Stopwatch><If when={running()}><Act bare symbol="flag" title={say("记一圈", "Lap")} onPress={() => perform(lap)} /></If></Stopwatch>
+      <Stopwatch><If when={running()}><Act bare symbol="flag" title={say("计圈", "Lap")} onPress={() => perform(lap)} /></If></Stopwatch>
       <Each of={laps()} key={(l) => l.n}>
         {(l) => <View style={{ height: 24, paddingHorizontal: 12, flexDirection: "row", alignItems: "center" }}><Text style={{ flex: 1, fontSize: 12, color: page().sub }}>{say(`第 ${l().n} 圈`, `Lap ${l().n}`)}</Text><Text style={{ fontSize: 12, fontVariant: ["tabular-nums"], color: page().text }}>{precise(l().took)}</Text></View>}
       </Each>

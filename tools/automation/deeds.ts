@@ -1,9 +1,10 @@
 // 做一件事，返回做了什么；`dry` 只说会做什么。
-import { apps, archive, clipboard, files, say, shell, visit, why } from "atlas-sdk";
+import { apps, archive, clipboard, files, say, shell, shortcuts, visit, why } from "atlas-sdk";
+import { here } from "../shared/paths";
 import { endOf, sorted } from "./due";
 import type { Then, With } from "./rules";
 
-const last = (path: string) => path.replace(/\/+$/, "").split("/").at(-1)!;
+const last = here.nameOf;
 let known: ReturnType<typeof apps.all> | undefined;
 /** 应用叫什么；没装的是 `undefined`。刚装的，名单里没有，再问一次。 */
 async function titled(id: string): Promise<string | undefined> {
@@ -21,9 +22,8 @@ async function place(file: string, into: string, dry: boolean): Promise<string> 
     const { failed } = await files.move([{ from: file, into }]);
     if (failed[0]) throw new Error(why(failed[0].why));
   }
-  return say(`${last(file)} 放进“${last(into)}”`, `${last(file)} into ${last(into)}`);
+  return say(`将 ${last(file)} 移到“${last(into)}”`, `Move ${last(file)} to ${last(into)}`);
 }
-export const shortcuts = async () => (await shell.run("shortcutList", {}, { seconds: 20 })).out.split("\n").filter(Boolean);
 
 export async function act(then: Then, given: With, dry: boolean): Promise<string> {
   const text = then.text ?? "";
@@ -31,21 +31,21 @@ export async function act(then: Then, given: With, dry: boolean): Promise<string
   const title = async () => (await titled(id)) ?? (then.app === "{app}" && given.name ? given.name : id);
   const file = async () => {
     const [found] = given.file ? await files.info([given.file]) : [];
-    if (!found || found.gone) throw new Error(say("文件已经不在了", "The file is gone"));
+    if (!found || found.gone) throw new Error(say("文件已不存在", "The file is gone"));
     return found;
   };
   switch (then.kind) {
     case "open": {
       const name = await titled(id);
-      if (!name) throw new Error(say(`没装 ${id}`, `${id} isn’t installed`));
+      if (!name) throw new Error(say(`未安装 ${id}`, `${id} isn’t installed`));
       if (!dry) await apps.open(id);
       return say(`打开 ${name}`, `Open ${name}`);
     }
     case "quit": {
       const name = await title();
-      if (!(await isOpen(id))) return say(`${name} 没开着`, `${name} isn’t running`);
+      if (!(await isOpen(id))) return say(`${name} 未运行`, `${name} isn’t running`);
       // 客气地退出：没保存的它会自己问，那就还没退
-      if (!dry && !(await apps.quit(id))) return say(`请 ${name} 退出了，它还没退`, `Asked ${name} to quit. It’s still open`);
+      if (!dry && !(await apps.quit(id))) return say(`已请求退出 ${name}，但它仍在运行`, `Asked ${name} to quit. It’s still open`);
       return say(`退出 ${name}`, `Quit ${name}`);
     }
     case "hide": {
@@ -56,47 +56,46 @@ export async function act(then: Then, given: With, dry: boolean): Promise<string
     case "url": {
       // 填进网址里的先编码，填不出别的东西来
       const target = text.trim().replaceAll("{text}", encodeURIComponent(given.text ?? "")).replaceAll("{file}", given.file ?? "");
-      const to = target.includes("://") || target.startsWith("mailto:") || /^[/~]/.test(target) ? target : `https://${target}`;
-      if (!dry && !(await visit(to))) throw new Error(say(`打不开 ${to}`, `Couldn’t open ${to}`));
+      const to = target.includes("://") || target.startsWith("mailto:") || /^[/~]/.test(target) || (here.windows && /^([a-z]:)?\\|^[a-z]:\//i.test(target)) ? target : `https://${target}`;
+      if (!dry && !(await visit(to))) throw new Error(say(`无法打开 ${to}`, `Couldn’t open ${to}`));
       return say(`打开 ${to}`, `Open ${to}`);
     }
     case "shortcut": {
-      if (!(await shortcuts()).includes(text)) throw new Error(say(`没有叫“${text}”的快捷指令`, `There’s no shortcut named “${text}”`));
-      if (!dry) {
-        const { code, err } = await (given.file ? shell.run("shortcutWith", { name: text, file: given.file }, { seconds: 600 }) : shell.run("shortcut", { name: text }, { seconds: 600 }));
-        if (code) throw new Error(err.trim() || say(`快捷指令“${text}”出错了`, `The shortcut “${text}” failed`));
-      }
-      return say(`运行快捷指令“${text}”`, `Run the shortcut “${text}”`);
+      // 按编号认，改了名字也找得到
+      const name = (await shortcuts.list()).find((one) => one.id === text)?.name;
+      if (!name) throw new Error(say(`“快捷指令”中已没有“${then.title ?? ""}”`, `“${then.title ?? ""}” is no longer in Shortcuts`));
+      if (!dry) await shortcuts.run(text, { ...(given.file ? { files: [given.file] } : given.text ? { text: given.text } : {}), seconds: 600 });
+      return say(`运行快捷指令“${name}”`, `Run the shortcut “${name}”`);
     }
     case "script": {
       const lines = text.split("\n").filter(Boolean).length;
       if (dry) return say(`运行脚本，共 ${lines} 行`, `Run a script of ${lines} lines`);
       // 触发带来的内容走环境变量，不拼进脚本里
-      const { code, out, err } = await shell.script({ text }, { env: { ATLAS_FILE: given.file ?? "", ATLAS_APP: given.app ?? "", ATLAS_TEXT: given.text ?? "" }, seconds: 600 });
+      const { code, out, err } = await shell.script(here.windows ? { text, with: "powershell" } : { text }, { env: { ATLAS_FILE: given.file ?? "", ATLAS_APP: given.app ?? "", ATLAS_TEXT: given.text ?? "" }, seconds: 600 });
       const said = `${out}\n${err}`.trim().split("\n").at(-1)!;
-      if (code) throw new Error(said || say(`脚本出错（${code}）`, `The script failed (${code})`));
-      return said.slice(0, 200) || say("脚本做完了", "Script finished");
+      if (code) throw new Error(said || say(`脚本运行失败（${code}）`, `The script failed (${code})`));
+      return said.slice(0, 200) || say("脚本已完成", "Script finished");
     }
     case "move": return place((await file()).path, text, dry);
     case "sort": {
       const one = await file();
-      if (one.folder && endOf(one.name) !== "app") return say(`${one.name} 是文件夹，不动`, `${one.name} is a folder. Left alone`);
+      if (one.folder && endOf(one.name) !== "app") return say(`${one.name} 是文件夹，已跳过`, `${one.name} is a folder, so it was skipped`);
       return place(one.path, `${one.path.slice(0, -one.name.length)}${say(...sorted(one.name))}`, dry);
     }
     case "unzip": {
       const { path, name } = await file();
       if (dry) {
         await archive.list(path); // 不是压缩包的，这时就说
-        return say(`解开 ${name}`, `Unpack ${name}`);
+        return say(`解压 ${name}`, `Extract ${name}`);
       }
       const { path: to } = await archive.unpack(path);
-      return say(`解开到“${last(to)}”`, `Unpacked to ${last(to)}`);
+      return say(`已解压到“${last(to)}”`, `Extracted to ${last(to)}`);
     }
-    default: throw new Error(say("不认识这件事", "Unknown action"));
+    default: throw new Error(say("无法识别的操作", "Unknown action"));
   }
 }
 /** 去掉追踪参数以后放回剪贴板。Atlas 自己写的不会再触发自己。 */
 export async function copy(text: string, dry: boolean): Promise<string> {
   if (!dry) await clipboard.write({ text });
-  return say("去掉了追踪参数", "Tracking removed");
+  return say("已移除跟踪参数", "Tracking removed");
 }

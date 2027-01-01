@@ -93,7 +93,7 @@ function Tile(props: { preset: Preset }) {
           <Text style={{ flex: 1, fontSize: 12, numberOfLines: 1, color: ready(one()) ? pageColors().text : pageColors().sub }}>{state(one())}</Text>
         </View>
       </View>
-      <If when={joinedOf(one())}><Symbol name="checkmark.circle.fill" size={14} color="#30A46C" or="✓" /></If>
+      <If when={joinedOf(one())}><Symbol name="checkmark.circle.fill" size={14} color="#30A46C" /></If>
     </View>
   );
 }

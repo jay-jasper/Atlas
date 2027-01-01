@@ -41,7 +41,7 @@ final class CardView: NSView, NSDraggingSource {
     let image: CGImage
     var said: String { didSet { speak(); describe() } }
     var wrong = false
-    var noun = say("刚截的图", "Your capture")
+    var noun = say("新截图", "New capture")
     /// 鼠标停在上面，按钮才出来。
     var aimed = false { didSet { if aimed { fresh = false }; (row.isHidden, close.isHidden, needsDisplay) = (!aimed, !aimed, true) } }
     var file: () -> URL
@@ -213,7 +213,7 @@ final class Cards {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let card = Card(view, panel, shot, mouseScreen)
         press = { [weak self, weak card] key in if let card { self?.press(key, card) } }
-        if shot.film != nil { view.noun = say("刚录的", "Your recording") }
+        if shot.film != nil { view.noun = say("新录像", "New recording") }
         view.file = { [weak card] in card?.shot.file ?? shot.file }
         view.moved = { [weak self, weak card] in self?.aim(card) }
         view.left = { [weak self, weak card] in if self?.aimed === card { self?.aim(nil) } }
@@ -236,7 +236,7 @@ final class Cards {
     func back() throws {
         if !all.isEmpty { unfold(); return all.forEach(count) }
         guard let data = try? Data(contentsOf: lastFile), let last = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let path = last["file"] as? String, FileManager.default.fileExists(atPath: path) else {
-            throw Problem("刚才那张已经不在了", "The last capture is gone")
+            throw Problem("上次的截图已不存在", "The last capture no longer exists")
         }
         try add(CardShot(file: URL(fileURLWithPath: path), kept: last["kept"] as? Bool ?? false, frame: last["frame"] as? [Double] ?? [], said: ""))
     }
@@ -248,12 +248,12 @@ final class Cards {
         let film = card.shot.film != nil
         let known: [(key: String, symbol: String, name: String)] = [
             ("c", "doc.on.doc", say("复制", "Copy")),
-            card.shot.kept ? ("s", "folder", say("在访达显示", "Show in Finder")) : ("s", "square.and.arrow.down", say("保存", "Save")),
+            card.shot.kept ? ("s", "folder", say("在访达中显示", "Show in Finder")) : ("s", "square.and.arrow.down", say("保存", "Save")),
             film ? ("a", "slider.horizontal.below.rectangle", say("剪辑", "Edit")) : ("a", "pencil.tip.crop.circle", say("标注", "Annotate")), ("p", "pin", say("贴在屏幕上", "Pin to screen")), ("u", "icloud.and.arrow.up", say("上传", "Upload")),
             ("d", "trash", say("移到废纸篓", "Move to Trash")),
         ].filter { !film || !"pu".contains($0.0) }
         let more = known.filter { $0.key != "u" || buttons.contains("u") }.map { ($0.name, $0.key, $0.symbol) }
-        card.view.choices = more.dropLast() + [film ? (say("播放", "Play"), "v", "play") : (say("看大图", "View larger"), "v", "arrow.up.left.and.arrow.down.right"), ("", "", ""), (say("收起", "Dismiss"), "x", "xmark"), (say("全部收起", "Dismiss all"), "all", "xmark.square"), ("", "", "")] + more.suffix(1)
+        card.view.choices = more.dropLast() + [film ? (say("播放", "Play"), "v", "play") : (say("查看大图", "View larger"), "v", "arrow.up.left.and.arrow.down.right"), ("", "", ""), (say("收起", "Dismiss"), "x", "xmark"), (say("全部收起", "Dismiss all"), "all", "xmark.square"), ("", "", "")] + more.suffix(1)
         card.view.put(buttons.compactMap { key in known.first { $0.key == String(key) } }) { [weak self, weak card] key in if let card { self?.press(key, card) } }
     }
     /// 新的一来，旧的往里让；屏幕放不下的收掉最旧的。
@@ -389,7 +389,7 @@ final class Cards {
                 card.shot.kept = true
                 remember(card.shot)
                 dress(card)
-                done(say("已存好", "Saved"))
+                done(say("已保存", "Saved"))
             case "a", "p", "u":
                 close(card)
                 ask(key, card.shot)
@@ -428,7 +428,7 @@ final class StripView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(words)
-        toolTip = say("点一下放回来", "Click to bring them back")
+        toolTip = say("点击展开", "Click to expand")
     }
     required init?(coder: NSCoder) { nil }
     private var words: String { say("\(count) 张截图", count == 1 ? "1 capture" : "\(count) captures") }
@@ -438,7 +438,7 @@ final class StripView: NSView {
     override func mouseUp(with _: NSEvent) { open() }
     override func menu(for _: NSEvent) -> NSMenu? {
         let menu = NSMenu()
-        menu.addItem(Choice(say("放回来", "Bring back"), "arrow.up.square", open))
+        menu.addItem(Choice(say("展开", "Expand"), "arrow.up.square", open))
         menu.addItem(Choice(say("全部收起", "Dismiss all"), "xmark.square", close))
         return menu
     }

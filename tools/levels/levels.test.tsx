@@ -22,5 +22,5 @@ test("一打开就听；换麦克风停掉旧的；听不了写出来", async ()
   expect(app.count("-∞ dBTP")).toBe(2);
   refuse = true;
   await app.press("role:radio[麦克风]");
-  await app.waitFor("系统没让 Atlas 用麦克风。到“设置 › 隐私和安全性 › 麦克风”里打开");
+  await app.waitFor("系统不允许 Atlas 使用麦克风。请在“设置 › 隐私和安全性 › 麦克风”中打开");
 });

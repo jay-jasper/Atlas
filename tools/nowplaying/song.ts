@@ -29,7 +29,7 @@ export function card(n: Now): Activity {
   const playing = (n.rate ?? 0) > 0;
   return {
     id: "song", title: n.title!, quiet: true, command: "show",
-    note: [playing ? "" : say("暂停了", "Paused"), n.artist].filter(Boolean).join("  "),
+    note: [playing ? "" : say("已暂停", "Paused"), n.artist].filter(Boolean).join("  "),
     // 倍速放的数不准，就不写放到哪了
     ...(n.rate === 1 && n.at != null && n.when ? { since: Math.round((n.when - n.at) * 1000) } : {}),
     ...(n.thumb || n.from?.icon ? { image: n.thumb || n.from!.icon! } : {}),

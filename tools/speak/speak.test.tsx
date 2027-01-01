@@ -42,7 +42,7 @@ test("排队：念完接着下一篇，插进来的先念，排着的还在", as
   const { app, said, toasts, run, last } = await start();
   await run("read", { text: "甲。" });
   await run("add", { text: "乙。" });
-  expect(toasts).toEqual(["排上了，前面还有 1 篇"]);
+  expect(toasts).toEqual(["已加入队列，前面还有 1 篇"]);
   await run("read", { text: "丙。" });
   expect(said.map((one) => one.lines[0])).toEqual(["甲。", "丙。"]);
   last().done();
@@ -50,7 +50,7 @@ test("排队：念完接着下一篇，插进来的先念，排着的还在", as
   expect(said.at(-1)!.lines[0]).toBe("乙。");
   await run("stop");
   await run("stop");
-  expect([said.length, toasts.at(-1)]).toEqual([3, "没有在朗读"]);
+  expect([said.length, toasts.at(-1)]).toEqual([3, "当前没有朗读内容"]);
 });
 test("能力程序断了，从那一句接着念；没有字的说一声", async () => {
   const { app, said, toasts, run, last, line } = await start("……");
@@ -60,5 +60,5 @@ test("能力程序断了，从那一句接着念；没有字的说一声", async
   await app.wait(40);
   expect(said.map((one) => one.from)).toEqual([0, 1]);
   await run("clip");
-  expect(toasts).toEqual(["没有能念的文字"]);
+  expect(toasts).toEqual(["没有可朗读的文字"]);
 });

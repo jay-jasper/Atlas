@@ -12,6 +12,6 @@ test("名字和时间", () => {
 });
 test("选过的设备拔掉了也列着", () => {
   const all = [{ id: "a", name: "内建麦克风" }];
-  expect(choices(all, "不录", "").map((c) => c.title)).toEqual(["不录", "内建麦克风"]);
-  expect(choices(all, "不录", "b").map((c) => c.value)).toEqual(["", "a", "b"]);
+  expect(choices(all, "关闭", "").map((c) => c.title)).toEqual(["关闭", "内建麦克风"]);
+  expect(choices(all, "关闭", "b").map((c) => c.value)).toEqual(["", "a", "b"]);
 });

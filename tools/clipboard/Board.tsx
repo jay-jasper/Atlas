@@ -121,14 +121,14 @@ function placesMenu({ scope, choose, sources, groups }: ScopeProps): MenuItem[] 
   }] : [];
   return [
     ...pick(say("分组", "Group"), "group", say("所有分组", "All groups"), groups.map((one) => ({ value: one.id, title: one.name }))),
-    ...pick(say("来源", "Copied from"), "source", say("所有应用", "All apps"), sources.map((one) => ({ value: one.source, title: one.name || say("不知道", "Unknown") }))),
+    ...pick(say("来源", "Copied from"), "source", say("所有应用", "All apps"), sources.map((one) => ({ value: one.source, title: one.name || say("未知", "Unknown") }))),
     ...pick(say("时间", "When"), "when", say("不限时间", "Any time"), WHENS.map((value) => ({ value, title: WHEN_NAMES[value]() }))),
   ];
 }
 /** 分组、来源、时间里现在筛着的，写它的名字；几样一起就写几样。 */
 function placeName({ scope, sources, groups }: ScopeProps): string {
   const names = [groups.find((one) => one.id === scope.group)?.name, sources.find((one) => one.source === scope.source)?.name, scope.when && WHEN_NAMES[scope.when]()].filter(Boolean);
-  return names.length > 1 ? say(`筛了 ${names.length} 样`, `${names.length} filters`) : (names[0] ?? "");
+  return names.length > 1 ? say(`${names.length} 个筛选条件`, `${names.length} filters`) : (names[0] ?? "");
 }
 
 /** 只看哪些，用系统菜单选。 */
@@ -137,7 +137,7 @@ function Kinds(props: ScopeProps) {
   return (
     <View
       role="button"
-      accessibilityLabel={say(`只看：${name()}`, `Showing: ${name()}`)}
+      accessibilityLabel={say(`仅显示：${name()}`, `Showing: ${name()}`)}
       onPress={() => void Menu.popup([
         ...FILTERS.map((value) => ({ label: KIND_NAMES[value](), checked: value === props.scope.kind, onSelect: () => props.choose(value === "all" ? { kind: "all" } : { ...props.scope, kind: value }) })),
         { type: "separator" }, ...placesMenu(props),
@@ -153,7 +153,7 @@ function Kinds(props: ScopeProps) {
 function Chips(props: ScopeProps) {
   const chip = (on: boolean) => ({ height: 28, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: on ? accent() : colors().selected }) as const;
   return (
-    <View role="group" accessibilityLabel={say("只看哪些", "Filter")} style={{ flexDirection: "row", gap: 6 }}>
+    <View role="group" accessibilityLabel={say("筛选", "Filter")} style={{ flexDirection: "row", gap: 6 }}>
       <Each of={FILTERS.slice(1)}>
         {(value) => {
           const on = () => props.scope.kind === value();
@@ -276,10 +276,10 @@ function Big(props: { item: Item }) {
   const tall = Math.min(Math.max(item.width && item.height ? (INSIDE * item.height) / item.width : 185, 60), 210);
   const facts = () => [
     [say("来自", "From"), item.sourceName],
-    [say("大小", "Size"), item.kind === "image" ? `${item.width} × ${item.height}${say("，", ", ")}${bytes(item.size)}` : hasText(item) ? say(`${text()?.length ?? 0} 个字`, `${text()?.length ?? 0} characters`) : bytes(item.size)],
+    [say("大小", "Size"), item.kind === "image" ? `${item.width} × ${item.height}${say("，", ", ")}${bytes(item.size)}` : hasText(item) ? say(`${text()?.length ?? 0} 个字符`, `${text()?.length ?? 0} characters`) : bytes(item.size)],
     [say("时间", "Copied"), ago(item.at)],
-    ...(hasText(item) && isSecret(item.text) && !isOpen(item.id) ? [[say("像是密钥", "Looks secret"), say("⌘K 里能显示", "Show it from ⌘K")]] : []),
-    ...(item.ocr ? [[say("图中文字", "Text in it"), say("能搜到，⌘T 复制", "Searchable. ⌘T copies it")]] : []),
+    ...(hasText(item) && isSecret(item.text) && !isOpen(item.id) ? [[say("疑似密钥", "Possible secret"), say("可在 ⌘K 中显示", "Show it from ⌘K")]] : []),
+    ...(item.ocr ? [[say("图片文字", "Text in image"), say("可搜索，按 ⌘T 复制", "Searchable. Press ⌘T to copy")]] : []),
   ].filter(([, value]) => value) as [string, string][];
   return (
     <View>
@@ -297,7 +297,7 @@ function Big(props: { item: Item }) {
               {(file) => (
                 <View style={{ paddingHorizontal: 4, paddingVertical: 4 }}>
                   <Text style={{ fontSize: 13, color: colors().text }}>{file().path}</Text>
-                  <If when={!file().exists}><Small>{say("原文件已不在", "The file is gone")}</Small></If>
+                  <If when={!file().exists}><Small>{say("原文件已不存在", "The file is gone")}</Small></If>
                 </View>
               )}
             </Each>
@@ -316,7 +316,7 @@ function Big(props: { item: Item }) {
       </View>
       <View style={{ marginTop: 10, paddingTop: 9, paddingHorizontal: 4, borderTopWidth: 1, borderColor: colors().selected, flexDirection: "row", justifyContent: "space-between" }}>
         <Small>{say("回车 粘贴", "↩ Paste")}</Small>
-        <Small>{say("⌘回车 只复制", "⌘↩ Copy only")}</Small>
+        <Small>{say("⌘回车 仅复制", "⌘↩ Copy only")}</Small>
         <Small>{say("⌘K 更多", "⌘K More")}</Small>
       </View>
     </View>

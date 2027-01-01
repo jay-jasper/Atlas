@@ -5,26 +5,64 @@
     "en": "Fast desktops"
   },
   "summary": {
-    "zh": "在几个桌面之间马上切换，不等动画，还能起名字",
+    "zh": "在多个桌面之间立即切换，无需等待动画，还可以为桌面命名",
     "en": "Jump between desktops without the slide, and give them names"
   },
   "about": {
-    "zh": "开了几个桌面，用系统的方式要一个一个滑过去等动画。这里打名字或编号就到，也能左右切、回到刚才那个。\n\n给桌面起名字，例如“写代码”“开会”，菜单栏可以显示现在在哪个，默认不显示。\n\n苹果没有给切换桌面留公开的接口，这个工具用的是系统内部的办法，系统大更新以后可能要等工具更新。切不过去时会退回系统自己的快捷键。几块屏时，切的是鼠标所在的那块。",
-    "en": "With several desktops open, macOS makes you slide through them one at a time. Here you type a name or number and you’re there. You can also step left and right, or go back to the last one.\n\nGive desktops names such as “Code” or “Meetings”. The menu bar can show where you are; that’s off by default.\n\nApple has no public way to switch desktops, so this relies on how macOS works inside. After a big macOS update it may need an update too. If a switch doesn’t work, it falls back to the system’s own shortcut. With several displays, it switches the one your pointer is on."
+    "zh": "打开多个桌面时，用系统自带的方式需要逐个滑动并等待动画。在这里输入名称或编号即可直接到达，也可以左右切换或返回上一个桌面。\n\n可以为桌面命名，例如“写代码”“开会”。菜单栏可以显示当前桌面，默认不显示。\n\n苹果没有提供切换桌面的公开接口，此工具使用的是系统内部的方式，系统大版本更新后可能需要等待工具更新。无法切换时，会改用系统自带的快捷键。使用多个显示器时，切换的是指针所在的显示器。",
+    "en": "With several desktops open, macOS makes you slide through them one at a time. Here, type a name or number to go straight there. You can also step left and right, or go back to the last one.\n\nGive desktops names such as “Code” or “Meetings”. The menu bar can show where you are; that’s off by default.\n\nApple has no public way to switch desktops, so this relies on how macOS works inside. After a big macOS update it may need an update too. If a switch doesn’t work, it falls back to the system’s own shortcut. With several displays, it switches the one your pointer is on."
   },
   "version": "1.0.0",
-  "atlasApi": "1.2",
+  "atlasApi": "1.9",
   "category": "desktop",
   "platforms": [
     "macos"
   ],
   "color": "indigo",
   "background": true,
+  "menuBar": {
+    "icon": "assets/bar.svg",
+    "note": {
+      "zh": "旁边显示当前桌面的名称或编号。点击或右键点击可以查看各个桌面并切换，也可以为当前桌面命名",
+      "en": "Shows the current desktop’s name or number. Click or right-click to see your desktops and switch, or to name the current one"
+    },
+    "menu": [
+      {
+        "command": "left",
+        "symbol": "arrow.left"
+      },
+      {
+        "command": "right",
+        "symbol": "arrow.right"
+      },
+      {
+        "command": "back",
+        "symbol": "arrow.uturn.backward"
+      },
+      "-",
+      {
+        "command": "name",
+        "title": {
+          "zh": "命名当前桌面…",
+          "en": "Name this desktop…"
+        },
+        "symbol": "pencil"
+      },
+      {
+        "command": "list",
+        "title": {
+          "zh": "前往桌面…",
+          "en": "Go to a desktop…"
+        },
+        "symbol": "magnifyingglass"
+      }
+    ]
+  },
   "commands": [
     {
       "id": "list",
       "title": {
-        "zh": "去哪个桌面",
+        "zh": "前往桌面",
         "en": "Go to a desktop"
       },
       "mode": "view",
@@ -41,7 +79,7 @@
     {
       "id": "left",
       "title": {
-        "zh": "左边的桌面",
+        "zh": "左侧桌面",
         "en": "Desktop on the left"
       },
       "icon": "assets/left.svg",
@@ -57,7 +95,7 @@
     {
       "id": "right",
       "title": {
-        "zh": "右边的桌面",
+        "zh": "右侧桌面",
         "en": "Desktop on the right"
       },
       "icon": "assets/right.svg",
@@ -73,8 +111,8 @@
     {
       "id": "back",
       "title": {
-        "zh": "回到刚才的桌面",
-        "en": "Back to the last desktop"
+        "zh": "返回上一个桌面",
+        "en": "Go back to the last desktop"
       },
       "icon": "assets/back.svg",
       "keywords": [
@@ -89,7 +127,7 @@
     {
       "id": "name",
       "title": {
-        "zh": "给这个桌面起名字",
+        "zh": "命名当前桌面",
         "en": "Name this desktop"
       },
       "mode": "view",
@@ -104,25 +142,10 @@
       ]
     }
   ],
-  "settings": [
-    {
-      "id": "bar",
-      "type": "switch",
-      "default": false,
-      "title": {
-        "zh": "在菜单栏显示现在的桌面",
-        "en": "Show the current desktop in the menu bar"
-      },
-      "note": {
-        "zh": "点它也能切",
-        "en": "Click it to switch"
-      }
-    }
-  ],
   "permissions": {
-    "program": {
-      "zh": "看有哪几个桌面，替你做切换的手势，要“辅助功能”权限",
-      "en": "Sees which desktops exist and makes the switching gesture for you. Needs Accessibility access"
+    "windows.control": {
+      "zh": "查看有哪些桌面、当前位于哪个桌面，并切换到你选择的桌面。切换需要“辅助功能”权限",
+      "en": "Sees which desktops exist and which one you’re on, and switches to the one you choose. Switching needs Accessibility access"
     }
   }
 }

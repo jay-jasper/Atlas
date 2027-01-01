@@ -1,9 +1,12 @@
 // 系统词典：查一个词、念出来。小窗、查词典、翻译台都用它。不联网。
 import { AtlasError, language, speech } from "atlas-sdk";
 import { effect, signal, Text, View } from "nsh";
+import { WINDOWS } from "../shared/models";
 import { type Entry, parse } from "./entry";
 
+/** 系统词典只有 Mac 有，别处当作没有这个词。 */
 export async function lookUp(word: string): Promise<Entry | null> {
+  if (WINDOWS) return null;
   const text = await language.define(word);
   return text === null ? null : parse(text);
 }

@@ -291,15 +291,15 @@ function PageIcon(props: { name: string }) {
 
 /** 后退、前进。 */
 function Steps() {
-  const one = (by: number, name: "main.back" | "main.forward", symbol: string, or: string) => (
+  const one = (by: number, name: "main.back" | "main.forward", symbol: string) => (
     <View role="button" accessibilityLabel={t(name)} disabled={!canStep(by)} onPress={() => stepPage(by)} hoverStyle={{ backgroundColor: pageColors().selected }} disabledStyle={{ opacity: 0.35 }} style={{ width: 30, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" }}>
-      <Symbol name={symbol} size={12} color={pageColors().text} or={or} />
+      <Symbol name={symbol} size={12} color={pageColors().text} />
     </View>
   );
   return (
     <View style={{ flexDirection: "row", padding: 2, borderRadius: 15, backgroundColor: pageColors().water }}>
-      {one(-1, "main.back", "chevron.left", "‹")}
-      {one(1, "main.forward", "chevron.right", "›")}
+      {one(-1, "main.back", "chevron.left")}
+      {one(1, "main.forward", "chevron.right")}
     </View>
   );
 }

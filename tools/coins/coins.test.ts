@@ -96,11 +96,11 @@ test("换算：先到欧元再到要的钱；没有汇率就整个退回美元�
 test("汇率的话：没问到先不说，没有、过时才说，提醒受影响也说", () => {
   const old = { ...table, date: "2026-12-10", old: true };
   expect([rateTroubleOf("CNY", [], undefined, now), rateTroubleOf("CNY", ["USD"], table, now), rateTroubleOf("USD", ["USD"], old, now), rateTroubleOf("USD", [], null, now)]).toEqual([null, null, null, null]);
-  expect(rateTroubleOf("CNY", [], null, now)).toBe("没取到人民币的汇率，先显示美元");
-  expect(rateTroubleOf("JPY", ["CNY"], table, now)).toBe("没取到日元的汇率，先显示美元");
-  expect(rateTroubleOf("USD", ["CNY", "CNY"], null, now)).toBe("按人民币设的提醒，要等有了汇率才会响");
-  expect(rateTroubleOf("CNY", [], old, now)).toBe("汇率还是 12 月 10 日的，旧了，换成人民币的价可能不准");
-  expect(rateTroubleOf("USD", ["CNY"], { ...old, date: "2025-12-10" }, now)).toBe("汇率还是 2025 年 12 月 10 日的，旧了，按人民币设的提醒可能不准");
+  expect(rateTroubleOf("CNY", [], null, now)).toBe("无法获取人民币的汇率，暂时显示美元");
+  expect(rateTroubleOf("JPY", ["CNY"], table, now)).toBe("无法获取日元的汇率，暂时显示美元");
+  expect(rateTroubleOf("USD", ["CNY", "CNY"], null, now)).toBe("以人民币设置的提醒，获取汇率后才会生效");
+  expect(rateTroubleOf("CNY", [], old, now)).toBe("汇率停留在 12 月 10 日，已过期，换算为人民币的价格可能不准确");
+  expect(rateTroubleOf("USD", ["CNY"], { ...old, date: "2025-12-10" }, now)).toBe("汇率停留在 2025 年 12 月 10 日，已过期，以人民币设置的提醒可能不准确");
 });
 test("提醒按自己的钱判断：没汇率不响，写了别的钱的符号不认", () => {
   const one = (more: Partial<Alert>): Alert => ({ id: "a", coin: "btc", price: 600, above: true, since: 0, on: true, ...more });

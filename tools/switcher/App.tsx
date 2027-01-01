@@ -35,7 +35,7 @@ function Windows() {
     }
   };
   void load();
-  const where = (w: SomeWindow) => ({ here: "", hidden: say("，已隐藏", ", hidden"), minimized: say("，已最小化", ", minimized"), away: say("，在别的桌面", ", on another desktop"), full: say("，全屏", ", full screen"), empty: "" })[w.spot];
+  const where = (w: SomeWindow) => ({ here: "", hidden: say("，已隐藏", ", hidden"), minimized: say("，已最小化", ", minimized"), away: say("，在其他桌面", ", on another desktop"), full: say("，全屏", ", full screen"), empty: "" })[w.spot];
   return (
     <List<SomeWindow>
       items={(all() ?? []).filter((w) => w.find.includes(searchText().trim().toLowerCase()))}
@@ -45,12 +45,12 @@ function Windows() {
       detail={(w) => (w.spot === "empty" ? say("没有窗口", "No windows") : `${w.name}${where(w)}`)}
       icon={(w) => <Image src={w.icon} style={{ width: 24, height: 24 }} />}
       selectFirst={searchText() !== ""}
-      placeholder={say("找一个窗口，中文名可以打拼音", "Find a window")}
-      empty={all() === null ? "" : failed() ? say(`列不出窗口：${failed()}`, `Couldn’t list windows: ${failed()}`) : away() ? say("没有找到", "Nothing found") : say("没有找到。别的桌面上的没有列，在设置里打开", "Nothing found. Windows on other desktops are left out; turn them on in settings")}
+      placeholder={say("查找窗口，中文名支持拼音", "Find window")}
+      empty={all() === null ? "" : failed() ? say(`无法列出窗口：${failed()}`, `Couldn’t list windows: ${failed()}`) : away() ? say("没有找到", "Nothing found") : say("没有找到。其他桌面的窗口未列出，可在设置里打开。", "Nothing found. Windows on other desktops aren’t included. You can turn them on in settings.")}
       actions={(w) => [
-        { title: w.spot === "empty" ? say("打开它", "Open it") : say("切过去", "Switch to it"), run: async () => { closePanel(); await windows.go(w.id); } },
+        { title: w.spot === "empty" ? say("打开", "Open") : say("切换", "Switch"), run: async () => { closePanel(); await windows.go(w.id); } },
         // 别的桌面上的，应用不报给别人，关不了；没有窗口的没得关
-        ...(w.spot === "away" || w.spot === "full" || w.spot === "empty" ? [] : [{ title: say("关掉它", "Close it"), shortcut: "mod+backspace", run: async () => { await windows.close(w.id); setTimeout(() => void load(), 300); } }]),
+        ...(w.spot === "away" || w.spot === "full" || w.spot === "empty" ? [] : [{ title: say("关闭", "Close"), shortcut: "mod+backspace", run: async () => { await windows.close(w.id); setTimeout(() => void load(), 300); } }]),
       ]}
     />
   );
@@ -59,7 +59,7 @@ function Windows() {
 async function toggleDock(): Promise<void> {
   const on = setting("dock") !== true;
   await saveSetting("dock", on);
-  toast(on ? say("程序坞预览开了，把鼠标停在图标上看看", "Dock previews are on. Rest the pointer on an icon") : say("程序坞预览关了", "Dock previews are off"));
+  toast(on ? say("程序坞预览已打开，将鼠标停在图标上即可查看", "Dock previews are on. Rest the pointer on an icon to see its windows.") : say("程序坞预览已关闭", "Dock previews are off"));
 }
 
 tool({
