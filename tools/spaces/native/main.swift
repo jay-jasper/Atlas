@@ -50,7 +50,7 @@ enum Swipe {
         return event
     }
     private static func post(phase: Int64, right: Bool) -> Bool {
-        guard let event = event(30) else { return false }
+        guard let event = Self.event(30) else { return false }
         event.setIntegerValueField(field(110), value: 23)
         event.setIntegerValueField(field(132), value: phase)
         event.setIntegerValueField(field(123), value: 1)

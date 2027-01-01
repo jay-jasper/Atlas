@@ -11,7 +11,7 @@ use std::{
 use serde_json::{Value, json};
 use windows::{
     Win32::{
-        Foundation::{FILETIME, HWND, LPARAM, RECT, SIZE, WPARAM},
+        Foundation::{FILETIME, HWND, LPARAM, RECT, SIZE, STILL_ACTIVE, WPARAM},
         Graphics::{
             Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute},
             Gdi::{BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC},
@@ -267,6 +267,13 @@ fn exactly(one: &One, rights: PROCESS_ACCESS_RIGHTS) -> Option<Held> {
     let [born, end, system, user] = &mut times;
     // SAFETY: 四个都是自己的
     unsafe { GetProcessTimes(process.0, born, end, system, user) }.ok()?;
+    // 已经退出的，只要还有谁拿着它的句柄就照样打得开
+    let mut code = 0;
+    // SAFETY: 句柄还开着
+    unsafe { GetExitCodeProcess(process.0, &mut code) }.ok()?;
+    if code != STILL_ACTIVE.0 as u32 {
+        return None;
+    }
     ((u64::from(times[0].dwHighDateTime) << 32 | u64::from(times[0].dwLowDateTime)) == one.born).then_some(process)
 }
 /// 强制结束。没保存的会丢，所以只在用户说了强制时用。

@@ -103,7 +103,7 @@ enum Programs {
     }
     /// 请它退出。`app` 是整个应用，和用户按 ⌘Q 一样，它还能问要不要保存；不是就发信号。最多等三秒，还在就是 `false`。
     static func quit(_ job: Job) throws -> Any {
-        guard let one = one(job.data) else { throw Trouble("gone:") }
+        guard let one = Self.one(job.data) else { throw Trouble("gone:") }
         // 已经没了，或者编号给了别的程序
         guard started(one.pid) == one.started else { return true }
         try mayTouch(one.pid)

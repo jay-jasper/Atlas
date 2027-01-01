@@ -475,7 +475,10 @@ mod tests {
     #[test]
     fn reads_versions_and_signatures() {
         let system = PathBuf::from(programs::windows_folder()).join("System32");
-        assert!(programs::version(&system.join("kernel32.dll")).unwrap().starts_with("10.0."));
+        let version = programs::version(&system.join("kernel32.dll")).unwrap();
+        let parts: Vec<u32> = version.split('.').map(|part| part.parse().unwrap()).collect();
+        // 没在清单里写明支持 Windows 10 的程序（测试程序就是）问系统自己的文件，前两段会被系统换成 6.2，第三段还是真的
+        assert!(parts.len() == 4 && matches!(parts[..2], [10, 0] | [6, 2 | 3]) && parts[2] >= 10240, "{version}");
         assert_eq!(signer(Path::new(r"C:\没有.exe")), None);
     }
 }

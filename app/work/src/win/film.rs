@@ -44,7 +44,6 @@ mod late {
         "mfplat.dll" MFCreateAttributes(made: *mut *mut c_void, many: u32);
         "mfplat.dll" MFCreateMediaType(made: *mut *mut c_void);
         "mfplat.dll" MFCreateFile(access: i32, open: i32, flags: i32, path: PCWSTR, made: *mut *mut c_void);
-        "mfplat.dll" MFGetStrideForBitmapInfoHeader(format: u32, width: u32, stride: *mut i32);
         "mfreadwrite.dll" MFCreateSourceReaderFromByteStream(from: *mut c_void, options: *mut c_void, made: *mut *mut c_void);
         "mfreadwrite.dll" MFCreateSourceReaderFromMediaSource(from: *mut c_void, options: *mut c_void, made: *mut *mut c_void);
         "mfreadwrite.dll" MFCreateSinkWriterFromURL(path: PCWSTR, stream: *mut c_void, options: *mut c_void, made: *mut *mut c_void);
@@ -185,7 +184,7 @@ pub fn next(reader: &IMFSourceReader, stream: u32) -> Sys<Got> {
     unsafe { reader.ReadSample(stream, 0, Some(&mut got.stream), Some(&mut got.flags), Some(&mut got.time), Some(&mut got.sample)) }?;
     Ok(got)
 }
-/// 现在给的画面多大，一行多少字节（负的是倒着放）。
+/// 现在给的画面多大，一行多少字节（负的是倒着放）。只在缓冲区自己说不清时才用得上，见 `rows`。
 pub fn shape(reader: &IMFSourceReader, stream: u32) -> Sys<((u32, u32), i32)> {
     // SAFETY: 只读几个数
     unsafe {
@@ -193,14 +192,26 @@ pub fn shape(reader: &IMFSourceReader, stream: u32) -> Sys<((u32, u32), i32)> {
         let size = apart(now.GetUINT64(&MF_MT_FRAME_SIZE)?);
         let stride = match now.GetUINT32(&MF_MT_DEFAULT_STRIDE) {
             Ok(stride) => stride as i32,
-            Err(_) => {
-                // 22 是 D3DFMT_X8R8G8B8
-                let mut stride = 0;
-                late::MFGetStrideForBitmapInfoHeader(22, size.0, &mut stride)?;
-                stride
-            }
+            // 没写就是从上往下，微软的例子（VideoThumbnail）也这么当。`MFGetStrideForBitmapInfoHeader` 说的是位图文件的老规矩，转换器给的不是那样
+            Err(_) => size.0 as i32 * 4,
         };
         Ok((size, stride))
+    }
+}
+/// 看一眼一帧：内容，和一行多少字节（负的是从最下面一行开始放的）。哪头是上面，缓冲区自己最清楚。
+pub fn rows<T>(sample: &IMFSample, ((_, height), stride): ((u32, u32), i32), look: impl FnOnce(&[u8], i32) -> T) -> Sys<T> {
+    // SAFETY: 锁着的时候才读，从哪开始、多长都是系统说的
+    unsafe {
+        let Ok(flat) = sample.ConvertToContiguousBuffer()?.cast::<IMF2DBuffer2>() else { return with(sample, |dots| look(dots, stride)) };
+        let (mut top, mut pitch, mut start, mut size) = (null_mut(), 0, null_mut(), 0);
+        flat.Lock2DSize(MF2DBuffer_LockFlags_Read, &mut top, &mut pitch, &mut start, &mut size)?;
+        let whole = if start.is_null() { &[][..] } else { std::slice::from_raw_parts(start, size as usize) };
+        // `top` 是最上面那行；倒着放的，内存里最前面的是最下面那行
+        let below = if pitch < 0 { pitch.unsigned_abs() as usize * (height as usize).saturating_sub(1) } else { 0 };
+        let first = (top as usize).checked_sub(start as usize).and_then(|at| at.checked_sub(below));
+        let done = look(first.and_then(|first| whole.get(first..)).unwrap_or_default(), pitch);
+        flat.Unlock2D()?;
+        Ok(done)
     }
 }
 /// 看一眼一份里的内容。
@@ -216,5 +227,5 @@ pub fn with<T>(sample: &IMFSample, look: impl FnOnce(&[u8]) -> T) -> Sys<T> {
     }
 }
 pub fn picture(sample: &IMFSample, (size, stride): ((u32, u32), i32), turn: u32) -> Result<image::RgbaImage, Trouble> {
-    with(sample, |dots| upright(dots, size, stride, turn)).map_err(why)?.ok_or_else(|| failed("unreadable"))
+    rows(sample, (size, stride), |dots, stride| upright(dots, size, stride, turn)).map_err(why)?.ok_or_else(|| failed("unreadable"))
 }

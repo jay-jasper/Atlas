@@ -142,6 +142,20 @@ fn load(file: &[u8], password: &str) -> Sys<PdfDocument> {
     stream.Seek(0)?;
     if password.is_empty() { PdfDocument::LoadFromStreamAsync(&stream)?.join() } else { PdfDocument::LoadFromStreamWithPasswordAsync(&stream, &HSTRING::from(password))?.join() }
 }
+/// 系统那套不认 AES-256（微软确认过），而我们自己加的正是这种：它打不开、又真有密码的，先在内存里解开再给它。
+fn shown(file: &[u8], password: &str) -> Result<PdfDocument, Trouble> {
+    const WRONG: HRESULT = HRESULT(0x8007_052B_u32 as i32);
+    match load(file, password) {
+        Ok(doc) => return Ok(doc),
+        Err(error) if error.code() == WRONG => return Err(failed(if password.is_empty() { "locked" } else { "password" })),
+        Err(_) => {}
+    }
+    let Paper { mut doc, locked } = rules::open(file, password).map_err(Trouble)?;
+    if !locked {
+        return Err(failed("notPDF"));
+    }
+    load(&rules::bytes(&mut doc).map_err(Trouble)?, "").map_err(|_| failed("notPDF"))
+}
 /// 200 dpi 的 PNG。
 fn drawn(doc: &PdfDocument, n: u32) -> Sys<Vec<u8>> {
     let page = doc.GetPage(n)?;
@@ -167,8 +181,7 @@ fn drawn(doc: &PdfDocument, n: u32) -> Sys<Vec<u8>> {
 }
 fn to_images(data: &Value, work: &Work) -> Done {
     let _com = Com::open();
-    const WRONG: HRESULT = HRESULT(0x8007_052B_u32 as i32);
-    let doc = load(&read(&given(data, "path")?)?, password(data)).map_err(|error| failed(if error.code() != WRONG { "notPDF" } else if password(data).is_empty() { "locked" } else { "password" }))?;
+    let doc = shown(&read(&given(data, "path")?)?, password(data))?;
     each(data, work, doc.PageCount().map_err(why)? as usize, "png", |n| drawn(&doc, n as u32).map_err(|_| failed(&format!("page {}", n + 1))))
 }
 /// 几张图合成一个，一张一页。
@@ -227,7 +240,7 @@ mod tests {
         assert_eq!(ask(info, &locked["path"], json!({})).unwrap(), json!({ "pages": null, "locked": true }));
         assert_eq!(ask(unlock, &locked["path"], json!({ "password": "x" })), Err(failed("password")));
         assert!(ask(unlock, &locked["path"], json!({ "password": "abc 123", "add": " 开" })).is_ok());
-        // 系统自己的那套也打得开我们写的，加了密的也是
+        // 都变得成图片，加了密的也是
         for (path, password) in [(path, ""), (&locked["path"], "abc 123")] {
             let shown = ask(to_images, path, json!({ "password": password, "add": " 图" })).unwrap();
             let page = image::open(PathBuf::from(shown["path"].as_str().unwrap()).join("1.png")).unwrap();

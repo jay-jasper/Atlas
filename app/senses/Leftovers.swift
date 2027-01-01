@@ -118,9 +118,9 @@ enum Leftovers {
         }
         // 编号在它下面的另一个应用，例如测试版，不算它的
         let mine = { (file: String) -> Bool in
-            let base = base(file)
-            guard base == low || base.hasPrefix(low + ".") || base.hasSuffix("." + low) && base.contains("group") else { return false }
-            return !rest.contains { $0.id.hasPrefix(low + ".") && (base == $0.id || base.hasPrefix($0.id + ".")) }
+            let name = base(file)
+            guard name == low || name.hasPrefix(low + ".") || name.hasSuffix("." + low) && name.contains("group") else { return false }
+            return !rest.contains { $0.id.hasPrefix(low + ".") && (name == $0.id || name.hasPrefix($0.id + ".")) }
         }
         let (team, groups, machines) = Installed.signature(url)
         let kind = Dear.whole(url, id, machines: machines)

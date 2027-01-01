@@ -14,7 +14,7 @@ enum Around {
         }
         var out: [String: Any] = ["speakers": speakers()]
         if !displays.isEmpty { out["displays"] = displays }
-        if let network = network() { out["network"] = network }
+        if let network = Self.network() { out["network"] = network }
         return out
     }
     /// Wi-Fi 的名字要定位权限；这里只拿系统算好的一段指纹，看不出是哪、是谁的，够认出“还是那个网络”。
@@ -70,7 +70,7 @@ enum Around {
     /// 百分之几。显示器的喇叭常常调不了，是空的。
     static func volume() -> Any? { speaker()?.read(Float32(0)).map { Int(($0 * 100).rounded()) } }
     static func setVolume(_ job: Job) throws -> Any? {
-        guard let speaker = speaker() else { throw Trouble("failed:volume") }
+        guard let speaker = Self.speaker() else { throw Trouble("failed:volume") }
         speaker.write(Float32(min(max(job.data["percent"] as? Double ?? 50, 0), 100) / 100))
         return volume()
     }

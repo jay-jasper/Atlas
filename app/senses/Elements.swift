@@ -101,7 +101,7 @@ enum Elements {
     /// 点菜单里的一条（`path` 和 `title`），或者菜单栏右边的第 `n` 个图标。
     static func press(_ job: Job) throws -> Any? {
         try need()
-        let app = try app(job)
+        let app = try Self.app(job)
         if let n = job.data["n"] as? Int {
             guard let all = icons(of: app) else { throw quiet(app) }
             guard let one = all.first(where: { $0.n == n })?.element else { throw Trouble("gone:icon") }

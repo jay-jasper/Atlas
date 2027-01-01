@@ -1,8 +1,8 @@
 //! 下载大文件：边下边写进旁边的 `.part`，下完才换成真名；断了、停了，下次从断的地方接着下。
 
 use std::{
-    fs::{self, File, OpenOptions},
-    io::Write,
+    fs::{self, OpenOptions},
+    io::{Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant, SystemTime},
@@ -110,8 +110,10 @@ impl Download<'_> {
         let strong = Some(head(&answer, ETAG)).filter(|tag| tag.starts_with('"'));
         self.kept.tag = strong.unwrap_or_else(|| head(&answer, LAST_MODIFIED)).to_owned();
         fs::write(&self.note, serde_json::to_vec(&self.kept)?)?;
-        let mut file = OpenOptions::new().create(true).append(true).open(&self.kept.part)?;
+        // 不用 `append`：Windows 上那样打开的截不短
+        let mut file = OpenOptions::new().create(true).write(true).truncate(false).open(&self.kept.part)?;
         file.set_len(self.got)?;
+        file.seek(SeekFrom::Start(self.got))?;
         self.say(all, true);
         while let Some(some) = tokio::time::timeout(STALL, answer.chunk()).await.map_err(|_| Trouble("failed:timeout".into()))?.map_err(|error| trouble(&error))? {
             file.write_all(&some)?;
@@ -163,7 +165,8 @@ pub fn download(data: &Value, work: &Work) -> Done {
         }
     }
     let part = &one.kept.part;
-    File::open(part)?.sync_all()?;
+    // 只读打开的，Windows 不让落盘
+    OpenOptions::new().write(true).open(part)?.sync_all()?;
     from_the_web(part);
     let place = fresh(&to);
     fs::rename(part, &place)?;

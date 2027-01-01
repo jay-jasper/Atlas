@@ -141,9 +141,9 @@ fn watch(camera: &str, shared: &Shared) -> Result<(), Trouble> {
             now = shape(&reader, FIRST).map_err(why)?;
         }
         let Some(sample) = got.sample else { continue };
-        let ((width, height), stride) = now;
-        let (row, step) = (width as usize * 4, stride.unsigned_abs() as usize);
-        with(&sample, |dots| {
+        let (width, height) = now.0;
+        rows(&sample, now, |dots, stride| {
+            let (row, step) = (width as usize * 4, stride.unsigned_abs() as usize);
             if step < row || height == 0 || dots.len() < step * (height as usize - 1) + row {
                 return;
             }

@@ -57,9 +57,9 @@ func collage(_ want: Collage, longest: Int = 30000) throws -> (image: CGImage, s
     return (made, scale)
 }
 private func wanted() throws -> Collage {
-    let given = try JSONSerialization.jsonObject(with: given()) as? [String: Any] ?? [:]
-    copyPlain = given["plain"] as? Bool ?? false
-    return Collage(given)
+    let asked = try JSONSerialization.jsonObject(with: given()) as? [String: Any] ?? [:]
+    copyPlain = asked["plain"] as? Bool ?? false
+    return Collage(asked)
 }
 let collaging: [String: ([String]) throws -> Any] = [
     "collage": { _ in

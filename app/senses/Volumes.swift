@@ -36,7 +36,7 @@ enum Volumes {
         }.map { Volume(url: $0, whole: whole($0)) }
     }
     static func list() -> [[String: Any]] {
-        let all = all()
+        let all = Self.all()
         return all.map { one in
             let v = try? one.url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey])
             return ["path": one.url.path, "name": one.name, "size": v?.volumeTotalCapacity ?? 0, "free": v?.volumeAvailableCapacity ?? 0, "icon": picture(NSWorkspace.shared.icon(forFile: one.url.path), 64) ?? "", "with": all.filter { $0.whole == one.whole && $0.url != one.url }.map(\.name)]
@@ -73,8 +73,8 @@ enum Volumes {
         guard let failed else { return nil }
         let blocker = (failed as NSError).userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? pid_t
         // 占着的可能是同一块盘上的另一个分区
-        let users = all().filter { $0.whole == one.whole }.flatMap { users($0.url.path) }
-        return ["name": one.name, "why": failed.localizedDescription, "by": named([blocker].compactMap { $0 } + users)]
+        let holders = all().filter { $0.whole == one.whole }.flatMap { users($0.url.path) }
+        return ["name": one.name, "why": failed.localizedDescription, "by": named([blocker].compactMap { $0 } + holders)]
     }
 }
 /// `paths` 是推哪几块，不写就是全部。只推列得出来的，写别的位置不会动。

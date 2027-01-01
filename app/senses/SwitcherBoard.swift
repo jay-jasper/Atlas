@@ -81,7 +81,7 @@ final class PaneBoard: NSView {
         guard bounds.height > 0 else { return }
         top = min(top, max(0, plan.tall - view.height))
         guard let chosen, cards.indices.contains(chosen) else { return }
-        let box = box(chosen).offsetBy(dx: 0, dy: top)
+        let box = self.box(chosen).offsetBy(dx: 0, dy: top)
         let first = plan.tier == .list && heads.contains { $0.card == chosen } ? box.minY - headTall : box.minY
         if first - view.minY < top { top = max(0, first - view.minY) } else if box.maxY - view.maxY > top { top = box.maxY - view.maxY }
     }
@@ -150,7 +150,7 @@ final class PaneBoard: NSView {
         picture(one, CGRect(x: box.minX + side, y: box.minY + side, width: box.width - side * 2, height: box.height - foot - side), icon: small ? 44 : 64)
         let (icon, y, under): (CGFloat, CGFloat, String) = (small ? 15 : 18, box.maxY - foot + 5, under(one))
         one.icon?.draw(in: CGRect(x: box.minX + side, y: y + (under.isEmpty ? 1 : small ? 7 : 8), width: icon, height: icon), from: .zero, operation: .sourceOver, fraction: one.stale ? 0.5 : 1, respectFlipped: true, hints: nil)
-        let marks = one.spot == .empty ? [] : marks(one)
+        let marks = one.spot == .empty ? [] : self.marks(one)
         var right = box.maxX - side
         for each in marks { symbol(each.symbol, CGPoint(x: right - 6, y: y + (small ? 8 : 9)), small ? 9 : 10, skin.sub); right -= 16 }
         let left = box.minX + side + icon + 6

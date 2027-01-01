@@ -35,7 +35,7 @@ final class Measuring {
     /// 全部留着的，用现在的单位。
     var answer: [String: Any] {
         ["unit": points ? "points" : "pixels", "sizes": kept.map { one in
-            let size = size(one.mark.area.size, one.on.shot.scale)
+            let size = self.size(one.mark.area.size, one.on.shot.scale)
             return ["width": size.width, "height": size.height]
         }]
     }

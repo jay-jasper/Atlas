@@ -25,14 +25,14 @@ func client(_ name: String) -> NSObject? {
 }
 /// 夜览的状态，是系统填好的一块内存：第二个字节是开没开。
 func nightShift() -> Bool? {
-    guard let client = client("CBBlueLightClient") else { return nil }
+    guard let blue = client("CBBlueLightClient") else { return nil }
     let ask = NSSelectorFromString("getBlueLightStatus:")
-    guard client.responds(to: ask), let method = class_getInstanceMethod(type(of: client), ask) else { return nil }
+    guard blue.responds(to: ask), let method = class_getInstanceMethod(type(of: blue), ask) else { return nil }
     let status = UnsafeMutablePointer<UInt8>.allocate(capacity: 128)
     defer { status.deallocate() }
     status.initialize(repeating: 0, count: 128)
     typealias Ask = @convention(c) (NSObject, Selector, UnsafeMutablePointer<UInt8>) -> Bool
-    guard unsafeBitCast(method_getImplementation(method), to: Ask.self)(client, ask, status) else { return nil }
+    guard unsafeBitCast(method_getImplementation(method), to: Ask.self)(blue, ask, status) else { return nil }
     return status[1] != 0
 }
 func turn(_ object: NSObject?, _ name: String, _ on: Bool) throws {
@@ -42,8 +42,8 @@ func turn(_ object: NSObject?, _ name: String, _ on: Bool) throws {
     _ = unsafeBitCast(method_getImplementation(method), to: Set.self)(object, set, on)
 }
 func trueTone() -> Bool? {
-    guard let client = client("CBTrueToneClient"), client.responds(to: NSSelectorFromString("available")), client.value(forKey: "available") as? Bool == true else { return nil }
-    return client.value(forKey: "enabled") as? Bool
+    guard let tone = client("CBTrueToneClient"), tone.responds(to: NSSelectorFromString("available")), tone.value(forKey: "available") as? Bool == true else { return nil }
+    return tone.value(forKey: "enabled") as? Bool
 }
 
 // MARK: 声音

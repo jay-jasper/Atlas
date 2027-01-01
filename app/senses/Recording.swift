@@ -197,7 +197,7 @@ final class Recorder {
     /// 声音线程上叫，抄一份带走。
     func feed(_ track: Track, _ buffer: AVAudioPCMBuffer, _ host: Double) {
         guard let mine = copied(buffer) else { return }
-        line.async { [self] in if !ended, let at = at(host) { track.put(mine, at: at) } }
+        line.async { [self] in if !ended, let at = self.at(host) { track.put(mine, at: at) } }
     }
     /// 建好文件夹和每一条轨。自检也从这里进，不开真的声音。
     func ready(_ sources: [[String: String]]) throws -> [Track] {

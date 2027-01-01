@@ -7,6 +7,8 @@ if (Test-Path out) { Remove-Item -Recurse -Force out }
 New-Item -ItemType Directory out | Out-Null
 foreach ($rust in Get-Item */rust/Cargo.toml) {
   $tool = $rust.Directory.Parent
+  # shared/rust 是公用的，不是工具
+  if (-not (Test-Path "$tool/atlas.json")) { continue }
   $manifest = Get-Content -Raw -Encoding utf8 "$tool/atlas.json" | ConvertFrom-Json
   if ($manifest.platforms -and "windows" -notin $manifest.platforms) { continue }
   Push-Location $tool

@@ -3,7 +3,7 @@
 use std::{
     collections::BTreeMap,
     fs,
-    io::Write,
+    io::{Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -285,7 +285,8 @@ fn unfinished(data: &Value) -> Done {
     let mut all: Vec<_> = fs::read_dir(shelf(data)).into_iter().flatten().flatten().map(|one| one.path()).collect();
     all.sort();
     for path in all.iter().rev() {
-        let Ok(mut file) = fs::OpenOptions::new().read(true).append(true).open(path) else { continue };
+        // 不用 `append`：Windows 上那样打开的截不短
+        let Ok(mut file) = fs::OpenOptions::new().read(true).write(true).open(path) else { continue };
         if file.try_lock().is_err() {
             continue;
         }
@@ -293,6 +294,7 @@ fn unfinished(data: &Value) -> Done {
         if !book.ended && !book.told && !book.steps.is_empty() {
             // 断电留下的半行先去掉，不然接在后面的也读不出来
             file.set_len(book.whole)?;
+            file.seek(SeekFrom::Start(book.whole))?;
             Book { file, id: String::new(), count: 0 }.note(&Step::Told)?;
             return Ok(json!({ "undo": name_of(path), "count": book.steps.len() }));
         }
@@ -528,7 +530,7 @@ mod tests {
         }
         #[cfg(unix)]
         std::os::unix::fs::symlink(&base, base.join("a/loop")).unwrap();
-        fs::File::open(base.join("a/one.jsonl")).unwrap().set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)).unwrap();
+        fs::OpenOptions::new().write(true).open(base.join("a/one.jsonl")).unwrap().set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)).unwrap();
         let names = |since: i64| {
             let rows = ask(&base, "files.list", json!({ "path": base, "deep": true, "types": ["jsonl"], "since": since })).unwrap();
             let mut names: Vec<String> = rows.as_array().unwrap().iter().map(|row| row["name"].as_str().unwrap().to_owned()).collect();

@@ -74,7 +74,7 @@ final class HintBoard: NSView {
             text(groups[n].name, .semibold, .labelColor, CGRect(x: HintPlan.pad + at.x - CGFloat(first) * plan.wide + 8, y: HintPlan.pad + at.y + 3, width: plan.wide - 24, height: plan.line), .left)
         }
         for (n, one) in lines.enumerated() where visible(plan.rows[n].x) {
-            let box = box(n)
+            let box = self.box(n)
             if over == n {
                 NSColor.labelColor.withAlphaComponent(0.12).setFill()
                 NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()

@@ -295,8 +295,10 @@ mod tests {
         shelf.drop_pass(&pass);
         shelf.drop_pass(&kept);
         assert!(!pass.exists() && kept.exists());
-        assert_eq!(shelf.library(&["png"]).unwrap().len(), 0, "没有记号的不算");
-        assert_eq!(Shelf { folder: shelf.usual.clone(), usual: shelf.folder.clone(), ..shelf.clone() }.library(&["png"]).unwrap().len(), 1);
+        // 记号只有 Windows 上贴得了，那时自己存的那张算
+        fs::write(shelf.folder.join("别人的.png"), "x").unwrap();
+        assert_eq!(shelf.library(&["png"]).unwrap(), if cfg!(windows) { vec![kept] } else { vec![] }, "没有记号的不算");
+        assert_eq!(Shelf { folder: shelf.usual.clone(), usual: shelf.folder.clone(), ..shelf.clone() }.library(&["png"]).unwrap().len(), 2);
     }
     #[test]
     fn marks_can_be_changed_until_the_file_changes() {

@@ -228,7 +228,10 @@ fn made(object: &IDataObject) -> Vec<Option<String>> {
 }
 fn choose(object: &IDataObject, names: &[Option<String>]) -> Option<Take> {
     let names: Vec<String> = names.iter().flatten().cloned().collect();
-    take(has(object, CF_HDROP.0, TYMED_HGLOBAL), &names, has(object, format(CFSTR_INETURLW), TYMED_HGLOBAL), has(object, CF_UNICODETEXT.0, TYMED_HGLOBAL), has(object, CF_DIB.0, TYMED_HGLOBAL))
+    let (link, text, dib) = (has(object, format(CFSTR_INETURLW), TYMED_HGLOBAL), has(object, CF_UNICODETEXT.0, TYMED_HGLOBAL), has(object, CF_DIB.0, TYMED_HGLOBAL));
+    // 系统现成的数据对象（`SHCreateDataObject`）里一个文件都没有，也说自己有文件：还有别的可收时，真的看一眼
+    let some = has(object, CF_HDROP.0, TYMED_HGLOBAL) && (names.is_empty() && !link && !text && !dib || !files(object).is_empty());
+    take(some, &names, link, text, dib)
 }
 /// 放下了：收进架子。一件没成不影响别的。
 fn receive_all(shelf: &Shelf, object: &IDataObject) {

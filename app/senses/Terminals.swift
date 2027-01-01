@@ -56,8 +56,8 @@ enum Terminals {
         guard let tool = tmux(over: one.pid) else { return Spot(app: app(over: one.pid), line: line) }
         let socket = one.tmux.isEmpty ? [] : ["-S", one.tmux]
         func ask(_ words: [String]) -> String { (try? run(tool, socket + words)).flatMap { $0.code == 0 ? $0.out : nil } ?? "" }
-        guard let line, let pane = pane(ask(["list-panes", "-a", "-F", "#{pane_tty}\t#{pane_id}\t#{session_name}\t#{window_active}\t#{pane_active}"]), tty: line) else { throw Trouble("failed:terminal.pane") }
-        guard let client = client(ask(["list-clients", "-F", "#{client_tty}\t#{client_pid}\t#{client_session}\t#{client_activity}"]), session: pane.session) else { throw Trouble("failed:terminal.detached \(pane.session)") }
+        guard let line, let pane = Self.pane(ask(["list-panes", "-a", "-F", "#{pane_tty}\t#{pane_id}\t#{session_name}\t#{window_active}\t#{pane_active}"]), tty: line) else { throw Trouble("failed:terminal.pane") }
+        guard let client = Self.client(ask(["list-clients", "-F", "#{client_tty}\t#{client_pid}\t#{client_session}\t#{client_activity}"]), session: pane.session) else { throw Trouble("failed:terminal.detached \(pane.session)") }
         return Spot(app: app(over: client.pid), line: client.tty, inside: (tool, socket, pane))
     }
 
@@ -78,7 +78,7 @@ enum Terminals {
     }
     /// `tab`：正看着它。`app`：应用在最前，是不是这个标签不知道。空的：没在看。不弹窗去问；用户还没准的，就当不知道。
     static func watching(_ job: Job) throws -> Any {
-        guard let spot = try? spot(Wanted(job)), let app = spot.app, app.processIdentifier == NSWorkspace.shared.frontmostApplication?.processIdentifier else { return "" }
+        guard let spot = try? Self.spot(Wanted(job)), let app = spot.app, app.processIdentifier == NSWorkspace.shared.frontmostApplication?.processIdentifier else { return "" }
         if let inside = spot.inside, !inside.pane.shown { return "" }
         guard let id = app.bundleIdentifier, let ask = front[id], may(id, ask: false) == noErr, let now = tellApp(id, "get \(ask)") else { return "app" }
         return now == spot.line ? "tab" : ""
@@ -121,7 +121,7 @@ enum Terminals {
     /// 切过去。`tab` 是正好到了那个标签；不然只打开了应用，标签要用户自己找。
     static func focus(_ job: Job) throws -> Any {
         let one = try Wanted(job)
-        let spot = try spot(one)
+        let spot = try Self.spot(one)
         guard let app = spot.app else { throw Trouble(info(one.pid) == nil ? "gone:" : tty(one.pid) == nil ? "failed:terminal.background" : "failed:terminal.unknown") }
         if let (tool, socket, pane) = spot.inside {
             try must(tool, socket + ["select-window", "-t", pane.id])

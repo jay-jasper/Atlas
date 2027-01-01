@@ -43,7 +43,7 @@ extension Layers {
 
     /// 再打开时用：底图，和按 `scale`（一点几个像素）摆好的标注。没有、对不上都是空的。
     static func open(_ url: URL, scale: CGFloat) -> (base: CGImage, marks: [Mark], dress: String?)? {
-        let place = place(url)
+        let place = Self.place(url)
         guard let data = try? Data(contentsOf: place.appendingPathExtension("json")), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
         guard same(saved), let bits = try? Data(contentsOf: place.appendingPathExtension("png")), let base = try? bitmap(bits) else { drop(for: url); return nil }
         let marks = saved.marks.compactMap { one -> Mark? in

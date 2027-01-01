@@ -137,7 +137,7 @@ enum Reach {
     /// `web` 留着用同一条连接，`path` 说是不是手机热点这类按流量算的。
     private static func look(_ web: Page, _ path: NWPathMonitor) -> [String: Any] {
         let wifi = CWWiFiClient.shared()
-        guard let card = card() else { return ["up": false, "radio": wifi.interface()?.powerOn() ?? false] }
+        guard let card = Self.card() else { return ["up": false, "radio": wifi.interface()?.powerOn() ?? false] }
         var out: [String: Any] = ["up": true, "costly": path.currentPath.isExpensive]
         if let radio = wifi.interface(withName: card), radio.powerOn() {
             out["wifi"] = true

@@ -115,7 +115,7 @@ final class CardView: NSView, NSDraggingSource {
         return made
     }
     private func more() {
-        guard let event = NSApp.currentEvent, let menu = menu(for: event) else { return }
+        guard let event = NSApp.currentEvent, let menu = self.menu(for: event) else { return }
         menu.popUp(positioning: nil, at: CGPoint(x: bounds.midX, y: 44), in: self)
     }
     /// 按钮平时藏着，读屏软件从这里拿到同样的几件事。

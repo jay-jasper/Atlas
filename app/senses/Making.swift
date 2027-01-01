@@ -43,13 +43,13 @@ enum Making {
         let (old, full) = (bytes(url), min(longest(picture, steps) ?? .max, max(picture.width, picture.height)))
         let (smaller, under) = (job.data["smaller"] as? Bool ?? false, job.data["under"] as? Double ?? 0)
         let marks = steps.filter { $0["do"] as? String == "mark" }
-        let info = info(picture, strip: steps.contains { $0["do"] as? String == "strip" })
+        let info = Self.info(picture, strip: steps.contains { $0["do"] as? String == "strip" })
         let ext = try end(job.data["as"] as? String, picture, url, smaller: smaller)
         guard let type = formats[ext] else { throw Trouble("failed:imageKind") }
         let file = try place.draft(ext)
         var size = (0, 0)
         func drawn(_ longest: Int, at index: Int = 0) throws -> CGImage {
-            let image = try marks.reduce(image(picture, longest, at: index)) { try Marking.stamp($0, $1, job) }
+            let image = try marks.reduce(Self.image(picture, longest, at: index)) { try Marking.stamp($0, $1, job) }
             size = (image.width, image.height)
             return image
         }

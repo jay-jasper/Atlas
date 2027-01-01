@@ -54,6 +54,10 @@ fn locale(language: u16, what: u32) -> String {
     // SAFETY: 长度照实给
     let length = unsafe {
         LCIDToLocaleName(language.into(), Some(&mut tag), 0);
+        // 不认识的语言名字是空的，拿空的去问，系统答的是“不分语言”的那一份（`iv`）
+        if tag[0] == 0 {
+            return String::new();
+        }
         GetLocaleInfoEx(PCWSTR(tag.as_ptr()), what, Some(&mut out))
     };
     // 长度里算上了末尾的零

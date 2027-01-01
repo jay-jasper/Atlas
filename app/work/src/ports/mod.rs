@@ -86,9 +86,28 @@ mod tests {
         assert_eq!(PathBuf::from(&about[me].folder).canonicalize().unwrap(), std::env::current_dir().unwrap().canonicalize().unwrap());
     }
 
+    /// 下面那个测试在 Windows 上开来结束的：再开一份自己，只跑这一个。平时马上就过。
+    #[test]
+    #[cfg(windows)]
+    fn waits_to_be_ended() {
+        if std::env::var_os("ATLAS_TEST_WAITS").is_some() {
+            sleep(Duration::from_secs(60));
+        }
+    }
+
     #[test]
     fn ends_only_the_one_that_was_seen() {
-        let mut child = if cfg!(windows) { Command::new("ping").args(["-n", "60", "127.0.0.1"]).spawn() } else { Command::new("/bin/sleep").arg("60").spawn() }.unwrap();
+        // Windows 文件夹里的都当成系统的，不给结束，所以不能拿 ping 这种来试
+        #[cfg(windows)]
+        let mut child = {
+            let mut ping = Command::new("ping").args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+            assert_eq!(end(ping.id(), &system::started(ping.id()), true).unwrap_err().0, "denied:process.guarded");
+            ping.kill().unwrap();
+            ping.wait().unwrap();
+            Command::new(std::env::current_exe().unwrap()).args(["--exact", "ports::tests::waits_to_be_ended"]).env("ATLAS_TEST_WAITS", "1").stdout(std::process::Stdio::null()).spawn().unwrap()
+        };
+        #[cfg(not(windows))]
+        let mut child = Command::new("/bin/sleep").arg("60").spawn().unwrap();
         let pid = child.id();
         // 启动时间对不上：那是别的程序，不动它
         assert!(end(pid, "1.1", false).unwrap());
