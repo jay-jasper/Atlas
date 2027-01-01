@@ -1,9 +1,11 @@
 // 录屏本身：同一份设置、同一个正在录的程序。命令、录像库、菜单栏都从这里走。
 import { activity, closePanel, menuBar, openWindow, program, type Running, say, toast } from "atlas-sdk";
-import { signal } from "nsh";
+import { platform, signal } from "nsh";
 import { saved } from "../shared/saved";
 import { join } from "./clips";
 
+/** 摄像头小窗只有 Mac 上有，Windows 上整项不出现。 */
+export const FACES = platform.os !== "windows";
 export type What = "area" | "window" | "screen";
 /** `area` 是上次框的那块，屏幕坐标，下次原样摆出来。 */
 export const options = saved("options", { mic: "", camera: "", sound: true, fps: 60, wait: 3, after: "edit", what: "area" as What, area: null as number[] | null });

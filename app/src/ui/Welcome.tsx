@@ -12,7 +12,7 @@ import { alpha, THEME_IDS } from "../theme";
 import { agreeKeys, firstKeys, isFree, type Wanted } from "../hotkeys";
 import { checkMarket, during, fetchOffer, listedPicks, loadBundled, marketTime, type Offer, offers, reasonOf, refreshMarket } from "../market";
 import { shelves } from "../picks";
-import { commands, fromNative, refreshTools, type Tool, toolOf, tools } from "../tools";
+import { commands, fromNative, refreshTools, startsItself, type Tool, toolOf, tools } from "../tools";
 import { goTo, knows, lastStep, type Lesson, nextStep, STEPS, welcomeStep } from "../welcome";
 import { NEEDS, openGuide } from "./AccessibilityGuide";
 import { Act, BARE, Close } from "./Dialog";
@@ -331,7 +331,7 @@ function Decide(props: { tools: string[] }) {
   const tools = () => (props.tools.length ? props.tools : FIRST).map((id) => toolOf(id)).filter((tool) => tool !== undefined);
   // 都选完了才开始运行，这样不会再弹窗问一遍
   const done = () => {
-    for (const id of props.tools) if (toolOf(id)?.background) start(id);
+    for (const id of props.tools) if (startsItself(toolOf(id))) start(id);
     nextStep();
   };
   const controls = () => tools().some((tool) => tool.permissions?.some((p) => NEEDS.includes(p.name) && p.decision !== "denied"));

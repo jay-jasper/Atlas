@@ -1,5 +1,5 @@
 // 压缩包：看里面、解开、打包。不用权限：只动工具已经能读的，结果放在旁边。
-// 认得 zip、rar、7z、tar、gz、bz2、xz、zst、iso 等，分卷给第一卷。文件名自动认 GBK、Big5、日文、韩文。
+// 认得 zip、rar、7z、tar、gz、bz2、xz、zst、iso 等，单独压过的一个文件（`报告.csv.gz`）也行，分卷给第一卷。文件名自动认 GBK、Big5、日文、韩文。
 import { type From, pathOf } from "./held";
 import { type Job, job } from "./job";
 import { besideOf, type MadeFile, type MakeOptions } from "./making";
@@ -7,6 +7,7 @@ import { besideOf, type MadeFile, type MakeOptions } from "./making";
 export interface Packed {
   /** 带着在哪个文件夹里；文件夹自己的末尾有 `/`。 */
   name: string;
+  /** 解开多大。单独压过的一个文件（`.bz2`、`.xz`）不解开不知道，是 -1。 */
   size: number;
   folder: boolean;
   /** 要密码才解得开。 */

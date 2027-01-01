@@ -12,7 +12,10 @@ use std::{
 use windows::Win32::{
     Foundation::{CloseHandle, HANDLE},
     System::{
-        JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject},
+        JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+            SetInformationJobObject, TerminateJobObject,
+        },
         Threading::CREATE_NO_WINDOW,
     },
 };
@@ -52,6 +55,16 @@ impl Group {
         let job = unsafe { CreateJobObjectW(None, None) }.ok().map(|job| Arc::new(Job(job)));
         let job = job.filter(|job| unsafe { AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())) }.is_ok());
         Group(job)
+    }
+    /// 只算它自己，它开的不算：能力程序会替用户打开浏览器、卸载程序，停它时不能一起关。它另开的干活进程，见它没了会自己退。
+    pub fn alone(child: &Child) -> Group {
+        let group = Group::of(child);
+        let Some(job) = &group.0 else { return group };
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+        // SAFETY: 句柄还开着，给的大小就是这一份的大小
+        _ = unsafe { SetInformationJobObject(job.0, JobObjectExtendedLimitInformation, (&raw const limits).cast(), size_of_val(&limits) as u32) };
+        group
     }
 }
 

@@ -1,4 +1,4 @@
-// 分流链接：登记成默认浏览器，按规则交给别的浏览器。Atlas 没开着也有效。要 `links.handle`，只有 Mac。
+// 分流链接：登记成默认浏览器，按规则交给别的浏览器。Atlas 没开着也有效。要 `links.handle`。浏览器和应用的编号，Mac 上像 `com.apple.Safari`，Windows 上像 `msedge.exe`。
 import { call } from "./host";
 
 export interface LinkRule {
@@ -32,7 +32,7 @@ export const links = {
   look: () => call<{ on: boolean; rules: LinkRules; browsers: Browser[] }>("links.look"),
   /** 换成这些规则，马上生效。 */
   save: (rules: LinkRules) => call("links.save", { rules }),
-  /** 开始分流。系统会问用户换不换默认浏览器，没换抛 `failed`。只有用户刚用过这个工具才行。 */
+  /** 开始分流。Mac 会问用户换不换默认浏览器；Windows 只能打开系统设置，等用户自己选。没换抛 `failed`。只有用户刚用过这个工具才行。 */
   handle: () => call("links.handle"),
   /** 换回原来的浏览器。清单里写 `leave`，在 `beforeLeaving` 里叫它。 */
   release: () => call("links.release"),

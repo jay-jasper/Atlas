@@ -16,7 +16,8 @@
   "atlasApi": "1.5",
   "category": "capture",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "pink",
   "logo": "assets/logo.svg",
@@ -859,8 +860,8 @@
         "en": "Keep captures for"
       },
       "note": {
-        "zh": "过期的进废纸篓，收藏的一直留着",
-        "en": "Older ones go to the Trash. Starred ones stay"
+        "zh": "过期的移走，还能找回来，收藏的一直留着",
+        "en": "Older ones are removed but can be restored. Starred ones stay"
       },
       "default": "30",
       "options": [
@@ -898,15 +899,15 @@
   "permissions": {
     "program": {
       "zh": "拍下屏幕，在本机认字、找出要遮的内容，把图贴在屏幕上，读截图文件夹；点了自动滚动时替你滚，按 Tab 时看鼠标下面是哪个按钮",
-      "en": "Captures the screen, reads text and finds sensitive details on this Mac, pins images, and reads your captures folder. Scrolls for you when you ask, and finds the button under the pointer when you press Tab"
+      "en": "Captures the screen, reads text and finds sensitive details on this computer, pins images, and reads your captures folder. Scrolls for you when you ask, and finds the button under the pointer when you press Tab"
     },
     "tools.open": {
       "zh": "你按翻译、上传或者拿它问 AI 时，把那张图交给装了的那个工具；你按录屏时打开录屏工具",
       "en": "Hands a capture to the tool you have for it when you press Translate, Upload or Ask AI, and opens Screen recording when you press Record"
     },
     "selection.read": {
-      "zh": "处理你在访达里选中的图片",
-      "en": "Works on the images you selected in Finder"
+      "zh": "处理你选中的图片",
+      "en": "Works on the images you selected"
     }
   }
 }

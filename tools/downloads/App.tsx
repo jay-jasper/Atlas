@@ -25,6 +25,13 @@ async function list(): Promise<Found> {
 }
 /** 上次删掉的，按 ⌘Z 放回来。 */
 const undone = signal<string | null>(null);
+/** 上次移到一半断了电或者崩了，问到的就是那一批。 */
+const halfway = signal(false);
+void files.unfinished().then((half) => {
+  if (!half || undone()) return;
+  undone.set(half.undo);
+  halfway.set(true);
+}, () => {});
 /** 移进去过的文件夹，最近的在前。 */
 const places = saved<string[]>("places", []);
 
@@ -53,6 +60,7 @@ async function pasteNext(): Promise<void> {
 async function trash(paths: string[]): Promise<void> {
   const { undo, failed } = await files.trash(paths);
   undone.set(undo);
+  halfway.set(false);
   if (failed.length) toast(say(`有 ${failed.length} 个没删掉`, `${failed.length} couldn’t be moved to the Trash`), true);
 }
 async function back(): Promise<void> {
@@ -87,7 +95,7 @@ function Downloads() {
         selectFirst={searchText() !== ""}
         multiple
         placeholder={say("找下载过的文件", "Search downloads")}
-        status={undone() ? say("已移到废纸篓，按 ⌘Z 放回来", "Moved to the Trash. Press ⌘Z to put it back") : ""}
+        status={undone() && halfway() ? say("上次移到一半中断了，按 ⌘Z 放回去", "The last move was interrupted. Press ⌘Z to put things back") : undone() ? say("已移到废纸篓，按 ⌘Z 放回来", "Moved to the Trash. Press ⌘Z to put it back") : ""}
         empty={found() === null ? "" : say("没有文件", "No files")}
         actions={(r, all): Action[] => {
           const paths = (all.length ? all : [r]).map((one) => one.path);

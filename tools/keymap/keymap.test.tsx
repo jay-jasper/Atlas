@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 const FIRST = { on: false, caps: true, tap: "caps", hold: "hyper", quit: "off", close: "off", keepIn: "all", keepApps: [], echo: "0" };
-async function start(settings: object = {}, kept: Record<string, unknown> = {}, more: object = {}) {
+async function start(settings: object = {}, kept: Record<string, unknown> = {}, more: object = {}, os = "macos") {
   const said: [string, any][] = [];
   const box = new Map(Object.entries(kept).map(([name, value]) => [name, JSON.stringify(value)]));
   /** 正听着的：哪一件是哪个编号。 */
@@ -23,7 +23,7 @@ async function start(settings: object = {}, kept: Record<string, unknown> = {}, 
     }),
     ...more,
   };
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1060, height: 740, host: { handlers } } as never);
+  const app = await open("./App.tsx", { platform: os, locale: "zh-CN", width: 1060, height: 740, host: { handlers } } as never);
   await app.wait(80);
   const of = (name: string) => said.filter(([one]) => one === name).map(([, data]) => data);
   const run = async (command: string) => { await app.host.send("run", { command, input: null }); await app.wait(60); };
@@ -158,4 +158,13 @@ test("大写锁定加字母运行命令：选了就不再打开应用；按了�
   list = [];
   await press(37);
   expect(of("toast").at(-1)).toContain("大写锁定加 L 没能运行“锁屏”：“系统命令”没装或者关了");
+});
+test("Windows 上防误按管 Alt+F4；没有访达和 F1、F2 那几样，键名是那边的", async () => {
+  const { app, of, run } = await start({ quit: "hold" }, {}, {}, "windows");
+  expect(of("input.rules")[0].rules[0].when.keys).toMatchObject({ key: 118, flags: 1 << 19 });
+  await run("setup");
+  await app.waitFor("id:board");
+  expect([app.shows("role:radio[访达里的键]"), app.shows("role:radio[F1 到 F12]"), app.shows("Win"), app.shows("⌘")]).toEqual([false, false, true, false]);
+  await app.press("role:radio[防误按、滤重复字]");
+  await app.waitFor("Alt+F4 关掉应用");
 });

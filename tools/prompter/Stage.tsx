@@ -1,6 +1,6 @@
 // 大窗口：上边垂下来的就是提词窗，样子和真的一样；左边是稿子，中间写稿，每段上面写着念到这里过了多久，点一下从那里开始。
 import { accent, Act, BAR, Desk, DeskBar, audio, fade, look, Nothing, openInAtlas, page, perform, say, Segments, SideItem, Symbol, Tune } from "atlas-sdk";
-import { cleanup, computed, keymap, resource, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, keymap, platform, resource, signal, Text, untracked, View } from "nsh";
 import { Editor, type EditorRef, Input, Popover, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { Dress, popup } from "./Dress";
@@ -186,7 +186,7 @@ function Deck(props: { script: Script }) {
   return (
     <View style={{ gap: 6, alignItems: "center" }}>
       <View style={{ height: 30, gap: 12, flexDirection: "row", alignItems: "center" }}>
-        <Segments<Mode> label={say("稿子怎么走", "How it scrolls")} value={mode()} options={[{ value: "even", title: say("匀速", "Steady") }, { value: "voice", title: say("出声才走", "While I talk") }, { value: "follow", title: say("跟读", "Follow me") }]} onChange={(next) => void perform(() => pick(next))} />
+        <Segments<Mode> label={say("稿子怎么走", "How it scrolls")} value={mode()} options={[{ value: "even", title: say("匀速", "Steady") }, { value: "voice", title: say("出声才走", "While I talk") }, ...(platform.os === "windows" ? [] : [{ value: "follow" as const, title: say("跟读", "Follow me") }])]} onChange={(next) => void perform(() => pick(next))} />
         <If when={mode() !== "follow"}>
           <View role="group" accessibilityLabel={say("语速", "Speed")} style={{ height: 28, paddingHorizontal: 2, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: page().selected }}>
             <Act bare symbol="minus" title={say("慢一点", "Slower")} onPress={() => pace(-1)} />

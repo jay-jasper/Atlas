@@ -35,6 +35,9 @@ unsafe extern "C" {
     fn archive_read_free(archive: *mut Archive) -> c_int;
     fn archive_read_support_filter_all(archive: *mut Archive) -> c_int;
     fn archive_read_support_format_all(archive: *mut Archive) -> c_int;
+    fn archive_read_support_format_raw(archive: *mut Archive) -> c_int;
+    fn archive_filter_count(archive: *mut Archive) -> c_int;
+    fn archive_format(archive: *mut Archive) -> c_int;
     fn archive_read_add_passphrase(archive: *mut Archive, password: *const c_char) -> c_int;
     fn archive_read_set_read_callback(archive: *mut Archive, read: Reading) -> c_int;
     fn archive_read_set_seek_callback(archive: *mut Archive, seek: Seeking) -> c_int;
@@ -78,6 +81,8 @@ const OK: c_int = 0;
 const END: c_int = 1;
 const WARN: c_int = -20;
 const FATAL: c_int = -30;
+/// 文件清单，不是压缩包：随便一段文字都会被认成它。
+const MTREE: c_int = 0x80000;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -163,8 +168,18 @@ extern "C" fn on_skip(_: *mut Archive, data: *mut c_void, count: i64) -> i64 {
 
 pub struct Reader {
     archive: *mut Archive,
+    /// 里面不是打的包，只是压过的一个文件：名字、大小、时间都要自己给。
+    pub alone: Option<Alone>,
     // 先释放 archive 再放掉它，见 Drop
     volumes: Box<Volumes>,
+}
+/// 单独压过的一个文件，例如 `报告.csv.gz`。
+#[derive(Clone)]
+pub struct Alone {
+    pub name: String,
+    /// 不知道是 -1。
+    pub size: i64,
+    pub time: i64,
 }
 impl Drop for Reader {
     fn drop(&mut self) {
@@ -179,6 +194,18 @@ pub struct Item<'a> {
 }
 impl Reader {
     pub fn open(files: &[PathBuf], password: &str) -> Result<Self> {
+        Self::start(files, password, None)
+    }
+    /// 当作单独压过的一个文件来读。没压过的不算，随便一个文件改个名字蒙混不过去。
+    pub fn open_alone(file: PathBuf, alone: Alone) -> Result<Self> {
+        let reader = Self::start(&[file], "", Some(alone))?;
+        // SAFETY: archive 有效；最里面一层总是“没压过”，所以压过的至少两层
+        if unsafe { archive_filter_count(reader.archive) } < 2 {
+            return Err(Trouble("failed:notArchive".into()));
+        }
+        Ok(reader)
+    }
+    fn start(files: &[PathBuf], password: &str, alone: Option<Alone>) -> Result<Self> {
         let files = files.iter().map(|path| File::open(path).and_then(|file| file.metadata().map(|about| (file, about.len())))).collect::<std::io::Result<Vec<_>>>()?;
         let whole = files.iter().map(|file| file.1).sum();
         let mut volumes = Box::new(Volumes { files, at: 0, whole, part: vec![0; 1 << 16] });
@@ -187,7 +214,7 @@ impl Reader {
         unsafe {
             let archive = archive_read_new();
             archive_read_support_filter_all(archive);
-            archive_read_support_format_all(archive);
+            if alone.is_some() { archive_read_support_format_raw(archive) } else { archive_read_support_format_all(archive) };
             if !password.is_empty() {
                 archive_read_add_passphrase(archive, password.as_ptr());
             }
@@ -195,7 +222,7 @@ impl Reader {
             archive_read_set_seek_callback(archive, on_seek);
             archive_read_set_skip_callback(archive, on_skip);
             archive_read_set_callback_data(archive, (&raw mut *volumes).cast());
-            let reader = Self { archive, volumes };
+            let reader = Self { archive, alone, volumes };
             if archive_read_open1(archive) != OK {
                 return Err(Trouble("failed:notArchive".into()));
             }
@@ -207,6 +234,8 @@ impl Reader {
         // SAFETY: archive 有效，entry 归它管
         match unsafe { archive_read_next_header(self.archive, &raw mut entry) } {
             END => Ok(None),
+            // SAFETY: 同上
+            OK | WARN if unsafe { archive_format(self.archive) } & 0xff_0000 == MTREE => Err(Trouble("failed:notArchive".into())),
             OK | WARN => Ok(Some(Item { reader: self, entry })),
             _ => Err(explain(self.archive)),
         }
@@ -215,13 +244,19 @@ impl Reader {
 // SAFETY（下面几个）：entry 在读下一项之前有效，Item 借着 Reader，读不了下一项
 impl Item<'_> {
     pub fn raw(&self) -> Vec<u8> {
+        if let Some(alone) = &self.reader.alone {
+            return alone.name.clone().into_bytes();
+        }
         text(unsafe { archive_entry_pathname(self.entry) }).unwrap_or_default()
     }
     pub fn unicode(&self) -> Option<String> {
+        if let Some(alone) = &self.reader.alone {
+            return Some(alone.name.clone());
+        }
         String::from_utf8(text(unsafe { archive_entry_pathname_utf8(self.entry) })?).ok()
     }
     pub fn size(&self) -> i64 {
-        unsafe { archive_entry_size(self.entry) }
+        self.reader.alone.as_ref().map_or_else(|| unsafe { archive_entry_size(self.entry) }, |alone| alone.size)
     }
     pub fn kind(&self) -> Kind {
         let kind = unsafe { archive_entry_filetype(self.entry) };
@@ -231,7 +266,7 @@ impl Item<'_> {
         unsafe { archive_entry_mode(self.entry) }
     }
     pub fn time(&self) -> i64 {
-        unsafe { archive_entry_mtime(self.entry) }
+        self.reader.alone.as_ref().map_or_else(|| unsafe { archive_entry_mtime(self.entry) }, |alone| alone.time)
     }
     pub fn locked(&self) -> bool {
         unsafe { archive_entry_is_encrypted(self.entry) == 1 }

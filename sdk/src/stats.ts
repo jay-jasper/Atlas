@@ -1,4 +1,4 @@
-// 这台电脑现在怎样：处理器、内存、网速、温度、谁最忙，和网络好不好。都要 `system.read`，只有 Mac。从 `system`、`net`、`processes` 里用。
+// 这台电脑现在怎样：处理器、内存、网速、温度、谁最忙，和网络好不好。都要 `system.read`。从 `system`、`net`、`processes` 里用。
 import { call } from "./host";
 import { type Job, job, listen } from "./job";
 
@@ -126,15 +126,15 @@ export const devices = () => call<Gadget[]>("system.devices");
 
 /** 网络好不好，四秒量一次：信号、到路由器、到外面。 */
 export const onCheck = (heard: (now: NetCheck) => void, onEnd?: (why: string) => void) => listen("net.onCheck", {}, heard, onEnd);
-/** 用系统自带的测速，最多 15 秒，能 `stop()`。快的网会用掉几百兆甚至上 GB，只有用户刚用过这个工具才行。 */
+/** 测速，最多 15 秒：Mac 用系统自带的，Windows 连苹果的测速服务器。能 `stop()`。快的网会用掉几百兆甚至上 GB，只有用户刚用过这个工具才行。 */
 export const speed = (): Job<NetSpeed> => job("net.speed", {});
-/** 每个应用用了多少网，五秒说一次。 */
+/** 每个应用用了多少网，五秒说一次。只有 Mac。 */
 export const onUsage = (heard: (now: NetUsage) => void, onEnd?: (why: string) => void) => listen("net.onUsage", {}, heard, onEnd);
 /** 这个应用现在连着哪些地址，`app` 是 `onUsage` 里的名字。 */
 export const hosts = (app: string) => job<{ address: string; port: string; /** 查不到是空的。 */ name: string; count: number }[]>("net.hosts", { app });
 
 type One = { pid: number; started: string };
-/** 请它退出。`app` 是整个应用，和按 ⌘Q 一样，它还能问要不要保存。最多等三秒，还在就是 `false`。系统和 Atlas 的不给动。要 `processes.end`。 */
+/** 请它退出。`app` 是整个应用，和按 ⌘Q 一样（Windows 上是关掉它的全部窗口），它还能问要不要保存。最多等三秒，还在就是 `false`。系统和 Atlas 的不给动。要 `processes.end`。 */
 export const quit = (one: One & { app?: boolean }, force = false) => call<boolean>("processes.quit", { pid: one.pid, started: one.started, app: one.app, force });
 /** 让这几个进程让着别的程序跑，或者放回来；它们自己退了也就没了。返回动了几个。要 `processes.end`。 */
 export const slow = (all: One[], on: boolean) => call<number>("processes.slow", { all: all.map(({ pid, started }) => ({ pid, started })), on });

@@ -9,14 +9,15 @@
     "en": "Brightness, contrast and volume for external displays, without their buttons. Adjust several at once"
   },
   "about": {
-    "zh": "外接显示器的亮度、对比度、音量，在电脑上就能调，不用去摸它背后的按钮。\n\n有好几块屏时，一根滑块一起调，彼此差多少不变；想单独调的那块可以不算在里面。\n\n夜里嫌最低还是太亮，到底以后还能接着压暗，但不会黑到看不见。看不清时，按“恢复亮度”的快捷键马上变回来；拔掉显示器、退出 Atlas 也会自己恢复。\n\n键盘上的亮度键也能管外接的那块，鼠标在哪块屏就调哪块。没有亮度键的键盘，可以给“亮一点”“暗一点”各设一个快捷键。\n\n还能让外接屏跟着内建屏一起变亮变暗；声音从显示器出、音量键不管用时，让音量键来调它。这两样在设置里打开，按键那几样要“辅助功能”权限。",
-    "en": "Adjust the brightness, contrast and volume of an external display from your computer instead of the buttons behind it.\n\nWith several displays, one slider moves them all and keeps the difference between them. Leave out any you’d rather set on its own.\n\nIf the lowest setting is still too bright at night, keep going: the picture gets darker, but never too dark to see. The “Restore brightness” shortcut brings it right back, and so does unplugging a display or quitting Atlas.\n\nThe brightness keys can control it as well, following whichever screen the pointer is on. If your keyboard has none, give “Brighter” and “Dimmer” a shortcut each.\n\nIn Settings you can also have external displays brighten and dim along with the built-in one, and let the volume keys work when sound plays through a display that macOS can’t turn up or down. Anything that uses keys needs the Accessibility permission."
+    "zh": "外接显示器的亮度、对比度、音量，在电脑上就能调，不用去摸它背后的按钮。\n\n有好几块屏时，一根滑块一起调，彼此差多少不变；想单独调的那块可以不算在里面。\n\n夜里嫌最低还是太亮，到底以后还能接着压暗，但不会黑到看不见。看不清时，按“恢复亮度”的快捷键马上变回来；拔掉显示器、退出 Atlas 也会自己恢复。\n\nMac 键盘上的亮度键也能管外接的那块，鼠标在哪块屏就调哪块。Windows 不把亮度键告诉别的应用；用 Windows，或者键盘上没有亮度键，可以给“亮一点”“暗一点”各设一个快捷键。\n\n还能让外接屏跟着内建屏一起变亮变暗；声音从显示器出、音量键不管用时，让音量键来调它。这两样在设置里打开。Mac 上按键那几样要“辅助功能”权限。",
+    "en": "Adjust the brightness, contrast and volume of an external display from your computer instead of the buttons behind it.\n\nWith several displays, one slider moves them all and keeps the difference between them. Leave out any you’d rather set on its own.\n\nIf the lowest setting is still too bright at night, keep going: the picture gets darker, but never too dark to see. The “Restore brightness” shortcut brings it right back, and so does unplugging a display or quitting Atlas.\n\nOn a Mac, the brightness keys can control it as well, following whichever screen the pointer is on. Windows doesn’t share those keys with other apps, so there, or if your keyboard has none, give “Brighter” and “Dimmer” a shortcut each.\n\nIn Settings you can also have external displays brighten and dim along with the built-in one, and let the volume keys work when sound plays through a display that the system can’t turn up or down. On a Mac, anything that uses keys needs the Accessibility permission."
   },
   "version": "1.0.0",
   "atlasApi": "1.4",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "yellow",
   "background": true,
@@ -136,8 +137,8 @@
   ],
   "permissions": {
     "program": {
-      "zh": "和显示器说话来调亮度和音量，到最低以后把画面压暗，按键打开时会看亮度键和音量键",
-      "en": "Talks to your displays to set brightness and volume, darkens the picture below the lowest setting, and watches the brightness and volume keys if you turn that on"
+      "zh": "和显示器说话来调亮度和音量，到最低以后把画面压暗，按键打开时会看音量键，Mac 上还有亮度键",
+      "en": "Talks to your displays to set brightness and volume, darkens the picture below the lowest setting, and watches the volume keys (on a Mac, the brightness keys too) if you turn that on"
     }
   }
 }

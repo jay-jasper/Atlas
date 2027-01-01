@@ -5,7 +5,7 @@ import { excuse, search } from "./commands";
 import { spell } from "./spell";
 
 const FIRST = { on: false, middle: "none", front: "forward", rear: "back", linear: false, bounce: "0", skip: [], wheel: false, smooth: true, speed: "60", wheelSkip: [] };
-async function start(settings: object = {}, before: Record<string, unknown> = {}, more: object = {}) {
+async function start(settings: object = {}, before: Record<string, unknown> = {}, more: object = {}, os = "macos") {
   const said: [string, any][] = [];
   const kept = new Map(Object.entries(before).map(([name, value]) => [name, JSON.stringify(value)]));
   let job = "";
@@ -22,7 +22,7 @@ async function start(settings: object = {}, before: Record<string, unknown> = {}
     }),
     ...more,
   };
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1000, height: 700, host: { handlers } } as never);
+  const app = await open("./App.tsx", { platform: os, locale: "zh-CN", width: 1000, height: 700, host: { handlers } } as never);
   await app.wait(80);
   const of = (name: string) => said.filter(([one]) => one === name).map(([, data]) => data);
   const change = async (next: object) => { await app.host.send("settings", { ...FIRST, ...settings, ...next } as never); await app.wait(60); };
@@ -159,4 +159,12 @@ test("窗口：打字找，回车选；没打字时回车什么都不选；Esc �
   const gone = await start({ on: true, middle: "run" }, { runs: { middle: LOCK } }, others([], ALL.slice(0, 1)));
   await gone.app.host.send("run", { command: "setup", input: null });
   await gone.app.waitFor("现在用不了，“系统命令”没装或者关了");
+});
+test("Windows 上没有“看这个应用的窗口”和加键，后退写成 Alt 加方向键", async () => {
+  const { app } = await start({ on: true }, { ways: { "a.draw": "keys" } }, {}, "windows");
+  await app.host.send("run", { command: "setup", input: null });
+  await app.waitFor("办公室的鼠标 的方向");
+  expect([app.shows("加一个键"), app.shows("⌘")]).toEqual([false, false]);
+  await app.press("label:连点、后退前进和例外");
+  await app.waitFor("按 Alt 和左右方向键");
 });

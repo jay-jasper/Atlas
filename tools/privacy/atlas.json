@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "monitor",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "red",
   "background": true,
@@ -79,8 +80,8 @@
   ],
   "permissions": {
     "system.read": {
-      "zh": "读系统日志里亮橙点、绿点的记录",
-      "en": "Reads the system log entries behind the orange and green dots"
+      "zh": "看系统记下的谁在用麦克风、摄像头和录屏",
+      "en": "Reads the system’s record of what’s using the microphone, camera and screen"
     },
     "notifications": {
       "zh": "有应用开始用时告诉你",

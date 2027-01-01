@@ -9,14 +9,15 @@
     "en": "New file, copy name, send to phone and open in your apps from Finder’s right-click menu"
   },
   "about": {
-    "zh": "在访达里右键，就能新建文件、复制路径或文件名、在这里打开终端、把文件传到手机。常用的几个应用也能放上去，点一下就用它打开。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。",
-    "en": "Right-click in Finder to create a file, copy a path or name, open a terminal there or send files to your phone. Add the apps you use most and open files in them with one click.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use."
+    "zh": "在访达里右键，就能新建文件、复制路径或文件名、在这里打开终端、把文件传到手机。常用的几个应用也能放上去，点一下就用它打开。\n\n要哪几项自己挑，关掉的就从系统里删干净。用哪个终端也能选。\n\nWindows 11 上，这些项在“显示更多选项”里。",
+    "en": "Right-click in Finder to create a file, copy a path or name, open a terminal there or send files to your phone. Add the apps you use most and open files in them with one click.\n\nYou choose which items appear, and turning one off removes it completely. You can also choose which terminal to use.\n\nOn Windows 11, the items are under Show more options."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "files",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "teal",
   "commands": [
@@ -88,6 +89,51 @@
             "en": "VS Code"
           }
         }
+      ],
+      "platforms": [
+        "macos"
+      ]
+    },
+    {
+      "id": "terminal",
+      "type": "select",
+      "title": {
+        "zh": "用哪个终端",
+        "en": "Terminal app"
+      },
+      "default": "wt.exe",
+      "options": [
+        {
+          "value": "wt.exe",
+          "title": {
+            "zh": "Windows 终端",
+            "en": "Windows Terminal"
+          }
+        },
+        {
+          "value": "powershell.exe",
+          "title": {
+            "zh": "PowerShell",
+            "en": "PowerShell"
+          }
+        },
+        {
+          "value": "cmd.exe",
+          "title": {
+            "zh": "命令提示符",
+            "en": "Command Prompt"
+          }
+        },
+        {
+          "value": "code.exe",
+          "title": {
+            "zh": "VS Code",
+            "en": "VS Code"
+          }
+        }
+      ],
+      "platforms": [
+        "windows"
       ]
     },
     {
@@ -106,8 +152,8 @@
   ],
   "permissions": {
     "menus.finder": {
-      "zh": "在“服务”文件夹里放你打开的菜单项，关掉就删",
-      "en": "Puts the menu items you turn on in your Services folder and removes them when you turn them off"
+      "zh": "把你打开的菜单项放进系统的右键菜单，关掉就删",
+      "en": "Adds the menu items you turn on to the system’s right-click menu and removes them when you turn them off"
     }
   },
   "leave": true

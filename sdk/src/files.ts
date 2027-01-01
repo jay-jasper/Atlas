@@ -155,6 +155,11 @@ export const files = {
   trash: (paths: string[]) => job<Carried>("files.trash", { paths }),
   /** 撤销一次搬、抄、删。工具重开以后也行，留最近 50 次。`missed` 是没放回去的。 */
   undo: (id: string) => job<{ missed: string[] }>("files.undo", { id }),
+  /**
+   * 搬、抄、删到一半断了电、崩了或者被叫停的那一批，没有就是 `null`；`undo` 交给 `files.undo` 就放回去，`count` 是动过几个。
+   * 工具一开就问一次，告诉用户；同一批只说一次。
+   */
+  unfinished: () => job<{ undo: string; count: number } | null>("files.unfinished", {}),
 
   /**
    * 一批一起改名，都留在原来的文件夹里。用户亲手交来的文件不用另要权限。互相换名字、只改大小写都行；

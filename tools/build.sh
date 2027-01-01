@@ -39,7 +39,8 @@ for tool in "$@"; do
       esac
       mkdir -p $place
       MACOSX_DEPLOYMENT_TARGET=14.0 cargo build -q --release --locked --manifest-path rust/Cargo.toml
-      cp ../target/release/${PWD:t}$end $place/
+      # 一个工具可以有好几个程序，都拷
+      for name in $(sed -n 's/^name = "\(.*\)"/\1/p' rust/Cargo.toml | sort -u); do cp ../target/release/$name$end $place/; done
       [ $system != Darwin ] || codesign -f -s - $place/${PWD:t} 2> /dev/null
     fi
     rm -rf dist && mv dist.new dist )

@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "brown",
   "background": true,

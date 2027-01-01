@@ -5,18 +5,19 @@
     "en": "Keyboard"
   },
   "summary": {
-    "zh": "大写锁定变成能用的键，快捷键换成顺手的，⌘Q 不再误按",
+    "zh": "大写锁定变成能用的键，快捷键换成顺手的，不再误按退出",
     "en": "Make Caps Lock useful, swap shortcuts, and stop quitting apps by accident"
   },
   "about": {
-    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用，或者运行别的工具的一条命令，比如锁屏。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\n写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n想按 ⌘W 却按成 ⌘Q，整个应用就退了。打开防误按，要长按或者按两次才生效，可以只管你选的应用。键盘旧了，按一下出两个字，也能滤掉。\n\n用惯了 Windows，还可以打开访达里的 ⌘X 剪切、⌘V 移动和 F2 改名。文件由访达自己移，移错了按 ⌘Z 就回去。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
-    "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick or runs another tool’s command, such as locking the screen. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nUse F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nHit ⌘Q instead of ⌘W and the whole app is gone. Turn on the guard and it takes a hold or a second press, everywhere or only in the apps you pick. If an old keyboard types letters twice, filter those out too.\n\nUsed to Windows? Turn on ⌘X to cut, ⌘V to move and F2 to rename in Finder. Finder does the moving, so ⌘Z undoes it.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
+    "zh": "大写锁定平时几乎用不到。打开按键映射，单独按一下能换输入法，按住再按一个字母就打开你选的应用，或者运行别的工具的一条命令，比如锁屏。不顺手的快捷键也能换成别的，可以只在某个应用里换。\n\nMac 上写代码要 F1、F2，平时要调亮度和音量，一条命令就换，不用进系统设置。只用这一样的话，按键映射可以一直关着。\n\n想关窗口却按成了退出，整个应用就没了。打开防误按（Mac 上管 Command+Q 和 Command+W，Windows 上管 Alt+F4 和 Ctrl+W），要长按或者按两次才生效，可以只管你选的应用。键盘旧了，按一下出两个字，也能滤掉。\n\n用惯了 Windows 的 Mac 用户，还可以在访达里用 Command+X 剪切、Command+V 移动和 F2 改名，移错了能撤销。\n\n不装驱动。出了问题按 ⌃⌥⌘⎋，马上全部停用。",
+    "en": "You hardly ever need Caps Lock. Turn on key remapping and a tap can switch your input source, while holding it with a letter opens an app you pick or runs another tool’s command, such as locking the screen. Swap awkward shortcuts for better ones, everywhere or in a single app.\n\nOn a Mac, use F1 and F2 as function keys while you code, then go back to brightness and volume with one command. If that’s all you need, leave key remapping off.\n\nHit quit instead of close and the whole app is gone. Turn on the guard (Command+Q and Command+W on a Mac, Alt+F4 and Ctrl+W on Windows) and it takes a hold or a second press, everywhere or only in the apps you pick. If an old keyboard types letters twice, filter those out too.\n\nOn a Mac but used to Windows? Turn on Command+X to cut, Command+V to move and F2 to rename in Finder. Moves can be undone.\n\nThere’s no driver to install. If anything goes wrong, press ⌃⌥⌘⎋ to turn it all off."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "input",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "purple",
   "logo": "assets/logo.svg",
@@ -159,6 +160,9 @@
         "功能键",
         "亮度",
         "音量"
+      ],
+      "platforms": [
+        "macos"
       ]
     }
   ],
@@ -400,7 +404,10 @@
         "zh": "由访达来移，移错了按 ⌘Z 放回去。打开时要允许 Atlas 控制这台电脑",
         "en": "Finder does the moving, so ⌘Z puts them back. Needs permission to control this Mac"
       },
-      "default": false
+      "default": false,
+      "platforms": [
+        "macos"
+      ]
     },
     {
       "id": "rename",
@@ -413,13 +420,16 @@
         "zh": "笔记本上要连 fn 一起按。打开时要允许 Atlas 控制这台电脑",
         "en": "On a laptop, hold fn as well. Needs permission to control this Mac"
       },
-      "default": false
+      "default": false,
+      "platforms": [
+        "macos"
+      ]
     }
   ],
   "permissions": {
     "input.keyboard": {
-      "zh": "改大写锁定键，换快捷键，拦下误按的 ⌘Q 和 ⌘W，滤掉重复的字，切换系统的功能键设置。打开了访达里的键，才在访达最前时管 ⌘X、⌘V 和 F2。这几样都关着时不听键盘。工具只知道你配过的键按了没有",
-      "en": "Changes Caps Lock, swaps shortcuts, holds back accidental ⌘Q and ⌘W, filters repeated letters and switches the system’s function key setting. If you turn on the Finder keys, it also handles ⌘X, ⌘V and F2 while Finder is in front. It doesn’t listen while all of these are off, and only learns when a key you set up is pressed"
+      "zh": "改大写锁定键，换快捷键，拦下误按的退出和关窗口，滤掉重复的字，Mac 上还能切换系统的功能键设置。Mac 上打开了访达里的键，才在访达最前时管剪切、移动和改名。这几样都关着时不听键盘。工具只知道你配过的键按了没有",
+      "en": "Changes Caps Lock, swaps shortcuts, holds back accidental quits and closes, filters repeated letters and, on a Mac, switches the system’s function key setting. If you turn on the Finder keys on a Mac, it also handles cut, move and rename while Finder is in front. It doesn’t listen while all of these are off, and only learns when a key you set up is pressed"
     },
     "apps.read": {
       "zh": "列出能选的应用",

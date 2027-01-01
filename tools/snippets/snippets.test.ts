@@ -3,7 +3,7 @@ import { argumentsOf, type Around, fill, format, nest, placeCursor, recase, stra
 import { plist, readFile, rows } from "./imports";
 import { protect, render } from "./markdown";
 import { glance, preview } from "./preview";
-import { belongs, clash } from "./store";
+import { appsHere, belongs, clash, type Snippet, triggersOf } from "./store";
 import { adopt, blanks, edit, toBody, toShown } from "./tokens";
 import { mannerOf, typed } from "./typed";
 import { ago } from "./words";
@@ -170,4 +170,14 @@ test("列表里的一行：换行变空格，带格式的去掉记号，变量�
 test("上次用是什么时候", () => {
   const at = (day: number, hour: number) => new Date(2026, 4, day, hour).getTime();
   expect([at(20, 9), at(20, 1), at(19, 23), at(18, 1), at(1, 8)].map((then) => ago(then, at(20, 9)))).toEqual(["刚刚", "今天", "昨天", "2 天前", "19 天前"]);
+});
+
+test("限定的应用是同步来的、这个系统上没有的：这里都展开；同一个缩写有好几条的不放开", () => {
+  const one = (id: string, keyword: string, apps: string) => ({ id, keyword, apps }) as Snippet;
+  expect([appsHere({ apps: "com.apple.mail\noutlook.exe" }, false), appsHere({ apps: "com.apple.mail\noutlook.exe\nMS.Teams_8w!App" }, true)]).toEqual([["com.apple.mail"], ["outlook.exe", "MS.Teams_8w!App"]]);
+  const list = [one("1", ";a", "com.apple.mail"), one("2", ";b", "com.apple.mail"), one("3", ";b", "com.slack"), one("4", ";c", ""), one("5", ";d", "com.apple.mail\noutlook.exe")];
+  expect(triggersOf(list, true)).toEqual([
+    { id: "1", text: ";a" }, { id: "2", text: ";b", apps: ["com.apple.mail"] }, { id: "3", text: ";b", apps: ["com.slack"] }, { id: "4", text: ";c" }, { id: "5", text: ";d", apps: ["com.apple.mail", "outlook.exe"] },
+  ]);
+  expect(triggersOf(list, false)[0]).toEqual({ id: "1", text: ";a", apps: ["com.apple.mail"] });
 });

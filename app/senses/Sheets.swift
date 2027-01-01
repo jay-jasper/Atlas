@@ -132,6 +132,14 @@ enum Sheets {
         guard PDFDocument(url: file)?.isLocked == false else { throw Trouble("failed:stillLocked") }
         return made(try place.keep(file, "pdf"), ["pages": plain.pageCount])
     }
+    /// 一张图占多大一页。扫描的照原来的尺寸，别的一个像素一点；都不超过一张 A4，照片不会变成几米宽。
+    static func paper(width: Int, height: Int, dpi: Double?) -> CGSize {
+        let real = dpi.map { $0 >= 150 ? 72 / $0 : 1 } ?? 1
+        let (w, h) = (Double(width) * real, Double(height) * real)
+        let (short, long) = (595.0, 842.0)
+        let fit = min(1, long / max(w, h), short / min(w, h))
+        return CGSize(width: (w * fit).rounded(), height: (h * fit).rounded())
+    }
     /// 几张图合成一个，一张一页。
     static func fromImages(_ job: Job) throws -> Any? {
         let (files, place, step) = (try job.givens("paths"), try Place(job), job.steps())
@@ -143,9 +151,16 @@ enum Sheets {
                 defer { try? FileManager.default.removeItem(at: file) }
                 guard let image = try? picture.image(longest: Making.longest(picture, steps)) else { throw Trouble("failed:notImage") }
                 try Making.save(image, to: file, as: .jpeg, quality: quality)
-                let page = NSImage(size: NSSize(width: image.width, height: image.height))
-                if let data = try? Data(contentsOf: file), let small = NSBitmapImageRep(data: data) { page.addRepresentation(small) }
-                guard let page = PDFPage(image: page, options: [.compressionQuality: quality]) else { throw Trouble("failed:page \(n + 1)") }
+                // 直接画进 PDF：存好的 JPEG 原样放进去，一个像素都不少；页面多大另算
+                var box = CGRect(origin: .zero, size: Sheets.paper(width: image.width, height: image.height, dpi: picture.info[kCGImagePropertyDPIWidth] as? Double))
+                let sheet = NSMutableData()
+                guard let from = CGDataProvider(url: file as CFURL), let small = CGImage(jpegDataProviderSource: from, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+                      let to = CGDataConsumer(data: sheet), let pen = CGContext(consumer: to, mediaBox: &box, nil) else { throw Trouble("failed:page \(n + 1)") }
+                pen.beginPDFPage(nil)
+                pen.draw(small, in: box)
+                pen.endPDFPage()
+                pen.closePDF()
+                guard let page = PDFDocument(data: sheet as Data)?.page(at: 0) else { throw Trouble("failed:page \(n + 1)") }
                 document.insert(page, at: document.pageCount)
             }
             step(Double(n + 1) / Double(files.count))

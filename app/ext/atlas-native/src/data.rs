@@ -194,6 +194,15 @@ pub fn with<R>(tool: &str, folder: &Path, f: impl FnOnce(&Data) -> Result<R, Str
     f(&data)
 }
 
+/// 给能力程序替这个工具存的东西上锁用的，从数据库的密钥另算一把，那一把不交出去。`what` 不同，锁就不同。
+pub fn lock(tool: &str, folder: &Path, what: &str) -> Result<Key, String> {
+    use sha2::{Digest, Sha256};
+    // 数据库也在这时建密钥，两边同时建会各建一把
+    let _open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+    let key = secrets::key(tool, folder, !file(folder).exists())?;
+    Ok(Sha256::new().chain_update(key).chain_update("atlas-lock:").chain_update(what).finalize().into())
+}
+
 /// 关掉。删数据以前要先关。
 pub fn close(tool: &str) {
     OPEN.lock().unwrap_or_else(|e| e.into_inner()).remove(tool);
@@ -212,6 +221,18 @@ pub mod tests {
 
     fn step(sql: &str, params: Value) -> Step {
         Step { sql: sql.into(), params: params.as_array().unwrap().clone() }
+    }
+
+    #[test]
+    fn locks_stay_the_same_and_differ() {
+        let folder = temp("lock").join("tools/data/a.b");
+        fs::create_dir_all(&folder).unwrap();
+        let habits = lock("a.b", &folder, "habits").unwrap();
+        with("a.b", &folder, |_| Ok(())).unwrap();
+        assert_eq!(lock("a.b", &folder, "habits").unwrap(), habits, "数据库建好以后还是那一把");
+        assert_ne!(lock("a.b", &folder, "other").unwrap(), habits);
+        assert_ne!(secrets::key("a.b", &folder, false).unwrap(), habits, "不是数据库那一把");
+        close("a.b");
     }
 
     #[test]

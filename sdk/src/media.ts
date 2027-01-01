@@ -57,7 +57,7 @@ function convert(from: From, { onProgress, add, ...rest }: MakeOptions & { as: s
   return job("media.convert", { ...rest, path: pathOf(from), ...besideOf(pathOf(from), { add }) }, { onProgress });
 }
 
-/** 前三样要 `media.control`；处理文件的不用权限，只动工具已经能读的，都在本机做，Windows 上还没有。 */
+/** 前三样要 `media.control`；处理文件的不用权限，只动工具已经能读的，都在本机做。Windows 上 HEVC 视频要用户装微软商店里的扩展，没装抛 `failed: needsCodec`。 */
 export const media = {
   /** 正在放什么；换歌、暂停了就说，一开始先说一次。 */
   onNow: (heard: (now: NowPlaying) => void, onEnd?: (why: string) => void) => listen("media.onNow", {}, heard, onEnd),

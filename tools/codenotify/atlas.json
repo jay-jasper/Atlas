@@ -20,7 +20,6 @@
     "windows"
   ],
   "color": "gray",
-  "background": true,
   "widget": "list",
   "commands": [
     {
@@ -105,6 +104,10 @@
     }
   ],
   "permissions": {
+    "schedule": {
+      "zh": "每 5 分钟看一次有没有新的",
+      "en": "Check for news every 5 minutes"
+    },
     "network:api.github.com": {
       "zh": "用你的令牌问 GitHub",
       "en": "Asks GitHub with your token"

@@ -74,6 +74,8 @@ pub fn closest<'a>(have: impl Iterator<Item = &'a str> + Clone, wanted: &[String
 #[cfg(any(windows, test))]
 fn plain_keys(text: &str) -> String {
     let mut out = String::new();
+    // 停掉全部按键规则的那一组，在 Windows 上不带 Windows 键
+    let text = text.replace("⌃⌥⌘⎋", "Ctrl+Alt+Esc");
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         let name = match c {
@@ -92,6 +94,34 @@ fn plain_keys(text: &str) -> String {
         }
     }
     out
+}
+
+/// 系统里东西的叫法，和 `sdk/src/words.ts` 的一样。
+#[cfg(any(windows, test))]
+#[rustfmt::skip]
+const NAMES: &[(&str, &str)] = &[
+    ("访达", "文件资源管理器"), ("Finder", "File Explorer"),
+    ("系统设置", "设置"), ("System Settings", "Settings"),
+    ("旁白", "讲述人"), ("VoiceOver", "Narrator"),
+    ("废纸篓", "回收站"), ("the Trash", "the Recycle Bin"),
+    ("The Trash", "The Recycle Bin"), ("Empty Trash", "Empty Recycle Bin"),
+    ("这台 Mac", "这台电脑"), ("this Mac", "this PC"),
+    ("your Mac", "your PC"), ("Your Mac", "Your PC"),
+    ("登录项", "启动应用"), ("login items", "startup apps"),
+    ("文本编辑", "记事本"), ("TextEdit", "Notepad"),
+    ("macOS", "Windows"),
+];
+/// 只有 Mac 能用的不换，不然“要 macOS”会变成“要 Windows”。
+#[cfg(any(windows, test))]
+fn for_windows(json: &str) -> String {
+    #[derive(Deserialize)]
+    struct Where {
+        #[serde(default)]
+        platforms: Vec<String>,
+    }
+    let keys = plain_keys(json);
+    let here = serde_json::from_str::<Where>(json).is_ok_and(|m| m.platforms.is_empty() || m.platforms.iter().any(|p| p == "windows"));
+    if here { NAMES.iter().fold(keys, |all, (mac, windows)| all.replace(mac, windows)) } else { keys }
 }
 
 impl Text {
@@ -292,6 +322,9 @@ pub struct Setting {
     pub options: Vec<Choice>,
     #[serde(default)]
     pub default: Value,
+    /// 只在这些系统上有这一项，不写就是都有。没有的系统上，工具读到的是空的。
+    #[serde(default, skip_serializing)]
+    pub platforms: Vec<String>,
 }
 
 impl Setting {
@@ -567,7 +600,7 @@ fn global_keys(keys: &str) -> Option<String> {
 
 pub fn parse(json: &str) -> Result<Manifest, Problem> {
     #[cfg(windows)]
-    let json = &plain_keys(json);
+    let json = &for_windows(json);
     let mut m: Manifest = serde_json::from_str(json).or_else(|e| problem("manifest.unreadable", e.to_string()))?;
     // 建议的键里，`mod` 在 Mac 上是 ⌘。Windows 上的 Ctrl 组合各个应用自己都在用，所以换成 Windows 键
     #[cfg(windows)]
@@ -594,7 +627,7 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     if !CATEGORIES.contains(&m.category.as_str()) {
         return problem("manifest.category", m.category);
     }
-    if let Some(wrong) = m.platforms.iter().chain(m.commands.iter().flat_map(|c| &c.platforms)).find(|p| !SYSTEMS.contains(&p.as_str())) {
+    if let Some(wrong) = m.platforms.iter().chain(m.commands.iter().flat_map(|c| &c.platforms)).chain(m.settings.iter().flat_map(|s| &s.platforms)).find(|p| !SYSTEMS.contains(&p.as_str())) {
         return problem("manifest.system", wrong);
     }
     if !runs_here(&m.platforms) {
@@ -606,6 +639,7 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
         return problem("manifest.menu", fault);
     }
     m.commands.retain(|c| runs_here(&c.platforms));
+    m.settings.retain(|s| runs_here(&s.platforms));
     let mut seen = std::collections::HashSet::new();
     for command in &m.commands {
         if !is_name(&command.id) || !seen.insert(&command.id) || command.title.is_empty() || !arguments_fit(&command.arguments) {
@@ -623,8 +657,8 @@ pub fn parse(json: &str) -> Result<Manifest, Problem> {
     }
     let in_widget = match &m.widget {
         Some(Widget::Commands(ids)) if ids.is_empty() || ids.len() > MAX_IN_WIDGET => return problem("manifest.widget", MAX_IN_WIDGET.to_string()),
-        // 内容要一直是新的，所以工具得一直在运行
-        Some(Widget::Given(kind)) if kind != "list" || !m.background => return problem("manifest.widget", MAX_IN_WIDGET.to_string()),
+        // 内容要一直是新的，所以工具得一直在运行，或者定时更新
+        Some(Widget::Given(kind)) if kind != "list" || !(m.background || m.permissions.contains_key("schedule")) => return problem("manifest.widget", MAX_IN_WIDGET.to_string()),
         Some(Widget::Commands(ids)) => ids.as_slice(),
         _ => &[],
     };
@@ -743,7 +777,10 @@ pub mod tests {
     #[test]
     fn commands_for_other_systems_are_left_out() {
         let commands = |only: &str| with("/commands", json!([{ "id": "left", "title": "左半屏" }, { "id": "top", "title": "置顶", "platforms": [only] }])).unwrap().commands.len();
-        assert_eq!((commands(std::env::consts::OS), commands(if cfg!(target_os = "macos") { "windows" } else { "macos" })), (2, 1));
+        let other = if cfg!(target_os = "macos") { "windows" } else { "macos" };
+        assert_eq!((commands(std::env::consts::OS), commands(other)), (2, 1));
+        let settings = |only: &str| with("/settings", json!([{ "id": "usage", "type": "switch", "title": "记用量", "default": false, "platforms": [only] }])).map(|m| m.settings.len());
+        assert_eq!((settings(std::env::consts::OS).unwrap(), settings(other).unwrap(), key(with("/settings", json!([{ "id": "a", "type": "switch", "title": "甲", "platforms": ["linux"] }])))), (1, 0, "manifest.system"));
     }
 
     fn key(result: Result<Manifest, Problem>) -> &'static str {
@@ -789,7 +826,23 @@ pub mod tests {
 
     #[test]
     fn key_symbols_become_names() {
-        assert_eq!(["按住 ⌃⌥ 甩窗口", "⌃⌘", "⌘V", "没有"].map(plain_keys), ["按住 Ctrl+Alt 甩窗口", "Ctrl+Win", "Win+V", "没有"]);
+        assert_eq!(["按住 ⌃⌥ 甩窗口", "⌃⌘", "⌘V", "按 ⌃⌥⌘⎋ 停", "没有"].map(plain_keys), ["按住 Ctrl+Alt 甩窗口", "Ctrl+Win", "Win+V", "按 Ctrl+Alt+Esc 停", "没有"]);
+    }
+
+    #[test]
+    fn names_change_only_for_tools_that_run_on_windows() {
+        let make = |platforms: Value| json!({ "platforms": platforms, "summary": "清空废纸篓，要 macOS，按 ⌘V" }).to_string();
+        for on in [json!([]), json!(["macos", "windows"])] {
+            assert!(for_windows(&make(on)).contains("清空回收站，要 Windows，按 Win+V"));
+        }
+        assert!(for_windows(&make(json!(["macos"]))).contains("清空废纸篓，要 macOS，按 Win+V"));
+        let theirs = include_str!("../../../../../sdk/src/words.ts");
+        let table = &theirs[theirs.find("const NAMES").unwrap()..];
+        let table = &table[..table.find("\n];").unwrap()];
+        assert_eq!(table.matches("\", \"").count(), NAMES.len());
+        for (mac, windows) in NAMES {
+            assert!(table.contains(&format!("[\"{mac}\", \"{windows}\"]")), "{mac}");
+        }
     }
 
     #[test]
@@ -863,7 +916,7 @@ pub mod tests {
         assert_eq!(key(with("/widget", json!("list"))), "manifest.widget"); // 不是后台工具
         assert_eq!(key(with("/color", json!("#ff0000"))), "manifest.color");
         assert_eq!(key(with("/commands/1/id", json!("left"))), "manifest.command");
-        let setting = |kind: &str| Setting { id: "a".into(), kind: kind.into(), title: Text::default(), note: None, options: vec![Choice::Plain("x".into())], default: Value::Null };
+        let setting = |kind: &str| Setting { id: "a".into(), kind: kind.into(), title: Text::default(), note: None, options: vec![Choice::Plain("x".into())], default: Value::Null, platforms: Vec::new() };
         assert!(setting("switch").takes(&json!(true)) && setting("number").takes(&json!(3)) && setting("text").takes(&json!("")) && setting("select").takes(&json!("x")) && setting("apps").takes(&json!(["com.apple.Notes"])));
         assert!(!setting("switch").takes(&json!("on")) && !setting("select").takes(&json!("y")) && !setting("apps").takes(&json!([1])));
         let looks = |looks: Value| {

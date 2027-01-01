@@ -9,8 +9,8 @@
     "en": "See what’s slowing your Mac down and stop it right there. CPU, memory, network and battery too"
   },
   "about": {
-    "zh": "打开先看到一句话：谁在拖慢电脑，占了几个核心，已经多久。旁边就能让它慢点，或者结束它。没事时就说一切正常。系统的程序和 Atlas 自己不给结束。\n\n监控台左边是谁在用，右边是用了多少。处理器、内存、温度或磁盘越线时，会记下那时是哪个应用，留 24 小时。指着曲线上过去的一刻，左边就换成那时的。\n\n菜单栏里放什么、画成什么样自己挑。点开是一张小窗，右键能让它一小时内别提醒。\n\n网络不好时，网络那一页会说清是 Wi-Fi 信号差、路由器不通，还是外网不通，也能测速。测速用系统自带的，连苹果的服务器，点了才测。它还能按应用记用量，电源那一页看电池老了多少，和耳机、鼠标、键盘还剩多少电。用量和设备电量要看再打开。\n\n处理器一直很高、内存吃紧、太热、磁盘快满、设备快没电时能提醒你，会写上是哪个应用。线画在哪由你定。没人看的时候它自己也慢下来，不给电脑添负担。",
-    "en": "It opens with one sentence: what’s slowing your Mac down, how many cores it’s using and for how long. Slow it down or end it right there. When nothing’s wrong, it says so. Parts of macOS and Atlas itself can’t be ended.\n\nThe monitor desk shows who on the left and how much on the right. When CPU, memory, temperature or disk space crosses its line, the apps behind it are noted and kept for 24 hours. Point at a moment on the graph to see who it was back then.\n\nChoose what the menu bar shows and how. Click it for a small window, or right-click to pause alerts for an hour.\n\nWhen the network misbehaves, the Network page tells you whether it’s weak Wi-Fi, the router or the internet beyond it. It can test your speed too, using the Mac’s own test and Apple’s servers, only when you ask. It can also record usage by app. The Power page shows how your battery is aging, and what’s left in your headphones, mouse and keyboard. Usage and device batteries stay off until you want them.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low, along with the app responsible. You draw the lines. When nobody’s looking, it slows itself down too."
+    "zh": "打开先看到一句话：谁在拖慢电脑，占了几个核心，已经多久。旁边就能让它慢点，或者结束它。没事时就说一切正常。系统的程序和 Atlas 自己不给结束。\n\n监控台左边是谁在用，右边是用了多少。处理器、内存、温度或磁盘越线时，会记下那时是哪个应用，留 24 小时。指着曲线上过去的一刻，左边就换成那时的。\n\n菜单栏里放什么、画成什么样自己挑。点开是一张小窗，右键能让它一小时内别提醒。\n\n网络不好时，网络那一页会说清是 Wi-Fi 信号差、路由器不通，还是外网不通，也能测速。测速连苹果的服务器，点了才测。Mac 上还能按应用记用量。电源那一页看电池老了多少，和耳机、鼠标、键盘还剩多少电。用量和设备电量要看再打开。\n\n处理器一直很高、内存吃紧、太热、磁盘快满、设备快没电时能提醒你，会写上是哪个应用。线画在哪由你定。没人看的时候它自己也慢下来，不给电脑添负担。",
+    "en": "It opens with one sentence: what’s slowing your Mac down, how many cores it’s using and for how long. Slow it down or end it right there. When nothing’s wrong, it says so. Parts of macOS and Atlas itself can’t be ended.\n\nThe monitor desk shows who on the left and how much on the right. When CPU, memory, temperature or disk space crosses its line, the apps behind it are noted and kept for 24 hours. Point at a moment on the graph to see who it was back then.\n\nChoose what the menu bar shows and how. Click it for a small window, or right-click to pause alerts for an hour.\n\nWhen the network misbehaves, the Network page tells you whether it’s weak Wi-Fi, the router or the internet beyond it. It can test your speed too, using Apple’s servers, only when you ask. On a Mac it can also record usage by app. The Power page shows how your battery is aging, and what’s left in your headphones, mouse and keyboard. Usage and device batteries stay off until you want them.\n\nGet told when the CPU stays high, memory runs short, it gets too hot, the disk is nearly full or a device is running low, along with the app responsible. You draw the lines. When nobody’s looking, it slows itself down too."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
@@ -18,7 +18,8 @@
   "color": "green",
   "logo": "assets/logo.svg",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "looks": [
     {
@@ -314,7 +315,10 @@
         "zh": "按应用记网络用量，要一直开着系统自带的 nettop",
         "en": "Record network use by app. Keeps the system’s nettop running"
       },
-      "default": false
+      "default": false,
+      "platforms": [
+        "macos"
+      ]
     },
     {
       "id": "day",
@@ -323,22 +327,25 @@
         "zh": "网络用量每月从几号开始算",
         "en": "Day the month starts for network usage"
       },
-      "default": 1
+      "default": 1,
+      "platforms": [
+        "macos"
+      ]
     },
     {
       "id": "devices",
       "type": "switch",
       "title": {
-        "zh": "看蓝牙设备的电量，第一次打开时系统会问蓝牙权限",
-        "en": "Show Bluetooth device batteries. macOS asks for access the first time"
+        "zh": "看蓝牙设备的电量。Mac 第一次会问蓝牙权限",
+        "en": "Show Bluetooth device batteries. A Mac asks for access the first time"
       },
       "default": false
     }
   ],
   "permissions": {
     "system.read": {
-      "zh": "读处理器、内存、磁盘、网络、温度、功率和电池，列出最忙的程序。越线时记下是哪个应用，留 24 小时。你打开以后，才按应用记网络用量、用蓝牙问设备电量。看网络那一页时，每几秒连一次苹果的服务器，看网通不通；测速也连它，你点了才测",
-      "en": "Reads CPU, memory, disk, network, temperature, power and battery, and lists the busiest programs. Notes which app was behind a spike and keeps that for 24 hours. Records network use by app and asks devices for their battery over Bluetooth only after you turn those on. While you view the network page, contacts Apple’s servers every few seconds to see if you’re online. The speed test uses them too, only when you run it"
+      "zh": "读处理器、内存、磁盘、网络、温度、功率和电池，列出最忙的程序。越线时记下是哪个应用，留 24 小时。你打开以后，才用蓝牙问设备电量，Mac 上才按应用记网络用量。看网络那一页时，每几秒连一次苹果的服务器（Windows 上是微软和 1.1.1.1），看网通不通；测速连苹果的，你点了才测",
+      "en": "Reads CPU, memory, disk, network, temperature, power and battery, and lists the busiest programs. Notes which app was behind a spike and keeps that for 24 hours. Asks devices for their battery over Bluetooth, and on a Mac records network use by app, only after you turn those on. While you view the network page, contacts Apple’s servers (Microsoft’s and 1.1.1.1 on Windows) every few seconds to see if you’re online. The speed test uses Apple’s, only when you run it"
     },
     "processes.end": {
       "zh": "结束或放慢你选的应用",

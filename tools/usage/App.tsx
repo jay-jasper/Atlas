@@ -1,4 +1,4 @@
-import { beforeLeaving, Button, Choices, colors, fade, look, notify, openCommand, say, setChrome, setting, tool, widget } from "atlas-sdk";
+import { beforeLeaving, Button, Choices, colors, fade, look, notify, openCommand, say, schedule, setChrome, setting, tool, widget } from "atlas-sdk";
 import { cleanup, computed, effect, Scroll, signal, Text, View } from "nsh";
 import { saved } from "../shared/saved";
 import { Spark } from "../shared/Spark";
@@ -27,7 +27,7 @@ async function load(again = false): Promise<void> {
     now.set(Date.now());
     problem.set(counted.denied ? say("还没有允许读记录，点刷新再选一次", "Reading the logs isn’t allowed yet. Refresh to choose again") : "");
     show();
-    void remind().catch((error: unknown) => console.warn(String(error)));
+    await remind().catch((error: unknown) => console.warn(String(error)));
   } catch (error) {
     problem.set((error as Error).message || say("没读完", "Couldn’t finish reading"));
   } finally {
@@ -176,6 +176,6 @@ function Show() {
 }
 beforeLeaving(restore);
 tool({ show: { view: () => <Show /> }, claude: { view: () => <Connect known={() => (usage()?.claude?.length ?? 0) > 0} changed={() => load()} /> } }, () => {
-  void load();
-  setInterval(() => void load(), 5 * 60_000);
+  schedule.on("load", load);
+  schedule.every("load", { minutes: 5 });
 });

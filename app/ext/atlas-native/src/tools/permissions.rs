@@ -29,7 +29,7 @@ pub type Grants = BTreeMap<String, Decision>;
 /// 不认识就是 `None`。
 pub fn level(name: &str) -> Option<Level> {
     match name {
-        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "processes.read" | "system.awake" | "system.read" | "input.sources" | "audio.control" => Some(Level::Normal),
+        "notifications" | "clipboard.write" | "network.custom" | "activity.read" | "tools.open" | "links.open" | "rates.read" | "apps.read" | "apps.open" | "overlay" | "overlay.cover" | "processes.read" | "system.awake" | "system.read" | "input.sources" | "audio.control" | "schedule" => Some(Level::Normal),
         "clipboard.read" | "text.insert" | "text.triggers" | "windows.control" | "selection.read" | "tools.run" | "program" | "ai.ask" | "shell.script" | "agents.hooks" | "menus.finder" | "apps.terminal" | "apps.control" | "apps.updates" | "apps.remove" | "apps.install" | "processes.end" | "system.hosts" | "system.proxy" | "calendar.read" | "calendar.write" | "reminders.read" | "reminders.write" | "browser.tab" | "system.power" | "system.disks" | "system.switches" | "system.trash" | "media.control" | "network.any" | "network.share" | "files.scan" | "files.tidy" | "caches.clear" | "browser.bookmarks" | "browser.history" | "messages.codes" | "shell.env" | "links.handle" | "links.visit" | "elements.read" | "elements.press" | "windows.switcher" | "windows.dock" | "overlay.shortcuts" | "screen.capture" | "input.show" | "input.keyboard" | "input.mouse" | "input.lock" | "camera" | "system.stage" | "microphone" | "audio.system" | "audio.mix" => Some(Level::Sensitive),
         _ if let Some(folder) = name.strip_prefix("files.read:").or_else(|| name.strip_prefix("files.write:")) => super::scopes::folder(folder).map(|_| Level::Sensitive),
         _ if let Some(program) = name.strip_prefix("shell:") => super::runs::may_run(program).then_some(Level::Sensitive),
@@ -111,6 +111,7 @@ pub const CALLS: &[(&str, &str)] = &[
     ("files.copy", ""),
     ("files.move", ""),
     ("files.undo", ""),
+    ("files.unfinished", ""),
     ("files.rename", ""),
     ("files.undoRename", ""),
     ("files.same", ""),
@@ -477,6 +478,8 @@ pub const CALLS: &[(&str, &str)] = &[
     ("sync.forget", ""),
     ("sync.pull", ""),
     ("sync.applied", ""),
+    ("schedule.set", "schedule"),
+    ("schedule.done", ""),
     ("commands.save", ""),
     ("commands.hotkeyList", ""),
     ("commands.setHotkey", ""),
@@ -502,10 +505,8 @@ pub enum Verdict {
 /// 这项权限管的函数是不是只有 Mac 有。是的话，Windows 上不列出来，也不问。
 pub fn only_mac(name: &str) -> bool {
     match name {
-        // 函数表里写的是空的，看参数才知道要它
-        "audio.system" => true,
-        // 上网、窗口能盖多高也看它们，不只管那几个函数
-        "network.any" | "overlay.cover" => false,
+        // `audio.system` 在函数表里没有，看参数才知道要它；上网、窗口能盖多高也看后两项，不只管那几个函数
+        "audio.system" | "network.any" | "overlay.cover" => false,
         _ => {
             let mut calls = CALLS.iter().filter(|(_, permission)| *permission == name).peekable();
             calls.peek().is_some() && calls.all(|(call, _)| super::works::only_mac(call))
@@ -637,10 +638,10 @@ mod tests {
 
     #[test]
     fn permissions_only_a_mac_can_use() {
-        for name in ["calendar.read", "reminders.write", "camera", "microphone", "audio.system", "windows.dock"] {
+        for name in ["calendar.read", "reminders.write", "windows.dock"] {
             assert!(only_mac(name), "{name}");
         }
-        for name in ["clipboard.read", "windows.control", "notifications", "network.any", "overlay.cover", "shell:git", "network:a.com", "files.read:~/Downloads", "program", "selection.read"] {
+        for name in ["clipboard.read", "camera", "microphone", "audio.system", "media.control", "system.read", "links.handle", "windows.control", "notifications", "network.any", "overlay.cover", "shell:git", "network:a.com", "files.read:~/Downloads", "program", "selection.read"] {
             assert!(!only_mac(name), "{name}");
         }
     }

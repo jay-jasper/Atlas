@@ -1,4 +1,4 @@
-import { addAddress, ask, Button, Choices, colors, Field, Form, List, notify, openCommand, openLink, say, searchText, setChrome, setting, TextField, toast, tool, widget } from "atlas-sdk";
+import { addAddress, ask, Button, Choices, colors, Field, Form, List, notify, openCommand, openLink, say, schedule, searchText, setChrome, setting, TextField, toast, tool, widget } from "atlas-sdk";
 import { effect, signal, Text } from "nsh";
 import { saved } from "../shared/saved";
 import { type Account, readAll, type Row, type Why } from "./source";
@@ -15,21 +15,21 @@ const hostOf = (a: Account) => (a.base ? a.base.replace(/^https?:\/\//, "") : a.
 const mark = (r: Row) => `${r.id} ${r.at}`;
 const showing = () => accounts().flatMap((a) => rows()[a.id] ?? []).filter((r) => !hidden().includes(mark(r))).sort((a, b) => b.at.localeCompare(a.at));
 const open = (link: string) => openLink(link);
-let first = true;
 async function load(): Promise<void> {
   await Promise.all([accounts.ready, rows.ready, hidden.ready]);
   if (loading() || !accounts().length) return show();
   loading.set(true);
   try {
     const before = new Set(showing().map((r) => r.id));
+    /** 以前读过的账号。刚加上的，不把积了很久的一起弹出来。 */
+    const known = new Set(accounts().filter((a) => rows()[a.id]).map((a) => a.id));
     const got = await readAll(accounts());
     problems.set(Object.fromEntries(got.filter((g) => g.failed).map((g) => [g.id, g.failed!])));
     await rows.set({ ...rows(), ...Object.fromEntries(got.filter((g) => g.rows).map((g) => [g.id, g.rows!])) });
     await hidden.set(hidden().slice(-500));
-    const fresh = showing().filter((r) => !before.has(r.id) && setting<boolean>(r.why) !== false);
-    // 刚装上时不把积了很久的一起弹出来
-    if (!first || before.size) for (const r of fresh.slice(0, 3)) void notify({ id: r.id, title: `${words(r.why)}：${r.place}`, body: r.title, command: "go", input: { text: r.link } });
-    first = false;
+    const old = new Set([...known].flatMap((id) => rows()[id] ?? []));
+    const fresh = showing().filter((r) => old.has(r) && !before.has(r.id) && setting<boolean>(r.why) !== false);
+    for (const r of fresh.slice(0, 3)) void notify({ id: r.id, title: `${words(r.why)}：${r.place}`, body: r.title, command: "go", input: { text: r.link } });
   } catch (error) { problems.set({ all: (error as Error).message }); }
   loading.set(false);
   show();
@@ -91,6 +91,6 @@ function Edit(props: { id?: string }) {
 }
 widget.onPick((link) => open(link));
 tool({ list: { view: () => <All /> }, account: { view: (input) => <Edit id={input.id} /> }, go: { run: (input) => (input.text ? open(input.text) : openCommand("list")) } }, () => {
-  void load();
-  setInterval(() => void load(), 5 * 60_000);
+  schedule.on("load", load);
+  schedule.every("load", { minutes: 5 });
 });

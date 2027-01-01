@@ -108,6 +108,10 @@ impl Group {
     pub fn of(child: &Child) -> Group {
         Group(child.id() as i32)
     }
+    /// Mac 上打开应用是系统去开的，本来就不在这一组里。
+    pub fn alone(child: &Child) -> Group {
+        Group::of(child)
+    }
 }
 
 /// 一起停。先客气地说，给三秒收尾（录像要写完），还在就强停。

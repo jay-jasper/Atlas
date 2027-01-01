@@ -119,6 +119,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `about` | 长一点的介绍，在应用市场的详情页里看，见下面“介绍” |
 | `commands[].mode` | `view` 在面板里显示界面，`window` 打开工具自己的大窗口，`action` 只执行。不写就是 `action`，进市场要写明 |
 | `commands[].platforms` | 这条命令只在哪些系统上有，写法和 `platforms` 一样。用的地方很少，例如只有 Windows 做得到的“置顶”。`home`、`widget`、`menuBar` 指到它也行，别的系统上会略过 |
+| `settings[].platforms` | 这项设置只在哪些系统上有，写法和 `platforms` 一样。同一个 `id` 可以按系统各写一份，例如默认值或选项两边不同 |
 | `commands[].accepts` | 别的工具能把 `text`、`files` 转交给它。写了就要在界面里处理 `input.text`、`input.files`。写 `search` 是说它的搜索框值得拿来搜：用户在 Atlas 里打了字，能从“拿去别处”带着这几个字打开它，直接出现在 `searchText()` 里 |
 | `commands[].arguments` | 选中命令时，搜索框右边直接出现的几格，最多三格：`id`、`title`，可以加 `secret`（密码）或 `options`（几个里选一个）。填的在 `input.args` 里；从首页或快捷键运行时没有，要能处理 |
 | `commands[].hotkey` | 建议的全局快捷键，例如 `ctrl+alt+a`，见下面“快捷键” |
@@ -126,7 +127,7 @@ tool({ shout: { view: (input) => <Shout input={input} /> } });
 | `commands[].hidden` | 只由工具自己打开，搜索和设置里不列 |
 | `commands[].window` | `view` 命令的界面放在哪，由用户选。值是一项 `select` 设置的编号，那项设置的选项只能是 `caret`（光标旁）、`bottom`（屏幕底边）、`side`（侧边）、`panel`（搜索面板里） |
 | `results` | 一条正则。用户选中的文字对得上，打开 Atlas 时就叫工具先给答案，最多 6 条，用 `results(找答案的函数)` 登记。要 `selection.read`，不要在里面联网 |
-| `widget` | 首页卡片：`"list"` 由工具用 `widget.set` 填内容，最多 5 行，要是后台工具；或者列 1 到 8 条命令的编号。用户能把卡片放到桌面上 |
+| `widget` | 首页卡片：`"list"` 由工具用 `widget.set` 填内容，最多 5 行，要一直运行或者定时启动（`schedule`）；或者列 1 到 8 条命令的编号。用户能把卡片放到桌面上 |
 | `looks` | 工具自己配的几套样子，见下面“样子” |
 | `runs` | 要跑的命令，见下面“命令” |
 | `background` | 一直运行。不写的，5 分钟没用就停掉，下次用时再启动。安装页会写明 |
@@ -263,7 +264,7 @@ const { code, out } = await shell.run("log", { count: "20" });
 - **大窗口：** 命令写 `window: { title, width, height, view }`，清单里 `mode` 写 `window`，`atlasApi` 写 `1.3` 以上，`nsh.json` 的 `capabilities` 加 `"windows": true`。现成的零件有 `Desk`（侧栏加内容）、`DeskBar`、`SideItem`、`Act`、`Segments`、`SearchBox`、`Sheet`、`Nothing`，不想用就自己画。窗口开着时工具不会被停掉，程序坞里有 Atlas 的图标，`⌘W` 关。在大窗口里 `insert` 会先回到窗口下面的那个应用，再放进去。
 - **面板：** `setChrome` 写标题、动作和没存的内容；`handleBack` 处理退一层；`handleKeys` 接管方向键这类键；`ask` 问一句，返回选了第几个。
 - **输入：** `input.text`、`input.files`、`input.id`，`selection.read()` 读选中的内容，`files.pick`、`files.open`、`files.save` 让用户选文件，`files.reveal` 在访达里显示，`openLink` 用浏览器打开网址（要 `links.open`）。
-- **文件：** `files.read`、`write`、`list`、`move`、`trash`、`watch`；`files.undo` 撤销一次搬、抄、删。路径能写 `~/…`。
+- **文件：** `files.read`、`write`、`list`、`move`、`trash`、`watch`；`files.undo` 撤销一次搬、抄、删；一打开先问 `files.unfinished`，上次搬到一半断了电的也能放回去。路径能写 `~/…`。
 - **上网：** 普通的接口用 `fetch`。请求里要密钥的用 `net.send`，`net.page` 把网页读成正文或订阅源，`net.upload`、`net.download` 有进度、断了接着传。密钥放 `secrets.set`，请求头里写 `{ secret: "名字" }`，由 Atlas 填，工具自己也读不回来。
 - **图：** `image`、`vision` 收一个路径，`screen.pick` 让用户框一块。得到的是 `Held`：Atlas 替你拿着，`path` 能直接给 `<Image src>`，要留下就 `keep`，工具停了就清掉。
 - **浮在屏幕上的：** `overlay.open` 放一块自己画的，不抢键盘；里面用 `<Tip>` 就和系统的提示一个样子。只说一句话的用 `overlay.hint`。
@@ -312,7 +313,17 @@ const { path } = await job; // 真正放在哪，有同名的会加编号
 
 ### 少占用
 
-- 不要定时去问。有 `on…`、`watch` 的就用它，没变化时一点不耗。非要定时，界面关着就停下或者放慢。
+- 不要定时去问。有 `on…`、`watch` 的就用它，没变化时一点不耗。界面开着才要刷新的，界面关着就停下。
+- 只是隔一阵做一次的（查更新、到点提醒），不写 `background`，权限里写 `schedule`，由 Atlas 到点叫醒，做完就停：
+
+```tsx
+tool({ list: { view: () => <All /> } }, () => {
+  schedule.on("check", check); // 要等的都 await 完再返回，返回以后工具就停了
+  schedule.every("check", { minutes: 30 });
+});
+```
+
+  每次都是重新启动，要记的存进 `db`。首页卡片里的内容会留着，菜单栏图标上的不会，要一直显示数字的还是写 `background`。
 - 每个工具最多用 128 MB 内存，一段代码最多连着跑 2 秒。大文件用 `files.lines`、`files.part` 一段段读，算指纹、找重复、量大小交给 `files`，内容不用进工具。
 - 不是真的要一直看着的，不写 `background`。不写的，5 分钟没用就停掉，下次打开很快。
 - 列表里的小图用 `image.thumb`、`files.icons`，同一种文件问一次就够，不要把原图放进列表。
@@ -461,7 +472,7 @@ menuBar.onItem((id) => …);
 
 工具默认在 macOS 和 Windows 上都能装。只能在一个系统上用的，在 `atlas.json` 写 `"platforms": ["macos"]` 或 `["windows"]`。同时支持两边时：
 
-- [开发包里的函数](SDK.md)有一些只有 Mac 有，例如日历、提醒事项、麦克风、浏览器当前页。在 Windows 上调用会报 `unsupported:`，要它们的权限也不会列给用户看。用到的地方先看 `platform.os`，整个工具都离不开的就写 `["macos"]`。
+- [开发包里的函数](SDK.md)有一些只有 Mac 有，例如日历、提醒事项、语音识别、系统翻译；两边都有但做法不同的，差别写在函数的注释里。在 Windows 上调用会报 `unsupported:`，要它们的权限也不会列给用户看。用到的地方先看 `platform.os`，整个工具都离不开的就写 `["macos"]`。
 - 文案按 Mac 写，`say()` 和清单里的 `⌘ ⌃ ⌥` 在 Windows 上会换成那边的叫法；不经过 `say()` 的用 `words()`。
 - 用户在 Atlas 的“快捷键”页能给每条命令设快捷键和别名，工具自己的设置里也有。自己画快捷键设置的，用 `commands.hotkeys()` 列出来，用户录好后调 `commands.setHotkey(id, keys)`；不是官方的工具，Atlas 会先问用户。
 - 快捷键写 `mod+…`：工具界面里是 ⌘ 或 Ctrl；清单里建议的全局快捷键是 ⌘ 或 Windows 键。
@@ -475,7 +486,7 @@ menuBar.onItem((id) => …);
 
 用模板的：把 Rust 程序放 `rust/`，包名写成编号的后半（`alice.board` 就叫 `board`），`build.sh` 会编译、签名、按系统命名。发布时把 `release.yml` 的 `runs-on` 改成 `macos-latest`；也支持 Windows 的，两个系统各跑一次。
 
-官方工具的 `tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。一个工具要好几个 Swift 程序时，别的放 `native/<名>/`，各有自己的 `main.swift` 和 `flags`，程序名就是那个文件夹名。有 `rust/` 的用 Cargo 编译，程序名和文件夹名一样，见 `tools/Cargo.toml`。两个都有时，Mac 用 `native/`，Windows 用 `rust/`。这是官方工具的做法，你可以用任何语言。
+官方工具的 `tools/build.sh` 会把 `native/*.swift` 和 `tools/shared/native/` 一起编译；还要用别的共用源文件时，写进 `native/flags`，一行，空格隔开。一个工具要好几个 Swift 程序时，别的放 `native/<名>/`，各有自己的 `main.swift` 和 `flags`，程序名就是那个文件夹名。有 `rust/` 的用 Cargo 编译，程序名和文件夹名一样，见 `tools/Cargo.toml`；一个工具要好几个 Rust 程序时，在 `rust/Cargo.toml` 里写几个 `[[bin]]`，都会一起打包。两个都有时，Mac 用 `native/`，Windows 用 `rust/`。这是官方工具的做法，你可以用任何语言。
 
 ## 试
 

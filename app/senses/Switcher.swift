@@ -65,7 +65,7 @@ final class Switcher {
     static func open(_ job: Job) {
         now?.job.fail("failed:replaced")
         let home = (job.data["home"] as? String).map { URL(fileURLWithPath: $0) }
-        let one = Switcher(job, PaneLister(home?.appendingPathComponent("places.json"), remember: true), PaneHabits(home?.appendingPathComponent("habits.json")))
+        let one = Switcher(job, PaneLister(home?.appendingPathComponent("places.json"), remember: true), PaneHabits(home?.appendingPathComponent("habits.json"), (job.data["lock"] as? String).flatMap { Data(base64Encoded: $0) }))
         now = one
         job.onTell = { [weak one] in one?.set($0) }
         job.onStop = { one.close() }

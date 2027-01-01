@@ -20,7 +20,6 @@
     "windows"
   ],
   "color": "orange",
-  "background": true,
   "widget": "list",
   "commands": [
     {
@@ -120,6 +119,10 @@
     }
   ],
   "permissions": {
+    "schedule": {
+      "zh": "按你定的时间更新订阅",
+      "en": "Refresh your feeds on the schedule you set"
+    },
     "network.any": {
       "zh": "读你订阅的网站，取文章正文",
       "en": "Reads the sites you subscribe to and gets their articles"

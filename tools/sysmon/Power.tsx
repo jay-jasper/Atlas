@@ -1,6 +1,6 @@
 // 监控台的“电源”：电池现在怎样、老了多少，整机用多少电，下面是蓝牙设备。没有电池的电脑没有电池那几块。
 import { accent, Act, db, fade, Nothing, page, perform, say, saveSetting, Sheet, Symbol, system, toast } from "atlas-sdk";
-import { keymap, resource, Scroll, type ScrollRef, Text, View } from "nsh";
+import { keymap, platform, resource, Scroll, type ScrollRef, Text, View } from "nsh";
 import { Spark } from "../shared/Spark";
 import { percent, state } from "./bar";
 import { ago as since, Big, Pair, Plot, text, Tile, type Time } from "./Desk";
@@ -9,7 +9,7 @@ import type { Battery, Timed } from "./history";
 import { readable } from "./sampler";
 
 const watts = (n: number) => `${n < 0.05 ? 0 : n < 9.95 ? n.toFixed(1) : Math.round(n)} W`;
-const settings = () => perform(() => system.openPage("com.apple.Battery-Settings.extension"));
+const settings = () => perform(() => system.openPage(platform.os === "windows" ? "powersleep" : "com.apple.Battery-Settings.extension"));
 
 /** `below` 是一打开就看下面的蓝牙设备。 */
 export function Power(props: { time: Time; now: Timed; below: boolean }) {
@@ -61,7 +61,7 @@ function Pack(props: { of: Battery; time: Time }) {
     [say("状态", "Condition"), own() ? (({ normal: say("正常", "Normal"), service: say("建议维修", "Service recommended") } as Record<string, string>)[own()!.state ?? ""] ?? own()!.state ?? say("读不到", "Unavailable")) : "…"],
     [say("循环", "Cycles"), b().most ? say(`${b().cycles} 次，设计 ${b().most} 次`, `${b().cycles} of ${b().most}`) : String(b().cycles)],
     ...(b().heat ? [[say("电池温度", "Battery temperature"), `${b().heat!.toFixed(1)}°`] as [string, string]] : []),
-    [say("充电器", "Adapter"), b().adapter ? `${b().adapter} W` : say("没有插", "Not connected")],
+    [say("充电器", "Adapter"), b().adapter ? `${b().adapter} W` : b().plugged ? say("插着", "Connected") : say("没有插", "Not connected")],
   ];
   return (
     <View style={{ flexDirection: "row", gap: 14 }}>
@@ -132,11 +132,13 @@ function Capacity(props: { of: Battery }) {
   );
 }
 
+/** Windows 不问能不能用蓝牙。 */
+const asks = (zh: string, en: string) => (platform.os === "windows" ? "" : zh || en);
 function Devices() {
   return (
     <Sheet>
       <If when={asking()} else={
-        <Nothing symbol="headphones" title={say("耳机、鼠标、键盘还剩多少电", "Battery levels for headphones, mice and keyboards")} note={say("打开以后每 10 分钟问一次连着的蓝牙设备，低了提醒。第一次打开时，系统会问能不能用蓝牙。", "Once on, it asks your connected Bluetooth devices every 10 minutes and tells you when one is low. macOS asks for Bluetooth access the first time.")}>
+        <Nothing symbol="headphones" title={say("耳机、鼠标、键盘还剩多少电", "Battery levels for headphones, mice and keyboards")} note={say(`打开以后每 10 分钟问一次连着的蓝牙设备，低了提醒。${asks("第一次打开时，系统会问能不能用蓝牙。", "")}`, `Once on, it asks your connected Bluetooth devices every 10 minutes and tells you when one is low.${asks("", " macOS asks for Bluetooth access the first time.")}`)}>
           <Act strong title={say("看设备电量", "Show device batteries")} onPress={() => perform(() => saveSetting("devices", true))} />
         </Nothing>
       }>

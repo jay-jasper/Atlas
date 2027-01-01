@@ -23,4 +23,6 @@ foreach ($helper in "ai", "work") {
   Pop-Location
   Copy-Item "$helper/target/release/atlas-$helper.exe" $bundled
 }
+# 接链接的小程序，用户开始分流时才抄到他的文件夹里登记
+Copy-Item work/target/release/atlas-links.exe, work/target/release/atlas-menu.exe $bundled
 Run nsh package App.tsx --target windows --out .nsh/out

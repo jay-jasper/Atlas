@@ -20,7 +20,6 @@
     "windows"
   ],
   "color": "green",
-  "background": true,
   "widget": "list",
   "commands": [
     {
@@ -67,6 +66,10 @@
     }
   ],
   "permissions": {
+    "schedule": {
+      "zh": "每 5 分钟更新用量，额度快用完时提醒",
+      "en": "Update usage every 5 minutes and warn before a limit runs out"
+    },
     "files.read:~/.claude/projects": {
       "zh": "读 Claude Code 记录里的用量数字，不读对话",
       "en": "Reads the usage numbers in Claude Code’s logs, not your conversations"

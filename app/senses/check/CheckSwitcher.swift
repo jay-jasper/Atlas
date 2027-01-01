@@ -6,15 +6,22 @@ func checkSwitcher(_ folder: String) {
     checkSwitching()
     try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     let file = URL(fileURLWithPath: folder + "/habits.json")
-    var habits = PaneHabits(file)
+    let key = Data(repeating: 7, count: 32)
+    var habits = PaneHabits(file, key)
     for n in 0..<205 { habits.learn("w\(n)", "a.b") }
     habits.learn("bwl", "com.notes")
     habits.learn("w9", "c.d")
-    let again = PaneHabits(file)
+    let again = PaneHabits(file, key)
     expect("记最近选的，换了就换，太多丢最旧的，重开还在", again.all.count == 200 && again["bwl"] == "com.notes" && again["w9"] == "c.d" && again["w0"] == nil && again["w204"] == "a.b")
     expect("别人读不到打过的字", (try? FileManager.default.attributesOfItem(atPath: file.path))?[.posixPermissions] as? Int == 0o600)
-    try? Data("坏的".utf8).write(to: file)
-    expect("文件坏了当没有", PaneHabits(file).all.isEmpty)
+    let onDisk = (try? Data(contentsOf: file)) ?? Data()
+    expect("硬盘上看不到打过的字", !onDisk.isEmpty && ["bwl", "com.notes"].allSatisfy { onDisk.range(of: Data($0.utf8)) == nil })
+    expect("没有密钥读不到，也不删", PaneHabits(file, nil).all.isEmpty && FileManager.default.fileExists(atPath: file.path))
+    try? Data(#"[["bwl","com.notes"]]"#.utf8).write(to: file)
+    expect("没加密的不认，删掉", PaneHabits(file, key).all.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+    var bare = PaneHabits(file, nil)
+    bare.learn("a", "b.c")
+    expect("没有密钥只记在内存里", bare["a"] == "b.c" && !FileManager.default.fileExists(atPath: file.path))
 }
 
 /// 对不上的写出来，全对是空的。
@@ -30,7 +37,7 @@ func checkSwitching() {
         raws.filter { $0.pid == app.processIdentifier }.map { AppWindow(id: $0.id, app: app, title: names[Int($0.id) - 1], frame: $0.frame, minimized: false, element: AXUIElementCreateSystemWide()) }
     }
     var (went, shown, holding) = ([CGWindowID](), 0, true)
-    let one = Switcher(Job(0, ["language": "zh", "data": ["now": ["key": "alt", "bare": false]]]), lister, PaneHabits(nil), .init(go: { pane, done in went.append(pane.id); done(.yes) }, show: { _ in shown += 1 }, holding: { _ in holding }))
+    let one = Switcher(Job(0, ["language": "zh", "data": ["now": ["key": "alt", "bare": false]]]), lister, PaneHabits(nil, nil), .init(go: { pane, done in went.append(pane.id); done(.yes) }, show: { _ in shown += 1 }, holding: { _ in holding }))
     let until = { (yes: () -> Bool) in
         let end = Date() + 2
         while !yes(), Date() < end { RunLoop.main.run(until: Date() + 0.01) }

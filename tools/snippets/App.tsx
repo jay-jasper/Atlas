@@ -14,8 +14,8 @@ import { protect, render } from "./markdown";
 import { loadPause, pause, paused, pauseNote } from "./pause";
 import { Pieces, piecesOf } from "./Pieces";
 import {
-  alive, allTags, appsOf, bring, byId, byName, type Draft, draftOf, EMPTY, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
-  sort, tagsOf, used,
+  alive, allTags, bring, byId, byName, type Draft, draftOf, EMPTY, erase, everything, exported, KEPT_DAYS, LONGEST, matching, pin, prepare, recover, remove, save, type Snippet,
+  sort, tagsOf, triggersOf, used,
   follow,
 } from "./store";
 import { explain, keywordNote, refusal, strange, USUAL, variables } from "./words";
@@ -403,7 +403,7 @@ async function begin(): Promise<void> {
   });
   effect(() => {
     const when = setting<string>("when");
-    const list = alive().filter((s) => s.keyword).map((s) => ({ id: s.id, text: s.keyword, ...(s.apps && { apps: appsOf(s) }) }));
+    const list = triggersOf(alive());
     // 没有缩写就不去听按键，也不用问权限
     if (!list.length && !registered) return;
     registered = true;

@@ -30,6 +30,63 @@ mod share;
 mod shell;
 mod taken;
 mod watch;
+#[cfg(windows)]
+mod win;
+#[cfg(all(test, not(windows)))]
+#[path = "win/sound_tape_rules.rs"]
+mod sound_tape_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/sound_rules.rs"]
+mod sound_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/switcher_rules.rs"]
+mod switcher_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/mouse_rules.rs"]
+mod mouse_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/menus_rules.rs"]
+mod menus_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/keys_rules.rs"]
+mod keys_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/screen_rules/mod.rs"]
+#[allow(dead_code)]
+mod screen_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/links_rules.rs"]
+mod links_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/apps_rules.rs"]
+mod apps_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/monitor_rules.rs"]
+mod monitor_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/vision_rules.rs"]
+mod vision_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/pdf_rules.rs"]
+mod pdf_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/media_rules.rs"]
+mod media_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/language_rules.rs"]
+mod language_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/image_rules.rs"]
+mod image_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/camera_rules.rs"]
+mod camera_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/system_rules.rs"]
+mod system_rules;
+#[cfg(all(test, not(windows)))]
+#[path = "win/system_pages_rules.rs"]
+mod system_pages_rules;
 
 use std::{
     collections::HashMap,
@@ -77,6 +134,8 @@ impl From<serde_json::Error> for Trouble {
 pub struct Work {
     id: u64,
     stopped: Arc<AtomicBool>,
+    /// 开始以后工具又说的，还没看的。
+    told: Arc<Mutex<Vec<Value>>>,
 }
 impl Work {
     pub fn stopped(&self) -> bool {
@@ -84,6 +143,11 @@ impl Work {
     }
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::Relaxed);
+    }
+    /// 工具又说了什么，拿走就没了。设置改了、换一样这些，见 `sdk/src/job.ts`。
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn told(&self) -> Vec<Value> {
+        std::mem::take(&mut *self.told.lock().unwrap_or_else(|e| e.into_inner()))
     }
     pub fn progress(&self, at: Value) {
         tell(&json!({ "id": self.id, "progress": at }));
@@ -103,6 +167,10 @@ static ROOM: (Mutex<usize>, Condvar) = (Mutex::new(AT_ONCE), Condvar::new());
 static GOING: LazyLock<Mutex<HashMap<u64, Work>>> = LazyLock::new(Mutex::default);
 
 fn run(name: &str, data: Value, work: &Work) -> Done {
+    #[cfg(windows)]
+    if let Some(job) = win::find(name).filter(|_| !apart::mine(name)) {
+        return (job.run)(&data, work);
+    }
     match name {
         "files.watch" => watch::watch(data, work),
         "shell.run" => shell::run(&data, work),
@@ -165,11 +233,22 @@ fn run(name: &str, data: Value, work: &Work) -> Done {
 
 fn start(mut line: Value) {
     let Some(id) = line["id"].as_u64() else { return };
-    let work = Work { id, stopped: Arc::default() };
+    let work = Work { id, stopped: Arc::default(), told: Arc::default() };
     GOING.lock().unwrap().insert(id, work.clone());
     let (name, data) = (line["do"].as_str().unwrap_or_default().to_owned(), line["data"].take());
+    // 给用户看的字按工具的语言写
+    #[cfg(windows)]
+    let (mine, data) = {
+        let (mut data, job) = (data, win::find(&name));
+        if job.is_some() && (data.is_object() || data.is_null()) {
+            data["language"] = line["language"].take();
+        }
+        (job.is_some_and(|job| job.stays), data)
+    };
+    #[cfg(not(windows))]
+    let mine = false;
     thread::spawn(move || {
-        let waits = name == "files.watch" || name == "agents.onSessions" || name == "messages.onCode" || name == "share.open" || name.starts_with("shell.") || name.starts_with("net.") || scan::waits(&name);
+        let waits = mine || name == "files.watch" || name == "agents.onSessions" || name == "messages.onCode" || name == "share.open" || name.starts_with("shell.") || name.starts_with("net.") || scan::waits(&name);
         if !waits {
             let mut room = ROOM.1.wait_while(ROOM.0.lock().unwrap(), |room| *room == 0).unwrap();
             *room -= 1;
@@ -194,10 +273,14 @@ fn main() {
         apart::child();
     }
     for line in io::stdin().lock().lines().map_while(Result::ok) {
-        let Ok(line) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(mut line) = serde_json::from_str::<Value>(&line) else { continue };
         if let Some(id) = line["cancel"].as_u64() {
             if let Some(work) = GOING.lock().unwrap().get(&id) {
                 work.stop();
+            }
+        } else if let Some(id) = line["tell"].as_u64() {
+            if let Some(work) = GOING.lock().unwrap().get(&id) {
+                work.told.lock().unwrap_or_else(|e| e.into_inner()).push(line["data"].take());
             }
         } else if line["ping"] == true {
             tell(&json!({ "pong": true }));
@@ -222,7 +305,7 @@ mod tests {
 
     /// 不会停的一件活。
     pub fn idle() -> Work {
-        Work { id: 0, stopped: Arc::default() }
+        Work { id: 0, stopped: Arc::default(), told: Arc::default() }
     }
     /// 空文件夹和它的真实位置；第一个留着，用完自己删。
     pub fn scratch(name: &str) -> (tool::Scratch, std::path::PathBuf) {

@@ -33,22 +33,22 @@ export const release = (...all: Held[]) => post("held.release", { paths: all.map
 
 /** 用户在屏幕上选。都只有刚用过这个工具才行，按 `Esc` 是 `null`。 */
 export const screen = {
-  /** 框一块。要 `screen.capture`。Windows 上还不能框，给的是整个屏幕。 */
+  /** 框一块。要 `screen.capture`。 */
   pick: () => job<Held | null>("screen.pick", {}),
-  /** 系统让不让 Atlas 录屏。没让的话，换窗口的面板里只有图标，没有小图。只有 Mac。 */
+  /** 系统让不让 Atlas 录屏。没让的话，换窗口的面板里只有图标，没有小图。Windows 上总是 `true`。 */
   access: () => job<boolean>("screen.access", {}),
-  /** 请系统问用户，让不让 Atlas 录屏。返回现在让不让；用户打开以后要重新打开 Atlas 才算。只有用户刚用过这个工具才行，只有 Mac。 */
+  /** 请系统问用户，让不让 Atlas 录屏。返回现在让不让；用户打开以后要重新打开 Atlas 才算。只有用户刚用过这个工具才行。Windows 上不问，总是 `true`。 */
   allow: () => job<boolean>("screen.allow", {}),
   /** 取一个颜色，写成 `color(display-p3 …)`。只给颜色不给画面，不用权限。 */
   pickColor: () => job<string | null>("screen.pickColor", {}),
   /**
    * 用户在定住的屏幕上量间距、框大小，能连着量几段，按 `P` 换单位。画面不给工具，只给量出来的。
-   * 要 `screen.capture`，只有 Mac。
+   * 要 `screen.capture`。
    */
   measure: (options: { unit?: "points" | "pixels" } = {}) => job<Measures | null>("screen.measure", options),
-  /** 在指针所在的屏上画一个比例框，框外压暗；鼠标穿得过去，截屏录屏里没有它。用 `set` 换样子。要 `overlay`，只有 Mac。 */
+  /** 在指针所在的屏上画一个比例框，框外压暗；鼠标穿得过去，截屏录屏里没有它（Windows 10 2004 以前的录得到）。用 `set` 换样子。要 `overlay`。 */
   guides: (options: Guides, onEnd?: (why: string) => void): Promise<Showing<Guides>> => listen("screen.guides", options, () => {}, onEnd),
-  /** 定住屏幕，用户自己放大、在上面画，按 `Esc` 收起。画面不给工具。`onClose` 没有 `why` 就是用户收起的。要 `screen.capture`，只有 Mac。 */
+  /** 定住屏幕，用户自己放大、在上面画，按 `Esc` 收起。画面不给工具。`onClose` 没有 `why` 就是用户收起的。要 `screen.capture`。 */
   zoom: (onClose?: (why?: string) => void): Promise<() => void> => listen("screen.zoom", {}, () => {}, closed(onClose)),
 };
 export interface Measures {
@@ -83,7 +83,7 @@ export interface SeenLine {
 export const vision = {
   /** 二维码和条码里的内容。 */
   codes: (from: From) => job<string[]>("vision.codes", { path: pathOf(from) }),
-  /** 图上的字，一行一行的。Windows 上还没有。 */
+  /** 图上的字，一行一行的。Windows 上要系统装了那种语言的“光学字符识别”，一种都没有抛 `failed: ocr.none`。 */
   text: (from: From) => job<SeenLine[]>("vision.text", { path: pathOf(from) }),
   /** 画二维码，边长大约 `size` 个像素。内容太长抛 `limit`。 */
   makeCode: (text: string, size = 480) => job<Held>("vision.makeCode", { text, size }),
@@ -124,9 +124,9 @@ function make(from: From, steps: ImageStep[] = [], { onProgress, add, to, ...res
   return job("image.make", { ...rest, path, steps: steps.map((step) => ({ ...step, image: undefined })), logo: mark && pathOf(mark.image), ...where }, { onProgress });
 }
 
-/** 处理图片，不动原来的。Windows 上还没有。 */
+/** 处理图片，不动原来的。Windows 上 HEIC、AVIF 和相机原片要用户装微软商店里的扩展，没装抛 `failed: needsCodec HEIC` 这样的。 */
 export const image = {
-  /** 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。 */
+  /** 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。只有 Mac。 */
   cutout: (from: From) => job<Held>("image.cutout", { path: pathOf(from) }),
   /** 多少像素，已经算上转正；`count` 是动图有几张。 */
   info: (from: From) => job<{ width: number; height: number; count: number }>("image.info", { path: pathOf(from) }),

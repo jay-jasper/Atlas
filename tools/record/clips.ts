@@ -18,7 +18,7 @@ export const clips = signal<Clip[] | null>(null);
 /** 刚移到废纸篓的：原来在哪、现在在哪，挨着放。 */
 export const trashed = signal<string[]>([]);
 
-export const nameOf = (path: string) => path.split("/").at(-1)!.replace(/\.\w+$/, "");
+export const nameOf = (path: string) => path.split(/[\\/]/).at(-1)!.replace(/\.\w+$/, "");
 /** 哪天几点录的。今年的不写年份。 */
 export function whenOf(at: number, now = Date.now()): string {
   const [then, today] = [new Date(at), new Date(now)];

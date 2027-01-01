@@ -1,6 +1,6 @@
 // 休息以前的一条提示，和盖住屏幕的休息画面。
 import { Button, colors, say, Tip } from "atlas-sdk";
-import { reduceMotion, signal, Text, View } from "nsh";
+import { platform, reduceMotion, signal, Text, View } from "nsh";
 
 export function Soon(props: { seconds: number; later: () => void; skip: () => void; now: () => void }) {
   return (
@@ -22,7 +22,7 @@ export function Rest(props: { tip: string; left: number; end: () => void }) {
   setTimeout(() => shown.set(true), 0);
   return (
     <View testID="rest" macos={{ backdrop: { material: "fullScreenUI", blending: "behindWindow", state: "active" } }} style={{ flex: 1, opacity: shown() ? 1 : 0, transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 400 }}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20, backgroundColor: "rgba(0,0,0,0.55)" }}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 20, backgroundColor: platform.os === "windows" ? "rgba(18,18,20,0.95)" : "rgba(0,0,0,0.55)" }}>
         <Text style={{ fontSize: 30, fontWeight: "500", color: "#FFFFFF" }}>{props.tip}</Text>
         <Text style={{ fontSize: 20, fontVariant: ["tabular-nums"], color: "rgba(255,255,255,0.7)" }}>{clock(props.left)}</Text>
         <View role="button" accessibilityLabel={say("结束休息", "End break")} onPress={props.end} style={{ paddingHorizontal: 16, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)" }} hoverStyle={{ backgroundColor: "rgba(255,255,255,0.28)" }}>

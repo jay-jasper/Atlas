@@ -32,7 +32,7 @@ export function Health() {
     if (now.step === "busy") return say("正在测，最多 15 秒。离开这一页就停", "Testing, 15 seconds at most. Leaving this page stops it");
     if (now.step === "failed") return now.why ?? "";
     if (now.found) return `${enough(now.found)}${now.found.used ? say(`。这次用了 ${sizeText(now.found.used)}`, `. This used ${sizeText(now.found.used)}`) : ""}`;
-    const cost = say("用系统自带的测速，连苹果的服务器，最多 15 秒。网越快用得越多：百兆约 200 MB，千兆可能到 2 GB", "Uses the Mac’s own test and Apple’s servers, 15 seconds at most. Faster lines use more: about 200 MB at 100 Mbps, up to 2 GB at 1 Gbps");
+    const cost = say("连苹果的服务器，最多 15 秒。网越快用得越多：百兆约 200 MB，千兆可能到 2 GB", "Uses Apple’s servers, 15 seconds at most. Faster lines use more: about 200 MB at 100 Mbps, up to 2 GB at 1 Gbps");
     return costly() ? say(`现在用的是手机热点，会花流量。${cost}`, `You’re on a phone hotspot, so this uses mobile data. ${cost}`) : cost;
   };
   return (

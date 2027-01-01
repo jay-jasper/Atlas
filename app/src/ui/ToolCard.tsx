@@ -9,7 +9,7 @@ import { t } from "../text";
 import { brokenReason, configure, farewell, restart, start, stopTool, troubleOf } from "../runner";
 import { type Offer, fetchOffer, isBusy, during, reasonOf, refreshMarket, update, updates } from "../market";
 import { alpha, type Colors } from "../theme";
-import { aliasOf, hasCard, hasSettings, refreshTools, seen, showCard, type Tool, toolOf } from "../tools";
+import { aliasOf, hasCard, hasSettings, refreshTools, runsWhen, seen, showCard, startsItself, type Tool, toolOf } from "../tools";
 import { HotkeyLine } from "./HotkeyLine";
 import { languageName, openInstall, sizeText, sourceName } from "./Install";
 import { openMain } from "./Main";
@@ -47,7 +47,7 @@ export async function enable(tool: Tool, on: boolean): Promise<void> {
   Tools.enable(tool.id, on);
   refreshTools();
   if (!on) stopTool(tool.id);
-  else if (tool.background) start(tool.id);
+  else if (startsItself(tool)) start(tool.id);
 }
 
 /** 要先处理的：读不了、停了、有新版。没有就什么都不显示。 */
@@ -208,7 +208,7 @@ function About(props: { tool: Tool; gone: () => void }) {
     [t("store.fact.size"), sizeText(props.tool.size ?? 0)],
     [t("store.fact.data"), used() ? sizeText(used()!.data) : ""],
     [t("store.fact.memory"), used()?.memory ? sizeText(used()!.memory) : ""],
-    [t("store.fact.running"), t(props.tool.background ? "store.always" : "store.never")],
+    [t("store.fact.running"), t(`store.${runsWhen(props.tool)}`)],
     [t("store.fact.languages"), (props.tool.languages ?? []).map(languageName).join(t("install.and"))],
   ].filter(([, value]) => value) as [string, string][];
   const remove = async (deleteData: boolean) => {

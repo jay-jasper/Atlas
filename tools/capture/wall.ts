@@ -10,7 +10,7 @@ export interface Shot {
   width: number;
   height: number;
 }
-export const nameOf = (path: string) => path.split("/").at(-1)!;
+export const nameOf = (path: string) => path.split(/[\\/]/).at(-1)!;
 
 /** 时间前面那几个字说明是哪个工具存的，例如“长截图”；后面可能有应用名和编号。用户自己放进来的是空的。 */
 const NAMED = /^(.+?) \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d(?: (.*))?\.\w+$/;

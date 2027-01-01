@@ -101,6 +101,12 @@ pub fn volumes(path: &Path) -> Vec<PathBuf> {
     all.sort();
     if all.is_empty() { vec![path.into()] } else { all.into_iter().map(|one| one.1).collect() }
 }
+/// 名字看着像单独压过的一个文件，返回压以前叫什么。`a.tar.gz` 是包，不算。
+pub fn alone(name: &str) -> Option<&str> {
+    let (rest, end) = name.rsplit_once('.')?;
+    let bag = rest.rsplit_once('.').is_some_and(|(_, inner)| inner.eq_ignore_ascii_case("tar"));
+    (!bag && !rest.is_empty() && ["gz", "bz2", "xz", "zst", "lzma", "lz4"].contains(&end.to_lowercase().as_str())).then_some(rest)
+}
 /// 解出来的文件夹叫什么：去掉压缩包的扩展名，`a.tar.gz` 就是 `a`。
 pub fn base(name: &str) -> &str {
     const ENDS: [&str; 20] = ["zip", "zipx", "rar", "7z", "tar", "gz", "tgz", "bz2", "tbz", "xz", "txz", "zst", "cbz", "cbr", "jar", "iso", "cpio", "xar", "lzma", "lz4"];
@@ -121,6 +127,10 @@ mod tests {
             assert_eq!(encoding(&[&raw]).name(), kind.name(), "{text}");
             assert_eq!(read(&raw, None, kind), text);
         }
+    }
+    #[test]
+    fn knows_a_file_squeezed_alone() {
+        assert_eq!((alone("报告.csv.GZ"), alone("a.xz"), alone("a.tar.gz"), alone("a.tgz"), alone(".gz"), alone("a.zip")), (Some("报告.csv"), Some("a"), None, None, None, None));
     }
     #[test]
     fn stays_inside() {

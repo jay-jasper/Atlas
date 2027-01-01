@@ -14,7 +14,7 @@ use std::{
 
 use encoding_rs::Encoding;
 use serde_json::{Value, json};
-use system::{Item, Kind, Put, Reader, Writer};
+use system::{Alone, Item, Kind, Put, Reader, Writer};
 use tool::name_of;
 use unicode_normalization::UnicodeNormalization;
 
@@ -77,8 +77,28 @@ fn raw(item: &Item) -> Vec<u8> {
     let raw = item.raw();
     if raw.is_empty() { item.unicode().unwrap_or_default().into_bytes() } else { raw }
 }
+/// 打开。`.gz` 这几种可能是包，也可能只是压过的一个文件，先当包看，看不懂再当一个文件。
+fn begin(path: &Path, password: &str) -> Result<Reader> {
+    let (name, files) = (name_of(path), names::volumes(path));
+    let Some(inner) = names::alone(&name) else { return Reader::open(&files, password) };
+    if Reader::open(&files, password).and_then(|mut bag| Ok(bag.next()?.is_some())) == Ok(true) {
+        return Reader::open(&files, password);
+    }
+    let about = fs::metadata(path)?;
+    let time = about.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0, |at| at.as_secs() as i64);
+    let size = if name.to_lowercase().ends_with(".gz") { told_size(path).unwrap_or(-1) } else { -1 };
+    Reader::open_alone(path.into(), Alone { name: inner.into(), size, time })
+}
+/// `.gz` 最后四个字节写着原来多大。只用来给人看，解的时候看真的写了多少。
+fn told_size(path: &Path) -> std::io::Result<i64> {
+    use std::io::{Seek, SeekFrom};
+    let (mut file, mut end) = (File::open(path)?, [0; 4]);
+    file.seek(SeekFrom::End(-4))?;
+    file.read_exact(&mut end)?;
+    Ok(i64::from(u32::from_le_bytes(end)))
+}
 fn entries(path: &Path) -> Result<(Vec<Packed>, &'static Encoding)> {
-    let (mut reader, mut found) = (Reader::open(&names::volumes(path), "")?, vec![]);
+    let (mut reader, mut found) = (begin(path, "")?, vec![]);
     while found.len() < 200_000 && let Some(item) = reader.next()? {
         found.push((raw(&item), item.unicode(), Packed { name: String::new(), size: item.size(), folder: item.kind() == Kind::Folder, locked: item.locked(), time: item.time() }));
     }
@@ -178,7 +198,7 @@ fn unpack(path: &Path, folder: &Path, password: &str, only: &HashSet<&str>, step
     }
     let place = draft(&folder.join("x"));
     fs::create_dir(&place)?;
-    let mut reader = Reader::open(&files, password)?;
+    let mut reader = begin(path, password)?;
     let (mut count, mut wrote, mut links, mut folders) = (0, 0u64, vec![], vec![]);
     while let Some(item) = reader.next()? {
         let name = names::read(&raw(&item), item.unicode(), kind);
@@ -390,6 +410,7 @@ mod tests {
     fn open(path: &Path, password: &str, only: &[&str]) -> Result<PathBuf> {
         unpack(path, path.parent().unwrap(), password, &only.iter().copied().collect(), &mut |_| ())
     }
+    #[cfg(unix)]
     fn make(file: &Path, items: &[(&str, Kind, &str)]) {
         let mut writer = Writer::create(File::create(file).unwrap(), "zip", "").unwrap();
         for (name, kind, link) in items {
@@ -429,6 +450,29 @@ mod tests {
             let one = open(&out, password, &["资料 夹/a.txt"]).unwrap();
             assert!(one.join("a.txt").exists() && !one.join("里面").exists());
         }
+    }
+    /// 只压过的一个文件，不是包：名字去掉最后一截，内容一样。没压过的改了名字也不认。
+    #[test]
+    fn opens_a_file_squeezed_alone() {
+        let (_kept, place) = scratch("archive-alone");
+        let put = |name: &str, hex: &str| {
+            let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|n| u8::from_str_radix(&hex[n..n + 2], 16).unwrap()).collect();
+            fs::write(place.join(name), bytes).unwrap();
+        };
+        // 都是“atlas\n”，用 gzip、bzip2、xz 压的
+        put("a.txt.gz", "1f8b08000000000000ff4b2cc9492ce60200d4111aa206000000");
+        put("b.bz2", "425a68393141592653591e350c900000014180001020040c00200030cd00c3405d971772453850901e350c90");
+        put("c.log.xz", "fd377a585a000004e6d6b4460200210116000000742fe5a301000561746c61730a0000005beac5b4b2fa7f0000011e06c12fa41d1fb6f37d010000000004595a");
+        for name in ["a.txt.gz", "b.bz2", "c.log.xz"] {
+            let path = place.join(name);
+            let inner = name.rsplit_once('.').unwrap().0;
+            let (list, _) = entries(&path).unwrap();
+            assert_eq!((list.len(), list[0].name.as_str(), list[0].size), (1, inner, if name.ends_with(".gz") { 6 } else { -1 }));
+            let made = open(&path, "", &[]).unwrap();
+            assert_eq!((name_of(&made), fs::read_to_string(&made).unwrap()), (inner.to_owned(), "atlas\n".to_owned()));
+        }
+        fs::write(place.join("fake.gz"), "只是文字").unwrap();
+        assert_eq!(entries(&place.join("fake.gz")).err(), Some(Trouble("failed:notArchive".into())));
     }
     /// 替身指到外面，后面的文件、替身顺着它写：外面不能多出东西。
     #[cfg(unix)]

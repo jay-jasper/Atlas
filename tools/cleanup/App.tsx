@@ -2,6 +2,7 @@ import { ask, Button, colors, openCommand, say, setChrome, toast, tool } from "a
 import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
 import { Check } from "../shared/Controls";
 import { sizeText } from "../shared/units";
+import { inside } from "./data";
 import { Room } from "./Desk";
 import { allRules, busy, can, chosen, clean, cleanedPart, isPicked, looker, openTrash, pick, ready, reveal, setOnly, stopClean, total, trouble } from "./store";
 
@@ -24,7 +25,7 @@ function Show() {
     status: busy() ? say(`正在移到废纸篓，${Math.floor(100 * cleanedPart())}%`, `Moving to the Trash, ${Math.floor(100 * cleanedPart())}%`) : ready() ? say(`选了 ${sizeText(total())}`, `${sizeText(total())} selected`) : say("正在量", "Measuring"),
     actions: [
       ...(busy() ? [{ title: say("停下", "Stop"), run: stopClean }] : ready() && chosen().length ? [{ title: say("移到废纸篓", "Move to Trash"), shortcut: "mod+enter", run: go }] : []),
-      { title: say("看系统数据里有什么", "See what’s in System Data"), run: () => openCommand("desk", { id: "data" }) },
+      { title: inside(), run: () => openCommand("desk", { id: "data" }) },
       { title: say("打开废纸篓", "Open Trash"), run: openTrash },
     ],
   }));

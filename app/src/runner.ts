@@ -5,6 +5,7 @@ import { loadAi } from "./ai";
 import { dropMenu, giveMenu, runOf, showInBar } from "./bar";
 import { onDock } from "./dock";
 import { globalKeys, hotkeyProblem, setHotkey } from "./hotkeys";
+import { onDue, plan, type Planned, unplan } from "./schedule";
 import { covering, type Floats, floats, setFloats } from "./floats";
 import { closeNotice, forgetNotices, type Notice, onNoticePress, showNotice, wayOf } from "./notices";
 import { ratesForTool } from "./rates";
@@ -12,7 +13,7 @@ import { recordUse } from "./search";
 import { chooseLook } from "./state";
 import type { Bounds } from "nsh";
 import { t } from "./text";
-import { type BarEntry, type Command, commands, type KnownCommand, refreshTools, seen, toolOf, tools } from "./tools";
+import { type BarEntry, type Command, commands, type KnownCommand, refreshTools, seen, startsItself, toolOf, tools } from "./tools";
 
 /** 工具要 Atlas 画的部分。 */
 export interface Chrome {
@@ -175,6 +176,10 @@ const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 /** 问了还没回答。 */
 export const unanswered = (tool: string) => waiting.has(tool);
 const lastUsed = new Map<string, number>();
+/** 到点叫醒、不是用户在用的，和什么时候叫的。做完就停。 */
+const woken = new Map<string, number>();
+/** 叫醒以后最多做这么久。 */
+const WORK_MS = 15 * 60_000;
 /** 哪个工具的粘贴队列还没贴完。 */
 let queuing: string | null = null;
 /** 连着坏了几次，上一次是什么时候。 */
@@ -192,14 +197,19 @@ const onEscape = {
     screen.notify(t("tool.escapedNote", { tool: toolOf(id)?.name ?? id }));
   },
 };
-export function stopTool(id: string): void {
+/** `resting`：只是暂时没事，定好的时间和卡片里的内容都留着。 */
+export function stopTool(id: string, resting = false): void {
   clearTimeout(waiting.get(id));
   waiting.delete(id);
   lastUsed.delete(id);
+  woken.delete(id);
   outdated.delete(id);
   chromes.update((all) => without(all, id));
-  troubles.update((all) => without(all, id));
-  widgets.update((all) => without(all, id));
+  if (!resting) {
+    unplan(id);
+    troubles.update((all) => without(all, id));
+    widgets.update((all) => without(all, id));
+  }
   asking.update((all) => all.filter((ask) => ask.tool !== id));
   asked.update((all) => all.filter((question) => question.tool !== id));
   desks.update((all) => all.filter((one) => one !== id));
@@ -252,20 +262,34 @@ function fail(id: string, reason: string): void {
     restarts.delete(id);
     refreshTools();
     screen.notify(t("market.rolledBack", { tool: toolOf(id)!.name }), true);
-    if (toolOf(id)?.background) start(id);
+    if (startsItself(toolOf(id))) start(id);
     return;
   }
-  if (toolOf(id)?.background && screen.showing()?.startsWith(`${id}/`) !== true && count <= RESTARTS) return start(id);
+  if (startsItself(toolOf(id)) && screen.showing()?.startsWith(`${id}/`) !== true && count <= RESTARTS) return start(id);
   broken.update((all) => ({ ...all, [id]: reason }));
   // 后台的停了，用户自己看不出来
-  if (toolOf(id)?.background) screen.notify(t("tool.silent", { tool: toolOf(id)!.name }), true);
+  if (startsItself(toolOf(id))) screen.notify(t("tool.silent", { tool: toolOf(id)!.name }), true);
 }
 
 export function start(id: string): void {
   broken.update((all) => without(all, id));
+  if (!toolOf(id)?.background) onItsOwn(id);
   send(id, "start", null);
   expectAnswer(id);
 }
+/** 不是用户叫的：做完就停。用户正用着的不算。 */
+function onItsOwn(id: string): void {
+  if (toolOf(id)?.background || (lastUsed.has(id) && lastUsed.get(id) !== woken.get(id))) return;
+  const now = Date.now();
+  lastUsed.set(id, now);
+  woken.set(id, now);
+}
+onDue((id, plan) => {
+  if (broken()[id] || paused().includes(id)) return;
+  onItsOwn(id);
+  send(id, "schedule", { id: plan });
+  expectAnswer(id);
+});
 
 /** 用户点了"重新启动"。 */
 export function restart(id: string): void {
@@ -455,7 +479,8 @@ export function decide(ask: Ask, allow: boolean): void {
   refreshTools();
   // 后台工具开始时登记的事，收回以后要停，后来才允许的要重新登记
   const tool = toolOf(ask.tool);
-  if (tool?.background && tool.enabled && !(allow && wasAsked)) restart(tool.id);
+  if (startsItself(tool) && tool.enabled && !(allow && wasAsked)) restart(tool.id);
+  else if (ask.permission === "schedule") unplan(ask.tool);
 }
 
 /** 收到工具发来的一件事。 */
@@ -500,7 +525,7 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
           // 工具自己用 `fetch` 能连哪些主机是启动时定的。先让工具收到回答，再重新启动；替它连的每次现查，不用重开
           if (choice === 0 && only !== "net") setTimeout(() => {
             const shown = screen.showing();
-            if (toolOf(tool)?.background) restart(tool);
+            if (startsItself(toolOf(tool))) restart(tool);
             else stopTool(tool);
             if (shown?.startsWith(`${tool}/`)) run(shown, {}); // 正看着的那一页接着看
           }, 300);
@@ -515,6 +540,11 @@ export function receive({ tool, name, data }: { tool: string; name: string; data
       lastUsed.set(tool, Date.now());
       return onDock(tool, open);
     }
+    case "plan":
+      return plan(tool, data as Planned);
+    case "planDone":
+      if (woken.has(tool) && woken.get(tool) === lastUsed.get(tool) && !inUse(tool) && !activities().some((a) => a.tool === tool)) stopTool(tool, true);
+      return;
     case "floats":
       return setFloats(tool, data as Floats, onEscape);
     case "look":
@@ -753,17 +783,17 @@ const outdated = new Set<string>();
 /** 换了语言：闲着的马上重开，正忙的（例如在录屏）等它忙完。 */
 export function relearn(): void {
   for (const id of lastUsed.keys()) outdated.add(id);
-  for (const tool of tools()) if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) outdated.add(tool.id);
+  for (const tool of tools()) if (startsItself(tool) && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) outdated.add(tool.id);
   setTimeout(renew, 1000); // 等新的语言先交给 Rust
 }
-const inUse = (id: string) => screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || floats(id) > 0 || Tools.hasProgram(id);
+const inUse = (id: string) => asking().some((a) => a.tool === id) || screen.showing()?.startsWith(`${id}/`) || chromeOf(id).unsaved || desks().includes(id) || floats(id) > 0 || Tools.hasProgram(id);
 export function renew(): void {
   for (const id of outdated) {
     const tool = toolOf(id);
     if (tool?.enabled && (inUse(id) || queuing === id || waiting.has(id) || asked().some((q) => q.tool === id) || activities().some((a) => a.tool === id) || Date.now() - (lastUsed.get(id) ?? 0) < CHECK_MS)) continue;
     outdated.delete(id);
     stopTool(id);
-    if (tool?.background && tool.enabled && !tool.problem && !broken()[id]) start(id);
+    if (startsItself(tool) && tool.enabled && !tool.problem && !broken()[id]) start(id);
   }
 }
 
@@ -774,7 +804,7 @@ function check(): void {
     if (tool.background && tool.enabled && !tool.problem && !broken()[tool.id] && !paused().includes(tool.id)) expectAnswer(tool.id);
   }
   for (const [id, at] of lastUsed) {
-    if (!toolOf(id)?.background && !inUse(id) && Date.now() - at > IDLE_MS) stopTool(id);
+    if (!toolOf(id)?.background && !inUse(id) && Date.now() - at > (woken.get(id) === at ? WORK_MS : IDLE_MS)) stopTool(id, true);
   }
 }
 
@@ -786,7 +816,7 @@ export function watch(): void {
 
 /** 开始收消息，启动后台工具。 */
 export async function startAll(): Promise<void> {
-  const background = tools().filter((tool) => tool.background && tool.enabled && !tool.problem).map((tool) => tool.id);
+  const background = tools().filter((tool) => startsItself(tool) && tool.enabled && !tool.problem).map((tool) => tool.id);
   if (Tools.safeMode()) pauseTools([...new Set([...Tools.lastRunning(), ...background])]);
   else background.forEach(start);
   setTimeout(() => Tools.settled(), 10_000);

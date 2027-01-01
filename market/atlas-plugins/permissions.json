@@ -13,6 +13,7 @@
   "overlay.cover",
   "processes.read",
   "rates.read",
+  "schedule",
   "system.awake",
   "system.read",
   "tools.open"

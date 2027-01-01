@@ -4,7 +4,7 @@ import { signal } from "nsh";
 import { saved } from "../shared/saved";
 import type { Found } from "./data";
 import { idOf, type Memory, type Past, type Size, thin } from "./growth";
-import { sorter, SWEEP, system } from "./sort";
+import { sorter, sweep, system } from "./sort";
 import { clearable, spots, watched } from "./spots";
 
 export interface Rule {
@@ -147,7 +147,7 @@ export const unpacker = measurer((alive) => {
   const update = (more: Partial<Scan>) => progress.update((now) => now && { ...now, ...more });
   let whole: (yes: boolean) => void;
   const known = new Promise<boolean>((done) => (whole = done));
-  const weighing = files.weigh({ places: spots().map(({ id, paths }) => ({ id, paths })), sweep: SWEEP }, {
+  const weighing = files.weigh({ places: spots().map(({ id, paths }) => ({ id, paths })), sweep: sweep() }, {
     start(about) {
       if (!alive()) return;
       sorted = sorter(about.whole);

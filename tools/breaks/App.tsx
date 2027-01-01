@@ -1,5 +1,5 @@
 import { activity, closePanel, type Overlay, overlay, say, setting, sounds, system, toast, tool, widget } from "atlas-sdk";
-import { effect, signal, untracked } from "nsh";
+import { effect, platform, signal, untracked } from "nsh";
 import { saved } from "../shared/saved";
 import { fresh, left, type Rules, tick, WARN } from "./clock";
 import { anyTip, Rest, Soon } from "./Rest";
@@ -74,7 +74,7 @@ async function look(): Promise<void> {
     const next = await tick(clock, rules(), seconds(), await system.idle(), async () => (await system.busy()) !== null);
     if (next === "rest") return start();
     if (next === "over") {
-      void sounds.play("Glass").catch(() => {});
+      void sounds.play(platform.os !== "windows" ? "Glass" : "Windows Notify").catch(() => {});
       return finish();
     }
     show();

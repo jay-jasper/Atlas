@@ -1,4 +1,4 @@
-// 语言：系统自带的离线翻译和词典、认是哪种语言。都不联网，不用权限。只有 Mac。
+// 语言：系统自带的离线翻译和词典、认是哪种语言。都不联网，不用权限。Windows 上只有 `detect` 和 `sentences`。
 import { call } from "./host";
 import { type Job, job } from "./job";
 import type { Spoken } from "./speech";

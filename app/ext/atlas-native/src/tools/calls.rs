@@ -25,7 +25,8 @@ pub type Reply = Box<dyn FnOnce(Result<Value, String>) + Send>;
 
 struct Waiting {
     tool: String,
-    permission: String,
+    /// 还没定的几项。都定了才接着做。
+    permissions: Vec<String>,
     call: String,
     data: Value,
     reply: Reply,
@@ -52,7 +53,7 @@ pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
     });
     match verdict {
         Ok(Some(Verdict::Allowed)) => run(tool, call, data, reply),
-        Ok(Some(Verdict::Ask)) => wait(tool, permission, call, data, reply),
+        Ok(Some(Verdict::Ask)) => wait(tool, vec![permission.to_owned()], call, data, reply),
         Ok(_) => {
             emit(tool, "refused", json!({ "permission": permission }));
             reply(Err(format!("denied:{permission}")));
@@ -61,17 +62,17 @@ pub fn answer(tool: &str, call: &str, data: Value, reply: Reply) {
     }
 }
 
-/// 等用户决定，已经在问的不再问。
-fn wait(tool: &str, permission: &str, call: &str, data: Value, reply: Reply) {
+/// 等用户决定，已经在问的不再问。一次要好几项的一起问，界面列在一页里。
+fn wait(tool: &str, permissions: Vec<String>, call: &str, data: Value, reply: Reply) {
     let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
-    let asked = waiting.iter().any(|w| w.tool == tool && w.permission == permission);
-    waiting.push(Waiting { tool: tool.to_owned(), permission: permission.to_owned(), call: call.to_owned(), data, reply });
-    if !asked {
+    let new: Vec<_> = permissions.iter().filter(|one| !waiting.iter().any(|w| w.tool == tool && w.permissions.contains(one))).cloned().collect();
+    waiting.push(Waiting { tool: tool.to_owned(), permissions, call: call.to_owned(), data, reply });
+    for permission in new {
         emit(tool, "ask", json!({ "permission": permission }));
     }
 }
 
-/// 动文件的：看路径归哪项权限。一次可能要好几项，问完一项再走一遍这里。
+/// 动文件的：看路径归哪项权限。一次可能要好几项，都定了再走一遍这里。
 fn on_files(tool: &str, call: &str, mut data: Value, reply: Reply) {
     match works::verdict(tool, call, &mut data) {
         Ok(May::Yes(_)) if call == "files.launch" => if_welcome(tool, reply, move |reply| reply(works::launch(&data))),
@@ -81,7 +82,7 @@ fn on_files(tool: &str, call: &str, mut data: Value, reply: Reply) {
             if_welcome(tool, reply, move |reply| works::call(&own, &call, data, reply));
         }
         Ok(May::Yes(_)) => works::call(tool, call, data, reply),
-        Ok(May::Ask(permission)) => wait(tool, &permission, call, data, reply),
+        Ok(May::Ask(permissions)) => wait(tool, permissions, call, data, reply),
         Ok(May::No(permission)) if permission.is_empty() => reply(Err("denied:files".into())),
         Ok(May::No(permission)) => {
             emit(tool, "refused", json!({ "permission": permission }));
@@ -97,20 +98,32 @@ pub fn decided(tool: &str, permission: Option<&str>) {
         // 工具停了，没选的问题也不用选了
         QUESTIONS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(t, ..)| t != tool);
     }
+    let allowed = permission.is_some_and(|name| with_store(|store| store.get(tool).is_some_and(|t| t.enabled && t.grants.get(name) == Some(&Decision::Allowed))) == Ok(true));
     let ready: Vec<Waiting> = {
         let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
-        waiting.extract_if(.., |w| w.tool == tool && permission.is_none_or(|p| p == w.permission)).collect()
+        settled(&mut waiting, tool, permission, allowed)
     };
     for w in ready {
-        let allowed = with_store(|store| {
-            store.get(tool).is_some_and(|t| t.enabled && t.grants.get(&w.permission) == Some(&Decision::Allowed))
-        });
-        if allowed == Ok(true) && permission.is_some() {
-            answer(tool, &w.call, w.data, w.reply);
-        } else {
-            (w.reply)(Err(format!("denied:{}", w.permission)));
+        match permission {
+            Some(_) if allowed => answer(tool, &w.call, w.data, w.reply),
+            Some(permission) => (w.reply)(Err(format!("denied:{permission}"))),
+            None => (w.reply)(Err(format!("denied:{}", w.permissions[0]))),
         }
     }
+}
+
+/// 定了一项以后，哪些不用再等：要的都答应了，或者有一项没答应。
+fn settled(waiting: &mut Vec<Waiting>, tool: &str, permission: Option<&str>, allowed: bool) -> Vec<Waiting> {
+    waiting.extract_if(.., |w| {
+        let Some(permission) = permission else { return w.tool == tool };
+        if w.tool != tool || !w.permissions.iter().any(|one| one == permission) {
+            return false;
+        }
+        if allowed {
+            w.permissions.retain(|one| one != permission);
+        }
+        !allowed || w.permissions.is_empty()
+    }).collect()
 }
 
 /// 在工作线程上做。每个工具一条线，自己的几件事按顺序做，不耽误别的工具。
@@ -484,6 +497,8 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "ui.close" => Ok(emit(tool, "close", data).into()),
         "ui.open" => Ok(emit(tool, "open", data).into()),
         "ui.progress" => Ok(emit(tool, "progress", data).into()),
+        "schedule.set" => Ok(emit(tool, "plan", data).into()),
+        "schedule.done" => Ok(emit(tool, "planDone", Value::Null).into()),
         "activity.set" => Ok(emit(tool, "activity", data).into()),
         "activity.outcomes" => Ok(emit(tool, "outcomes", Value::Null).into()),
         "activity.watch" => Ok(emit(tool, "activities", Value::Null).into()),
@@ -498,5 +513,23 @@ fn quick(tool: &str, call: &str, data: Value) -> Result<Value, String> {
         "ui.card" => Ok(emit(tool, "card", Value::Null).into()),
         "ai.connect" => Ok(emit(tool, "aiPage", data).into()),
         _ => Err(format!("unknown:{call}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_waits_for_everything_it_needs() {
+        let one = |tool: &str, names: &[&str]| Waiting { tool: tool.into(), permissions: names.iter().map(|name| (*name).into()).collect(), call: "x".into(), data: Value::Null, reply: Box::new(|_| {}) };
+        let mut all = vec![one("a", &["mic", "sound"]), one("a", &["mic"]), one("b", &["mic"])];
+        assert_eq!(settled(&mut all, "a", Some("mic"), true).len(), 1, "只要麦克风的先做");
+        assert_eq!(all[0].permissions, ["sound"]);
+        assert_eq!(settled(&mut all, "a", Some("sound"), true).len(), 1);
+        all.push(one("a", &["mic", "sound"]));
+        assert_eq!(settled(&mut all, "a", Some("sound"), false).len(), 1, "有一项不给，不用等别的");
+        assert_eq!(settled(&mut all, "b", None, false).len(), 1);
+        assert!(all.is_empty());
     }
 }

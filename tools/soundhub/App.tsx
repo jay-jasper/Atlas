@@ -2,7 +2,7 @@ import { Choices, colors, openCommand, openWindow, say, setChrome, tool, widget 
 import { Image, Scroll, Text, View } from "nsh";
 import { Check, Slide } from "../shared/Controls";
 import { Desk } from "./Mixer";
-import { apps, change, connect, of, outputs, percent, resetAll, toggleMic, tooOld, watchApps } from "./sound";
+import { apps, change, connect, mac, MOST, of, outputs, percent, resetAll, toggleMic, tooOld, watchApps } from "./sound";
 
 /** 系统的下拉菜单按最长的一项定宽，名字太长会把推子挤没。 */
 const short = (name: string) => (name.length > 17 ? `${name.slice(0, 16)}…` : name);
@@ -22,10 +22,10 @@ function Apps() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Image src={a().icon} style={{ width: 24, height: 24 }} accessibilityLabel="" />
                 <Text style={{ width: 130, fontSize: 14, color: colors().text, numberOfLines: 1 }}>{a().name}</Text>
-                <View style={{ flex: 1 }}><Slide value={of(a().id).volume / 2} label={say(`${a().name} 的音量`, `${a().name} volume`)} onChange={(v) => void change(a().id, { volume: v * 2 })} /></View>
+                <View style={{ flex: 1 }}><Slide value={of(a().id).volume / MOST} label={say(`${a().name} 的音量`, `${a().name} volume`)} onChange={(v) => void change(a().id, { volume: v * MOST })} /></View>
                 <Text style={{ width: 44, fontSize: 13, textAlign: "right", color: colors().sub }}>{percent(of(a().id).volume)}</Text>
                 <Check on={of(a().id).muted} label={say(`${a().name} 静音`, `Mute ${a().name}`)} onChange={(muted) => void change(a().id, { muted })} />
-                <Choices label={say(`${a().name} 从哪里放`, `${a().name} output`)} value={of(a().id).device} options={[{ value: "", title: say("跟着系统", "System output") }, ...outputs().map((d) => ({ value: d.id, title: short(d.name) }))]} onChange={(device) => void change(a().id, { device })} />
+                <If when={mac}><Choices label={say(`${a().name} 从哪里放`, `${a().name} output`)} value={of(a().id).device} options={[{ value: "", title: say("跟着系统", "System output") }, ...outputs().map((d) => ({ value: d.id, title: short(d.name) }))]} onChange={(device) => void change(a().id, { device })} /></If>
               </View>
               <If when={a().failed}>{(why) => <Text style={small}>{why()}</Text>}</If>
             </View>

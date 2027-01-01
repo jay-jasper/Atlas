@@ -1,8 +1,9 @@
-import { accent, Button, colors, commands, fade, program, type Running, say, setChrome, setting, toast, tool } from "atlas-sdk";
-import { effect, resource, Scroll, signal, Text, View } from "nsh";
+import { accent, Button, colors, commands, fade, openWindow, program, type Running, say, setChrome, setting, toast, tool } from "atlas-sdk";
+import { effect, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { Check, Slide } from "../shared/Controls";
 import { parseKeys, showKeys } from "../shared/keys";
 import { saved } from "../shared/saved";
+import { Prefs } from "./Prefs";
 import { move, type Trip, where } from "./together";
 
 interface Display {
@@ -142,7 +143,12 @@ function Show() {
     </If>
   );
 }
-tool({ show: { view: () => <Show /> }, brighter: { run: () => nudge(true) }, dimmer: { run: () => nudge(false) }, restore: { run: restore } }, async () => {
+const windows = platform.os === "windows";
+tool({
+  show: { view: () => <Show /> }, brighter: { run: () => nudge(true) }, dimmer: { run: () => nudge(false) }, restore: { run: restore },
+  // 不在清单里，只给 Windows 的设置用：清单里的设置不能按系统写，现成的那页会把收不到的亮度键也列出来
+  settings: { window: { title: () => say("设置", "Settings"), width: 580, height: 640, minWidth: 480, minHeight: 420, view: () => <Prefs /> } },
+}, async () => {
   await Promise.all([chosen.ready, apart.ready]);
   helper = await program.start<News>("displays", ["stay"], {
     message: hear,
@@ -151,4 +157,4 @@ tool({ show: { view: () => <Show /> }, brighter: { run: () => nudge(true) }, dim
     first: () => ({ chosen: chosen(), ...wishes() }),
   });
   effect(() => void helper?.send(wishes()));
-});
+}, undefined, windows ? () => openWindow("settings") : undefined);

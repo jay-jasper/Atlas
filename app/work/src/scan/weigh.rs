@@ -21,7 +21,8 @@ pub struct Ground {
 impl Ground {
     pub fn here() -> Self {
         let home = place::home();
-        let home = home.canonicalize().unwrap_or(home);
+        // Windows 上 `canonicalize` 给的 `\\?\` 开头的位置，回收站不认，也不好给人看
+        let home = if cfg!(windows) { home } else { home.canonicalize().unwrap_or(home) };
         // 只试着打开，不读内容
         let whole = !cfg!(target_os = "macos") || std::fs::File::open(home.join("Library/Application Support/com.apple.TCC/TCC.db")).is_ok();
         Self { home, whole }
@@ -136,7 +137,7 @@ fn weigh_on(ground: &Ground, data: &Value, work: &Work, say: &dyn Fn(Value)) -> 
     let mut spots: Vec<Spot> = wanted.places.iter().map(|one| Spot {
         id: one.id.clone(), swept: false,
         paths: one.paths.iter().flat_map(|path| match path.strip_prefix("cache:") {
-            Some(id) => caches::places(id).into_iter().map(|path| full(&path, &ground.home)).collect(),
+            Some(id) => caches::places(id, &ground.home),
             None => vec![full(path, &ground.home)],
         }).filter(|path| path.is_absolute()).collect(),
     }).collect();

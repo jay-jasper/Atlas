@@ -47,6 +47,7 @@ export { type Box, type Overlay, overlay, type OverlayOptions, type OverlayPlace
 export { type EnvChange, type EnvFolder, type EnvNow, type EnvVar, type Script, shell, type ShellDone, type ShellOptions } from "./shell";
 export { type Ended, program, type Ran, type Running, type RunOptions } from "./program";
 export { ai, type AiAnswer, AiError, type AiJob, type AiLink, type AiNow, type AiQuestion, type AiTurn, AiLine, AiTrouble } from "./ai";
+export { schedule } from "./schedule";
 export { widget, type WidgetRow } from "./widget";
 export { type BarContent, type BarItem, type BarPart, menuBar } from "./menuBar";
 export { working } from "./progress";

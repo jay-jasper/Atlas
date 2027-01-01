@@ -1,7 +1,8 @@
 // Atlas 量到的一处处写成一行行：是什么、谁的、能不能动。不够大的合成一行。
 import { say, type Weighed } from "atlas-sdk";
-import type { Found } from "./data";
+import { type Found, windows } from "./data";
 import { type Spot, spots } from "./spots";
+import { sweepOnWindows } from "./windows";
 
 /** 没认出来的，多大才单独列一行。 */
 const BIG = 500_000_000;
@@ -9,7 +10,8 @@ const BIG = 500_000_000;
 const LEAST = 1_000_000;
 
 /** 兜底要翻的地方：里面每个文件夹各算各的。没有“完全磁盘访问”时，容器那几处 Atlas 自己会绕开。 */
-export const SWEEP = [
+export const sweep = () => (windows() ? sweepOnWindows : SWEEP);
+const SWEEP = [
   // iCloud 和网盘的文件不算系统数据，去翻还会弹窗、会开始下载
   { inside: "~/Library", except: ["Application Support", "Containers", "Group Containers", "Mobile Documents", "CloudStorage", "Calendars", "Reminders", "Daemon Containers"] },
   { inside: "~/Library/Application Support", except: ["AddressBook"] },
@@ -50,7 +52,7 @@ export function sorter(whole: boolean) {
       rest.parts.push({ path, size: one.size });
       return;
     }
-    const base = { id: one.id, name: path.split("/").at(-1)!, paths: [] };
+    const base = { id: one.id, name: path.split(/[\\/]/).at(-1)!, paths: [] };
     if (one.owner === "macOS") return story({ ...base, kind: "system", level: "keep", what: say("macOS 自己的数据", "macOS’s own data"), how: say("系统会管，不用动", "macOS looks after it") }, one);
     if (one.owner) return story({ ...base, kind: "app", level: "judge", name: say(`“${one.owner}”的数据`, `${one.owner} data`), what: say("它存的东西，可能有你的文件和设置", "What it stores, maybe including your files and settings"), how: say("到它的设置里清，不要直接删文件夹", "Clear it in the app’s settings rather than deleting the folder") }, one);
     return story({ ...base, kind: "other", level: "judge", what: say("没认出是谁的", "Couldn’t tell whose this is"), how: say("先在访达里看看是什么，认得再动", "Look at it in Finder first, and leave it if you’re not sure") }, one);

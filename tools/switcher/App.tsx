@@ -1,12 +1,14 @@
 // 窗口切换器：按住 ⌥ 按 Tab 换窗口，鼠标停在程序坞图标上看它的窗口。都由 Atlas 画，关着就不运行，这里只给设置。
 import { accent, closePanel, List, look, openWindow, page, type PanelSkin, type Showing, saveSetting, say, searchText, setting, type SomeWindow, toast, tool, windows } from "atlas-sdk";
-import { effect, Image, signal, untracked } from "nsh";
+import { effect, Image, platform, signal, untracked } from "nsh";
 import { shown } from "../shared/shown";
 import { Setup } from "./Setup";
 
+/** Windows 上只有换窗口：任务栏自带预览，按住 Win 打 L 会锁屏，也没有“开着却没有窗口”这回事。 */
+const windowsPC = platform.os === "windows";
 const ignored = () => setting<string[] | undefined>("ignore") ?? [];
 const away = () => setting("away") !== false;
-const bare = () => setting("bare") !== false;
+const bare = () => !windowsPC && setting("bare") !== false;
 /** 真的那一排用的颜色，和这个工具的窗口是同一套。 */
 const skin = (): PanelSkin => ({ panel: page().water, text: page().text, sub: page().sub, selected: page().selected, accent: accent(), dark: look().dark });
 
@@ -65,6 +67,6 @@ tool({
   windows: { view: () => <Windows /> },
   dock: { run: toggleDock },
 }, () => {
-  follow(windows.switcher, () => setting("on") !== false, () => ({ key: setting<"alt" | "cmd">("key") ?? "alt", ignore: ignored(), yield: setting<string[] | undefined>("yield") ?? [], away: away(), bare: bare(), point: setting("point") !== false, skin: skin() }));
-  follow(windows.dock, () => setting("dock") === true || setting("again") === true, () => ({ peek: setting("dock") === true, again: setting("again") === true, ignore: ignored(), away: away(), skin: skin() }));
+  follow(windows.switcher, () => setting("on") !== false, () => ({ key: windowsPC ? "alt" : setting<"alt" | "cmd">("key") ?? "alt", ignore: ignored(), yield: setting<string[] | undefined>("yield") ?? [], away: away(), bare: bare(), point: setting("point") !== false, skin: skin() }));
+  if (!windowsPC) follow(windows.dock, () => setting("dock") === true || setting("again") === true, () => ({ peek: setting("dock") === true, again: setting("again") === true, ignore: ignored(), away: away(), skin: skin() }));
 }, undefined, () => openWindow("setup"));

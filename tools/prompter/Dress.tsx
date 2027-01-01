@@ -1,6 +1,6 @@
 // 提词窗长什么样、听哪种话。大窗口里点“字和样子”弹出来的，和设置页里的，是同一套。
 import { Act, audio, fade, page, perform, say, speech, SettingGroup, SettingRow, SettingsPage, Segments, Toggle } from "atlas-sdk";
-import { resource, Text, View } from "nsh";
+import { platform, resource, Text, View } from "nsh";
 import { Slide } from "../shared/Controls";
 import { Device } from "../shared/Device";
 import { change, now, type Options, recheck } from "./prompter";
@@ -44,9 +44,9 @@ export function Prefs() {
   };
   return (
     <SettingsPage>
-      <SettingGroup title={say("跟读", "Following your voice")}>
-        <SettingRow title={say("念的是", "Spoken language")}><Device label={say("念的是", "Spoken language")} value={now().language} options={options(say("看稿子定", "From the script"), [...(languages() ?? [])].sort((a, b) => rank(a.id) - rank(b.id)), now().language)} onChange={(language) => void perform(async () => { await change({ language }); recheck(); })} /></SettingRow>
-        <SettingRow title={say("麦克风", "Microphone")} note={now().mic ? null : say("连着蓝牙耳机时用电脑的，听得更清楚", "Uses the Mac’s own with Bluetooth headsets, for clearer sound")}><Device label={say("麦克风", "Microphone")} value={now().mic} options={options(say("自动", "Automatic"), mics(), now().mic)} onChange={(mic) => set({ mic })} /></SettingRow>
+      <SettingGroup title={platform.os === "windows" ? say("出声才走", "While I talk") : say("跟读", "Following your voice")}>
+        <If when={platform.os !== "windows"}><SettingRow title={say("念的是", "Spoken language")}><Device label={say("念的是", "Spoken language")} value={now().language} options={options(say("看稿子定", "From the script"), [...(languages() ?? [])].sort((a, b) => rank(a.id) - rank(b.id)), now().language)} onChange={(language) => void perform(async () => { await change({ language }); recheck(); })} /></SettingRow></If>
+        <SettingRow title={say("麦克风", "Microphone")} note={now().mic ? null : say("连着蓝牙耳机时用电脑的，听得更清楚", "Uses the built-in one with Bluetooth headsets, for clearer sound")}><Device label={say("麦克风", "Microphone")} value={now().mic} options={options(say("自动", "Automatic"), mics(), now().mic)} onChange={(mic) => set({ mic })} /></SettingRow>
       </SettingGroup>
       <SettingGroup title={say("提词窗", "The prompter")}><Dress /></SettingGroup>
     </SettingsPage>

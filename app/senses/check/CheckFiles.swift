@@ -88,7 +88,22 @@ func checkSheets(_ folder: String) throws {
     for n in 1...3 { try write(scene(600, 800, n * 100), to: page(n), as: .jpeg, quality: 0.9) }
     let count = { (made: [String: Any]?) in PDFDocument(url: file(made))?.pageCount }
     let book = try ask(Sheets.fromImages, ["paths": (1...3).map { page($0).path }, "beside": page(1).path], in: place)
-    expect("图片合成 PDF：三张三页", count(book) == 3 && PDFDocument(url: file(book))?.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 600, height: 800))
+    expect("图片合成 PDF：三张三页", count(book) == 3 && PDFDocument(url: file(book))?.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 595, height: 793))
+    let sizes = [Sheets.paper(width: 4032, height: 3024, dpi: 72), Sheets.paper(width: 2480, height: 3508, dpi: 300), Sheets.paper(width: 1050, height: 600, dpi: 300), Sheets.paper(width: 300, height: 200, dpi: nil), Sheets.paper(width: 1000, height: 9000, dpi: nil)]
+    expect("页面多大：照片不超过 A4，扫描的照原样，小图不放大", sizes == [CGSize(width: 793, height: 595), CGSize(width: 595, height: 842), CGSize(width: 252, height: 144), CGSize(width: 300, height: 200), CGSize(width: 94, height: 842)])
+    var inside = 0
+    let kept = CGPDFDocument(file(book) as CFURL)
+    if let page = kept?.page(at: 1)?.dictionary {
+        var (own, all) = (CGPDFDictionaryRef?.none, CGPDFDictionaryRef?.none)
+        if CGPDFDictionaryGetDictionary(page, "Resources", &own), let own, CGPDFDictionaryGetDictionary(own, "XObject", &all), let all {
+            CGPDFDictionaryApplyBlock(all, { _, one, _ in
+                var (stream, width) = (CGPDFStreamRef?.none, CGPDFInteger(0))
+                if CGPDFObjectGetValue(one, .stream, &stream), let stream, let about = CGPDFStreamGetDictionary(stream), CGPDFDictionaryGetInteger(about, "Width", &width) { inside = Int(width) }
+                return true
+            }, nil)
+        }
+    }
+    expect("像素一个没少", withExtendedLifetime(kept) { inside } == 600)
     let one = file(book).path
     let on = { (work: (Job) throws -> Any?, data: [String: Any]) in try ask(work, ["path": one, "beside": one].merging(data) { $1 }, in: place) }
 
@@ -98,7 +113,7 @@ func checkSheets(_ folder: String) throws {
     expect("挑页", count(try on(Sheets.pick, ["pages": "3, 1-2, 2-"])) == 5 && code { try on(Sheets.pick, ["pages": "2-9"]) } == "failed:pageNumbers 3")
     expect("转方向", PDFDocument(url: file(try on(Sheets.rotate, ["turn": 270, "pages": "2"]))).map { made in (0..<3).map { made.page(at: $0)!.rotation } } == [0, 270, 0])
     let shots = file(try on(Sheets.toImages, [:]))
-    expect("变成图片：200 dpi", try names(shots) == ["1.png", "2.png", "3.png"] && Picture(shots.appendingPathComponent("1.png")).width == 1666)
+    expect("变成图片：200 dpi", try names(shots) == ["1.png", "2.png", "3.png"] && Picture(shots.appendingPathComponent("1.png")).width == 1652)
     // 没压过的图：两页里一页是字，压完字还在
     let heavy = place.appendingPathComponent("heavy.pdf")
     var box = CGRect(x: 0, y: 0, width: 300, height: 400)

@@ -93,11 +93,11 @@ function Look(props: { given?: string[] }) {
         loading={entries() === null}
         id={(e) => e.name}
         title={(e) => e.name}
-        detail={(e) => [e.folder ? "" : sizeText(e.size), e.locked ? say("加密", "locked") : ""].filter(Boolean).join("  ")}
+        detail={(e) => [e.folder || e.size < 0 ? "" : sizeText(e.size), e.locked ? say("加密", "locked") : ""].filter(Boolean).join("  ")}
         text={(e) => e.name}
         selectFirst={searchText() !== ""}
         placeholder={say("在里面找文件", "Find a file inside")}
-        status={file() ? `${nameOf(file())}  ${say(`${whole().count} 项，解开 ${sizeText(whole().size)}`, `${whole().count} items, ${sizeText(whole().size)} extracted`)}` : ""}
+        status={file() ? `${nameOf(file())}  ${entries()?.some((one) => one.size < 0) ? say(`${whole().count} 项`, `${whole().count} item${whole().count === 1 ? "" : "s"}`) : say(`${whole().count} 项，解开 ${sizeText(whole().size)}`, `${whole().count} items, ${sizeText(whole().size)} extracted`)}` : ""}
         empty={entries() === null ? "" : problem() || say("没有找到", "Nothing found")}
         actions={(e) => [{ title: say("只解压这个", "Extract only this"), run: () => go([e.name]) }]}
         always={[

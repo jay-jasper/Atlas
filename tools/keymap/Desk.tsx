@@ -1,6 +1,6 @@
 // 键盘自己的窗口：上面画一整块键盘，改过的都标在键上，点一个键就给它选应用；下面是大写锁定和换快捷键。
 import { accent, Act, AppsSetting, Choices, Desk as Frame, DeskBar, fade, inkOn, page, perform, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Symbol, TextField, toast, Toggle } from "atlas-sdk";
-import { Image, type JSX, resource, Scroll, signal, Text, View } from "nsh";
+import { Image, type JSX, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { windowState } from "nsh/desktop";
 import { type Chosen, follow, missing, Picker, RunRow } from "../mouse/commands";
 import { appList, appName } from "../shared/appList";
@@ -11,13 +11,14 @@ import { appOf, echo, finder, fnRound, guards, readFn, runs, setFn, swaps } from
 interface Key { cap: string; wide: number; code?: number }
 const plain = (text: string): Key[] => text.split(" ").map((cap) => ({ cap, wide: 1, code: parseKeys(cap)!.key }));
 const hard = (cap: string, wide: number): Key => ({ cap, wide });
+const mac = platform.os !== "windows";
 const CAPS = "⇪";
 const ROWS: Key[][] = [
   [...plain("` 1 2 3 4 5 6 7 8 9 0 - ="), hard("⌫", 1.5)],
   [hard("⇥", 1.5), ...plain("Q W E R T Y U I O P [ ] \\")],
   [hard(CAPS, 1.8), ...plain("A S D F G H J K L ; '"), hard("↩", 1.8)],
   [hard("⇧", 2.4), ...plain("Z X C V B N M , . /"), hard("⇧", 2.4)],
-  [hard("fn", 1), hard("⌃", 1), hard("⌥", 1), hard("⌘", 1.3), hard("", 5.4), hard("⌘", 1.3), hard("⌥", 1), hard("←", 0.9), hard("↑↓", 0.9), hard("→", 0.9)],
+  [...(mac ? [hard("fn", 1), hard("⌃", 1), hard("⌥", 1), hard("⌘", 1.3), hard("", 5.4), hard("⌘", 1.3), hard("⌥", 1)] : [hard("Ctrl", 1.3), hard("Win", 1.1), hard("Alt", 1.1), hard("", 6), hard("Alt", 1.1), hard("Ctrl", 1.4)]), hard("←", 0.9), hard("↑↓", 0.9), hard("→", 0.9)],
 ];
 const MEDIA = ["sun.min", "sun.max", "rectangle.3.group", "magnifyingglass", "mic", "moon", "backward.fill", "playpause.fill", "forward.fill", "speaker.slash.fill", "speaker.wave.1.fill", "speaker.wave.3.fill"];
 
@@ -32,7 +33,7 @@ export function Desk() {
   const picking = signal<number | null>(null);
   follow(() => picking() !== null || Object.values(runs()).some(Boolean));
   // 在系统设置里改了再回来，马上看得到
-  const fn = resource(() => `${windowState()?.focused} ${fnRound()}`, () => readFn().catch(() => null));
+  const fn = resource(() => `${windowState()?.focused} ${fnRound()}`, () => (mac ? readFn().catch(() => null) : null));
   return (
     <View style={{ flex: 1 }}>
     <Frame>
@@ -43,15 +44,15 @@ export function Desk() {
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 28, gap: 24 }}>
           <View style={{ gap: 12 }}>
-            <View style={{ minHeight: 28, gap: 12, flexDirection: "row", alignItems: "center" }}>
+            <If when={mac}><View style={{ minHeight: 28, gap: 12, flexDirection: "row", alignItems: "center" }}>
               <Text style={{ flex: 1, fontSize: 13, color: page().sub }}>{fn() === null || fn() === undefined ? say("最上面一排", "Top row") : fn() ? say("最上面一排是 F1 到 F12，按住 fn 调亮度和音量", "The top row is F1 to F12. Hold fn for brightness and volume") : say("最上面一排调亮度和音量，按住 fn 才是 F1 到 F12", "The top row changes brightness and volume. Hold fn for F1 to F12")}</Text>
               <Segments label={say("最上面一排是什么", "What the top row does")} value={fn() === true ? "fn" : fn() === false ? "media" : ""} options={[{ value: "media", title: say("亮度和音量", "Brightness and volume") }, { value: "fn", title: say("F1 到 F12", "F1 to F12") }]} onChange={(next) => void perform(() => setFn(next === "fn"))} />
-            </View>
-            <Board fn={fn() === true} chosen={chosen()} pick={(code) => { chosen.set(chosen() === code ? null : code); part.set("keys"); }} />
+            </View></If>
+            <Board fn={!mac || fn() === true} chosen={chosen()} pick={(code) => { chosen.set(chosen() === code ? null : code); part.set("keys"); }} />
           </View>
           <View style={{ gap: 14 }}>
             <View style={{ flexDirection: "row" }}>
-              <Segments label={say("下面设置什么", "What to set below")} value={part()} options={[{ value: "keys", title: say("改按键", "Remap keys") }, { value: "safe", title: say("防误按、滤重复字", "Guard and filter") }, { value: "finder", title: say("访达里的键", "Finder keys") }]} onChange={(next) => part.set(next)} />
+              <Segments label={say("下面设置什么", "What to set below")} value={part()} options={[{ value: "keys", title: say("改按键", "Remap keys") }, { value: "safe", title: say("防误按、滤重复字", "Guard and filter") }, ...(mac ? [{ value: "finder" as const, title: say("访达里的键", "Finder keys") }] : [])]} onChange={(next) => part.set(next)} />
             </View>
             <View style={{ gap: 32, flexDirection: "row", alignItems: "flex-start" }}>
               <If when={part() === "keys"} else={<If when={part() === "safe"} else={<Finder />}><Guard /><Echoes /></If>}>
@@ -107,14 +108,14 @@ function Cap(props: { one: Key; chosen: boolean; pick: (code: number) => void })
   if (cap === CAPS) {
     const lit = () => on() && caps();
     const ink = () => (lit() ? inkOn(accent()) : page().sub);
-    const holds = () => (!caps() ? say("大写锁定", "Caps Lock") : hyper() ? say("超级键", "Hyper") : "Control");
+    const holds = () => (!caps() ? say("大写锁定", "Caps Lock") : hyper() ? say("超级键", "Hyper") : mac ? "Control" : "Ctrl");
     return <View accessible accessibilityLabel={say(`大写锁定键，当作${holds()}`, `Caps Lock, acts as ${holds()}`)} style={{ ...face(), ...size, backgroundColor: lit() ? accent() : page().water }}><Text style={{ fontSize: 13, lineHeight: 16, color: ink() }}>{CAPS}</Text><Text style={{ fontSize: 11, numberOfLines: 1, color: ink() }}>{holds()}</Text></View>;
   }
   if (code === undefined) return <View style={{ ...face(), ...size }}><Text style={{ fontSize: 13, color: page().sub }}>{cap}</Text></View>;
   const app = () => (hyper() ? appOf()[code] : undefined);
   const run = () => hyper() && code in runs();
   const swapped = () => swaps().some((s) => s.from.key === code);
-  const safe = () => (cap === "Q" && kept("quit") !== "off") || (cap === "W" && kept("close") !== "off");
+  const safe = () => (mac && cap === "Q" && kept("quit") !== "off") || (cap === "W" && kept("close") !== "off");
   return (
     <View
       role="button"
@@ -167,7 +168,7 @@ function CapsLock(props: { chosen: number | null; choose: () => void }) {
           <Choices label={say("单独按一下", "Tapped alone")} value={String(setting("tap") ?? "caps")} options={[{ value: "caps", title: say("大写锁定", "Caps Lock") }, { value: "source", title: say("换输入法", "Next input source") }, { value: "esc", title: "Esc" }, { value: "none", title: say("什么都不做", "Nothing") }]} onChange={(next) => void saveSetting("tap", next)} />
         </SettingRow>
         <SettingRow title={say("按住时当作", "While held")}>
-          <Segments label={say("按住时当作", "While held")} value={hyper() ? "hyper" : "control"} options={[{ value: "hyper", title: say("超级键 ⌃⌥⇧⌘", "Hyper ⌃⌥⇧⌘") }, { value: "control", title: "⌃ Control" }]} onChange={(next) => void saveSetting("hold", next)} />
+          <Segments label={say("按住时当作", "While held")} value={hyper() ? "hyper" : "control"} options={[{ value: "hyper", title: say("超级键 ⌃⌥⇧⌘", "Hyper ⌃⌥⇧⌘") }, { value: "control", title: mac ? "⌃ Control" : "Ctrl" }]} onChange={(next) => void saveSetting("hold", next)} />
         </SettingRow>
       </If>
       <If when={hyper()}>
@@ -180,7 +181,7 @@ function CapsLock(props: { chosen: number | null; choose: () => void }) {
         </View>
         <If when={run()}><RunRow title={say(`${letter()} 运行的命令`, `Command for ${letter()}`)} one={runs()[String(props.chosen)]} choose={props.choose} /></If>
       </If>
-      <Shortcuts only={["toggle", "fn"]} />
+      <Shortcuts only={mac ? ["toggle", "fn"] : ["toggle"]} />
     </View>
   );
 }
@@ -196,7 +197,7 @@ function Guard() {
   return (
     <View style={{ flex: 1 }}>
       <Head>{say("防误按", "Accidental presses")}</Head>
-      {line("quit", say("⌘Q 退出应用", "⌘Q quits an app"), say("长按是按住一秒左右才退", "Hold means about a second"))}
+      {line("quit", mac ? say("⌘Q 退出应用", "⌘Q quits an app") : say("Alt+F4 关掉应用", "Alt+F4 closes an app"), say("长按是按住一秒左右才退", "Hold means about a second"))}
       {line("close", say("⌘W 关窗口", "⌘W closes a window"), say("网页的标签也算", "Browser tabs too"))}
       <If when={guards()}>
         <SettingRow title={say("在哪些应用里", "In which apps")}>

@@ -21,6 +21,22 @@ export const NAMES: Record<string, string> = {
   "tv.parsec.www": "Parsec",
   "com.youqu.todesk.mac": "ToDesk",
   "com.oray.sunlogin.macclient": "向日葵",
+  "mstsc.exe": "Remote Desktop Connection",
+  "msrdc.exe": "Windows App",
+  "vmconnect.exe": "Hyper-V",
+  "vmware.exe": "VMware Workstation",
+  "vmware-view.exe": "Omnissa Horizon",
+  "virtualboxvm.exe": "VirtualBox",
+  "wfica32.exe": "Citrix Workspace",
+  "teamviewer.exe": "TeamViewer",
+  "anydesk.exe": "AnyDesk",
+  "rustdesk.exe": "RustDesk",
+  "vncviewer.exe": "VNC Viewer",
+  "moonlight.exe": "Moonlight",
+  "parsecd.exe": "Parsec",
+  "todesk.exe": "ToDesk",
+  "sunloginclient.exe": "向日葵",
+  "awesun.exe": "向日葵",
 };
 export interface Chosen { id: string; name: string; icon: string | null }
 /** 装了的排前面。认不出名字的（`name` 还是编号）就是没装。 */

@@ -1,4 +1,4 @@
-// 访达右键菜单里的几项，在“快速操作”或“服务”里。只有 Mac。
+// 访达右键菜单里的几项，在“快速操作”或“服务”里；Windows 上是文件资源管理器的，Windows 11 在“显示更多选项”里。
 import { call } from "./host";
 
 export type MenuTarget = "any" | "image" | "movie" | "pdf" | "archive";
@@ -6,7 +6,7 @@ export type MenuTarget = "any" | "image" | "movie" | "pdf" | "archive";
 export type MenuAction =
   /** 叫醒 Atlas 的一条命令，`工具/命令`，选中的文件交给它。只能是有界面的命令。 */
   | { command: string }
-  /** 用一个应用打开选中的；`folder` 是打开它们在的文件夹，例如终端。 */
+  /** 用一个应用打开选中的，Windows 上写 `code.exe` 这样的程序名；`folder` 是打开它们在的文件夹，例如终端。 */
   | { open: string; folder?: boolean }
   /** 复制路径或者文件名，选了几个就一行一个。 */
   | { copy: "path" | "name" }
@@ -17,7 +17,7 @@ export interface MenuItem {
   id: string;
   /** 最多 60 个字。 */
   title: string;
-  /** 系统自带的图，名字是 `NS…Template`。 */
+  /** 系统自带的图，名字是 `NS…Template`。Windows 上不用。 */
   icon?: string;
   /** 选中哪种文件才出现，默认什么都行。 */
   on?: MenuTarget;

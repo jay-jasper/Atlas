@@ -9,14 +9,15 @@
     "en": "Lock the keyboard and trackpad and black out the screen to wipe them"
   },
   "about": {
-    "zh": "擦键盘时怕乱按？先锁住键盘和触控板，屏幕也变黑，指印看得更清楚。\n\n到了你设的秒数会自动解开，不会锁死。",
-    "en": "Wipe the keyboard without typing nonsense. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set."
+    "zh": "擦键盘时怕乱按？先锁住键盘和触控板，屏幕也变黑，指印看得更清楚。\n\n到了你设的秒数会自动解开，不会锁死，也可以按住鼠标键 3 秒解开。Windows 上拦不住 Ctrl+Alt+Del、Win+L 和电源键，擦的时候避开它们。",
+    "en": "Wipe the keyboard without typing nonsense. This locks the keyboard and trackpad and turns the screen black, which also makes smudges easier to see.\n\nIt unlocks by itself after the number of seconds you set, or when you hold a mouse button for 3 seconds. On Windows it can’t block Ctrl+Alt+Del, Win+L or the power button, so take care around those."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "input",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "gray",
   "commands": [

@@ -2,7 +2,7 @@
 import { accent, Act, copyText, fade, files, Nothing, page, perform, say, SearchBox, Symbol } from "atlas-sdk";
 import { computed, type InputRef, keymap, Scroll, signal, Text, View } from "nsh";
 import { sizeText } from "../shared/units";
-import { ago, clockOf, type Found, type Group, groups, type Kind, type Side, sideOf, SIDES, sum, tilde } from "./data";
+import { ago, clockOf, type Found, type Group, groups, type Kind, type Side, sideOf, SIDES, sum, tilde, windows } from "./data";
 import { found, openData, scan, stopScan, unpacker } from "./store";
 
 const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
@@ -57,7 +57,7 @@ export function Inside(props: { toClean: (id: string) => void; /** 从“什么�
             <If when={!parts().length}><Text style={{ paddingVertical: 48, textAlign: "center", fontSize: 13, color: page().sub }}>{text() ? say(`没有“${text()}”`, `No results for “${text()}”`) : going() ? say("还没量到这一种", "None measured yet") : say("没有这一种", "Nothing here")}</Text></If>
             <If when={blind().length && !side() && !text()}><Blind items={blind()} /></If>
             <If when={!going()}>
-              <Text style={{ paddingHorizontal: 12, paddingTop: 22, ...small() }}>{say("和“储存空间”里的数不会完全一样：快照系统不说多大，几处共用的内容可能算了两遍。摆在桌面、文稿里的是你自己的文件，不算在这里。", "This won’t match Storage settings exactly. macOS doesn’t say how big snapshots are, and shared content may be counted twice. Files on your desktop and in Documents are yours, so they aren’t part of this.")}</Text>
+              <Text style={{ paddingHorizontal: 12, paddingTop: 22, ...small() }}>{windows() ? say("和“设置”里“存储”的数不会完全一样：几处共用的内容可能算了两遍，要管理员才能看的看不到。摆在桌面、文档里的是你自己的文件，不算在这里。", "This won’t match Storage in Settings exactly. Shared content may be counted twice, and places only administrators can see are left out. Files on your desktop and in Documents are yours, so they aren’t part of this.") : say("和“储存空间”里的数不会完全一样：快照系统不说多大，几处共用的内容可能算了两遍。摆在桌面、文稿里的是你自己的文件，不算在这里。", "This won’t match Storage settings exactly. macOS doesn’t say how big snapshots are, and shared content may be counted twice. Files on your desktop and in Documents are yours, so they aren’t part of this.")}</Text>
             </If>
           </View>
         </Scroll>

@@ -153,6 +153,14 @@ export function mainOf(tool: Tool): Command | undefined {
   return all.find((c) => c.mode === "window") ?? all.find((c) => c.mode === "view") ?? all[0];
 }
 
+/** 什么时候在运行：一直、到点才启动、用到才启动。 */
+export function runsWhen(tool: { background?: boolean; permissions?: { name: string }[] }): "always" | "timed" | "never" {
+  return tool.background ? "always" : tool.permissions?.some((one) => one.name === "schedule") ? "timed" : "never";
+}
+/** 不用等用户打开，Atlas 自己会启动的。定时的也要先启动一次，才知道它定了什么时候。 */
+export const startsItself = (tool: Tool | undefined): tool is Tool =>
+  Boolean(tool && (tool.background || tool.permissions?.some((one) => one.name === "schedule" && one.decision !== "denied")));
+
 /** 按编号找命令。 */
 export const commands = computed(
   () => new Map(installed().flatMap((tool) => tool.commands.map((c): [string, KnownCommand] => [c.id, { ...c, tool }]))),

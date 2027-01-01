@@ -9,14 +9,15 @@
     "en": "Lock, dark mode, Wi-Fi, the Trash and any page of System Settings, a few letters away"
   },
   "about": {
-    "zh": "锁屏、睡眠、清空废纸篓，打几个字就做，不用去菜单里找。\n\n要退出的应用能勾着一起退，总要开着的可以定好留下。磁盘能只推一块，推不出来时告诉你是谁在用。\n\n深色模式、麦克风、Wi-Fi、蓝牙、夜览、桌面图标，都在一页里开关，亮着就是开。\n\n想改一项系统设置，记不得在哪一页？搜名字，直接打开那一页。\n\n常用的可以各设一个快捷键。",
-    "en": "Lock the screen, sleep or empty the Trash by typing a few letters.\n\nTick the apps you want to quit together, and keep the ones you always need. Eject one disk at a time, and if it won’t come out, see what’s using it.\n\nDark mode, microphone, Wi-Fi, Bluetooth, Night Shift and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
+    "zh": "锁屏、睡眠、清空废纸篓，打几个字就做，不用去菜单里找。\n\n要退出的应用能勾着一起退，总要开着的可以定好留下。磁盘能只推一块，推不出来时告诉你是谁在用。\n\n深色模式、麦克风、Wi-Fi、蓝牙、桌面图标，都在一页里开关，亮着就是开。\n\n想改一项系统设置，记不得在哪一页？搜名字，直接打开那一页。\n\n常用的可以各设一个快捷键。",
+    "en": "Lock the screen, sleep or empty the Trash by typing a few letters.\n\nTick the apps you want to quit together, and keep the ones you always need. Eject one disk at a time, and if it won’t come out, see what’s using it.\n\nDark mode, microphone, Wi-Fi, Bluetooth and desktop icons sit on one page. If it’s lit, it’s on.\n\nCan’t remember where a system setting lives? Search for it and go straight to that page.\n\nGive the ones you use most a shortcut of their own."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "launcher",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "logo": "assets/logo.svg",

@@ -4,7 +4,7 @@ import { Image, type JSX, keymap, Scroll, signal, Text, View } from "nsh";
 import { Slider, TitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { Slide } from "../shared/Controls";
-import { adjusted, type App, apps, change, current, type Device, devices, loaded, lock, moveUp, of, outputs, percent, resetAll, setDevice, setLock, setSoft, soft, toggleMic, tooOld, type Want, watchApps, type Way } from "./sound";
+import { adjusted, type App, apps, change, current, type Device, devices, loaded, lock, mac, MOST, moveUp, of, outputs, percent, resetAll, setDevice, setLock, setSoft, soft, toggleMic, tooOld, type Want, watchApps, type Way } from "./sound";
 
 const KINDS: Record<string, string> = { bluetooth: "headphones", "built-in": "laptopcomputer", usb: "cable.connector", display: "display", airplay: "airplayaudio", aggregate: "square.stack.3d.up" };
 const small = () => ({ fontSize: 12, lineHeight: 17, color: page().sub }) as const;
@@ -50,7 +50,7 @@ function Console() {
           <Text style={{ paddingHorizontal: 20, paddingBottom: 12, ...small() }}>
             {Object.keys(adjusted()).length
               ? say("没调过的应用不碰。Atlas 退出，声音马上恢复原样", "Apps you haven’t adjusted are left alone. If Atlas quits, everything sounds as before")
-              : say("第一次调某个应用，系统会问要不要让 Atlas 听系统的声音。只用来改音量，不录下来", "The first time you adjust an app, macOS asks to let Atlas hear system audio. It’s only used to change the volume and nothing is recorded")}
+              : !mac ? say("把某个应用调小，别的应用不受影响。要从别的设备放，到系统设置的“音量合成器”里选", "Turn one app down without touching the others. To play it through another device, use Volume mixer in system settings") : say("第一次调某个应用，系统会问要不要让 Atlas 听系统的声音。只用来改音量，不录下来", "The first time you adjust an app, macOS asks to let Atlas hear system audio. It’s only used to change the volume and nothing is recorded")}
           </Text>
         </If>
       </View>
@@ -127,15 +127,15 @@ function Channel(props: { app: App }) {
           <If when={props.app.playing}><View accessible accessibilityLabel={say("正在出声", "Playing")} style={{ position: "absolute", right: -3, bottom: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: page().water, backgroundColor: accent() }} /></If>
         </View>
       }
-      fader={<Fader middle off={want().muted} value={want().volume / 2} label={say(`${props.app.name} 的音量`, `${props.app.name} volume`)} onChange={(v) => void perform(() => change(id(), { volume: v * 2 }))} />}
+      fader={<Fader middle={mac} off={want().muted} value={want().volume / MOST} label={say(`${props.app.name} 的音量`, `${props.app.name} volume`)} onChange={(v) => void perform(() => change(id(), { volume: v * MOST }))} />}
       value={<Text style={{ fontSize: 12, height: 16, fontVariant: ["tabular-nums"], color: page().sub }}>{want().muted ? say("静音", "Muted") : percent(want().volume)}</Text>}
     >
       <MuteButton on={want().muted} symbol={["speaker.wave.2.fill", "speaker.slash.fill"]} label={want().muted ? say(`打开 ${props.app.name} 的声音`, `Unmute ${props.app.name}`) : say(`静音 ${props.app.name}`, `Mute ${props.app.name}`)} onPress={() => change(id(), { muted: !want().muted })} />
-      <If when={props.app.failed} else={
+      <If when={props.app.failed} else={<If when={mac}>
         <View role="button" accessibilityLabel={say(`${props.app.name} 从哪里放`, `${props.app.name} output`)} onPress={() => void pick()} hoverStyle={{ backgroundColor: page().selected }} style={{ maxWidth: 96, height: 22, paddingHorizontal: 7, gap: 4, borderRadius: 7, flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flexShrink: 1, fontSize: 11, numberOfLines: 1, color: want().device ? accent() : page().sub }}>{want().device ? (place()?.name ?? say("没连着", "Not connected")) : say("跟着系统", "System")}</Text>
           <Symbol name="chevron.down" size={8} />
-        </View>
+        </View></If>
       }>{(why) => <View role="button" accessibilityLabel={why()} onPress={() => toast(why(), true)} style={{ height: 22, flexDirection: "row", alignItems: "center", gap: 4 }}><Symbol name="exclamationmark.triangle.fill" size={11} color={accent()} /><Text style={{ fontSize: 11, color: page().text }}>{say("没调成", "Didn’t work")}</Text></View>}</If>
     </Strip>
   );

@@ -1,5 +1,6 @@
 // 键盘：按键映射、防误按、滤重复字、访达里的键，有一样开着才听键盘；F1、F2 换作用只跑一下就走，不用打开映射。
 import { apps, input, type InputEvents, type KeyboardOptions, type KeyRule, openWindow, perform, saveSetting, say, setting, toast, tool } from "atlas-sdk";
+import { platform } from "nsh";
 import { Desk } from "./Desk";
 import { fire } from "../mouse/commands";
 import { halting, keepUp } from "../shared/keepUp";
@@ -10,6 +11,7 @@ const OFF = [["on", false], ["quit", "off"], ["close", "off"], ["echo", "0"], ["
 const left = () => OFF.filter(([id, off]) => (setting(id) ?? off) !== off);
 const { halted, halt } = halting(() => !left().length);
 const on = () => setting("on") === true;
+const mac = platform.os !== "windows";
 
 /** 换键和防误按。换完是 ⌘Q 的，照样防。 */
 export function rules(): KeyRule[] {
@@ -23,7 +25,7 @@ export function rules(): KeyRule[] {
   };
   return [
     ...(on() ? swaps().map(({ app, from, to }): KeyRule => ({ id: `${showKeys(from)} ${app}`, when: { keys: from, ...(app ? { apps: { only: [app] } } : {}) }, then: { send: to } })) : []),
-    ...guard("quit", "mod+q", say("按住，退出{app}", "Hold to quit {app}"), say("再按一次，退出{app}", "Press again to quit {app}")),
+    ...guard("quit", mac ? "mod+q" : "alt+f4", say("按住，退出{app}", "Hold to quit {app}"), say("再按一次，退出{app}", "Press again to quit {app}")),
     ...guard("close", "mod+w", say("按住，关掉这个窗口", "Hold to close this window"), say("再按一次，关掉这个窗口", "Press again to close this window")),
   ];
 }
@@ -57,7 +59,7 @@ const events = (gone: () => void, nameOf: (id: string) => string): InputEvents =
   refused: (all) => all.forEach(({ id, by }) => by && toast(say(`${nameOf(id)}被“${by}”先用着，这里没有生效`, `${by} is already using ${nameOf(id)}, so it has no effect here`), true)),
   end: () => { gone(); toast(say("听键盘的那部分一直出错，先停下了。关掉再打开试试", "The part that listens to the keyboard kept failing and has stopped. Turn it off and on again"), true); },
 });
-const ruleName = (id: string) => (id === "quit" ? "⌘Q" : id === "close" ? "⌘W" : id.split(" ")[0]!);
+const ruleName = (id: string) => (id === "quit" ? (mac ? "⌘Q" : "Alt+F4") : id === "close" ? (mac ? "⌘W" : "Ctrl+W") : id.split(" ")[0]!);
 const partName = (id: string) => (id === "caps" ? say("大写锁定键", "Caps Lock") : id === "cut" ? say("访达里的 ⌘X、⌘V", "⌘X and ⌘V in Finder") : say("访达里的 F2", "F2 in Finder"));
 
 tool({

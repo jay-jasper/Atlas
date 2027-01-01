@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 /** 全是假的：不往“服务”里放东西。`asked` 是每次要放哪几项。 */
-async function start(settings: Record<string, unknown> = {}, placed: string[] = [], missing: string[] = []) {
+async function start(settings: Record<string, unknown> = {}, placed: string[] = [], missing: string[] = [], os = "macos") {
   const asked: any[][] = [];
   const did: string[] = [];
   let now = placed;
@@ -12,7 +12,7 @@ async function start(settings: Record<string, unknown> = {}, placed: string[] = 
     "menus.install": async ({ items }: any) => (asked.push(items), (now = items.map((item: any) => item.id).filter((id: string) => !missing.includes(id)))),
     "menus.clear": async () => (did.push("clear"), (now = []), null),
   };
-  const app: any = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 680, height: 900, host: { handlers } } as never);
+  const app: any = await open("./App.tsx", { platform: os, locale: "zh-CN", width: 680, height: 900, host: { handlers } } as never);
   await app.wait(80);
   const run = async () => { await app.host.send("run", { command: "items", input: null }); await app.wait(80); };
   return { app, asked, did, run, ids: () => asked.map((items) => items.map((item) => item.id).join()) };
@@ -53,4 +53,12 @@ test("没装那个终端就说一声；停用以前全部去掉", async () => {
   await app.host.send("leave", null);
   await app.wait(50);
   expect(did.at(-1)).toBe("clear");
+});
+test("Windows 上默认用 Windows 终端，说清楚菜单在哪", async () => {
+  const { app, asked, run } = await start({}, [], [], "windows");
+  await run();
+  await app.press("label:在终端打开");
+  await app.wait(50);
+  expect(asked[0]![0].action).toEqual({ open: "wt.exe", folder: true });
+  expect(app.shows("选中文件或文件夹再点右键就有。Windows 11 上先点“显示更多选项”")).toBe(true);
 });

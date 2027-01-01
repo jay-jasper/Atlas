@@ -1,4 +1,4 @@
-// Atlas 画好的两个浮在别的应用上面的东西：暂存架和刘海岛。跟着指针走、有动效，所以不由脚本画，工具只给内容和设置。要 `overlay`，只有 Mac。
+// Atlas 画好的两个浮在别的应用上面的东西：暂存架和刘海岛。跟着指针走、有动效，所以不由脚本画，工具只给内容和设置。要 `overlay`。刘海岛只有 Mac；暂存架两边都有，拖出去时 Mac 上按住 `⌘`、Windows 上按住 Shift 是移动。
 import { call } from "./host";
 import { listen } from "./job";
 

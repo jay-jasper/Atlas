@@ -1,10 +1,12 @@
 // 主窗口里的设置，按先后分三页：截的时候、截完以后、存成文件。截完以后那页有一块缩小的屏幕，拖着小图放到哪个角。
 import { accent, Act, BAR, fade, files, inkOn, page, perform, program, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Shortcuts, Symbol, Toggle } from "atlas-sdk";
-import { type JSX, PanResponder, Scroll, signal, Text, View } from "nsh";
+import { type JSX, PanResponder, platform, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
 import { open } from "../shared/hand";
 
+/** Windows 上存不了 HEIC（要另装编码），也分不清触控板和滚轮，所以没有划走这个手势。 */
+const WINDOWS = platform.os === "windows";
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
 export type Corner = (typeof CORNERS)[number];
 const NAMES: Record<Corner, () => string> = { tl: () => say("左上", "Top left"), tr: () => say("右上", "Top right"), bl: () => say("左下", "Bottom left"), br: () => say("右下", "Bottom right") };
@@ -180,7 +182,7 @@ function Stage() {
       </View>
       <View style={{ maxWidth: wide() + 40, gap: 3 }}>
         <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{say("截完留一张小图。拖着它换个角", "A small card stays after each capture. Drag it to another corner")}</Text>
-        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{say("点它接着画，空格看大图；两指往边上划收起，往下划收成一条", "Click it to annotate, Space for a larger view. Swipe to the edge to dismiss, down to tuck the stack away")}</Text>
+        <Text style={{ fontSize: 12, textAlign: "center", color: page().sub }}>{WINDOWS ? say("点它接着画，空格看大图；右键能把整叠收成一条", "Click it to annotate, Space for a larger view. Right-click to tuck the stack away") : say("点它接着画，空格看大图；两指往边上划收起，往下划收成一条", "Click it to annotate, Space for a larger view. Swipe to the edge to dismiss, down to tuck the stack away")}</Text>
       </View>
     </View>
   );
@@ -214,7 +216,7 @@ function CardButtons() {
               >
                 <Symbol name={symbol} size={17} color={on() ? accent() : page().sub} />
                 <Text style={{ fontSize: 12, numberOfLines: 1, fontWeight: on() ? 600 : 400, color: on() ? page().text : page().sub }}>{name()}</Text>
-                <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{missing(key) ? say("还没装", "Not installed") : key === "d" ? "⌫" : key.toUpperCase()}</Text>
+                <Text style={{ fontSize: 11, numberOfLines: 1, color: page().sub }}>{missing(key) ? say("还没装", "Not installed") : key === "d" ? (WINDOWS ? "Backspace" : "⌫") : key.toUpperCase()}</Text>
               </View>
             );
           }}
@@ -302,7 +304,7 @@ function Saved() {
         <Toggle bare label={say("名字里带上应用", "Add the app’s name")} value={setting("app") === true} onChange={(on) => void saveSetting("app", on)} />
       </SettingRow>
       <SettingRow title={say("格式", "Format")}>
-        <Segments label={say("格式", "Format")} value={text("type", "png")} options={[["png", "PNG"], ["jpg", "JPEG"], ["heic", "HEIC"]].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("type", next)} />
+        <Segments label={say("格式", "Format")} value={text("type", "png")} options={[["png", "PNG"], ["jpg", "JPEG"], ...(WINDOWS ? [] : [["heic", "HEIC"]])].map(([value, title]) => ({ value: value!, title: title! }))} onChange={(next) => void saveSetting("type", next)} />
       </SettingRow>
       <SettingRow title={say("存在哪", "Save to")} note={folder() ? say("录屏也存在这里", "Recordings go here too") : undefined}>
         <If when={folder()}><Act title={say("用回默认", "Use default")} onPress={() => perform(() => move(""))} /></If>

@@ -1,6 +1,6 @@
 // 系统监控的设置：上面是一条真的菜单栏，放上什么马上看到；下面是提醒，一行一句话。
 import { accent, Act, type BarPart, Choices, Desk, DeskBar, fade, menuBar, openInAtlas, page, say, saveSetting, Segments, setting, SettingGroup, SettingRow, Sheet, Shortcuts, Symbol, Toggle } from "atlas-sdk";
-import { type JSX, Scroll, signal, Text, View } from "nsh";
+import { type JSX, platform, Scroll, signal, Text, View } from "nsh";
 import { type Item, itemOf, ITEMS, MOST, partOf, type Piece, readPieces, STANDARD, type Style, styleOf } from "./bar";
 import { over } from "./history";
 import { asking } from "./devices";
@@ -197,13 +197,13 @@ function Extras() {
     <View style={{ gap: 8 }}>
       <Text role="header" style={{ fontSize: 13, fontWeight: 600, color: page().text }}>{say("要看才开", "Only when you want them")}</Text>
       <Sheet style={{ paddingHorizontal: 16, paddingVertical: 3 }}>
-        {row(say("按应用记网络用量", "Record network use by app"), say("要一直开着系统自带的 nettop，约占一个核心的 0.5%。关了就不再记，以前记的还在", "Keeps the system’s nettop running, about 0.5% of one core. Turning it off keeps what’s already recorded"), "usage", recording,
+        <If when={platform.os !== "windows"}>{row(say("按应用记网络用量", "Record network use by app"), say("要一直开着系统自带的 nettop，约占一个核心的 0.5%。关了就不再记，以前记的还在", "Keeps the system’s nettop running, about 0.5% of one core. Turning it off keeps what’s already recorded"), "usage", recording,
           <View style={{ marginTop: 4, gap: 8, flexDirection: "row", alignItems: "center" }}>
             <Text style={{ fontSize: 13, color: page().text }}>{say("每月从", "The month starts on day")}</Text>
             <Choices label={say("每月从几号开始算", "Day the month starts")} value={String(day())} options={Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), title: say(`${i + 1} 号`, String(i + 1)) }))} onChange={(next) => void saveSetting("day", Number(next))} />
             <Text style={{ fontSize: 13, color: page().text }}>{say("开始算", "")}</Text>
-          </View>)}
-        {row(say("看蓝牙设备的电量", "Show Bluetooth device batteries"), say("每 10 分钟问一次连着的设备。第一次打开时，系统会问能不能用蓝牙", "Asks connected devices every 10 minutes. macOS asks for Bluetooth access the first time"), "devices", asking)}
+          </View>)}</If>
+        {row(say("看蓝牙设备的电量", "Show Bluetooth device batteries"), platform.os === "windows" ? say("每 10 分钟问一次连着的设备", "Asks connected devices every 10 minutes") : say("每 10 分钟问一次连着的设备。第一次打开时，系统会问能不能用蓝牙", "Asks connected devices every 10 minutes. macOS asks for Bluetooth access the first time"), "devices", asking)}
       </Sheet>
     </View>
   );

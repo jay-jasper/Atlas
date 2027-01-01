@@ -5,7 +5,7 @@ const WINDOWS = [
   { id: 8, title: "", app: "com.apple.Safari", name: "Safari", icon: "", spot: "full", find: "safari\nsafari\ns" },
   { id: 9, title: "", app: "com.apple.calculator", name: "计算器", icon: "", spot: "empty", find: "计算器\njisuanqi\njsq" },
 ];
-async function start(settings: Record<string, unknown> = {}, pictures = true, broken = "") {
+async function start(settings: Record<string, unknown> = {}, pictures = true, broken = "", os = "macos") {
   const said: [string, any][] = [];
   const note = (name: string, answer: unknown = null) => async (data: unknown) => (said.push([name, data]), answer);
   const handlers = {
@@ -15,7 +15,7 @@ async function start(settings: Record<string, unknown> = {}, pictures = true, br
     "windows.all": async (data: unknown) => { said.push(["all", data]); if (broken) throw new Error(broken); return WINDOWS; },
     "windows.go": note("go", true), "windows.close": note("close", true), "screen.access": pictures, "screen.allow": note("allow", true),
   };
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1040, height: 720, host: { handlers } } as never);
+  const app = await open("./App.tsx", { platform: os, locale: "zh-CN", width: 1040, height: 720, host: { handlers } } as never);
   await app.wait(50);
   const of = (name: string) => said.filter(([one]) => one === name).map(([, data]) => data);
   return { app, of };
@@ -115,4 +115,11 @@ test("找一个窗口：选了就切过去", async () => {
   await app.press("第三章");
   await app.waitUntil(() => of("go").length === 1);
   expect(of("go")[0].id).toBe(7);
+});
+test("Windows 上只有换窗口：不碰任务栏，不列没窗口的应用，没有的选项不出来", async () => {
+  const { app, of } = await start({ key: "cmd", dock: true, again: true }, true, "", "windows");
+  expect([of("switcher")[0].now.key, of("switcher")[0].now.bare, of("dock").length]).toEqual(["alt", false, 0]);
+  await app.host.send("run", { command: "setup", input: null });
+  await app.waitFor("id:overlay");
+  expect([app.shows("role:switch[程序坞预览]"), app.shows("role:radio[⌘ Tab，代替系统的]"), app.shows("让 Atlas 录屏"), app.shows("role:switch[也列别的桌面和全屏的窗口]")]).toEqual([false, false, false, true]);
 });

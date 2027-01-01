@@ -4,7 +4,7 @@ import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
 import { Check } from "../shared/Controls";
 import { sizeText } from "../shared/units";
-import type { Found } from "./data";
+import { type Found, inside, windows } from "./data";
 import { Grown } from "./Grown";
 import { Inside } from "./Inside";
 import { allRules, busy, can, chosen, clean, cleanedPart, type Cleaned, isPicked, looker, only, openTrash, pick, ready, reveal, type Rule, setOnly, stopClean, stopScan, total, trouble } from "./store";
@@ -25,7 +25,7 @@ export function Room(props: { at?: string }) {
   return (
     <Desk>
       <DeskBar clear title={say("空间清理", "Free up space")}>
-        <Segments label={say("看哪一页", "Page")} value={at()} options={[{ value: "clean" as Page, title: say("能清的缓存", "Caches to clear") }, { value: "data" as Page, title: say("系统数据里有什么", "What’s in System Data") }, { value: "grown" as Page, title: say("什么变大了", "What grew") }]} onChange={go} />
+        <Segments label={say("看哪一页", "Page")} value={at()} options={[{ value: "clean" as Page, title: say("能清的缓存", "Caches to clear") }, { value: "data" as Page, title: inside() }, { value: "grown" as Page, title: say("什么变大了", "What grew") }]} onChange={go} />
       </DeskBar>
       <If when={at() === "clean"}><Clean toData={() => go("data")} /></If>
       <If when={at() === "data"}><Inside only={only()} toClean={(id) => { setOnly(id); go("clean"); }} /></If>
@@ -61,7 +61,7 @@ function Clean(props: { toData: () => void }) {
   return (
     <If when={!trouble()} else={<Nothing symbol="exclamationmark.triangle" title={say("没量成", "Couldn’t measure")} note={trouble()}><Act title={say("再试一次", "Try again")} onPress={looker.start} /></Nothing>}>
       <If when={!ready() || able().length} else={
-        <Nothing symbol="checkmark.seal" title={say("没有能清的缓存", "No caches to clear")} note={say("空间还是不够的话，看看“系统数据”里都是什么", "Still short on space? See what’s in System Data")}><Act strong title={say("系统数据里有什么", "What’s in System Data")} onPress={props.toData} /></Nothing>
+        <Nothing symbol="checkmark.seal" title={say("没有能清的缓存", "No caches to clear")} note={windows() ? say("空间还是不够的话，看看都是什么在占", "Still short on space? See what’s using it") : say("空间还是不够的话，看看“系统数据”里都是什么", "Still short on space? See what’s in System Data")}><Act strong title={inside()} onPress={props.toData} /></Nothing>
       }>
         <View style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 26, paddingTop: 4, paddingBottom: 16, gap: 12, flexDirection: "row", alignItems: "center" }}>
@@ -91,7 +91,7 @@ function Clean(props: { toData: () => void }) {
                 <View style={{ height: 40, marginTop: 10, paddingHorizontal: 12, gap: 10, flexDirection: "row", alignItems: "center" }}>
                   <Text role="header" style={{ fontSize: 14, fontWeight: 700, color: page().text }}>{say("占地方，但不在这里清", "Large, but not cleared here")}</Text>
                   <View style={{ flex: 1 }} />
-                  <Act title={say("看全部系统数据", "See all of System Data")} onPress={props.toData} />
+                  <Act title={windows() ? say("看全部", "See everything") : say("看全部系统数据", "See all of System Data")} onPress={props.toData} />
                 </View>
                 <Each of={watched()} key={(r) => r.id}>{(rule) => <Line rule={rule()} biggest={biggest()} />}</Each>
               </If>

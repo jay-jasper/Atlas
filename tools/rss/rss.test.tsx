@@ -50,9 +50,9 @@ test("认得别的阅读器导出的清单", () => {
 
 /** 假的网站：`sites` 按网址给回答，抛错的写成字。 */
 async function online(sites: Record<string, any>, feeds: any[] = []) {
-  const asked: any[] = [], toasts: any[] = [], sql: any[] = [], opened: any[] = [];
+  const asked: any[] = [], toasts: any[] = [], sql: any[] = [], opened: any[] = [], done: any[] = [];
   const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 800, height: 520, host: { handlers: {
-    "tool.ready": null, "tool.problem": null, "ui.query": null, "ui.window": null, "ui.progress": null, "settings.all": { every: 30 }, "ui.set": null, "widget.set": null, "job.stop": null,
+    "tool.ready": null, "tool.problem": null, "ui.query": null, "ui.window": null, "ui.progress": null, "settings.all": { every: 30 }, "ui.set": null, "widget.set": null, "job.stop": null, "schedule.set": null, "schedule.done": async () => (done.push(1), null),
     "ui.open": async (data: any) => (opened.push(data.command), null), "ui.toast": async (data: any) => (toasts.push(data), null), "network.add": async (data: any) => (asked.push(data), true),
     "db.run": async (steps: any) => (sql.push(...steps), steps.map((one: any) => (one.sql.startsWith("SELECT * FROM feeds") ? feeds : one.sql.startsWith("SELECT COUNT") ? [{ n: 0 }] : []))),
     "net.page": async (data: any) => {
@@ -64,7 +64,7 @@ async function online(sites: Record<string, any>, feeds: any[] = []) {
     },
   } } } as never);
   await app.wait(300);
-  return { app, asked, toasts, sql, opened };
+  return { app, asked, toasts, sql, opened, done };
 }
 const FEED = { feed: { title: "甲站", site: "https://a.com", posts: [{ id: "1", title: "一", link: "https://a.com/1", body: "正文", at: 5 }] } };
 
@@ -88,7 +88,11 @@ test("贴网页就找它的源；局域网里的先问用户", async () => {
 
 test("更新：没变的不动，一个失败不影响别的", async () => {
   const feed = (url: string) => ({ url, title: url, site: "", etag: "v1", modified: "", failed: null });
-  const { asked, sql } = await online({ "https://a.com/": FEED, "https://b.com/": { same: true }, "https://c.com/": "failed:timeout" }, ["https://a.com/", "https://b.com/", "https://c.com/"].map(feed));
+  const { app, asked, sql, done } = await online({ "https://a.com/": FEED, "https://b.com/": { same: true }, "https://c.com/": "failed:timeout" }, ["https://a.com/", "https://b.com/", "https://c.com/"].map(feed));
+  expect(asked.length).toBe(0); // 等 Atlas 叫
+  await app.host.send("schedule", { id: "refresh" } as never);
+  await app.wait(300);
+  expect(done.length).toBe(1);
   expect(asked.map((one) => [one.url, one.as, one.etag])).toEqual([["https://a.com/", "feed", "v1"], ["https://b.com/", "feed", "v1"], ["https://c.com/", "feed", "v1"]]);
   const failed = sql.filter((one) => one.sql.includes("failed = ?")).map((one) => one.params);
   expect(failed).toEqual([["等太久了，对方没有回应", "https://c.com/"]]);

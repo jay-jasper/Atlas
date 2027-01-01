@@ -1,6 +1,6 @@
 // 声音的事都在这里：设备、各应用的音量。真的去换、去调的是 Atlas，没调过的应用它完全不碰。
 import { type AppVolume, audio, type MixedApp, say, setProblem, type SoundDevice, sounds, toast, type Way, why, widget } from "atlas-sdk";
-import { cleanup, signal } from "nsh";
+import { cleanup, platform, signal } from "nsh";
 import { saved } from "../shared/saved";
 
 export type { Way };
@@ -9,6 +9,10 @@ export type App = MixedApp;
 /** `name` 是记着给设置里看的，那个应用没开着也叫得出名字。 */
 export type Want = AppVolume & { name?: string };
 
+/** Windows 上只能往小调，也不能让单个应用换设备。 */
+export const mac = platform.os !== "windows";
+/** 推子推到头是几倍。 */
+export const MOST = mac ? 2 : 1;
 const PLAIN: Want = { volume: 1, muted: false, device: "" };
 const found = signal<Record<Way, Device[]> | null>(null);
 const sounding = signal<App[]>([]);
@@ -76,7 +80,7 @@ export function watchApps(): void {
 
 export async function toggleMic(): Promise<void> {
   const { muted, some } = await audio.muteMics();
-  void sounds.play(muted ? "Tink" : "Pop").catch(() => {});
+  void sounds.play(muted ? (mac ? "Tink" : "Speech Off") : mac ? "Pop" : "Speech On").catch(() => {});
   toast(muted ? (some ? say("麦克风静音了，有的设备不让关", "Microphone muted. Some devices don’t allow it") : say("麦克风静音了", "Microphone muted")) : say("麦克风打开了", "Microphone on"));
 }
 export const setDevice = (way: Way, id: string, change: { use?: true; volume?: number; mute?: boolean }) => audio.setDevice(way, id, change);

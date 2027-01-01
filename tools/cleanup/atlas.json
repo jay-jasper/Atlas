@@ -10,13 +10,14 @@
   },
   "about": {
     "zh": "打开“储存空间”，常有一大块“系统数据”，却不知道是什么。这里把它拆开：缓存、日志、仿真手机、开发工具、容器和虚拟机、本地 AI 模型、手机备份、应用的数据，每一项写清是什么、谁的、能不能动、要动该去哪动，分成可以放心清、要你判断、别动三种。没认出是谁的大文件夹也列出来。这一页只看，什么都不删；看不到的照实写看不到。\n\n每次量完会记下各项多大，下次就能和上次、一周前、一个月前比，变大最多的排在前面。只记大小和时间，不记文件名，只存在这台电脑上。\n\n要清的时候，只清那些能自动重建的缓存，每一项都写明删了会怎样，你看过再勾。选中的移到废纸篓，不是直接删掉，清空废纸篓以前都拿得回来。",
-    "en": "Storage settings often show a large block called System Data with no way to look inside. This opens it up: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders nobody could be matched to are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this Mac.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
+    "en": "Storage settings often show a large block called System Data with no way to look inside. This opens it up: caches, logs, simulators, developer tools, containers and virtual machines, local AI models, phone backups and app data. Each item says what it is, whose it is, whether you can touch it and where to do that, sorted into safe to clear, up to you, and leave alone. Large folders nobody could be matched to are listed too. This page only looks and never deletes, and says so when something can’t be seen.\n\nEach time it measures, it remembers how big every item was, so you can compare with last time, a week ago or a month ago, with the biggest growth first. It keeps only sizes and times, never file names, and only on this computer.\n\nWhen you do want to clear space, it only offers caches that rebuild themselves, and says what happens if you remove each one. What you pick goes to the Trash, so you can get it back until you empty it."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "system",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "teal",
   "logo": "assets/logo.svg",

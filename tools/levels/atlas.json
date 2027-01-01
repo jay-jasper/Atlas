@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "green",
   "commands": [

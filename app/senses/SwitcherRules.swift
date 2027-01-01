@@ -1,6 +1,7 @@
 // 换窗口的面板里只判断、不碰系统的那些：哪些是真窗口、排成什么样、鼠标算不算动了、打的字算什么。都能自检，见 `check/CheckSwitcher.swift`。
 import AppKit
 import Carbon
+import CryptoKit
 
 enum Panes {}
 
@@ -265,19 +266,28 @@ struct PaneTyping {
 
 // MARK: 记得上次选了谁
 /// 找窗口时打过的字，下次先给上次选的那个应用。只记字和应用的编号，不记窗口标题；留在 Atlas 这边，工具拿不到。
+/// 存在硬盘上的是加密的，没给密钥就只记在内存里。
 struct PaneHabits {
     private static let most = 200
     private let file: URL?
+    private let key: SymmetricKey?
     private(set) var all: [[String]]
-    init(_ file: URL?) {
-        self.file = file
-        all = file.flatMap { try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: $0)) }?.filter { $0.count == 2 } ?? []
+    init(_ file: URL?, _ key: Data?) {
+        (self.file, self.key) = (file, key.flatMap { $0.count == 32 ? SymmetricKey(data: $0) : nil })
+        all = []
+        guard let file, let locked = try? Data(contentsOf: file) else { return }
+        guard let key = self.key, let box = try? AES.GCM.SealedBox(combined: locked), let open = try? AES.GCM.open(box, using: key), let kept = try? JSONDecoder().decode([[String]].self, from: open) else {
+            // 打不开的留着没用，里面可能还是没加密的
+            if self.key != nil { try? FileManager.default.removeItem(at: file) }
+            return
+        }
+        all = kept.filter { $0.count == 2 }
     }
     subscript(_ text: String) -> String? { all.last { $0[0] == text }?[1] }
     /// 新的放最后，太多了丢最旧的。
     mutating func learn(_ text: String, _ app: String) {
         all = Array((all.filter { $0[0] != text } + [[text, app]]).suffix(PaneHabits.most))
-        guard let file, (try? JSONEncoder().encode(all).write(to: file, options: .atomic)) != nil else { return }
+        guard let file, let key, let plain = try? JSONEncoder().encode(all), let locked = try? AES.GCM.seal(plain, using: key).combined, (try? locked.write(to: file, options: .atomic)) != nil else { return }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 }

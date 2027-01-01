@@ -6,10 +6,10 @@ const DEVICES = {
 };
 const APPS = [{ id: "a.music", name: "音乐", icon: "", playing: true }, { id: "a.call", name: "会议", icon: "", playing: false }];
 /** 假的 Atlas 和数据库：不碰真的声音。`opened` 是接上时说的，`sent` 是后来又说的。 */
-async function start(saved: Record<string, unknown> = {}, command?: string, handlers: object = {}, mixes = true) {
+async function start(saved: Record<string, unknown> = {}, command?: string, handlers: object = {}, mixes = true, os = "macos") {
   const [opened, sent, cards]: [Record<string, any>, any[], any[]] = [{}, [], []];
   const name = (id: string) => Object.keys(opened).find((one) => opened[one].job === id)!;
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1000, height: 700, host: { handlers: {
+  const app = await open("./App.tsx", { platform: os, locale: "zh-CN", width: 1000, height: 700, host: { handlers: {
     "tool.ready": null, "tool.problem": null, "ui.set": null, "ui.window": null, "ui.key": null, "ui.toast": null, "settings.all": {}, "commands.hotkeyList": [], "widget.set": async (data: unknown) => void cards.push(data),
     "db.run": async (steps: any) => steps.map(({ sql, params }: any) => { if (sql.startsWith("INSERT")) saved[params[0]] = JSON.parse(params[1]); return sql.startsWith("SELECT") && params[0] in saved ? [{ value: JSON.stringify(saved[params[0]]) }] : []; }),
     "audio.onDevices": async (data: any) => { opened.devices = data; return null; }, "audio.mixer": async (data: any) => { opened.mixer = data; return null; },
@@ -68,4 +68,12 @@ test("往前排、固定麦克风；首页卡片有设备也有在出声的应�
   await app.wait(50);
   expect(sent.at(-1)).toEqual({ to: "devices", keep: true, lock: "mic" });
   expect(cards.at(-1).rows.map((row: any) => [row.id, row.note])).toEqual([["show", "40%"], ["mic", "麦克风开着"], ["a.music", "100%"]]);
+});
+test("Windows 上推子到头是原来的音量，不能单独换设备", async () => {
+  const { app, sent } = await start({ wants: { "a.music": { volume: 0.5, muted: false, device: "" } } }, "show", {}, true, "windows");
+  await app.waitFor("50%");
+  expect(app.shows("label:音乐 从哪里放")).toBe(false);
+  await app.press("label:静音 音乐");
+  await app.wait(50);
+  expect(sent.at(-1).wants["a.music"]).toMatchObject({ volume: 0.5, muted: true });
 });

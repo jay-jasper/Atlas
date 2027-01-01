@@ -1,4 +1,4 @@
-// 摄像头画面的小窗。画面由 Atlas 画在屏幕上，不给工具，也不存。要 `camera`，只有 Mac。
+// 摄像头画面的小窗。画面由 Atlas 画在屏幕上，不给工具，也不存。要 `camera`。
 import { call } from "./host";
 import { closed, listen, type Showing } from "./job";
 

@@ -1,4 +1,4 @@
-// 念文字，把声音变成字。都在这台电脑上做，不联网。只有 Mac。
+// 念文字，把声音变成字。都在这台电脑上做，不联网。`say` 两边都有，听的几样只有 Mac。
 import type { HearFrom } from "./audio";
 import { setProblem, why } from "./host";
 import type { From } from "./held";

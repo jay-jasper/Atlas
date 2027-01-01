@@ -133,21 +133,21 @@ export const system = {
   },
   /** 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。 */
   stageReady: () => call<{ on: boolean; off: boolean }>("system.stageReady"),
-  /** 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`，只有 Mac。 */
+  /** 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`。 */
   connected: () => call<Connected>("system.connected"),
   /** 上面几样有变化就说一次全部，一开始先说一次。 */
   onConnected: (heard: (now: Connected) => void, onEnd?: (why: string) => void) => listen("system.onConnected", {}, heard, onEnd),
-  /** 用户回来了：睡醒或者解锁，锁着的等解锁，连着来的只说一次。只有 Mac。 */
+  /** 用户回来了：睡醒或者解锁，锁着的等解锁，连着来的只说一次。 */
   onWake: (heard: () => void, onEnd?: (why: string) => void) => listen("system.onWake", {}, heard, onEnd),
-  /** 每块屏幕的墙纸在哪。动态的、每天换的，换掉就回不去，所以是 `null`。要 `system.switches`，下面一个也是；只有 Mac。 */
+  /** 每块屏幕的墙纸在哪。动态的、每天换的，换掉就回不去，所以是 `null`；Windows 上的幻灯片、聚焦、纯色也是。要 `system.switches`，下面一个也是。 */
   wallpaper: () => call<string[] | null>("system.wallpaper"),
   /** 换墙纸。屏幕比图多时，多出来的用第一张。 */
   setWallpaper: (paths: string[]) => call("system.setWallpaper", { paths }),
   /** 多少秒没碰键盘和鼠标。 */
   idle: () => call<number>("system.idle"),
-  /** 现在不该打断：在开会或录音、在看视频或演示、在全屏。都不是就是 `null`。只有 Mac。 */
+  /** 现在不该打断：在开会或录音、在看视频或演示、在全屏。都不是就是 `null`。Windows 上“在看视频”是推断的：最前面的应用在出声音，又有程序不让屏幕变黑。 */
   busy: () => call<"call" | "watching" | "fullScreen" | null>("system.busy"),
-  /** 开着专注模式没有。Atlas 没有“完全磁盘访问权限”就看不到，是 `null`。只有 Mac。 */
+  /** 开着专注模式没有。看不到是 `null`：Mac 上要给 Atlas“完全磁盘访问权限”，Windows 要 11。 */
   focus: () => call<boolean | null>("system.focus"),
   /** 没有电池是 `null`。 */
   battery: () => call<Battery | null>("system.battery"),
@@ -165,10 +165,9 @@ export const system = {
   },
   /** 插拔时说一次全部接口。Windows 上没有。 */
   onPorts: (heard: (all: Port[]) => void, onEnd?: (why: string) => void) => listen("system.onPorts", {}, heard, onEnd),
-  /** 谁在用麦克风、摄像头、录屏、定位；变了就说一次全部。Windows 上没有。 */
+  /** 谁在用麦克风、摄像头、录屏、定位；变了就说一次全部，Windows 上一开始也先说一次。Windows 上录屏看不全，用老办法录的看不到。 */
   onSensors: (heard: (all: Sensor[]) => void, onEnd?: (why: string) => void) => listen("system.onSensors", {}, heard, onEnd),
-  /** 现在的代理。 */
-  /** 都要 `system.power`，只有 Mac。后三样只有用户刚用过这个工具才行；没保存的内容由各个应用自己问。 */
+  /** 都要 `system.power`。后三样只有用户刚用过这个工具才行；没保存的内容由各个应用自己问。 */
   power: {
     lock: () => call("system.lock"),
     sleep: () => call("system.sleep"),
@@ -178,27 +177,27 @@ export const system = {
     restart: () => call("system.restart"),
     shutDown: () => call("system.shutDown"),
   },
-  /** 能推出的磁盘，不算启动盘。要 `system.disks`，下面两个也是；只有 Mac。 */
+  /** 能推出的磁盘，不算启动盘。要 `system.disks`，下面两个也是。 */
   volumes: () => call<Volume[]>("system.volumes"),
   /** 接上、推出、改名时说一次全部，一开始先说一次。 */
   onVolumes: (heard: (all: Volume[]) => void, onEnd?: (why: string) => void) => listen("system.onVolumes", {}, heard, onEnd),
   /** 推出这几块，不写就是全部。一块推不出来不影响别的。 */
   eject: (paths?: string[]) => job<{ done: string[]; failed: StuckVolume[] }>("system.eject", { paths }),
-  /** 系统的开关和真实的状态，这台电脑上没有的不列。要 `system.switches`，只有 Mac。 */
+  /** 系统的开关和真实的状态，这台电脑上没有的不列；两边有的不一样。要 `system.switches`。 */
   switches: () => call<Switch[]>("system.switches"),
   /** 不写 `on` 就换成相反的。返回改完以后真实的状态。 */
   setSwitch: (id: string, on?: boolean) => call<{ name: string; on: boolean }>("system.setSwitch", { id, on }),
-  /** 系统设置有哪些页、哪些小项，按工具的语言。只有 Mac。 */
+  /** 系统设置有哪些页、哪些小项，按工具的语言。 */
   pages: () => call<SettingsPageInfo[]>("system.pages"),
   /** 打开系统设置的一页，`anchor` 是里面的哪一项。只有用户刚用过这个工具才行。 */
   openPage: (id: string, anchor?: string) => call<true>("system.openPage", { id, anchor }),
-  /** 废纸篓里有几项。要 `system.trash`；第一次系统会问用户准不准控制访达。只有 Mac。 */
+  /** 废纸篓里有几项。要 `system.trash`；Mac 上第一次系统会问用户准不准控制访达。 */
   trashCount: () => call<number>("system.trashCount"),
   /** 永久删掉废纸篓里的全部，先问用户。只有用户刚用过这个工具才行。 */
   emptyTrash: () => call("system.emptyTrash"),
   // 处理器、内存、网速、谁最忙，和蓝牙设备的电量，写法见 `stats.ts`
   stats, kinds, batteryHealth, devices,
-  /** 系统现在用的代理。 */
+  /** 系统现在用的代理。Windows 上管的是全部网络，VPN 和拨号自己的不动；`skip` 会换成星号写法。 */
   proxy: () => call<Proxy>("system.proxy"),
   /** 换成这样；空的 `{}` 是全部关掉。公司管着的电脑会要管理员密码。 */
   setProxy: (to: { host?: string; http?: number; socks?: number; pac?: string; skip?: string[] }) => call<Proxy>("system.setProxy", to),

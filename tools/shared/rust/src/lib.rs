@@ -3,6 +3,8 @@
 
 #[cfg(feature = "files")]
 pub mod files;
+#[cfg(all(windows, feature = "keys"))]
+pub mod keys;
 #[cfg(feature = "net")]
 pub mod net;
 #[cfg(feature = "pictures")]

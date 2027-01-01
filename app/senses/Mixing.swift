@@ -208,10 +208,22 @@ func softened(_ now: Float32, to limit: Double?) -> Float32? {
     guard let limit, limit >= 0, now > Float32(limit) + 0.005 else { return nil }
     return Float32(limit)
 }
+/// 是不是只有自己听得见。先听设备自己怎么说，再看名字；说不准的当耳机：当错了只是拔掉音箱时喇叭小一点，反过来会突然外放。
+/// `ends` 是声音从什么口出去，`mic` 是同一台还带不带麦克风。
+func inEars(_ kind: String, name: String, ends: [UInt32], mic: Bool) -> Bool {
+    guard ["bluetooth", "usb"].contains(kind) else { return false }
+    let low = name.lowercased(), has = { (words: [String]) in words.contains { low.contains($0) } }
+    if ends.contains(kAudioStreamTerminalTypeHeadphones) || has(["headphone", "headset", "earphone", "earbud", "airpods", "buds", "耳机", "耳麦"]) { return true }
+    if has(["speaker", "soundbar", "音箱", "音响", "扬声器", "回音壁"]) { return false }
+    // 说自己是喇叭又没有麦克风的 USB 设备是音箱；带麦克风的多半是耳麦，很多耳麦也说自己是喇叭
+    return !(kind == "usb" && !mic && ends.contains(kAudioStreamTerminalTypeSpeaker))
+}
 private func spot(_ id: AudioObjectID) -> SoundSpot {
     let (name, source) = (uid(id), Property(id, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput).read(UInt32(0)))
-    // 'hdpn' 是耳机孔。USB 的多半是耳麦；自带喇叭、显示器、隔空播放的都算外放
-    return SoundSpot(uid: name, own: ["bluetooth", "usb"].contains(kind(id)) || source == 0x6864_706E || name.contains("Headphone"))
+    let streams = { (way: Way) in Property(id, kAudioDevicePropertyStreams, way.scope).list(AudioObjectID(0)) }
+    let ears = inEars(kind(id), name: Property(id, kAudioObjectPropertyName).text ?? "", ends: streams(.out).compactMap { Property($0, kAudioStreamPropertyTerminalType).read(UInt32(0)) }, mic: !streams(.into).isEmpty)
+    // 'hdpn' 是电脑上的耳机孔。自带喇叭、显示器、隔空播放的都算外放
+    return SoundSpot(uid: name, own: ears || source == 0x6864_706E || name.contains("Headphone"))
 }
 
 // MARK: 各应用的音量

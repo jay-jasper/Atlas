@@ -1,0 +1,28 @@
+[package]
+name = "capture"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# 四个程序，名字和 Mac 上的一样：截图和标注、贴图、滚动长截图、截图墙
+[[bin]]
+name = "capture"
+path = "src/main.rs"
+[[bin]]
+name = "pin"
+path = "src/pin.rs"
+[[bin]]
+name = "scroll"
+path = "src/scroll.rs"
+[[bin]]
+name = "wall"
+path = "src/wall.rs"
+
+[dependencies]
+tool = { workspace = true, features = ["files"] }
+
+[target."cfg(windows)".dependencies]
+capture_win = { path = "../../shared/capture_win" }
+image = { version = "0.25", default-features = false }
+serde_json.workspace = true
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

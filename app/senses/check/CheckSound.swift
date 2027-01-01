@@ -42,6 +42,12 @@ func checkSound() {
     checkSofter()
 }
 private func checkSofter() {
+    let (speaker_, ears_) = (UInt32(kAudioStreamTerminalTypeSpeaker), UInt32(kAudioStreamTerminalTypeHeadphones))
+    same("哪些是耳机", [
+        inEars("usb", name: "USB Audio Device", ends: [speaker_], mic: false), inEars("usb", name: "USB Audio Device", ends: [speaker_], mic: true),
+        inEars("usb", name: "Pebble V3 Speaker", ends: [0], mic: true), inEars("usb", name: "USB DAC", ends: [ears_], mic: false), inEars("usb", name: "Some DAC", ends: [0], mic: false),
+        inEars("bluetooth", name: "AirPods Pro", ends: [speaker_], mic: true), inEars("bluetooth", name: "客厅音箱", ends: [speaker_], mic: false), inEars("built-in", name: "MacBook Pro Speakers", ends: [speaker_], mic: false),
+    ], [false, true, false, true, true, true, false, false])
     let (ear, speaker, jack) = (SoundSpot(uid: "耳机", own: true), SoundSpot(uid: "喇叭", own: false), SoundSpot(uid: "喇叭", own: true))
     func run(_ steps: [(SoundSpot, Set<String>, Double)]) -> [Bool] {
         var one = Softer()

@@ -178,22 +178,22 @@ export const overlay = {
       onClose: (run) => void (over ? run() : ends.push(run)),
     };
   },
-  /** 一小条提示，不收点击，过一会儿自己没。再说一句就换掉上一句，不会叠起来。只有 Mac。 */
+  /** 一小条提示，不收点击，过一会儿自己没。再说一句就换掉上一句，不会叠起来。 */
   hint: (text: string, options: { at?: "pointer" | "top" | "bottom"; size?: number; seconds?: number } = {}) => call<true>("overlay.hint", { text, ...options }),
-  /** 只让最前面的窗口亮着，别的压暗；`dark` 是 0 到 1。返回关掉用的。只有 Mac。 */
+  /** 只让最前面的窗口亮着，别的压暗；`dark` 是 0 到 1。返回关掉用的。 */
   dim: (dark: number, onEnd?: (why: string) => void) => listen<true>("overlay.dim", { dark }, () => {}, onEnd),
-  /** 指针边上一圈光、点一下荡开一圈、指针以外压暗。由 Atlas 跟着指针画，不经过脚本。用 `set` 换样子。只有 Mac。 */
+  /** 指针边上一圈光、点一下荡开一圈、指针以外压暗。由 Atlas 跟着指针画，不经过脚本。用 `set` 换样子。 */
   pointer: (look: PointerLook, onEnd?: (why: string) => void): Promise<Showing<PointerLook>> => listen("overlay.pointer", look, () => {}, onEnd),
   /**
-   * 按住 `⌘` 等一下，列出当前应用和系统的全部快捷键，点一条就执行。用户按了什么、菜单里有什么都不告诉工具。
-   * 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开。要 `overlay.shortcuts`，同时只有一份，只有 Mac。
+   * 按住 `⌘`（Windows 上是 `Ctrl`）等一下，列出当前应用和系统的全部快捷键，点一条就执行。用户按了什么、菜单里有什么都不告诉工具。
+   * 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开。要 `overlay.shortcuts`，同时只有一份。
    */
   shortcuts: async (options: ShortcutOptions, onEnd?: (why: string) => void): Promise<Showing<ShortcutOptions>> => showing(await listen("overlay.shortcuts", { now: options }, heardAccess, onEnd)),
-  /** 盖一层，用户直接在屏幕上画，按 `Esc` 收起，什么都不存。`onClose` 没有 `why` 就是用户收起的。要 `overlay.cover`，只有用户刚用过这个工具才行。只有 Mac。 */
+  /** 盖一层，用户直接在屏幕上画，按 `Esc` 收起，什么都不存。`onClose` 没有 `why` 就是用户收起的。要 `overlay.cover`，只有用户刚用过这个工具才行。 */
   draw: (onClose?: (why?: string) => void): Promise<() => void> => listen("overlay.draw", {}, () => {}, closed(onClose)),
   /**
-   * 桌面最底层放网页或视频，图标还在上面。`pick` 说每块屏放什么，插拔屏幕时会再问一次。返回关掉用的。只有 Mac。
-   * `battery` 是用电池时停住；被窗口整个盖住时总会停。`onProblem` 是网页打不开，好了给 `null`。有网页的还要 `network.any`。
+   * 桌面最底层放网页或视频，图标还在上面。`pick` 说每块屏放什么，插拔屏幕时会再问一次。返回关掉用的。
+   * `battery` 是用电池时停住；被窗口整个盖住时总会停。`onProblem` 是网页打不开或视频放不了，好了给 `null`。有网页的还要 `network.any`。
    */
   async wall(pick: (screen: Display) => Wallpaper | null, options: { battery?: boolean; onProblem?: (why: string | null) => void } = {}, onEnd?: (why: string) => void): Promise<() => void> {
     let stop: (() => void) | undefined;

@@ -1,4 +1,4 @@
-// 处理 PDF，原来的不动，在本机做。不用权限：只动工具已经能读的，结果放在旁边。Windows 上还没有。
+// 处理 PDF，原来的不动，在本机做。不用权限：只动工具已经能读的，结果放在旁边。
 import { type From, type ImageStep, pathOf } from "./held";
 import { type Job, job } from "./job";
 import { besideOf, type MadeFile, type MakeOptions } from "./making";

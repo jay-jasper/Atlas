@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "input",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "background": true,

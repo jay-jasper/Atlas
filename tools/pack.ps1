@@ -16,7 +16,8 @@ foreach ($rust in Get-Item */rust/Cargo.toml) {
   New-Item -ItemType Directory dist/bin/windows-x86_64 | Out-Null
   Copy-Item .nsh/out/bundle.js, atlas.json dist
   if (Test-Path assets) { Copy-Item -Recurse assets dist }
-  Copy-Item "../target/release/$($tool.Name).exe" dist/bin/windows-x86_64
+  # 一个工具可以有好几个程序，都拷
+  Select-String -Path rust/Cargo.toml -Pattern '^name = "(.+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique | ForEach-Object { Copy-Item "../target/release/$_.exe" dist/bin/windows-x86_64 }
   # tar 写出来的路径用 /，Atlas 和市场都只认这种
   $name = "../out/$($manifest.id)-$($manifest.version)-windows-x86_64"
   $parts = (Get-ChildItem dist).Name

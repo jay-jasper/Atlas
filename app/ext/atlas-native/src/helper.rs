@@ -183,7 +183,7 @@ impl Helper {
         let mut child = command.spawn().map_err(|e| format!("failed:{e}"))?;
         let out = child.stdout.take().ok_or("failed:stdout")?;
         now.input = child.stdin.take();
-        now.group = Some(Group::of(&child));
+        now.group = Some(Group::alone(&child));
         now.round += 1;
         (now.started, now.asked) = (Some(Instant::now()), None);
         let round = now.round;

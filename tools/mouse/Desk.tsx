@@ -1,6 +1,6 @@
 // 鼠标自己的窗口：左边画着一只鼠标，每个键做什么就写在线的另一头；右边画着滚三格会怎么走。
 import { accent, Act, AppsSetting, Desk as Frame, DeskBar, fade, input, page, perform, say, saveSetting, Segments, setting, SettingRow, Shortcuts, Symbol, toast, Toggle, Choices } from "atlas-sdk";
-import { Canvas, cleanup, effect, type JSX, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { Canvas, cleanup, effect, type JSX, platform, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { ShortcutInput } from "nsh/base";
 import { Menu, windowState } from "nsh/desktop";
 import { appList, appName } from "../shared/appList";
@@ -24,11 +24,12 @@ export const more = saved<Record<string, string>>("more", {});
 export const learning = signal(false);
 /** 用户给某个应用挑的后退前进的发法，没写的由 Atlas 决定，见 `app/senses/MouseRules.swift` 的 `way`。 */
 export const ways = saved<Record<string, "swipe" | "raw" | "keys">>("ways", {});
+const mac = platform.os !== "windows";
 const ACTIONS = (id: string) => [
   { value: "none", title: say("不管它", "Leave alone") }, { value: "back", title: say("后退", "Back") }, { value: "forward", title: say("前进", "Forward") },
   ...(id === "middle" ? [{ value: "auto", title: say("自动滚动", "Auto scroll") }] : []),
   { value: "drag", title: say("按住拖动切换桌面", "Drag to switch desktops") }, { value: "windows", title: say("看所有窗口", "Show all windows") },
-  { value: "app", title: say("看这个应用的窗口", "Show this app’s windows") }, { value: "left", title: say("左边的桌面", "Desktop to the left") }, { value: "right", title: say("右边的桌面", "Desktop to the right") },
+  ...(mac ? [{ value: "app", title: say("看这个应用的窗口", "Show this app’s windows") }] : []), { value: "left", title: say("左边的桌面", "Desktop to the left") }, { value: "right", title: say("右边的桌面", "Desktop to the right") },
   { value: "copy", title: say("复制", "Copy") }, { value: "paste", title: say("粘贴", "Paste") }, { value: "close", title: say("关闭标签或窗口", "Close tab or window") },
   { value: "keys", title: say("按一个快捷键", "Press a shortcut") }, { value: "run", title: say("运行一条命令", "Run a command") },
   { value: "play", title: say("播放或暂停", "Play or pause") }, { value: "previous", title: say("上一首", "Previous track") }, { value: "next", title: say("下一首", "Next track") },
@@ -66,19 +67,19 @@ export function Desk() {
   return (
     <View style={{ flex: 1 }}>
     <Frame>
-      <DeskBar clear title={say("鼠标", "Mouse")} note={names().length ? say(`接着 ${names().join("、")}`, `Connected: ${names().join(", ")}`) : mice() ? say("现在没有接普通鼠标。触控板和妙控鼠标不受影响", "No ordinary mouse connected. Trackpads and Magic Mouse aren’t affected") : ""} />
+      <DeskBar clear title={say("鼠标", "Mouse")} note={names().length ? say(`接着 ${names().join("、")}`, `Connected: ${names().join(", ")}`) : mice() ? mac ? say("现在没有接普通鼠标。触控板和妙控鼠标不受影响", "No ordinary mouse connected. Trackpads and Magic Mouse aren’t affected") : say("现在没有接鼠标。触控板不受影响", "No mouse connected. Touchpads aren’t affected") : ""} />
       <Scroll style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 24, paddingTop: 4, paddingBottom: 28, gap: 28, flexDirection: "row", alignItems: "stretch" }}>
           <Half title={say("按键和指针", "Buttons and pointer")} label={say("鼠标增强", "Mouse buttons")} id="on" on={on()} picture={<Mouse lit={on()} change={change} />}>
             <If when={buttons().some(({ id }) => does(id) === "drag")}>
-              <Text style={{ paddingVertical: 8, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("按住那个键往左推，右边的桌面过来；往右推，左边的过来；往上看所有窗口，往下看这个应用的窗口。只点一下也是看所有窗口", "Hold the button and push left for the desktop on the right, or right for the one on the left. Push up to see all windows, down for just this app’s. A single click shows all windows")}</Text>
+              <Text style={{ paddingVertical: 8, fontSize: 12, lineHeight: 18, color: page().sub }}>{mac ? say("按住那个键往左推，右边的桌面过来；往右推，左边的过来；往上看所有窗口，往下看这个应用的窗口。只点一下也是看所有窗口", "Hold the button and push left for the desktop on the right, or right for the one on the left. Push up to see all windows, down for just this app’s. A single click shows all windows") : say("按住那个键往左推，右边的桌面过来；往右推，左边的过来；往上看所有窗口。只点一下也是看所有窗口", "Hold the button and push left for the desktop on the right, or right for the one on the left. Push up, or click once, to see all windows")}</Text>
             </If>
             <If when={does("middle") === "auto"}>
               <Text style={{ paddingVertical: 8, fontSize: 12, lineHeight: 18, color: page().sub }}>{say("按住中键推开，页面就朝那边一直滚，推得越远越快，松手就停。点一下也行，再点一下停。点在链接上还是打开链接", "Hold the middle button and push: the page keeps scrolling that way, faster the farther you push, until you let go. A click starts it too, and another click stops it. Links still open as usual")}</Text>
             </If>
             <Each of={BUTTONS.map((b) => b.id)}>{(id) => <Detail id={id()} choose={() => picking.set(id())} />}</Each>
             <Each of={Object.keys(more())}>{(id) => <Another id={id()} change={(what) => change(id(), what)} choose={() => picking.set(id())} />}</Each>
-            <Learn on={on()} />
+            <If when={mac}><Learn on={on()} /></If>
             <Each of={mice() ?? []} key={(m) => m.key}>{(mouse) => <Speed id={mouse().key} name={mouse().name} />}</Each>
             <If when={mice()?.length === 0}><SettingRow title={say("指针速度", "Pointer speed")} note={say("插上普通鼠标以后，能给每只单独调", "Plug in an ordinary mouse to set its speed")} /></If>
             <SettingRow title={say("关掉指针加速度", "Turn off pointer acceleration")} note={say("手移多远，指针就移多远。关掉鼠标增强就改回来", "The pointer moves exactly as far as your hand. Turn mouse buttons off and it goes back")}>
@@ -276,7 +277,7 @@ function Ways() {
         {(id) => (
           <View style={{ minHeight: 30, gap: 8, flexDirection: "row", alignItems: "center" }}>
             <Text style={{ flex: 1, fontSize: 13, numberOfLines: 1, color: page().text }}>{appName(id())}</Text>
-            <Choices label={say(`${appName(id())} 里怎么后退`, `How to go back in ${appName(id())}`)} value={ways()[id()] ?? "keys"} options={[{ value: "keys", title: say("按 ⌘[ 和 ⌘]", "Press ⌘[ and ⌘]") }, { value: "swipe", title: say("像两指轻扫", "Like a swipe") }, { value: "raw", title: say("侧键原样给它", "Pass the button on") }]} onChange={(next) => void perform(() => ways.set({ ...ways(), [id()]: next }))} />
+            <Choices label={say(`${appName(id())} 里怎么后退`, `How to go back in ${appName(id())}`)} value={ways()[id()] ?? "keys"} options={[{ value: "keys", title: mac ? say("按 ⌘[ 和 ⌘]", "Press ⌘[ and ⌘]") : say("按 Alt 和左右方向键", "Press Alt with the left and right arrows") }, ...(mac ? [{ value: "swipe" as const, title: say("像两指轻扫", "Like a swipe") }] : []), { value: "raw", title: say("侧键原样给它", "Pass the button on") }]} onChange={(next) => void perform(() => ways.set({ ...ways(), [id()]: next }))} />
             <Act bare symbol="xmark" title={say(`去掉 ${appName(id())}`, `Remove ${appName(id())}`)} onPress={() => perform(() => drop(id()))} />
           </View>
         )}

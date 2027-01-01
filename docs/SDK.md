@@ -39,6 +39,7 @@
 | `files.copy(plan, options?)` | 抄一份，写法和 `move` 一样。 | **`files.write:文件夹`** |
 | `files.trash(paths)` | 移到废纸篓。 | **`files.write:文件夹`** |
 | `files.undo(id)` | 撤销一次搬、抄、删。工具重开以后也行，留最近 50 次。`missed` 是没放回去的。 |  |
+| `files.unfinished()` | 搬、抄、删到一半断了电、崩了或者被叫停的那一批，没有就是 `null`；`undo` 交给 `files.undo` 就放回去，`count` 是动过几个。 工具一开就问一次，告诉用户；同一批只说一次。 |  |
 | `files.rename({ from, name })` | 一批一起改名，都留在原来的文件夹里。用户亲手交来的文件不用另要权限。互相换名字、只改大小写都行； 绝不盖掉别的，有一个不成就全部退回。返回改完以后各在哪。 | **`files.write:文件夹`** |
 | `files.undoRename()` | 撤销这个工具最近一次 `rename`，返回几个。改到一半断电、重开以后也行。 |  |
 | `files.showTrash()` | 打开废纸篓。这两个都只有用户刚用过这个工具才行。 |  |
@@ -58,11 +59,11 @@
 
 ## 图、声音和屏幕
 
-处理图片，不动原来的。Windows 上还没有。
+处理图片，不动原来的。Windows 上 HEIC、AVIF 和相机原片要用户装微软商店里的扩展，没装抛 `failed: needsCodec HEIC` 这样的。
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `image.cutout(from)` | 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。 | **`files.read:文件夹`** |
+| `image.cutout(from)` | 主体留下，背景透明，裁到刚好。没找到主体抛 `failed`。只有 Mac。 | **`files.read:文件夹`** |
 | `image.info(from)` | 多少像素，已经算上转正；`count` 是动图有几张。 | **`files.read:文件夹`** |
 | `image.colors(from, count?)` | 主要的几种颜色，写成 `oklab(…)`，`part` 是各占多少。 | **`files.read:文件夹`** |
 | `image.write(from, { x, y, width, height, line, text })` | 把图上的字换掉，写在原来的位置。`x`、`y`、`width`、`height` 是占图的比例，`line` 是原来一行占图高的多少。 | **`files.read:文件夹`** |
@@ -75,7 +76,7 @@
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
 | `vision.codes(from)` | 二维码和条码里的内容。 | **`files.read:文件夹`** |
-| `vision.text(from)` | 图上的字，一行一行的。Windows 上还没有。 | **`files.read:文件夹`** |
+| `vision.text(from)` | 图上的字，一行一行的。Windows 上要系统装了那种语言的“光学字符识别”，一种都没有抛 `failed: ocr.none`。 | **`files.read:文件夹`** |
 | `vision.makeCode(text, size?)` | 画二维码，边长大约 `size` 个像素。内容太长抛 `limit`。 |  |
 | `vision.showCode(text, size?)` | 同上，给 `<Image src>` 直接显示，不写进硬盘。密钥这类内容用它。 |  |
 
@@ -83,19 +84,19 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `screen.pick()` | 框一块。要 `screen.capture`。Windows 上还不能框，给的是整个屏幕。 | **`screen.capture`** |
-| `screen.access()` | 系统让不让 Atlas 录屏。没让的话，换窗口的面板里只有图标，没有小图。只有 Mac。 |  |
-| `screen.allow()` | 请系统问用户，让不让 Atlas 录屏。返回现在让不让；用户打开以后要重新打开 Atlas 才算。只有用户刚用过这个工具才行，只有 Mac。 |  |
+| `screen.pick()` | 框一块。要 `screen.capture`。 | **`screen.capture`** |
+| `screen.access()` | 系统让不让 Atlas 录屏。没让的话，换窗口的面板里只有图标，没有小图。Windows 上总是 `true`。 |  |
+| `screen.allow()` | 请系统问用户，让不让 Atlas 录屏。返回现在让不让；用户打开以后要重新打开 Atlas 才算。只有用户刚用过这个工具才行。Windows 上不问，总是 `true`。 |  |
 | `screen.pickColor()` | 取一个颜色，写成 `color(display-p3 …)`。只给颜色不给画面，不用权限。 |  |
-| `screen.measure({ unit }?)` | 用户在定住的屏幕上量间距、框大小，能连着量几段，按 `P` 换单位。画面不给工具，只给量出来的。 要 `screen.capture`，只有 Mac。 | **`screen.capture`** |
-| `screen.guides(options, onEnd?)` | 在指针所在的屏上画一个比例框，框外压暗；鼠标穿得过去，截屏录屏里没有它。用 `set` 换样子。要 `overlay`，只有 Mac。 | `overlay` |
-| `screen.zoom(onClose?)` | 定住屏幕，用户自己放大、在上面画，按 `Esc` 收起。画面不给工具。`onClose` 没有 `why` 就是用户收起的。要 `screen.capture`，只有 Mac。 | **`screen.capture`** |
+| `screen.measure({ unit }?)` | 用户在定住的屏幕上量间距、框大小，能连着量几段，按 `P` 换单位。画面不给工具，只给量出来的。 要 `screen.capture`。 | **`screen.capture`** |
+| `screen.guides(options, onEnd?)` | 在指针所在的屏上画一个比例框，框外压暗；鼠标穿得过去，截屏录屏里没有它（Windows 10 2004 以前的录得到）。用 `set` 换样子。要 `overlay`。 | `overlay` |
+| `screen.zoom(onClose?)` | 定住屏幕，用户自己放大、在上面画，按 `Esc` 收起。画面不给工具。`onClose` 没有 `why` 就是用户收起的。要 `screen.capture`。 | **`screen.capture`** |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
 | `audio.mics()` | 有哪些麦克风。 |  |
 | `audio.apps()` | 正在用声音的应用，`playing` 是真的在出声。要 `apps.read`。 | `apps.read` |
-| `audio.allowMic()` | 先把麦克风的权限要好，用户和系统都答应了才是 `true`。要 `microphone`。 | **`microphone`** |
+| `audio.allowMic()` | 先把麦克风的权限要好，用户和系统都答应了才是 `true`。Windows 上系统不问，只看设置里的开关。要 `microphone`。 | **`microphone`** |
 | `audio.record(options)` | 录音。边录边写进硬盘，断电、Atlas 关了、程序崩了，已经录的都在，下次用 `recover` 找回。 录音单独在一个程序里做，别的工具出错不影响它。 | **`files.write:文件夹`** |
 | `audio.recover(to)` | 上次没录完的存好，返回存在哪；没有是空的。工具打开时叫一次，录到一半断了也叫一次。 | **`files.write:文件夹`** |
 | `audio.levels(from, heard, { mic, onEnd }?)` | 一直说有多响，一秒二十次：左右声道的真峰值和平均，分贝，最小 -90。不留声音。返回停下用的。 |  |
@@ -126,10 +127,10 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `sounds.names()` | 有哪些，例如 `Glass`。只有 Mac。 |  |
-| `sounds.play(name, { quiet }?)` | 响一下。`system` 是用户自己选的那个；`quiet` 是开着专注模式就不响。返回响了没有。 |  |
+| `sounds.names()` | 有哪些，例如 `Glass`；Windows 上是另一批，例如 `Windows Notify`。 |  |
+| `sounds.play(name, { quiet }?)` | 响一下。`system` 是用户自己选的那个；`quiet` 是开着专注模式就不响。返回响了没有。Mac 上等响完才答，Windows 上开始响就答。 |  |
 
-前三样要 `media.control`；处理文件的不用权限，只动工具已经能读的，都在本机做，Windows 上还没有。
+前三样要 `media.control`；处理文件的不用权限，只动工具已经能读的，都在本机做。Windows 上 HEVC 视频要用户装微软商店里的扩展，没装抛 `failed: needsCodec`。
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -156,8 +157,8 @@
 | `net.download(url, to, options?)` | 下载一个文件，多大都行：有进度，能 `stop()`。没下完的是旁边的 `.part`，断了自己接着下；停了、Atlas 关了，再调用一次同样的网址和 `to` 就接着下。 要 `to` 那里的写权限。跳转以后的网站也要是能去的。同名的不盖掉，返回真正放在哪。 | **`files.write:文件夹`**、`network:网站` |
 | `net.page(url, options?)` | 抓一个网页，自动认 GBK 这类老编码，最多 8 MB。`as: "feed"` 读订阅源，`as: "article"` 取正文。不是 200 就抛错。 | `network:网站` |
 | `net.onCheck(heard, onEnd?)` | 网络好不好，四秒量一次：信号、到路由器、到外面。 | `system.read` |
-| `net.speed()` | 用系统自带的测速，最多 15 秒，能 `stop()`。快的网会用掉几百兆甚至上 GB，只有用户刚用过这个工具才行。 | `system.read` |
-| `net.onUsage(heard, onEnd?)` | 每个应用用了多少网，五秒说一次。 | `system.read` |
+| `net.speed()` | 测速，最多 15 秒：Mac 用系统自带的，Windows 连苹果的测速服务器。能 `stop()`。快的网会用掉几百兆甚至上 GB，只有用户刚用过这个工具才行。 | `system.read` |
+| `net.onUsage(heard, onEnd?)` | 每个应用用了多少网，五秒说一次。只有 Mac。 | `system.read` |
 | `net.hosts(app)` | 这个应用现在连着哪些地址，`app` 是 `onUsage` 里的名字。 | `system.read` |
 
 | 写法 | 做什么 | 要的权限 |
@@ -206,28 +207,28 @@
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `apps.inTerminal(place)` | 用户是不是正看着它：`tab` 是，`app` 是只知道那个终端在最前，空的是没在看。不弹窗。要 `apps.terminal`，只有 Mac。 | **`apps.terminal`** |
-| `apps.focusTerminal(place)` | 切到它在的标签页。`tab` 是 `false` 时只打开了应用，分不清是哪个标签。第一次系统会问用户准不准控制那个终端。要 `apps.terminal`，只有 Mac。 | **`apps.terminal`** |
-| `apps.running({ icons, all, mayQuit }?)` | 有窗口的应用。`icons` 是图标边长，`all` 连只在菜单栏里的也算，`mayQuit` 只要能请它退出的（不算访达和 Atlas），按名字排。 | `apps.read` |
+| `apps.inTerminal(place)` | 用户是不是正看着它：`tab` 是，`app` 是只知道那个终端在最前，空的是没在看。不弹窗。要 `apps.terminal`。 | **`apps.terminal`** |
+| `apps.focusTerminal(place)` | 切到它在的标签页。`tab` 是 `false` 时只打开了应用，分不清是哪个标签。Mac 第一次会问用户准不准控制那个终端。要 `apps.terminal`。 | **`apps.terminal`** |
+| `apps.running({ icons, all, mayQuit }?)` | 有窗口的应用。`icons` 是图标边长，`all` 连只在菜单栏里的也算（Windows 上没有这种），`mayQuit` 只要能请它退出的（不算访达和 Atlas），按名字排。 | `apps.read` |
 | `apps.onChange(heard)` | 换了最前面的、开了、退了。一开始先说一次最前面的是谁。 | `apps.read` |
 | `apps.open(id, { quiet }?)` | 打开，已经开着的切到最前。给编号，或者应用的位置。`quiet` 是在后面打开，不抢用户正在用的窗口，只收编号。 | `apps.open` |
 | `apps.all()` | 给用户挑应用用的：装了的全部，连系统自带的，正在运行的排前面。 | `apps.read` |
-| `apps.installed()` | 自己装了哪些，马上就回来。大小和图标慢，用 `details`。 | `apps.read` |
+| `apps.installed()` | 自己装了哪些，马上就回来。大小和图标慢，用 `details`。Windows 上的 `path` 不一定是文件，只能再交给这里的函数。 | `apps.read` |
 | `apps.details(paths, { icon, size }, heard)` | 一个个量大小、画图标（`icon` 是边长），好一批说一批。 | `apps.read` |
 | `apps.info(path)` | 一个应用的编号、版本、谁签的名。 | `apps.read` |
-| `apps.updates({ start, found })` | 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`。 | **`apps.updates`** |
-| `apps.leftovers(app, { list }?)` | 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面两个也是。 | **`apps.remove`** |
-| `apps.remove(app, paths, heard?)` | 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。 | **`apps.remove`** |
-| `apps.putBack(id)` | 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。 | **`apps.remove`** |
-| `apps.removed()` | 这个工具卸过的，新的在前。 | `apps.read` |
-| `apps.verify(path)` | 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。 | `apps.read` |
+| `apps.updates({ start, found })` | 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`，只有 Mac。 | **`apps.updates`** |
+| `apps.leftovers(app, { list }?)` | 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面三个也是。只有 Mac。 | **`apps.remove`** |
+| `apps.remove(app, paths, heard?)` | 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。 Windows 上是运行它自带的卸载程序，等用户点完；`paths` 只写它自己，放不回去。 | **`apps.remove`** |
+| `apps.putBack(id)` | 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。只有 Mac。 | **`apps.remove`** |
+| `apps.removed()` | 这个工具卸过的，新的在前。只有 Mac。 | `apps.read` |
+| `apps.verify(path)` | 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。从这里到 `install` 都只有 Mac。 | `apps.read` |
 | `apps.mount(path)` | 打开一个 `.dmg`，不弹窗；已经接着的，给它挂在哪也行。要 `apps.install`，下面两个也是。 | **`apps.install`** |
 | `apps.onImage(heard, onEnd?)` | 用户打开了一个安装包就说一次，以前打开的不说。平时不占什么。 | **`apps.install`** |
 | `apps.eject(place, { trash }?)` | 推出安装包，`trash` 是顺便把文件移到废纸篓。返回推出了没有。 | **`apps.install`** |
 | `apps.install(from)` | 把一个应用放进“应用程序”；装着旧版的换成新的，旧的进废纸篓。Atlas 先验签名和公证，开发者要和旧的是同一个，不对就不装。 | **`apps.install`** |
-| `apps.quit(what, { force }?)` | 请它退出，最多等五秒，返回退了没有。没保存的由应用自己问。   一次请几个，认准 `running` 给的那一个（进程号会给别的程序重用）。返回还没退的。 | **`apps.control`** |
-| `apps.hideOthers()` | 除了最前面的，都藏起来。要 `apps.control`。 | **`apps.control`** |
-| `apps.hide(id)` | 藏起这个应用，写编号。没开着是 `false`。要 `apps.control`。 | **`apps.control`** |
+| `apps.quit(what, { force }?)` | 请它退出，最多等五秒，返回退了没有。没保存的由应用自己问。Windows 上窗口都关了就算退了。   一次请几个，认准 `running` 给的那一个（进程号会给别的程序重用）。返回还没退的。 | **`apps.control`** |
+| `apps.hideOthers()` | 除了最前面的，都藏起来，Windows 上是最小化。要 `apps.control`。 | **`apps.control`** |
+| `apps.hide(id)` | 藏起这个应用，写编号；Windows 上是最小化。没开着是 `false`。要 `apps.control`。 | **`apps.control`** |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
@@ -245,34 +246,34 @@
 | `system.guide(what)` | 打开系统设置里的一页，让用户给 Atlas 权限：`disk` 是“完全磁盘访问权限”；`calendar`、`reminders` 是那两页；`shortcut` 是在“快捷指令”里新建一个。只有用户刚用过这个工具才行。 |  |
 | `system.stage({ icons, focus }, onEnd?)` | 演示时藏起桌面图标、打开勿扰。先记下来再改，只还原改过的：工具停了、能力程序崩了、断电了，Atlas 都会还原。 用户本来就藏着图标是 `iconsAlready`；没设好快捷指令是 `focusSetup`，见 `stageReady`。要 `system.stage`，只有 Mac。 | **`system.stage`** |
 | `system.stageReady()` | 开、关勿扰的两个快捷指令建好没有：名字是“Atlas 勿扰开”“Atlas 勿扰关”，或者 “Atlas Focus On”“Atlas Focus Off”。 | **`system.stage`** |
-| `system.connected()` | 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`，只有 Mac。 | `system.read` |
+| `system.connected()` | 接着哪些显示器、连着哪个网络、有哪些出声音的设备。要 `system.read`。 | `system.read` |
 | `system.onConnected(heard, onEnd?)` | 上面几样有变化就说一次全部，一开始先说一次。 | `system.read` |
-| `system.onWake(heard, onEnd?)` | 用户回来了：睡醒或者解锁，锁着的等解锁，连着来的只说一次。只有 Mac。 |  |
-| `system.wallpaper()` | 每块屏幕的墙纸在哪。动态的、每天换的，换掉就回不去，所以是 `null`。要 `system.switches`，下面一个也是；只有 Mac。 | **`system.switches`** |
+| `system.onWake(heard, onEnd?)` | 用户回来了：睡醒或者解锁，锁着的等解锁，连着来的只说一次。 |  |
+| `system.wallpaper()` | 每块屏幕的墙纸在哪。动态的、每天换的，换掉就回不去，所以是 `null`；Windows 上的幻灯片、聚焦、纯色也是。要 `system.switches`，下面一个也是。 | **`system.switches`** |
 | `system.setWallpaper(paths)` | 换墙纸。屏幕比图多时，多出来的用第一张。 | **`system.switches`** |
 | `system.idle()` | 多少秒没碰键盘和鼠标。 |  |
-| `system.busy()` | 现在不该打断：在开会或录音、在看视频或演示、在全屏。都不是就是 `null`。只有 Mac。 |  |
-| `system.focus()` | 开着专注模式没有。Atlas 没有“完全磁盘访问权限”就看不到，是 `null`。只有 Mac。 |  |
+| `system.busy()` | 现在不该打断：在开会或录音、在看视频或演示、在全屏。都不是就是 `null`。Windows 上“在看视频”是推断的：最前面的应用在出声音，又有程序不让屏幕变黑。 |  |
+| `system.focus()` | 开着专注模式没有。看不到是 `null`：Mac 上要给 Atlas“完全磁盘访问权限”，Windows 要 11。 |  |
 | `system.battery()` | 没有电池是 `null`。 |  |
 | `system.onBattery(heard)` | 电量、插拔电源有变化就说，一开始先说一次。返回停下用的。 |  |
 | `system.awake({ screen }?, onEnd?)` | 别睡，返回放开用的。工具停了会自动放开。`onEnd` 是没办法接着保持了。 | `system.awake` |
 | `system.onPorts(heard, onEnd?)` | 插拔时说一次全部接口。Windows 上没有。 | `system.read` |
-| `system.onSensors(heard, onEnd?)` | 谁在用麦克风、摄像头、录屏、定位；变了就说一次全部。Windows 上没有。 | `system.read` |
-| `system.power` | 都要 `system.power`，只有 Mac。后三样只有用户刚用过这个工具才行；没保存的内容由各个应用自己问。 | **`system.power`** |
-| `system.volumes()` | 能推出的磁盘，不算启动盘。要 `system.disks`，下面两个也是；只有 Mac。 | **`system.disks`** |
+| `system.onSensors(heard, onEnd?)` | 谁在用麦克风、摄像头、录屏、定位；变了就说一次全部，Windows 上一开始也先说一次。Windows 上录屏看不全，用老办法录的看不到。 | `system.read` |
+| `system.power` | 都要 `system.power`。后三样只有用户刚用过这个工具才行；没保存的内容由各个应用自己问。 | **`system.power`** |
+| `system.volumes()` | 能推出的磁盘，不算启动盘。要 `system.disks`，下面两个也是。 | **`system.disks`** |
 | `system.onVolumes(heard, onEnd?)` | 接上、推出、改名时说一次全部，一开始先说一次。 | **`system.disks`** |
 | `system.eject(paths?)` | 推出这几块，不写就是全部。一块推不出来不影响别的。 | **`system.disks`** |
-| `system.switches()` | 系统的开关和真实的状态，这台电脑上没有的不列。要 `system.switches`，只有 Mac。 | **`system.switches`** |
+| `system.switches()` | 系统的开关和真实的状态，这台电脑上没有的不列；两边有的不一样。要 `system.switches`。 | **`system.switches`** |
 | `system.setSwitch(id, on?)` | 不写 `on` 就换成相反的。返回改完以后真实的状态。 | **`system.switches`** |
-| `system.pages()` | 系统设置有哪些页、哪些小项，按工具的语言。只有 Mac。 |  |
+| `system.pages()` | 系统设置有哪些页、哪些小项，按工具的语言。 |  |
 | `system.openPage(id, anchor?)` | 打开系统设置的一页，`anchor` 是里面的哪一项。只有用户刚用过这个工具才行。 |  |
-| `system.trashCount()` | 废纸篓里有几项。要 `system.trash`；第一次系统会问用户准不准控制访达。只有 Mac。 | **`system.trash`** |
+| `system.trashCount()` | 废纸篓里有几项。要 `system.trash`；Mac 上第一次系统会问用户准不准控制访达。 | **`system.trash`** |
 | `system.emptyTrash()` | 永久删掉废纸篓里的全部，先问用户。只有用户刚用过这个工具才行。 | **`system.trash`** |
 | `system.stats(kinds, { every, slower }, heard, onEnd?)` | 一直听电脑现在怎样，返回停下用的。`every` 是几秒一次，最快 1；`slower` 是其中几样不用那么勤，几秒才重读一次。 几个工具同时听只量一份。屏幕黑着、锁着、半天没人碰时，Atlas 会自己放慢，也不列程序。 | `system.read` |
 | `system.kinds()` | 这台电脑读得到哪几样，例如台式机没有 `battery`。 | `system.read` |
 | `system.batteryHealth()` | 电池还剩多少容量，和系统说的状态：`normal` 或 `service`。没有电池是空的。读一次要一会儿，别常读。 | `system.read` |
 | `system.devices()` | 蓝牙的耳机、键盘、鼠标还剩多少电，最多等 6 秒。第一次用时系统会问能不能用蓝牙。 | `system.read` |
-| `system.proxy()` | 系统现在用的代理。 | **`system.proxy`** |
+| `system.proxy()` | 系统现在用的代理。Windows 上管的是全部网络，VPN 和拨号自己的不动；`skip` 会换成星号写法。 | **`system.proxy`** |
 | `system.setProxy({ host, http, socks, pac, skip })` | 换成这样；空的 `{}` 是全部关掉。公司管着的电脑会要管理员密码。 | **`system.proxy`** |
 | `system.hosts()` | Hosts 现在的内容，和有哪些备份。 | **`system.hosts`** |
 | `system.setHosts({ name, text }, base?)` | 只换工具自己那一段，先备份，再请系统要密码。`base` 不写就保留原文。 | **`system.hosts`** |
@@ -286,21 +287,21 @@
 | `input.show(look, { ready, end }?)` | 把用户按的键画在屏幕上，输密码时不画。按了什么不告诉工具。用 `set` 换样子。 系统还没给 Atlas“辅助功能”权限时会带用户去开，开了就接着；`ready` 是第一次能用了。 | **`input.show`** |
 | `input.rules(rules, on?)` | 登记一批按键规则，对得上的第一条算。要 `input.keyboard`；有鼠标键的要 `input.mouse`。返回停下用的，要改就停下再登记。 `rule` 说哪一条到了；`hold` 的松开时再说一次，`up` 是 `true`。用户在输密码时全部停下，按 ⌃⌥⌘⎋ 马上停掉你的全部规则，这两条谁也改不了。 |  |
 | `input.keyboard(options, on?)` | 大写锁定当别的键、滤重复的字、访达里的键，开了哪样才听哪样。一个工具只有一份，用 `set` 换。`key` 是按住大写锁定按了 `caps.keys` 里的哪个。 | **`input.keyboard`** |
-| `input.fnKeys()` | 最上面一排是不是 F1 到 F12；`false` 是调亮度和音量。要 `input.keyboard`，下面一个也是。 | **`input.keyboard`** |
+| `input.fnKeys()` | 最上面一排是不是 F1 到 F12；`false` 是调亮度和音量。要 `input.keyboard`，下面一个也是，都只有 Mac。 | **`input.keyboard`** |
 | `input.setFnKeys(on)` | 换最上面一排的作用，和系统设置里改一样，工具停了也不还原。返回改完以后的。 | **`input.keyboard`** |
 | `input.mouse(options, on?)` | 普通鼠标的键、滚轮、指针速度，要哪样才听哪样；触控板和妙控鼠标不受影响。一个工具只有一份，用 `set` 换。`button` 是按了 `tell` 的哪个键，`learned` 是用户按了哪个新键。 | **`input.mouse`** |
 | `input.mice()` | 接着哪几只普通鼠标。`key` 拔了再插也不变。要 `input.mouse`。 | **`input.mouse`** |
-| `input.lock({ seconds }?)` | 擦键盘用：屏幕变黑，键盘和触控板的输入全吃掉。到 `seconds` 秒（10 到 600，默认 60）、用户按住鼠标键 3 秒、`stop()`、工具停了都会解开，解开了才算做完。 要 `input.lock`，只有用户刚用过这个工具才行。 | **`input.lock`** |
+| `input.lock({ seconds }?)` | 擦键盘用：屏幕变黑，键盘和触控板的输入全吃掉。到 `seconds` 秒（10 到 600，默认 60）、用户按住鼠标键 3 秒、`stop()`、工具停了都会解开，解开了才算做完。 要 `input.lock`，只有用户刚用过这个工具才行。Windows 上拦不住 Ctrl+Alt+Del、Win+L 和电源键。 | **`input.lock`** |
 
 ## 窗口和屏幕上的东西
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
-| `windows.switcher(options, onEnd?)` | 按住 `⌥` 或 `⌘` 按 Tab 换窗口：列窗口、小图、打字筛选、关掉，都由 Atlas 做。窗口叫什么、用户打了什么都不告诉工具，还记得上次打这几个字选了谁。 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开，开了就接着。小图要系统让 Atlas 录屏，见 `screen.access`。 要 `windows.switcher`，同时只有一份，只有 Mac。 | **`windows.switcher`** |
+| `windows.switcher(options, onEnd?)` | 按住 `⌥` 或 `⌘` 按 Tab 换窗口：列窗口、小图、打字筛选、关掉，都由 Atlas 做。窗口叫什么、用户打了什么都不告诉工具，还记得上次打这几个字选了谁。 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开，开了就接着。小图要系统让 Atlas 录屏，见 `screen.access`。 要 `windows.switcher`，同时只有一份。Windows 上最前面是管理员身份的窗口时，出来的是系统自己的。 | **`windows.switcher`** |
 | `windows.dock(options, onEnd?)` | 鼠标停在程序坞图标上列出它的窗口、再点一次就隐藏，两样各自开。指着谁不告诉工具。叫它就停，`set` 换设置。要 `windows.dock`，只有 Mac。 | **`windows.dock`** |
-| `windows.all({ ignore, away, bare }?)` | 列一次全部窗口，最近用过的在前，给自己画单子用。最多等 1.5 秒，没回话的应用先跳过。要 `windows.control`，只有 Mac。 | **`windows.control`** |
-| `windows.go(id)` | 切到 `all` 里的一个，在别的桌面就换过去。先收起自己的面板。要 `windows.control`，只有 Mac。 | **`windows.control`** |
-| `windows.close(id)` | 关掉 `all` 里的一个。没存的应用会自己问；别的桌面上的关不了，抛错。要 `windows.control`，只有 Mac。 | **`windows.control`** |
+| `windows.all({ ignore, away, bare }?)` | 列一次全部窗口，最近用过的在前，给自己画单子用。最多等 1.5 秒，没回话的应用先跳过。要 `windows.control`。 | **`windows.control`** |
+| `windows.go(id)` | 切到 `all` 里的一个，在别的桌面就换过去。先收起自己的面板。要 `windows.control`。 | **`windows.control`** |
+| `windows.close(id)` | 关掉 `all` 里的一个。没存的应用会自己问；别的桌面上的关不了，抛错。要 `windows.control`。 | **`windows.control`** |
 | `windows.front()` | 用户正在用的窗口。 | **`windows.control`** |
 | `windows.move(id, to)` | 挪一个窗口。 | **`windows.control`** |
 | `windows.list()` | 所有屏幕上能看到的普通窗口。 | **`windows.control`** |
@@ -325,12 +326,12 @@
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|
 | `overlay.open(view, options)` | 在屏幕上放一块自己画的，不抢键盘。返回的能换地方、能关。 | `overlay` |
-| `overlay.hint(text, { at, size, seconds }?)` | 一小条提示，不收点击，过一会儿自己没。再说一句就换掉上一句，不会叠起来。只有 Mac。 | `overlay` |
-| `overlay.dim(dark, onEnd?)` | 只让最前面的窗口亮着，别的压暗；`dark` 是 0 到 1。返回关掉用的。只有 Mac。 | `overlay` |
-| `overlay.pointer(look, onEnd?)` | 指针边上一圈光、点一下荡开一圈、指针以外压暗。由 Atlas 跟着指针画，不经过脚本。用 `set` 换样子。只有 Mac。 | `overlay` |
-| `overlay.shortcuts(options, onEnd?)` | 按住 `⌘` 等一下，列出当前应用和系统的全部快捷键，点一条就执行。用户按了什么、菜单里有什么都不告诉工具。 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开。要 `overlay.shortcuts`，同时只有一份，只有 Mac。 | **`overlay.shortcuts`** |
-| `overlay.draw(onClose?)` | 盖一层，用户直接在屏幕上画，按 `Esc` 收起，什么都不存。`onClose` 没有 `why` 就是用户收起的。要 `overlay.cover`，只有用户刚用过这个工具才行。只有 Mac。 | `overlay.cover` |
-| `overlay.wall(pick, { battery, onProblem }?, onEnd?)` | 桌面最底层放网页或视频，图标还在上面。`pick` 说每块屏放什么，插拔屏幕时会再问一次。返回关掉用的。只有 Mac。 `battery` 是用电池时停住；被窗口整个盖住时总会停。`onProblem` 是网页打不开，好了给 `null`。有网页的还要 `network.any`。 | **`files.read:文件夹`**、`overlay` |
+| `overlay.hint(text, { at, size, seconds }?)` | 一小条提示，不收点击，过一会儿自己没。再说一句就换掉上一句，不会叠起来。 | `overlay` |
+| `overlay.dim(dark, onEnd?)` | 只让最前面的窗口亮着，别的压暗；`dark` 是 0 到 1。返回关掉用的。 | `overlay` |
+| `overlay.pointer(look, onEnd?)` | 指针边上一圈光、点一下荡开一圈、指针以外压暗。由 Atlas 跟着指针画，不经过脚本。用 `set` 换样子。 | `overlay` |
+| `overlay.shortcuts(options, onEnd?)` | 按住 `⌘`（Windows 上是 `Ctrl`）等一下，列出当前应用和系统的全部快捷键，点一条就执行。用户按了什么、菜单里有什么都不告诉工具。 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开。要 `overlay.shortcuts`，同时只有一份。 | **`overlay.shortcuts`** |
+| `overlay.draw(onClose?)` | 盖一层，用户直接在屏幕上画，按 `Esc` 收起，什么都不存。`onClose` 没有 `why` 就是用户收起的。要 `overlay.cover`，只有用户刚用过这个工具才行。 | `overlay.cover` |
+| `overlay.wall(pick, { battery, onProblem }?, onEnd?)` | 桌面最底层放网页或视频，图标还在上面。`pick` 说每块屏放什么，插拔屏幕时会再问一次。返回关掉用的。 `battery` 是用电池时停住；被窗口整个盖住时总会停。`onProblem` 是网页打不开或视频放不了，好了给 `null`。有网页的还要 `network.any`。 | **`files.read:文件夹`**、`overlay` |
 | `overlay.spot(what)` | 正在打字的光标，或者指针在哪；取不到光标给最前面的窗口。 | `overlay` |
 
 | 写法 | 做什么 | 要的权限 |
@@ -420,7 +421,7 @@
 |---|---|---|
 | `links.look()` | 现在是不是在分流，规则，和装了哪些浏览器。用户在小窗里勾了“以后都用它”，规则会多一条。 | **`links.handle`** |
 | `links.save(rules)` | 换成这些规则，马上生效。 | **`links.handle`** |
-| `links.handle()` | 开始分流。系统会问用户换不换默认浏览器，没换抛 `failed`。只有用户刚用过这个工具才行。 | **`links.handle`** |
+| `links.handle()` | 开始分流。Mac 会问用户换不换默认浏览器；Windows 只能打开系统设置，等用户自己选。没换抛 `failed`。只有用户刚用过这个工具才行。 | **`links.handle`** |
 | `links.release()` | 换回原来的浏览器。清单里写 `leave`，在 `beforeLeaving` 里叫它。 |  |
 
 | 写法 | 做什么 | 要的权限 |
@@ -450,6 +451,15 @@
 |---|---|---|
 | `notify(notice)` | 返回有没有显示出来；系统不让发时，Atlas 会改成屏幕下方的一句话。 | `notifications` |
 | `notify.close(id)` | 收回一条。 | `notifications` |
+
+定时做事，不用一直开着：清单里写 `schedule` 权限，不写 `background`。写在 `tool(…)` 的 `start` 里，每次启动都登记一遍，原来的时间不会变。 到点时电脑睡着，醒来补一次。
+
+| 写法 | 做什么 | 要的权限 |
+|---|---|---|
+| `schedule.every(id, { minutes })` | 每隔几分钟一次，最短一分钟。第一次登记时、每次打开 Atlas 时马上做一次。 | `schedule` |
+| `schedule.at(id, time)` | 到那一刻做一次。已经过了的不算：那时 Atlas 没开就错过了，要补的话启动时自己看一眼。 | `schedule` |
+| `schedule.cancel(id)` | 不要了。 | `schedule` |
+| `schedule.on(id, run)` | 到点做什么。要等的都 `await` 完再返回：返回以后，用户又没在用，工具就停了，下次重新启动，内存里什么都不留。 最多做十五分钟。 |  |
 
 | 写法 | 做什么 | 要的权限 |
 |---|---|---|

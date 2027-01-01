@@ -13,6 +13,6 @@ export function parseLink(url: string): Link | null {
   }
   const [tool, ...command] = found.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (found.protocol !== "atlas:" || found.host !== "run" || !tool || !command.length) return null;
-  const [text, files] = [found.searchParams.get("text") ?? undefined, found.searchParams.getAll("file").filter((path) => path.startsWith("/"))];
+  const [text, files] = [found.searchParams.get("text") ?? undefined, found.searchParams.getAll("file").filter((path) => /^(\/|[a-z]:[\\/]|\\\\)/i.test(path))];
   return { id: `${tool}/${command.join("/")}`, input: text !== undefined || files.length ? { text, files: files.length ? files : undefined } : null };
 }

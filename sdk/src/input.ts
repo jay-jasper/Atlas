@@ -1,4 +1,5 @@
-// 键盘和鼠标：输入法，把按的键显示出来，按键规则，大写锁定，鼠标，清洁锁。只有 Mac。
+// 键盘和鼠标：输入法，把按的键显示出来，按键规则，大写锁定，鼠标，清洁锁。
+// Windows 上 `⌘`、`⌃` 都是 Ctrl，超级键是 Ctrl+Alt+Shift，停掉全部规则是 Ctrl+Alt+Esc；管理员身份的窗口在最前时，规则管不到它。
 // 按键放不放过去由 Atlas 当场判断，工具只交规则，收到的只有自己登记过的编号，看不到用户按了什么。
 import { call, setProblem, why } from "./host";
 import { type Job, job, listen, type Showing } from "./job";
@@ -20,7 +21,7 @@ export interface InputSource {
 export type Keys = string | Combo;
 type Side = "" | "-left" | "-right";
 /** `cmd` 是左右都算。 */
-export type Modifier = `${"cmd" | "alt" | "ctrl" | "shift"}${Side}` | "fn";
+export type Modifier = `${"cmd" | "alt" | "ctrl" | "shift"}${Side}` | /** 只有 Mac。 */ "fn";
 /** 在哪些应用里管用，写系统给应用的编号；不写是全部。 */
 export type InApps = { only: string[] } | { not: string[] };
 export interface KeyRule {
@@ -62,11 +63,11 @@ export interface KeyboardOptions {
   caps?: { tap?: "caps" | "source" | "esc" | "none"; hold?: "hyper" | "control"; keys?: number[] } | null;
   /** 旧键盘按一下出两个字：松开以后这么多毫秒里又按下的不算。0 是不滤。 */
   repeats?: number;
-  /** 访达里 ⌘X 剪切文件、⌘V 移过去，和 F2 改名。文件由访达移，⌘Z 能撤销。 */
+  /** 访达里 ⌘X 剪切文件、⌘V 移过去，和 F2 改名。文件由访达移，⌘Z 能撤销。只有 Mac。 */
   finder?: { cut?: boolean; rename?: boolean };
 }
 /**
- * 一个鼠标键做什么。`none` 不管它；`auto` 自动滚动；`drag` 按住拖动切换桌面；`windows`、`app` 看所有窗口、这个应用的窗口；`left`、`right` 换桌面；
+ * 一个鼠标键做什么。`none` 不管它；`auto` 自动滚动；`drag` 按住拖动切换桌面；`windows`、`app` 看所有窗口、这个应用的窗口（`app` 只有 Mac）；`left`、`right` 换桌面；
  * `close` 关标签或窗口；`tell` 告诉你；`block` 吃掉；`send` 按一个快捷键。
  */
 export type ButtonDoes =
@@ -75,17 +76,17 @@ export type ButtonDoes =
 export interface MouseOptions {
   /** 按系统给它的编号：`2` 中键，`3`、`4` 侧键。没写的不管。 */
   buttons?: Record<string, ButtonDoes>;
-  /** 某个应用里后退前进怎么发，按应用的编号：`swipe` 像两指轻扫，`raw` 侧键原样给它，`keys` 按 ⌘[ 和 ⌘]。没写的 Atlas 自己挑。 */
+  /** 某个应用里后退前进怎么发，按应用的编号：`swipe` 像两指轻扫，`raw` 侧键原样给它，`keys` 按 ⌘[ 和 ⌘]（Windows 上是 Alt 加左右方向键）；Windows 上 `swipe` 和 `raw` 一样。没写的 Atlas 自己挑。 */
   backIn?: Record<string, "swipe" | "raw" | "keys">;
   /** 在这些应用里不管按键。 */
   skip?: string[];
-  /** 等用户按一下第 5 个以后的键，按了就告诉你是第几个，那一下不给应用。 */
+  /** 等用户按一下第 5 个以后的键，按了就告诉你是第几个，那一下不给应用。只有 Mac，Windows 只认到第 5 个。 */
   learn?: boolean;
   /** 旧鼠标点一下变两下：松开以后这么多毫秒里又按下的不算。0 是不滤。 */
   bounce?: number;
   /** 指针不加速。 */
   straight?: boolean;
-  /** 每只鼠标的指针快几倍，按 `mice` 给的 `key`。工具停了、断电了都会还原。 */
+  /** 每只鼠标的指针快几倍，按 `mice` 给的 `key`；Windows 上系统只有一份，改的是全部。工具停了、断电了都会还原。 */
   speeds?: Record<string, number>;
   /** 滚轮。`smooth` 不写就是顺滑的；`step` 是滚一格走多少像素，默认 60；`natural` 是每只鼠标的方向，没写的跟系统。空着不管滚轮。 */
   wheel?: { smooth?: boolean; step?: number; natural?: Record<string, boolean>; skip?: string[] } | null;
@@ -156,7 +157,7 @@ export const input = {
   /** 大写锁定当别的键、滤重复的字、访达里的键，开了哪样才听哪样。一个工具只有一份，用 `set` 换。`key` 是按住大写锁定按了 `caps.keys` 里的哪个。 */
   keyboard: (options: KeyboardOptions, on: InputEvents & { key?: (key: number) => void } = {}): Promise<Showing<KeyboardOptions>> =>
     watching("input.keyboard", options, on, ({ key }) => { if (key !== undefined) on.key?.(key); }),
-  /** 最上面一排是不是 F1 到 F12；`false` 是调亮度和音量。要 `input.keyboard`，下面一个也是。 */
+  /** 最上面一排是不是 F1 到 F12；`false` 是调亮度和音量。要 `input.keyboard`，下面一个也是，都只有 Mac。 */
   fnKeys: () => call<boolean>("input.fnKeys"),
   /** 换最上面一排的作用，和系统设置里改一样，工具停了也不还原。返回改完以后的。 */
   setFnKeys: (on: boolean) => call<boolean>("input.setFnKeys", { on }),
@@ -172,7 +173,7 @@ export const input = {
   mice: () => call<{ key: string; name: string }[]>("input.mice"),
   /**
    * 擦键盘用：屏幕变黑，键盘和触控板的输入全吃掉。到 `seconds` 秒（10 到 600，默认 60）、用户按住鼠标键 3 秒、`stop()`、工具停了都会解开，解开了才算做完。
-   * 要 `input.lock`，只有用户刚用过这个工具才行。
+   * 要 `input.lock`，只有用户刚用过这个工具才行。Windows 上拦不住 Ctrl+Alt+Del、Win+L 和电源键。
    */
   lock: (options: { seconds?: number } = {}): Job<void> => job<void>("input.lock", options),
 };

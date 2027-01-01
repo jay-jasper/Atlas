@@ -331,7 +331,9 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::tests::{idle, scratch};
+    #[cfg(unix)]
+    use crate::tests::idle;
+    use crate::tests::scratch;
 
     fn finished(path: &Path) -> Arc<Scan> {
         let scan = Scan::new(path.into());

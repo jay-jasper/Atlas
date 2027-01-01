@@ -1,5 +1,5 @@
 import { type AppMenuItem, closePanel, elements, List, say, searchText, tool, type Tray } from "atlas-sdk";
-import { cleanup, Image, resource, signal } from "nsh";
+import { cleanup, Image, platform, resource, signal } from "nsh";
 import { find } from "../shared/menus";
 import { asking, quietLine, type Shown } from "./icons";
 
@@ -48,11 +48,11 @@ function Icons() {
       id={(i) => `${i.pid} ${i.n}`}
       title={(i) => i.titles.at(-1)!}
       detail={(i) => (i.titles.length > 1 ? i.titles[0]! : "")}
-      icon={(i) => <Image src={i.icon} style={{ width: 24, height: 24 }} />}
+      icon={(i) => (i.icon ? <Image src={i.icon} style={{ width: 24, height: 24 }} /> : null)}
       selectFirst={searchText() !== ""}
       status={quietLine(now().silent)}
-      placeholder={say("找菜单栏图标，被挡住的也在", "Find a menu bar icon, even a hidden one")}
-      empty={wrong() || (now().done ? say("没有找到", "Nothing found") : "")}
+      placeholder={platform.os === "windows" ? say("找任务栏右边的图标", "Find an icon on the right of the taskbar") : say("找菜单栏图标，被挡住的也在", "Find a menu bar icon, even a hidden one")}
+      empty={wrong() || (now().done ? (platform.os === "windows" ? say("没有找到。收在小箭头里的，点开它再找一次", "Nothing found. For icons behind the arrow, open it and search again") : say("没有找到", "Nothing found")) : "")}
       actions={(i) => [{ title: say("打开", "Open"), run: async () => { closePanel(); await elements.press(i); } }]}
     />
   );

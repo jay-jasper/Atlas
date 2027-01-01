@@ -7,7 +7,7 @@ const one = (pid: number, name: string, cpu: number, memory: number, mine: boole
 const list = { programs: [one(1, "甲", 10, 3 * G, true), one(2, "乙", 90, G, false), one(3, "画图", 5, G, true, 3), one(4, "画图助手", 20, G, true, 3)], apps: [{ pid: 3, started: "1", mine: true, name: "画图板", icon: "p" }], icons: {} };
 const look = { chinese: true, language: "zh", bar: true };
 
-async function start(command: string | null, end: (args: string[]) => unknown = () => true, more: { settings?: object; sample?: object } = {}) {
+async function start(command: string | null, end: (args: string[]) => unknown = () => true, more: { settings?: object; sample?: object; on?: "windows" } = {}) {
   /** 开始听、停下了什么。 */
   const heard: string[] = [];
   const names = new Map<string, string>();
@@ -45,7 +45,7 @@ async function start(command: string | null, end: (args: string[]) => unknown = 
     "processes.quit": async (data: unknown) => { const { pid, started, app, force } = data as { pid: number; started: string; app?: boolean; force: boolean }; return end([app ? "quit" : "end", String(pid), started, ...(force ? ["force"] : [])]); },
     "processes.slow": async (data: unknown) => { const { all, on } = data as { all: { pid: number; started: string }[]; on: boolean }; return end(["slow", on ? "on" : "off", ...all.flatMap((one) => [String(one.pid), one.started])]); },
   };
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1080, height: 780, clock: { time: START }, host: { handlers, params: look } } as never);
+  const app = await open("./App.tsx", { platform: more.on ?? "macos", locale: "zh-CN", width: 1080, height: 780, clock: { time: START }, host: { handlers, params: look } } as never);
   const say = async (id: string | undefined, what: object) => { if (id) await app.host.send("job", { id, what } as never); };
   /** 一次的数，或者一次程序列表；没在听就没人收。 */
   const line = (message: object) => "programs" in message ? say(ears.list, { say: { programs: message } }) : (({ cpu, cores, read, write, down, up, free, size, ...rest }) => say(ears.stats, { say: { ...rest, cpu: { all: cpu, cores }, disk: { read, write }, network: { down, up }, space: { free, size } } }))(message as typeof sample);
@@ -152,6 +152,14 @@ test("按应用记：平时不开程序；打开才开，列出谁在用；关�
   await app.host.send("settings", { usage: false } as never);
   await app.wait(50);
   expect(heard.at(-1)).toBe("停 记网速");
+});
+test("Windows 上没有按应用记，网络那一页和设置里都不提", async () => {
+  const { app, heard } = await start("network", undefined, { on: "windows", settings: { usage: undefined } });
+  await app.waitFor("内网地址 192.168.1.5");
+  expect([app.shows("看看是哪个应用在用网"), heard]).toEqual([false, ["量网络"]]);
+  await app.host.send("run", { command: "settings", input: null });
+  await app.waitFor("看蓝牙设备的电量");
+  expect([app.shows("按应用记网络用量"), app.shows("每 10 分钟问一次连着的设备")]).toEqual([false, true]);
 });
 test("电源：有电池才有电池那几块；设备打开了才问，低了提醒", async () => {
   const asked: string[] = [];

@@ -16,6 +16,11 @@ interface Options {
 }
 const options = saved<Options>("options", { on: false, battery: true, items: {} });
 let close: (() => void) | undefined;
+/** 只说出错了，不说是哪块屏的：两种都有时，不猜是网页还是视频。 */
+const wrong = (items: Item[], why: string) =>
+  items.every((item) => item.kind === "web") ? say(`网页打不开：${why}`, `Couldn’t open the page: ${why}`)
+  : items.every((item) => item.kind === "video") ? say(`视频放不了：${why}`, `Couldn’t play the video: ${why}`)
+  : say(`壁纸没放出来：${why}`, `Couldn’t show the wallpaper: ${why}`);
 /** 照现在的设置铺。一次只铺一遍，后来的等前面的。 */
 let turn = Promise.resolve();
 const lay = () => (turn = turn.catch(() => {}).then(async () => {
@@ -27,7 +32,7 @@ const lay = () => (turn = turn.catch(() => {}).then(async () => {
     close = await overlay.wall((screen) => {
       const item = items[screen.id] ?? items.all;
       return item ? (item.kind === "web" ? { url: item.address } : { path: item.address }) : null;
-    }, { battery, onProblem: (why) => setProblem(why && say(`网页打不开：${why}`, `Couldn’t open the page: ${why}`)) }, (why) => { close = undefined; setProblem(why || say("停了", "Stopped")); });
+    }, { battery, onProblem: (why) => setProblem(why && wrong(Object.values(items), why)) }, (why) => { close = undefined; setProblem(why || say("停了", "Stopped")); });
   }
   old?.();
 }));

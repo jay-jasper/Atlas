@@ -2,7 +2,7 @@
 import { Tools } from "atlas-native";
 import { signal, Storage } from "nsh";
 import { start, stopTool } from "./runner";
-import { refreshTools, toolOf, tools } from "./tools";
+import { refreshTools, startsItself, toolOf, tools } from "./tools";
 
 const KEY = "developer";
 const POLL_MS = 1500;
@@ -31,7 +31,7 @@ export function reload(id: string): void {
   Tools.reload(id);
   refreshTools();
   const tool = toolOf(id);
-  if (tool?.enabled && tool.background && !tool.problem) start(id);
+  if (startsItself(tool) && tool.enabled && !tool.problem) start(id);
 }
 
 function reloadChanged(): void {

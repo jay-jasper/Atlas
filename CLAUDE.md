@@ -17,6 +17,7 @@ Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索
 | `app/ext/atlas-native/src/win/` | 同一套功能的 Windows 实现，和 Mac 的文件一一对应，用 `cfg_attr(windows, path = …)` 选。没在真机上跑过 |
 | `app/ai/` | 问 AI 的小程序 `atlas-ai`：各家的接口、登录、本机命令。由 `ext/atlas-native/src/ai.rs` 启动，空闲就退出 |
 | `app/work/`、`app/senses/` | 两个能力程序：替工具干重活的 `atlas-work`（Rust），和靠苹果自带能力的 `atlas-senses`（Swift）。有活才由 `helper.rs` 启动，5 分钟没活就退；哪个函数归谁写在 `works.rs` |
+| `app/work/src/win/` | `atlas-work` 在 Windows 上的实现，连 Mac 上归 `atlas-senses` 的也在这里。纯计算放 `*_rules.rs`，Mac 上也跑测试。没在真机上跑过 |
 | `sdk/` | 工具用的开发包 `atlas-sdk`。`example/` 给作者照着写；`escape/` 检查工具能不能越权，里面的 `allowed/` 检查答应了的真做得成 |
 | `tools/` | 官方工具，一个文件夹一个；`clipboard`、`snippets`、`windows` 随应用自带，`shared/` 是公用代码 |
 | `market/` | 市场的清单机器人、工具模板、同步到四个公开仓库的 `publish.sh` |
@@ -35,6 +36,7 @@ nsh test src/ui/Panel.test.tsx              # 界面测试，只能传文件，�
 (cd ext/atlas-native && cargo test --lib)   # Rust 测试
 (cd ai && cargo test)                       # 问 AI 的小程序
 (cd work && cargo test)                     # 能力程序 atlas-work
+../sdk/escape/run.sh # 真引擎里的检查：越权的做不成，答应了的做得成
 senses/check.sh                             # 能力程序 atlas-senses 的自检，不碰真的应用、键盘和麦克风
 (cd ../tools && cargo test)                 # 工具自带的 Rust 程序
 ../tools/build.sh                           # 构建官方工具到各自的 dist/
@@ -61,6 +63,7 @@ senses/check.sh                             # 能力程序 atlas-senses 的自�
 - 工具尽量独立，Atlas 只管安装、权限和运行。用得多的工具在清单 `looks` 里带自己配的几套样子，第一套是默认的，用户在工具自己的窗口里换（`Tune`），设置也在那里：`tool(…)` 最后一项写怎么打开自己的设置页，没写的用现成的 `SettingsPage`（`sdk/src/Settings.tsx`）。Atlas 的“工具”页只放每个工具都有的（开关、放在哪、快捷键、权限、更新、卸载），分栏在 `ToolCard.tsx` 的 `SECTIONS`、能露面的地方在 `PLACES`，多一样加一项；不要再往里加某个工具的设置；不要让用户在 Atlas 里给工具挑 Atlas 的主题。没带 `looks` 的才跟 Atlas 一样，见 `state.ts` 的 `skinOf`。
 - 工具支持哪几种语言，看清单 `name` 里写了哪几种；挑哪种只在 `manifest.rs` 的 `closest` 里决定。官方工具只做中英文，用 `say`；三种以上用 `locales/` 加 `atlas-sdk` 的 `t`。Atlas 自己只有中英文。
 - 支持哪几个系统只看清单的 `platforms`，安装包名字里没有系统不等于哪都能装，见 `market.rs` 的 `systems`、`lacks`。推荐、分类、计数用 `market.ts` 的 `offers`（这台能装的），搜索和详情用 `everyOffer`，装不了的写原因 `whyNot`。只有 Mac 有的函数和权限由 `works.rs` 的 `only_mac` 算，不用另记。自带程序的 Windows 包用 `tools/pack.ps1` 打。
+- Windows 上做得到的函数：实现登记进 `app/work/src/win/` 里各文件的 `JOBS` 和 `win/mod.rs` 的 `ALL`，名字写进 `works.rs` 的 `ON_WINDOWS`，权限和“只有 Mac 有”会自动跟着变。两边不同的命令和设置，在清单的 `commands[].platforms`、`settings[].platforms` 里分开写。`MF` 开头的系统函数不要直接调用，没装媒体功能包的 Windows 会打不开整个程序，见 `win/film.rs` 和 `tools/shared/capture_win/src/win/late.rs`。
 - 清单里的 `hotkey` 只是建议，用户在安装页看过才生效，见 `store.rs` 的 `suggestion`。
 - 快捷键在主界面的“快捷键”页集中管，“工具”页的“快捷键”一栏和工具自己的设置里也能设，都是同一份；“概览”不放快捷键。搜索面板打开时默认只有搜索框，见 `app/src/launcher.ts`。
 - 主程序自己的界面跟用户选的主题。主界面和普通窗口用 `pageColors`（不透明），面板用 `colors`，两处都用的零件从 `Look()` 拿颜色。

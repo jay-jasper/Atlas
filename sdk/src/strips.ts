@@ -1,4 +1,4 @@
-// 几样由 Atlas 画的小窗：能拖、每一帧都在动，不经过脚本。工具只给内容和设置。都要 `overlay`，只有 Mac。
+// 几样由 Atlas 画的小窗：能拖、每一帧都在动，不经过脚本。工具只给内容和设置。都要 `overlay`。
 import { type HearFrom, showing } from "./audio";
 import { type From, pathOf } from "./held";
 import { listen, type Showing, tellJob } from "./job";
@@ -11,14 +11,14 @@ export interface CaptionLook {
   /** 鼠标穿过去。 */
   through: boolean;
 }
-/** 实时字幕：听哪里就把那里说的写在屏幕下方，不保存。另要 `microphone` 或 `audio.system`。 */
+/** 实时字幕：听哪里就把那里说的写在屏幕下方，不保存。另要 `microphone` 或 `audio.system`。只有 Mac。 */
 export const captions = {
   open: async (what: { from: HearFrom; language: string }, now: CaptionLook, onEnd?: (why: string) => void): Promise<Showing<CaptionLook>> =>
     showing(await listen("overlay.captions", { ...what, now }, () => {}, onEnd)),
 };
 
 export interface PromptLook {
-  /** `even` 匀速，`voice` 出声才走，`follow` 念到哪跟到哪。后两种要 `microphone`，没给就先匀速。 */
+  /** `even` 匀速，`voice` 出声才走，`follow` 念到哪跟到哪。后两种要 `microphone`，没给就先匀速；Windows 上没有 `follow`，也当匀速。 */
   mode: "even" | "voice" | "follow";
   /** 1 是中文一分钟 240 字、英文 140 词，0.4 到 2.5。 */
   pace: number;
@@ -63,7 +63,7 @@ export interface PictureOptions {
   /** 下面的几个按钮，按了哪个给 `onPress`，窗口不自己关。 */
   buttons?: string[];
   onPress?: (n: number) => void;
-  /** 盖在屏幕上原来的位置：左、上、宽、高，左上角是 0。不写就在中间。 */
+  /** 盖在屏幕上原来的位置：左、上、宽、高，左上角是 0；Windows 上按像素算。不写就在中间。 */
   at?: number[];
 }
 /** 给用户看一张图的小窗，浮在别的窗口上面，不抢走正在用的应用。返回关掉用的；`onEnd` 是用户关了。 */

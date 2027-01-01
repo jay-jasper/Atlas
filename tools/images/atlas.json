@@ -9,14 +9,15 @@
     "en": "Convert, resize, shrink and watermark, and see the result before you start"
   },
   "about": {
-    "zh": "图片打不开、太大发不出去、要加上名字，都在一个窗口里做。选好图，换一件事不用重新选。\n\n中间放着原图和处理后的，拖一下就能比，也能放大到原来的像素看细节。小了多少，动手之前就写着。\n\n把 HEIC 转成哪里都能打开的 JPG，改尺寸，去掉照片里的拍摄位置，或者把几张合成一个 PDF。也能给一批图一次加上文字或图标。\n\n都在这台电脑上做。除非你选了替换，原图不会动，做好的存在旁边。",
-    "en": "When a picture won’t open, is too big to send, or needs your name on it, do it all in one window. Choose your images once and switch between tasks freely.\n\nThe original and the result sit side by side. Drag to compare them, or zoom in to the actual pixels. You see how much smaller it gets before you start.\n\nTurn HEIC into JPG that opens anywhere, resize, remove the location from photos, or combine several into one PDF. You can also add text or a logo to a whole batch at once.\n\nEverything happens on your computer. Unless you choose to replace them, the originals stay as they are and the results are saved next to them."
+    "zh": "图片打不开、太大发不出去、要加上名字，都在一个窗口里做。选好图，换一件事不用重新选。\n\n中间放着原图和处理后的，拖一下就能比，也能放大到原来的像素看细节。小了多少，动手之前就写着。\n\n把 HEIC 转成哪里都能打开的 JPG，改尺寸，去掉照片里的拍摄位置，或者把几张合成一个 PDF。也能给一批图一次加上文字或图标。Windows 上打开 HEIC，要先从微软商店装“HEIF 图像扩展”。\n\n都在这台电脑上做。除非你选了替换，原图不会动，做好的存在旁边。",
+    "en": "When a picture won’t open, is too big to send, or needs your name on it, do it all in one window. Choose your images once and switch between tasks freely.\n\nThe original and the result sit side by side. Drag to compare them, or zoom in to the actual pixels. You see how much smaller it gets before you start.\n\nTurn HEIC into JPG that opens anywhere, resize, remove the location from photos, or combine several into one PDF. You can also add text or a logo to a whole batch at once. On Windows, opening HEIC needs HEIF Image Extensions from the Microsoft Store.\n\nEverything happens on your computer. Unless you choose to replace them, the originals stay as they are and the results are saved next to them."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "files",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "blue",
   "logo": "assets/logo.svg",

@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "recording",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "pink",
   "commands": [

@@ -5,18 +5,19 @@
     "en": "Teleprompter"
   },
   "summary": {
-    "zh": "稿子贴着摄像头，你念到哪它滚到哪",
-    "en": "Your script sits by the camera and keeps pace as you read"
+    "zh": "稿子贴着摄像头，看着念也像看着镜头",
+    "en": "Your script sits by the camera, so you look at the lens as you read"
   },
   "about": {
-    "zh": "稿子贴着摄像头，看着稿子也像看着镜头。\n\n打开跟读，你念到哪它滚到哪，念过的变淡，停下它也停。漏一句、临场加几句、重念上一句都没关系。在本机听，声音不离开这台电脑。不想用麦克风，就按你定的速度匀速滚；也可以只听有没有声音，出声才走。\n\n写稿就在提词器的窗口里，能看到要讲多久，点一段从那里开始。提词窗能拖、能改大小，点稿子里哪个字就跳到哪。字号、行距、对齐、深浅都能调，用带反光玻璃的提词镜时还能左右反过来。\n\nAtlas 录屏时录不进去，别的录屏软件可能会录到。",
-    "en": "Your script sits right by the camera, so you look at the lens while you read.\n\nTurn on Follow me and it keeps pace with your voice. What you’ve read fades, and when you stop, it stops. Skip a line, add a few words or repeat a sentence and it still finds its place. Speech is recognized on your Mac and the audio never leaves it. Prefer no microphone? It scrolls steadily at the speed you choose. Or let it move only while you’re talking.\n\nWrite in the teleprompter’s own window, see how long it will take and start from any part. Drag or resize the prompter, and click any word to jump there. Change the text size, line spacing, alignment and background, or mirror it for a teleprompter glass.\n\nIt doesn’t show in Atlas recordings, though other recorders may pick it up."
+    "zh": "稿子贴着摄像头，看着稿子也像看着镜头。\n\nMac 上能打开跟读：你念到哪它滚到哪，念过的变淡，停下它也停。漏一句、临场加几句、重念上一句都没关系。在本机听，声音不离开这台电脑。\n\n不想用麦克风，就按你定的速度匀速滚；也可以只听有没有声音，出声才走。\n\n写稿就在提词器的窗口里，能看到要讲多久，点一段从那里开始。提词窗能拖、能改大小，点稿子里哪个字就跳到哪。字号、行距、对齐、深浅都能调，用带反光玻璃的提词镜时还能左右反过来。\n\nAtlas 录屏时录不进去，别的录屏软件可能会录到。",
+    "en": "Your script sits right by the camera, so you look at the lens while you read.\n\nOn a Mac, turn on Follow me and it keeps pace with your voice. What you’ve read fades, and when you stop, it stops. Skip a line, add a few words or repeat a sentence and it still finds its place. Speech is recognized on your Mac and the audio never leaves it.\n\nPrefer no microphone? It scrolls steadily at the speed you choose. Or let it move only while you’re talking.\n\nWrite in the teleprompter’s own window, see how long it will take and start from any part. Drag or resize the prompter, and click any word to jump there. Change the text size, line spacing, alignment and background, or mirror it for a teleprompter glass.\n\nIt doesn’t show in Atlas recordings, though other recorders may pick it up."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "recording",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "teal",
   "looks": [
@@ -174,6 +175,9 @@
         "speech",
         "跟读",
         "语音"
+      ],
+      "platforms": [
+        "macos"
       ]
     },
     {
@@ -231,8 +235,8 @@
       "en": "Shows a small text window by the camera. Atlas leaves it out of recordings, other recorders may not"
     },
     "microphone": {
-      "zh": "只有你选了跟读或出声才走，才听你念；在本机听，不录下来，声音不离开这台电脑。macOS 26 以前的系统，跟读还会多问一次“语音识别”",
-      "en": "Only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. Before macOS 26, Follow me also asks for Speech Recognition"
+      "zh": "只有你选了跟读或出声才走，才听你念；在本机听，不录下来，声音不离开这台电脑。Mac 的系统比 26 旧时，跟读还会多问一次“语音识别”",
+      "en": "Only if you choose Follow me or While I talk, to hear you read. Audio stays on this Mac and isn’t saved. On a Mac older than version 26, Follow me also asks for Speech Recognition"
     }
   },
   "logo": "assets/logo.svg"

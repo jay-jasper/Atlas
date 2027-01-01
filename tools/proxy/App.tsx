@@ -1,5 +1,5 @@
 import { ask, copyText, Form, List, openCommand, probe, type Proxy, say, searchText, setChrome, system, TextField, toast, tool } from "atlas-sdk";
-import { effect, signal, View } from "nsh";
+import { effect, platform, signal, View } from "nsh";
 import { saved } from "../shared/saved";
 
 interface Plan {
@@ -47,7 +47,9 @@ async function toggle(): Promise<void> {
   if (!plan) return openCommand("edit");
   await on(plan);
 }
-const line = (plan: Plan) => [plan.http ? `export http_proxy=http://${plan.host}:${plan.http} https_proxy=http://${plan.host}:${plan.http}` : "", plan.socks ? `export all_proxy=socks5://${plan.host}:${plan.socks}` : ""].filter(Boolean).join("\n");
+/** Mac 上给 zsh、bash 用，Windows 上给 PowerShell 用。 */
+const set = (name: string, value: string) => (platform.os === "windows" ? `$env:${name}="${value}"` : `export ${name}=${value}`);
+const line = (plan: Plan) => [...(plan.http ? ["http_proxy", "https_proxy"].map((name) => set(name, `http://${plan.host}:${plan.http}`)) : []), ...(plan.socks ? [set("all_proxy", `socks5://${plan.host}:${plan.socks}`)] : [])].join("\n");
 function All() {
   void load();
   type Row = { id: string; plan?: Plan };

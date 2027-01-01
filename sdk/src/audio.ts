@@ -1,4 +1,5 @@
-// 声音：录音、有多响、有哪些设备、每个应用各自的音量。只有 Mac。
+// 声音：录音、有多响、有哪些设备、每个应用各自的音量。
+// Windows 上听电脑的声音、调应用音量，系统都不问用户；只录一个应用要 Windows 10 2004。
 // 听麦克风要 `microphone`，听电脑或某个应用要 `audio.system`，换设备调音量要 `audio.control`，调别的应用要 `audio.mix`。前两项和最后一项第一次用时 Atlas 会问，然后系统还会再问一次。
 import { call, why } from "./host";
 import { type Job, job, listen, type Showing, type Stop, tellJob } from "./job";
@@ -46,7 +47,7 @@ export interface Recording extends Job<Recorded> {
 export interface SoundDevice {
   id: string;
   name: string;
-  /** `bluetooth`、`built-in`、`usb`、`display`、`airplay`、`aggregate`（几台拼成的）、`other`。 */
+  /** `bluetooth`、`built-in`、`usb`、`display`、`airplay`、`aggregate`（几台拼成的）、`other`。Windows 上没有 `airplay` 和 `aggregate`。 */
   kind: string;
   /** 正在用。 */
   now: boolean;
@@ -72,7 +73,7 @@ export interface MixedApp {
   /** 没调成，写成话。 */
   failed?: string;
 }
-/** `volume` 1 是原来的音量，最大 2。`device` 空着就跟着系统。 */
+/** `volume` 1 是原来的音量，最大 2。`device` 空着就跟着系统。Windows 上最大是 1，也不能换设备，写了会带着 `failed`。 */
 export interface AppVolume { volume: number; muted: boolean; device: string }
 /** 只给写明能换的那几样。 */
 export const showing = <T extends object>(open: Stop): Showing<T> => Object.assign(() => open(), { set: (next: Partial<T>) => open.set(next) });
@@ -82,7 +83,7 @@ export const audio = {
   mics: () => job<{ id: string; name: string }[]>("audio.mics", {}),
   /** 正在用声音的应用，`playing` 是真的在出声。要 `apps.read`。 */
   apps: () => job<{ id: string; name: string; playing: boolean; hearing: boolean }[]>("audio.apps", {}),
-  /** 先把麦克风的权限要好，用户和系统都答应了才是 `true`。要 `microphone`。 */
+  /** 先把麦克风的权限要好，用户和系统都答应了才是 `true`。Windows 上系统不问，只看设置里的开关。要 `microphone`。 */
   allowMic: () => job<boolean>("audio.allowMic", {}),
   /**
    * 录音。边录边写进硬盘，断电、Atlas 关了、程序崩了，已经录的都在，下次用 `recover` 找回。

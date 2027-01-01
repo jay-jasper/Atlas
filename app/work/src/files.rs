@@ -140,7 +140,7 @@ fn write(data: &Value, roots: &Roots) -> Done {
     Ok(json!(path))
 }
 
-/// 做过的一步，撤销时倒着来。
+/// 记录里的一行。先写下要做什么再动手，所以只有最后一行说不准做没做，前面的都做完了。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Step {
@@ -148,55 +148,189 @@ enum Step {
     Moved(PathBuf, PathBuf),
     /// 新做出来的，撤销时移到废纸篓。
     Made(PathBuf),
+    /// 正要移到废纸篓，在里面叫什么系统做完才说。
+    Trashing(PathBuf),
+    /// 上一行没做成。
+    Not,
+    /// 这一批全做完了。
+    End,
+    /// 没做完的这一批已经告诉过工具。
+    Told,
 }
-/// 记在工具自己的数据文件夹里，Atlas 重开以后也能撤销。
-struct Book(PathBuf);
+/// 记在工具自己的数据文件夹里，Atlas 重开以后也能撤销，做到一半断电也行。
+struct Book {
+    file: fs::File,
+    id: String,
+    count: usize,
+}
+fn shelf(data: &Value) -> PathBuf {
+    PathBuf::from(data["home"].as_str().unwrap_or_default()).join("undo")
+}
+/// 保证这一行比后面动的文件先落盘。Mac 上不用等整块盘写完，快得多。
+fn settle(file: &fs::File) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    // SAFETY: 文件开着
+    if unsafe { libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(file), libc::F_BARRIERFSYNC) } == 0 {
+        return Ok(());
+    }
+    file.sync_data()
+}
 impl Book {
-    fn of(data: &Value) -> Self {
-        Self(PathBuf::from(data["home"].as_str().unwrap_or_default()).join("undo"))
-    }
-    fn note(&self, steps: &[Step]) -> Result<String, Trouble> {
-        fs::create_dir_all(&self.0)?;
-        let id = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |at| at.as_nanos()).to_string();
-        fs::write(self.0.join(&id), serde_json::to_vec(steps)?)?;
+    fn open(data: &Value) -> Result<Self, Trouble> {
+        let shelf = shelf(data);
+        fs::create_dir_all(&shelf)?;
         // 只留最近 50 批
-        let mut all: Vec<_> = fs::read_dir(&self.0)?.flatten().map(|one| one.path()).collect();
+        let mut all: Vec<_> = fs::read_dir(&shelf)?.flatten().map(|one| one.path()).collect();
         all.sort();
-        all.iter().rev().skip(50).for_each(|old| _ = fs::remove_file(old));
-        Ok(id)
+        all.iter().rev().skip(49).for_each(|old| _ = fs::remove_file(old));
+        let id = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |at| at.as_nanos()).to_string();
+        let file = fs::OpenOptions::new().read(true).append(true).create_new(true).open(shelf.join(&id))?;
+        // 正在做的锁着，程序没了锁自己就开：这样分得出正在做的和断掉的
+        file.lock()?;
+        Ok(Self { file, id, count: 0 })
     }
-    fn take(&self, id: &str) -> Result<Vec<Step>, Trouble> {
-        if id.is_empty() || !id.bytes().all(|c| c.is_ascii_digit()) {
-            return Err(Trouble("gone:undo".into()));
+    fn note(&mut self, step: &Step) -> Result<(), Trouble> {
+        let mut line = serde_json::to_vec(step)?;
+        line.push(b'\n');
+        self.file.write_all(&line)?;
+        settle(&self.file)?;
+        match step {
+            Step::Not => self.count -= 1,
+            Step::Moved(..) | Step::Made(_) | Step::Trashing(_) => self.count += 1,
+            Step::End | Step::Told => {}
         }
-        let file = self.0.join(id);
-        let steps = serde_json::from_slice(&fs::read(&file).map_err(|_| Trouble("gone:undo".into()))?)?;
-        fs::remove_file(file)?;
-        Ok(steps)
+        Ok(())
     }
+    /// 记下，再做；没做成就划掉。
+    fn doing<T>(&mut self, step: Step, run: impl FnOnce() -> Result<T, Trouble>) -> Result<T, Trouble> {
+        self.note(&step)?;
+        let done = run();
+        if done.is_err() {
+            self.note(&Step::Not)?;
+        }
+        done
+    }
+    fn moving(&mut self, from: &Path, to: &Path) -> Result<(), Trouble> {
+        self.doing(Step::Moved(from.into(), to.into()), || shift(from, to))
+    }
+    fn trashing(&mut self, path: &Path) -> Result<(), Trouble> {
+        match self.doing(Step::Trashing(path.into()), || Ok(trash(path)?))? {
+            Some(place) => self.note(&Step::Moved(path.into(), place)),
+            // Windows 不说放到了回收站的哪里，撤销不了
+            None => self.note(&Step::Not),
+        }
+    }
+    /// 返回撤销用的编号，什么都没动就没有。
+    fn close(mut self, data: &Value, work: &Work) -> Result<Option<String>, Trouble> {
+        if self.count == 0 {
+            drop(self.file);
+            _ = fs::remove_file(shelf(data).join(self.id));
+            return Ok(None);
+        }
+        // 中途叫停的，工具收不到编号，当作没做完，之后还问得到
+        if !work.stopped() {
+            self.note(&Step::End)?;
+        }
+        Ok(Some(self.id))
+    }
+}
+/// 改名。只差大小写的是它自己，系统的“移动”会说已经有了。
+fn shift(from: &Path, to: &Path) -> Result<(), Trouble> {
+    if same_file(from, to) { fs::rename(from, to)? } else { move_to(from, to)? }
+    Ok(())
+}
+fn there(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+fn same_file(from: &Path, to: &Path) -> bool {
+    from != to && from.parent() == to.parent() && name_of(from).to_lowercase() == name_of(to).to_lowercase() && there(to) && to.canonicalize().ok() == from.canonicalize().ok()
 }
 
-fn undo(steps: Vec<Step>) -> Done {
-    let mut missed = vec![];
-    // 互相换过名字的，原处还被另一个占着：先都挪开，再放回去
-    let taken: Vec<PathBuf> = steps.iter().filter_map(|step| if let Step::Moved(_, to) = step { Some(to.clone()) } else { None }).collect();
-    let mut waiting = vec![];
-    for (n, step) in steps.into_iter().enumerate().rev() {
+/// 记录读出来的样子。
+#[derive(Default)]
+struct Told {
+    /// 做过的，和它那一行从哪开始。
+    steps: Vec<(u64, Step)>,
+    ended: bool,
+    told: bool,
+    /// 写完整的到哪为止。
+    whole: u64,
+}
+fn read(file: &mut fs::File) -> Told {
+    use std::io::Read;
+    let (mut all, mut out, mut at) = (vec![], Told::default(), 0);
+    _ = file.read_to_end(&mut all);
+    for line in all.split_inclusive(|c| *c == b'\n') {
+        // 断电时最后一行可能只写了一半，那一步还没动手
+        let Ok(step) = serde_json::from_slice::<Step>(line) else { break };
         match step {
-            Step::Moved(from, to) if from != to && taken.contains(&from) => {
-                let between = fresh(&to.with_file_name(format!(".atlas-{n}-{}", name_of(&from))));
-                if move_to(&to, &between).is_ok() { waiting.push((from, between)) } else { missed.push(to) }
+            Step::Not => _ = out.steps.pop(),
+            Step::End => out.ended = true,
+            Step::Told => out.told = true,
+            Step::Moved(from, to) => {
+                if matches!(out.steps.last(), Some((_, Step::Trashing(path))) if *path == from) {
+                    out.steps.pop();
+                }
+                out.steps.push((at, Step::Moved(from, to)));
             }
+            step => out.steps.push((at, step)),
+        }
+        at += line.len() as u64;
+        out.whole = at;
+    }
+    out
+}
+/// 没在做、也没做完的那一批，最近的一个。说过一次就不再说，编号还能用。
+fn unfinished(data: &Value) -> Done {
+    let mut all: Vec<_> = fs::read_dir(shelf(data)).into_iter().flatten().flatten().map(|one| one.path()).collect();
+    all.sort();
+    for path in all.iter().rev() {
+        let Ok(mut file) = fs::OpenOptions::new().read(true).append(true).open(path) else { continue };
+        if file.try_lock().is_err() {
+            continue;
+        }
+        let book = read(&mut file);
+        if !book.ended && !book.told && !book.steps.is_empty() {
+            // 断电留下的半行先去掉，不然接在后面的也读不出来
+            file.set_len(book.whole)?;
+            Book { file, id: String::new(), count: 0 }.note(&Step::Told)?;
+            return Ok(json!({ "undo": name_of(path), "count": book.steps.len() }));
+        }
+    }
+    Ok(Value::Null)
+}
+
+/// 一步步倒着放回去，放回一步就把记录截短一行：撤销到一半断了，剩下的还能接着撤。
+fn undo(data: &Value) -> Done {
+    let gone = || Trouble("gone:undo".into());
+    let id = data["id"].as_str().filter(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_digit())).ok_or_else(gone)?;
+    let path = shelf(data).join(id);
+    let mut file = fs::OpenOptions::new().read(true).write(true).open(&path).map_err(|_| gone())?;
+    file.try_lock().map_err(|_| Trouble("failed:busy".into()))?;
+    let Told { steps, ended, .. } = read(&mut file);
+    if steps.is_empty() {
+        return Err(gone());
+    }
+    let (last, mut missed) = (steps.len() - 1, vec![]);
+    for (n, (at, step)) in steps.into_iter().enumerate().rev() {
+        let unsure = n == last && !ended;
+        match step {
+            // 还没动手，或者上次撤销时已经放回去了
+            Step::Moved(from, to) if unsure && !there(&to) && there(&from) => {}
+            // 跨磁盘搬到一半，两边都有：哪边是全的说不准，都留着
+            Step::Moved(from, to) if unsure && there(&to) && there(&from) && !same_file(&from, &to) => missed.push(to),
             // 原处又有了同名的，就不盖掉它
-            Step::Moved(from, to) => if move_to(&to, &fresh(&from)).is_err() { missed.push(to) },
-            Step::Made(path) => if trash(&path).is_err() { missed.push(path) },
+            Step::Moved(from, to) => if shift(&to, &if same_file(&to, &from) { from } else { fresh(&from) }).is_err() { missed.push(to) },
+            Step::Made(path) => if !(unsure && !there(&path)) && trash(&path).is_err() { missed.push(path) },
+            // 刚进废纸篓就断了，不知道在里面叫什么
+            Step::Trashing(path) => if !there(&path) { missed.push(path) },
+            Step::Not | Step::End | Step::Told => {}
         }
+        file.set_len(at)?;
+        settle(&file)?;
     }
-    for (from, between) in waiting {
-        if move_to(&between, &fresh(&from)).is_err() {
-            missed.push(between);
-        }
-    }
+    drop(file);
+    fs::remove_file(path)?;
     Ok(json!({ "missed": missed }))
 }
 
@@ -211,7 +345,7 @@ struct Plan {
 fn carry(data: &Value, roots: &Roots, copy: bool, work: &Work) -> Done {
     let plan: Vec<Plan> = serde_json::from_value(data["plan"].clone())?;
     let replace = data["same"] == "replace";
-    let (mut steps, mut done, mut failed) = (vec![], vec![], vec![]);
+    let (mut book, mut done, mut failed) = (Book::open(data)?, vec![], vec![]);
     let count = plan.len();
     // 同一批里互相换名字（甲改成乙、乙改成甲）：先都挪到临时名字，再改成新的
     let mut waiting: Vec<(PathBuf, PathBuf, PathBuf)> = vec![];
@@ -235,29 +369,22 @@ fn carry(data: &Value, roots: &Roots, copy: bool, work: &Work) -> Done {
                 return Err(Trouble("failed:intoItself".into()));
             }
             fs::create_dir_all(to.parent().ok_or_else(|| Trouble("failed:to".into()))?)?;
-            // 只差大小写的是它自己
-            let same_file = to.symlink_metadata().is_ok() && to.canonicalize().ok() == from.canonicalize().ok();
+            let same_file = same_file(&from, &to);
             if !copy && !same_file && taken.contains(&to) {
                 let between = fresh(&to.with_file_name(format!(".atlas-{n}-{}", name_of(&to))));
-                move_to(&from, &between)?;
+                book.moving(&from, &between)?;
                 waiting.push((from.clone(), between, to.clone()));
                 return Ok((from, to));
             }
-            if replace && to.symlink_metadata().is_ok() && !same_file {
-                if let Some(place) = trash(&to)? {
-                    steps.push(Step::Moved(to.clone(), place));
-                }
+            if replace && there(&to) && !same_file && to != from {
+                book.trashing(&to)?;
             }
             let to = if same_file && !copy { to } else { fresh(&to) };
             if copy {
-                copy_all(&from, &to, work)?;
-                steps.push(Step::Made(to.clone()));
-            } else if same_file {
-                fs::rename(&from, &to)?;
-                steps.push(Step::Moved(from.clone(), to.clone()));
+                // 抄到一半没抄成，抄出来的那半份不留
+                book.doing(Step::Made(to.clone()), || copy_all(&from, &to, work).inspect_err(|_| _ = if to.is_dir() && !to.is_symlink() { fs::remove_dir_all(&to) } else { fs::remove_file(&to) }))?;
             } else {
-                move_to(&from, &to)?;
-                steps.push(Step::Moved(from.clone(), to.clone()));
+                book.moving(&from, &to)?;
             }
             Ok((from, to))
         })();
@@ -271,12 +398,14 @@ fn carry(data: &Value, roots: &Roots, copy: bool, work: &Work) -> Done {
     }
     for (from, between, to) in waiting {
         let place = fresh(&to);
-        match move_to(&between, &place) {
-            Ok(()) => steps.push(Step::Moved(from, place)),
-            Err(_) => steps.push(Step::Moved(from, between)),
+        if let Err(trouble) = book.moving(&between, &place) {
+            // 挪不过去就放回原处，别留在临时名字上
+            _ = book.moving(&between, &fresh(&from));
+            done.retain(|one| one["from"] != json!(from));
+            failed.push(json!({ "path": from, "why": trouble.0 }));
         }
     }
-    let id = if steps.is_empty() { None } else { Some(Book::of(data).note(&steps)?) };
+    let id = book.close(data, work)?;
     Ok(json!({ "undo": id, "done": done, "failed": failed }))
 }
 fn copy_all(from: &Path, to: &Path, work: &Work) -> Result<(), Trouble> {
@@ -326,17 +455,20 @@ pub fn run(name: &str, data: Value, work: &Work) -> Done {
         "files.copy" => carry(&data, &roots, true, work),
         "files.move" => carry(&data, &roots, false, work),
         "files.trash" => {
-            let (mut steps, mut failed) = (vec![], vec![]);
+            let (mut book, mut failed) = (Book::open(&data)?, vec![]);
             for path in paths(&data) {
-                match roots.itself(path).and_then(|own| Ok((trash(&own)?, own))) {
-                    Ok((place, own)) => steps.extend(place.map(|place| Step::Moved(own, place))),
-                    Err(trouble) => failed.push(json!({ "path": path, "why": trouble.0 })),
+                if work.stopped() {
+                    break;
+                }
+                if let Err(trouble) = roots.itself(path).and_then(|own| book.trashing(&own)) {
+                    failed.push(json!({ "path": path, "why": trouble.0 }));
                 }
             }
-            let id = if steps.is_empty() { None } else { Some(Book::of(&data).note(&steps)?) };
+            let id = book.close(&data, work)?;
             Ok(json!({ "undo": id, "failed": failed }))
         }
-        "files.undo" => undo(Book::of(&data).take(data["id"].as_str().unwrap_or_default())?),
+        "files.undo" => undo(&data),
+        "files.unfinished" => unfinished(&data),
         // 同一种文件图标一样，工具自己按扩展名合并好了再问
         "files.icons" => {
             let all: Vec<PathBuf> = paths(&data).map(|path| roots.itself(path)).collect::<Result<_, _>>()?;
@@ -417,6 +549,92 @@ mod tests {
         assert_eq!((fs::read_to_string(at("a")).unwrap(), fs::read_to_string(at("b")).unwrap()), ("B".into(), "A".into()));
         ask(&base, "files.undo", json!({ "id": done["undo"] })).unwrap();
         assert_eq!((fs::read_to_string(at("a")).unwrap(), fs::read_to_string(at("b")).unwrap()), ("A".into(), "B".into()));
+    }
+
+    /// 停在记录的每一行：那一行写下了但还没动手，和动了手但没写下一行，都放得回去。
+    #[test]
+    fn undoes_from_any_point() {
+        let whole = |base: &Path| {
+            let at = |rest: &str| base.join(rest);
+            fs::create_dir_all(at("to")).unwrap();
+            for name in ["a", "b", "c", "case"] {
+                fs::write(at(name), name).unwrap();
+            }
+            // 互相换名字，搬进文件夹，只改大小写
+            json!({ "plan": [{ "from": at("a"), "to": at("b") }, { "from": at("b"), "to": at("a") }, { "from": at("c"), "into": at("to") }, { "from": at("case"), "to": at("CASE") }] })
+        };
+        let now = |base: &Path| {
+            let mut all: Vec<String> = fs::read_dir(base).unwrap().flatten().filter(|one| one.path().is_file()).map(|one| format!("{}={}", one.file_name().to_string_lossy(), fs::read_to_string(one.path()).unwrap())).collect();
+            all.sort();
+            all
+        };
+        for stop in 1..=6 {
+            for acted in [false, true] {
+                let (_keep, base) = scratch(&format!("work-half{stop}{acted}"));
+                let plan = whole(&base);
+                // 先整个做一遍，看记录里有哪几行，再从头照着做到第 `stop` 行
+                let done = ask(&base, "files.move", plan).unwrap();
+                assert_eq!(done["failed"], json!([]));
+                let book = shelf(&json!({ "home": base.join("home") })).join(done["undo"].as_str().unwrap());
+                let lines: Vec<String> = fs::read_to_string(&book).unwrap().lines().map(str::to_owned).collect();
+                assert_eq!(lines.len(), 7, "{lines:?}");
+                ask(&base, "files.undo", json!({ "id": done["undo"] })).unwrap();
+                assert_eq!(now(&base), ["a=a", "b=b", "c=c", "case=case"]);
+                fs::write(&book, lines[..stop].join("\n") + "\n{\"mov").unwrap();
+                for line in &lines[..stop - usize::from(!acted)] {
+                    let Step::Moved(from, to) = serde_json::from_str(line).unwrap() else { panic!("{line}") };
+                    shift(&from, &to).unwrap();
+                }
+                let half = ask(&base, "files.unfinished", json!({})).unwrap();
+                assert_eq!(half, json!({ "undo": done["undo"], "count": stop }));
+                assert_eq!(ask(&base, "files.unfinished", json!({})).unwrap(), Value::Null, "只说一次");
+                assert_eq!(ask(&base, "files.undo", json!({ "id": half["undo"] })).unwrap()["missed"], json!([]));
+                assert_eq!(now(&base), ["a=a", "b=b", "c=c", "case=case"], "停在第 {stop} 行，动手了：{acted}");
+            }
+        }
+    }
+
+    #[test]
+    fn undoing_can_stop_halfway_too() {
+        let (_keep, base) = scratch("work-half-undo");
+        let at = |rest: &str| base.join(rest);
+        fs::create_dir_all(at("to")).unwrap();
+        for name in ["a", "b"] {
+            fs::write(at(name), name).unwrap();
+        }
+        let done = ask(&base, "files.move", json!({ "plan": [{ "from": at("a"), "into": at("to") }, { "from": at("b"), "into": at("to") }] })).unwrap();
+        // 第二个已经放回去了，记录还没来得及截短
+        fs::rename(at("to/b"), at("b")).unwrap();
+        let book = at("home/undo").join(done["undo"].as_str().unwrap());
+        let text = fs::read_to_string(&book).unwrap();
+        fs::write(&book, text.lines().take(2).collect::<Vec<_>>().join("\n") + "\n").unwrap();
+        assert_eq!(ask(&base, "files.undo", json!({ "id": done["undo"] })).unwrap()["missed"], json!([]));
+        assert_eq!((fs::read_to_string(at("a")).unwrap(), fs::read_to_string(at("b")).unwrap()), ("a".into(), "b".into()));
+    }
+
+    #[test]
+    fn a_half_copied_one_is_not_put_over_the_whole_one() {
+        let (_keep, base) = scratch("work-half-copy");
+        let at = |rest: &str| base.join(rest);
+        fs::create_dir_all(at("home/undo")).unwrap();
+        fs::write(at("whole"), "whole").unwrap();
+        fs::write(at("part"), "wh").unwrap();
+        fs::write(at("home/undo/1"), serde_json::to_string(&Step::Moved(at("whole"), at("part"))).unwrap() + "\n").unwrap();
+        assert_eq!(ask(&base, "files.undo", json!({ "id": "1" })).unwrap()["missed"], json!([at("part")]));
+        assert_eq!(fs::read_to_string(at("whole")).unwrap(), "whole");
+    }
+
+    #[test]
+    fn the_one_being_done_is_not_unfinished() {
+        let (_keep, base) = scratch("work-running");
+        let data = json!({ "home": base.join("home") });
+        let mut book = Book::open(&data).unwrap();
+        book.note(&Step::Made(base.join("x"))).unwrap();
+        assert_eq!(unfinished(&data).unwrap(), Value::Null);
+        let id = book.id.clone();
+        assert_eq!(undo(&json!({ "home": base.join("home"), "id": id })), Err(Trouble("failed:busy".into())));
+        drop(book);
+        assert_eq!(unfinished(&data).unwrap()["undo"], json!(id));
     }
 
     #[test]

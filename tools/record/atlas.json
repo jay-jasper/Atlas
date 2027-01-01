@@ -9,8 +9,8 @@
     "en": "Record an area, a window or the whole screen, then edit it with automatic zooms"
   },
   "about": {
-    "zh": "按快捷键，屏幕上摆出上次框的那块，下面一条能换成窗口或整屏、挑麦克风和摄像头，看得到麦克风有没有声音。按回车开始，倒计时的时候按 Esc 还能反悔。\n\n只录一个窗口时，它被别的窗口挡住、被挪走都照样录，也能带上摄像头。中途可以暂停、记章节，说错了就重来，不要的那段进废纸篓，找得回来。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n剪辑台里，中间哪段不要就剪掉，没动静的停顿一键收紧，慢的地方快放；点过的地方自动放大，光标画大一点，再换个背景。预览有声音，原来的录像不动，成片存在旁边。\n\n摄像头单独存一份，录完还能换地方、换大小、换形状，或者藏起一段。电脑的声音和麦克风各调各的。不想让人看到的地方，遮住一块，模糊或者实色都行。\n\n录过的都在录像库里，随时回去再剪。",
-    "en": "Press the shortcut and the last area you recorded is laid out on screen. A small bar lets you switch to a window or the whole screen and pick a microphone and camera, with a live level so you know it’s working. Press Return to start. During the countdown, Esc still calls it off.\n\nA single window keeps recording even when it’s covered or moved, and you can add your camera to it. Pause, add chapters or start over as you go. Takes you discard go to the Trash, so you can get them back.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nIn the editor, cut out any part you don’t want, tighten silent pauses in one click and speed up the slow bits. It zooms in where you clicked, enlarges the pointer and changes the backdrop. The preview has sound, the original stays untouched and the finished video is saved next to it.\n\nThe camera is saved separately, so you can move it, resize it, change its shape or hide it for a while afterwards. Computer audio and your microphone each have their own volume. Cover anything private with a blur or a solid color.\n\nEverything you’ve recorded is in the library, ready to edit again."
+    "zh": "按快捷键，屏幕上摆出上次框的那块，下面一条能换成窗口或整屏、挑麦克风，看得到麦克风有没有声音。按回车开始，倒计时的时候按 Esc 还能反悔。\n\n只录一个窗口时，它被别的窗口挡住、被挪走都照样录。中途可以暂停、记章节，说错了就重来，不要的那段还找得回来。\n\n录像边录边存，断电或者程序退出，前面的也还在。\n\n剪辑台里，中间哪段不要就剪掉，没动静的停顿一键收紧，慢的地方快放；点过的地方自动放大，光标画大一点，再换个背景。预览有声音，原来的录像不动，成片存在旁边。\n\n在 Mac 上能带上摄像头，单独存一份，录完还能换地方、换大小、换形状，或者藏起一段。电脑的声音和麦克风各调各的。不想让人看到的地方，遮住一块，模糊或者实色都行。\n\n录过的都在录像库里，随时回去再剪。",
+    "en": "Press the shortcut and the last area you recorded is laid out on screen. A small bar lets you switch to a window or the whole screen and pick a microphone, with a live level so you know it’s working. Press Return to start. During the countdown, Esc still calls it off.\n\nA single window keeps recording even when it’s covered or moved. Pause, add chapters or start over as you go. You can get back takes you discard.\n\nThe file is saved while you record, so a power cut doesn’t lose what came before.\n\nIn the editor, cut out any part you don’t want, tighten silent pauses in one click and speed up the slow bits. It zooms in where you clicked, enlarges the pointer and changes the backdrop. The preview has sound, the original stays untouched and the finished video is saved next to it.\n\nOn a Mac you can add your camera. It’s saved separately, so you can move it, resize it, change its shape or hide it for a while afterwards. Computer audio and your microphone each have their own volume. Cover anything private with a blur or a solid color.\n\nEverything you’ve recorded is in the library, ready to edit again."
   },
   "version": "1.0.0",
   "atlasApi": "1.5",
@@ -18,7 +18,8 @@
   "color": "red",
   "logo": "assets/logo.svg",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "looks": [
     {
@@ -317,16 +318,16 @@
   ],
   "permissions": {
     "program": {
-      "zh": "录屏幕、声音，你选了才录麦克风和摄像头；列出“图片/Atlas”里的录像，把剪好的存在旁边",
-      "en": "Records the screen and sound, plus the microphone and camera if you choose them. Lists the videos in Pictures/Atlas and saves edited ones next to them"
+      "zh": "录屏幕、声音，你选了才录麦克风，在 Mac 上还有摄像头；列出“图片/Atlas”里的录像，把剪好的存在旁边",
+      "en": "Records the screen and sound, plus the microphone if you choose it, and the camera on a Mac. Lists the videos in Pictures/Atlas and saves edited ones next to them"
     },
     "tools.open": {
       "zh": "把录像交给视频处理，转 GIF 或者压小",
       "en": "Hands a recording to Video tools to make a GIF or shrink it"
     },
     "selection.read": {
-      "zh": "剪你在访达里选中的录像",
-      "en": "Edits the recording you selected in Finder"
+      "zh": "剪你选中的录像",
+      "en": "Edits the recording you selected"
     }
   }
 }

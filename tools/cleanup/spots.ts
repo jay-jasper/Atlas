@@ -1,9 +1,10 @@
 // “系统数据”里认得出的东西：是什么、谁的、能不能动、要动该去哪动。只有字和位置，量和清都在 Atlas 那边。
 import { say } from "atlas-sdk";
-import type { Found, Kind } from "./data";
+import { type Found, type Kind, windows } from "./data";
+import { onWindows, spotsOnWindows, watchedOnWindows } from "./windows";
 
-const again = () => say("下次用到时自动重新下载", "Downloads again the next time it’s needed");
-const kept = () => say("它存下来的图片和网页，为了打开快一点", "Images and pages it keeps so things open faster");
+export const again = () => say("下次用到时自动重新下载", "Downloads again the next time it’s needed");
+export const kept = () => say("它存下来的图片和网页，为了打开快一点", "Images and pages it keeps so things open faster");
 const finder = () => say("在访达里打开，看过再决定", "Open it in Finder and look before deciding");
 
 export interface Clearable {
@@ -17,8 +18,13 @@ export interface Clearable {
   /** 能清，但重来一次麻烦，不替用户勾。 */
   ask?: boolean;
 }
+export interface Watched { id: string; name: string; what: string; paths: string[] }
 /** 能清的缓存。编号是 Atlas 认得的，在哪、谁开着就不清都由 Atlas 定，见 `app/work/src/scan/caches.rs`。 */
-export const clearable = (): Clearable[] => [
+export const clearable = () => (windows() ? onWindows() : onMac());
+/** 清理页里只告诉用户占了多少，不给删。 */
+export const watched = () => (windows() ? watchedOnWindows() : watchedOnMac());
+
+const onMac = (): Clearable[] => [
   { id: "derived", kind: "dev", name: say("Xcode 的编译结果", "Xcode build results"), of: say("Xcode 每次编译留下的中间文件", "Files Xcode leaves behind after each build"), what: say("下次编译要从头来，会慢一次", "The next build starts from scratch") },
   { id: "support", kind: "dev", name: say("旧 iPhone 系统的调试文件", "Debug files for old iOS versions"), of: say("Xcode 从你的 iPhone 上拷来的系统文件，调试时用", "System files Xcode copied from your iPhone for debugging"), what: say("再插上那台 iPhone 时重新拷一次，要几分钟", "Copied again when you connect that iPhone, which takes a few minutes") },
   { id: "simulator", kind: "sim", name: say("iPhone 仿真环境的缓存", "iPhone Simulator cache"), of: say("仿真的 iPhone 启动时攒下的", "Built up when a simulated iPhone starts"), what: say("下次启动会慢一点，里面装的应用不动", "Starts a little slower next time. Installed apps stay") },
@@ -44,8 +50,7 @@ export const clearable = (): Clearable[] => [
   { id: "spotify", kind: "cache", name: say("Spotify 的缓存", "Spotify cache"), of: kept(), what: say("听过的歌重新加载，下载到本机的歌可能要重新下载", "Songs stream again. Songs you downloaded may need downloading again"), ask: true },
   { id: "reports", kind: "logs", name: say("崩溃报告", "Crash reports"), of: say("应用出错退出时系统写的报告", "Reports macOS writes when an app crashes"), what: say("排查以前的崩溃时会用到，平时没用", "Only useful for looking into past crashes") },
 ];
-/** 清理页里只告诉用户占了多少，不给删。 */
-export const watched = (): { id: string; name: string; what: string; paths: string[] }[] => [
+const watchedOnMac = (): Watched[] => [
   { id: "backup", name: say("iPhone 和 iPad 的备份", "iPhone and iPad backups"), what: say("删了就没有备份了。要删到访达里那台设备的页面删", "Deleting them leaves you with no backup. Manage them in Finder, on the device’s page"), paths: ["~/Library/Application Support/MobileSync/Backup"] },
   { id: "docker", name: say("Docker 的镜像和数据", "Docker images and data"), what: say("里面可能有你的数据库。用 docker system df 看，用 docker system prune 清", "May hold your databases. Check with docker system df and clean with docker system prune"), paths: ["~/Library/Containers/com.docker.docker/Data/vms"] },
   { id: "wechat", name: say("微信的聊天文件", "WeChat files"), what: say("是聊天记录，删了找不回来。到微信设置里清", "These are your chats and can’t be recovered. Clean them up in WeChat’s settings"), paths: ["~/Library/Containers/com.tencent.xinWeChat/Data"] },
@@ -56,6 +61,9 @@ export const watched = (): { id: string; name: string; what: string; paths: stri
 export type Spot = Pick<Found, "id" | "kind" | "level" | "name" | "what" | "how" | "paths" | "command" | "clean">;
 export const spots = (): Spot[] => [
   ...clearable().map((one): Spot => ({ id: one.id, kind: one.kind, level: one.ask ? "judge" : "free", name: one.name, what: one.of, how: one.what, paths: [`cache:${one.id}`], clean: one.id })),
+  ...(windows() ? spotsOnWindows() : spotsOnMac()),
+];
+const spotsOnMac = (): Spot[] => [
   // 缓存和日志
   { id: "caches", kind: "cache", level: "judge", name: say("其他应用的缓存", "Other apps’ caches"), what: say("各个应用自己存的，多半能重建，也有应用把要紧的放在这里", "Kept by each app. Most of it rebuilds, but some apps put things here that don’t"), how: say("先退出那个应用，再到它的设置里清", "Quit the app first, or clear it in the app’s own settings"), paths: ["~/Library/Caches"] },
   { id: "syscaches", kind: "cache", level: "keep", name: say("系统的缓存", "System caches"), what: say("macOS 和后台程序共用的", "Shared by macOS and background programs"), how: say("系统会自己收拾，不用管", "macOS tidies this up itself"), paths: ["/Library/Caches"] },

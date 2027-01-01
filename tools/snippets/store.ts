@@ -1,6 +1,6 @@
 // 片段存在数据库里。这里管存、找、删，不管界面。
 import { db, say, sync, type SyncChange, type SyncItem, type Value } from "atlas-sdk";
-import { signal } from "nsh";
+import { platform, signal } from "nsh";
 import type { Incoming } from "./imports";
 
 export interface Snippet {
@@ -28,6 +28,23 @@ export type Draft = Pick<Snippet, "name" | "body" | "keyword" | "tags" | "apps">
 export const EMPTY: Draft = { name: "", body: "", keyword: "", tags: "", apps: "", rich: false, cased: false };
 export const draftOf = ({ name, body, keyword, tags, apps, rich, cased }: Pick<Snippet, keyof Draft>): Draft => ({ name, body, keyword, tags, apps, rich: rich === 1, cased: cased === 1 });
 export const appsOf = (s: { apps: string }) => s.apps.split("\n").filter(Boolean);
+
+/** Windows 上应用的编号是 `outlook.exe`，或者带 `!` 的商店应用；Mac 上是 `com.apple.mail`。 */
+const ofWindows = (id: string) => id.toLowerCase().endsWith(".exe") || id.includes("!");
+/** 限定的应用里，这个系统上的那几个。 */
+export const appsHere = (s: { apps: string }, windows = platform.os === "windows") => appsOf(s).filter((id) => ofWindows(id) === windows);
+/**
+ * 交给 Atlas 听的缩写。限定的全是另一个系统的应用，是同步过来的：在这里哪个应用都对不上，就不限定，不然它永远不展开。
+ * 同一个缩写有好几条、靠应用分开的，不限定会分不清，照旧。
+ */
+export function triggersOf(list: Snippet[], windows = platform.os === "windows"): { id: string; text: string; apps?: string[] }[] {
+  const count = new Map<string, number>();
+  for (const s of list) if (s.keyword) count.set(plain(s.keyword), (count.get(plain(s.keyword)) ?? 0) + 1);
+  return list.filter((s) => s.keyword).map((s) => {
+    const free = appsHere(s, windows).length === 0 && count.get(plain(s.keyword)) === 1;
+    return { id: s.id, text: s.keyword, ...(s.apps && !free && { apps: appsOf(s) }) };
+  });
+}
 
 export const LONGEST = 65_000;
 const DAY = 86_400_000;

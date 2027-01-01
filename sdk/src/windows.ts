@@ -92,7 +92,7 @@ export interface SomeWindow {
   title: string;
   /** 应用的小图标。 */
   icon: string;
-  /** 就在眼前、应用隐藏了、最小化了、在别的桌面、全屏；`empty` 是开着却没有窗口的应用，切过去就是打开它。 */
+  /** 就在眼前、应用隐藏了、最小化了、在别的桌面、全屏；`empty` 是开着却没有窗口的应用，切过去就是打开它。Windows 上只有 `here`、`minimized`、`away`。 */
   spot: "here" | "hidden" | "minimized" | "away" | "full" | "empty";
   /** 标题和应用名的原文、全拼、首字母，一行一样，都是小写。 */
   find: string;
@@ -108,7 +108,7 @@ export interface PanelSkin {
   dark: boolean;
 }
 export interface SwitcherOptions {
-  /** 按住哪个键再按 Tab。`cmd` 代替系统自己的 `⌘Tab`；面板没开着、正在输密码时，还是系统的。 */
+  /** 按住哪个键再按 Tab。`cmd` 代替系统自己的 `⌘Tab`；Windows 上 `alt` 代替系统的 Alt+Tab，`cmd` 是 Win+Tab；面板没开着、正在输密码时，还是系统的。 */
   key: "alt" | "cmd";
   /** 不列的应用。 */
   ignore?: string[];
@@ -116,7 +116,7 @@ export interface SwitcherOptions {
   yield?: string[];
   /** 也列别的桌面和全屏的，默认列。 */
   away?: boolean;
-  /** 也列开着却没有窗口的应用，默认列。 */
+  /** 也列开着却没有窗口的应用，默认列。只有 Mac。 */
   bare?: boolean;
   /** 鼠标指到就选中，默认是。 */
   point?: boolean;
@@ -136,16 +136,16 @@ export const windows = {
   /**
    * 按住 `⌥` 或 `⌘` 按 Tab 换窗口：列窗口、小图、打字筛选、关掉，都由 Atlas 做。窗口叫什么、用户打了什么都不告诉工具，还记得上次打这几个字选了谁。
    * 叫它就停，`set` 换设置。系统没给“辅助功能”权限时会带用户去开，开了就接着。小图要系统让 Atlas 录屏，见 `screen.access`。
-   * 要 `windows.switcher`，同时只有一份，只有 Mac。
+   * 要 `windows.switcher`，同时只有一份。Windows 上最前面是管理员身份的窗口时，出来的是系统自己的。
    */
   switcher: async (options: SwitcherOptions, onEnd?: (why: string) => void): Promise<Showing<SwitcherOptions>> => showing(await listen("windows.switcher", { now: options }, heardAccess, onEnd)),
   /** 鼠标停在程序坞图标上列出它的窗口、再点一次就隐藏，两样各自开。指着谁不告诉工具。叫它就停，`set` 换设置。要 `windows.dock`，只有 Mac。 */
   dock: async (options: DockOptions, onEnd?: (why: string) => void): Promise<Showing<DockOptions>> => showing(await listen("windows.dock", { now: options }, heardAccess, onEnd)),
-  /** 列一次全部窗口，最近用过的在前，给自己画单子用。最多等 1.5 秒，没回话的应用先跳过。要 `windows.control`，只有 Mac。 */
+  /** 列一次全部窗口，最近用过的在前，给自己画单子用。最多等 1.5 秒，没回话的应用先跳过。要 `windows.control`。 */
   all: (options: { ignore?: string[]; away?: boolean; bare?: boolean } = {}) => job<SomeWindow[]>("windows.all", options),
-  /** 切到 `all` 里的一个，在别的桌面就换过去。先收起自己的面板。要 `windows.control`，只有 Mac。 */
+  /** 切到 `all` 里的一个，在别的桌面就换过去。先收起自己的面板。要 `windows.control`。 */
   go: (id: number) => job<true>("windows.go", { id }),
-  /** 关掉 `all` 里的一个。没存的应用会自己问；别的桌面上的关不了，抛错。要 `windows.control`，只有 Mac。 */
+  /** 关掉 `all` 里的一个。没存的应用会自己问；别的桌面上的关不了，抛错。要 `windows.control`。 */
   close: (id: number) => job<true>("windows.close", { id }),
   /** 用户正在用的窗口。 */
   front: () => call<FrontWindow>("windows.front"),

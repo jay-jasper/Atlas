@@ -1,5 +1,10 @@
 // “系统数据”拆开以后：分成几段、各占多少、怎么说。
 import { say } from "atlas-sdk";
+import { platform } from "nsh";
+
+export const windows = () => platform.os === "windows";
+/** 第二页叫什么。Windows 的“存储”里没有“系统数据”这一项。 */
+export const inside = () => (windows() ? say("占地方的都是什么", "What’s taking up space") : say("系统数据里有什么", "What’s in System Data"));
 
 export const KINDS = ["cache", "logs", "system", "sim", "dev", "pkg", "vm", "model", "backup", "app", "other"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -53,4 +58,4 @@ export function ago(at: number, now = Date.now()): string {
   return days < 1 ? say("今天动过", "Changed today") : days < 60 ? say(`${days} 天没动过`, `Unchanged for ${days} days`) : days < 730 ? say(`${Math.round(days / 30)} 个月没动过`, `Unchanged for ${Math.round(days / 30)} months`) : say(`${Math.floor(days / 365)} 年没动过`, `Unchanged for ${Math.floor(days / 365)} years`);
 }
 export const clockOf = (at: number) => `${new Date(at).getHours()}:${String(new Date(at).getMinutes()).padStart(2, "0")}`;
-export const tilde = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
+export const tilde = (path: string) => path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, "~");

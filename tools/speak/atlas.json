@@ -1,26 +1,155 @@
 {
   "id": "atlas.speak",
-  "name": { "zh": "朗读", "en": "Read aloud" },
-  "summary": { "zh": "选中文字就念，能排队、调速、一句一句跳；用系统自带的声音，不联网", "en": "Reads what you select. Queue it, change the speed and skip by sentence, with the voices already on your Mac" },
+  "name": {
+    "zh": "朗读",
+    "en": "Read aloud"
+  },
+  "summary": {
+    "zh": "选中文字就念，能排队、调速、一句一句跳；用系统自带的声音，不联网",
+    "en": "Reads what you select. Queue it, change the speed and skip by sentence, with the voices that came with your computer"
+  },
   "about": {
     "zh": "选中文字就念，适合校对，或者让眼睛歇一会儿。几段可以排队，调快调慢，一句一句跳。\n\n用系统自带的声音，不联网。",
-    "en": "Select text and listen, whether you’re proofreading or resting your eyes. Queue several pieces, change the speed and skip sentence by sentence.\n\nIt uses the voices that come with macOS and never goes online."
+    "en": "Select text and listen, whether you’re proofreading or resting your eyes. Queue several pieces, change the speed and skip sentence by sentence.\n\nIt uses the voices that come with your computer and never goes online."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "speech",
-  "platforms": ["macos"],
+  "platforms": [
+    "macos",
+    "windows"
+  ],
   "color": "blue",
   "commands": [
-    { "id": "read", "title": { "zh": "朗读选中的文字", "en": "Read the selection aloud" }, "accepts": ["text"], "icon": "assets/read.svg", "keywords": ["speak", "say", "tts", "voice", "朗读", "念", "听"] },
-    { "id": "add", "title": { "zh": "把选中的加进朗读队列", "en": "Add the selection to the reading queue" }, "hotkey": "alt+cmd+l", "accepts": ["text"], "icon": "assets/add.svg", "keywords": ["speak", "queue", "朗读", "排队", "队列"] },
-    { "id": "clip", "title": { "zh": "朗读剪贴板", "en": "Read the clipboard aloud" }, "icon": "assets/clip.svg", "keywords": ["speak", "clipboard", "朗读"] },
-    { "id": "pause", "title": { "zh": "朗读：暂停或接着念", "en": "Pause or resume reading" }, "icon": "assets/pause.svg", "keywords": ["speak", "pause", "暂停"] },
-    { "id": "stop", "title": { "zh": "停止朗读", "en": "Stop reading" }, "icon": "assets/stop.svg", "keywords": ["speak", "stop", "停"] },
-    { "id": "show", "title": { "zh": "正在朗读", "en": "Now reading" }, "mode": "view", "search": false, "icon": "assets/read.svg", "keywords": ["speak", "queue", "朗读", "队列", "语速"] }
+    {
+      "id": "read",
+      "title": {
+        "zh": "朗读选中的文字",
+        "en": "Read the selection aloud"
+      },
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/read.svg",
+      "keywords": [
+        "speak",
+        "say",
+        "tts",
+        "voice",
+        "朗读",
+        "念",
+        "听"
+      ]
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "把选中的加进朗读队列",
+        "en": "Add the selection to the reading queue"
+      },
+      "hotkey": "alt+cmd+l",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/add.svg",
+      "keywords": [
+        "speak",
+        "queue",
+        "朗读",
+        "排队",
+        "队列"
+      ],
+      "platforms": [
+        "macos"
+      ]
+    },
+    {
+      "id": "add",
+      "title": {
+        "zh": "把选中的加进朗读队列",
+        "en": "Add the selection to the reading queue"
+      },
+      "hotkey": "ctrl+alt+l",
+      "accepts": [
+        "text"
+      ],
+      "icon": "assets/add.svg",
+      "keywords": [
+        "speak",
+        "queue",
+        "朗读",
+        "排队",
+        "队列"
+      ],
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "clip",
+      "title": {
+        "zh": "朗读剪贴板",
+        "en": "Read the clipboard aloud"
+      },
+      "icon": "assets/clip.svg",
+      "keywords": [
+        "speak",
+        "clipboard",
+        "朗读"
+      ]
+    },
+    {
+      "id": "pause",
+      "title": {
+        "zh": "朗读：暂停或接着念",
+        "en": "Pause or resume reading"
+      },
+      "icon": "assets/pause.svg",
+      "keywords": [
+        "speak",
+        "pause",
+        "暂停"
+      ]
+    },
+    {
+      "id": "stop",
+      "title": {
+        "zh": "停止朗读",
+        "en": "Stop reading"
+      },
+      "icon": "assets/stop.svg",
+      "keywords": [
+        "speak",
+        "stop",
+        "停"
+      ]
+    },
+    {
+      "id": "show",
+      "title": {
+        "zh": "正在朗读",
+        "en": "Now reading"
+      },
+      "mode": "view",
+      "search": false,
+      "icon": "assets/read.svg",
+      "keywords": [
+        "speak",
+        "queue",
+        "朗读",
+        "队列",
+        "语速"
+      ]
+    }
   ],
   "permissions": {
-    "selection.read": { "zh": "读你选中的文字", "en": "Reads the text you selected" },
-    "clipboard.read": { "zh": "念剪贴板里的文字，只在你叫它念的时候读", "en": "Reads the clipboard aloud, only when you ask" }
+    "selection.read": {
+      "zh": "读你选中的文字",
+      "en": "Reads the text you selected"
+    },
+    "clipboard.read": {
+      "zh": "念剪贴板里的文字，只在你叫它念的时候读",
+      "en": "Reads the clipboard aloud, only when you ask"
+    }
   }
 }

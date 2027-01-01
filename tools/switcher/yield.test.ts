@@ -7,5 +7,6 @@ test("装了的在前，没装的也有名字，自己加的认编号", () => {
   expect([here.map((one) => one.name), missing.map((one) => one.name)]).toEqual([["Parallels Desktop"], ["UTM", "a.b"]]);
 });
 test("清单里默认的每一个都有名字", () => {
-  expect(manifest.settings.find((one) => one.id === "yield")!.default as unknown).toEqual(Object.keys(NAMES));
+  // Mac 和 Windows 各有一份
+  expect(manifest.settings.filter((one) => one.id === "yield").flatMap((one) => one.default as unknown as string[])).toEqual(Object.keys(NAMES));
 });

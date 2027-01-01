@@ -38,11 +38,11 @@ GROUPS = [
     ("应用和进程", "apps processes"), ("这台电脑", "system input"), ("窗口和屏幕上的东西", "windows overlay =closePanel"),
     ("剪贴板和文字", "clipboard queue triggers selection =insert =copyText =results"),
     ("AI 和编程助手", "ai agents"), ("浏览器、信息、访达菜单", "browser links messages menus"),
-    ("告诉用户", "activity notify menuBar widget =toast =ask =setProblem =working"),
+    ("告诉用户", "activity notify schedule menuBar widget =toast =ask =setProblem =working"),
     ("存东西", "db sync =setting =changeSetting =saveSetting"), ("命令和别的工具", "commands tools =openCommand =openWindow"),
 ]
 # 开发包自己在背后用的，工具不用管
-INSIDE = set("tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
+INSIDE = set("schedule.done tool.ready tool.alive tool.left ui.set ui.key ui.window ui.look ui.card ui.open ui.guide ui.progress job.stop settings.all settings.list settings.apps settings.addApps files.inside files.enough secrets.answer clipboard.status".split())
 trouble = []
 
 

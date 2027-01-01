@@ -1144,11 +1144,15 @@ final class Bar: NSVisualEffectView {
         (words.font, words.textColor, words.isHidden) = (.systemFont(ofSize: 12), .white, true)
 
         let undo = icon("arrow.uturn.backward", "⌘Z", say("撤销", "Undo")) { send("undo") }
-        let handy: [NSView] = Bar.front.compactMap { key in places.first { $0.key == String(key) } }.map(goal)
-        let first = row(front.map(\.button) + [moreTools, hair(), undo, hair(), only] + handy + [moreGoals, main { send("c") }])
+        // 一样样加，不写成一长串：旧一点的 Xcode 推不出这么长的式子是什么类型，CI 上编不过
+        var parts: [NSView] = front.map(\.button)
+        parts += [moreTools, hair(), undo, hair(), only] as [NSView]
+        for key in Bar.front { if let place = places.first(where: { $0.key == String(key) }) { parts.append(goal(place)) } }
+        parts += [moreGoals, main { send("c") }] as [NSView]
+        let first: NSStackView = row(parts)
         first.setCustomSpacing(8, after: moreGoals)
         let stack = NSStackView(views: [first, extraTools, extraGoals, paints, words])
-        (stack.orientation, stack.alignment, stack.spacing) = (.vertical, .leading, 4)
+        (stack.orientation, stack.alignment, stack.spacing) = (NSUserInterfaceLayoutOrientation.vertical, NSLayoutConstraint.Attribute.leading, 4)
         stack.edgeInsets = NSEdgeInsets(top: 5, left: 6, bottom: 5, right: 6)
         fill(stack)
         words.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -16).isActive = true

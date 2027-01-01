@@ -5,7 +5,7 @@ import { quit as quitProgram, slow } from "./stats";
 
 export interface RunningApp {
   pid: number;
-  /** 系统给应用的编号，例如 `com.apple.Safari`。 */
+  /** 系统给应用的编号，例如 `com.apple.Safari`；Windows 上是小写的程序名 `outlook.exe`，商店应用带 `!`。 */
   id: string;
   name: string;
   path: string;
@@ -161,7 +161,7 @@ export interface Process {
 /** 终端里的一个程序。后三样是 tmux、WezTerm、kitty 自己的联系地址（`TMUX`、`WEZTERM_UNIX_SOCKET`、`KITTY_LISTEN_ON`），知道就写。 */
 export interface TerminalPlace { pid: number; tmux?: string; wezterm?: string; kitty?: string }
 
-/** 请它退出，最多等五秒，返回退了没有。没保存的由应用自己问。 */
+/** 请它退出，最多等五秒，返回退了没有。没保存的由应用自己问。Windows 上窗口都关了就算退了。 */
 function quit(id: string, options?: { force?: boolean }): Promise<boolean>;
 /** 一次请几个，认准 `running` 给的那一个（进程号会给别的程序重用）。返回还没退的。 */
 function quit(some: Pick<RunningApp, "pid" | "id">[], options?: { force?: boolean }): Promise<RunningApp[]>;
@@ -170,11 +170,11 @@ function quit(what: string | Pick<RunningApp, "pid" | "id">[], options: { force?
 }
 
 export const apps = {
-  /** 用户是不是正看着它：`tab` 是，`app` 是只知道那个终端在最前，空的是没在看。不弹窗。要 `apps.terminal`，只有 Mac。 */
+  /** 用户是不是正看着它：`tab` 是，`app` 是只知道那个终端在最前，空的是没在看。不弹窗。要 `apps.terminal`。 */
   inTerminal: (place: TerminalPlace) => call<"tab" | "app" | "">("apps.inTerminal", place),
-  /** 切到它在的标签页。`tab` 是 `false` 时只打开了应用，分不清是哪个标签。第一次系统会问用户准不准控制那个终端。要 `apps.terminal`，只有 Mac。 */
+  /** 切到它在的标签页。`tab` 是 `false` 时只打开了应用，分不清是哪个标签。Mac 第一次会问用户准不准控制那个终端。要 `apps.terminal`。 */
   focusTerminal: (place: TerminalPlace) => call<{ tab: boolean; app: string }>("apps.focusTerminal", place),
-  /** 有窗口的应用。`icons` 是图标边长，`all` 连只在菜单栏里的也算，`mayQuit` 只要能请它退出的（不算访达和 Atlas），按名字排。 */
+  /** 有窗口的应用。`icons` 是图标边长，`all` 连只在菜单栏里的也算（Windows 上没有这种），`mayQuit` 只要能请它退出的（不算访达和 Atlas），按名字排。 */
   running: (options: { icons?: number; all?: boolean; mayQuit?: boolean } = {}) => call<RunningApp[]>("apps.running", options),
   /** 换了最前面的、开了、退了。一开始先说一次最前面的是谁。 */
   onChange: (heard: (what: { what: "front" | "opened" | "quit"; app: RunningApp }) => void) => listen("apps.onChange", {}, heard),
@@ -182,26 +182,29 @@ export const apps = {
   open: (id: string, options: { quiet?: boolean } = {}) => call<boolean>("apps.open", { id, ...options }),
   /** 给用户挑应用用的：装了的全部，连系统自带的，正在运行的排前面。 */
   all: () => call<{ id: string; name: string; icon: string }[]>("apps.all"),
-  /** 自己装了哪些，马上就回来。大小和图标慢，用 `details`。 */
+  /** 自己装了哪些，马上就回来。大小和图标慢，用 `details`。Windows 上的 `path` 不一定是文件，只能再交给这里的函数。 */
   installed: () => call<InstalledApp[]>("apps.installed"),
   /** 一个个量大小、画图标（`icon` 是边长），好一批说一批。 */
   details: (paths: string[], options: { icon?: number; size?: boolean }, heard: (some: { path: string; size?: number; icon?: string }[]) => void): Job<void> => job("apps.details", { paths, ...options }, { onSay: (some) => heard(some as { path: string }[]) }),
   /** 一个应用的编号、版本、谁签的名。 */
   info: (path: string) => call<AppInfo>("apps.info", { path }),
-  /** 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`。 */
+  /** 有没有新版本，一批一批说；先说一共问几个、有没有装 Homebrew。只问，不装。要 `apps.updates`，只有 Mac。 */
   updates: (heard: { start?: (what: { count: number; brew: boolean }) => void; found: (some: AppUpdate[]) => void }): Job<void> =>
     job("apps.updates", {}, { onSay: (what) => (Array.isArray(what) ? heard.found(what as AppUpdate[]) : heard.start?.(what as { count: number; brew: boolean })) }),
 
-  /** 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面两个也是。 */
+  /** 它和它留下的东西，每一项写明凭什么。`list` 是先下载 Homebrew 的公开清单，认得更准。要 `apps.remove`，下面三个也是。只有 Mac。 */
   leftovers: (app: string, options: { list?: boolean } = {}): Job<Leftovers> => job("apps.leftovers", { app, ...options }),
-  /** 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。 */
+  /**
+   * 移到废纸篓，开着就先请它退出；`paths` 只能是 `leftovers` 找出来的。返回应用是不是没了。
+   * Windows 上是运行它自带的卸载程序，等用户点完；`paths` 只写它自己，放不回去。
+   */
   remove: (app: string, paths: string[], heard?: (what: Removing) => void): Job<boolean> => job("apps.remove", { app, paths }, { onSay: (what) => heard?.(what as Removing) }),
-  /** 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。 */
+  /** 放回原来的地方：放回几项、几项不在废纸篓里了、几项原处有了新的、几项没动成。只有 Mac。 */
   putBack: (id: string) => job<{ back: number; lost: number; taken: number; stuck: number }>("apps.putBack", { id }),
-  /** 这个工具卸过的，新的在前。 */
+  /** 这个工具卸过的，新的在前。只有 Mac。 */
   removed: () => call<Removed[]>("apps.removed"),
 
-  /** 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。 */
+  /** 签名和公证都对就给出是谁做的，不对就抛错，写明为什么。从这里到 `install` 都只有 Mac。 */
   verify: (path: string): Job<Signer> => job("apps.verify", { path }),
   /** 打开一个 `.dmg`，不弹窗；已经接着的，给它挂在哪也行。要 `apps.install`，下面两个也是。 */
   mount: (path: string): Promise<DiskImage> =>
@@ -222,9 +225,9 @@ export const apps = {
   /** 把一个应用放进“应用程序”；装着旧版的换成新的，旧的进废纸篓。Atlas 先验签名和公证，开发者要和旧的是同一个，不对就不装。 */
   install: (from: string): Job<InstalledNow> => job("apps.install", { from }),
   quit,
-  /** 除了最前面的，都藏起来。要 `apps.control`。 */
+  /** 除了最前面的，都藏起来，Windows 上是最小化。要 `apps.control`。 */
   hideOthers: () => call("apps.hideOthers"),
-  /** 藏起这个应用，写编号。没开着是 `false`。要 `apps.control`。 */
+  /** 藏起这个应用，写编号；Windows 上是最小化。没开着是 `false`。要 `apps.control`。 */
   hide: (id: string) => call<boolean>("apps.hide", { id }),
 };
 export const processes = {

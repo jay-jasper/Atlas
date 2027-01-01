@@ -6,7 +6,7 @@ import { currentWindow, Menu } from "nsh/desktop";
 import { Device } from "../shared/Device";
 import { clock, sizeText } from "../shared/units";
 import { type Clip, clips, cover, join, joining, load, nameOf, play, putBack, rename, reveal, trash, trashed, whenOf, whole } from "./clips";
-import { change, choices, devices, live, made, need, options, start, stop, studio } from "./recorder";
+import { change, choices, devices, FACES, live, made, need, options, start, stop, studio } from "./recorder";
 
 const EDGE = 22;
 const ROW = 104;
@@ -226,9 +226,11 @@ function Console() {
       <Line label={say("麦克风", "Microphone")}>
         <Device label={say("麦克风", "Microphone")} value={options().mic} options={choices(found()?.mics, say("不录", "Off"), options().mic)} onChange={(mic) => change({ mic })} />
       </Line>
-      <Line label={say("摄像头小窗", "Camera bubble")}>
-        <Device label={say("摄像头小窗", "Camera bubble")} value={options().camera} options={choices(found()?.cameras, say("不要", "Off"), options().camera)} onChange={(camera) => change({ camera })} />
-      </Line>
+      <If when={FACES}>
+        <Line label={say("摄像头小窗", "Camera bubble")}>
+          <Device label={say("摄像头小窗", "Camera bubble")} value={options().camera} options={choices(found()?.cameras, say("不要", "Off"), options().camera)} onChange={(camera) => change({ camera })} />
+        </Line>
+      </If>
       <Line label={say("每秒几帧", "Frames per second")}>
         <Segments label={say("每秒几帧", "Frames per second")} value={String(options().fps)} options={["30", "60"].map((v) => ({ value: v, title: v }))} onChange={(fps) => change({ fps: Number(fps) })} />
       </Line>

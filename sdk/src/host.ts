@@ -1,5 +1,5 @@
 // 和 Atlas 说话。工具里不直接用 `host`，用这里带类型的函数。
-import { effect, host, signal } from "nsh";
+import { effect, host, platform, signal } from "nsh";
 import { availableLocales, setLocale, t as translate } from "nsh/i18n";
 import { words } from "./words";
 
@@ -73,6 +73,8 @@ export class AtlasError extends Error {
 }
 /** 能直接给用户看的一句话。 */
 export function sentence(code: string, detail: string): string | undefined {
+  const there = platform.os === "windows" ? ofWindows(code, detail) : undefined;
+  if (there) return there;
   const name = detail.split(/[\\/]/).at(-1) ?? "";
   const net = ofNet(code, detail) ?? ofDays(code, detail) ?? ofMade(code, detail);
   if (net) return net;
@@ -134,6 +136,7 @@ export function sentence(code: string, detail: string): string | undefined {
   if (detail === "offline") return say("现在没有连上网络", "You’re not connected to a network");
   if (detail === "pac") return say("PAC 网址写得不对", "The PAC address isn’t valid");
   if (detail === "hostsEnd") return say("Hosts 里 Atlas 那段的结尾不见了。手动看一下 hosts 文件", "The end of the Atlas section in the hosts file is missing. Check the file by hand");
+  if (detail === "notPlaying") return say("现在没有在播放", "Nothing is playing");
   if (detail === "noCamera") return say("没有找到摄像头", "No camera found");
   if (detail.startsWith("cameraBusy ")) return say(`“${detail.slice(11)}”现在用不了。可能被别的应用占着，或者合上了盖子`, `“${detail.slice(11)}” isn’t available. Another app may be using it, or the lid is closed`);
   if (detail === "awake") return say("系统没答应保持唤醒", "The system refused to stay awake");
@@ -151,6 +154,37 @@ export function sentence(code: string, detail: string): string | undefined {
   if (detail === "share.offline") return say("这台电脑现在没连网络。连上和手机一样的 Wi-Fi 再试", "This computer isn’t on a network. Join the same Wi-Fi as your phone and try again");
   if (detail === "stopped") return say("停下了", "Stopped");
   if (detail === "restarted" || detail === "broken") return say("做到一半断了，再试一次", "It was interrupted. Try again");
+  return undefined;
+}
+
+/** 只有 Windows 上会有的，和在那边要去别处打开的。 */
+function ofWindows(code: string, detail: string): string | undefined {
+  const [what = "", codec = ""] = detail.split(" ");
+  switch (`${code}:${what}`) {
+    case "system:camera": return say("系统没让 Atlas 用摄像头。到“设置 › 隐私和安全性 › 相机”里打开", "Windows isn’t letting Atlas use the camera. Turn it on in Settings › Privacy & security › Camera");
+    case "system:microphone": return say("系统没让 Atlas 用麦克风。到“设置 › 隐私和安全性 › 麦克风”里打开", "Windows isn’t letting Atlas use the microphone. Turn it on in Settings › Privacy & security › Microphone");
+    case "denied:system": return say("系统没让 Atlas 动这里。可能要管理员权限，或者被“Windows 安全中心”的文件夹保护拦下了", "Windows isn’t letting Atlas change this. It may need an administrator, or folder protection in Windows Security may be blocking it");
+    case "failed:lock": return say("没能锁屏", "Couldn’t lock the screen");
+    case "unsupported:webview2": return say("要先装 Microsoft Edge WebView2 运行库", "Install the Microsoft Edge WebView2 Runtime first");
+    case "failed:links.choose": return say("没有换。在设置的“默认应用”里选好浏览器，再试一次", "Not changed. Choose the browser under Default apps in Settings, then try again");
+    case "failed:uninstall.left": return say("它的卸载程序关了，应用还在", "Its uninstaller closed, but the app is still installed");
+    case "failed:uninstall.none": return say("它没有登记怎么卸载。到设置的“安装的应用”里看看", "It has no uninstaller on record. Check Installed apps in Settings");
+    case "failed:needsCodec": return codec === "Media" ? say("这台电脑没有装媒体功能包。到设置的“可选功能”里加上再试", "The Media Feature Pack isn’t installed on this PC. Add it under Optional features in Settings, then try again") : say(`这台电脑少了打开或写出${codec ? ` ${codec} ` : "这种格式"}的组件。到微软商店装上对应的扩展再试`, `This PC is missing the component for ${codec || "this format"}. Install the matching extension from the Microsoft Store, then try again`);
+    case "failed:ocr.none": return say("系统没装文字识别。到“设置 › 时间和语言 › 语言”给你的语言加上“光学字符识别”", "Text recognition isn’t installed. Add optical character recognition for your language in Settings › Time & language › Language");
+    case "failed:playerRefused": return say("正在播放的应用不支持这个操作", "The app that’s playing doesn’t support this");
+    case "failed:desktop": return say("没能放到桌面图标后面", "Couldn’t place it behind the desktop icons");
+    case "failed:capture": return say("没有拍到屏幕", "Couldn’t capture the screen");
+    case "failed:hook": return say("系统没让 Atlas 听键盘和鼠标，可能被安全软件拦住了", "Windows didn’t let Atlas listen to the keyboard and mouse. Security software may be blocking it");
+    case "unsupported:audio.louder": return say("Windows 上不能调得比原来更响", "Windows can’t make an app louder than its original volume");
+    case "unsupported:audio.device": return say("Windows 上不能让单个应用换设备", "Windows can’t send one app to another device");
+    case "unsupported:media.pack": return say("这台电脑没有装媒体功能包。到设置的“可选功能”里加上再试", "The Media Feature Pack isn’t installed on this PC. Add it under Optional features in Settings, then try again");
+    case "unsupported:speech.voice": return say("没有装这种语言的声音。到设置的“语音”里添加", "No voice for this language is installed. Add one under Speech in Settings");
+    case "unsupported:windows": return say(`要 Windows ${detail.slice(8)} 或更新的系统`, `Needs Windows ${detail.slice(8)} or later`);
+    case "gone:speaker": return say("没有找到能出声的设备", "No sound output found");
+    case "failed:sound.listen": return say("听不到这个声音，可能正被别的应用独占", "Couldn’t listen to this sound. Another app may have exclusive use of it");
+    case "failed:atlas-menu": return say("Atlas 少了一个文件，重新安装一次", "Atlas is missing a file. Reinstall it");
+    case "failed:keyboard": return say("听不到键盘", "Couldn’t listen to the keyboard");
+  }
   return undefined;
 }
 
@@ -307,6 +341,7 @@ function ofSystem(detail: string): string | undefined {
     case "switchUnread": return say(`读不到“${name}”现在的状态`, `Can’t read the current state of ${name}`);
     case "switchStuck": return say(`“${name}”没有变`, `${name} didn’t change`);
     case "lock": return say("这个系统版本锁不了屏", "Locking isn’t available on this version of macOS");
+    case "noScreenSaver": return say("还没有选屏幕保护程序。到“设置 › 个性化 › 锁屏界面”里选一个", "No screen saver is chosen. Pick one in Settings › Personalization › Lock screen");
     case "pages": return say("读不到系统设置的清单", "Couldn’t read the list of settings pages");
     case "page": return say("打不开这一页", "Couldn’t open that page");
     case "taken": return say(`已经有 ${name}，什么都没有改`, `${name} already exists. Nothing was renamed`);

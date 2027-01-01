@@ -2,12 +2,12 @@ import { expect, open, test } from "nsh/test";
 import { move, place, spread, where } from "./together";
 
 /** 假的 Atlas：记下对本地程序说过的话。 */
-async function shown(settings: object = {}) {
+async function shown(settings: object = {}, platform = "macos") {
   const wrote: any[] = [];
   const did: Record<string, any[]> = {};
   const note = (name: string) => (data: unknown) => { (did[name] ??= []).push(data); return null; };
   const quiet = Object.fromEntries(["tool.ready", "tool.alive", "tool.problem", "ui.set", "ui.toast", "ui.key", "widget.set", "menuBar.set", "menuBar.menu"].map((name) => [name, note(name)]));
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 800, height: 440, host: { handlers: {
+  const app = await open("./App.tsx", { platform, locale: "zh-CN", width: 800, height: 440, host: { handlers: {
     ...quiet, "settings.all": settings, "db.run": (steps: unknown) => (steps as unknown[]).map(() => []), "program.start": 1, "program.run": { code: 0, out: "[]", err: "" },
     "program.write": (data: unknown) => { wrote.push(JSON.parse((data as { text: string }).text)); return true; },
   } as never } } as never);
@@ -79,4 +79,10 @@ test("到底了才有再压暗，恢复交给本地程序", async () => {
   await app.press("role:button[恢复亮度]");
   await app.wait(40);
   expect(wrote.at(-1)).toEqual({ restore: true });
+});
+test("Windows 的设置页没有亮度键，那边收不到", async () => {
+  const { app } = await shown({ volume: true }, "windows");
+  await app.host.send("configure", null as never);
+  await app.wait(80);
+  expect(["音量键调显示器的音量", "外接屏跟着内建屏变亮变暗", "亮度键调鼠标所在的那块屏"].map((name) => app.count(`role:switch[${name}]`))).toEqual([1, 1, 0]);
 });

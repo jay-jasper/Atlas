@@ -2,7 +2,7 @@
 import { type BarContent, type BarItem, menuBar, perform, say } from "atlas-sdk";
 import { effect, signal } from "nsh";
 import { clock } from "../shared/units";
-import { change, choices, type Devices, devices, live, made, type Options, options } from "./recorder";
+import { change, choices, type Devices, devices, FACES, live, made, type Options, options } from "./recorder";
 
 export function menuOf(o: Options, found: Devices | undefined, recording: boolean): BarItem[] {
   if (recording) return [
@@ -17,7 +17,7 @@ export function menuOf(o: Options, found: Devices | undefined, recording: boolea
   return [
     { command: "area", symbol: "rectangle.dashed" }, { command: "window", symbol: "macwindow" }, { command: "screen", symbol: "display" }, { command: "again", symbol: "arrow.counterclockwise" }, "-",
     pick("mic", say("麦克风", "Microphone"), say("不录说话", "No voice"), ["mic.slash", "mic"], found?.mics),
-    pick("camera", say("摄像头", "Camera"), say("不露脸", "No camera"), ["person.crop.circle", "web.camera"], found?.cameras),
+    ...(FACES ? [pick("camera", say("摄像头", "Camera"), say("不露脸", "No camera"), ["person.crop.circle", "web.camera"], found?.cameras)] : []),
     { title: say("录电脑的声音", "Record computer audio"), symbol: o.sound ? "speaker.wave.2" : "speaker.slash", on: o.sound, id: "sound" }, "-",
     { command: "studio", symbol: "film.stack" }, { command: "edit", symbol: "slider.horizontal.below.rectangle" },
   ];

@@ -148,7 +148,7 @@ def check_manifest(manifest, tool_id):
     need(any(text.strip() for text in texts(manifest.get("summary"))), "summary 没有写：至少用一种语言写一句话介绍")
     need(all(len(text) <= 200 for text in texts(manifest.get("summary"))), "summary 最多 200 个字，长的写在 about 里")
     need(all(len(text) <= 4000 for text in texts(manifest.get("about"))), "about 每种语言最多 4000 个字")
-    for one in [manifest, *manifest.get("commands", [])]:
+    for one in [manifest, *manifest.get("commands", []), *manifest.get("settings", [])]:
         listed = one.get("platforms", [])
         need(isinstance(listed, list) and all(name in SYSTEMS for name in listed), f"platforms 只能写 {'、'.join(SYSTEMS)}：{listed}")
     for command in manifest.get("commands", []):

@@ -5,7 +5,7 @@ use std::{
     io::{self, BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, mpsc::{RecvTimeoutError, channel}},
+    sync::{Arc, atomic::{AtomicBool, Ordering}, mpsc::{RecvTimeoutError, channel}},
     thread,
     time::Duration,
 };
@@ -14,12 +14,24 @@ use serde_json::{Value, json};
 
 use crate::{Done, Trouble, Work, tell};
 
-/// 哪几样这样做。
+/// 哪几样这样做。图片、PDF、视频在 Mac 上归 `app/senses/Apart.swift`。
 pub fn mine(name: &str) -> bool {
-    name.starts_with("archive.")
+    name.starts_with("archive.") || cfg!(windows) && (name.starts_with("pdf.") || ["image.make", "image.view", "media.info", "media.guess", "media.convert", "media.clean", "media.clip"].contains(&name))
+}
+/// 这个程序就是另开的那一个。
+static APART: AtomicBool = AtomicBool::new(false);
+/// 告诉开它的那个，写到一半的在哪。
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn drafting(at: &Path) {
+    if APART.load(Ordering::Relaxed) {
+        tell(&json!({ "draft": at }));
+    }
 }
 
 pub fn run(name: &str, data: &Value, work: &Work) -> Done {
+    // 几个大活一起来时在这边排队：另开的那几个互相看不见
+    #[cfg(windows)]
+    let _turn = crate::win::lane(name).map(|lane| lane.enter(work)).transpose()?;
     let mut command = Command::new(std::env::current_exe()?);
     command.arg("apart").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
@@ -84,6 +96,7 @@ pub fn draft(beside: &Path) -> PathBuf {
 
 /// 另开的那一个：做一件就退出。
 pub fn child() -> ! {
+    APART.store(true, Ordering::Relaxed);
     // 不设这个，libarchive 读不出中文名
     #[cfg(unix)]
     // SAFETY: 还没有别的线程
@@ -97,8 +110,12 @@ pub fn child() -> ! {
         tool::clean();
         std::process::exit(1)
     });
-    let data = asked["data"].take();
-    let done = crate::archive::run(asked["do"].as_str().unwrap_or_default(), &data, &Work { id: 0, stopped: Arc::default() });
+    let (data, name) = (asked["data"].take(), asked["do"].as_str().unwrap_or_default());
+    let work = Work { id: 0, stopped: Arc::default(), told: Arc::default() };
+    #[cfg(windows)]
+    let done = crate::win::find(name).map_or_else(|| crate::archive::run(name, &data, &work), |job| (job.run)(&data, &work));
+    #[cfg(not(windows))]
+    let done = crate::archive::run(name, &data, &work);
     tool::clean();
     tell(&match done {
         Ok(value) => json!({ "done": value }),

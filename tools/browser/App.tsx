@@ -1,5 +1,5 @@
 import { beforeLeaving, Button, Choices, colors, Field, Form, List, type LinkRule, type LinkRules, links, openCommand, say, searchText, setChrome, TextField, toast, tool } from "atlas-sdk";
-import { effect, resource, signal, Text, View } from "nsh";
+import { effect, platform, resource, signal, Text, View } from "nsh";
 import { appList, appName } from "../shared/appList";
 
 const round = signal(0);
@@ -31,11 +31,11 @@ function All() {
       placeholder={say("找规则", "Find a rule")}
       header={
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: colors().text }}>{!state() ? "" : state()!.on ? say(`正在分流。没有规则的用 ${nameOf(state()!.rules.fallback, state()!.rules.profile)}`, `Routing links. Without a rule they open in ${nameOf(state()!.rules.fallback, state()!.rules.profile)}`) : say("还没开始。开始时系统会问要不要换默认浏览器，选“使用”。Atlas 没开着也有效", "Not on yet. macOS will ask to change your default browser; choose “Use”. It keeps working when Atlas is closed")}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors().text }}>{!state() ? "" : state()!.on ? say(`正在分流。没有规则的用 ${nameOf(state()!.rules.fallback, state()!.rules.profile)}`, `Routing links. Without a rule they open in ${nameOf(state()!.rules.fallback, state()!.rules.profile)}`) : platform.os === "windows" ? say("还没开始。开始时会打开系统设置的“默认应用”，把浏览器换成 Atlas。Atlas 没开着也有效", "Not on yet. Starting opens Default apps in Settings, where you choose Atlas as your browser. It keeps working when Atlas is closed") : say("还没开始。开始时系统会问要不要换默认浏览器，选“使用”。Atlas 没开着也有效", "Not on yet. macOS will ask to change your default browser; choose “Use”. It keeps working when Atlas is closed")}</Text>
           <If when={state()}><Button title={state()!.on ? say("停止分流，换回原来的浏览器", "Stop and restore my browser") : say("开始分流", "Start routing links")} onPress={() => void turn(!state()!.on).catch((error: Error) => toast(error.message, true))} /></If>
         </View>
       }
-      empty={state.error() ? (state.error() as Error).message : say("还没有规则。按 ⌘N 加一条，或者点链接时按住 Option 选", "No rules yet. Press ⌘N to add one, or hold Option while clicking a link")}
+      empty={state.error() ? (state.error() as Error).message : say("还没有规则。按 ⌘N 加一条，或者点链接时按住 ⌥ 选", "No rules yet. Press ⌘N to add one, or hold ⌥ while clicking a link")}
       actions={(r) => [
         { title: say("改", "Edit"), run: () => openCommand("rule", { id: String(r.n) }) },
         ...(r.n > 0 ? [{ title: say("往上挪，先看它", "Move up"), shortcut: "mod+up", run: () => move(r.n, -1) }] : []),
@@ -75,7 +75,7 @@ function Setup() {
     <If when={state()}>
       <Form>
         <Field label={say("没有规则的链接", "Links without a rule")}><Choices label={say("没有规则的链接", "Links without a rule")} value={joined(state()!.rules.fallback, state()!.rules.profile)} options={targets()} onChange={(value) => { const { to, profile } = split(value); void save({ ...state()!.rules, fallback: to, profile }); }} /></Field>
-        <Field label={say("点链接时按住它，自己选", "Hold while clicking to choose")} note={say("选的时候能勾“以后都用它”，就成了一条规则", "Tick “Always” while choosing to make a rule")}><Choices label={say("按住的键", "Key")} value={state()!.rules.key} options={[{ value: "option", title: "Option ⌥" }, { value: "shift", title: "Shift ⇧" }, { value: "control", title: "Control ⌃" }, { value: "", title: say("不用", "Off") }]} onChange={(key) => void save({ ...state()!.rules, key: key as LinkRules["key"] })} /></Field>
+        <Field label={say("点链接时按住它，自己选", "Hold while clicking to choose")} note={say("选的时候能勾“以后都用它”，就成了一条规则", "Tick “Always” while choosing to make a rule")}><Choices label={say("按住的键", "Key")} value={state()!.rules.key} options={[...(platform.os === "windows" ? [{ value: "option", title: "Alt" }, { value: "shift", title: "Shift" }, { value: "control", title: "Ctrl" }] : [{ value: "option", title: "Option ⌥" }, { value: "shift", title: "Shift ⇧" }, { value: "control", title: "Control ⌃" }]), { value: "", title: say("不用", "Off") }]} onChange={(key) => void save({ ...state()!.rules, key: key as LinkRules["key"] })} /></Field>
       </Form>
     </If>
   );

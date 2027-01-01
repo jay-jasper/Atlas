@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "files",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "purple",
   "commands": [

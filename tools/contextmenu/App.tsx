@@ -1,6 +1,7 @@
 import { AppsSetting, beforeLeaving, call, colors, fade, look, type MenuItem, menus, say, setChrome, setting, Symbol, toast, Toggle, tool } from "atlas-sdk";
-import { effect, type JSX, Scroll, signal, Text, untracked, View } from "nsh";
+import { effect, type JSX, platform, Scroll, signal, Text, untracked, View } from "nsh";
 
+const mac = platform.os !== "windows";
 interface Item extends Omit<MenuItem, "title"> {
   name: string;
   symbol: string;
@@ -15,7 +16,7 @@ const fixed = (): Item[] => {
     { id: "newmd", name: say("新建 Markdown 文件", "New Markdown File"), icon: "NSTouchBarAddDetailTemplate", symbol: "text.badge.plus", action: { create: "md", name: blank } },
     { id: "path", name: say("复制路径", "Copy Path"), icon: "NSTouchBarFolderTemplate", symbol: "folder", action: { copy: "path" } },
     { id: "name", name: say("复制文件名", "Copy File Name"), icon: "NSTouchBarTagIconTemplate", symbol: "tag", action: { copy: "name" } },
-    { id: "terminal", name: say("在终端打开", "Open in Terminal"), icon: "NSTouchBarTextBoxTemplate", symbol: "terminal", action: { open: setting<string>("terminal") ?? "com.apple.Terminal", folder: true } },
+    { id: "terminal", name: say("在终端打开", "Open in Terminal"), icon: "NSTouchBarTextBoxTemplate", symbol: "terminal", action: { open: setting<string>("terminal") ?? (mac ? "com.apple.Terminal" : "wt.exe"), folder: true } },
     // 链接只能打开有界面的命令，所以是 `share`，不是直接做事的 `send`
     { id: "phone", name: say("传到手机", "Send to Phone"), icon: "NSTouchBarSendTemplate", symbol: "iphone", needs: say("扫码快传", "Scan to share"), action: { command: "atlas.scanshare/share" } },
     { id: "look", name: say("看压缩包里面", "Look Inside Archive"), on: "archive", icon: "NSTouchBarQuickLookTemplate", symbol: "eye", needs: archives, action: { command: "atlas.archive/look" } },
@@ -98,7 +99,7 @@ function Items() {
   return (
     <Scroll style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 24, gap: 24 }}>
-        <Group title={say("新建、复制、打开", "Create, copy and open")} note={say("选中文件或文件夹再点右键，在“快速操作”或“服务”里。刚打开的要等几秒才出现", "Right-click a file or folder and look in Quick Actions or Services. New ones take a few seconds to show up")}>
+        <Group title={say("新建、复制、打开", "Create, copy and open")} note={!mac ? say("选中文件或文件夹再点右键就有。Windows 11 上先点“显示更多选项”", "Right-click a file or folder. On Windows 11, choose Show more options first") : say("选中文件或文件夹再点右键，在“快速操作”或“服务”里。刚打开的要等几秒才出现", "Right-click a file or folder and look in Quick Actions or Services. New ones take a few seconds to show up")}>
           <Rows of={fixed().filter((item) => !item.needs)} />
         </Group>
         <Group title={say("用这些应用打开", "Open in these apps")} note={say("每加一个，右键里就多一条“用它打开”。去掉就没了", "Each app you add gets its own “Open in” item. Remove it here and the item goes too")}>

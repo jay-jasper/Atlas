@@ -14,13 +14,12 @@ use super::{
 };
 use crate::helper::{Helper, Wanted, place};
 
-static WORK: LazyLock<Helper> = LazyLock::new(|| {
-    Helper::new(|| Ok(Command::new(place("atlas-work", "work").ok_or("failed:atlas-work is missing")?)), |tool, own, what| {
-        runner::send(tool.to_owned(), "job".into(), json!({ "id": own, "what": what }));
-    })
-});
+static WORK: LazyLock<Helper> = LazyLock::new(|| Helper::new(work, heard));
+fn work() -> Result<Command, String> {
+    Ok(Command::new(place("atlas-work", "work").ok_or("failed:atlas-work is missing")?))
+}
 
-/// 苹果自带的能力，用 Swift 写。Windows 上还没有。
+/// 苹果自带的能力，用 Swift 写。Windows 上做得到的那些在 `app/work/src/win/`，见 `ON_WINDOWS`。
 static SENSES: LazyLock<Helper> = LazyLock::new(|| Helper::new(senses, heard));
 fn senses() -> Result<Command, String> {
     if cfg!(windows) {
@@ -29,7 +28,7 @@ fn senses() -> Result<Command, String> {
     Ok(Command::new(place("atlas-senses", "senses").ok_or("failed:atlas-senses is missing")?))
 }
 fn heard(tool: &str, own: &str, what: Value) {
-    // 用户拖到暂存架上的，是他亲手交来的。这一项只有 `Shelf.swift` 会说，工具自己放上去的不在里面
+    // 用户拖到暂存架上的，是他亲手交来的。这一项只有暂存架（`Shelf.swift`、`win/shelf.rs`）会说，工具自己放上去的不在里面；别的活不能说 `handed`
     if what["say"]["handed"].is_array() {
         hand(tool, &what["say"]["handed"]);
     }
@@ -74,8 +73,9 @@ static OWN: LazyLock<Mutex<HashMap<(String, &'static str), &'static Helper>>> = 
 /// 这件活自己的程序；不用单独起的是 `None`。
 fn apart(tool: &str, call: &str) -> Option<&'static Helper> {
     let (_, kind) = APART.iter().find(|(name, _)| *name == call)?;
+    let start = if cfg!(windows) && ON_WINDOWS.contains(&call) { work } else { senses };
     // 一个工具一类只建一次，留着不清，加起来也没几个
-    Some(OWN.lock().unwrap_or_else(|e| e.into_inner()).entry((tool.to_owned(), kind)).or_insert_with(|| Box::leak(Box::new(Helper::brief(senses, heard)))))
+    Some(OWN.lock().unwrap_or_else(|e| e.into_inner()).entry((tool.to_owned(), kind)).or_insert_with(|| Box::leak(Box::new(Helper::brief(start, heard)))))
 }
 /// 可能在替这个工具做事的程序。
 fn helpers(tool: &str) -> Vec<&'static Helper> {
@@ -322,8 +322,38 @@ const SWIFT: &[(&str, Kind)] = &[
     ("overlay.prompter", Stays),
     ("overlay.picture", Stays),
 ];
-/// 动路径的活里，Mac 上用 Swift、Windows 上用 Rust 做的。
-const ON_WINDOWS: &[&str] = &["vision.codes"];
+/// Mac 上用 Swift、Windows 上用 Rust 做的，写在 `app/work/src/win/`。做一次还是一直听，照 `SWIFT` 里写的。
+/// 加进来以后，权限和“只有 Mac 有”的提示会自己跟着变；用到它的工具在清单 `platforms` 里加上 `windows`。
+#[rustfmt::skip]
+const ON_WINDOWS: &[&str] = &[
+    "vision.codes",
+    "system.awake", "system.battery", "system.onBattery", "system.onWake", "system.busy", "system.focus", "system.connected", "system.onConnected", "system.onSensors",
+    "system.lock", "system.sleep", "system.displayOff", "system.screenSaver", "system.logOut", "system.restart", "system.shutDown", "system.trashCount", "system.emptyTrash",
+    "system.volumes", "system.onVolumes", "system.eject", "system.switches", "system.setSwitch", "system.pages", "system.openPage", "system.wallpaper", "system.setWallpaper", "system.proxy", "system.setProxy",
+    "camera.list", "camera.show",
+    "system.devices", "system.stats", "system.kinds", "system.batteryHealth",
+    "image.info", "image.thumb", "image.colors", "image.write", "image.view", "image.make",
+    "apps.installed", "apps.details", "apps.info", "apps.remove", "apps.running", "apps.onChange", "apps.quit", "apps.hide", "apps.hideOthers", "apps.all", "apps.inTerminal", "apps.focusTerminal",
+    "language.detect", "language.sentences",
+    "links.look", "links.save", "links.handle", "links.release",
+    "media.info", "media.guess", "media.convert", "media.onNow", "media.press",
+    "pdf.info", "pdf.merge", "pdf.split", "pdf.pick", "pdf.rotate", "pdf.shrink", "pdf.toImages", "pdf.fromImages", "pdf.lock", "pdf.unlock",
+    "processes.quit", "processes.slow",
+    "net.onCheck", "net.speed", "net.hosts", "net.probe",
+    "overlay.hint", "overlay.dim", "overlay.pointer", "overlay.shortcuts", "overlay.prompter", "overlay.picture", "overlay.wall", "overlay.draw",
+    "input.show",
+    "screen.zoom", "screen.guides", "screen.measure", "screen.pickColor",
+    "vision.text",
+    "input.rules", "input.keyboard", "input.lock", "input.mouse", "input.mice", "input.sources", "input.use", "input.onSource",
+    "elements.menus", "elements.trays", "elements.press",
+    "screen.access", "screen.allow",
+    "windows.all", "windows.go", "windows.close", "windows.switcher",
+    "media.clean", "media.compare",
+    "shelf.open", "shelf.add", "shelf.toggle", "shelf.clear",
+    "audio.mics", "audio.allowMic", "audio.volume", "audio.setVolume", "audio.setDevice", "audio.muteMics", "audio.onDevices", "audio.levels", "audio.apps", "audio.mixer", "audio.record", "audio.recover",
+    "sounds.names", "sounds.play",
+    "speech.say",
+];
 /// 会盖住屏幕、弹到用户面前的：只有用户刚用过这个工具才做。
 pub const LOUD: &[&str] = &["calendar.allow", "reminders.allow", "net.speed", "shelf.toggle", "shelf.add", "island.toggle", "system.logOut", "system.restart", "system.shutDown", "system.emptyTrash", "system.openPage", "links.handle", "screen.pick", "screen.pickColor", "screen.measure", "screen.zoom", "screen.allow", "overlay.draw", "input.lock", "camera.show"];
 /// 哪个程序做，做一次还是一直听。
@@ -332,7 +362,7 @@ fn who(call: &str) -> Option<(&'static Helper, Kind)> {
     let swift = || find(SWIFT).map(|kind| (&*SENSES, kind));
     let rust = || find(RUST).map(|kind| (&*WORK, kind));
     // 两边都写了的，Windows 上用 Rust 的
-    if cfg!(windows) { rust().or_else(|| mine(call).then_some((&*WORK, Once)).filter(|_| ON_WINDOWS.contains(&call))).or_else(swift) } else { swift().or_else(rust) }
+    if cfg!(windows) { rust().or_else(|| find(SWIFT).filter(|_| ON_WINDOWS.contains(&call)).map(|kind| (&*WORK, kind))).or_else(swift) } else { swift().or_else(rust) }
         .or_else(|| mine(call).then_some((&*WORK, if call == "files.watch" || call == "files.same" { Stays } else { Once })))
 }
 /// 只有 Mac 有的函数：归 `atlas-senses`，Rust 那边没有。
@@ -388,6 +418,7 @@ const TOUCHES: &[(&str, &[(&str, Touch)])] = &[
     ("shell.has", &[]),
     // 撤销的是它自己做过的，做的时候已经问过
     ("files.undo", &[]),
+    ("files.unfinished", &[]),
     // 名字只能换在原来的文件夹里，由 `atlas-work` 看；用户亲手交来的就行，不用给整个文件夹
     ("files.rename", &[("from", Touch::WriteAll)]),
     ("files.undoRename", &[]),
@@ -576,8 +607,8 @@ pub fn remember(tool: &str, picked: &Value) {
 #[derive(Debug, PartialEq)]
 pub enum May {
     Yes(Vec<PathBuf>),
-    /// 要先问用户这一项。
-    Ask(String),
+    /// 要先问用户这几项。
+    Ask(Vec<String>),
     /// 哪一项没给；清单里没写、谁都不给的地方是空的。
     No(String),
 }
@@ -585,7 +616,7 @@ pub enum May {
 fn may(manifest: &Manifest, grants: &Grants, picked: &[PathBuf], own: &Path, all: &[(PathBuf, Touch)]) -> May {
     let (read, write) = (scopes::declared(manifest.permissions.keys(), false), scopes::declared(manifest.permissions.keys(), true));
     let picked: HashSet<&Path> = picked.iter().map(PathBuf::as_path).collect();
-    let mut roots = vec![];
+    let (mut roots, mut asks) = (vec![], vec![]);
     for (path, touch) in all {
         // 看它放在哪：移走、删掉一个替身，动的是替身自己。里面的内容由 `atlas-work` 再跟着替身比一次
         let place = own_place(path).or_else(|| scopes::real(path));
@@ -607,14 +638,23 @@ fn may(manifest: &Manifest, grants: &Grants, picked: &[PathBuf], own: &Path, all
         if let Some((scope, _)) = verdicts.iter().find(|(_, verdict)| *verdict == Verdict::Allowed) {
             roots.push(scope.root.clone());
         } else if let Some((scope, _)) = verdicts.iter().find(|(_, verdict)| *verdict == Verdict::Ask) {
-            return May::Ask(scope.permission.clone());
+            asks.push(scope.permission.clone());
         } else {
             return May::No(verdicts.first().map(|(scope, _)| scope.permission.clone()).unwrap_or_default());
         }
     }
+    if !asks.is_empty() {
+        return May::Ask(once(asks));
+    }
     roots.sort();
     roots.dedup();
     May::Yes(roots)
+}
+
+/// 去掉重复的，先后不变。
+fn once(all: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    all.into_iter().filter(|one| seen.insert(one.clone())).collect()
 }
 
 /// 替工具拿着的东西：截的图、录的音。工具只有路径，能显示、能读、能抄出来，自己写不进去；停掉就清。
@@ -633,7 +673,8 @@ pub fn recover(own: &Path) {
     let folder = own.join(CHANGED);
     if std::fs::read_dir(&folder).is_ok_and(|mut all| all.next().is_some()) {
         let done = Box::new(|done| if done != Ok(json!([])) { eprintln!("上次改过的没有全还原：{done:?}") });
-        SENSES.give(Wanted { tool: "", own: "", call: "system.recover", language: "", data: json!({ "folder": folder }), stays: false }, done);
+        let helper = if cfg!(windows) { &*WORK } else { &*SENSES };
+        helper.give(Wanted { tool: "", own: "", call: "system.recover", language: "", data: json!({ "folder": folder }), stays: false }, done);
     }
 }
 /// 改大写锁定、指针速度的程序没了，它来不及还原的由别的程序还原。还开着的不动，见 `app/senses/Reverting.swift`。
@@ -677,20 +718,21 @@ pub fn verdict(tool: &str, call: &str, data: &mut Value) -> Result<May, String> 
                 Err(error) => return Some(Err(error)),
             }
         } else { String::new() };
-        match check(manifest, &tool.grants, &more) {
-            Verdict::Allowed => {}
-            Verdict::Ask => return Some(Ok(May::Ask(more))),
-            _ => return Some(Ok(May::No(more))),
-        }
-        for one in match hears(call, data) { Ok(all) => all, Err(error) => return Some(Err(error)) } {
-            match check(manifest, &tool.grants, one) {
+        // 要问的先都找出来，一起问；有一项不给就不用问别的了
+        let mut asks = vec![];
+        for one in [more].into_iter().chain(match hears(call, data) { Ok(all) => all, Err(error) => return Some(Err(error)) }.into_iter().map(str::to_owned)) {
+            match check(manifest, &tool.grants, &one) {
                 Verdict::Allowed => {}
-                Verdict::Ask => return Some(Ok(May::Ask(one.into()))),
-                _ => return Some(Ok(May::No(one.into()))),
+                Verdict::Ask => asks.push(one),
+                _ => return Some(Ok(May::No(one))),
             }
         }
         let picked = [&tool.picked[..], &handed].concat();
-        Some(Ok(may(manifest, &tool.grants, &picked, &own, &all)))
+        Some(Ok(match may(manifest, &tool.grants, &picked, &own, &all) {
+            May::Ask(more) => May::Ask(once([asks, more].concat())),
+            May::Yes(_) if !asks.is_empty() => May::Ask(once(asks)),
+            other => other,
+        }))
     })?.ok_or("off")??;
     if let May::Yes(roots) = &answer {
         if let Some(host) = data["to"]["host"].as_str().map(str::to_owned).filter(|_| call.starts_with("net.")) {
@@ -699,9 +741,8 @@ pub fn verdict(tool: &str, call: &str, data: &mut Value) -> Result<May, String> 
         data["roots"] = json!(roots.iter().chain(mine.iter().filter(|_| !held_too.is_empty())).collect::<Vec<_>>());
     }
     // 这台电脑上根本没有的文件夹，不为它问用户
-    if let May::Ask(permission) = &answer
-        && let Some(root) = permission.strip_prefix("files.read:").and_then(scopes::folder)
-        && !root.exists()
+    if let May::Ask(permissions) = &answer
+        && let Some(root) = permissions.iter().filter_map(|one| scopes::folder(one.strip_prefix("files.read:")?)).find(|root| !root.exists())
     {
         return Err(format!("gone:{}", root.display()));
     }
@@ -841,12 +882,21 @@ pub fn call(tool: &str, call: &str, mut data: Value, reply: Reply) {
             Err(error) => return reply(Err(error)),
         };
     }
+    // 找窗口时打过的字加密存。拿不到密钥就只记在内存里
+    if call == "windows.switcher" {
+        use base64::Engine;
+        let key = with_store(|store| store.data_dir(tool)).and_then(|home| crate::data::lock(tool, Path::new(&home), "habits"));
+        data["lock"] = key.map_or(Value::Null, |key| json!(base64::engine::general_purpose::STANDARD.encode(key)));
+    }
     if call.starts_with("menus.") {
         data["tool"] = json!(tool);
-        // 没装的应用，菜单里不放它
-        if let Some(items) = data["items"].as_array_mut() {
+        // 没装的应用，菜单里不放它。Windows 上命令提示符、终端不在应用名单里，由 `win/context.rs` 自己看
+        if let Some(items) = data["items"].as_array_mut().filter(|_| !cfg!(windows)) {
             items.retain(|item| item["action"]["open"].as_str().is_none_or(|app| crate::apps::place_of(app).is_some()));
         }
+        // Windows 的菜单要写程序在哪，由 Atlas 找，工具说的不算
+        let apps: serde_json::Map<_, _> = data["items"].as_array().into_iter().flatten().filter_map(|item| item["action"]["open"].as_str()).filter_map(|app| Some((app.to_owned(), json!(crate::apps::place_of(app)?)))).collect();
+        data["apps"] = json!(apps);
     }
     let own = data["job"].as_str().unwrap_or_default().to_owned();
     let language = runner::language(tool);
@@ -982,7 +1032,7 @@ mod tests {
             may(&manifest, &grants, &[base.join("kept")], &base.join("atlas"), &all)
         };
         let path = |rest: &str| json!({ "path": base.join(rest) });
-        assert_eq!(ask(&[], "files.read", path("in/a")), May::Ask(read.clone()));
+        assert_eq!(ask(&[], "files.read", path("in/a")), May::Ask(vec![read.clone()]));
         assert_eq!(ask(&[&read], "files.read", path("in/a")), May::Yes(vec![base.join("in")]));
         assert_eq!(ask(&[&read], "files.write", path("in/a")), May::No(String::new()), "能读不等于能写");
         assert_eq!(ask(&[&write], "files.read", path("out/a")), May::Yes(vec![base.join("out")]), "能写就能读");
@@ -992,7 +1042,8 @@ mod tests {
         // 搬要两边都能写，抄只要能读那边
         let plan = json!({ "plan": [{ "from": base.join("in/a"), "into": base.join("out") }] });
         assert_eq!(ask(&[&read, &write], "files.move", plan.clone()), May::No(String::new()));
-        assert_eq!(ask(&[&read], "files.copy", plan.clone()), May::Ask(write.clone()));
+        assert_eq!(ask(&[&read], "files.copy", plan.clone()), May::Ask(vec![write.clone()]));
+        assert_eq!(ask(&[], "files.copy", plan.clone()), May::Ask(vec![read.clone(), write.clone()]), "要两项就一起问");
         assert_eq!(ask(&[&read, &write], "files.copy", plan), May::Yes(vec![base.join("in"), base.join("out")]));
         // 改名：交来哪个就能改哪个，旁边的不行；给了写的文件夹，里面的行，它自己不行
         std::fs::write(base.join("other/mine"), "x").unwrap();
@@ -1080,6 +1131,26 @@ mod tests {
         assert_eq!(ask("app/other"), May::No(String::new()));
         assert_eq!(ask("repo/other"), May::No(String::new()));
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn what_windows_can_do_is_written() {
+        let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../work/src/win");
+        let mut folders = vec![home];
+        let mut all = String::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() { folders.push(path) } else { all += &std::fs::read_to_string(path).unwrap() }
+            }
+        }
+        for (n, call) in ON_WINDOWS.iter().enumerate() {
+            let kind = SWIFT.iter().find(|(name, _)| name == call).unwrap_or_else(|| panic!("{call} 不在 SWIFT 里")).1;
+            assert!(!ON_WINDOWS[..n].contains(call), "{call} 写了两遍");
+            // 二维码在 `codes.rs`，两边共用。做一次的也能写成 `stays`：排队时不占名额
+            let has = |how: &str| all.contains(&format!("{how}(\"{call}\""));
+            assert!(*call == "vision.codes" || has("stays") || kind == Once && has("once"), "{call} 没写");
+        }
     }
 
     #[test]

@@ -2,10 +2,10 @@ import { expect, open, test } from "nsh/test";
 
 const DAY = "大家好，今天说三件事。\n\n第二段从这里开始。";
 /** 假的 Atlas：记下写进数据库的稿子和送给提词窗的话。 */
-async function use(kept: unknown[], input: object | null, options: object = {}, refuse = false) {
+async function use(kept: unknown[], input: object | null, options: object = {}, refuse = false, platform = "macos") {
   const [wrote, sent, ran, toasts]: [any[], any[], string[], string[]] = [[], [], [], []];
   const nothing = Object.fromEntries(["tool.ready", "tool.problem", "ui.set", "ui.window", "ui.close"].map((name) => [name, null]));
-  const app = await open("./App.tsx", { platform: "macos", locale: "zh-CN", width: 1000, height: 740, host: { handlers: {
+  const app = await open("./App.tsx", { platform, locale: "zh-CN", width: 1000, height: 740, host: { handlers: {
     ...nothing, "settings.all": {}, "commands.hotkeyList": [], "ui.toast": async (data: any) => void toasts.push(data.text),
     "db.run": async (steps: any[]) => steps.map(({ sql, params }) => {
       if (sql.startsWith("INSERT") && params[0] === "scripts") wrote.push(JSON.parse(params[1]));
@@ -36,6 +36,10 @@ test("以前存的稿子还在；点一段从那里开始；提词窗里改的�
   await app.wait(200);
   expect(ran.includes("allow")).toBe(true);
   expect(sent.at(-1)).toEqual({ mode: "follow" });
+});
+test("Windows 上没有跟读，别的走法还在", async () => {
+  const { app } = await use([{ id: "1", title: "一", text: "一一" }], { command: "desk", input: null }, {}, false, "windows");
+  expect(["匀速", "出声才走", "跟读"].map((name) => app.shows(`role:radio[${name}]`))).toEqual([true, true, false]);
 });
 test("写的自动存；删了能撤销，回到原来的位置", async () => {
   const { app, wrote } = await use([{ id: "1", title: "一", text: "一一" }, { id: "2", title: "二", text: "二二" }], { command: "desk", input: { id: "2" } });

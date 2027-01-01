@@ -9,7 +9,7 @@ import { invite, run, start } from "../runner";
 import { languages, shortcut } from "../settings";
 import { pageColors } from "../state";
 import { reasonOf, refreshMarket } from "../market";
-import { type Command, fromNative, mainOf, refreshTools, seen, type Tool, toolOf } from "../tools";
+import { type Command, fromNative, mainOf, refreshTools, runsWhen, seen, startsItself, type Tool, toolOf } from "../tools";
 import { Act, Acts, BARE, Dialog } from "./Dialog";
 import { edge, Group, Heading, KeyField, Keys, Line, Symbol, Toggle } from "./parts";
 import { opensAt } from "./place";
@@ -66,7 +66,7 @@ export function Install(props: { tools: Tool[]; done: () => void }) {
       for (const tool of good()) if (ids.includes(tool.id)) if (canBar(tool) && wantsBar(tool) !== inBar(tool.id)) showInBar(tool.id, wantsBar(tool));
       barChoice.set({});
       // 先占住，工具一启动就会来问
-      asking.set(ids.filter((id) => toolOf(id)?.background));
+      asking.set(ids.filter((id) => startsItself(toolOf(id))));
       for (const id of asking()) {
         invite(id, 10);
         start(id);
@@ -110,7 +110,7 @@ function Installed(props: { ids: string[]; lost: string; done: () => void }) {
   const all = () => props.ids.flatMap((id) => toolOf(id) ?? []);
   const only = () => (all().length === 1 ? all()[0]! : undefined);
   /** 后台工具一装好就要用的那几项，定了也留在原处。 */
-  const wanted = untracked(() => all().flatMap((tool) => (tool.background ? (tool.permissions ?? []).filter((p) => p.sensitive && !p.decision).map((p) => ({ tool: tool.id, permission: p.name })) : [])));
+  const wanted = untracked(() => all().flatMap((tool) => (startsItself(tool) ? (tool.permissions ?? []).filter((p) => p.sensitive && !p.decision).map((p) => ({ tool: tool.id, permission: p.name })) : [])));
   const doable = (tool: Tool) => {
     const first = mainOf(tool);
     return first ? [first, ...seen(tool).filter((one) => one.id !== first.id && !one.preview)].slice(0, CAN) : [];
@@ -298,7 +298,7 @@ const wantsBar = (tool: Tool) => barChoice()[tool.id] ?? (toolOf(tool.id) ? inBa
 /** 它做什么、要什么、想用哪些键。 */
 function About(props: { tool: Tool; keys: Record<string, string>; choose: (command: string, keys: string) => void }) {
   const c = pageColors;
-  const small = () => [props.tool.background && t("install.background"), props.tool.languages?.length && t("install.languages", { names: props.tool.languages.map(languageName).join(t("install.and")) })].filter((one) => typeof one === "string");
+  const small = () => [runsWhen(props.tool) !== "never" && t(props.tool.background ? "install.background" : "install.timed"), props.tool.languages?.length && t("install.languages", { names: props.tool.languages.map(languageName).join(t("install.and")) })].filter((one) => typeof one === "string");
   return (
     <If when={!props.tool.problem} else={<Text style={{ fontSize: 13, lineHeight: 19, color: c().text }}>{props.tool.problem ? t(props.tool.problem.key, { detail: props.tool.problem.detail }) : ""}</Text>}>
       <If when={props.tool.summary}>{(summary) => <Text style={{ fontSize: 14, lineHeight: 21, color: c().text }}>{summary()}</Text>}</If>

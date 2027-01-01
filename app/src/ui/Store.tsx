@@ -8,6 +8,7 @@ import { shelves } from "../picks";
 import { colors, pageColors } from "../state";
 import { t } from "../text";
 import { alpha } from "../theme";
+import { runsWhen } from "../tools";
 import { languageName, openInstall, sizeText } from "./Install";
 import { PageBar } from "./Main";
 import { accent, Choice, edge, Empty, fieldStyle, Group, Keys, Line, Pill, Symbol } from "./parts";
@@ -368,7 +369,7 @@ function factsOf(offer: Offer): { symbol: string; text: string }[] {
     ...(offer.actions?.length ? [{ symbol: "command", text: t("store.commands", { count: offer.actions.length }) }] : []),
     ...(wants ? [{ symbol: "hand.raised", text: wants.length ? t("store.permissions", { count: wants.length }) : t("store.noPermissions") }] : []),
     ...(wants?.some((one) => one.name.startsWith("network")) ? [{ symbol: "globe", text: t("store.online") }] : []),
-    ...(offer.background ? [{ symbol: "clock", text: t("store.always") }] : []),
+    ...(runsWhen(offer) === "never" ? [] : [{ symbol: "clock", text: t(`store.${runsWhen(offer)}`) }]),
   ];
 }
 
@@ -491,7 +492,7 @@ function Page(props: Goes & { offer: Offer }) {
     [t("store.fact.added"), props.offer.added ? day(props.offer.added) : ""],
     [t("store.fact.systems"), systemsOf(props.offer)],
     [t("store.fact.languages"), (props.offer.languages ?? []).map(languageName).join(t("install.and"))],
-    [t("store.fact.running"), t(props.offer.background ? "store.always" : "store.never")],
+    [t("store.fact.running"), t(`store.${runsWhen(props.offer)}`)],
     [t("store.fact.data"), used() ? sizeText(used()!.data) : ""],
     [t("store.fact.memory"), used()?.memory ? sizeText(used()!.memory) : ""],
   ].filter(([, value]) => value) as [string, string][];

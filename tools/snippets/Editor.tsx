@@ -6,7 +6,7 @@ import { codeless } from "./codeless";
 import { strangers } from "./fill";
 import { Knobs, tuned } from "./Knobs";
 import { Pieces } from "./Pieces";
-import { appsOf, byId, type Draft, draftOf, EMPTY, LONGEST, pin, save, settle, type Snippet, taken, tagsOf } from "./store";
+import { appsHere, appsOf, byId, type Draft, draftOf, EMPTY, LONGEST, pin, save, settle, type Snippet, taken, tagsOf } from "./store";
 import { adopt, blanks } from "./tokens";
 import { sample, TryBox } from "./TryBox";
 import { wordy } from "./typed";
@@ -171,7 +171,7 @@ export function Editor(props: EditorProps) {
   /** 收起来的那几样里改过的，写成一句。 */
   const changed = () => [
     tagsOf(draft()).map((tag) => `#${tag}`).join(" "), draft().rich && say("带格式", "Formatted"),
-    draft().keyword && appsOf(draft()).length > 0 && say(`只在 ${appsOf(draft()).length} 个应用里`, `Only in ${appsOf(draft()).length} apps`), lettered() && draft().cased && say("跟着大小写变", "Matches case"),
+    draft().keyword && appsOf(draft()).length > 0 && (appsHere(draft()).length ? say(`只在 ${appsHere(draft()).length} 个应用里`, `Only in ${appsHere(draft()).length} apps`) : say("只限定了另一个系统的应用，这里都展开", "Limited to apps on another system. Expands everywhere here")), lettered() && draft().cased && say("跟着大小写变", "Matches case"),
   ].filter(Boolean).join(say("，", ", "));
 
   return (

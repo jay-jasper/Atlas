@@ -16,7 +16,8 @@
   "atlasApi": "1.6",
   "category": "productivity",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "green",
   "background": true,

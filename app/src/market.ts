@@ -7,7 +7,7 @@ import type { CategoryId, PaletteColor } from "./categories";
 import { start, stopTool } from "./runner";
 import { languages } from "./settings";
 import type { ToolLook } from "./state";
-import { fromNative, refreshTools, type Tool, toolOf } from "./tools";
+import { fromNative, refreshTools, startsItself, type Tool, toolOf } from "./tools";
 import { lookForUpdate } from "./update";
 
 /** 工具能用在哪，和 Rust 那边 `Manifest::has` 对应。 */
@@ -280,7 +280,7 @@ export async function update(offer: Offer): Promise<void> {
       refreshTools();
       refreshMarket();
       const tool = toolOf(offer.id);
-      if (tool?.background && tool.enabled) start(offer.id);
+      if (startsItself(tool) && tool.enabled) start(offer.id);
     }
   });
 }

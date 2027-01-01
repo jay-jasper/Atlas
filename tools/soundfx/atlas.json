@@ -10,13 +10,14 @@
   },
   "about": {
     "zh": "工具做完了响一声，没做成是另一种声音，不用盯着看。\n\n用的是系统自带的提示音。",
-    "en": "Hear a sound when a tool finishes, and a different one when it fails, so you don’t have to watch.\n\nIt uses the alert sounds that come with macOS."
+    "en": "Hear a sound when a tool finishes, and a different one when it fails, so you don’t have to watch.\n\nIt uses the alert sounds that come with your computer."
   },
   "version": "1.0.0",
   "atlasApi": "1.6",
   "category": "audio",
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "color": "orange",
   "background": true,

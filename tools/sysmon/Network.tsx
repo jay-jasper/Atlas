@@ -1,6 +1,6 @@
 // 监控台的“网络”：先说网络好不好，再是总的网速，下面是各应用用了多少。按应用记要一直开着一个程序，所以没打开时只有上面。
 import { accent, Act, fade, Nothing, page, perform, say, saveSetting, SearchBox, Segments, setting, Sheet, Symbol } from "atlas-sdk";
-import { cleanup, computed, effect, Image, type InputRef, keymap, resource, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, effect, Image, type InputRef, keymap, platform, resource, Scroll, signal, Text, View } from "nsh";
 import { sizeText, speedText } from "../shared/units";
 import { ago, Big, Pair, Plot, text, type Time, second } from "./Desk";
 import { Health } from "./Health";
@@ -56,13 +56,13 @@ export function Network(props: { time: Time; now: Timed; find: string }) {
             </Sheet>
           </If>
         </View>
-        <If when={recording()} else={
+        <If when={recording()} else={platform.os === "windows" ? null : (
           <Sheet>
             <Nothing symbol="list.bullet.rectangle" title={say("看看是哪个应用在用网", "See which apps use the network")} note={say("打开以后开始记每个应用今天、这个月用了多少。要一直开着系统自带的 nettop，约占一个核心的 0.5%，所以平时是关着的。", "Once on, it records how much each app uses today and this month. It keeps the system’s nettop running, about 0.5% of one core, so it’s off by default.")}>
               <Act strong title={say("开始记", "Start recording")} onPress={() => perform(() => saveSetting("usage", true))} />
             </Nothing>
           </Sheet>
-        }>
+        )}>
           <Apps months={months()} find={props.find} />
         </If>
       </View>

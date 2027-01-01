@@ -82,7 +82,14 @@ fn stay(work: &Work) -> Done {
 
 /// 工具写的位置换成完整的。
 fn full(path: &str, home: &Path) -> PathBuf {
-    path.strip_prefix("~/").map_or_else(|| if path == "~" { home.into() } else { path.into() }, |rest| home.join(rest))
+    // 一段段接，Windows 上才是一样的斜杠；那边 `/` 开头的是系统盘
+    let join = |base: PathBuf, rest: &str| rest.split('/').fold(base, |all, part| all.join(part));
+    match path.strip_prefix("~/") {
+        Some(rest) => join(home.into(), rest),
+        None if path == "~" => home.into(),
+        None if cfg!(windows) && path.starts_with('/') => join(disk::root("/".into()), path.trim_start_matches('/')),
+        None => path.into(),
+    }
 }
 fn paths(data: &Value) -> Vec<PathBuf> {
     data["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect()

@@ -1,4 +1,4 @@
-import { type Action, ai, AiError, type AiJob, AiTrouble, allowAddress, ask, AtlasError, colors, look, copyText, db, type FeedPost, files as dialogs, type Job, List, net, openCommand, openLink, type Page, say, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
+import { type Action, ai, AiError, type AiJob, AiTrouble, allowAddress, ask, AtlasError, colors, look, copyText, db, type FeedPost, files as dialogs, type Job, List, net, openCommand, openLink, type Page, say, schedule, searchText, setChrome, setSearchText, setting, toast, tool, widget, working } from "atlas-sdk";
 import { cleanup, effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
 import { TextView } from "nsh/base";
 import { feedsIn } from "./opml";
@@ -283,7 +283,6 @@ function Read(props: { id: string }) {
     </Scroll>
   );
 }
-let timer: ReturnType<typeof setInterval> | undefined;
 widget.onPick((id) => openCommand("read", { id }));
 tool({
   list: { view: () => <Entries /> },
@@ -294,6 +293,6 @@ tool({
   add: { run: async (input) => { if (input.text) { if (await subscribe(input.text)) await openCommand("list"); } else await openCommand("feeds"); } },
 }, () => {
   void show();
-  void refresh();
-  effect(() => { const minutes = Math.max(5, Number(setting("every") ?? 30)); clearInterval(timer); timer = setInterval(() => void refresh(), minutes * 60_000); });
+  schedule.on("refresh", refresh);
+  effect(() => schedule.every("refresh", { minutes: Math.max(5, Number(setting("every") ?? 30)) }));
 });
