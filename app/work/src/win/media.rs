@@ -163,7 +163,8 @@ fn aac(rate: u32, channels: u32, bytes: u32) -> Sys<IMFMediaType> {
 type Track = (u32, IMFMediaType, IMFMediaType);
 /// 边读边写，说做到哪了。`tracks` 里第一路是看进度的那路。
 fn pour(reel: &Reel, tracks: &[Track], file: &Path, hardware: bool, step: &mut Steps) -> Result<(), Trouble> {
-    let options = attributes(&[(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, hardware.into()), (MF_MPEG4SINK_MOOV_BEFORE_MDAT, 1)]).map_err(why)?;
+    // 不要开 `MF_MPEG4SINK_MOOV_BEFORE_MDAT`：Windows 11 上写出来的是坏的，见 github.com/microsoft/media-foundation/issues/59
+    let options = attributes(&[(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, hardware.into())]).map_err(why)?;
     let coded = |_| failed("needsCodec");
     // SAFETY: 都是刚拿到的零件，编号是它们自己给的
     unsafe {
@@ -196,7 +197,7 @@ fn pour(reel: &Reel, tracks: &[Track], file: &Path, hardware: bool, step: &mut S
             // 每次都看是不是不要了，进度只看第一路
             step.at(if got.stream == tracks[0].0 { got.time as f64 / TICKS / reel.film.seconds.max(0.1) } else { step.last() })?;
         }
-        writer.Finalize().map_err(|error| if why(error.clone()) == Trouble("limit:disk".into()) { why(error) } else { failed("notWritten") })
+        writer.Finalize().map_err(why)
     }
 }
 fn sound(path: &Path, place: &Place, step: &mut Steps) -> Done {
@@ -243,7 +244,7 @@ fn small(path: &Path, place: &Place, plan: &Shrink, step: &mut Steps) -> Done {
 fn squeezed(path: &Path, plan: &Shrink, file: &Path, step: &mut Steps) -> Result<(), Trouble> {
     // 显卡的编码器快，但有的收不下这个大小，有的写到一半才说；不行就换系统自己的
     let first = once_through(path, plan, file, true, step);
-    let again = first.as_ref().is_err_and(|error| ["failed:needsCodec", "failed:notWritten"].contains(&error.0.as_str()) || error.0.starts_with("failed:said"));
+    let again = first.as_ref().is_err_and(|error| error.0 == "failed:needsCodec" || error.0.starts_with("failed:said"));
     if !again {
         return first;
     }
