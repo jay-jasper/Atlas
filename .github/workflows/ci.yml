@@ -1,12 +1,10 @@
 name: CI
 
+# 只在打标签时跑，平时推送不跑
 on:
   push:
-    branches:
-      - main
-  pull_request:
-  schedule:
-    - cron: "0 2 * * 0"
+    tags:
+      - "**"
 
 permissions:
   contents: read

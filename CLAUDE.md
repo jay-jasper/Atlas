@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Atlas 是一个 Mac 工具箱：主程序只有类似 Raycast 的核心（搜索、快捷键、首页、权限、设置），具体功能都是单独安装的**工具**。官方工具和第三方工具走同一套规则。框架是 [NSH](https://nsh.dev) 0.12（TSX + Rust）。
 
-旧的 SwiftUI 应用已从 `main` 删除，存档在标签 `archive/swift-app`。旧版没有用户，不写兼容代码。
+旧的 SwiftUI 应用已从 `main` 删除，最后一版是提交 `d0e67ae`。旧版没有用户，不写兼容代码。
 
 ## 目录
 

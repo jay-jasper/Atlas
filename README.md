@@ -65,4 +65,4 @@ app/package.sh --all  # 结果在 app/.nsh/out/Atlas.app
 | `market/` | 市场的清单机器人和工具模板 |
 | `docs/` | 文档，设计稿在 `docs/superpowers/specs/` |
 
-问题和建议提到 [Issues](https://github.com/jay-jasper/Atlas/issues)。旧的 SwiftUI 版本存档在标签 `archive/swift-app`。
+问题和建议提到 [Issues](https://github.com/jay-jasper/Atlas/issues)。旧的 SwiftUI 版本停在提交 `d0e67ae`。
